@@ -1,0 +1,67 @@
+@font-face {
+  font-family: 'Sarabun';
+  src: url('/fonts/Sarabun/Sarabun-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+}
+
+
+@font-face {
+  font-family: 'Sarabun';
+  src: url('/fonts/Sarabun/Sarabun-Medium.ttf') format('truetype');
+  font-weight: 500;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: 'Sarabun';
+  src: url('/fonts/Sarabun/Sarabun-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: 'Sarabun', sans-serif;
+
+}
+
+body, #root {
+  height: 100vh;
+  width: 100vw;
+  font-family: 'Sarabun', sans-serif !important;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+}
+
+
+/* Calendar TaskToday */
+.fc-ellipsis {
+  display: block;
+  width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fc .fc-daygrid-event .fc-item,
+.fc .fc-daygrid-dot-event .fc-event-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fc .fc-timegrid-event .fc-event-main, 
+.fc .fc-timegrid-event .fc-event-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fc .fc-type {
+  opacity: .9;
+}
+/* End */

@@ -1,0 +1,217 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\StockCategory;
+use App\Models\StockItem;
+use App\Models\Warehouse;
+use Illuminate\Http\Request;
+
+class StockController extends Controller
+{
+    public function index(Request $request)
+    {
+        if (\Auth::user()->can('manage stock')) {
+            $query = StockItem::with(['category', 'warehouse'])->where('parent_id', parentId());
+            if ($request->filled('warehouse_id')) {
+                $query->where('warehouse_id', $request->warehouse_id);
+            }
+            $stockItems = $query->orderBy('warehouse_id')->orderBy('category_id')->orderBy('name')->orderBy('size')->paginate(datatableListPerPage())->withQueryString();
+            $warehouses = Warehouse::forDropdown();
+            return view('stock.index', compact('stockItems', 'warehouses'));
+        } else {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+    }
+
+    public function create()
+    {
+        if (\Auth::user()->can('create stock')) {
+            $categories = StockCategory::forDropdown();
+            $categoryShowSize = StockCategory::whereIn('id', array_keys($categories))
+                ->get()
+                ->pluck('show_size', 'id')
+                ->toArray();
+            $warehouses = Warehouse::forDropdown();
+
+            return view('stock.create', compact('categories', 'categoryShowSize', 'warehouses'));
+        } else {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+    }
+
+    public function store(Request $request)
+    {
+        if (\Auth::user()->can('create stock')) {
+            $validator = \Validator::make($request->all(), [
+                'name' => 'required',
+                'category_id' => 'required|exists:stock_categories,id',
+                'type' => 'required|in:reusable,consumable',
+                'warehouse_id' => 'nullable|exists:warehouses,id',
+                'quantity' => 'required|integer|min:0',
+                'unit_price' => 'required|numeric|min:0',
+                'selling_price' => 'nullable|numeric|min:0',
+            ]);
+            if ($validator->fails()) {
+                $messages = $validator->getMessageBag();
+                return redirect()->back()->with('error', $messages->first());
+            }
+            $pid = parentId();
+            $category = StockCategory::find($request->category_id);
+            $item = new StockItem();
+            $item->equipment_code = StockItem::generateEquipmentCode($pid);
+            $item->category_id = $request->category_id;
+            $item->name = $request->name;
+            $item->type = $request->type;
+            $item->size = $category && $category->show_size ? $request->size : null;
+            $item->warehouse_id = $request->warehouse_id;
+            $item->quantity = $request->quantity;
+            $item->unit_price = $request->unit_price;
+            $item->selling_price = $request->input('selling_price', 0);
+            $item->description = $request->description;
+            $item->brand_model = $request->brand_model;
+            $item->parent_id = $pid;
+            if ($request->hasFile('image')) {
+                $extension = $request->file('image')->getClientOriginalExtension();
+                $name = \Str::uuid() . '.' . $extension;
+                $request->file('image')->storeAs('upload/stock', $name, 'public');
+                $item->image = $name;
+            }
+            $item->save();
+            return redirect()->route('stock.index')->with('success', __('Stock item successfully created.'));
+        } else {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+    }
+
+    public function show(StockItem $stock)
+    {
+        //
+    }
+
+    public function edit($id)
+    {
+        if (\Auth::user()->can('edit stock')) {
+            $id = decrypt($id);
+            $stockItem = StockItem::with(['category', 'warehouse'])->where('parent_id', parentId())->findOrFail($id);
+            $categories = StockCategory::forDropdown();
+            $categoryShowSize = StockCategory::whereIn('id', array_keys($categories))
+                ->get()
+                ->pluck('show_size', 'id')
+                ->toArray();
+            $warehouses = Warehouse::forDropdown();
+
+            return view('stock.edit', compact('stockItem', 'categories', 'categoryShowSize', 'warehouses'));
+        } else {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+    }
+
+    public function update(Request $request, $id)
+    {
+        if (\Auth::user()->can('edit stock')) {
+            $validator = \Validator::make($request->all(), [
+                'name' => 'required',
+                'category_id' => 'required|exists:stock_categories,id',
+                'type' => 'required|in:reusable,consumable',
+                'warehouse_id' => 'nullable|exists:warehouses,id',
+                'quantity' => 'required|integer|min:0',
+                'unit_price' => 'required|numeric|min:0',
+                'selling_price' => 'nullable|numeric|min:0',
+            ]);
+            if ($validator->fails()) {
+                $messages = $validator->getMessageBag();
+                return redirect()->back()->with('error', $messages->first());
+            }
+            $id = decrypt($id);
+            $item = StockItem::where('parent_id', parentId())->findOrFail($id);
+            $category = StockCategory::find($request->category_id);
+            $item->name = $request->name;
+            $item->category_id = $request->category_id;
+            $item->type = $request->type;
+            $item->size = $category && $category->show_size ? $request->size : null;
+            $item->warehouse_id = $request->warehouse_id;
+            $item->quantity = $request->quantity;
+            $item->unit_price = $request->unit_price;
+            $item->selling_price = $request->input('selling_price', 0);
+            $item->description = $request->description;
+            $item->brand_model = $request->brand_model;
+            if ($request->hasFile('image')) {
+                $extension = $request->file('image')->getClientOriginalExtension();
+                $name = \Str::uuid() . '.' . $extension;
+                $request->file('image')->storeAs('upload/stock', $name, 'public');
+                $item->image = $name;
+            }
+            $item->save();
+            return redirect()->route('stock.index')->with('success', __('Stock item successfully updated.'));
+        } else {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+    }
+
+    public function quickStore(Request $request)
+    {
+        if (!\Auth::user()->can('create stock') && !\Auth::user()->can('create purchase request')) {
+            return response()->json(['success' => false, 'message' => __('Permission Denied.')], 403);
+        }
+        $validator = \Validator::make($request->all(), [
+            'name' => 'required|string|max:255',
+            'category_id' => 'required|exists:stock_categories,id',
+            'type' => 'required|in:reusable,consumable',
+            'warehouse_id' => 'nullable|exists:warehouses,id',
+            'unit_price' => 'required|numeric|min:0',
+            'selling_price' => 'nullable|numeric|min:0',
+            'brand_model' => 'nullable|string|max:255',
+            'description' => 'nullable|string|max:1000',
+            'image' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:2048',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => $validator->getMessageBag()->first()], 422);
+        }
+        $pid = parentId();
+        $category = StockCategory::find($request->category_id);
+        $item = new StockItem();
+        $item->equipment_code = StockItem::generateEquipmentCode($pid);
+        $item->category_id = $request->category_id;
+        $item->name = $request->name;
+        $item->type = $request->type;
+        $item->size = $category && $category->show_size ? ($request->size ?? null) : null;
+        $item->warehouse_id = $request->warehouse_id;
+        $item->quantity = 0;
+        $item->unit_price = $request->unit_price;
+        $item->selling_price = $request->input('selling_price', 0);
+        $item->brand_model = $request->brand_model;
+        $item->description = $request->description;
+        $item->parent_id = $pid;
+        if ($request->hasFile('image')) {
+            $extension = $request->file('image')->getClientOriginalExtension();
+            $name = \Str::uuid() . '.' . $extension;
+            $request->file('image')->storeAs('upload/stock', $name, 'public');
+            $item->image = $name;
+        }
+        $item->save();
+
+        $displayName = $item->name . ($item->size ? ' (' . $item->size . ')' : '');
+        return response()->json([
+            'success' => true,
+            'item' => [
+                'id' => $item->id,
+                'name' => $displayName,
+                'code' => $item->equipment_code,
+                'unit_price' => (float) $item->unit_price,
+            ],
+        ]);
+    }
+
+    public function destroy($id)
+    {
+        if (\Auth::user()->can('delete stock')) {
+            $id = decrypt($id);
+            $item = StockItem::where('parent_id', parentId())->findOrFail($id);
+            $item->delete();
+            return redirect()->route('stock.index')->with('success', __('Stock item successfully deleted.'));
+        } else {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+    }
+}

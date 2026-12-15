@@ -1,0 +1,614 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\StockItem;
+use App\Models\StockRequisition;
+use App\Models\StockRequisitionItem;
+use App\Models\User;
+use App\Models\Warehouse;
+use App\Services\PatrolWorkService;
+use App\Services\StockMovementService;
+use Illuminate\Http\Request;
+use InvalidArgumentException;
+
+class StockRequisitionController extends Controller
+{
+    public function __construct(
+        protected StockMovementService $stockMovementService,
+        protected PatrolWorkService $patrolWorkService
+    ) {
+    }
+
+    /**
+     * รปภ. หรือผู้ใช้ที่มีบทบาท Patrol ของ tenant เดียวกัน — ใช้เบิกของผ่านมือถือ
+     */
+    protected function canMobileRequestStock(User $user): bool
+    {
+        if ($user->type === 'security guard' || $user->type === 'security_guard') {
+            return true;
+        }
+        $pid = (int) ($user->parent_id ?? 0);
+        if ($pid <= 0) {
+            return false;
+        }
+
+        return $this->patrolWorkService->isPatrolRoleUserForParent($pid, (int) $user->id);
+    }
+
+    /**
+     * ดึงข้อมูลสำหรับฟอร์มสร้างใบเบิก (warehouses, stockItems, userDetails)
+     */
+    public function formData(Request $request)
+    {
+        $user = $request->user();
+
+        if (! $this->canMobileRequestStock($user)) {
+            return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
+        }
+
+        $pid = $user->parent_id ?? $user->id;
+
+        $warehouses = Warehouse::where('parent_id', $pid)
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get()
+            ->map(fn ($w) => [
+            'id' => $w->id,
+            'name' => $w->name,
+        ]);
+
+        $stockItems = StockItem::with(['category', 'warehouse'])
+            ->where('parent_id', $pid)
+            ->whereNotNull('warehouse_id')
+            ->orderBy('name')
+            ->get()
+            ->map(fn ($i) => [
+                'id' => $i->id,
+                'warehouse_id' => $i->warehouse_id,
+                'equipment_code' => $i->equipment_code,
+                'name' => $i->name . ($i->size ? ' (' . $i->size . ')' : ''),
+                'unit_price' => (float) ($i->selling_price ?? 0),
+                'selling_price' => (float) ($i->selling_price ?? 0),
+                'quantity' => (int) $i->quantity,
+            ]);
+
+        $userDetails = $this->getRequesterDetails([$user->id]);
+        $detail = $userDetails[$user->id] ?? ['position' => '-', 'affiliation' => '-'];
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'warehouses' => $warehouses,
+                'stock_items' => $stockItems,
+                'requester_position' => $detail['position'],
+                'requester_affiliation' => $detail['affiliation'],
+                'purposes' => StockRequisition::$purposes,
+            ],
+        ]);
+    }
+
+    /**
+     * สร้างใบเบิก (สำหรับ รปภ. / บทบาท Patrol)
+     */
+    public function submit(Request $request)
+    {
+        $user = $request->user();
+
+        if (! $this->canMobileRequestStock($user)) {
+            return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
+        }
+
+        $validator = \Validator::make($request->all(), [
+            'requester_position' => 'nullable|string|max:255',
+            'requester_affiliation' => 'nullable|string|max:255',
+            'requisition_date' => 'nullable|date',
+            'purpose' => 'required|in:operational,new_unit,replacement,other',
+            'purpose_other' => 'required_if:purpose,other|nullable|string|max:255',
+            'warehouse_id' => 'required|exists:warehouses,id',
+            'items' => 'required|array|min:1',
+            'items.*.stock_item_id' => 'required|exists:stock_items,id',
+            'items.*.quantity' => 'required|integer|min:1',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first(),
+            ], 422);
+        }
+
+        $pid = $user->parent_id ?? $user->id;
+        $items = is_string($request->items) ? json_decode($request->items, true) : $request->items;
+        $stockError = $this->validateStockAvailability($items, (int) $request->warehouse_id, $pid);
+        if ($stockError) {
+            return response()->json(['success' => false, 'message' => $stockError], 422);
+        }
+
+        $req = new StockRequisition();
+        $req->requisition_no = StockRequisition::generateRequisitionNo($pid);
+        $req->requester_id = $user->id;
+        $req->requester_name = $user->name;
+        $req->requester_position = $request->input('requester_position');
+        $req->requester_affiliation = $request->input('requester_affiliation');
+        $req->purpose = $request->input('purpose');
+        $req->purpose_other = $request->input('purpose_other');
+        $req->warehouse_id = $request->input('warehouse_id');
+        $req->requisition_date = $request->input('requisition_date') ?: now()->toDateString();
+        $req->status = 'draft';
+        $req->parent_id = $pid;
+        $req->created_by = $user->id;
+        $req->save();
+
+        $items = is_string($request->items) ? json_decode($request->items, true) : $request->items;
+
+        foreach ($items as $row) {
+            $item = StockItem::find($row['stock_item_id']);
+            $ri = new StockRequisitionItem();
+            $ri->stock_requisition_id = $req->id;
+            $ri->stock_item_id = $row['stock_item_id'];
+            $ri->quantity = $row['quantity'];
+            $ri->unit = $row['unit'] ?? 'ชิ้น';
+            $ri->unit_price = $item->selling_price ?? 0;
+            $ri->remark = $row['remark'] ?? null;
+            $ri->save();
+        }
+
+        $req->status = 'submitted';
+        $req->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'ส่งใบเบิกเรียบร้อยแล้ว',
+            'data' => [
+                'id' => $req->id,
+                'requisition_no' => $req->requisition_no,
+                'status' => $req->status,
+            ],
+        ]);
+    }
+
+    /**
+     * ประวัติใบเบิก (รปภ. / Patrol — เฉพาะของตัวเอง)
+     */
+    public function history(Request $request)
+    {
+        $user = $request->user();
+
+        if (! $this->canMobileRequestStock($user)) {
+            return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
+        }
+
+        $perPage = (int) $request->input('per_page', 10);
+        $status = $request->input('status', '');
+
+        $query = StockRequisition::with(['warehouse', 'items.stockItem'])
+            ->where('requester_id', $user->id)
+            ->orderBy('created_at', 'desc');
+
+        if ($status) {
+            $query->where('status', $status);
+        }
+
+        $paginated = $query->paginate($perPage);
+
+        $data = $paginated->map(function ($item) {
+            $totalAmount = $item->items->sum(fn ($i) => $i->quantity * $i->unit_price);
+            return [
+                'id' => $item->id,
+                'requisition_no' => $item->requisition_no,
+                'purpose' => $item->purpose,
+                'purpose_label' => StockRequisition::$purposes[$item->purpose] ?? $item->purpose,
+                'warehouse_name' => $item->warehouse?->name ?? '-',
+                'item_count' => $item->items->count(),
+                'total_amount' => $totalAmount,
+                'status' => $item->status,
+                'status_label' => StockRequisition::$statuses[$item->status] ?? $item->status,
+                'requisition_date' => ($item->requisition_date ?? $item->created_at)->format('d/m/Y'),
+                'created_at' => $item->created_at->format('d/m/Y'),
+            ];
+        });
+
+        return response()->json([
+            'success' => true,
+            'data' => $data,
+            'pagination' => [
+                'current_page' => $paginated->currentPage(),
+                'total_pages' => $paginated->lastPage(),
+                'total' => $paginated->total(),
+                'per_page' => $paginated->perPage(),
+            ],
+        ]);
+    }
+
+    /**
+     * รายละเอียดใบเบิก
+     */
+    public function show(Request $request, $id)
+    {
+        $user = $request->user();
+
+        if (! $this->canMobileRequestStock($user)) {
+            return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
+        }
+
+        $req = StockRequisition::with(['warehouse', 'items.stockItem', 'disburser', 'receiver'])
+            ->where('requester_id', $user->id)
+            ->findOrFail($id);
+
+        $items = $req->items->map(fn ($i) => [
+            'id' => $i->id,
+            'equipment_code' => $i->stockItem?->equipment_code,
+            'name' => $i->stockItem?->name,
+            'size' => $i->stockItem?->size,
+            'quantity' => $i->quantity,
+            'unit' => $i->unit ?? 'ชิ้น',
+            'unit_price' => (float) $i->unit_price,
+            'total_amount' => $i->quantity * $i->unit_price,
+            'remark' => $i->remark,
+        ]);
+
+        $totalAmount = $req->items->sum(fn ($i) => $i->quantity * $i->unit_price);
+
+        return response()->json([
+            'success' => true,
+            'data' => $this->formatRequisitionDetail($req),
+        ]);
+    }
+
+    /**
+     * แนบหลักฐานการรับสินค้า (รปภ. / Patrol เมื่อสถานะ = disbursed)
+     */
+    public function uploadReceived(Request $request, $id)
+    {
+        $user = $request->user();
+
+        if (! $this->canMobileRequestStock($user)) {
+            return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
+        }
+
+        $req = StockRequisition::where('requester_id', $user->id)->findOrFail($id);
+
+        if ($req->status !== 'disbursed') {
+            return response()->json(['success' => false, 'message' => 'สถานะไม่ถูกต้อง'], 400);
+        }
+
+        $validator = \Validator::make($request->all(), [
+            'received_attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first(),
+            ], 422);
+        }
+
+        $file = $request->file('received_attachment');
+        $name = \Str::uuid() . '.' . $file->getClientOriginalExtension();
+        $file->storeAs('upload/stock-requisition', $name, 'public');
+        $req->received_attachment = $name;
+        $req->save();
+
+        $req = StockRequisition::with(['warehouse', 'items.stockItem', 'disburser', 'receiver'])
+            ->find($req->id);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'แนบหลักฐานการรับสินค้าเรียบร้อย',
+            'data' => $this->formatRequisitionDetail($req),
+        ]);
+    }
+
+    /**
+     * บันทึกการรับสินค้าแล้ว (เปลี่ยนสถานะเป็น completed)
+     */
+    public function receive(Request $request, $id)
+    {
+        $user = $request->user();
+
+        if (! $this->canMobileRequestStock($user)) {
+            return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
+        }
+
+        $req = StockRequisition::where('requester_id', $user->id)->findOrFail($id);
+
+        if ($req->status !== 'disbursed') {
+            return response()->json(['success' => false, 'message' => 'สถานะไม่ถูกต้อง'], 400);
+        }
+
+        if (!$req->received_attachment) {
+            return response()->json(['success' => false, 'message' => 'กรุณาแนบหลักฐานการรับสินค้าก่อนกดรับสินค้า'], 400);
+        }
+
+        $req->status = 'completed';
+        $req->received_by = $user->id;
+        $req->received_at = now();
+        $req->recorded_by = $user->id;
+        $req->recorded_at = now();
+        $req->save();
+
+        $req = StockRequisition::with(['warehouse', 'items.stockItem', 'disburser', 'receiver'])
+            ->find($req->id);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'บันทึกการรับสินค้าเรียบร้อย',
+            'data' => $this->formatRequisitionDetail($req),
+        ]);
+    }
+
+    /**
+     * รายการใบเบิกทั้งหมด (สำหรับ owner/manager)
+     */
+    public function managerList(Request $request)
+    {
+        $user = $request->user();
+        if (!in_array($user->type, ['owner', 'manager'])) {
+            return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
+        }
+
+        $pid = $user->type === 'owner' ? $user->id : ($user->parent_id ?? $user->id);
+        $perPage = (int) $request->input('per_page', 10);
+        $status = $request->input('status', '');
+
+        $query = StockRequisition::with(['warehouse', 'items.stockItem'])
+            ->where('parent_id', $pid)
+            ->orderBy('created_at', 'desc');
+
+        if ($status) {
+            $query->where('status', $status);
+        }
+        if ($request->filled('date_from')) {
+            $query->whereDate('created_at', '>=', $request->input('date_from'));
+        }
+        if ($request->filled('date_to')) {
+            $query->whereDate('created_at', '<=', $request->input('date_to'));
+        }
+
+        $paginated = $query->paginate($perPage);
+
+        $data = $paginated->map(function ($item) {
+            $totalAmount = $item->items->sum(fn ($i) => $i->quantity * $i->unit_price);
+            return [
+                'id' => $item->id,
+                'requisition_no' => $item->requisition_no,
+                'requester_name' => $item->requester_name,
+                'purpose' => $item->purpose,
+                'purpose_label' => StockRequisition::$purposes[$item->purpose] ?? $item->purpose,
+                'warehouse_name' => $item->warehouse?->name ?? '-',
+                'item_count' => $item->items->count(),
+                'total_amount' => $totalAmount,
+                'status' => $item->status,
+                'status_label' => StockRequisition::$statuses[$item->status] ?? $item->status,
+                'requisition_date' => ($item->requisition_date ?? $item->created_at)->format('d/m/Y'),
+                'created_at' => $item->created_at->format('d/m/Y'),
+            ];
+        });
+
+        return response()->json([
+            'success' => true,
+            'data' => $data,
+            'pagination' => [
+                'current_page' => $paginated->currentPage(),
+                'total_pages' => $paginated->lastPage(),
+                'total' => $paginated->total(),
+                'per_page' => $paginated->perPage(),
+            ],
+        ]);
+    }
+
+    /**
+     * รายละเอียดใบเบิก (สำหรับ owner/manager)
+     */
+    public function managerShow(Request $request, $id)
+    {
+        $user = $request->user();
+        if (!in_array($user->type, ['owner', 'manager'])) {
+            return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
+        }
+
+        $pid = $user->type === 'owner' ? $user->id : ($user->parent_id ?? $user->id);
+        $req = StockRequisition::with(['warehouse', 'items.stockItem', 'disburser', 'receiver'])
+            ->where('parent_id', $pid)
+            ->findOrFail($id);
+
+        return response()->json([
+            'success' => true,
+            'data' => $this->formatRequisitionDetail($req),
+        ]);
+    }
+
+    /**
+     * แนบเอกสารที่เซ็นแล้ว (สำหรับ owner/manager)
+     */
+    public function managerUploadSigned(Request $request, $id)
+    {
+        $user = $request->user();
+        if (!in_array($user->type, ['owner', 'manager'])) {
+            return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
+        }
+
+        $validator = \Validator::make($request->all(), [
+            'signed_attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => $validator->errors()->first()], 422);
+        }
+
+        $pid = $user->type === 'owner' ? $user->id : ($user->parent_id ?? $user->id);
+        $req = StockRequisition::where('parent_id', $pid)->findOrFail($id);
+
+        if ($req->status !== 'submitted') {
+            return response()->json(['success' => false, 'message' => 'สถานะไม่ถูกต้อง'], 400);
+        }
+
+        $file = $request->file('signed_attachment');
+        $name = \Str::uuid() . '.' . $file->getClientOriginalExtension();
+        $file->storeAs('upload/stock-requisition', $name, 'public');
+        $req->signed_attachment = $name;
+        $req->status = 'approved';
+        $req->approved_by = $user->id;
+        $req->approved_at = now();
+        $req->save();
+
+        $req = StockRequisition::with(['warehouse', 'items.stockItem', 'disburser', 'receiver'])
+            ->find($req->id);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'แนบเอกสารเซ็นแล้วเรียบร้อย',
+            'data' => $this->formatRequisitionDetail($req),
+        ]);
+    }
+
+    /**
+     * จ่ายสินค้า (สำหรับ owner/manager)
+     */
+    public function managerDisburse(Request $request, $id)
+    {
+        $user = $request->user();
+        if (!in_array($user->type, ['owner', 'manager'])) {
+            return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
+        }
+
+        $pid = $user->type === 'owner' ? $user->id : ($user->parent_id ?? $user->id);
+        $req = StockRequisition::with('items.stockItem')->where('parent_id', $pid)->findOrFail($id);
+
+        if (!in_array($req->status, ['submitted', 'approved'])) {
+            return response()->json(['success' => false, 'message' => 'สถานะไม่ถูกต้อง'], 400);
+        }
+        if ($req->status === 'submitted' && !$req->signed_attachment) {
+            return response()->json(['success' => false, 'message' => 'กรุณาแนบเอกสารที่เซ็นแล้วก่อนจ่ายสินค้า'], 400);
+        }
+
+        try {
+            foreach ($req->items as $item) {
+                $stockItem = StockItem::where('id', $item->stock_item_id)
+                    ->where('parent_id', $pid)
+                    ->where('warehouse_id', $req->warehouse_id)
+                    ->first();
+                if (!$stockItem) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'ไม่พบอุปกรณ์ ' . ($item->stockItem?->name ?? '') . ' ในคลังที่เลือก',
+                    ], 400);
+                }
+                $this->stockMovementService->issue(
+                    $stockItem->id,
+                    $item->quantity,
+                    null,
+                    $pid,
+                    $user->id,
+                    $req->id,
+                    'ใบเบิก ' . $req->requisition_no
+                );
+            }
+            $req->status = 'disbursed';
+            $req->disbursed_by = $user->id;
+            $req->disbursed_at = now();
+            $req->save();
+
+            $req = StockRequisition::with(['warehouse', 'items.stockItem', 'disburser', 'receiver'])
+                ->find($req->id);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'จ่ายสินค้าเรียบร้อย',
+                'data' => $this->formatRequisitionDetail($req),
+            ]);
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 400);
+        }
+    }
+
+    protected function validateStockAvailability(array $items, int $warehouseId, int $parentId): ?string
+    {
+        $grouped = collect($items)->groupBy('stock_item_id')->map(fn ($g) => $g->sum(fn ($r) => (int) ($r['quantity'] ?? 0)));
+        foreach ($grouped as $stockItemId => $totalQty) {
+            $stockItem = StockItem::with('category')
+                ->where('id', $stockItemId)
+                ->where('parent_id', $parentId)
+                ->where('warehouse_id', $warehouseId)
+                ->first();
+            if (!$stockItem) {
+                return __('ไม่พบอุปกรณ์ในคลังที่เลือก');
+            }
+            if ($stockItem->quantity < $totalQty) {
+                $unit = $stockItem->category?->name ?? 'ชิ้น';
+                return __('จำนวน :item ในคลังไม่เพียงพอ (มี :avail :unit ขอเบิก :req)', [
+                    'item' => $stockItem->name . ($stockItem->size ? ' (' . $stockItem->size . ')' : ''),
+                    'avail' => $stockItem->quantity,
+                    'unit' => $unit,
+                    'req' => $totalQty,
+                ]);
+            }
+        }
+        return null;
+    }
+
+    protected function formatRequisitionDetail($req)
+    {
+        $req = $req->loadMissing(['warehouse', 'items.stockItem', 'disburser', 'receiver']);
+        $items = $req->items->map(fn ($i) => [
+            'id' => $i->id,
+            'equipment_code' => $i->stockItem?->equipment_code,
+            'name' => $i->stockItem?->name,
+            'size' => $i->stockItem?->size,
+            'quantity' => $i->quantity,
+            'unit' => $i->unit ?? 'ชิ้น',
+            'unit_price' => (float) $i->unit_price,
+            'total_amount' => $i->quantity * $i->unit_price,
+            'remark' => $i->remark,
+        ]);
+        $totalAmount = $req->items->sum(fn ($i) => $i->quantity * $i->unit_price);
+
+        return [
+            'id' => $req->id,
+            'requisition_no' => $req->requisition_no,
+            'requester_name' => $req->requester_name,
+            'requester_position' => $req->requester_position,
+            'requester_affiliation' => $req->requester_affiliation,
+            'purpose' => $req->purpose,
+            'purpose_label' => StockRequisition::$purposes[$req->purpose] ?? $req->purpose,
+            'purpose_other' => $req->purpose_other,
+            'warehouse_name' => $req->warehouse?->name ?? '-',
+            'status' => $req->status,
+            'status_label' => StockRequisition::$statuses[$req->status] ?? $req->status,
+            'requisition_date' => ($req->requisition_date ?? $req->created_at)->format('d/m/Y'),
+            'signed_attachment_url' => $req->signed_attachment
+                ? asset('storage/upload/stock-requisition/' . $req->signed_attachment)
+                : null,
+            'received_attachment_url' => $req->received_attachment
+                ? asset('storage/upload/stock-requisition/' . $req->received_attachment)
+                : null,
+            'items' => $items,
+            'total_amount' => $totalAmount,
+            'disbursed_at' => $req->disbursed_at?->format('d/m/Y H:i'),
+            'disburser_name' => $req->disburser?->name,
+            'received_at' => $req->received_at?->format('d/m/Y H:i'),
+            'receiver_name' => $req->receiver?->name,
+            'created_at' => $req->created_at->format('d/m/Y'),
+        ];
+    }
+
+    protected function getRequesterDetails(array $userIds): array
+    {
+        $result = [];
+        $users = User::with('guards.types')->whereIn('id', $userIds)->get();
+        $contractUsers = \App\Models\ContractUser::whereIn('user_id', $userIds)->orderByDesc('id')->get()->groupBy('user_id');
+        $typeLabels = ['security guard' => 'พนักงานรักษาความปลอดภัย', 'manager' => 'ผู้จัดการ', 'owner' => 'เจ้าของ'];
+        foreach ($users as $u) {
+            $cu = $contractUsers->get($u->id)?->first();
+            $position = $u->guards?->types?->name ?? $cu?->position_label ?? ($typeLabels[$u->type] ?? $u->type ?? '-');
+            $affiliation = $cu?->unit_name ?? '-';
+            if ($affiliation === '-' && $u->type === 'security guard') {
+                $sched = \App\Models\Scheduling::where('guard_id', $u->id)->where('end_date', '>=', now())->latest()->first();
+                $affiliation = $sched?->clients?->name ?? '-';
+            }
+            $result[$u->id] = ['position' => $position ?: '-', 'affiliation' => $affiliation ?: '-'];
+        }
+        return $result;
+    }
+}

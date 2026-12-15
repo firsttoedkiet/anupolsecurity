@@ -1,0 +1,70 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class StockMovement extends Model
+{
+    protected $fillable = [
+        'type',
+        'stock_item_id',
+        'quantity',
+        'to_warehouse_id',
+        'to_stock_item_id',
+        'note',
+        'reference',
+        'parent_id',
+        'created_by',
+        'stock_requisition_id',
+        'goods_receipt_id',
+    ];
+
+    protected $casts = [
+        'quantity' => 'integer',
+    ];
+
+    public static $types = [
+        'receive' => 'รับเข้า',
+        'issue' => 'จ่ายออก',
+        'transfer' => 'โอนระหว่างคลัง',
+    ];
+
+    public function stockItem()
+    {
+        return $this->belongsTo(StockItem::class);
+    }
+
+    public function toWarehouse()
+    {
+        return $this->belongsTo(Warehouse::class, 'to_warehouse_id');
+    }
+
+    public function toStockItem()
+    {
+        return $this->belongsTo(StockItem::class, 'to_stock_item_id');
+    }
+
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function stockRequisition()
+    {
+        return $this->belongsTo(StockRequisition::class);
+    }
+
+    public function goodsReceipt()
+    {
+        return $this->belongsTo(GoodsReceipt::class);
+    }
+
+    /**
+     * รายการที่บันทึกจากหน้าระบบด้วยมือ (แก้ไข/ลบได้ ไม่ผูกใบรับหรือใบเบิก)
+     */
+    public function getIsStandaloneManualAttribute(): bool
+    {
+        return $this->goods_receipt_id === null && $this->stock_requisition_id === null;
+    }
+}

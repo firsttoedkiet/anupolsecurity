@@ -1,0 +1,128 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\ResignationForm;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+class ResignationFormSignatureImageService
+{
+    private const DISK = 'public';
+
+    private const STORAGE_DIR = 'upload/resignation-form/pads';
+
+    private const MAX_BYTES = 524288;
+
+    /** @var array<string, string> */
+    private const ROLE_COLUMNS = [
+        'applicant' => 'applicant_signature',
+        'operations_staff' => 'operations_staff_signature',
+        'operations_manager' => 'operations_manager_signature',
+        'hr' => 'hr_signature',
+        'finance' => 'finance_signature',
+        'managing_director' => 'managing_director_signature',
+        'appointment_officer' => 'appointment_officer_signature',
+    ];
+
+    public function syncInlineSignatures(ResignationForm $form, Request $request): void
+    {
+        $updates = [];
+
+        foreach (self::ROLE_COLUMNS as $role => $column) {
+            $clearKey = 'signature_clear_' . $role;
+            if ($request->boolean($clearKey)) {
+                $this->deleteStoredFileIfExists($form->{$column});
+                $updates[$column] = null;
+
+                continue;
+            }
+
+            $dataKey = 'signature_' . $role;
+            $dataUrl = $request->input($dataKey);
+            if (! is_string($dataUrl) || $dataUrl === '') {
+                continue;
+            }
+
+            $binary = $this->decodeValidatedPngDataUrl($dataUrl);
+            $this->deleteStoredFileIfExists($form->{$column});
+            $updates[$column] = $this->storePng($form->id, $role, $binary);
+        }
+
+        if ($updates !== []) {
+            $form->update($updates);
+        }
+    }
+
+    public function deleteSignatureFiles(ResignationForm $form): void
+    {
+        foreach (self::ROLE_COLUMNS as $column) {
+            $this->deleteStoredFileIfExists($form->{$column});
+        }
+    }
+
+    private function decodeValidatedPngDataUrl(string $dataUrl): string
+    {
+        if (! str_starts_with($dataUrl, 'data:image/png;base64,')) {
+            throw ValidationException::withMessages([
+                'signature' => __('รูปแบบลายเซ็นไม่ถูกต้อง'),
+            ]);
+        }
+
+        $encoded = substr($dataUrl, strlen('data:image/png;base64,'));
+        $encoded = preg_replace('/\s+/', '', $encoded) ?? '';
+        $binary = base64_decode($encoded, true);
+        if ($binary === false) {
+            throw ValidationException::withMessages([
+                'signature' => __('ไม่สามารถถอดรหัสลายเซ็นได้'),
+            ]);
+        }
+        if (strlen($binary) > self::MAX_BYTES) {
+            throw ValidationException::withMessages([
+                'signature' => __('ขนาดลายเซ็นใหญ่เกินกำหนด'),
+            ]);
+        }
+        if (strlen($binary) < 8 || substr($binary, 0, 8) !== "\x89PNG\r\n\x1a\n") {
+            throw ValidationException::withMessages([
+                'signature' => __('ไฟล์ลายเซ็นไม่ใช่ PNG ที่ถูกต้อง'),
+            ]);
+        }
+
+        return $binary;
+    }
+
+    private function storePng(int $formId, string $role, string $binary): string
+    {
+        $name = 'rf-' . $formId . '-' . $role . '-' . Str::random(8) . '.png';
+        $path = self::STORAGE_DIR . '/' . $name;
+        Storage::disk(self::DISK)->put($path, $binary);
+
+        return $path;
+    }
+
+    private function deleteStoredFileIfExists(?string $relativePath): void
+    {
+        if ($relativePath === null || $relativePath === '') {
+            return;
+        }
+        if (Storage::disk(self::DISK)->exists($relativePath)) {
+            Storage::disk(self::DISK)->delete($relativePath);
+        }
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function inlineSignatureRules(): array
+    {
+        $rules = [];
+        foreach (array_keys(self::ROLE_COLUMNS) as $role) {
+            $rules['signature_' . $role] = 'nullable|string|max:750000';
+            $rules['signature_clear_' . $role] = 'nullable|in:0,1';
+        }
+
+        return $rules;
+    }
+}

@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class ClientLocation extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'client_id',
+        'site_name',
+        'location',
+        'site_instruction',
+        'latitude',
+        'longitude',
+        'radius',
+        'sub_sites',
+    ];
+
+    protected $casts = [
+        'sub_sites' => 'array',
+    ];
+
+    public function client(): BelongsTo
+    {
+        return $this->belongsTo(Client::class, 'client_id');
+    }
+
+    /**
+     * ป้ายสั้นสำหรับตาราง: ชื่อลูกค้า (User) — ไซต์หลัก
+     */
+    public function mainSiteShortLabel(): string
+    {
+        $clientName = trim((string) ($this->client?->users?->name ?? ''));
+        $site = trim((string) ($this->site_name ?: $this->location ?: ''));
+        if ($site === '') {
+            $site = __('Site');
+        }
+
+        return ($clientName !== '' ? $clientName.' — ' : '').$site;
+    }
+
+    /**
+     * ป้ายสำหรับ dropdown: ชื่อลูกค้า — ไซต์หลัก (#id)
+     */
+    public function mainSiteOptionLabel(): string
+    {
+        return $this->mainSiteShortLabel().' (#'.$this->id.')';
+    }
+}

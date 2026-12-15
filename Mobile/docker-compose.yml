@@ -1,0 +1,16 @@
+services:
+  mobile:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: anupol-mobile
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+    networks:
+      - webnet
+
+networks:
+  webnet:
+    external: true
+    name: webnet

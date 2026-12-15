@@ -1,0 +1,80 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Schema;
+
+class GeneralSetting extends Model
+{
+    protected $table = 'general_settings';
+
+    protected $fillable = [
+        'parent_id',
+        'rate_fine',
+        'rate_fine_early_checkout',
+        'rate_hourly',
+        'rate_ot',
+        'shift_morning_lineup_notify',
+        'shift_morning_normal_notify',
+        'shift_morning_late_notify',
+        'shift_morning_absent_notify',
+        'shift_night_lineup_notify',
+        'shift_night_normal_notify',
+        'shift_night_late_notify',
+        'shift_night_absent_notify',
+        'check_spot_max_minutes',
+        'check_spot_min_interval_minutes',
+        'replacement_grace_minutes',
+    ];
+
+    protected $casts = [
+        'rate_fine' => 'decimal:2',
+        'rate_fine_early_checkout' => 'decimal:2',
+        'rate_hourly' => 'decimal:2',
+        'rate_ot' => 'decimal:2',
+    ];
+
+    public static function getForParent(int $parentId): array
+    {
+        $row = self::where('parent_id', $parentId)->first();
+        $defaults = (new self)->getAttributeNamesWithDefaults();
+        if (! $row) {
+            return $defaults;
+        }
+
+        $merged = $defaults;
+        foreach (array_keys($defaults) as $key) {
+            if (! Schema::hasColumn((new self)->getTable(), $key)) {
+                continue;
+            }
+            $value = $row->getAttribute($key);
+            if ($value !== null) {
+                $merged[$key] = $value;
+            }
+        }
+
+        return $merged;
+    }
+
+    protected function getAttributeNamesWithDefaults(): array
+    {
+        return [
+            'rate_fine' => '0',
+            'rate_fine_early_checkout' => '50',
+            'rate_hourly' => '0',
+            'rate_ot' => '0',
+            'shift_morning_lineup_notify' => '06:30',
+            'shift_morning_normal_notify' => '06:55',
+            'shift_morning_late_notify' => '07:06',
+            'shift_morning_absent_notify' => '07:30',
+            'shift_night_lineup_notify' => '18:30',
+            'shift_night_normal_notify' => '18:55',
+            'shift_night_late_notify' => '19:06',
+            'shift_night_absent_notify' => '19:30',
+            'check_spot_max_minutes' => '30',
+            'check_spot_min_interval_minutes' => '60',
+            'replacement_grace_minutes' => '60',
+        ];
+    }
+}

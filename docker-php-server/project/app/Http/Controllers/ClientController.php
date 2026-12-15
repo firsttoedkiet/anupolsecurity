@@ -1,0 +1,719 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Exports\ClientImportTemplateExport;
+use App\Http\Requests\ClientIndexRequest;
+use App\Models\Client;
+use App\Services\ClientExportService;
+use App\Services\ClientImportService;
+use App\Services\ClientListService;
+use App\Services\ClientMapPinsService;
+use App\Models\ClientLocation;
+use App\Models\Contract;
+use App\Models\Notification;
+use App\Models\ParameterZone;
+use App\Models\Subscription;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Validation\Rule;
+use Maatwebsite\Excel\Facades\Excel;
+use Spatie\Permission\Models\Role;
+
+class ClientController extends Controller
+{
+    public function __construct(
+        private ClientImportService $clientImportService,
+        private ClientExportService $clientExportService,
+        private ClientMapPinsService $clientMapPinsService,
+        private ClientListService $clientListService
+    ) {
+    }
+
+    public function index(ClientIndexRequest $request)
+    {
+        if (\Auth::user()->can('manage client')) {
+            $parentId = parentId();
+            $filters = $request->validated();
+            $clients = $this->clientListService->getPaginatedForIndex($parentId, $filters);
+            $parameterZones = ParameterZone::where('parent_id', $parentId)->orderBy('name')->get(['id', 'name']);
+            $contractStatuses = Client::$contract_status;
+
+            return view('clients.index', compact('clients', 'parameterZones', 'contractStatuses'));
+        } else {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+    }
+
+    /**
+     * ส่งออกรายการลูกค้าเป็น Excel (ชีตลูกค้า + ชีตไซต์) — ใช้ชุดกรองเดียวกับหน้า index
+     */
+    public function exportExcel(ClientIndexRequest $request)
+    {
+        if (!\Auth::user()->can('manage client')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $filters = $request->validated();
+        $export = $this->clientExportService->createClientListExport(parentId(), $filters);
+        $filename = 'clients_export_' . date('Y-m-d_His') . '.xlsx';
+
+        return Excel::download($export, $filename, \Maatwebsite\Excel\Excel::XLSX);
+    }
+
+    public function create()
+    {
+        if (\Auth::user()->can('create client')) {
+            $clientNumber = $this->clientNumber();
+            $contract_status = Client::$contract_status;
+            $contract = getSettingsValByName('contract');
+            $parameterZoneOptions = $this->parameterZoneSelectOptions();
+
+            return view('clients.create', compact('contract_status', 'clientNumber', 'contract', 'parameterZoneOptions'));
+        } else {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+    }
+
+
+    public function store(Request $request)
+    {
+        if (\Auth::user()->can('create client')) {
+
+            $parentId = parentId();
+            $validator = \Validator::make(
+                $request->all(),
+                [
+                    'name' => 'required',
+                    'email' => 'required|email|unique:users',
+                    'phone_number' => 'required',
+                    'contract_end_date' => 'required',
+                    'contract_start_date' => 'required',
+                    'address' => 'required',
+                    'parameter_zone_id' => [
+                        'nullable',
+                        Rule::exists('parameter_zones', 'id')->where('parent_id', $parentId),
+                    ],
+                ]
+            );
+            if ($validator->fails()) {
+                $messages = $validator->getMessageBag();
+
+                return redirect()->back()->with('error', $messages->first())->withInput();
+            }
+
+            $ids = parentId();
+            $authUser = \App\Models\User::find($ids);
+            $totalClient = $authUser->totalClient();
+            $subscription = Subscription::find($authUser->subscription);
+            if ($totalClient >= $subscription->client_limit && $subscription->client_limit != 0) {
+                return redirect()->back()->with('error', __('Your client limit is over, please upgrade your subscription.'));
+            }
+            $userRole = Role::where('parent_id', parentId())->where('name', 'client')->first();
+            $client = new User();
+            $client->name = $request->name;
+            $client->email = $request->email;
+            $client->phone_number = $request->phone_number;
+            $client->password = \Hash::make(123456);
+            $client->type = $userRole->name;
+            $client->profile = 'avatar.jpg';
+            $client->lang = 'english';
+            $client->parent_id = parentId();
+            $client->email_verified_at = now();
+            $client->save();
+            $client->assignRole($userRole);
+            if ($request->hasFile('profile')) {
+                $tenantFilenameWithExt = $request->file('profile')->getClientOriginalName();
+                $tenantFilename = pathinfo($tenantFilenameWithExt, PATHINFO_FILENAME);
+                $tenantExtension = $request->file('profile')->getClientOriginalExtension();
+                $tenantFileName = $tenantFilename . '_' . time() . '.' . $tenantExtension;
+
+                $request->file('profile')->storeAs('upload/profile', $tenantFileName, 'public');
+                $client->profile = $tenantFileName;
+                $client->save();
+            }
+
+            if (!empty($client)) {
+                $clientDetail = new Client();
+                $clientDetail->user_id = $client->id;
+                $clientDetail->client_id = $this->clientNumber();
+                $clientDetail->parent_id = parentId();
+                $clientDetail->address = $request->address;
+                $clientDetail->tax_id = $request->tax_id;
+                $clientDetail->latitude = $this->singleLatLng($request->client_latitude);
+                $clientDetail->longitude = $this->singleLatLng($request->client_longitude);
+                $clientDetail->contract_start_date = $request->contract_start_date;
+                $clientDetail->contract_end_date = $request->contract_end_date;
+                $clientDetail->contract_status = $request->contract_status;
+                $clientDetail->contract_notes = $request->contract_notes;
+                $clientDetail->parameter_zone_id = $request->filled('parameter_zone_id') ? (int) $request->parameter_zone_id : null;
+                $clientDetail->save();
+                if (!empty($clientDetail)) {
+                    foreach ($request->site_name ?? [] as $key => $value) {
+                        if (trim((string) ($value ?? '')) === '') {
+                            continue;
+                        }
+                        $clientLocation = new ClientLocation();
+                        $clientLocation->client_id = $clientDetail->id;
+                        $clientLocation->parent_id = parentId();
+                        $clientLocation->site_name = $request->site_name[$key];
+                        $clientLocation->location = $this->buildLocationString($request->address, $request->site_name[$key]);
+                        $clientLocation->site_instruction = $request->site_instruction[$key];
+                        $clientLocation->latitude = $request->latitude[$key] ?? null;
+                        $clientLocation->longitude = $request->longitude[$key] ?? null;
+                        $clientLocation->radius = isset($request->radius[$key]) && $request->radius[$key] !== '' ? (int) $request->radius[$key] : null;
+                        $clientLocation->sub_sites = $this->buildSubSitesFromRequest($request, $key);
+                        $clientLocation->save();
+                    }
+                }
+            }
+
+            $Contract = new Contract();
+            $Contract->user_id = $client->id;
+            $Contract->contract = $request->contract;
+            $Contract->parent_id = parentId();
+            $Contract->save();
+
+            $module = 'client_create';
+            $notification = Notification::where('parent_id', parentId())->where('module', $module)->first();
+            $setting = settings();
+            $errorMessage = '';
+            if (!empty($notification)) {
+                $notificationResponse = MessageReplace($notification, $clientDetail->id);
+                $datas = [
+                    'subject' => $notificationResponse['subject'],
+                    'message' => $notificationResponse['message'],
+                    'module'  => $module,
+                    'logo'    => $setting['company_logo'],
+                ];
+
+                if ($notification->enabled_email == 1) {
+                    $to = $request->email;
+                    $response = commonEmailSend($to, $datas);
+                    if ($response['status'] == 'error') {
+                        $errorMessage = $response['message'];
+                    }
+                }
+
+                if ($notification->enabled_sms == 1) {
+                    $twilio_sid = getSettingsValByName('twilio_sid');
+                    if (!empty($twilio_sid)) {
+                        send_twilio_msg($request->phone_number, $notificationResponse['sms_message']);
+                    }
+                }
+            }
+
+            return redirect()->route('client.index')->with('success', __('Client successfully created.') . '</br>' . $errorMessage);
+        } else {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+    }
+
+
+    public function show($ids)
+    {
+        if (\Auth::user()->can('show client')) {
+            $id = Crypt::decrypt($ids);
+            $client = User::with([
+                'clients.parameterZone',
+                'clients.location' => static function ($q): void {
+                    $q->orderBy('id');
+                },
+            ])->find($id);
+            $clientMapPins = $this->clientMapPinsService->pinsForUser($client);
+
+            return view('clients.show', compact('client', 'clientMapPins'));
+        } else {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+    }
+
+
+    public function edit($ids)
+    {
+        if (\Auth::user()->can('edit client')) {
+            $id = Crypt::decrypt($ids);
+            $client = User::with([
+                'clients.parameterZone',
+                'clients.location' => static function ($q): void {
+                    $q->orderBy('id');
+                },
+            ])->find($id);
+            $contract_status = Client::$contract_status;
+            $parameterZoneOptions = $this->parameterZoneSelectOptions();
+            $clientMapPins = $this->clientMapPinsService->pinsForUser($client);
+
+            return view('clients.edit', compact('client', 'contract_status', 'parameterZoneOptions', 'clientMapPins'));
+        } else {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+    }
+
+
+    public function update(Request $request, $id)
+    {
+        if (\Auth::user()->can('create client')) {
+            $id = Crypt::decrypt($id);
+            $parentId = parentId();
+
+            $validator = \Validator::make(
+                $request->all(),
+                [
+                    'name' => 'required',
+                    'email' => 'required|email|unique:users,email,' . $id,
+                    'phone_number' => 'required',
+                    'contract_end_date' => 'required',
+                    'contract_start_date' => 'required',
+                    'address' => 'required',
+                    'parameter_zone_id' => [
+                        'nullable',
+                        Rule::exists('parameter_zones', 'id')->where('parent_id', $parentId),
+                    ],
+                ]
+            );
+            if ($validator->fails()) {
+                $messages = $validator->getMessageBag();
+
+                return redirect()->back()->with('error', $messages->first());
+            }
+            $client = User::find($id);
+            $ids = [];
+            foreach ($client->clients->location as $key => $value) {
+                $ids[$value->id] = $value->id;
+            }
+            $client->name = $request->name;
+            $client->email = $request->email;
+            $client->phone_number = $request->phone_number;
+            $client->save();
+            if ($request->hasFile('profile')) {
+                $tenantFilenameWithExt = $request->file('profile')->getClientOriginalName();
+                $tenantFilename = pathinfo($tenantFilenameWithExt, PATHINFO_FILENAME);
+                $tenantExtension = $request->file('profile')->getClientOriginalExtension();
+                $tenantFileName = $tenantFilename . '_' . time() . '.' . $tenantExtension;
+                
+                $request->file('profile')->storeAs('upload/profile', $tenantFileName, 'public');
+                $client->profile = $tenantFileName;
+                $client->save();
+            }
+            if (!empty($client)) {
+                $clientDetail = Client::where('user_id', $client->id)->first();
+                $clientDetail->address = $request->address;
+                $clientDetail->tax_id = $request->tax_id;
+                $clientDetail->latitude = $this->singleLatLng($request->client_latitude);
+                $clientDetail->longitude = $this->singleLatLng($request->client_longitude);
+                $clientDetail->contract_start_date = $request->contract_start_date;
+                $clientDetail->contract_end_date = $request->contract_end_date;
+                $clientDetail->contract_status = $request->contract_status;
+                $clientDetail->contract_notes = $request->contract_notes;
+                $clientDetail->parameter_zone_id = $request->filled('parameter_zone_id') ? (int) $request->parameter_zone_id : null;
+                $clientDetail->save();
+                if (!empty($clientDetail)) {
+                    foreach ($request->site_name ?? [] as $key => $value) {
+                        if (trim((string) ($value ?? '')) === '') {
+                            continue;
+                        }
+                        if (isset($request->id[$key]) && in_array($request->id[$key], $ids)) {
+                            $clientLocation = ClientLocation::find($request->id[$key]);
+                            $clientLocation->site_name = $request->site_name[$key];
+                            $clientLocation->location = $this->buildLocationString($request->address, $request->site_name[$key]);
+                            $clientLocation->site_instruction = $request->site_instruction[$key];
+                            $clientLocation->latitude = $request->latitude[$key] ?? null;
+                            $clientLocation->longitude = $request->longitude[$key] ?? null;
+                            $clientLocation->radius = isset($request->radius[$key]) && $request->radius[$key] !== '' ? (int) $request->radius[$key] : null;
+                            $clientLocation->sub_sites = $this->buildSubSitesFromRequest($request, $key);
+                            $clientLocation->save();
+                            unset($ids[$request->id[$key]]);
+                        } else {
+                            $clientLocation = new ClientLocation();
+                            $clientLocation->client_id = $clientDetail->id;
+                            $clientLocation->parent_id = parentId();
+                            $clientLocation->site_name = $request->site_name[$key];
+                            $clientLocation->location = $this->buildLocationString($request->address, $request->site_name[$key]);
+                            $clientLocation->site_instruction = $request->site_instruction[$key];
+                            $clientLocation->latitude = $request->latitude[$key] ?? null;
+                            $clientLocation->longitude = $request->longitude[$key] ?? null;
+                            $clientLocation->radius = isset($request->radius[$key]) && $request->radius[$key] !== '' ? (int) $request->radius[$key] : null;
+                            $clientLocation->sub_sites = $this->buildSubSitesFromRequest($request, $key);
+                            $clientLocation->save();
+                        }
+                    }
+
+                    if (count($ids) > 0) {
+                        foreach ($ids as $key => $id) {
+                            if ($id) {
+                                $location = ClientLocation::find($id);
+                                if ($location) {
+                                    $location->delete();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            return redirect()->route('client.index')->with('success', __('Client successfully updated.'));
+        } else {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+    }
+
+
+    public function destroy($id)
+    {
+        if (\Auth::user()->can('delete client')) {
+            $id = Crypt::decrypt($id);
+            $client = User::find($id);
+            if (!empty($client)) {
+                $clientDetail = Client::where('user_id', $client->id)->first();
+                if (!empty($clientDetail)) {
+                    $clientLocation = ClientLocation::where('client_id', $clientDetail->id)->first();
+                    if ($clientLocation) {
+                        $clientLocation->delete();
+                    }
+                    $clientDetail->delete();
+                }
+                $client->delete();
+                return redirect()->route('client.index')->with('success', __('Client successfully deleted.'));
+            } else {
+                return redirect()->back()->with('error', __('Client not found.'));
+            }
+        } else {
+            return redirect()->back()->with('error', __('Permission denied.'));
+        }
+    }
+    public function clientNumber()
+    {
+        $latestclient = Client::where('parent_id', parentId())->latest()->first();
+        if ($latestclient == null) {
+            return 1;
+        } else {
+            return $latestclient->client_id + 1;
+        }
+    }
+
+    public function importTemplate()
+    {
+        if (\Auth::user()->can('create client')) {
+            return Excel::download(new ClientImportTemplateExport(parentId()), 'client_import_template.xlsx', \Maatwebsite\Excel\Excel::XLSX);
+        }
+        return redirect()->back()->with('error', __('Permission Denied.'));
+    }
+
+    public function import(Request $request)
+    {
+        if (!\Auth::user()->can('create client')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $parentIdForImport = parentId();
+        $request->validate([
+            'import_file' => 'required|file|mimes:csv,txt,xlsx,xls|max:5120',
+        ]);
+
+        $file = $request->file('import_file');
+        $path = $file->getRealPath();
+        $extension = strtolower($file->getClientOriginalExtension());
+        $spreadsheet = null;
+
+        if (in_array($extension, ['xlsx', 'xls'])) {
+            $spreadsheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($path);
+            $dataSheet = null;
+            foreach ($spreadsheet->getAllSheets() as $s) {
+                if ($s->getSheetState() === \PhpOffice\PhpSpreadsheet\Worksheet\Worksheet::SHEETSTATE_HIDDEN) {
+                    continue;
+                }
+                $firstRow = $s->rangeToArray('A1:' . $s->getHighestColumn() . '1', null, true, true, false)[0] ?? [];
+                $hasName = in_array('ชื่อ', $firstRow, true) || in_array('name', $firstRow, true);
+                $hasEmail = in_array('อีเมล', $firstRow, true) || in_array('email', $firstRow, true);
+                if ($hasName && $hasEmail) {
+                    $dataSheet = $s;
+                    break;
+                }
+            }
+            $sheet = $dataSheet ?? $spreadsheet->getActiveSheet();
+            $rows = $sheet->toArray();
+        } else {
+            $rows = array_map('str_getcsv', file($path));
+        }
+
+        if (empty($rows)) {
+            return redirect()->back()->with('error', __('File is empty.'));
+        }
+
+        $header = array_map(function ($h) {
+            $v = is_scalar($h) ? (string) $h : '';
+            return trim(preg_replace('/^\xEF\xBB\xBF/', '', $v));
+        }, $rows[0]);
+
+        $col = fn ($th, $en) => (array_search($th, $header) !== false) ? array_search($th, $header) : array_search($en, $header);
+        $colFirst = fn (...$names) => array_reduce($names, fn ($r, $n) => $r !== false ? $r : $col($n, $n), false);
+        $cols = [
+            'name' => $col('ชื่อ', 'name'),
+            'email' => $col('อีเมล', 'email'),
+            'phone' => $col('หมายเลขโทรศัพท์', 'phone'),
+            'address' => $col('ที่อยู่', 'address'),
+            'tax_id' => $col('เลขประจำตัวผู้เสียภาษี', 'tax_id'),
+            'contract_start' => $colFirst('วันที่เริ่มสัญญา', 'วันเริ่มสัญญา', 'contract_start_date'),
+            'contract_end' => $colFirst('วันที่สิ้นสุดสัญญา', 'วันสิ้นสุดสัญญา', 'contract_end_date'),
+            'contract_notes' => $colFirst('บันทึกสัญญา', 'หมายเหตุสัญญา', 'contract_notes'),
+            'latitude' => $col('ละติจูด', 'latitude'),
+            'longitude' => $col('ลองจิจูด', 'longitude'),
+            'zone' => $colFirst('โซน', 'zone', 'parameter_zone', 'Define Zone'),
+        ];
+
+        if ($cols['name'] === false || $cols['email'] === false || $cols['phone'] === false || $cols['address'] === false) {
+            return redirect()->back()->with('error', __('CSV must have ชื่อ, อีเมล, หมายเลขโทรศัพท์, ที่อยู่ columns.'));
+        }
+
+        $parentId = $parentIdForImport;
+        $authUser = User::find($parentId);
+        $totalClient = $authUser->totalClient();
+        $subscription = Subscription::find($authUser->subscription);
+        if ($subscription->client_limit != 0 && $totalClient + count($rows) - 1 > $subscription->client_limit) {
+            return redirect()->back()->with('error', __('Your client limit will be exceeded.'));
+        }
+
+        $userRole = Role::where('parent_id', $parentId)->where('name', 'client')->first();
+        if (!$userRole) {
+            return redirect()->back()->with('error', __('Client role not found.'));
+        }
+
+        $contract = getSettingsValByName('contract') ?? '';
+        $updateExisting = (bool) $request->input('update_existing', false);
+        $imported = 0;
+        $skipped = 0;
+        $errors = [];
+
+        for ($i = 1; $i < count($rows); $i++) {
+            $row = $rows[$i];
+            $name = trim($this->getCell($row, $cols['name']));
+            $email = trim($this->getCell($row, $cols['email']));
+            $phone = trim($this->getCell($row, $cols['phone']));
+            $address = trim($this->getCell($row, $cols['address']));
+
+            if ($name === '' || $email === '' || $phone === '' || $address === '') {
+                $skipped++;
+                continue;
+            }
+
+            $existingUser = User::where('email', $email)->where('parent_id', $parentId)->first();
+            if ($existingUser) {
+                if (!$updateExisting) {
+                    $skipped++;
+                    $errors[] = __('Row :row: Email :email already exists.', ['row' => $i + 1, 'email' => $email]);
+                    continue;
+                }
+                $client = $existingUser;
+                $clientDetail = Client::where('user_id', $client->id)->first();
+                if (!$clientDetail) {
+                    $skipped++;
+                    continue;
+                }
+                $client->name = $name;
+                $client->phone_number = $phone;
+                $client->save();
+                $clientDetail->address = $address;
+                $clientDetail->tax_id = $this->getCell($row, $cols['tax_id']) ?: null;
+                $clientDetail->contract_start_date = $this->parseDate($this->getCell($row, $cols['contract_start'])) ?? $clientDetail->contract_start_date;
+                $clientDetail->contract_end_date = $this->parseDate($this->getCell($row, $cols['contract_end'])) ?? $clientDetail->contract_end_date;
+                $clientDetail->contract_status = 'Runing';
+                $clientDetail->contract_notes = $this->getCell($row, $cols['contract_notes']) ?: $clientDetail->contract_notes;
+                $clientDetail->latitude = $this->singleLatLng($this->getCell($row, $cols['latitude']));
+                $clientDetail->longitude = $this->singleLatLng($this->getCell($row, $cols['longitude']));
+                $zoneCell = $cols['zone'] !== false ? trim((string) $this->getCell($row, $cols['zone'])) : '';
+                $clientDetail->parameter_zone_id = $this->resolveImportedClientParameterZoneId($parentId, $zoneCell);
+                $clientDetail->save();
+                $imported++;
+            } else {
+                $client = new User();
+                $client->name = $name;
+                $client->email = $email;
+                $client->phone_number = $phone;
+                $client->password = \Hash::make(123456);
+                $client->type = $userRole->name;
+                $client->profile = 'avatar.jpg';
+                $client->lang = 'english';
+                $client->parent_id = $parentId;
+                $client->email_verified_at = now();
+                $client->save();
+                $client->assignRole($userRole);
+
+                $clientDetail = new Client();
+                $clientDetail->user_id = $client->id;
+                $clientDetail->client_id = $this->clientNumber();
+                $clientDetail->parent_id = $parentId;
+                $clientDetail->address = $address;
+                $clientDetail->tax_id = $this->getCell($row, $cols['tax_id']) ?: null;
+                $clientDetail->contract_start_date = $this->parseDate($this->getCell($row, $cols['contract_start'])) ?? now()->format('Y-m-d');
+                $clientDetail->contract_end_date = $this->parseDate($this->getCell($row, $cols['contract_end'])) ?? now()->addYear()->format('Y-m-d');
+                $clientDetail->contract_status = 'Runing';
+                $clientDetail->contract_notes = $this->getCell($row, $cols['contract_notes']) ?: '-';
+                $clientDetail->latitude = $this->singleLatLng($this->getCell($row, $cols['latitude']));
+                $clientDetail->longitude = $this->singleLatLng($this->getCell($row, $cols['longitude']));
+                $zoneCell = $cols['zone'] !== false ? trim((string) $this->getCell($row, $cols['zone'])) : '';
+                $clientDetail->parameter_zone_id = $this->resolveImportedClientParameterZoneId($parentId, $zoneCell);
+                $clientDetail->save();
+
+                $Contract = new Contract();
+                $Contract->user_id = $client->id;
+                $Contract->contract = $contract;
+                $Contract->parent_id = $parentId;
+                $Contract->save();
+
+                $imported++;
+            }
+        }
+
+        $siteStats = ['main' => 0, 'sub_groups' => 0];
+        if ($spreadsheet !== null) {
+            $siteStats = $this->clientImportService->importSitesFromSpreadsheet($spreadsheet, $parentIdForImport);
+        }
+
+        $message = __('Imported :count client(s).', ['count' => $imported]);
+        if ($skipped > 0) {
+            $message .= ' ' . __('Skipped :count row(s).', ['count' => $skipped]);
+        }
+        if (($siteStats['main'] ?? 0) > 0 || ($siteStats['sub_groups'] ?? 0) > 0) {
+            $message .= ' นำเข้าไซต์: ไซต์หลัก ' . (int) ($siteStats['main'] ?? 0) . ' แถว, กลุ่มไซต์ย่อย ' . (int) ($siteStats['sub_groups'] ?? 0) . ' กลุ่ม';
+        }
+        if (!empty($errors)) {
+            return redirect()->back()->with('error', $message . ' ' . implode(' ', array_slice($errors, 0, 5)));
+        }
+        return redirect()->route('client.index')->with('success', $message);
+    }
+
+    private function getCell(array $row, $colIndex)
+    {
+        if ($colIndex === false || $colIndex === null) {
+            return '';
+        }
+        return $row[$colIndex] ?? '';
+    }
+
+    /**
+     * แปลงวันที่จาก Excel เป็น Y-m-d สำหรับ DB
+     * รองรับ พ.ศ. (year > 2400 แปลงเป็น ค.ศ. โดย -543) และ ค.ศ. (ไม่แปลง)
+     */
+    private function parseDate($value): ?string
+    {
+        $value = trim($value ?? '');
+        if ($value === '') {
+            return null;
+        }
+        $year = null;
+        $month = null;
+        $day = null;
+
+        if (preg_match('/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/', $value, $m)) {
+            $day = (int) $m[1];
+            $month = (int) $m[2];
+            $year = (int) $m[3];
+        } elseif (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m)) {
+            $year = (int) $m[1];
+            $month = (int) $m[2];
+            $day = (int) $m[3];
+        } elseif (preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})$/', $value, $m)) {
+            $y = (int) $m[1];
+            $a = (int) $m[2];
+            $b = (int) $m[3];
+            if ($a <= 12 && $b <= 31) {
+                $year = $y;
+                $month = $a;
+                $day = $b;
+            } elseif ($a <= 31 && $b <= 12) {
+                $year = $y;
+                $month = $b;
+                $day = $a;
+            }
+        }
+
+        if ($year !== null && $month >= 1 && $month <= 12 && $day >= 1 && $day <= 31) {
+            if ($year > 2400) {
+                $year -= 543;
+            }
+            return sprintf('%04d-%02d-%02d', $year, $month, $day);
+        }
+        return null;
+    }
+
+    /**
+     * Get single latitude/longitude value for client (form may send array when both client + site fields exist).
+     */
+    private function singleLatLng($value)
+    {
+        if (is_array($value)) {
+            $first = $value[0] ?? null;
+            return $first !== null && $first !== '' ? $first : null;
+        }
+        return $value !== null && $value !== '' ? $value : null;
+    }
+
+    /**
+     * Build location string: ที่อยู่ - ชื่อไซต์ (e.g. 123 ถนนตัวอย่าง แขวงตัวอย่าง เขตตัวอย่าง กรุงเทพมหานคร 10000 - ประตูหลัก)
+     */
+    private function buildLocationString(?string $address, ?string $siteName): string
+    {
+        $address = trim($address ?? '');
+        $siteName = trim($siteName ?? '');
+        if ($address === '' && $siteName === '') {
+            return '';
+        }
+        if ($siteName === '') {
+            return $address;
+        }
+        return $address . ' - ' . $siteName;
+    }
+
+    /**
+     * Build sub_sites array from request for a given site index.
+     */
+    private function buildSubSitesFromRequest(Request $request, int $siteIndex): array
+    {
+        $subNames = $request->input("sub_site_name.{$siteIndex}", []);
+        if (!is_array($subNames)) {
+            return [];
+        }
+        $subs = [];
+        foreach ($subNames as $i => $name) {
+            $subInstruction = $request->input("sub_site_instruction.{$siteIndex}.{$i}", '');
+            $subLat = $request->input("sub_latitude.{$siteIndex}.{$i}");
+            $subLng = $request->input("sub_longitude.{$siteIndex}.{$i}");
+            $subRadius = $request->input("sub_radius.{$siteIndex}.{$i}");
+            $name = is_array($name) ? '' : ($name ?? '');
+            $subInstruction = is_array($subInstruction) ? '' : $subInstruction;
+            if (trim($name) === '' && trim($subInstruction) === '') {
+                continue;
+            }
+            $subs[] = [
+                'sub_site_name' => $name,
+                'site_instruction' => $subInstruction,
+                'latitude' => (is_array($subLat) || $subLat === null || $subLat === '') ? null : $subLat,
+                'longitude' => (is_array($subLng) || $subLng === null || $subLng === '') ? null : $subLng,
+                'radius' => (is_array($subRadius) || $subRadius === null || $subRadius === '') ? null : (int) $subRadius,
+            ];
+        }
+        return $subs;
+    }
+
+    /**
+     * @return array<string, string|int>
+     */
+    private function parameterZoneSelectOptions(): array
+    {
+        $rows = ParameterZone::where('parent_id', parentId())->orderBy('name')->pluck('name', 'id');
+
+        return ['' => __('Select Zone')] + $rows->toArray();
+    }
+
+    private function resolveImportedClientParameterZoneId(int $parentId, string $zoneNameFromCell): ?int
+    {
+        $name = trim($zoneNameFromCell);
+        if ($name === '') {
+            return null;
+        }
+
+        $z = ParameterZone::where('parent_id', $parentId)->where('name', $name)->first();
+
+        return $z?->id;
+    }
+}

@@ -1,0 +1,22 @@
+{
+  "order": [
+    "training",
+    "performance-of-duties",
+    "performance-evaluation-meeting"
+  ],
+  "categories": {
+    "training": "การฝึกอบรม",
+    "performance-of-duties": "การปฏิบัติหน้าที่",
+    "performance-evaluation-meeting": "การประเมินผลการปฏิบัติงาน"
+  },
+  "albums": {
+    "__root": "ทั่วไป",
+    "practice-reviewing": "ฝึกซ้อม / ทบทวน",
+    "practice-according": "ฝึกตามแบบ",
+    "evaluate-monitor": "ประเมินและติดตาม",
+    "control-inspection": "ควบคุมและตรวจสอบ",
+    "service-beyond-the-front-line-5s": "บริการเกินแนวหน้า (5ส)",
+    "surveillance": "การเฝ้าระวัง",
+    "traffic-work": "งานจราจร"
+  }
+}

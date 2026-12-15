@@ -1,0 +1,39 @@
+{
+  "name": "Anupol Security — รปภ.",
+  "short_name": "รปภ.",
+  "description": "Anupol Security — ล็อกอิน รปภ.",
+  "lang": "th",
+  "start_url": "/mobile/guard/login",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "ล็อกอินพนักงาน",
+      "short_name": "พนักงาน",
+      "url": "/mobile/login",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

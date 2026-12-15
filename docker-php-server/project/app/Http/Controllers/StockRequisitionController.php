@@ -1,0 +1,576 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Scheduling;
+use App\Models\StockItem;
+use App\Models\StockRequisition;
+use App\Models\StockRequisitionItem;
+use App\Models\User;
+use App\Models\Warehouse;
+use App\Exports\StockRequisitionImportTemplateExport;
+use App\Services\StockMovementService;
+use App\Services\StockRequisitionImportService;
+use App\Services\StockRequisitionPayrollDeductionService;
+use App\Services\StockRequisitionSignatureImageService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+use InvalidArgumentException;
+use Illuminate\Validation\ValidationException;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+
+class StockRequisitionController extends Controller
+{
+    public function __construct(
+        protected StockMovementService $stockMovementService,
+        protected StockRequisitionSignatureImageService $stockRequisitionSignatureImageService,
+        protected StockRequisitionPayrollDeductionService $stockRequisitionPayrollDeductionService,
+        protected StockRequisitionImportService $stockRequisitionImportService,
+    ) {
+    }
+
+    public function importTemplate(): BinaryFileResponse|RedirectResponse
+    {
+        if (! \Auth::user()->can('create stock requisition')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        return Excel::download(
+            new StockRequisitionImportTemplateExport((int) parentId()),
+            'stock_requisition_import_template.xlsx',
+            \Maatwebsite\Excel\Excel::XLSX
+        );
+    }
+
+    public function importFromExcel(Request $request): RedirectResponse
+    {
+        if (! \Auth::user()->can('create stock requisition')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $validator = Validator::make($request->all(), [
+            'import_file' => ['required', 'file', 'mimes:xlsx,xls', 'max:5120'],
+        ]);
+        if ($validator->fails()) {
+            $query = array_filter(
+                $request->only(['client_id', 'status']),
+                static fn ($v) => $v !== null && $v !== ''
+            );
+
+            return redirect()
+                ->route('stock-requisition.index', $query)
+                ->withErrors($validator)
+                ->withInput();
+        }
+
+        $result = $this->stockRequisitionImportService->importFromUploadedFile(
+            $request->file('import_file'),
+            parentId(),
+            $request->user()
+        );
+
+        $query = array_filter(
+            $request->only(['client_id', 'status']),
+            static fn ($v) => $v !== null && $v !== ''
+        );
+
+        if (isset($result['error'])) {
+            return redirect()->route('stock-requisition.index', $query)->with('error', $result['error']);
+        }
+
+        return redirect()
+            ->route('stock-requisition.index', $query)
+            ->with('success', __('stock requisition import flash summary', [
+                'created' => $result['created'] ?? 0,
+                'skipped' => $result['skipped_rows'] ?? 0,
+                'failed' => $result['failed_groups'] ?? 0,
+            ]))
+            ->with('stock_requisition_import_result', $result);
+    }
+
+    public function index(Request $request)
+    {
+        if (\Auth::user()->can('manage stock requisition')) {
+            $query = StockRequisition::with(['requester', 'warehouse', 'items.stockItem'])
+                ->where('parent_id', parentId());
+            if (\Auth::user()->type === 'security guard') {
+                $query->where('requester_id', \Auth::id());
+            }
+            if ($request->filled('status')) {
+                $query->where('status', $request->status);
+            }
+            if ($request->filled('client_id')) {
+                $cid = (int) $request->client_id;
+                $client = User::query()
+                    ->where('parent_id', parentId())
+                    ->where('type', 'client')
+                    ->find($cid);
+                if ($client !== null) {
+                    $affNorm = mb_strtolower(trim((string) $client->name));
+                    $guardIds = Scheduling::query()
+                        ->where('parent_id', parentId())
+                        ->where('client', $cid)
+                        ->pluck('guard_id')
+                        ->unique()
+                        ->filter(static fn ($id) => $id !== null && $id !== '');
+                    $query->where(function ($w) use ($guardIds, $affNorm) {
+                        $hasGuards = $guardIds->isNotEmpty();
+                        if ($hasGuards) {
+                            $w->whereIn('requester_id', $guardIds);
+                        }
+                        if ($affNorm !== '') {
+                            if ($hasGuards) {
+                                $w->orWhereRaw('LOWER(TRIM(requester_affiliation)) = ?', [$affNorm]);
+                            } else {
+                                $w->whereRaw('LOWER(TRIM(requester_affiliation)) = ?', [$affNorm]);
+                            }
+                        }
+                    });
+                }
+            }
+            $requisitions = $query->orderBy('created_at', 'desc')->paginate(20);
+            $clientFilterOptions = User::query()
+                ->where('parent_id', parentId())
+                ->where('type', 'client')
+                ->orderBy('name')
+                ->pluck('name', 'id');
+            return view('stock-requisition.index', compact('requisitions', 'clientFilterOptions'));
+        }
+        return redirect()->back()->with('error', __('Permission Denied.'));
+    }
+
+    public function create()
+    {
+        if (\Auth::user()->can('create stock requisition')) {
+            $users = User::where('parent_id', parentId())->orderBy('name')->get()->pluck('name', 'id');
+            $users->prepend(__('Select'), '');
+            $warehouses = Warehouse::forDropdown();
+            $stockItems = StockItem::with(['category', 'warehouse'])
+                ->where('parent_id', parentId())
+                ->whereNotNull('warehouse_id')
+                ->orderBy('name')
+                ->get();
+            $stockItemsJson = $stockItems->map(function ($i) {
+                return [
+                    'id' => $i->id,
+                    'warehouse_id' => $i->warehouse_id,
+                    'code' => $i->equipment_code,
+                    'name' => $i->name . ($i->size ? ' (' . $i->size . ')' : ''),
+                    'selling_price' => (float) ($i->selling_price ?? 0),
+                    'quantity' => (int) $i->quantity,
+                ];
+            })->values()->toJson();
+            $userIds = $users->keys()->filter(fn ($k) => $k !== '')->values()->all();
+            $userDetails = $this->getRequesterDetails(collect($userIds));
+            $userDetailsJson = json_encode($userDetails);
+            $isSecurityGuard = \Auth::user()->type === 'security guard';
+            return view('stock-requisition.create', compact('users', 'warehouses', 'stockItems', 'stockItemsJson', 'userDetailsJson', 'isSecurityGuard'));
+        }
+        return redirect()->back()->with('error', __('Permission Denied.'));
+    }
+
+    public function store(Request $request)
+    {
+        if (\Auth::user()->can('create stock requisition')) {
+            $validator = \Validator::make($request->all(), [
+                'requester_id' => 'required|exists:users,id',
+                'requester_position' => 'nullable|string|max:255',
+                'requester_affiliation' => 'nullable|string|max:255',
+                'purpose' => 'required|in:operational,new_unit,replacement,other',
+                'purpose_other' => 'required_if:purpose,other|nullable|string|max:255',
+                'warehouse_id' => 'required|exists:warehouses,id',
+                'requisition_date' => 'required|date',
+                'items' => 'required|array|min:1',
+                'items.*.stock_item_id' => 'required|exists:stock_items,id',
+                'items.*.quantity' => 'required|integer|min:1',
+            ]);
+            if ($validator->fails()) {
+                return redirect()->back()->with('error', $validator->getMessageBag()->first());
+            }
+
+            $pid = parentId();
+            $stockError = $this->validateStockAvailability($request->items, $request->warehouse_id, $pid);
+            if ($stockError) {
+                return redirect()->back()->with('error', $stockError);
+            }
+
+            $user = User::find($request->requester_id);
+            $req = new StockRequisition();
+            $req->requisition_no = StockRequisition::generateRequisitionNo($pid);
+            $req->requester_id = $request->requester_id;
+            $req->requester_name = $user->name ?? null;
+            $req->requester_position = $request->requester_position;
+            $req->requester_affiliation = $request->requester_affiliation;
+            $req->purpose = $request->purpose;
+            $req->purpose_other = $request->purpose_other;
+            $req->warehouse_id = $request->warehouse_id;
+            $req->requisition_date = $request->requisition_date;
+            $req->status = 'draft';
+            $req->parent_id = $pid;
+            $req->created_by = \Auth::id();
+            $req->save();
+
+            foreach ($request->items as $row) {
+                $item = StockItem::find($row['stock_item_id']);
+                $ri = new StockRequisitionItem();
+                $ri->stock_requisition_id = $req->id;
+                $ri->stock_item_id = $row['stock_item_id'];
+                $ri->quantity = $row['quantity'];
+                $ri->unit = $row['unit'] ?? 'ชิ้น';
+                $ri->unit_price = $item->selling_price ?? 0;
+                $ri->remark = $row['remark'] ?? null;
+                $ri->save();
+            }
+
+            return redirect()->route('stock-requisition.edit', encrypt($req->id))->with('success', __('สร้างใบเบิกเรียบร้อย'));
+        }
+        return redirect()->back()->with('error', __('Permission Denied.'));
+    }
+
+    public function show($id)
+    {
+        if (\Auth::user()->can('manage stock requisition')) {
+            $id = decrypt($id);
+            $req = StockRequisition::with(['requester', 'warehouse', 'items.stockItem', 'approver', 'disburser', 'receiver'])
+                ->where('parent_id', parentId())
+                ->findOrFail($id);
+            return view('stock-requisition.show', compact('req'));
+        }
+        return redirect()->back()->with('error', __('Permission Denied.'));
+    }
+
+    public function edit($id)
+    {
+        if (\Auth::user()->can('edit stock requisition')) {
+            $id = decrypt($id);
+            $req = StockRequisition::with('items.stockItem')->where('parent_id', parentId())->findOrFail($id);
+            if (! $req->canEdit()) {
+                return redirect()->route('stock-requisition.show', encrypt($req->id))->with('error', __('ไม่สามารถแก้ไขได้'));
+            }
+            $users = User::where('parent_id', parentId())->orderBy('name')->get()->pluck('name', 'id');
+            $users->prepend(__('Select'), '');
+            $warehouses = Warehouse::forDropdown();
+            $stockItems = StockItem::with(['category', 'warehouse'])
+                ->where('parent_id', parentId())
+                ->whereNotNull('warehouse_id')
+                ->orderBy('name')
+                ->get();
+            $stockItemsJson = $stockItems->map(function ($i) {
+                return [
+                    'id' => $i->id,
+                    'warehouse_id' => $i->warehouse_id,
+                    'code' => $i->equipment_code,
+                    'name' => $i->name . ($i->size ? ' (' . $i->size . ')' : ''),
+                    'selling_price' => (float) ($i->selling_price ?? 0),
+                    'quantity' => (int) $i->quantity,
+                ];
+            })->values()->toJson();
+            $userIds = $users->keys()->filter(fn ($k) => $k !== '')->values()->all();
+            $userDetails = $this->getRequesterDetails(collect($userIds));
+            $userDetailsJson = json_encode($userDetails);
+            return view('stock-requisition.edit', compact('req', 'users', 'warehouses', 'stockItems', 'stockItemsJson', 'userDetailsJson'));
+        }
+        return redirect()->back()->with('error', __('Permission Denied.'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        if (\Auth::user()->can('edit stock requisition')) {
+            $id = decrypt($id);
+            $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
+            if (! $req->canEdit()) {
+                return redirect()->back()->with('error', __('ไม่สามารถแก้ไขได้'));
+            }
+            $validator = \Validator::make($request->all(), [
+                'requester_id' => 'required|exists:users,id',
+                'requester_position' => 'nullable|string|max:255',
+                'requester_affiliation' => 'nullable|string|max:255',
+                'purpose' => 'required|in:operational,new_unit,replacement,other',
+                'purpose_other' => 'required_if:purpose,other|nullable|string|max:255',
+                'warehouse_id' => 'required|exists:warehouses,id',
+                'requisition_date' => 'required|date',
+                'items' => 'required|array|min:1',
+                'items.*.stock_item_id' => 'required|exists:stock_items,id',
+                'items.*.quantity' => 'required|integer|min:1',
+            ]);
+            if ($validator->fails()) {
+                return redirect()->back()->with('error', $validator->getMessageBag()->first());
+            }
+
+            $pid = parentId();
+            $stockError = $this->validateStockAvailability($request->items, $request->warehouse_id, $pid);
+            if ($stockError) {
+                return redirect()->back()->with('error', $stockError);
+            }
+
+            $user = User::find($request->requester_id);
+            $req->requester_id = $request->requester_id;
+            $req->requester_name = $user->name ?? null;
+            $req->requester_position = $request->requester_position;
+            $req->requester_affiliation = $request->requester_affiliation;
+            $req->purpose = $request->purpose;
+            $req->purpose_other = $request->purpose_other;
+            $req->warehouse_id = $request->warehouse_id;
+            $req->requisition_date = $request->requisition_date;
+            if (in_array($req->status, ['submitted', 'approved'], true)) {
+                $this->stockRequisitionSignatureImageService->deleteSignatureFiles($req);
+                $req->requester_signature = null;
+                $req->approver_issue_signature = null;
+                $req->approver_disburse_signature = null;
+                $req->material_receiver_signature = null;
+                $req->recorder_signature = null;
+                $req->signed_attachment = null;
+            }
+            $req->save();
+
+            $req->items()->delete();
+            foreach ($request->items as $row) {
+                $item = StockItem::find($row['stock_item_id']);
+                $ri = new StockRequisitionItem();
+                $ri->stock_requisition_id = $req->id;
+                $ri->stock_item_id = $row['stock_item_id'];
+                $ri->quantity = $row['quantity'];
+                $ri->unit = $row['unit'] ?? 'ชิ้น';
+                $ri->unit_price = $item->selling_price ?? 0;
+                $ri->remark = $row['remark'] ?? null;
+                $ri->save();
+            }
+
+            return redirect()->route('stock-requisition.index')->with('success', __('แก้ไขใบเบิกเรียบร้อย'));
+        }
+        return redirect()->back()->with('error', __('Permission Denied.'));
+    }
+
+    public function destroy($id)
+    {
+        if (\Auth::user()->can('delete stock requisition')) {
+            $id = decrypt($id);
+            $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
+            if (! $req->canDelete()) {
+                return redirect()->back()->with('error', __('สามารถลบได้เฉพาะใบเบิกที่ยังไม่ได้จ่ายสินค้า'));
+            }
+            $this->stockRequisitionSignatureImageService->deleteSignatureFiles($req);
+            if ($req->received_attachment) {
+                $receivedPath = 'upload/stock-requisition/' . ltrim($req->received_attachment, '/');
+                if (\Storage::disk('public')->exists($receivedPath)) {
+                    \Storage::disk('public')->delete($receivedPath);
+                }
+            }
+            $req->delete();
+            return redirect()->route('stock-requisition.index')->with('success', __('ลบใบเบิกเรียบร้อย'));
+        }
+        return redirect()->back()->with('error', __('Permission Denied.'));
+    }
+
+    public function submit($id)
+    {
+        if (\Auth::user()->can('edit stock requisition')) {
+            $id = decrypt($id);
+            $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
+            if ($req->status !== 'draft') {
+                return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
+            }
+            $req->status = 'submitted';
+            $req->save();
+            return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', __('ส่งใบเบิกเรียบร้อย'));
+        }
+        return redirect()->back()->with('error', __('Permission Denied.'));
+    }
+
+    public function print($id)
+    {
+        if (\Auth::user()->can('manage stock requisition')) {
+            $id = decrypt($id);
+            $req = StockRequisition::with(['requester', 'warehouse', 'items.stockItem'])->where('parent_id', parentId())->findOrFail($id);
+            return view('stock-requisition.print', compact('req'));
+        }
+        return redirect()->back()->with('error', __('Permission Denied.'));
+    }
+
+    public function saveSignatures(Request $request, $id)
+    {
+        if (!\Auth::user()->can('edit stock requisition')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $validator = \Validator::make($request->all(), StockRequisitionSignatureImageService::inlineSignatureRules());
+        if ($validator->fails()) {
+            return redirect()->back()->with('error', $validator->getMessageBag()->first());
+        }
+
+        $id = decrypt($id);
+        $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
+        if ($req->status !== 'submitted') {
+            return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
+        }
+
+        try {
+            $this->stockRequisitionSignatureImageService->syncInlineSignatures($req, $request);
+        } catch (ValidationException $e) {
+            return redirect()->back()->with('error', $e->validator->errors()->first('signature') ?? __('ข้อมูลลายเซ็นไม่ถูกต้อง'))->withInput();
+        }
+        $this->stockRequisitionSignatureImageService->discardSignedAttachmentFile($req->fresh());
+
+        return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', __('บันทึกลายเซ็นเรียบร้อย'));
+    }
+
+    public function uploadReceived(Request $request, $id)
+    {
+        $id = decrypt($id);
+        $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
+        $canDisburse = \Auth::user()->can('disburse stock requisition');
+        $isRequester = (int) \Auth::id() === (int) $req->requester_id;
+        if (!$canDisburse && !$isRequester) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        if ($req->status !== 'disbursed') {
+            return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
+        }
+        $validator = \Validator::make($request->all(), ['received_attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120']);
+        if ($validator->fails()) {
+            return redirect()->back()->with('error', $validator->getMessageBag()->first());
+        }
+        $file = $request->file('received_attachment');
+        $name = \Str::uuid() . '.' . $file->getClientOriginalExtension();
+        $file->storeAs('upload/stock-requisition', $name, 'public');
+        $req->received_attachment = $name;
+        $req->save();
+        return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', __('แนบหลักฐานการรับสินค้าเรียบร้อย'));
+    }
+
+    public function disburse($id)
+    {
+        if (\Auth::user()->can('disburse stock requisition')) {
+            $id = decrypt($id);
+            $req = StockRequisition::with('items.stockItem')->where('parent_id', parentId())->findOrFail($id);
+            if (!in_array($req->status, ['submitted', 'approved'])) {
+                return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
+            }
+            if ($req->status === 'submitted' && !$this->stockRequisitionSignatureImageService->hasAllSignatures($req)) {
+                return redirect()->back()->with('error', __('กรุณาลงลายเซ็นครบทุกช่องก่อนจ่ายสินค้า'));
+            }
+
+            try {
+                $pid = parentId();
+                foreach ($req->items as $item) {
+                    $stockItem = StockItem::where('id', $item->stock_item_id)
+                        ->where('parent_id', $pid)
+                        ->where('warehouse_id', $req->warehouse_id)
+                        ->first();
+                    if (!$stockItem) {
+                        return redirect()->back()->with('error', __('ไม่พบอุปกรณ์ :item ในคลังที่เลือก', ['item' => $item->stockItem?->name]));
+                    }
+                    $this->stockMovementService->issue(
+                        $stockItem->id,
+                        $item->quantity,
+                        null,
+                        $pid,
+                        \Auth::id(),
+                        $req->id,
+                        'ใบเบิก ' . $req->requisition_no
+                    );
+                }
+                $req->status = 'disbursed';
+                $req->disbursed_by = \Auth::id();
+                $req->disbursed_at = now();
+                $req->save();
+                return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', __('จ่ายสินค้าเรียบร้อย'));
+            } catch (InvalidArgumentException $e) {
+                return redirect()->back()->with('error', $e->getMessage());
+            }
+        }
+        return redirect()->back()->with('error', __('Permission Denied.'));
+    }
+
+    public function receive($id)
+    {
+        $id = decrypt($id);
+        $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
+        $canDisburse = \Auth::user()->can('disburse stock requisition');
+        $isRequester = (int) \Auth::id() === (int) $req->requester_id;
+        if (!$canDisburse && !$isRequester) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        if ($req->status !== 'disbursed') {
+            return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
+        }
+        if (!$req->received_attachment) {
+            return redirect()->back()->with('error', __('กรุณาแนบหลักฐานการรับสินค้าก่อนกดรับสินค้า'));
+        }
+        $req->status = 'completed';
+        $req->received_by = \Auth::id();
+        $req->received_at = now();
+        $req->recorded_by = \Auth::id();
+        $req->recorded_at = now();
+        $req->save();
+        return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', __('บันทึกการรับสินค้าเรียบร้อย'));
+    }
+
+    public function updatePayrollDeduction(Request $request, $id)
+    {
+        if (! \Auth::user()->can('edit stock requisition')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $id = decrypt($id);
+        $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
+
+        $validated = $request->validate([
+            'payroll_deduction_mode' => 'required|string|in:full,installment',
+            'payroll_deduction_installments' => 'required_if:payroll_deduction_mode,installment|nullable|integer|min:2|max:60',
+        ]);
+
+        $mode = $validated['payroll_deduction_mode'];
+        $installments = (int) ($validated['payroll_deduction_installments'] ?? 2);
+
+        $this->stockRequisitionPayrollDeductionService->applySettings($req, $mode, $installments);
+
+        return redirect()->back()->with('success', __('บันทึกการหักเงินเดือนจากใบเบิกแล้ว'));
+    }
+
+    protected function validateStockAvailability(array $items, int $warehouseId, int $parentId): ?string
+    {
+        $grouped = collect($items)->groupBy('stock_item_id')->map(fn ($g) => $g->sum(fn ($r) => (int) ($r['quantity'] ?? 0)));
+        foreach ($grouped as $stockItemId => $totalQty) {
+            $stockItem = StockItem::with('category')
+                ->where('id', $stockItemId)
+                ->where('parent_id', $parentId)
+                ->where('warehouse_id', $warehouseId)
+                ->first();
+            if (!$stockItem) {
+                return __('ไม่พบอุปกรณ์ในคลังที่เลือก');
+            }
+            if ($stockItem->quantity < $totalQty) {
+                $unit = $stockItem->category?->name ?? 'ชิ้น';
+                return __('จำนวน :item ในคลังไม่เพียงพอ (มี :avail :unit ขอเบิก :req)', [
+                    'item' => $stockItem->name . ($stockItem->size ? ' (' . $stockItem->size . ')' : ''),
+                    'avail' => $stockItem->quantity,
+                    'unit' => $unit,
+                    'req' => $totalQty,
+                ]);
+            }
+        }
+        return null;
+    }
+
+    protected function getRequesterDetails($userIds): array
+    {
+        $result = [];
+        $ids = is_array($userIds) ? $userIds : $userIds->all();
+        $users = User::with('guards.types')->whereIn('id', $ids)->get();
+        $contractUsers = \App\Models\ContractUser::whereIn('user_id', $ids)->orderByDesc('id')->get()->groupBy('user_id');
+        $typeLabels = ['security guard' => 'พนักงานรักษาความปลอดภัย', 'manager' => 'ผู้จัดการ', 'owner' => 'เจ้าของ'];
+        foreach ($users as $u) {
+            $cu = $contractUsers->get($u->id)?->first();
+            $position = $u->guards?->types?->name ?? $cu?->position_label ?? ($typeLabels[$u->type] ?? $u->type ?? '-');
+            $affiliation = $cu?->unit_name ?? '-';
+            if ($affiliation === '-' && $u->type === 'security guard') {
+                $sched = \App\Models\Scheduling::where('guard_id', $u->id)->where('end_date', '>=', now())->latest()->first();
+                $affiliation = $sched?->clients?->name ?? '-';
+            }
+            $result[$u->id] = ['position' => $position ?: '-', 'affiliation' => $affiliation ?: '-'];
+        }
+        return $result;
+    }
+}

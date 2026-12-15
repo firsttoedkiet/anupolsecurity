@@ -1,0 +1,106 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\GeneralSetting;
+use App\Models\GeneralSettingShiftNotification;
+use App\Models\DutyTime;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
+
+class GeneralSettingsController extends Controller
+{
+    public function index()
+    {
+        if (!Gate::allows('manage general settings page')) {
+            abort(403, __('Permission denied.'));
+        }
+
+        $parentId = parentId();
+        $settings = GeneralSetting::getForParent($parentId);
+        $dutyTimes = DutyTime::where('parent_id', $parentId)->orderBy('id')->get();
+        $shiftNotifications = GeneralSettingShiftNotification::where('parent_id', $parentId)
+            ->get()
+            ->keyBy('duty_time_id');
+
+        $dutyTimeNotifyDefaults = [];
+        foreach ($dutyTimes as $dt) {
+            $sn = $shiftNotifications[$dt->id] ?? null;
+            if ($sn) {
+                $dutyTimeNotifyDefaults[$dt->id] = [
+                    'lineup_notify' => $sn->lineup_notify ?? '06:30',
+                    'normal_notify' => $sn->normal_notify ?? '06:55',
+                    'late_notify' => $sn->late_notify ?? '07:06',
+                    'absent_notify' => $sn->absent_notify ?? '07:30',
+                ];
+            } else {
+                $firstFrom = \DB::table('duty_working_times')
+                    ->where('duty_time_id', $dt->id)
+                    ->whereNotNull('from_time')->where('from_time', '!=', '')->min('from_time');
+                $isMorning = !$firstFrom || substr($firstFrom, 0, 5) < '12:00';
+                $dutyTimeNotifyDefaults[$dt->id] = [
+                    'lineup_notify' => $isMorning ? ($settings['shift_morning_lineup_notify'] ?? '06:30') : ($settings['shift_night_lineup_notify'] ?? '18:30'),
+                    'normal_notify' => $isMorning ? ($settings['shift_morning_normal_notify'] ?? '06:55') : ($settings['shift_night_normal_notify'] ?? '18:55'),
+                    'late_notify' => $isMorning ? ($settings['shift_morning_late_notify'] ?? '07:06') : ($settings['shift_night_late_notify'] ?? '19:06'),
+                    'absent_notify' => $isMorning ? ($settings['shift_morning_absent_notify'] ?? '07:30') : ($settings['shift_night_absent_notify'] ?? '19:30'),
+                ];
+            }
+        }
+
+        return view('general-settings.index', compact('settings', 'dutyTimes', 'shiftNotifications', 'dutyTimeNotifyDefaults'));
+    }
+
+    public function store(Request $request)
+    {
+        if (!Gate::allows('manage general settings page')) {
+            abort(403, __('Permission denied.'));
+        }
+
+        $parentId = parentId();
+        $fillable = (new GeneralSetting)->getFillable();
+        $data = [];
+        foreach ($fillable as $key) {
+            if ($key === 'parent_id') {
+                continue;
+            }
+            if ($request->has($key) && Schema::hasColumn('general_settings', $key)) {
+                $data[$key] = $request->input($key);
+            }
+        }
+
+        GeneralSetting::updateOrCreate(
+            ['parent_id' => $parentId],
+            $data
+        );
+
+        $shiftNotify = $request->input('shift_notify', []);
+        if (is_array($shiftNotify)) {
+            foreach ($shiftNotify as $dutyTimeId => $times) {
+                if (!is_numeric($dutyTimeId) || !is_array($times)) {
+                    continue;
+                }
+                $dutyTimeId = (int) $dutyTimeId;
+                $exists = DutyTime::where('id', $dutyTimeId)->where('parent_id', $parentId)->exists();
+                if (!$exists) {
+                    continue;
+                }
+                GeneralSettingShiftNotification::updateOrCreate(
+                    [
+                        'parent_id' => $parentId,
+                        'duty_time_id' => $dutyTimeId,
+                    ],
+                    [
+                        'lineup_notify' => substr($times['lineup_notify'] ?? '06:30', 0, 5),
+                        'normal_notify' => substr($times['normal_notify'] ?? '06:55', 0, 5),
+                        'late_notify' => substr($times['late_notify'] ?? '07:06', 0, 5),
+                        'absent_notify' => substr($times['absent_notify'] ?? '07:30', 0, 5),
+                    ]
+                );
+            }
+        }
+
+        return redirect()->route('general-settings.index')
+            ->with('success', __('General setting successfully saved.'));
+    }
+}

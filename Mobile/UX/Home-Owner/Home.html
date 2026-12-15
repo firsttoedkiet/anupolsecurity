@@ -1,0 +1,433 @@
+<!doctype html>
+
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+    <title>Security Management Dashboard</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@100..700,0..1&amp;display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
+      rel="stylesheet"
+    />
+    <script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              primary: "#2ca58d",
+              secondary: "#0a2342",
+              "background-light": "#f6f8f8",
+              "background-dark": "#10221e",
+            },
+            fontFamily: {
+              display: ["Inter", "sans-serif"],
+            },
+            borderRadius: {
+              DEFAULT: "0.25rem",
+              lg: "0.5rem",
+              xl: "0.75rem",
+              full: "9999px",
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      body {
+        font-family: "Inter", sans-serif;
+      }
+      .material-symbols-outlined {
+        font-variation-settings:
+          "FILL" 0,
+          "wght" 400,
+          "GRAD" 0,
+          "opsz" 24;
+      }
+    </style>
+    <style>
+      body {
+        min-height: max(884px, 100dvh);
+      }
+    </style>
+  </head>
+  <body
+    class="bg-background-light dark:bg-background-dark font-display text-slate-900 dark:text-slate-100 min-h-screen flex flex-col"
+  >
+    <!-- Header Section -->
+    <header class="bg-secondary text-white p-4 pb-8 rounded-b-xl shadow-lg">
+      <div class="flex items-center justify-between mb-6">
+        <div class="flex items-center gap-3">
+          <div
+            class="size-12 rounded-full border-2 border-primary overflow-hidden bg-slate-200"
+          >
+            <img
+              alt="Profile"
+              class="w-full h-full object-cover"
+              data-alt="Professional headshot of a male administrator"
+              src="https://lh3.googleusercontent.com/aida-public/AB6AXuDhUnPB2jUX0iRd4vur8Q4WOGXFoxf4PNiLWcEAl12UjCyQhWXg8un1KtX-yoj4sDLA_eraioL-YKx34h1HRg1miYNtZeu3oy56vwljT4zKCsNNBXCQcozLyZgZ2KYvavf6P2qH-8vs9RxBV5xYR2tFZhaZ3-FnLQFbcIJOxBrfMUycJZAsD6aFr40usrJxmY4FxmpsJ1YmDiNQPiVriCGHzf9FSt1JQDuMqrsM_7aOKB8zAZ_UxjyWXyAs6NtW3XakzEPUgjpbN0pP"
+            />
+          </div>
+          <div>
+            <h1 class="font-bold text-lg leading-tight">วัชรพงศ์ คงจันทร์</h1>
+            <p
+              class="text-xs text-primary font-medium uppercase tracking-wider"
+            >
+              ผู้ดูแลระบบ
+            </p>
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <button class="p-2 hover:bg-white/10 rounded-full transition-colors">
+            <span class="material-symbols-outlined text-xl">dark_mode</span>
+          </button>
+          <button
+            class="p-2 hover:bg-white/10 rounded-full transition-colors relative"
+          >
+            <span class="material-symbols-outlined text-xl">notifications</span>
+            <span
+              class="absolute top-2 right-2 size-2 bg-red-500 rounded-full border border-secondary"
+            ></span>
+          </button>
+          <button class="p-2 hover:bg-white/10 rounded-full transition-colors">
+            <span class="material-symbols-outlined text-xl">settings</span>
+          </button>
+          <button
+            class="p-2 hover:bg-white/10 rounded-full transition-colors text-red-400"
+          >
+            <span class="material-symbols-outlined text-xl">logout</span>
+          </button>
+        </div>
+      </div>
+    </header>
+    <!-- Main Content -->
+    <main class="flex-1 -mt-6 px-4 pb-24">
+      <!-- Stats Grid (Overview) -->
+      <section>
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-bold text-secondary dark:text-primary">
+            ภาพรวม
+          </h2>
+          <span class="text-xs font-medium text-slate-500 dark:text-slate-400"
+            >อัปเดตล่าสุด: วันนี้</span
+          >
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <!-- Card 1 -->
+          <div
+            class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700 flex flex-col gap-2"
+          >
+            <div class="flex justify-between items-start w-full">
+              <div
+                class="size-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary"
+              >
+                <span class="material-symbols-outlined">shield</span>
+              </div>
+              <p class="text-2xl font-bold text-secondary dark:text-white">7</p>
+            </div>
+            <div>
+              <p class="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                พนักงานรักษาความปลอดภัย
+              </p>
+            </div>
+          </div>
+          <!-- Card 2 -->
+          <div
+            class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700 flex flex-col gap-2"
+          >
+            <div class="flex justify-between items-start w-full">
+              <div
+                class="size-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary"
+              >
+                <span class="material-symbols-outlined">group</span>
+              </div>
+              <p class="text-2xl font-bold text-secondary dark:text-white">5</p>
+            </div>
+            <div>
+              <p class="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                ลูกค้า
+              </p>
+            </div>
+          </div>
+          <!-- Card 3 -->
+          <div
+            class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700 flex flex-col gap-2"
+          >
+            <div class="flex justify-between items-start w-full">
+              <div
+                class="size-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary"
+              >
+                <span class="material-symbols-outlined">calendar_today</span>
+              </div>
+              <p class="text-2xl font-bold text-secondary dark:text-white">0</p>
+            </div>
+            <div>
+              <p class="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                ตารางงานวันนี้
+              </p>
+            </div>
+          </div>
+          <!-- Card 4 -->
+          <div
+            class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700 flex flex-col gap-2"
+          >
+            <div class="flex justify-between items-start w-full">
+              <div
+                class="size-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary"
+              >
+                <span class="material-symbols-outlined">person_check</span>
+              </div>
+              <p class="text-2xl font-bold text-secondary dark:text-white">0</p>
+            </div>
+            <div>
+              <p class="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                เข้าเวรวันนี้
+              </p>
+            </div>
+          </div>
+          <!-- Card 5 -->
+          <div
+            class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700 flex flex-col gap-2"
+          >
+            <div class="flex justify-between items-start w-full">
+              <div
+                class="size-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary"
+              >
+                <span class="material-symbols-outlined">event_busy</span>
+              </div>
+              <p class="text-2xl font-bold text-secondary dark:text-white">0</p>
+            </div>
+            <div>
+              <p class="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                ลาวันนี้
+              </p>
+            </div>
+          </div>
+          <!-- Card 6 -->
+          <div
+            class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700 flex flex-col gap-2"
+          >
+            <div class="flex justify-between items-start w-full">
+              <div
+                class="size-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary"
+              >
+                <span class="material-symbols-outlined">payments</span>
+              </div>
+              <p class="text-2xl font-bold text-secondary dark:text-white">
+                ฿12,579
+              </p>
+            </div>
+            <div>
+              <p class="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                ค่าใช้จ่ายรวม
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- Quick Menu Section -->
+      <section class="mt-8">
+        <h2 class="text-lg font-bold text-secondary dark:text-primary mb-4">
+          เมนูลัด
+        </h2>
+        <div
+          class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700"
+        >
+          <div class="grid grid-cols-4 gap-y-6 gap-x-2">
+            <div class="flex flex-col items-center gap-2">
+              <div
+                class="size-12 rounded-full bg-slate-50 dark:bg-slate-700 flex items-center justify-center text-secondary dark:text-white shadow-sm"
+              >
+                <span class="material-symbols-outlined">work</span>
+              </div>
+              <span class="text-[10px] text-center font-medium leading-tight"
+                >การสมัครงาน</span
+              >
+            </div>
+            <div class="flex flex-col items-center gap-2">
+              <div
+                class="size-12 rounded-full bg-slate-50 dark:bg-slate-700 flex items-center justify-center text-secondary dark:text-white shadow-sm"
+              >
+                <span class="material-symbols-outlined">exit_to_app</span>
+              </div>
+              <span class="text-[10px] text-center font-medium leading-tight"
+                >ใบลา</span
+              >
+            </div>
+            <div class="flex flex-col items-center gap-2">
+              <div
+                class="size-12 rounded-full bg-slate-50 dark:bg-slate-700 flex items-center justify-center text-secondary dark:text-white shadow-sm"
+              >
+                <span class="material-symbols-outlined">report_problem</span>
+              </div>
+              <span class="text-[10px] text-center font-medium leading-tight"
+                >เหตุการณ์</span
+              >
+            </div>
+            <div class="flex flex-col items-center gap-2">
+              <div
+                class="size-12 rounded-full bg-slate-50 dark:bg-slate-700 flex items-center justify-center text-secondary dark:text-white shadow-sm"
+              >
+                <span class="material-symbols-outlined">campaign</span>
+              </div>
+              <span class="text-[10px] text-center font-medium leading-tight"
+                >ประกาศ</span
+              >
+            </div>
+            <div class="flex flex-col items-center gap-2">
+              <div
+                class="size-12 rounded-full bg-slate-50 dark:bg-slate-700 flex items-center justify-center text-secondary dark:text-white shadow-sm"
+              >
+                <span class="material-symbols-outlined">person_alert</span>
+              </div>
+              <span class="text-[10px] text-center font-medium leading-tight"
+                >ผู้ร้องเรียน</span
+              >
+            </div>
+            <div class="flex flex-col items-center gap-2">
+              <div
+                class="size-12 rounded-full bg-slate-50 dark:bg-slate-700 flex items-center justify-center text-secondary dark:text-white shadow-sm"
+              >
+                <span class="material-symbols-outlined">schedule</span>
+              </div>
+              <span class="text-[10px] text-center font-medium leading-tight"
+                >ลงเวลาทำงาน</span
+              >
+            </div>
+            <div class="flex flex-col items-center gap-2">
+              <div
+                class="size-12 rounded-full bg-slate-50 dark:bg-slate-700 flex items-center justify-center text-secondary dark:text-white shadow-sm"
+              >
+                <span class="material-symbols-outlined">map</span>
+              </div>
+              <span class="text-[10px] text-center font-medium leading-tight"
+                >ติดตามลงเวลา</span
+              >
+            </div>
+            <div class="flex flex-col items-center gap-2">
+              <div
+                class="size-12 rounded-full bg-slate-50 dark:bg-slate-700 flex items-center justify-center text-secondary dark:text-white shadow-sm"
+              >
+                <span class="material-symbols-outlined">fact_check</span>
+              </div>
+              <span class="text-[10px] text-center font-medium leading-tight"
+                >ตรวจจุด</span
+              >
+            </div>
+            <div class="flex flex-col items-center gap-2">
+              <div
+                class="size-12 rounded-full bg-slate-50 dark:bg-slate-700 flex items-center justify-center text-secondary dark:text-white shadow-sm"
+              >
+                <span class="material-symbols-outlined">shopping_cart</span>
+              </div>
+              <span class="text-[10px] text-center font-medium leading-tight"
+                >การเบิกของ</span
+              >
+            </div>
+            <div class="flex flex-col items-center gap-2">
+              <div
+                class="size-12 rounded-full bg-slate-50 dark:bg-slate-700 flex items-center justify-center text-secondary dark:text-white shadow-sm"
+              >
+                <span class="material-symbols-outlined">receipt_long</span>
+              </div>
+              <span class="text-[10px] text-center font-medium leading-tight"
+                >ใบ slip เงินเดือน</span
+              >
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- Monthly Expenses Chart Section -->
+      <section class="mt-8">
+        <div
+          class="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700"
+        >
+          <div class="flex justify-between items-start mb-6">
+            <div>
+              <h2 class="text-sm font-bold text-slate-500 dark:text-slate-400">
+                ค่าใช้จ่ายรายเดือน (2026)
+              </h2>
+              <p class="text-2xl font-bold text-secondary dark:text-white">
+                ฿8,533
+              </p>
+            </div>
+            <span
+              class="bg-primary/10 text-primary text-[10px] font-bold px-2 py-1 rounded-full uppercase tracking-tighter"
+              >+12.5%</span
+            >
+          </div>
+          <!-- Abstract Chart Mockup -->
+          <div class="h-32 flex items-end gap-2 px-2">
+            <div
+              class="flex-1 bg-slate-100 dark:bg-slate-700 rounded-t-sm h-[30%]"
+            ></div>
+            <div
+              class="flex-1 bg-slate-100 dark:bg-slate-700 rounded-t-sm h-[45%]"
+            ></div>
+            <div
+              class="flex-1 bg-slate-100 dark:bg-slate-700 rounded-t-sm h-[60%]"
+            ></div>
+            <div
+              class="flex-1 bg-primary/40 dark:bg-primary/20 rounded-t-sm h-[40%]"
+            ></div>
+            <div
+              class="flex-1 bg-slate-100 dark:bg-slate-700 rounded-t-sm h-[75%]"
+            ></div>
+            <div class="flex-1 bg-primary rounded-t-sm h-[90%]"></div>
+            <div
+              class="flex-1 bg-slate-100 dark:bg-slate-700 rounded-t-sm h-[55%]"
+            ></div>
+            <div
+              class="flex-1 bg-slate-100 dark:bg-slate-700 rounded-t-sm h-[40%]"
+            ></div>
+          </div>
+          <div class="flex justify-between mt-2 px-1">
+            <span class="text-[10px] text-slate-400">ม.ค.</span>
+            <span class="text-[10px] text-slate-400">เม.ย.</span>
+            <span class="text-[10px] text-primary font-bold">มิ.ย.</span>
+            <span class="text-[10px] text-slate-400">ส.ค.</span>
+          </div>
+        </div>
+      </section>
+    </main>
+    <!-- Bottom Navigation Bar -->
+    <nav
+      class="fixed bottom-0 left-0 right-0 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 px-6 py-3 flex justify-between items-center z-50"
+    >
+      <a class="flex flex-col items-center gap-1 text-primary" href="#">
+        <span class="material-symbols-outlined text-2xl">home</span>
+        <span class="text-[10px] font-bold">หน้าหลัก</span>
+      </a>
+      <a
+        class="flex flex-col items-center gap-1 text-slate-400 dark:text-slate-500 hover:text-primary transition-colors"
+        href="#"
+      >
+        <span class="material-symbols-outlined text-2xl">history</span>
+        <span class="text-[10px] font-medium">ประวัติ</span>
+      </a>
+      <a
+        class="flex flex-col items-center gap-1 text-slate-400 dark:text-slate-500 hover:text-primary transition-colors"
+        href="#"
+      >
+        <span class="material-symbols-outlined text-2xl">chat_bubble</span>
+        <span class="text-[10px] font-medium">ข้อความ</span>
+      </a>
+      <a
+        class="flex flex-col items-center gap-1 text-slate-400 dark:text-slate-500 hover:text-primary transition-colors"
+        href="#"
+      >
+        <span class="material-symbols-outlined text-2xl">person</span>
+        <span class="text-[10px] font-medium">โปรไฟล์</span>
+      </a>
+    </nav>
+  </body>
+</html>

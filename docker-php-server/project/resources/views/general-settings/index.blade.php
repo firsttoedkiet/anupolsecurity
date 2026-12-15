@@ -1,0 +1,148 @@
+@extends('layouts.app')
+@section('page-title')
+    {{ __('General Settings') }}
+@endsection
+@section('breadcrumb')
+    <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">{{ __('Dashboard') }}</a></li>
+    <li class="breadcrumb-item" aria-current="page">{{ __('General Settings') }}</li>
+@endsection
+
+@section('content')
+    @if (session('success'))
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            {{ session('success') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
+
+    {{ Form::open(['route' => 'general-settings.store', 'method' => 'post']) }}
+    <div class="row">
+        <div class="col-sm-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5>{{ __('Rate & Money Settings') }}</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                {{ Form::label('rate_fine', __('Fine Amount'), ['class' => 'form-label']) }}
+                                {{ Form::number('rate_fine', $settings['rate_fine'] ?? 0, ['class' => 'form-control', 'step' => '0.01', 'min' => '0']) }}
+                                <small class="text-muted">{{ __('Late arrival fine per day') }}</small>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                {{ Form::label('rate_fine_early_checkout', __('Early checkout fine amount'), ['class' => 'form-label']) }}
+                                {{ Form::number('rate_fine_early_checkout', $settings['rate_fine_early_checkout'] ?? 50, ['class' => 'form-control', 'step' => '0.01', 'min' => '0']) }}
+                                <small class="text-muted">{{ __('Early checkout fine per day') }}</small>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                {{ Form::label('rate_hourly', __('Hourly Rate'), ['class' => 'form-label']) }}
+                                {{ Form::number('rate_hourly', $settings['rate_hourly'] ?? 0, ['class' => 'form-control', 'step' => '0.01', 'min' => '0']) }}
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                {{ Form::label('rate_ot', __('OT Rate'), ['class' => 'form-label']) }}
+                                {{ Form::number('rate_ot', $settings['rate_ot'] ?? 0, ['class' => 'form-control', 'step' => '0.01', 'min' => '0']) }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5>{{ __('การตั้งค่าเวลาในการแจ้งเตือน') }}</h5>
+                    <small class="text-muted">{{ __('ตั้งค่าต่อผลัดงาน ถ้าไม่มีผลัดให้ไปสร้างที่ Duty Time ก่อน') }}</small>
+                </div>
+                <div class="card-body">
+                    @forelse($dutyTimes ?? [] as $dutyTime)
+                        @php
+                            $defaults = $dutyTimeNotifyDefaults[$dutyTime->id] ?? [
+                                'lineup_notify' => '06:30', 'normal_notify' => '06:55',
+                                'late_notify' => '07:06', 'absent_notify' => '07:30',
+                            ];
+                        @endphp
+                        <h6 class="mb-3 {{ !$loop->first ? 'mt-4' : '' }}">{{ $dutyTime->title }}</h6>
+                        <div class="table-responsive">
+                            <table class="table table-bordered">
+                                <thead>
+                                    <tr>
+                                        <th>{{ __('Condition') }}</th>
+                                        <th>{{ __('เวลาในการแจ้งเตือน') }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>{{ __('Check lineup count') }}</td>
+                                        <td>{{ Form::time("shift_notify[{$dutyTime->id}][lineup_notify]", $defaults['lineup_notify'], ['class' => 'form-control']) }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td>{{ __('Check normal work') }}</td>
+                                        <td>{{ Form::time("shift_notify[{$dutyTime->id}][normal_notify]", $defaults['normal_notify'], ['class' => 'form-control']) }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td>{{ __('Check late count') }}</td>
+                                        <td>{{ Form::time("shift_notify[{$dutyTime->id}][late_notify]", $defaults['late_notify'], ['class' => 'form-control']) }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td>{{ __('Check absent count') }}</td>
+                                        <td>{{ Form::time("shift_notify[{$dutyTime->id}][absent_notify]", $defaults['absent_notify'], ['class' => 'form-control']) }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    @empty
+                        <p class="text-muted">{{ __('ยังไม่มีผลัดงาน กรุณาไปสร้างที่') }} <a href="{{ route('duty-time.index') }}">{{ __('Duty Time') }}</a> {{ __('ก่อน') }}</p>
+                    @endforelse
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5>{{ __('Check Spot Settings') }}</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                {{ Form::label('check_spot_max_minutes', __('ระยะเวลา Check Spot จุดต่อจุด (นาที)'), ['class' => 'form-label']) }}
+                                {{ Form::number('check_spot_max_minutes', $settings['check_spot_max_minutes'] ?? 30, ['class' => 'form-control', 'min' => '1', 'max' => '999']) }}
+                                <small class="text-muted">{{ __('ระยะเวลาสูงสุดที่อนุญาตจาก Check Spot A ไป Check Spot B (นาที) เกิน = ผิดปกติ') }}</small>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                {{ Form::label('check_spot_min_interval_minutes', __('ระยะเวลาขั้นต่ำระหว่างรอบ (นาที)'), ['class' => 'form-label']) }}
+                                {{ Form::number('check_spot_min_interval_minutes', $settings['check_spot_min_interval_minutes'] ?? 60, ['class' => 'form-control', 'min' => '0', 'max' => '999']) }}
+                                <small class="text-muted">{{ __('รอบถัดไปต้องเริ่มหลังจากรอบก่อนเสร็จอย่างน้อย X นาที (0 = ไม่กำหนด)') }}</small>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                {{ Form::label('replacement_grace_minutes', __('เวลาปรับตัวหลังมอบหมายแทน (นาที)'), ['class' => 'form-label']) }}
+                                {{ Form::number('replacement_grace_minutes', $settings['replacement_grace_minutes'] ?? 60, ['class' => 'form-control', 'min' => '0', 'max' => '9999']) }}
+                                <small class="text-muted">{{ __('ช่วงเวลาที่ยังไม่แสดงว่ามาสาย/ขาดงานหลังมอบหมายแทน') }}</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-12">
+            <div class="text-end">
+                {{ Form::submit(__('Save'), ['class' => 'btn btn-secondary btn-rounded']) }}
+            </div>
+        </div>
+    </div>
+    {{ Form::close() }}
+@endsection

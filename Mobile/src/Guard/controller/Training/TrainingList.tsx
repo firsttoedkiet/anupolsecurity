@@ -1,0 +1,155 @@
+import { useContext, useEffect, useState } from "react";
+import {
+  Box,
+  Typography,
+  CircularProgress,
+  Card,
+  CardActionArea,
+  CardContent,
+  Chip,
+  Button,
+  useTheme,
+} from "@mui/material";
+import { School, ChevronRight, History as HistoryIcon } from "@mui/icons-material";
+import { useNavigate } from "react-router-dom";
+import AppLayout from "@/_layout/Applayout";
+import { HttpContext, MainContext } from "@/context/Context";
+import type { TrainingEnrollmentRow } from "./trainingTypes";
+
+/** สอดคล้องกับ TrainingEnrollment::STATUS_* */
+const STATUS_LABEL: Record<string, string> = {
+  not_started: "ยังไม่เริ่ม",
+  in_progress: "กำลังทำ",
+  passed: "ผ่านแล้ว",
+  failed: "ไม่ผ่าน",
+  expired: "หมดอายุ",
+};
+
+const TrainingList = () => {
+  const navigate = useNavigate();
+  const theme = useTheme();
+  const { Get } = useContext(HttpContext);
+  const { AddAlert } = useContext(MainContext);
+  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState<TrainingEnrollmentRow[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      try {
+        const res = await Get("training/my-enrollments");
+        const list = res?.data?.data;
+        if (!cancelled) {
+          setItems(Array.isArray(list) ? list : []);
+        }
+      } catch (e) {
+        if (!cancelled) {
+          AddAlert("ไม่สามารถโหลดรายการอบรมได้", "error");
+          setItems([]);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [Get, AddAlert]);
+
+  return (
+    <AppLayout
+      showHeader
+      showBackButton
+      showBottomNav
+      onBackClick={() => navigate("/mobile/guard/home")}
+      containerSx={{
+        background: theme.palette.mode === "dark" ? "#10221e" : "#f6f8f8",
+        minHeight: "100vh",
+      }}
+      contentSx={{ pt: 2, pb: 10, px: 2 }}
+    >
+      <Box sx={{ maxWidth: 420, mx: "auto", width: "100%" }}>
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, mb: 2 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+            <Box
+              sx={{
+                width: 48,
+                height: 48,
+                borderRadius: 3,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                background: "linear-gradient(135deg, #7c3aed 0%, #4c1d95 100%)",
+                boxShadow: "0 4px 10px rgba(124, 58, 237, 0.4)",
+              }}
+            >
+              <School sx={{ fontSize: 26, color: "#fff" }} />
+            </Box>
+            <Typography variant="h6" fontWeight={800}>
+              อบรมออนไลน์
+            </Typography>
+          </Box>
+          <Button
+            size="small"
+            variant="contained"
+            color="secondary"
+            startIcon={<HistoryIcon />}
+            onClick={() => navigate("/driver/training/history")}
+            sx={{ flexShrink: 0, borderRadius: 6, fontWeight: 700, textTransform: "none", boxShadow: "none" }}
+          >
+            ประวัติ
+          </Button>
+        </Box>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          เลือกคอร์สที่ลงทะเบียนไว้ จากนั้นทำเนื้อหาและสอบตามที่องค์กรกำหนด
+        </Typography>
+
+        {loading ? (
+          <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
+            <CircularProgress />
+          </Box>
+        ) : items.length === 0 ? (
+          <Card variant="outlined" sx={{ borderRadius: 2, p: 2, textAlign: "center" }}>
+            <Typography color="text.secondary">ยังไม่มีคอร์สที่ได้รับมอบหมาย</Typography>
+          </Card>
+        ) : (
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+            {items.map((row) => {
+              const name = row.course?.name ?? `คอร์ส #${row.training_course_id}`;
+              const st = STATUS_LABEL[row.status] ?? row.status;
+              return (
+                <Card key={row.id} sx={{ borderRadius: 4, overflow: "hidden", border: "none", boxShadow: theme.palette.mode === "dark" ? "0 4px 12px rgba(0,0,0,0.3)" : "0 8px 24px rgba(149, 157, 165, 0.15)" }}>
+                  <CardActionArea
+                    onClick={() => navigate(`/driver/training/${row.training_course_id}`)}
+                  >
+                    <CardContent sx={{ display: "flex", alignItems: "center", gap: 2, py: 2.5, px: 2.5 }}>
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <Typography variant="subtitle1" fontWeight={800} noWrap sx={{ mb: 0.5 }}>
+                          {name}
+                        </Typography>
+                        {row.course?.code && (
+                          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1 }}>
+                            รหัส: {row.course.code}
+                          </Typography>
+                        )}
+                        <Box sx={{ display: "flex", flexWrap: "wrap" }}>
+                          <Chip size="small" label={st} sx={{ fontWeight: 700, borderRadius: 1.5, ...((row.status === "passed") ? { bgcolor: "success.light", color: "success.dark" } : row.status === "failed" ? { bgcolor: "error.light", color: "error.dark" } : row.status === "in_progress" ? { bgcolor: "info.light", color: "info.dark" } : {}) }} />
+                        </Box>
+                      </Box>
+                      <Box sx={{ width: 36, height: 36, borderRadius: "50%", bgcolor: theme.palette.mode === "dark" ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.04)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        <ChevronRight color="primary" />
+                      </Box>
+                    </CardContent>
+                  </CardActionArea>
+                </Card>
+              );
+            })}
+          </Box>
+        )}
+      </Box>
+    </AppLayout>
+  );
+};
+
+export default TrainingList;

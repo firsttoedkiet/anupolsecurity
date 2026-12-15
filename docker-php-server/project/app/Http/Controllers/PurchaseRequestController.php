@@ -1,0 +1,294 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\PurchaseRequest;
+use App\Models\PurchaseRequestItem;
+use App\Models\StockCategory;
+use App\Models\StockItem;
+use App\Models\User;
+use App\Models\Warehouse;
+use App\Services\PurchaseRequestSignatureImageService;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+
+class PurchaseRequestController extends Controller
+{
+    public function __construct(
+        protected PurchaseRequestSignatureImageService $purchaseRequestSignatureImageService
+    ) {
+    }
+
+    public function index(Request $request)
+    {
+        if (\Auth::user()->can('manage purchase request')) {
+            $query = PurchaseRequest::with(['requester', 'items'])
+                ->where('parent_id', parentId());
+            if ($request->filled('status')) {
+                $query->where('status', $request->status);
+            }
+            $purchaseRequests = $query->orderBy('created_at', 'desc')->paginate(20);
+            return view('purchase-request.index', compact('purchaseRequests'));
+        }
+        return redirect()->back()->with('error', __('Permission Denied.'));
+    }
+
+    public function create()
+    {
+        if (\Auth::user()->can('create purchase request')) {
+            $users = User::where('parent_id', parentId())->orderBy('name')->get()->pluck('name', 'id');
+            $users->prepend(__('Select'), '');
+            $stockItems = StockItem::with(['category', 'warehouse'])
+                ->where('parent_id', parentId())
+                ->whereNotNull('warehouse_id')
+                ->orderBy('name')
+                ->get();
+            $stockItemsJson = $stockItems->map(fn ($i) => [
+                'id' => $i->id,
+                'name' => $i->name . ($i->size ? ' (' . $i->size . ')' : ''),
+                'code' => $i->equipment_code,
+                'unit_price' => (float) $i->unit_price,
+            ])->values()->toJson();
+            $categories = StockCategory::forDropdown();
+            $categoryShowSize = StockCategory::whereIn('id', array_keys($categories))
+                ->get()->pluck('show_size', 'id')->toArray();
+            $warehouses = Warehouse::forDropdown();
+            $canCreateStock = \Auth::user()->can('create stock');
+            return view('purchase-request.create', compact('users', 'stockItems', 'stockItemsJson', 'categories', 'categoryShowSize', 'warehouses', 'canCreateStock'));
+        }
+        return redirect()->back()->with('error', __('Permission Denied.'));
+    }
+
+    public function store(Request $request)
+    {
+        if (\Auth::user()->can('create purchase request')) {
+            $validator = \Validator::make($request->all(), [
+                'department' => 'required|string|max:255',
+                'requester_id' => 'required|exists:users,id',
+                'request_date' => 'required|date',
+                'is_vat_applicable' => 'sometimes|boolean',
+                'items' => 'required|array|min:1',
+                'items.*.stock_item_id' => 'required|exists:stock_items,id',
+                'items.*.quantity' => 'required|numeric|min:0.01',
+                'items.*.unit_price' => 'required|numeric|min:0',
+                'items.*.required_date' => 'required|date',
+            ]);
+            if ($validator->fails()) {
+                return redirect()->back()->with('error', $validator->getMessageBag()->first());
+            }
+
+            $user = User::find($request->requester_id);
+            $pr = new PurchaseRequest();
+            $pr->document_no = PurchaseRequest::generateDocumentNo(parentId());
+            $pr->reference_no = PurchaseRequest::generateReferenceNo(parentId());
+            $pr->department = $request->department;
+            $pr->requester_id = $request->requester_id;
+            $pr->requester_name = $user->name ?? null;
+            $pr->request_date = $request->request_date;
+            $pr->is_vat_applicable = $request->boolean('is_vat_applicable');
+            $pr->status = 'draft';
+            $pr->parent_id = parentId();
+            $pr->created_by = \Auth::id();
+            $pr->save();
+
+            foreach ($request->items as $row) {
+                $si = StockItem::find($row['stock_item_id']);
+                $item = new PurchaseRequestItem();
+                $item->purchase_request_id = $pr->id;
+                $item->stock_item_id = $row['stock_item_id'];
+                $item->item_name = $si->name . ($si->size ? ' (' . $si->size . ')' : '');
+                $item->unit = $row['unit'] ?? 'ชิ้น';
+                $item->quantity = $row['quantity'];
+                $item->unit_price = $row['unit_price'];
+                $item->required_date = $row['required_date'];
+                $item->save();
+            }
+
+            return redirect()->route('purchase-request.edit', encrypt($pr->id))->with('success', __('สร้างใบขอสั่งซื้อเรียบร้อย'));
+        }
+        return redirect()->back()->with('error', __('Permission Denied.'));
+    }
+
+    public function show($id)
+    {
+        if (\Auth::user()->can('manage purchase request')) {
+            $id = decrypt($id);
+            $pr = PurchaseRequest::with(['requester', 'items'])
+                ->where('parent_id', parentId())
+                ->findOrFail($id);
+            return view('purchase-request.show', compact('pr'));
+        }
+        return redirect()->back()->with('error', __('Permission Denied.'));
+    }
+
+    public function edit($id)
+    {
+        if (\Auth::user()->can('edit purchase request')) {
+            $id = decrypt($id);
+            $pr = PurchaseRequest::with('items')->where('parent_id', parentId())->findOrFail($id);
+            if ($pr->status !== 'draft') {
+                return redirect()->route('purchase-request.show', encrypt($pr->id))->with('error', __('ไม่สามารถแก้ไขได้'));
+            }
+            $users = User::where('parent_id', parentId())->orderBy('name')->get()->pluck('name', 'id');
+            $users->prepend(__('Select'), '');
+            $stockItems = StockItem::with(['category', 'warehouse'])
+                ->where('parent_id', parentId())
+                ->whereNotNull('warehouse_id')
+                ->orderBy('name')
+                ->get();
+            $stockItemsJson = $stockItems->map(fn ($i) => [
+                'id' => $i->id,
+                'name' => $i->name . ($i->size ? ' (' . $i->size . ')' : ''),
+                'code' => $i->equipment_code,
+                'unit_price' => (float) $i->unit_price,
+            ])->values()->toJson();
+            $categories = StockCategory::forDropdown();
+            $categoryShowSize = StockCategory::whereIn('id', array_keys($categories))
+                ->get()->pluck('show_size', 'id')->toArray();
+            $warehouses = Warehouse::forDropdown();
+            $canCreateStock = \Auth::user()->can('create stock');
+            return view('purchase-request.edit', compact('pr', 'users', 'stockItems', 'stockItemsJson', 'categories', 'categoryShowSize', 'warehouses', 'canCreateStock'));
+        }
+        return redirect()->back()->with('error', __('Permission Denied.'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        if (\Auth::user()->can('edit purchase request')) {
+            $id = decrypt($id);
+            $pr = PurchaseRequest::where('parent_id', parentId())->findOrFail($id);
+            if ($pr->status !== 'draft') {
+                return redirect()->back()->with('error', __('ไม่สามารถแก้ไขได้'));
+            }
+            $validator = \Validator::make($request->all(), [
+                'department' => 'required|string|max:255',
+                'requester_id' => 'required|exists:users,id',
+                'request_date' => 'required|date',
+                'is_vat_applicable' => 'sometimes|boolean',
+                'items' => 'required|array|min:1',
+                'items.*.stock_item_id' => 'required|exists:stock_items,id',
+                'items.*.quantity' => 'required|numeric|min:0.01',
+                'items.*.unit_price' => 'required|numeric|min:0',
+                'items.*.required_date' => 'required|date',
+            ]);
+            if ($validator->fails()) {
+                return redirect()->back()->with('error', $validator->getMessageBag()->first());
+            }
+
+            $user = User::find($request->requester_id);
+            $pr->department = $request->department;
+            $pr->requester_id = $request->requester_id;
+            $pr->requester_name = $user->name ?? null;
+            $pr->request_date = $request->request_date;
+            $pr->is_vat_applicable = $request->boolean('is_vat_applicable');
+            $pr->save();
+
+            $pr->items()->delete();
+            foreach ($request->items as $row) {
+                $si = StockItem::find($row['stock_item_id']);
+                $item = new PurchaseRequestItem();
+                $item->purchase_request_id = $pr->id;
+                $item->stock_item_id = $row['stock_item_id'];
+                $item->item_name = $si->name . ($si->size ? ' (' . $si->size . ')' : '');
+                $item->unit = $row['unit'] ?? 'ชิ้น';
+                $item->quantity = $row['quantity'];
+                $item->unit_price = $row['unit_price'];
+                $item->required_date = $row['required_date'];
+                $item->save();
+            }
+
+            return redirect()->route('purchase-request.index')->with('success', __('แก้ไขใบขอสั่งซื้อเรียบร้อย'));
+        }
+        return redirect()->back()->with('error', __('Permission Denied.'));
+    }
+
+    public function destroy($id)
+    {
+        if (\Auth::user()->can('delete purchase request')) {
+            $id = decrypt($id);
+            $pr = PurchaseRequest::where('parent_id', parentId())->findOrFail($id);
+            if ($pr->status !== 'draft') {
+                return redirect()->back()->with('error', __('สามารถลบเฉพาะใบขอสั่งซื้อแบบร่างเท่านั้น'));
+            }
+            $pr->delete();
+            return redirect()->route('purchase-request.index')->with('success', __('ลบใบขอสั่งซื้อเรียบร้อย'));
+        }
+        return redirect()->back()->with('error', __('Permission Denied.'));
+    }
+
+    public function submit($id)
+    {
+        if (\Auth::user()->can('edit purchase request')) {
+            $id = decrypt($id);
+            $pr = PurchaseRequest::where('parent_id', parentId())->findOrFail($id);
+            if ($pr->status !== 'draft') {
+                return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
+            }
+            $pr->status = 'pending';
+            $pr->save();
+            return redirect()->route('purchase-request.show', encrypt($pr->id))->with('success', __('ส่งใบขอสั่งซื้อเรียบร้อย กรุณาแนบเอกสารที่เซ็นแล้ว'));
+        }
+        return redirect()->back()->with('error', __('Permission Denied.'));
+    }
+
+    public function saveSignatures(Request $request, $id)
+    {
+        if (!\Auth::user()->can('edit purchase request')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $validator = \Validator::make($request->all(), PurchaseRequestSignatureImageService::inlineSignatureRules());
+        if ($validator->fails()) {
+            return redirect()->back()->with('error', $validator->getMessageBag()->first());
+        }
+
+        $id = decrypt($id);
+        $pr = PurchaseRequest::where('parent_id', parentId())->findOrFail($id);
+        if ($pr->status !== 'pending') {
+            return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
+        }
+
+        try {
+            $this->purchaseRequestSignatureImageService->syncInlineSignatures($pr, $request);
+        } catch (ValidationException $e) {
+            return redirect()->back()->with('error', $e->validator->errors()->first('signature') ?? __('ข้อมูลลายเซ็นไม่ถูกต้อง'))->withInput();
+        }
+        $this->purchaseRequestSignatureImageService->discardSignedAttachmentFile($pr->fresh());
+        $pr->refresh();
+        if (!$this->purchaseRequestSignatureImageService->hasAllSignatures($pr)) {
+            return redirect()->back()->with('error', __('กรุณาลงลายเซ็นครบทุกช่อง'))->withInput();
+        }
+        $pr->status = 'submitted';
+        $pr->save();
+
+        return redirect()->route('purchase-request.show', encrypt($pr->id))->with('success', __('ส่งเอกสารเรียบร้อย'));
+    }
+
+    public function reject(Request $request, $id)
+    {
+        if (\Auth::user()->can('edit purchase request')) {
+            $id = decrypt($id);
+            $pr = PurchaseRequest::where('parent_id', parentId())->findOrFail($id);
+            if (!in_array($pr->status, ['draft', 'pending'])) {
+                return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
+            }
+            $pr->status = 'rejected';
+            $pr->reject_reason = $request->reject_reason;
+            $pr->save();
+            return redirect()->route('purchase-request.show', encrypt($pr->id))->with('success', __('ปฏิเสธคำขอเรียบร้อย'));
+        }
+        return redirect()->back()->with('error', __('Permission Denied.'));
+    }
+
+    public function print($id)
+    {
+        if (\Auth::user()->can('manage purchase request')) {
+            $id = decrypt($id);
+            $pr = PurchaseRequest::with(['requester', 'items'])
+                ->where('parent_id', parentId())
+                ->findOrFail($id);
+            return view('purchase-request.print', compact('pr'));
+        }
+        return redirect()->back()->with('error', __('Permission Denied.'));
+    }
+}

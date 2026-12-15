@@ -1,0 +1,140 @@
+@extends('layouts.app')
+
+@section('page-title')
+    {{ __('แบบฟอร์มการวัดระดับความเสี่ยง (ฟอร์มเปล่า)') }}
+@endsection
+
+@section('breadcrumb')
+    <ul class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">{{ __('Dashboard') }}</a></li>
+        <li class="breadcrumb-item"><a href="{{ route('measure-risk-leve.index') }}">{{ __('แบบฟอร์มการวัดระดับความเสี่ยง') }}</a></li>
+        <li class="breadcrumb-item active">{{ __('พิมพ์ฟอร์มเปล่า') }}</li>
+    </ul>
+@endsection
+
+@push('script-page')
+<script>
+    $(document).on('click', '.print', function() {
+        $('.action').addClass('d-none');
+        var printContents = document.getElementById('document-print').innerHTML;
+        var originalContents = document.body.innerHTML;
+        document.body.innerHTML = printContents;
+        window.print();
+        document.body.innerHTML = originalContents;
+        $('.action').removeClass('d-none');
+    });
+</script>
+@endpush
+
+@section('content')
+    <div id="document-print">
+        <div class="print-fit">
+        <div class="row">
+        <div class="col-sm-12">
+            <div class="d-print-none card mb-3 action">
+                <div class="card-body p-3">
+                    <ul class="list-inline ms-auto mb-0 d-flex justify-content-end flex-wrap">
+                        <li class="list-inline-item align-bottom me-2">
+                            <a href="{{ route('measure-risk-leve.index') }}" class="avtar avtar-s btn-link-secondary" data-bs-toggle="tooltip" data-bs-original-title="{{ __('Back') }}">
+                                <i class="ph-duotone ph-arrow-circle-left f-22"></i>
+                            </a>
+                        </li>
+                        <li class="list-inline-item align-bottom me-2">
+                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary print" data-bs-toggle="tooltip" data-bs-original-title="{{ __('Print') }}">
+                                <i class="ph-duotone ph-printer f-22"></i>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-12">
+            @include('partials.print-company-letterhead')
+
+            <style>
+                .paper-form { font-family: "Sarabun", sans-serif; color: #000; line-height: 1.35; font-size: 12px; }
+                .report-table { font-size: 12px; margin-bottom: 5px !important; border-collapse: collapse; width: 100%; border: 1px solid #000; }
+                .report-table th, .report-table td { vertical-align: middle !important; padding: 5px 8px !important; border: 1px solid #000 !important; }
+                .report-table thead th { background: transparent; font-weight: bold; text-align: center; color: #000; }
+                @page { size: A4; margin: 10mm; }
+                @media print {
+                    .no-print { display: none !important; }
+                    html, body { margin: 0 !important; padding: 0 !important; }
+                    .print-fit { transform: scale(1.0); transform-origin: top left; width: 100%; }
+                    .card { border: none !important; box-shadow: none !important; margin-bottom: 0 !important; }
+                    .card-body { padding: 0 !important; }
+                    .print-page { page-break-inside: avoid !important; }
+                }
+            </style>
+
+            <div class="card bg-white print-page">
+                <div class="card-body p-2 paper-form">
+                    <div class="text-center mb-3 mt-2">
+                        <h4 class="fw-bold" style="color: #000; font-size: 16px;">{{ __('แบบฟอร์มการวัดระดับความเสี่ยง') }}</h4>
+                    </div>
+
+                    <div class="d-flex justify-content-center mb-2" style="font-size: 12px; position: relative;">
+                        <div style="background: #fff; z-index: 2; padding: 0 10px; display: inline-block;">
+                            <span class="fw-bold">{{ __('ชื่อหน่วยงาน') }}............................................................</span>
+                            <span class="fw-bold ms-3">{{ __('สำรวจวันที่') }}...........................................................</span>
+                        </div>
+                    </div>
+
+                    @php
+                        $topicGroups = \App\Http\Controllers\MeasureRiskLevelController::TOPIC_GROUPS;
+                        $topicItems = \App\Http\Controllers\MeasureRiskLevelController::TOPIC_ITEMS;
+                    @endphp
+                    <table class="report-table">
+                        <thead>
+                            <tr>
+                                <th class="text-center align-middle" style="width: 50px;">{{ __('ลำดับ') }}</th>
+                                <th class="text-center align-middle" style="min-width: 160px;">{{ __('หัวข้อ') }}</th>
+                                <th class="text-center align-middle" style="min-width: 220px;">{{ __('ประเภท') }}</th>
+                                <th class="text-center align-middle" style="width: 60px;">{{ __('คะแนน') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @php $currentGroup = 0; @endphp
+                            @foreach ($topicItems as $topic)
+                                @if ($topic['group'] != $currentGroup)
+                                    @php $currentGroup = $topic['group']; @endphp
+                                    <tr style="background-color: transparent;">
+                                        <td class="fw-bold" colspan="2" style="padding-left: 10px !important;">{{ $topic['group'] }}. {{ $topicGroups[$topic['group']] ?? '' }}</td>
+                                        <td></td>
+                                        <td></td>
+                                    </tr>
+                                @endif
+                                <tr>
+                                    <td class="text-center">{{ $topic['number'] }}</td>
+                                    <td>{{ $topic['label'] }}</td>
+                                    <td></td>
+                                    <td></td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+
+                    <div class="mt-2" style="font-size: 11px;">
+                        <div class="d-flex justify-content-end">
+                            <div class="text-center me-3" style="padding-right: 40px;">
+                                <div class="mb-1">{{ __('ประเมิน 20 ข้อ คะแนนเต็มข้อละ 10 คะแนน คะแนนที่ได้=') }} <span style="display:inline-block; width: 30px;"></span></div>
+                                <div>{{ __('คำนวณเปอร์เซ็นต์หลักการคิด(คะแนนที่ได้คูณ 100 หาร 200 = ความเสี่ยง)') }}</div>
+                                <div class="mb-0">{{ __('สรุป ความเสี่ยงเมื่อคิดเป็นเปอร์เซ็นต์') }} <span style="display:inline-block; min-width: 60px; border-bottom: 1px solid #000; text-align: right;"></span> %</div>
+                            </div>
+                        </div>
+                        
+                        <div class="d-flex justify-content-between" style="margin-top: 16px; padding-left: 80px; padding-right: 40px;">
+                            <div class="text-center" style="width: 180px;">
+                                <div style="border-bottom: 1px dotted #000; margin-bottom: 5px; min-height: 20px;"></div>
+                                <div>{{ __('ผู้สำรวจ') }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        </div>
+        </div>
+    </div>
+@endsection

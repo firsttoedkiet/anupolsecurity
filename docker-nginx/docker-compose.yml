@@ -1,0 +1,19 @@
+services:
+  nginx:
+    image: nginx:latest
+    container_name: anupolsecurity-nginx
+    # restart: always
+    restart: no
+    ports:
+      - "8001:8000" 
+    networks: 
+      - webnet
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf
+      - ../docker-php-server/project:/var/www/html
+
+networks:
+  webnet:
+    name: webnet
+    external: true
+    driver: bridge

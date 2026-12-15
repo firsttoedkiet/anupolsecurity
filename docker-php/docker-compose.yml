@@ -1,0 +1,43 @@
+services:
+  app:
+    build: .
+    container_name: gotbalance
+    restart: always
+    # user: "www-data"
+    ports:
+      - "9000:9000"
+    networks:
+      - gotbalance-net
+    volumes:
+      - ../:/var/www/html
+      # - storage_data:/var/www/html/storage
+     # ----- RESOURCE CONTROLS (effective in standalone compose) -----
+    # Limit hard memory
+    mem_limit: 2g
+    # Optionally reserve a soft floor (helps scheduling on some engines)
+    mem_reservation: 512m
+    # Limit CPU to 1 core worth of runtime
+    cpus: "2.0"
+    # Prefer more CPU than default (relative weight: default 1024)
+    cpu_shares: 2048
+    # Pin to specific cores if you want (optional)
+    # cpuset: "0-3"
+    # Limit total (RAM + swap). Set equal to mem_limit to disable swap.
+    memswap_limit: 2g
+    # Increase /dev/shm for things like headless chrome/puppeteer, image ops, etc.
+    shm_size: 256m
+
+    # Useful file descriptor limit for busy PHP-FPM + Node tooling
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+
+volumes:
+  storage_data:
+
+networks:
+  gotbalance-net:
+    driver: bridge
+    name: gotbalance-net
+    # external: true

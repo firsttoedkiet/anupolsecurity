@@ -1,0 +1,58 @@
+FROM php:8.3-fpm
+
+# Install dependencies for Laravel
+# RUN apt-get update && apt-get install -y \
+#    zip unzip libzip-dev libicu-dev libonig-dev \
+#    && docker-php-ext-install pdo pdo_mysql zip intl mbstring
+
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    libpng-dev \
+    libjpeg-dev \
+    libfreetype6-dev \
+    locales \
+    zip \
+    jpegoptim optipng pngquant gifsicle \
+    vim \
+    unzip \
+    git \
+    curl \
+    libonig-dev \
+    libxml2-dev \
+    libzip-dev \
+    libmagickwand-dev --no-install-recommends
+
+# Clear cache
+RUN apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# Install PHP extensions
+RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd zip \
+    && pecl install imagick \
+    && docker-php-ext-enable imagick
+
+# Create a new user and group
+# RUN groupadd -g 1000 romrawin-api && useradd -u 1000 -g romrawin-api -m romrawin-api
+
+# Set working directory
+WORKDIR /var/www/html
+
+# Composer installation
+COPY --from=composer:latest /usr/bin/composer /usr/local/bin/composer
+
+# Copy the PHP configuration file
+COPY ./local.ini /usr/local/etc/php/conf.d/local.ini
+
+# Copy the application files
+# COPY ./bus /var/www/html/
+
+# Permissions (optional but recommended)
+# RUN chown -R romrawin-api:romrawin-api /var/www/html
+RUN chown -R www-data:www-data /var/www/html
+#RUN chown -R www-data:www-data /var/www/html \
+#    && chmod -R 0775 /var/www/html/storage /var/www/html/bootstrap/cache
+
+# USER romrawin-api
+
+EXPOSE 9000
+

@@ -63,6 +63,17 @@
                         @if ($gr->notes)
                         <div class="col-md-12"><strong>{{ __('หมายเหตุ') }}:</strong> {{ $gr->notes }}</div>
                         @endif
+                        @if (!empty($gr->discrepancy_reason))
+                        <div class="col-md-12 mt-2"><div class="alert alert-warning mb-0"><strong>{{ __('เหตุผลรับของไม่ครบ/ผิดรายการ') }}:</strong> {{ $gr->discrepancy_reason }}</div></div>
+                        @endif
+                        @if (!empty($gr->is_claim_required) || !empty($gr->claim_note))
+                        <div class="col-md-12 mt-2">
+                            <div class="alert alert-danger mb-0">
+                                <span class="badge bg-danger me-1">{{ __('แจ้งเคลม') }}</span>
+                                {{ $gr->claim_note ?? __('ต้องดำเนินการเคลมสินค้ากับผู้ขาย') }}
+                            </div>
+                        </div>
+                        @endif
                     </div>
 
                     @if ($receiverSigUrl)
@@ -84,6 +95,8 @@
                                 <th class="text-center">{{ __('หน่วยนับ') }}</th>
                                 <th class="text-center">{{ __('จำนวนที่สั่ง') }}</th>
                                 <th class="text-center">{{ __('จำนวนที่รับ') }}</th>
+                                <th class="text-center">{{ __('ค้างส่ง (Backorder)') }}</th>
+                                <th class="text-center">{{ __('เคลม') }}</th>
                                 <th class="text-end">{{ __('ราคา/หน่วย') }}</th>
                                 <th class="text-end">{{ __('จำนวนเงิน') }}</th>
                             </tr>
@@ -96,13 +109,15 @@
                                     <td class="text-center">{{ $i->unit }}</td>
                                     <td class="text-center">{{ number_format($i->order_quantity, 2) }}</td>
                                     <td class="text-center">{{ number_format($i->received_quantity, 2) }}</td>
+                                    <td class="text-center">{{ number_format((float) ($i->backorder_qty ?? 0), 0) }}</td>
+                                    <td class="text-center">{{ number_format((float) ($i->claim_qty ?? 0), 0) }}</td>
                                     <td class="text-end">{{ priceFormat($i->unit_price) }}</td>
                                     <td class="text-end">{{ priceFormat($i->received_quantity * $i->unit_price) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
                         <tfoot>
-                            <tr><th colspan="6" class="text-end">{{ __('รวมจำนวนเงิน') }}</th><th class="text-end">{{ priceFormat($gr->total_received) }}</th></tr>
+                            <tr><th colspan="8" class="text-end">{{ __('รวมจำนวนเงิน') }}</th><th class="text-end">{{ priceFormat($gr->total_received) }}</th></tr>
                         </tfoot>
                     </table>
                 </div>

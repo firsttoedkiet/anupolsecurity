@@ -437,16 +437,16 @@
                             </a>
                         </li>
                     @endif
-                    @if (Gate::check('manage stock') || Gate::check('manage stock category') || Gate::check('manage warehouse') || Gate::check('manage stock movement') || Gate::check('manage purchase request') || Gate::check('manage purchase order') || Gate::check('manage goods receipt'))
+                    @if (Gate::check('manage stock') || Gate::check('manage stock category') || Gate::check('manage warehouse') || Gate::check('manage stock movement') || Gate::check('manage purchase request') || Gate::check('manage purchase order') || Gate::check('manage goods receipt') || Gate::check('manage vendor selection') || Gate::check('count stock') || Gate::check('verify stock count') || Gate::check('manage unit asset register'))
                         <li
-                            class="pc-item pc-hasmenu {{ in_array($routeName, ['stock.index', 'stock.create', 'stock.edit', 'stock.show', 'stock-category.index', 'stock-category.create', 'stock-category.edit', 'warehouse.index', 'warehouse.create', 'warehouse.edit', 'stock-movement.index', 'stock-movement.create', 'stock-movement.show', 'stock-movement.edit', 'purchase-request.index', 'purchase-request.create', 'purchase-request.edit', 'purchase-request.show', 'purchase-order.index', 'purchase-order.create', 'purchase-order.edit', 'purchase-order.show', 'goods-receipt.index', 'goods-receipt.create', 'goods-receipt.create-from-po', 'goods-receipt.edit', 'goods-receipt.show']) ? 'pc-trigger active' : '' }}">
+                            class="pc-item pc-hasmenu {{ in_array($routeName, ['stock.index', 'stock.create', 'stock.edit', 'stock.show', 'stock-category.index', 'stock-category.create', 'stock-category.edit', 'warehouse.index', 'warehouse.create', 'warehouse.edit', 'stock-movement.index', 'stock-movement.create', 'stock-movement.show', 'stock-movement.edit', 'purchase-request.index', 'purchase-request.create', 'purchase-request.edit', 'purchase-request.show', 'purchase-order.index', 'purchase-order.create', 'purchase-order.edit', 'purchase-order.show', 'goods-receipt.index', 'goods-receipt.create', 'goods-receipt.create-from-po', 'goods-receipt.edit', 'goods-receipt.show', 'vendor.index', 'vendor.create', 'vendor.edit', 'vendor.show', 'stock-reports.aging', 'stock-requisition.new-site-check', 'uniform-return.index', 'uniform-return.create', 'uniform-return.show', 'stock-count.index', 'stock-count.create', 'stock-count.count-form', 'stock-count.show', 'unit-asset-register.site-report', 'unit-asset-register.transfer-form', 'stock.barcodes.print', 'stock.scan']) ? 'pc-trigger active' : '' }}">
                             <a href="#!" class="pc-link">
                                 <span class="pc-micon"><i class="ti ti-package"></i></span>
                                 <span class="pc-mtext">{{ __('ระบบคลัง') }}</span>
                                 <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
                             </a>
                             <ul class="pc-submenu"
-                                style="display: {{ in_array($routeName, ['stock.index', 'stock.create', 'stock.edit', 'stock.show', 'stock-category.index', 'stock-category.create', 'stock-category.edit', 'warehouse.index', 'warehouse.create', 'warehouse.edit', 'stock-movement.index', 'stock-movement.create', 'stock-movement.show', 'stock-movement.edit', 'purchase-request.index', 'purchase-request.create', 'purchase-request.edit', 'purchase-request.show', 'purchase-order.index', 'purchase-order.create', 'purchase-order.edit', 'purchase-order.show', 'goods-receipt.index', 'goods-receipt.create', 'goods-receipt.create-from-po', 'goods-receipt.edit', 'goods-receipt.show']) ? 'block' : 'none' }}">
+                                style="display: {{ in_array($routeName, ['stock.index', 'stock.create', 'stock.edit', 'stock.show', 'stock-category.index', 'stock-category.create', 'stock-category.edit', 'warehouse.index', 'warehouse.create', 'warehouse.edit', 'stock-movement.index', 'stock-movement.create', 'stock-movement.show', 'stock-movement.edit', 'purchase-request.index', 'purchase-request.create', 'purchase-request.edit', 'purchase-request.show', 'purchase-order.index', 'purchase-order.create', 'purchase-order.edit', 'purchase-order.show', 'goods-receipt.index', 'goods-receipt.create', 'goods-receipt.create-from-po', 'goods-receipt.edit', 'goods-receipt.show', 'vendor.index', 'vendor.create', 'vendor.edit', 'vendor.show', 'stock-reports.aging', 'stock-requisition.new-site-check', 'uniform-return.index', 'uniform-return.create', 'uniform-return.show', 'stock-count.index', 'stock-count.create', 'stock-count.count-form', 'stock-count.show', 'unit-asset-register.site-report', 'unit-asset-register.transfer-form', 'stock.barcodes.print', 'stock.scan']) ? 'block' : 'none' }}">
                                 @if (Gate::check('manage warehouse'))
                                     <li
                                         class="pc-item {{ in_array($routeName, ['warehouse.index', 'warehouse.create', 'warehouse.edit']) ? 'active' : '' }}">
@@ -488,6 +488,54 @@
                                         class="pc-item {{ in_array($routeName, ['stock-movement.index', 'stock-movement.create', 'stock-movement.show', 'stock-movement.edit']) ? 'active' : '' }}">
                                         <a class="pc-link"
                                             href="{{ route('stock-movement.index') }}">{{ __('การเคลื่อนไหวสินค้า') }}</a>
+                                    </li>
+                                @endif
+                                @if (Gate::check('manage vendor selection') || Gate::check('manage purchase order'))
+                                    <li
+                                        class="pc-item {{ in_array($routeName, ['vendor.index', 'vendor.create', 'vendor.edit', 'vendor.show']) ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('vendor.index') }}">{{ __('ข้อมูลผู้ขาย') }}</a>
+                                    </li>
+                                @endif
+                                @if (Gate::check('manage stock'))
+                                    <li
+                                        class="pc-item {{ $routeName === 'stock-reports.aging' ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('stock-reports.aging') }}">{{ __('รายงานอายุสต็อกและสินค้าค้างนาน') }}</a>
+                                    </li>
+                                @endif
+                                @if (Gate::check('manage stock requisition') || Gate::check('manage stock'))
+                                    <li
+                                        class="pc-item {{ $routeName === 'stock-requisition.new-site-check' ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('stock-requisition.new-site-check') }}">{{ __('ตรวจสต็อกเปิดหน่วยงานใหม่') }}</a>
+                                    </li>
+                                @endif
+                                @if (Gate::check('manage stock'))
+                                    <li
+                                        class="pc-item {{ in_array($routeName, ['uniform-return.index', 'uniform-return.create', 'uniform-return.show']) ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('uniform-return.index') }}">{{ __('รับคืนชุดมือสอง') }}</a>
+                                    </li>
+                                @endif
+                                @if (Gate::check('manage stock') || Gate::check('count stock') || Gate::check('verify stock count'))
+                                    <li
+                                        class="pc-item {{ in_array($routeName, ['stock-count.index', 'stock-count.create', 'stock-count.count-form', 'stock-count.show']) ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('stock-count.index') }}">{{ __('ตรวจนับสินค้า') }}</a>
+                                    </li>
+                                @endif
+                                @if (Gate::check('manage unit asset register'))
+                                    <li
+                                        class="pc-item {{ in_array($routeName, ['unit-asset-register.site-report', 'unit-asset-register.transfer-form']) ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('unit-asset-register.site-report') }}">{{ __('รายงานทรัพย์สินประจำหน้างาน') }}</a>
+                                    </li>
+                                @endif
+                                @if (Gate::check('manage stock'))
+                                    <li
+                                        class="pc-item {{ $routeName === 'stock.barcodes.print' ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('stock.barcodes.print') }}">{{ __('พิมพ์สติ๊กเกอร์ QR') }}</a>
+                                    </li>
+                                @endif
+                                @if (Gate::check('manage stock') || Gate::check('create stock movement'))
+                                    <li
+                                        class="pc-item {{ $routeName === 'stock.scan' ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('stock.scan') }}">{{ __('สแกน QR / Barcode') }}</a>
                                     </li>
                                 @endif
                             </ul>

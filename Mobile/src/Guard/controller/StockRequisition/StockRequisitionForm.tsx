@@ -26,7 +26,8 @@ interface StockItemOption {
   /** ราคาขายต่อหน่วย (API ส่งเป็น unit_price และ/หรือ selling_price) */
   unit_price: number;
   selling_price?: number;
-  quantity: number;
+  /** ซ่อนจากผู้เบิกทั่วไปตาม WH-03 (ส่งเฉพาะผู้มีสิทธิ์ manage stock) */
+  quantity?: number;
 }
 
 interface FormItem {
@@ -133,9 +134,9 @@ const StockRequisitionForm = () => {
     return sp != null && !Number.isNaN(Number(sp)) ? Number(sp) : Number(si.unit_price) || 0;
   };
 
-  const getItemStockQty = (stockItemId: number) => {
+  const getItemStockQty = (stockItemId: number): number | null => {
     const si = stockItems.find((s) => s.id === stockItemId);
-    return si?.quantity ?? 0;
+    return si && typeof si.quantity === "number" ? si.quantity : null;
   };
 
   const totalAmount = items.reduce((sum, it) => {
@@ -153,9 +154,10 @@ const StockRequisitionForm = () => {
       AddAlert("กรุณาเพิ่มรายการสินค้าอย่างน้อย 1 รายการ", "error");
       return;
     }
-    const overStock = validItems.find(
-      (i) => i.quantity > getItemStockQty(i.stock_item_id)
-    );
+    const overStock = validItems.find((i) => {
+      const avail = getItemStockQty(i.stock_item_id);
+      return avail !== null && i.quantity > avail;
+    });
     if (overStock) {
       AddAlert(
         `จำนวนที่เบิกเกินจำนวนในคลัง (${getItemName(overStock.stock_item_id)} มี ${getItemStockQty(overStock.stock_item_id)} ชิ้น)`,
@@ -503,11 +505,13 @@ const StockRequisitionForm = () => {
                           }}
                         >
                           <Typography component="span" variant="caption" sx={{ color: secondaryColor, lineHeight: 1.2 }}>
-                            ราคาขาย ฿{sell.toLocaleString()}
+                            ราคาหักค่าชุด ฿{sell.toLocaleString()}
                           </Typography>
-                          <Typography component="span" variant="caption" sx={{ color: secondaryColor, lineHeight: 1.2 }}>
-                            มีในคลัง: {si.quantity ?? 0}
-                          </Typography>
+                          {typeof si.quantity === "number" && (
+                            <Typography component="span" variant="caption" sx={{ color: secondaryColor, lineHeight: 1.2 }}>
+                              มีในคลัง: {si.quantity}
+                            </Typography>
+                          )}
                         </Box>
                       </Box>
                     </MenuItem>
@@ -515,48 +519,55 @@ const StockRequisitionForm = () => {
                 })}
               </Select>
             </FormControl>
-            {item.stock_item_id > 0 && (
-              <Box sx={{ display: "flex", gap: 1, width: "100%", minWidth: 0, mb: 1 }}>
-                <TextField
-                  size="small"
-                  label="ราคาขาย"
-                  value={`฿${getSellingPrice(item.stock_item_id).toLocaleString()}`}
-                  InputProps={{ readOnly: true }}
-                  sx={{ flex: 1, minWidth: 0, ...inputSx }}
-                />
-                <TextField
-                  size="small"
-                  label="มีในคลัง"
-                  value={String(getItemStockQty(item.stock_item_id))}
-                  InputProps={{ readOnly: true }}
-                  sx={{ flex: 1, minWidth: 0, ...inputSx }}
-                />
-              </Box>
-            )}
-            <Box sx={{ display: "flex", gap: 1, width: "100%", minWidth: 0 }}>
-              <TextField
-                type="number"
-                size="small"
-                label="จำนวน"
-                value={item.quantity}
-                onChange={(e) => updateItem(idx, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
-                inputProps={{ min: 1, max: getItemStockQty(item.stock_item_id) || undefined }}
-                error={item.stock_item_id > 0 && item.quantity > getItemStockQty(item.stock_item_id)}
-                helperText={
-                  item.stock_item_id > 0 && item.quantity > getItemStockQty(item.stock_item_id)
-                    ? "จำนวนที่เบิกเกินจำนวนที่มีในคลัง"
-                    : ""
-                }
-                sx={{ flex: 1, minWidth: 0, ...inputSx }}
-              />
-              <TextField
-                size="small"
-                label="หน่วย"
-                value={item.unit}
-                onChange={(e) => updateItem(idx, "unit", e.target.value)}
-                sx={{ flex: 1, minWidth: 0, ...inputSx }}
-              />
-            </Box>
+            {item.stock_item_id > 0 && (() => {
+              const availQty = getItemStockQty(item.stock_item_id);
+              return (
+                <Box sx={{ display: "flex", gap: 1, width: "100%", minWidth: 0, mb: 1 }}>
+                  <TextField
+                    size="small"
+                    label="ราคาหักค่าชุด"
+                    value={`฿${getSellingPrice(item.stock_item_id).toLocaleString()}`}
+                    InputProps={{ readOnly: true }}
+                    sx={{ flex: 1, minWidth: 0, ...inputSx }}
+                  />
+                  {availQty !== null && (
+                    <TextField
+                      size="small"
+                      label="มีในคลัง"
+                      value={String(availQty)}
+                      InputProps={{ readOnly: true }}
+                      sx={{ flex: 1, minWidth: 0, ...inputSx }}
+                    />
+                  )}
+                </Box>
+              );
+            })()}
+            {(() => {
+              const availQty = item.stock_item_id > 0 ? getItemStockQty(item.stock_item_id) : null;
+              const isOverStock = availQty !== null && item.quantity > availQty;
+              return (
+                <Box sx={{ display: "flex", gap: 1, width: "100%", minWidth: 0 }}>
+                  <TextField
+                    type="number"
+                    size="small"
+                    label="จำนวน"
+                    value={item.quantity}
+                    onChange={(e) => updateItem(idx, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
+                    inputProps={{ min: 1, max: availQty ?? undefined }}
+                    error={isOverStock}
+                    helperText={isOverStock ? "จำนวนที่เบิกเกินจำนวนที่มีในคลัง" : ""}
+                    sx={{ flex: 1, minWidth: 0, ...inputSx }}
+                  />
+                  <TextField
+                    size="small"
+                    label="หน่วย"
+                    value={item.unit}
+                    onChange={(e) => updateItem(idx, "unit", e.target.value)}
+                    sx={{ flex: 1, minWidth: 0, ...inputSx }}
+                  />
+                </Box>
+              );
+            })()}
             <TextField
               fullWidth
               size="small"

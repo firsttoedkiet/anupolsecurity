@@ -32,6 +32,7 @@ import {
   Gavel,
   Schedule,
   Inventory2,
+  QrCodeScanner,
   FmdGood,
   Description,
   FiberManualRecord,
@@ -1041,6 +1042,15 @@ const Home = () => {
       permissions: ["manage stock requisition", "create stock requisition", "edit stock requisition", "delete stock requisition", "approve stock requisition", "disburse stock requisition"],
     },
     {
+      label: "สแกน QR สินค้า",
+      subLabel: "รับเข้า / จ่ายออกคลัง",
+      icon: <QrCodeScanner sx={{ fontSize: 30 }} />,
+      iconBg: "#e0f2fe",
+      iconColor: "#0284c7",
+      externalUrl: `${String(import.meta.env.VITE_HOST || window.location.origin).replace(/\/api\/?$/, "").replace(/\/+$/, "")}/stock-scan`,
+      permissions: ["manage stock", "create stock movement", "manage stock movement"],
+    },
+    {
       label: "ใบ slip เงินเดือน",
       subLabel: "ดูรายการสลิปพนักงาน",
       icon: <AttachMoney sx={{ fontSize: 30 }} />,
@@ -1084,7 +1094,8 @@ const Home = () => {
       if (!hasAnyPermission(item.permissions ?? [])) return false;
     } else {
       const isExtraItem =
-        ["/attendance-management", "/attendance-tracking", "/spot-check-tracking", "/stock-requisition-management", "/payroll-management", "/withdraw-money-management", "/check-in"].indexOf(item.path ?? "") >= 0;
+        ["/attendance-management", "/attendance-tracking", "/spot-check-tracking", "/stock-requisition-management", "/payroll-management", "/withdraw-money-management", "/check-in"].indexOf(item.path ?? "") >= 0
+        || Boolean((item as any).externalUrl);
       if (isExtraItem && !isOwnerOrManager) return false;
     }
     if (item.requireCheckInLocations && checkInLocationsCount <= 0) return false;
@@ -1492,16 +1503,26 @@ const Home = () => {
                     เมนูลัด
                   </Typography>
                   <Box sx={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 1.5 }}>
-                    {quickActions.map((item) => (
+                    {quickActions.map((item) => {
+                      const extUrl = (item as any).externalUrl as string | undefined;
+                      const isClickable = Boolean(item.path || extUrl);
+                      const handleClick = () => {
+                        if (extUrl) {
+                          window.open(extUrl, "_blank", "noopener,noreferrer");
+                        } else if (item.path) {
+                          navigate(item.path);
+                        }
+                      };
+                      return (
                       <Box
                         key={item.label}
-                        onClick={() => item.path && navigate(item.path)}
+                        onClick={handleClick}
                         role="button"
                         tabIndex={0}
                         onKeyDown={(e) => {
-                          if ((e.key === "Enter" || e.key === " ") && item.path) {
+                          if ((e.key === "Enter" || e.key === " ") && isClickable) {
                             e.preventDefault();
-                            navigate(item.path);
+                            handleClick();
                           }
                         }}
                         sx={{
@@ -1511,7 +1532,7 @@ const Home = () => {
                           alignItems: "center",
                           justifyContent: "center",
                           gap: 1,
-                          cursor: item.path ? "pointer" : "default",
+                          cursor: isClickable ? "pointer" : "default",
                           borderRadius: "16px",
                           minHeight: 100,
                           transition: "all 0.2s ease",
@@ -1519,10 +1540,10 @@ const Home = () => {
                           border: "1px solid",
                           borderColor: "rgba(44,165,141,0.12)",
                           backdropFilter: "blur(8px)",
-                          "&:hover": item.path
+                          "&:hover": isClickable
                             ? { bgcolor: isDark ? "rgba(44,165,141,0.08)" : "rgba(44,165,141,0.06)" }
                             : {},
-                          "&:active": item.path ? { transform: "scale(0.98)" } : {},
+                          "&:active": isClickable ? { transform: "scale(0.98)" } : {},
                         }}
                       >
                         <Box
@@ -1559,7 +1580,8 @@ const Home = () => {
                           </Typography>
                         </Box>
                       </Box>
-                    ))}
+                      );
+                    })}
                   </Box>
                 </Box>
 

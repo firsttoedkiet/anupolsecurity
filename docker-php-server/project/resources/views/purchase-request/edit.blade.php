@@ -24,7 +24,16 @@
                         </div>
                         <div class="form-group col-md-6">
                             {{ Form::label('requester_id', __('ผู้ขอซื้อ'), ['class' => 'form-label']) }}
-                            {{ Form::select('requester_id', $users, $pr->requester_id, ['class' => 'form-control form-select', 'required' => true]) }}
+                            @php
+                                $usersClean = collect($users ?? [])->reject(fn ($label, $key) => $key === '' || $key === null)->toArray();
+                            @endphp
+                            @include('partials.employee-select', [
+                                'name' => 'requester_id',
+                                'id' => 'requester_id',
+                                'users' => $usersClean,
+                                'selected' => old('requester_id', $pr->requester_id),
+                                'required' => true,
+                            ])
                         </div>
                         <div class="form-group col-md-6">
                             {{ Form::label('document_no', __('เลขเอกสาร'), ['class' => 'form-label']) }}
@@ -84,7 +93,7 @@
                                         <td class="row-num">{{ $idx + 1 }}</td>
                                         <td>
                                             <div class="d-flex gap-1 align-items-center">
-                                                <select name="items[{{ $idx }}][stock_item_id]" class="form-control form-select item-select flex-grow-1" required>
+                                                <select name="items[{{ $idx }}][stock_item_id]" class="form-control form-select item-select flex-grow-1 basic-select" required>
                                                     <option value="">{{ __('Select') }}</option>
                                                     @foreach ($stockItems as $si)
                                                         <option value="{{ $si->id }}" data-name="{{ $si->name }}@if($si->size) ({{ $si->size }})@endif" data-price="{{ $si->unit_price }}" {{ ($item->stock_item_id ?? 0) == $si->id ? 'selected' : '' }}>{{ $si->equipment_code }} - {{ $si->name }}@if($si->size) ({{ $si->size }})@endif</option>
@@ -154,7 +163,7 @@
                         <div class="row">
                             <div class="col-md-6 mb-2">
                                 <label class="form-label">{{ __('หมวดหมู่') }} <span class="text-danger">*</span></label>
-                                <select name="category_id" class="form-control form-select stock-modal-category" required>
+                                <select name="category_id" class="form-control form-select stock-modal-category basic-select" required>
                                     <option value="">{{ __('Select') }}</option>
                                     @foreach($categories ?? [] as $cid => $cname)
                                         <option value="{{ $cid }}">{{ $cname }}</option>
@@ -163,7 +172,7 @@
                             </div>
                             <div class="col-md-6 mb-2">
                                 <label class="form-label">{{ __('ประเภท') }} <span class="text-danger">*</span></label>
-                                <select name="type" class="form-control form-select">
+                                <select name="type" class="form-control form-select basic-select">
                                     @foreach(\App\Models\StockItem::$types as $k => $v)
                                         <option value="{{ $k }}">{{ $v }}</option>
                                     @endforeach
@@ -177,7 +186,7 @@
                         <div class="row">
                             <div class="col-md-6 mb-2">
                                 <label class="form-label">{{ __('คลัง') }}</label>
-                                <select name="warehouse_id" class="form-control form-select">
+                                <select name="warehouse_id" class="form-control form-select basic-select">
                                     <option value="">{{ __('Select') }}</option>
                                     @foreach($warehouses ?? [] as $wid => $wname)
                                         <option value="{{ $wid }}">{{ $wname }}</option>
@@ -302,7 +311,7 @@
 
             var rowIdx = {{ $pr->items->count() }};
             function itemSelectHtml(idx) {
-                var h = '<td><div class="d-flex gap-1 align-items-center"><select name="items['+idx+'][stock_item_id]" class="form-control form-select item-select flex-grow-1" required><option value="">Select</option>';
+                var h = '<td><div class="d-flex gap-1 align-items-center"><select name="items['+idx+'][stock_item_id]" class="form-control form-select item-select flex-grow-1 basic-select" required><option value="">Select</option>';
                 stockItems.forEach(function(s){ h += '<option value="'+s.id+'" data-name="'+s.name+'" data-code="'+s.code+'" data-price="'+s.unit_price+'">'+s.code+' - '+s.name+'</option>'; });
                 h += '</select>';
                 if (canCreateStock) h += '<button type="button" class="btn btn-outline-secondary btn-sm btn-create-stock" title="{{ __('สร้างวัสดุใหม่') }}"><i class="ti ti-plus"></i></button>';
@@ -319,7 +328,13 @@
                 html += '<td><input type="date" name="items['+rowIdx+'][required_date]" class="form-control" value="{{ date('Y-m-d') }}" required style="width:150px"></td>';
                 html += '<td class="row-total">0.00</td>';
                 html += '<td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td></tr>';
-                $('#items-tbody').append(html);
+                var $newRow = $(html);
+                $('#items-tbody').append($newRow);
+                $newRow.find('select.basic-select').each(function () {
+                    if (typeof refreshBasicSelectElement === 'function') {
+                        refreshBasicSelectElement(this);
+                    }
+                });
                 rowIdx++;
                 $('.row-num').each(function(i){ $(this).text(i+1); });
                 recalcPrTotals();

@@ -379,6 +379,21 @@ Route::group(
         //-------------------------------Stock-------------------------------------------
         Route::get('stock-control', [StockControlController::class, 'index'])->name('stock-control.index');
         Route::get('stock-control/export-excel', [StockControlController::class, 'exportExcel'])->name('stock-control.export-excel');
+        Route::get('stock-reports/aging', [\App\Http\Controllers\StockAgingReportController::class, 'index'])->name('stock-reports.aging');
+        Route::get('stock-reports/aging/export', [\App\Http\Controllers\StockAgingReportController::class, 'export'])->name('stock-reports.aging.export');
+        Route::get('stock/barcodes/print', [\App\Http\Controllers\StockBarcodeController::class, 'printLabels'])->name('stock.barcodes.print');
+        Route::get('stock-scan', [\App\Http\Controllers\StockBarcodeController::class, 'scanPage'])->name('stock.scan');
+        Route::get('stock-scan/lookup', [\App\Http\Controllers\StockBarcodeController::class, 'lookup'])->name('stock.scan.lookup');
+        Route::post('stock-scan/action', [\App\Http\Controllers\StockBarcodeController::class, 'scanAction'])->name('stock.scan.action');
+        Route::post('uniform-return/{id}/settle', [\App\Http\Controllers\UniformReturnController::class, 'settle'])->name('uniform-return.settle');
+        Route::resource('uniform-return', \App\Http\Controllers\UniformReturnController::class)->only(['index', 'create', 'store', 'show']);
+        Route::get('stock-count/{id}/count', [\App\Http\Controllers\StockCountController::class, 'countForm'])->name('stock-count.count-form');
+        Route::post('stock-count/{id}/count', [\App\Http\Controllers\StockCountController::class, 'count'])->name('stock-count.count');
+        Route::post('stock-count/{id}/verify', [\App\Http\Controllers\StockCountController::class, 'verify'])->name('stock-count.verify');
+        Route::post('stock-count/{id}/reject', [\App\Http\Controllers\StockCountController::class, 'reject'])->name('stock-count.reject');
+        Route::resource('stock-count', \App\Http\Controllers\StockCountController::class)->only(['index', 'create', 'store', 'show']);
+        Route::get('vendors/{vendor}/item-price/{stockItem}', [\App\Http\Controllers\VendorController::class, 'itemPrice'])->name('vendor.item-price');
+        Route::resource('vendor', \App\Http\Controllers\VendorController::class);
         Route::post('stock/quick-store', [StockController::class, 'quickStore'])->name('stock.quick-store');
         Route::resource('stock', StockController::class);
         Route::resource('stock-category', \App\Http\Controllers\StockCategoryController::class);
@@ -393,6 +408,8 @@ Route::group(
 
         Route::get('stock-requisition/import/template', [\App\Http\Controllers\StockRequisitionController::class, 'importTemplate'])->name('stock-requisition.import.template');
         Route::post('stock-requisition/import', [\App\Http\Controllers\StockRequisitionController::class, 'importFromExcel'])->name('stock-requisition.import');
+        Route::get('stock-requisition/new-site-check', [\App\Http\Controllers\StockRequisitionController::class, 'newSiteCheck'])->name('stock-requisition.new-site-check');
+        Route::post('stock-requisition/create-shortage-pr', [\App\Http\Controllers\StockRequisitionController::class, 'createShortagePr'])->name('stock-requisition.create-shortage-pr');
         Route::post('stock-requisition/{id}/submit', [\App\Http\Controllers\StockRequisitionController::class, 'submit'])->name('stock-requisition.submit');
         Route::get('stock-requisition/{id}/print', [\App\Http\Controllers\StockRequisitionController::class, 'print'])->name('stock-requisition.print');
         Route::post('stock-requisition/{id}/signatures', [\App\Http\Controllers\StockRequisitionController::class, 'saveSignatures'])->name('stock-requisition.signatures');
@@ -409,6 +426,10 @@ Route::group(
         Route::resource('purchase-request', \App\Http\Controllers\PurchaseRequestController::class);
 
         Route::get('purchase-order/create-from-pr', [\App\Http\Controllers\PurchaseOrderController::class, 'createFromPr'])->name('purchase-order.create-from-pr');
+        Route::get('purchase-order/compare-prices/{stockItem}', [\App\Http\Controllers\VendorController::class, 'comparePrices'])->name('purchase-order.compare-prices');
+        Route::post('purchase-order/{id}/approve-emergency', [\App\Http\Controllers\PurchaseOrderController::class, 'approveEmergency'])->name('purchase-order.approve-emergency');
+        Route::post('purchase-order/{id}/confirm-received', [\App\Http\Controllers\PurchaseOrderController::class, 'confirmReceived'])->name('purchase-order.confirm-received');
+        Route::post('purchase-order/{id}/close-partial', [\App\Http\Controllers\PurchaseOrderController::class, 'closePartial'])->name('purchase-order.close-partial');
         Route::post('purchase-order/{id}/submit', [\App\Http\Controllers\PurchaseOrderController::class, 'submit'])->name('purchase-order.submit');
         Route::post('purchase-order/{id}/signatures', [\App\Http\Controllers\PurchaseOrderController::class, 'saveSignatures'])->name('purchase-order.signatures');
         Route::post('purchase-order/{id}/reject', [\App\Http\Controllers\PurchaseOrderController::class, 'reject'])->name('purchase-order.reject');
@@ -587,6 +608,9 @@ Route::group(
         ]);
 
         //-------------------------------สมุดควบคุมทรัพย์สินหน่วยงาน (Unit asset register)-------------------------------------------
+        Route::get('unit-asset-register/site-report', [\App\Http\Controllers\UnitAssetRegisterController::class, 'siteReport'])->name('unit-asset-register.site-report');
+        Route::get('unit-asset-register/{unit_asset_register}/transfer', [\App\Http\Controllers\UnitAssetRegisterController::class, 'transferForm'])->name('unit-asset-register.transfer-form');
+        Route::post('unit-asset-register/{unit_asset_register}/transfer', [\App\Http\Controllers\UnitAssetRegisterController::class, 'transfer'])->name('unit-asset-register.transfer');
         Route::get('unit-asset-register/{unit_asset_register}/print', [\App\Http\Controllers\UnitAssetRegisterController::class, 'print'])->name('unit-asset-register.print');
         Route::resource('unit-asset-register', \App\Http\Controllers\UnitAssetRegisterController::class)->parameters([
             'unit-asset-register' => 'unit_asset_register',

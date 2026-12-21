@@ -2578,6 +2578,10 @@ if (!function_exists('NewPermission')) {
             ['name' => 'create stock', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'edit stock', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'delete stock', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
+            ['name' => 'view stock cost price', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
+            ['name' => 'count stock', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
+            ['name' => 'verify stock count', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
+            ['name' => 'allow negative stock', 'guard_name' => 'web', 'roles' => ['owner']],
 
             // Stock Category Permissions
             ['name' => 'manage stock category', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
@@ -2608,12 +2612,15 @@ if (!function_exists('NewPermission')) {
             ['name' => 'create purchase request', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'edit purchase request', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'delete purchase request', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
+            ['name' => 'approve purchase request', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
 
             // Purchase Order Permissions
             ['name' => 'manage purchase order', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'create purchase order', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'edit purchase order', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'delete purchase order', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
+            ['name' => 'approve purchase order', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
+            ['name' => 'approve emergency purchase order', 'guard_name' => 'web', 'roles' => ['owner']],
 
             // Goods Receipt Permissions
             ['name' => 'manage goods receipt', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],

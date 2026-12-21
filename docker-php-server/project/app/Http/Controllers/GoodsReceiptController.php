@@ -8,16 +8,21 @@ use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\GoodsReceiptService;
 use App\Services\GoodsReceiptSignatureImageService;
 use App\Services\StockMovementService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 class GoodsReceiptController extends Controller
 {
     public function __construct(
-        protected GoodsReceiptSignatureImageService $goodsReceiptSignatureImageService
+        protected GoodsReceiptSignatureImageService $goodsReceiptSignatureImageService,
+        protected GoodsReceiptService $goodsReceiptService
     ) {
     }
 
@@ -46,7 +51,7 @@ class GoodsReceiptController extends Controller
                     $poId = decrypt($request->from_po);
                     $po = PurchaseOrder::with('items')
                         ->where('parent_id', parentId())
-                        ->where('status', 'submitted')
+                        ->whereIn('status', ['submitted', 'emergency_pending_approval'])
                         ->findOrFail($poId);
                 } catch (\Exception $e) {
                     return redirect()->route('goods-receipt.create-from-po')->with('error', __('ไม่พบใบสั่งซื้อ'));
@@ -75,7 +80,7 @@ class GoodsReceiptController extends Controller
 
             $purchaseOrders = PurchaseOrder::with('items')
                 ->where('parent_id', parentId())
-                ->where('status', 'submitted')
+                ->whereIn('status', ['submitted', 'emergency_pending_approval'])
                 ->when(!empty($fullyReceivedIds), fn ($q) => $q->whereNotIn('id', $fullyReceivedIds))
                 ->orderBy('created_at', 'desc')
                 ->paginate(20);
@@ -93,51 +98,64 @@ class GoodsReceiptController extends Controller
         }
 
         $validator = \Validator::make($request->all(), array_merge([
+            'purchase_order_id' => 'required|string',
             'receipt_date' => 'required|date',
             'received_by' => ['nullable', Rule::in(array_merge([parentId()], User::where('parent_id', parentId())->pluck('id')->toArray()))],
             'warehouse_id' => 'nullable|exists:warehouses,id',
             'notes' => 'nullable|string|max:1000',
+            'discrepancy_reason' => 'nullable|string|max:2000',
+            'claim_note' => 'nullable|string|max:2000',
+            'is_claim_required' => 'sometimes|boolean',
             'items' => 'required|array|min:1',
             'items.*.item_name' => 'required|string|max:255',
             'items.*.unit' => 'required|string|max:50',
             'items.*.order_quantity' => 'required|numeric|min:0',
             'items.*.received_quantity' => 'required|numeric|min:0',
+            'items.*.claim_qty' => 'nullable|numeric|min:0',
             'items.*.unit_price' => 'required|numeric|min:0',
-        ], $this->inlineSignatureRules()));
+        ], $this->inlineSignatureRules()), [
+            'purchase_order_id.required' => __('ต้องอ้างอิงใบสั่งซื้อ (PO) ก่อนสร้างใบรับของ'),
+        ]);
         if ($validator->fails()) {
-            return redirect()->back()->with('error', $validator->getMessageBag()->first());
+            return redirect()->back()->with('error', $validator->getMessageBag()->first())->withInput();
         }
 
-        if ($request->filled('purchase_order_id')) {
-            try {
-                $poId = decrypt($request->purchase_order_id);
-                $po = PurchaseOrder::with('items')->where('parent_id', parentId())->where('status', 'submitted')->find($poId);
-                if ($po) {
-                    $receivedByPoItem = GoodsReceiptItem::getReceivedByPoItem($po->id);
-                    foreach ($request->items as $row) {
-                        $poItemId = $row['purchase_order_item_id'] ?? null;
-                        if (!$poItemId) {
-                            continue;
-                        }
-                        $poItem = $po->items->firstWhere('id', $poItemId);
-                        if (!$poItem) {
-                            continue;
-                        }
-                        $orderQty = (float) $poItem->quantity;
-                        $alreadyReceived = (float) ($receivedByPoItem[$poItemId] ?? 0);
-                        $remaining = max(0, $orderQty - $alreadyReceived);
-                        $receivedQty = (float) ($row['received_quantity'] ?? 0);
-                        if ($receivedQty > $remaining) {
-                            return redirect()->back()->with('error', __('รายการ :item รับได้สูงสุด :max :unit', ['item' => $poItem->item_name, 'max' => number_format($remaining, 2), 'unit' => $poItem->unit]));
-                        }
-                    }
-                }
-            } catch (\Exception $e) {
+        try {
+            $poId = decrypt($request->purchase_order_id);
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', __('รหัสใบสั่งซื้อ (PO) ไม่ถูกต้อง'))->withInput();
+        }
+
+        $po = PurchaseOrder::with('items')
+            ->where('parent_id', parentId())
+            ->whereIn('status', ['submitted', 'emergency_pending_approval'])
+            ->find($poId);
+        if (!$po) {
+            return redirect()->back()->with('error', __('ไม่พบใบสั่งซื้อ (PO) ที่พร้อมรับของ'))->withInput();
+        }
+
+        $receivedByPoItem = GoodsReceiptItem::getReceivedByPoItem($po->id);
+        foreach ($request->items as $row) {
+            $poItemId = $row['purchase_order_item_id'] ?? null;
+            if (!$poItemId) {
+                continue;
+            }
+            $poItem = $po->items->firstWhere('id', $poItemId);
+            if (!$poItem) {
+                continue;
+            }
+            $orderQty = (float) $poItem->quantity;
+            $alreadyReceived = (float) ($receivedByPoItem[$poItemId] ?? 0);
+            $remaining = max(0, $orderQty - $alreadyReceived);
+            $receivedQty = (float) ($row['received_quantity'] ?? 0);
+            if ($receivedQty > $remaining) {
+                return redirect()->back()->with('error', __('รายการ :item รับได้สูงสุด :max :unit', ['item' => $poItem->item_name, 'max' => number_format($remaining, 2), 'unit' => $poItem->unit]))->withInput();
             }
         }
 
         $gr = new GoodsReceipt();
         $gr->reference_no = GoodsReceipt::generateReferenceNo(parentId());
+        $gr->purchase_order_id = $po->id;
         $gr->receipt_date = $request->receipt_date;
         $gr->received_by = $request->received_by ?: null;
         $gr->warehouse_id = $request->warehouse_id ?: null;
@@ -145,19 +163,23 @@ class GoodsReceiptController extends Controller
         $gr->status = 'draft';
         $gr->parent_id = parentId();
         $gr->created_by = \Auth::id();
-        if ($request->filled('purchase_order_id')) {
-            try {
-                $poId = decrypt($request->purchase_order_id);
-                $po = PurchaseOrder::where('parent_id', parentId())->where('status', 'submitted')->find($poId);
-                if ($po) {
-                    $gr->purchase_order_id = $po->id;
-                }
-            } catch (\Exception $e) {
-            }
+        if (Schema::hasColumn('goods_receipts', 'discrepancy_reason')) {
+            $gr->setAttribute('discrepancy_reason', $request->discrepancy_reason);
+        }
+        if (Schema::hasColumn('goods_receipts', 'claim_note')) {
+            $gr->setAttribute('claim_note', $request->claim_note);
+        }
+        if (Schema::hasColumn('goods_receipts', 'is_claim_required')) {
+            $gr->setAttribute('is_claim_required', $request->boolean('is_claim_required'));
         }
         $gr->save();
 
+        $hasOrderedQtyCol = Schema::hasColumn('goods_receipt_items', 'ordered_qty');
+        $hasBackorderQtyCol = Schema::hasColumn('goods_receipt_items', 'backorder_qty');
+        $hasClaimQtyCol = Schema::hasColumn('goods_receipt_items', 'claim_qty');
+
         foreach ($request->items as $row) {
+            $poItem = null;
             $item = new GoodsReceiptItem();
             $item->goods_receipt_id = $gr->id;
             $item->item_name = $row['item_name'];
@@ -168,13 +190,28 @@ class GoodsReceiptController extends Controller
             $item->notes = $row['notes'] ?? null;
             if (!empty($row['purchase_order_item_id'])) {
                 $item->purchase_order_item_id = $row['purchase_order_item_id'];
-                $poItem = PurchaseOrderItem::find($row['purchase_order_item_id']);
+                $poItem = $po->items->firstWhere('id', $row['purchase_order_item_id']) ?? PurchaseOrderItem::find($row['purchase_order_item_id']);
                 if ($poItem && $poItem->stock_item_id) {
                     $item->stock_item_id = $poItem->stock_item_id;
                 }
             }
             if (!empty($row['stock_item_id'])) {
                 $item->stock_item_id = $row['stock_item_id'];
+            }
+
+            $orderQty = $poItem ? (float) $poItem->quantity : (float) $row['order_quantity'];
+            $alreadyReceived = $poItem ? (float) ($receivedByPoItem[$poItem->id] ?? 0) : 0.0;
+            $receivedQty = (float) $row['received_quantity'];
+            $backorderQty = max(0, $orderQty - $alreadyReceived - $receivedQty);
+
+            if ($hasOrderedQtyCol) {
+                $item->setAttribute('ordered_qty', (int) round($orderQty));
+            }
+            if ($hasBackorderQtyCol) {
+                $item->setAttribute('backorder_qty', (int) round($backorderQty));
+            }
+            if ($hasClaimQtyCol) {
+                $item->setAttribute('claim_qty', (int) round((float) ($row['claim_qty'] ?? 0)));
             }
             $item->save();
         }
@@ -210,7 +247,9 @@ class GoodsReceiptController extends Controller
         }
 
         $id = decrypt($id);
-        $gr = GoodsReceipt::with('items')->where('parent_id', parentId())->findOrFail($id);
+        $pid = parentId();
+        $gr = GoodsReceipt::where('parent_id', $pid)->findOrFail($id);
+
         if ($gr->status !== 'draft') {
             return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
         }
@@ -218,28 +257,13 @@ class GoodsReceiptController extends Controller
             return redirect()->back()->with('error', __('กรุณาลงลายเซ็นผู้รับของก่อนกดรับของ'));
         }
 
-        $service = app(StockMovementService::class);
-        foreach ($gr->items as $gri) {
-            if ($gri->stock_item_id && $gri->received_quantity > 0) {
-                try {
-                    $service->receive(
-                        (int) $gri->stock_item_id,
-                        (int) round($gri->received_quantity),
-                        null,
-                        parentId(),
-                        \Auth::id(),
-                        (int) $gr->id,
-                        'GR ' . $gr->reference_no
-                    );
-                } catch (\Exception $e) {
-                    return redirect()->back()->with('error', __('รายการ :item: :msg', ['item' => $gri->item_name, 'msg' => $e->getMessage()]));
-                }
-            }
-        }
-        $gr->status = 'received';
-        $gr->save();
+        try {
+            $gr = $this->goodsReceiptService->confirmReceipt($gr, (int) \Auth::id());
 
-        return redirect()->route('goods-receipt.show', encrypt($gr->id))->with('success', __('ยืนยันการรับของเรียบร้อย'));
+            return redirect()->route('goods-receipt.show', encrypt($gr->id))->with('success', __('ยืนยันการรับของเรียบร้อย'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
     }
 
     public function edit($id)
@@ -276,25 +300,75 @@ class GoodsReceiptController extends Controller
             'received_by' => ['nullable', Rule::in(array_merge([parentId()], User::where('parent_id', parentId())->pluck('id')->toArray()))],
             'warehouse_id' => 'nullable|exists:warehouses,id',
             'notes' => 'nullable|string|max:1000',
+            'discrepancy_reason' => 'nullable|string|max:2000',
+            'claim_note' => 'nullable|string|max:2000',
+            'is_claim_required' => 'sometimes|boolean',
             'items' => 'required|array|min:1',
             'items.*.item_name' => 'required|string|max:255',
             'items.*.unit' => 'required|string|max:50',
             'items.*.order_quantity' => 'required|numeric|min:0',
             'items.*.received_quantity' => 'required|numeric|min:0',
+            'items.*.claim_qty' => 'nullable|numeric|min:0',
             'items.*.unit_price' => 'required|numeric|min:0',
         ], $this->inlineSignatureRules()));
         if ($validator->fails()) {
-            return redirect()->back()->with('error', $validator->getMessageBag()->first());
+            return redirect()->back()->with('error', $validator->getMessageBag()->first())->withInput();
+        }
+
+        $po = null;
+        $receivedByPoItem = [];
+        if ($gr->purchase_order_id) {
+            $po = PurchaseOrder::with('items')->where('parent_id', parentId())->find($gr->purchase_order_id);
+            if ($po) {
+                $receivedByPoItem = GoodsReceiptItem::whereHas('goodsReceipt', fn ($q) => $q->where('purchase_order_id', $po->id)->where('status', 'received')->where('id', '!=', $gr->id))
+                    ->whereNotNull('purchase_order_item_id')
+                    ->selectRaw('purchase_order_item_id, SUM(received_quantity) as total')
+                    ->groupBy('purchase_order_item_id')
+                    ->pluck('total', 'purchase_order_item_id')
+                    ->toArray();
+
+                foreach ($request->items as $row) {
+                    $poItemId = $row['purchase_order_item_id'] ?? null;
+                    if (!$poItemId) {
+                        continue;
+                    }
+                    $poItem = $po->items->firstWhere('id', $poItemId);
+                    if (!$poItem) {
+                        continue;
+                    }
+                    $orderQty = (float) $poItem->quantity;
+                    $alreadyReceived = (float) ($receivedByPoItem[$poItemId] ?? 0);
+                    $remaining = max(0, $orderQty - $alreadyReceived);
+                    $receivedQty = (float) ($row['received_quantity'] ?? 0);
+                    if ($receivedQty > $remaining) {
+                        return redirect()->back()->with('error', __('รายการ :item รับได้สูงสุด :max :unit', ['item' => $poItem->item_name, 'max' => number_format($remaining, 2), 'unit' => $poItem->unit]))->withInput();
+                    }
+                }
+            }
         }
 
         $gr->receipt_date = $request->receipt_date;
         $gr->received_by = $request->received_by ?: null;
         $gr->warehouse_id = $request->warehouse_id ?: null;
         $gr->notes = $request->notes;
+        if (Schema::hasColumn('goods_receipts', 'discrepancy_reason')) {
+            $gr->setAttribute('discrepancy_reason', $request->discrepancy_reason);
+        }
+        if (Schema::hasColumn('goods_receipts', 'claim_note')) {
+            $gr->setAttribute('claim_note', $request->claim_note);
+        }
+        if (Schema::hasColumn('goods_receipts', 'is_claim_required')) {
+            $gr->setAttribute('is_claim_required', $request->boolean('is_claim_required'));
+        }
         $gr->save();
+
+        $hasOrderedQtyCol = Schema::hasColumn('goods_receipt_items', 'ordered_qty');
+        $hasBackorderQtyCol = Schema::hasColumn('goods_receipt_items', 'backorder_qty');
+        $hasClaimQtyCol = Schema::hasColumn('goods_receipt_items', 'claim_qty');
 
         $gr->items()->delete();
         foreach ($request->items as $row) {
+            $poItem = null;
             $item = new GoodsReceiptItem();
             $item->goods_receipt_id = $gr->id;
             $item->item_name = $row['item_name'];
@@ -305,15 +379,28 @@ class GoodsReceiptController extends Controller
             $item->notes = $row['notes'] ?? null;
             if (!empty($row['purchase_order_item_id'])) {
                 $item->purchase_order_item_id = $row['purchase_order_item_id'];
-                if (empty($row['stock_item_id'])) {
-                    $poItem = \App\Models\PurchaseOrderItem::find($row['purchase_order_item_id']);
-                    if ($poItem && $poItem->stock_item_id) {
-                        $item->stock_item_id = $poItem->stock_item_id;
-                    }
+                $poItem = $po ? $po->items->firstWhere('id', $row['purchase_order_item_id']) : \App\Models\PurchaseOrderItem::find($row['purchase_order_item_id']);
+                if (empty($row['stock_item_id']) && $poItem && $poItem->stock_item_id) {
+                    $item->stock_item_id = $poItem->stock_item_id;
                 }
             }
             if (!empty($row['stock_item_id'])) {
                 $item->stock_item_id = $row['stock_item_id'];
+            }
+
+            $orderQty = $poItem ? (float) $poItem->quantity : (float) $row['order_quantity'];
+            $alreadyReceived = $poItem ? (float) ($receivedByPoItem[$poItem->id] ?? 0) : 0.0;
+            $receivedQty = (float) $row['received_quantity'];
+            $backorderQty = max(0, $orderQty - $alreadyReceived - $receivedQty);
+
+            if ($hasOrderedQtyCol) {
+                $item->setAttribute('ordered_qty', (int) round($orderQty));
+            }
+            if ($hasBackorderQtyCol) {
+                $item->setAttribute('backorder_qty', (int) round($backorderQty));
+            }
+            if ($hasClaimQtyCol) {
+                $item->setAttribute('claim_qty', (int) round((float) ($row['claim_qty'] ?? 0)));
             }
             $item->save();
         }

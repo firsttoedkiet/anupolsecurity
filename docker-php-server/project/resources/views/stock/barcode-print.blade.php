@@ -32,7 +32,23 @@
             display: block;
         }
         @media print {
-            .d-print-none { display: none !important; }
+            .d-print-none,
+            .pc-header,
+            .pc-sidebar,
+            .page-header,
+            .pc-footer,
+            header,
+            nav,
+            footer { display: none !important; }
+            body,
+            .pc-container,
+            .pc-content {
+                margin: 0 !important;
+                padding: 0 !important;
+                top: 0 !important;
+                left: 0 !important;
+                background: #fff !important;
+            }
             .qr-grid { grid-template-columns: repeat(4, 1fr); gap: 8px; }
             .qr-sticker { border: 1px solid #000; }
         }

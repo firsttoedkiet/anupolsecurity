@@ -18,11 +18,25 @@ class StockBarcodeController extends Controller
         return in_array($user->type, ['owner', 'super admin'], true);
     }
 
-    protected function resolveParentId(User $user): int
+    protected function resolveParentId(User $user): ?int
     {
-        return $this->isPrivileged($user)
-            ? (int) $user->id
-            : (int) ($user->parent_id ?: $user->id);
+        if ($user->type === 'super admin') {
+            return null;
+        }
+        if ($user->type === 'owner' && !empty($user->tenant_root_user_id)) {
+            return (int) $user->tenant_root_user_id;
+        }
+        if ($user->type === 'owner') {
+            return (int) $user->id;
+        }
+
+        return (int) ($user->parent_id ?: $user->id);
+    }
+
+    protected function normalizeCode(string $raw): string
+    {
+        $cleaned = preg_replace('/[\x00-\x1F\x7F]+/u', '', $raw);
+        return trim($cleaned ?? $raw);
     }
 
     protected function canLookup(User $user): bool
@@ -50,14 +64,14 @@ class StockBarcodeController extends Controller
             return response()->json(['success' => false, 'message' => __('Permission Denied.')], 403);
         }
 
-        $code = trim((string) $request->query('code', ''));
+        $code = $this->normalizeCode((string) $request->query('code', ''));
         if ($code === '') {
             return response()->json(['success' => false, 'message' => __('กรุณาระบุรหัสสินค้า')], 422);
         }
 
         $pid = $this->resolveParentId($user);
         $item = StockItem::with(['category', 'warehouse'])
-            ->where('parent_id', $pid)
+            ->when($pid !== null, fn ($q) => $q->where('parent_id', $pid))
             ->where(function ($q) use ($code) {
                 $q->where('barcode', $code)
                     ->orWhere('equipment_code', $code);
@@ -111,12 +125,13 @@ class StockBarcodeController extends Controller
         }
 
         $pid = $this->resolveParentId($user);
-        $code = trim((string) $request->input('code'));
+        $code = $this->normalizeCode((string) $request->input('code'));
         $action = (string) $request->input('action');
         $qty = (int) $request->input('quantity');
         $note = trim((string) $request->input('note', '')) ?: ('Mobile QR Scan ' . strtoupper($action));
 
-        $item = StockItem::where('parent_id', $pid)
+        $item = StockItem::query()
+            ->when($pid !== null, fn ($q) => $q->where('parent_id', $pid))
             ->where(function ($q) use ($code) {
                 $q->where('barcode', $code)
                     ->orWhere('equipment_code', $code);
@@ -127,10 +142,12 @@ class StockBarcodeController extends Controller
             return response()->json(['success' => false, 'message' => __('ไม่พบสินค้าสำหรับรหัส :code', ['code' => $code])], 404);
         }
 
+        $tenantPid = (int) $item->parent_id;
+
         try {
             $movement = $action === 'receive'
-                ? $service->receive($item->id, $qty, $note, $pid, $user->id, null, 'MOBILE-SCAN ' . $code)
-                : $service->issue($item->id, $qty, $note, $pid, $user->id, null, 'MOBILE-SCAN ' . $code);
+                ? $service->receive($item->id, $qty, $note, $tenantPid, $user->id, null, 'MOBILE-SCAN ' . $code)
+                : $service->issue($item->id, $qty, $note, $tenantPid, $user->id, null, 'MOBILE-SCAN ' . $code);
         } catch (InvalidArgumentException $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         }

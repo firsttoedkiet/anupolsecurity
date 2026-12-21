@@ -1,33 +1,38 @@
 import { useState, useContext, useRef } from "react";
 import {
   Box,
-  Card,
   Typography,
   Button,
   TextField,
   IconButton,
-  Chip,
   Stack,
   CircularProgress,
-  Alert,
-  Divider,
+  ButtonBase,
 } from "@mui/material";
 import {
-  QrCodeScanner,
-  Search,
   Add,
   Remove,
   Videocam,
   VideocamOff,
-  Inventory2,
-  ArrowDownward,
-  ArrowUpward,
-  History,
+  QrCodeScanner,
+  Search,
 } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
 import { Scanner } from "@yudiel/react-qr-scanner";
 import { HttpContext, MainContext } from "@/context/Context";
 import AppLayout from "@/_layout/Applayout";
+
+// Design tokens: industrial handheld warehouse scanner
+const INK_NAVY = "#0C1B2A";
+const STAGE_FIELD = "#16283B";
+const CANVAS_BG = "#F2F4F7";
+const HAIRLINE = "#DDE3EC";
+const MUTED_INK = "#52637A";
+const SIGNAL_IN = "#0F766E";
+const SIGNAL_IN_BG = "#CCFBF1";
+const SIGNAL_OUT = "#C2410C";
+const SIGNAL_OUT_BG = "#FFEDD5";
+const RETICLE_CYAN = "#38BDF8";
 
 interface ScannedItem {
   id: number;
@@ -57,6 +62,7 @@ const StockScan = () => {
   const { AddAlert } = useContext(MainContext);
 
   const [cameraOpen, setCameraOpen] = useState(true);
+  const [viewfinderExpanded, setViewfinderExpanded] = useState(true);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [codeInput, setCodeInput] = useState("");
   const [lookingUp, setLookingUp] = useState(false);
@@ -76,7 +82,7 @@ const StockScan = () => {
   const lookupItem = async (rawCode: string) => {
     const code = rawCode.trim();
     if (!code) {
-      setLookupError("กรุณากรอกหรือสแกนรหัสสินค้า");
+      setLookupError("กรุณาพิมพ์หรือสแกนรหัสสินค้าก่อนค้นหา");
       return;
     }
 
@@ -89,15 +95,20 @@ const StockScan = () => {
       if (res?.data?.success && res?.data?.item) {
         setItem(res.data.item);
         setCanTransact(Boolean(res.data.can_transact));
+        setViewfinderExpanded(false);
         setQuantity(1);
         setNote("");
       } else {
         setItem(null);
         setCanTransact(false);
-        setLookupError(res?.data?.message || `ไม่พบสินค้าสำหรับรหัส ${code}`);
+        setLookupError(
+          res?.data?.message || `ไม่พบรหัส "${code}" ตรวจสอบรหัสแล้วลองสแกนหรือค้นหาใหม่`
+        );
       }
     } catch (err: any) {
-      const msg = err?.response?.data?.message || `ไม่พบสินค้าสำหรับรหัส ${code}`;
+      const msg =
+        err?.response?.data?.message ||
+        `ไม่พบรหัส "${code}" ตรวจสอบรหัสแล้วลองสแกนหรือค้นหาใหม่`;
       setItem(null);
       setCanTransact(false);
       setLookupError(msg);
@@ -117,6 +128,13 @@ const StockScan = () => {
     }
     lastScanRef.current = { code: text, time: now };
     void lookupItem(text);
+  };
+
+  const handleScanNext = () => {
+    setCameraError(null);
+    setLookupError(null);
+    setCameraOpen(true);
+    setViewfinderExpanded(true);
   };
 
   const handleSubmit = async () => {
@@ -143,7 +161,12 @@ const StockScan = () => {
               }
             : prev
         );
-        AddAlert(res.data.message || "บันทึกรายการสำเร็จ", "success");
+        AddAlert(
+          action === "receive"
+            ? `บันทึกรับเข้า ${qty} ชิ้นแล้ว`
+            : `บันทึกจ่ายออก ${qty} ชิ้นแล้ว`,
+          "success"
+        );
         const nowStr = new Date().toLocaleTimeString("th-TH", {
           hour: "2-digit",
           minute: "2-digit",
@@ -169,11 +192,16 @@ const StockScan = () => {
         AddAlert(res?.data?.message || "ไม่สามารถบันทึกรายการได้", "error");
       }
     } catch (err: any) {
-      AddAlert(err?.response?.data?.message || "เกิดข้อผิดพลาดในการบันทึกรายการ", "error");
+      AddAlert(
+        err?.response?.data?.message || "ไม่สามารถเชื่อมต่อระบบได้ กรุณาลองอีกครั้ง",
+        "error"
+      );
     } finally {
       setSubmitting(false);
     }
   };
+
+  const activeColor = action === "receive" ? SIGNAL_IN : SIGNAL_OUT;
 
   return (
     <AppLayout
@@ -187,295 +215,612 @@ const StockScan = () => {
       showSubmitButton={false}
       showBackgroundCircles={false}
     >
-      <Box sx={{ p: 2, pb: 10, maxWidth: 640, mx: "auto" }}>
-        <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1.5 }}>
-          <Stack direction="row" spacing={1} alignItems="center">
-            <Box
-              sx={{
-                width: 36,
-                height: 36,
-                borderRadius: 2,
-                bgcolor: "#e0f2fe",
-                color: "#0284c7",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
+      <Box sx={{ bgcolor: CANVAS_BG, minHeight: "calc(100vh - 64px)", pb: 10 }}>
+        <Box sx={{ maxWidth: 640, mx: "auto" }}>
+          {/* Edge-to-Edge Scanner Stage */}
+          <Box sx={{ bgcolor: INK_NAVY, color: "#FFFFFF" }}>
+            {/* Top Bar inside Stage */}
+            <Stack
+              direction="row"
+              alignItems="center"
+              justifyContent="space-between"
+              sx={{ px: 2, py: 1.25 }}
             >
-              <QrCodeScanner fontSize="small" />
-            </Box>
-            <Box>
-              <Typography variant="subtitle1" fontWeight={700} lineHeight={1.2}>
+              <Typography sx={{ fontSize: 16, fontWeight: 700, letterSpacing: "-0.01em" }}>
                 สแกน QR สินค้า
               </Typography>
-              <Typography variant="caption" color="text.secondary">
-                รับเข้า / จ่ายออกคลังได้ทันที
-              </Typography>
-            </Box>
-          </Stack>
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={cameraOpen ? <VideocamOff /> : <Videocam />}
-            onClick={() => {
-              setCameraError(null);
-              setCameraOpen((prev) => !prev);
-            }}
-            sx={{ borderRadius: 2, textTransform: "none" }}
-          >
-            {cameraOpen ? "ปิดกล้อง" : "เปิดกล้อง"}
-          </Button>
-        </Stack>
+              {viewfinderExpanded && (
+                <ButtonBase
+                  onClick={() => {
+                    setCameraError(null);
+                    setCameraOpen((prev) => !prev);
+                  }}
+                  sx={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 0.75,
+                    px: 1.5,
+                    py: 0.6,
+                    borderRadius: 99,
+                    bgcolor: STAGE_FIELD,
+                    color: "#E2E8F0",
+                    fontSize: 13,
+                    fontWeight: 600,
+                    "&:focus-visible": { outline: `2px solid ${RETICLE_CYAN}`, outlineOffset: 2 },
+                  }}
+                >
+                  {cameraOpen ? <VideocamOff sx={{ fontSize: 16 }} /> : <Videocam sx={{ fontSize: 16 }} />}
+                  <span>{cameraOpen ? "ปิดกล้อง" : "เปิดกล้อง"}</span>
+                </ButtonBase>
+              )}
+            </Stack>
 
-        {/* Camera Card */}
-        <Card
-          sx={{
-            mb: 2,
-            borderRadius: 3,
-            overflow: "hidden",
-            bgcolor: "#0f172a",
-            border: "1px solid #1e293b",
-          }}
-        >
-          {cameraOpen ? (
-            <Box sx={{ position: "relative", height: 260 }}>
-              <Scanner
-                onScan={handleScanDetect}
-                onError={() =>
-                  setCameraError("ไม่สามารถเปิดกล้องได้ กรุณาอนุญาตสิทธิ์กล้องหรือพิมพ์รหัสสินค้าด้านล่าง")
-                }
-                constraints={{ facingMode: { ideal: "environment" } }}
-                components={{ finder: true, torch: true, zoom: true }}
-                styles={{
-                  container: { width: "100%", height: "100%" },
-                  video: { objectFit: "cover" },
-                }}
-              />
-              {cameraError && (
+            {/* Collapsible Camera Viewfinder / Compact Active Strip */}
+            {viewfinderExpanded ? (
+              cameraOpen ? (
+                <Box sx={{ position: "relative", height: 248, bgcolor: "#061019", overflow: "hidden" }}>
+                  <Scanner
+                    onScan={handleScanDetect}
+                    onError={() =>
+                      setCameraError("เปิดกล้องไม่สำเร็จ อนุญาตสิทธิ์กล้องในเบราว์เซอร์หรือพิมพ์รหัสสินค้าด้านล่าง")
+                    }
+                    constraints={{ facingMode: { ideal: "environment" } }}
+                    components={{ finder: false, torch: true, zoom: true }}
+                    styles={{
+                      container: { width: "100%", height: "100%" },
+                      video: { objectFit: "cover" },
+                    }}
+                  />
+                  {/* Corner-bracket reticle */}
+                  {!cameraError && (
+                    <Box
+                      sx={{
+                        position: "absolute",
+                        inset: 0,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        pointerEvents: "none",
+                      }}
+                    >
+                      <Box sx={{ position: "relative", width: 184, height: 184 }}>
+                        <Box
+                          sx={{
+                            position: "absolute",
+                            top: 0,
+                            left: 0,
+                            width: 26,
+                            height: 26,
+                            borderTop: `3px solid ${RETICLE_CYAN}`,
+                            borderLeft: `3px solid ${RETICLE_CYAN}`,
+                            borderTopLeftRadius: 6,
+                          }}
+                        />
+                        <Box
+                          sx={{
+                            position: "absolute",
+                            top: 0,
+                            right: 0,
+                            width: 26,
+                            height: 26,
+                            borderTop: `3px solid ${RETICLE_CYAN}`,
+                            borderRight: `3px solid ${RETICLE_CYAN}`,
+                            borderTopRightRadius: 6,
+                          }}
+                        />
+                        <Box
+                          sx={{
+                            position: "absolute",
+                            bottom: 0,
+                            left: 0,
+                            width: 26,
+                            height: 26,
+                            borderBottom: `3px solid ${RETICLE_CYAN}`,
+                            borderLeft: `3px solid ${RETICLE_CYAN}`,
+                            borderBottomLeftRadius: 6,
+                          }}
+                        />
+                        <Box
+                          sx={{
+                            position: "absolute",
+                            bottom: 0,
+                            right: 0,
+                            width: 26,
+                            height: 26,
+                            borderBottom: `3px solid ${RETICLE_CYAN}`,
+                            borderRight: `3px solid ${RETICLE_CYAN}`,
+                            borderBottomRightRadius: 6,
+                          }}
+                        />
+                      </Box>
+                    </Box>
+                  )}
+                  {cameraError && (
+                    <Box
+                      sx={{
+                        position: "absolute",
+                        inset: 0,
+                        bgcolor: "rgba(12, 27, 42, 0.94)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        px: 3,
+                        textAlign: "center",
+                      }}
+                    >
+                      <Typography sx={{ fontSize: 14, color: "#E2E8F0", lineHeight: 1.5 }}>
+                        {cameraError}
+                      </Typography>
+                    </Box>
+                  )}
+                </Box>
+              ) : (
                 <Box
                   sx={{
-                    position: "absolute",
-                    inset: 0,
-                    bgcolor: "rgba(15,23,42,0.92)",
-                    color: "#f8fafc",
+                    height: 84,
+                    bgcolor: "#061019",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    p: 3,
-                    textAlign: "center",
+                    gap: 1,
+                    color: "#94A3B8",
+                    px: 2,
                   }}
                 >
-                  <Typography variant="body2">{cameraError}</Typography>
+                  <VideocamOff sx={{ fontSize: 18 }} />
+                  <Typography sx={{ fontSize: 13 }}>ปิดกล้องอยู่ กดเปิดกล้องเพื่อสแกน QR</Typography>
                 </Box>
-              )}
-            </Box>
-          ) : (
+              )
+            ) : (
+              <Stack
+                direction="row"
+                alignItems="center"
+                justifyContent="space-between"
+                sx={{
+                  height: 52,
+                  px: 2,
+                  bgcolor: "#061019",
+                  borderTop: "1px solid rgba(255,255,255,0.08)",
+                }}
+              >
+                <Typography
+                  noWrap
+                  sx={{
+                    fontSize: 13,
+                    color: "#CBD5E1",
+                    fontVariantNumeric: "tabular-nums",
+                    pr: 1.5,
+                  }}
+                >
+                  กำลังแสดง: <Box component="span" sx={{ color: "#FFFFFF", fontWeight: 700 }}>{item?.equipment_code}</Box>
+                </Typography>
+                <ButtonBase
+                  onClick={handleScanNext}
+                  sx={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 0.75,
+                    px: 1.5,
+                    py: 0.65,
+                    borderRadius: 1.5,
+                    bgcolor: STAGE_FIELD,
+                    color: RETICLE_CYAN,
+                    fontSize: 13,
+                    fontWeight: 700,
+                    flexShrink: 0,
+                    "&:focus-visible": { outline: `2px solid ${RETICLE_CYAN}`, outlineOffset: 2 },
+                  }}
+                >
+                  <QrCodeScanner sx={{ fontSize: 16 }} />
+                  <span>สแกนชิ้นถัดไป</span>
+                </ButtonBase>
+              </Stack>
+            )}
+
+            {/* Attached Recessed Manual Code Bar */}
             <Box
               sx={{
-                height: 120,
                 display: "flex",
-                flexDirection: "column",
                 alignItems: "center",
-                justifyContent: "center",
-                color: "#94a3b8",
-                gap: 0.5,
+                gap: 1,
+                px: 2,
+                py: 1.5,
+                bgcolor: STAGE_FIELD,
               }}
             >
-              <VideocamOff />
-              <Typography variant="body2">ปิดกล้องชั่วคราว — กด “เปิดกล้อง” เพื่อสแกน</Typography>
+              <TextField
+                fullWidth
+                size="small"
+                placeholder="พิมพ์รหัสสินค้า เช่น EQ-0004"
+                value={codeInput}
+                onChange={(e) => setCodeInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    void lookupItem(codeInput);
+                  }
+                }}
+                sx={{
+                  "& .MuiOutlinedInput-root": {
+                    bgcolor: "rgba(12, 27, 42, 0.75)",
+                    color: "#FFFFFF",
+                    borderRadius: 1.5,
+                    fontSize: 14,
+                    "& fieldset": { borderColor: "rgba(255,255,255,0.18)" },
+                    "&:hover fieldset": { borderColor: "rgba(255,255,255,0.35)" },
+                    "&.Mui-focused fieldset": { borderColor: RETICLE_CYAN },
+                  },
+                  "& .MuiOutlinedInput-input::placeholder": {
+                    color: "#94A3B8",
+                    opacity: 1,
+                  },
+                }}
+              />
+              <Button
+                variant="contained"
+                disableElevation
+                onClick={() => void lookupItem(codeInput)}
+                disabled={lookingUp}
+                startIcon={lookingUp ? <CircularProgress size={16} color="inherit" /> : <Search sx={{ fontSize: 18 }} />}
+                sx={{
+                  bgcolor: SIGNAL_IN,
+                  "&:hover": { bgcolor: "#0D5F59" },
+                  borderRadius: 1.5,
+                  px: 2,
+                  height: 40,
+                  fontWeight: 700,
+                  fontSize: 14,
+                  whiteSpace: "nowrap",
+                  textTransform: "none",
+                }}
+              >
+                ค้นหา
+              </Button>
             </Box>
-          )}
-        </Card>
+          </Box>
 
-        {/* Manual Search */}
-        <Card sx={{ p: 1.5, mb: 2, borderRadius: 3 }}>
-          <Stack direction="row" spacing={1}>
-            <TextField
-              fullWidth
-              size="small"
-              placeholder="กรอกรหัสสินค้า หรือ Barcode (เช่น EQ-0004)"
-              value={codeInput}
-              onChange={(e) => setCodeInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  void lookupItem(codeInput);
-                }
-              }}
-            />
-            <Button
-              variant="contained"
-              onClick={() => void lookupItem(codeInput)}
-              disabled={lookingUp}
-              startIcon={lookingUp ? <CircularProgress size={16} color="inherit" /> : <Search />}
-              sx={{ whiteSpace: "nowrap", borderRadius: 2, px: 2.5 }}
-            >
-              ค้นหา
-            </Button>
-          </Stack>
-        </Card>
-
-        {lookupError && (
-          <Alert severity="warning" sx={{ mb: 2, borderRadius: 2 }}>
-            {lookupError}
-          </Alert>
-        )}
-
-        {/* Item Detail & Action Panel */}
-        {item ? (
-          <Card sx={{ p: 2, mb: 2, borderRadius: 3 }}>
-            <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
-              <Box sx={{ minWidth: 0 }}>
-                <Typography variant="subtitle1" fontWeight={700}>
-                  {item.name}
-                </Typography>
-                <Typography variant="caption" color="text.secondary" display="block">
-                  รหัส: {item.equipment_code}
-                  {item.barcode ? ` • Barcode: ${item.barcode}` : ""}
+          {/* Unified Manifest Sheet */}
+          <Box sx={{ bgcolor: "#FFFFFF", borderBottom: `1px solid ${HAIRLINE}` }}>
+            {lookupError && (
+              <Box
+                sx={{
+                  px: 2,
+                  py: 1.5,
+                  bgcolor: SIGNAL_OUT_BG,
+                  borderBottom: `1px solid ${HAIRLINE}`,
+                }}
+              >
+                <Typography sx={{ fontSize: 14, color: SIGNAL_OUT, fontWeight: 600, lineHeight: 1.45 }}>
+                  {lookupError}
                 </Typography>
               </Box>
-              {typeof item.quantity === "number" && (
-                <Chip
-                  label={`คงเหลือ ${item.quantity}`}
-                  color={item.quantity > 0 ? "primary" : "error"}
-                  sx={{ fontWeight: 700, flexShrink: 0 }}
-                />
-              )}
-            </Stack>
-
-            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mt: 1.25 }}>
-              {item.warehouse_name && (
-                <Chip size="small" variant="outlined" label={`คลัง: ${item.warehouse_name}`} />
-              )}
-              {item.category_name && (
-                <Chip size="small" variant="outlined" label={`หมวด: ${item.category_name}`} />
-              )}
-              {item.size && <Chip size="small" variant="outlined" label={`ขนาด: ${item.size}`} />}
-            </Stack>
-
-            {canTransact && (
-              <>
-                <Divider sx={{ my: 2 }} />
-                <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
-                  <Button
-                    fullWidth
-                    variant={action === "receive" ? "contained" : "outlined"}
-                    color="success"
-                    startIcon={<ArrowDownward />}
-                    onClick={() => setAction("receive")}
-                    sx={{ borderRadius: 2, fontWeight: 700, py: 1 }}
-                  >
-                    รับเข้าคลัง
-                  </Button>
-                  <Button
-                    fullWidth
-                    variant={action === "issue" ? "contained" : "outlined"}
-                    color="error"
-                    startIcon={<ArrowUpward />}
-                    onClick={() => setAction("issue")}
-                    sx={{ borderRadius: 2, fontWeight: 700, py: 1 }}
-                  >
-                    จ่ายออกคลัง
-                  </Button>
-                </Stack>
-
-                <Typography variant="body2" fontWeight={600} sx={{ mb: 0.75 }}>
-                  จำนวน
-                </Typography>
-                <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 2 }}>
-                  <IconButton
-                    color="primary"
-                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                    sx={{ border: "1px solid #cbd5e1", borderRadius: 2 }}
-                  >
-                    <Remove />
-                  </IconButton>
-                  <TextField
-                    type="number"
-                    size="small"
-                    value={quantity}
-                    onChange={(e) => {
-                      const val = parseInt(e.target.value, 10);
-                      setQuantity(Number.isNaN(val) || val < 1 ? 1 : val);
-                    }}
-                    inputProps={{ min: 1, style: { textAlign: "center", fontWeight: 700 } }}
-                    sx={{ width: 96 }}
-                  />
-                  <IconButton
-                    color="primary"
-                    onClick={() => setQuantity((q) => q + 1)}
-                    sx={{ border: "1px solid #cbd5e1", borderRadius: 2 }}
-                  >
-                    <Add />
-                  </IconButton>
-                </Stack>
-
-                <TextField
-                  fullWidth
-                  size="small"
-                  label="หมายเหตุ (ไม่บังคับ)"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  sx={{ mb: 2 }}
-                />
-
-                <Button
-                  fullWidth
-                  size="large"
-                  variant="contained"
-                  color={action === "receive" ? "success" : "error"}
-                  disabled={submitting}
-                  onClick={() => void handleSubmit()}
-                  startIcon={submitting ? <CircularProgress size={18} color="inherit" /> : undefined}
-                  sx={{ borderRadius: 2, fontWeight: 700, py: 1.25 }}
-                >
-                  {action === "receive"
-                    ? `ยืนยันรับเข้า ${quantity} ชิ้น`
-                    : `ยืนยันจ่ายออก ${quantity} ชิ้น`}
-                </Button>
-              </>
             )}
-          </Card>
-        ) : (
-          !lookupError && (
-            <Card sx={{ p: 3, mb: 2, borderRadius: 3, textAlign: "center", color: "text.secondary" }}>
-              <Inventory2 sx={{ fontSize: 40, opacity: 0.4, mb: 1 }} />
-              <Typography variant="body2">ส่องกล้องที่ QR สินค้า หรือพิมพ์รหัสสินค้าเพื่อเริ่มต้น</Typography>
-            </Card>
-          )
-        )}
 
-        {/* Recent Scan History */}
-        {scanLog.length > 0 && (
-          <Card sx={{ p: 2, borderRadius: 3 }}>
-            <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
-              <History fontSize="small" color="action" />
-              <Typography variant="subtitle2" fontWeight={700}>
-                รายการล่าสุดในรอบนี้ ({scanLog.length})
-              </Typography>
-            </Stack>
-            <Stack divider={<Divider flexItem />} spacing={1}>
-              {scanLog.map((entry) => (
-                <Stack key={entry.id} direction="row" justifyContent="space-between" alignItems="center">
-                  <Box sx={{ minWidth: 0, pr: 1 }}>
-                    <Typography variant="body2" fontWeight={600} noWrap>
-                      {entry.name}
+            {item ? (
+              <Box sx={{ px: 2, py: 2.25 }}>
+                {/* Item Header Row */}
+                <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2}>
+                  <Box sx={{ minWidth: 0, flex: 1 }}>
+                    <Typography
+                      sx={{
+                        fontSize: 20,
+                        fontWeight: 700,
+                        color: INK_NAVY,
+                        lineHeight: 1.25,
+                        mb: 1,
+                      }}
+                    >
+                      {item.name}
                     </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      {entry.time} • {entry.code}
-                      {typeof entry.newStock === "number" ? ` • คงเหลือ ${entry.newStock}` : ""}
-                    </Typography>
+                    <Stack direction="row" flexWrap="wrap" gap={0.75}>
+                      <Box
+                        sx={{
+                          px: 1,
+                          py: 0.3,
+                          borderRadius: 1,
+                          bgcolor: CANVAS_BG,
+                          color: MUTED_INK,
+                          fontSize: 12,
+                          fontWeight: 600,
+                          fontVariantNumeric: "tabular-nums",
+                        }}
+                      >
+                        รหัส {item.equipment_code}
+                      </Box>
+                      {item.warehouse_name && (
+                        <Box
+                          sx={{
+                            px: 1,
+                            py: 0.3,
+                            borderRadius: 1,
+                            bgcolor: CANVAS_BG,
+                            color: MUTED_INK,
+                            fontSize: 12,
+                            fontWeight: 600,
+                          }}
+                        >
+                          คลัง {item.warehouse_name}
+                        </Box>
+                      )}
+                      {item.size && (
+                        <Box
+                          sx={{
+                            px: 1,
+                            py: 0.3,
+                            borderRadius: 1,
+                            bgcolor: CANVAS_BG,
+                            color: MUTED_INK,
+                            fontSize: 12,
+                            fontWeight: 600,
+                          }}
+                        >
+                          ขนาด {item.size}
+                        </Box>
+                      )}
+                    </Stack>
                   </Box>
-                  <Chip
-                    size="small"
-                    color={entry.action === "receive" ? "success" : "error"}
-                    label={`${entry.action === "receive" ? "+" : "-"}${entry.quantity}`}
-                    sx={{ fontWeight: 700 }}
-                  />
+
+                  {typeof item.quantity === "number" && (
+                    <Box sx={{ textAlign: "right", flexShrink: 0, minWidth: 68 }}>
+                      <Typography
+                        sx={{
+                          fontSize: 28,
+                          fontWeight: 800,
+                          lineHeight: 1,
+                          color: item.quantity > 0 ? INK_NAVY : SIGNAL_OUT,
+                          fontVariantNumeric: "tabular-nums",
+                        }}
+                      >
+                        {item.quantity}
+                      </Typography>
+                      <Typography sx={{ fontSize: 11, color: MUTED_INK, fontWeight: 600, mt: 0.5 }}>
+                        คงเหลือ
+                      </Typography>
+                    </Box>
+                  )}
                 </Stack>
-              ))}
-            </Stack>
-          </Card>
-        )}
+
+                {canTransact && (
+                  <>
+                    <Box sx={{ borderTop: `1px solid ${HAIRLINE}`, my: 2 }} />
+
+                    {/* 2-Segment Receive / Issue Toggle */}
+                    <Box
+                      role="tablist"
+                      aria-label="ประเภทรายการ"
+                      sx={{
+                        display: "grid",
+                        gridTemplateColumns: "1fr 1fr",
+                        bgcolor: CANVAS_BG,
+                        p: 0.5,
+                        borderRadius: 2,
+                        mb: 2,
+                      }}
+                    >
+                      <ButtonBase
+                        role="tab"
+                        aria-selected={action === "receive"}
+                        onClick={() => setAction("receive")}
+                        sx={{
+                          py: 1.1,
+                          borderRadius: 1.5,
+                          fontSize: 14,
+                          fontWeight: 700,
+                          transition: "background-color 140ms ease, color 140ms ease",
+                          bgcolor: action === "receive" ? SIGNAL_IN : "transparent",
+                          color: action === "receive" ? "#FFFFFF" : MUTED_INK,
+                          "&:focus-visible": { outline: `2px solid ${SIGNAL_IN}`, outlineOffset: 2 },
+                        }}
+                      >
+                        รับเข้าคลัง
+                      </ButtonBase>
+                      <ButtonBase
+                        role="tab"
+                        aria-selected={action === "issue"}
+                        onClick={() => setAction("issue")}
+                        sx={{
+                          py: 1.1,
+                          borderRadius: 1.5,
+                          fontSize: 14,
+                          fontWeight: 700,
+                          transition: "background-color 140ms ease, color 140ms ease",
+                          bgcolor: action === "issue" ? SIGNAL_OUT : "transparent",
+                          color: action === "issue" ? "#FFFFFF" : MUTED_INK,
+                          "&:focus-visible": { outline: `2px solid ${SIGNAL_OUT}`, outlineOffset: 2 },
+                        }}
+                      >
+                        จ่ายออกคลัง
+                      </ButtonBase>
+                    </Box>
+
+                    {/* Single-Row Quantity Stepper */}
+                    <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
+                      <Typography sx={{ fontSize: 15, fontWeight: 700, color: INK_NAVY }}>
+                        จำนวน
+                      </Typography>
+                      <Stack direction="row" alignItems="center" spacing={1}>
+                        <IconButton
+                          aria-label="ลดจำนวน"
+                          onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                          sx={{
+                            minWidth: 44,
+                            height: 44,
+                            border: `1px solid ${HAIRLINE}`,
+                            borderRadius: 1.5,
+                            color: INK_NAVY,
+                            bgcolor: "#FFFFFF",
+                          }}
+                        >
+                          <Remove fontSize="small" />
+                        </IconButton>
+                        <TextField
+                          type="number"
+                          size="small"
+                          value={quantity}
+                          onChange={(e) => {
+                            const val = parseInt(e.target.value, 10);
+                            setQuantity(Number.isNaN(val) || val < 1 ? 1 : val);
+                          }}
+                          inputProps={{
+                            min: 1,
+                            "aria-label": "จำนวนชิ้น",
+                            style: {
+                              textAlign: "center",
+                              fontWeight: 800,
+                              fontSize: 18,
+                              fontVariantNumeric: "tabular-nums",
+                              paddingTop: 9,
+                              paddingBottom: 9,
+                            },
+                          }}
+                          sx={{
+                            width: 84,
+                            "& .MuiOutlinedInput-root": {
+                              borderRadius: 1.5,
+                              height: 44,
+                              "& fieldset": { borderColor: HAIRLINE },
+                            },
+                          }}
+                        />
+                        <IconButton
+                          aria-label="เพิ่มจำนวน"
+                          onClick={() => setQuantity((q) => q + 1)}
+                          sx={{
+                            minWidth: 44,
+                            height: 44,
+                            border: `1px solid ${HAIRLINE}`,
+                            borderRadius: 1.5,
+                            color: INK_NAVY,
+                            bgcolor: "#FFFFFF",
+                          }}
+                        >
+                          <Add fontSize="small" />
+                        </IconButton>
+                      </Stack>
+                    </Stack>
+
+                    {/* Minimal Note Field */}
+                    <TextField
+                      fullWidth
+                      size="small"
+                      placeholder="หมายเหตุ (ถ้ามี)"
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                      sx={{
+                        mb: 2,
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: 1.5,
+                          fontSize: 14,
+                          "& fieldset": { borderColor: HAIRLINE },
+                          "&:hover fieldset": { borderColor: MUTED_INK },
+                        },
+                      }}
+                    />
+
+                    {/* Full-Width Primary CTA */}
+                    <Button
+                      fullWidth
+                      disableElevation
+                      variant="contained"
+                      disabled={submitting}
+                      onClick={() => void handleSubmit()}
+                      startIcon={submitting ? <CircularProgress size={18} color="inherit" /> : undefined}
+                      sx={{
+                        height: 48,
+                        borderRadius: 2,
+                        fontSize: 15,
+                        fontWeight: 700,
+                        textTransform: "none",
+                        bgcolor: activeColor,
+                        "&:hover": {
+                          bgcolor: action === "receive" ? "#0D5F59" : "#9A3412",
+                        },
+                        fontVariantNumeric: "tabular-nums",
+                      }}
+                    >
+                      {action === "receive"
+                        ? `บันทึกรับเข้า ${quantity} ชิ้น`
+                        : `บันทึกจ่ายออก ${quantity} ชิ้น`}
+                    </Button>
+                  </>
+                )}
+              </Box>
+            ) : (
+              !lookupError && (
+                <Box sx={{ px: 2, py: 3.5, textAlign: "center" }}>
+                  <Typography sx={{ fontSize: 14, color: MUTED_INK, lineHeight: 1.55 }}>
+                    ส่องกล้องไปที่สติกเกอร์ QR บนสินค้า หรือพิมพ์รหัสสินค้าด้านบนเพื่อเริ่มทำรายการ
+                  </Typography>
+                </Box>
+              )
+            )}
+          </Box>
+
+          {/* Compact Session Ledger */}
+          {scanLog.length > 0 && (
+            <Box sx={{ px: 2, pt: 2.5 }}>
+              <Typography
+                sx={{
+                  fontSize: 13,
+                  fontWeight: 700,
+                  color: MUTED_INK,
+                  mb: 1,
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
+                รายการรอบนี้ ({scanLog.length})
+              </Typography>
+              <Box sx={{ bgcolor: "#FFFFFF", borderTop: `1px solid ${HAIRLINE}`, borderBottom: `1px solid ${HAIRLINE}` }}>
+                {scanLog.map((entry, idx) => (
+                  <Stack
+                    key={entry.id}
+                    direction="row"
+                    justifyContent="space-between"
+                    alignItems="center"
+                    sx={{
+                      px: 2,
+                      py: 1.25,
+                      borderTop: idx > 0 ? `1px solid ${HAIRLINE}` : "none",
+                    }}
+                  >
+                    <Box sx={{ minWidth: 0, pr: 1.5 }}>
+                      <Typography noWrap sx={{ fontSize: 14, fontWeight: 600, color: INK_NAVY }}>
+                        {entry.name}
+                      </Typography>
+                      <Stack direction="row" spacing={1.25} sx={{ mt: 0.25 }}>
+                        <Typography sx={{ fontSize: 12, color: MUTED_INK, fontVariantNumeric: "tabular-nums" }}>
+                          {entry.code}
+                        </Typography>
+                        <Typography sx={{ fontSize: 12, color: MUTED_INK, fontVariantNumeric: "tabular-nums" }}>
+                          {entry.time}
+                        </Typography>
+                        {typeof entry.newStock === "number" && (
+                          <Typography sx={{ fontSize: 12, color: MUTED_INK, fontVariantNumeric: "tabular-nums" }}>
+                            คงเหลือ {entry.newStock}
+                          </Typography>
+                        )}
+                      </Stack>
+                    </Box>
+                    <Box
+                      sx={{
+                        px: 1.1,
+                        py: 0.35,
+                        borderRadius: 1,
+                        bgcolor: entry.action === "receive" ? SIGNAL_IN_BG : SIGNAL_OUT_BG,
+                        color: entry.action === "receive" ? SIGNAL_IN : SIGNAL_OUT,
+                        fontSize: 14,
+                        fontWeight: 800,
+                        fontVariantNumeric: "tabular-nums",
+                        flexShrink: 0,
+                      }}
+                    >
+                      {entry.action === "receive" ? `+${entry.quantity}` : `-${entry.quantity}`}
+                    </Box>
+                  </Stack>
+                ))}
+              </Box>
+            </Box>
+          )}
+        </Box>
       </Box>
     </AppLayout>
   );

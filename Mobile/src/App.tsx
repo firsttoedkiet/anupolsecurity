@@ -69,6 +69,7 @@ import GuardComplainantForm from "./Guard/controller/Complainant/ComplainantForm
 import AnnouncementManagement from "./Employee/controller/Announcement/AnnouncementManagement";
 import StockRequisitionManagement from "./Employee/controller/StockRequisition/StockRequisitionHistory";
 import StockRequisitionManagementDetail from "./Employee/controller/StockRequisition/StockRequisitionDetail";
+import EmployeeStockScan from "./Employee/controller/StockScan/StockScan";
 import PayrollManagement from "./Employee/controller/Payroll/PayrollHistory";
 import PayrollManagementDetail from "./Employee/controller/Payroll/PayrollDetail";
 import PayrollForm from "./Employee/controller/Payroll/PayrollForm";
@@ -337,6 +338,7 @@ function App() {
             <Route path="/announcement/:id" element={<AnnouncementDetail />} />
             <Route path="/stock-requisition-management" element={<StockRequisitionManagement />} />
             <Route path="/stock-requisition-management/:id" element={<StockRequisitionManagementDetail />} />
+            <Route path="/stock-scan" element={<EmployeeStockScan />} />
             <Route path="/payroll-management" element={<PayrollManagement />} />
             <Route path="/payroll-management/create" element={<PayrollForm />} />
             <Route path="/payroll-management/:id" element={<PayrollManagementDetail />} />

@@ -1047,7 +1047,7 @@ const Home = () => {
       icon: <QrCodeScanner sx={{ fontSize: 30 }} />,
       iconBg: "#e0f2fe",
       iconColor: "#0284c7",
-      externalUrl: `${String(import.meta.env.VITE_HOST || window.location.origin).replace(/\/api\/?$/, "").replace(/\/+$/, "")}/stock-scan`,
+      path: "/stock-scan",
       permissions: ["manage stock", "create stock movement", "manage stock movement"],
     },
     {
@@ -1094,7 +1094,7 @@ const Home = () => {
       if (!hasAnyPermission(item.permissions ?? [])) return false;
     } else {
       const isExtraItem =
-        ["/attendance-management", "/attendance-tracking", "/spot-check-tracking", "/stock-requisition-management", "/payroll-management", "/withdraw-money-management", "/check-in"].indexOf(item.path ?? "") >= 0
+        ["/attendance-management", "/attendance-tracking", "/spot-check-tracking", "/stock-requisition-management", "/stock-scan", "/payroll-management", "/withdraw-money-management", "/check-in"].indexOf(item.path ?? "") >= 0
         || Boolean((item as any).externalUrl);
       if (isExtraItem && !isOwnerOrManager) return false;
     }

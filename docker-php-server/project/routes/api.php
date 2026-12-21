@@ -27,6 +27,7 @@ use App\Http\Controllers\Api\ComplainantController as ApiComplainantController;
 use App\Http\Controllers\Api\LeaveController as ApiLeaveController;
 use App\Http\Controllers\Api\ResignationFormController as ApiResignationFormController;
 use App\Http\Controllers\Api\StockRequisitionController as ApiStockRequisitionController;
+use App\Http\Controllers\Api\StockBarcodeController as ApiStockBarcodeController;
 use App\Http\Controllers\Api\PayRollController as ApiPayRollController;
 use App\Http\Controllers\Api\SpotCheckController;
 use App\Http\Controllers\Api\CheckInController as ApiCheckInController;
@@ -147,6 +148,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/stock-requisition/manager/{id}', [ApiStockRequisitionController::class, 'managerShow']);
     Route::post('/stock-requisition/manager/{id}/upload-signed', [ApiStockRequisitionController::class, 'managerUploadSigned']);
     Route::post('/stock-requisition/manager/{id}/disburse', [ApiStockRequisitionController::class, 'managerDisburse']);
+
+    Route::get('/stock-barcode/lookup', [ApiStockBarcodeController::class, 'lookup']);
+    Route::post('/stock-barcode/action', [ApiStockBarcodeController::class, 'scanAction']);
 
     Route::get('/payroll/history', [ApiPayRollController::class, 'history']);
     Route::get('/payroll/{id}', [ApiPayRollController::class, 'show']);

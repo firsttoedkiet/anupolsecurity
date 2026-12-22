@@ -1,4 +1,27 @@
+@php
+    $angsanaPath = public_path('fonts/angsa.ttf');
+    $isPdfRender = !empty($isPdf) || str_contains((string) request()->path(), 'pdf');
+    $angsanaSrc = $isPdfRender
+        ? ('file://' . str_replace('\\', '/', $angsanaPath))
+        : asset('fonts/angsa.ttf');
+@endphp
 <style>
+    @if (file_exists($angsanaPath))
+    @font-face {
+        font-family: "Angsana New";
+        font-style: normal;
+        font-weight: 400;
+        src: url("{{ $angsanaSrc }}") format("truetype");
+    }
+
+    @font-face {
+        font-family: "Angsana New";
+        font-style: normal;
+        font-weight: 700;
+        src: url("{{ $angsanaSrc }}") format("truetype");
+    }
+    @endif
+
     @page {
         size: A4;
         margin: 14mm;

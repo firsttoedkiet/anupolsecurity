@@ -130,4 +130,19 @@ class InternalController extends Controller
 
         return response()->json(['ok' => true, 'output' => $output]);
     }
+
+    /** แจ้งเตือนการตลาดรายวัน (MK-07: ดีลค้าง, นัดติดตาม, นัดเยี่ยมลูกค้า, สัญญาใกล้หมดอายุ) — เรียกจาก node-scheduler ทุก 08:00 น. */
+    public function marketingFollowupAlerts(): JsonResponse
+    {
+        $exitCode = Artisan::call('marketing:send-followup-alerts');
+        $output = trim(Artisan::output());
+
+        if ($exitCode !== 0) {
+            Log::error('Marketing followup alerts failed via internal API', ['output' => $output]);
+
+            return response()->json(['ok' => false, 'output' => $output], 500);
+        }
+
+        return response()->json(['ok' => true, 'output' => $output]);
+    }
 }

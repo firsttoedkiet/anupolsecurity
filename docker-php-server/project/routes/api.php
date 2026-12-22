@@ -252,4 +252,5 @@ Route::prefix('internal')->group(function () {
     Route::match(['get', 'post'], '/attendance-reminder', [InternalController::class, 'attendanceReminder']);
     Route::match(['get', 'post'], '/late-absent-notify', [InternalController::class, 'lateAbsentNotify']);
     Route::match(['get', 'post'], '/database-backup', [InternalController::class, 'databaseBackup']);
+    Route::match(['get', 'post'], '/marketing-followup-alerts', [InternalController::class, 'marketingFollowupAlerts']);
 });

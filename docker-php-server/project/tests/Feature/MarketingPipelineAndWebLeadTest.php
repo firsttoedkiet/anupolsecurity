@@ -277,4 +277,69 @@ class MarketingPipelineAndWebLeadTest extends TestCase
             'Lead with 25 days inactivity must trigger stale alert when threshold is set to 21 days.'
         );
     }
+
+    public function test_internal_marketing_followup_alerts_endpoint_and_same_day_dedup(): void
+    {
+        if (
+            !Schema::hasTable('user_notifications')
+            || !Schema::hasColumn('website_quote_requests', 'visit_date')
+            || !Schema::hasTable('security_employment_contracts')
+        ) {
+            $this->markTestSkipped('Required marketing tables/columns are not migrated yet.');
+        }
+
+        $visitLead = WebsiteQuoteRequest::query()->create([
+            'subject' => 'Visit Dedup Lead',
+            'name' => 'Visit Contact',
+            'company_name' => 'Visit Dedup Co.',
+            'phone' => '0822223333',
+            'place_type' => 'Factory',
+            'lead_channel' => 'phone',
+            'status' => WebsiteQuoteRequest::STATUS_CONTACTED,
+            'visit_date' => Carbon::today()->toDateString(),
+        ]);
+
+        $expiringContract = SecurityEmploymentContract::query()->create([
+            'parent_id' => 2,
+            'contract_no' => 'CT-DEDUP-' . uniqid(),
+            'contract_date' => Carbon::today()->subYear(),
+            'contractor_company_name' => 'Anupol Security',
+            'contractor_address' => '123 Anupol Rd, Bangkok',
+            'contractor_rep_name' => 'Anupol Rep',
+            'employer_company_name' => 'Dedup Expiring Client Co.',
+            'employer_address' => '456 Client Rd, Bangkok',
+            'employer_rep_name' => 'Client Rep',
+            'site_location_detail' => 'Main Site',
+            'contract_start_date' => Carbon::today()->subYear(),
+            'contract_end_date' => Carbon::today()->addDays(20),
+            'status' => SecurityEmploymentContract::STATUS_PUBLISHED,
+        ]);
+
+        // First call via internal API (used by node-scheduler)
+        $res1 = $this->postJson('/api/internal/marketing-followup-alerts');
+        $res1->assertOk()->assertJson(['ok' => true]);
+
+        // Second call on the same day must NOT create duplicate notifications
+        $res2 = $this->postJson('/api/internal/marketing-followup-alerts');
+        $res2->assertOk()->assertJson(['ok' => true]);
+
+        $this->assertSame(
+            1,
+            UserNotification::query()
+                ->where('type', 'marketing_visit_due')
+                ->where('related_type', 'website_quote_requests')
+                ->where('related_id', $visitLead->id)
+                ->count(),
+            'Visit due alert must be sent only once per day.'
+        );
+        $this->assertSame(
+            1,
+            UserNotification::query()
+                ->where('type', 'marketing_contract_expiring')
+                ->where('related_type', 'security_employment_contracts')
+                ->where('related_id', $expiringContract->id)
+                ->count(),
+            'Expiring contract alert must be sent only once per day.'
+        );
+    }
 }

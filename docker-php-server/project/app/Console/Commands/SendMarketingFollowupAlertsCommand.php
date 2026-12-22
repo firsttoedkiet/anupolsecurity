@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\SecurityEmploymentContract;
 use App\Models\User;
+use App\Models\UserNotification;
 use App\Models\WebsiteQuoteRequest;
 use App\Services\Marketing\UserNotificationService;
 use Illuminate\Console\Command;
@@ -59,16 +60,18 @@ class SendMarketingFollowupAlertsCommand extends Command
                     $title = __('Stale Deal Alert') . ': ' . ($lead->company_name ?: $lead->name);
                     $body = __('No activity for over :days days.', ['days' => $staleDays]);
 
-                    $this->dispatchLeadAlert(
+                    if ($this->dispatchLeadAlert(
                         $notificationService,
                         $defaultParentId,
                         $lead,
                         'marketing_stale_deal',
                         $title,
                         $body,
-                        $actionUrl
-                    );
-                    $counts['stale_deals']++;
+                        $actionUrl,
+                        $today
+                    )) {
+                        $counts['stale_deals']++;
+                    }
                 }
             }
 
@@ -85,16 +88,18 @@ class SendMarketingFollowupAlertsCommand extends Command
                     $title = __('Follow-up Due') . ': ' . ($lead->company_name ?: $lead->name);
                     $body = __('Scheduled follow-up date') . ': ' . $lead->follow_up_date?->format('d/m/Y');
 
-                    $this->dispatchLeadAlert(
+                    if ($this->dispatchLeadAlert(
                         $notificationService,
                         $defaultParentId,
                         $lead,
                         'marketing_followup_due',
                         $title,
                         $body,
-                        $actionUrl
-                    );
-                    $counts['follow_ups']++;
+                        $actionUrl,
+                        $today
+                    )) {
+                        $counts['follow_ups']++;
+                    }
                 }
             }
 
@@ -111,16 +116,18 @@ class SendMarketingFollowupAlertsCommand extends Command
                     $title = __('Client Visit Due') . ': ' . ($lead->company_name ?: $lead->name);
                     $body = __('Scheduled visit date') . ': ' . $lead->visit_date?->format('d/m/Y');
 
-                    $this->dispatchLeadAlert(
+                    if ($this->dispatchLeadAlert(
                         $notificationService,
                         $defaultParentId,
                         $lead,
                         'marketing_visit_due',
                         $title,
                         $body,
-                        $actionUrl
-                    );
-                    $counts['visits']++;
+                        $actionUrl,
+                        $today
+                    )) {
+                        $counts['visits']++;
+                    }
                 }
             }
         }
@@ -141,6 +148,10 @@ class SendMarketingFollowupAlertsCommand extends Command
             $expiringContracts = $expiringQuery->get();
 
             foreach ($expiringContracts as $contract) {
+                if ($this->alreadySentToday('marketing_contract_expiring', 'security_employment_contracts', (int) $contract->id, $today)) {
+                    continue;
+                }
+
                 $parentId = (int) ($contract->parent_id ?: $defaultParentId);
                 $actionUrl = $this->contractUrl((int) $contract->id);
                 $contractLabel = $contract->contract_no ?: ('#' . $contract->id);
@@ -180,8 +191,13 @@ class SendMarketingFollowupAlertsCommand extends Command
         string $type,
         string $title,
         string $body,
-        string $actionUrl
-    ): void {
+        string $actionUrl,
+        Carbon $today
+    ): bool {
+        if ($this->alreadySentToday($type, 'website_quote_requests', (int) $lead->id, $today)) {
+            return false;
+        }
+
         if (!empty($lead->assigned_to)) {
             $user = User::query()->find((int) $lead->assigned_to);
             $parentId = $user && method_exists($user, 'parentId')
@@ -199,7 +215,7 @@ class SendMarketingFollowupAlertsCommand extends Command
                 (int) $lead->id
             );
 
-            return;
+            return true;
         }
 
         $notificationService->sendToRole(
@@ -212,6 +228,18 @@ class SendMarketingFollowupAlertsCommand extends Command
             'website_quote_requests',
             (int) $lead->id
         );
+
+        return true;
+    }
+
+    private function alreadySentToday(string $type, string $relatedType, int $relatedId, Carbon $today): bool
+    {
+        return UserNotification::query()
+            ->where('type', $type)
+            ->where('related_type', $relatedType)
+            ->where('related_id', $relatedId)
+            ->whereDate('created_at', $today->toDateString())
+            ->exists();
     }
 
     private function leadUrl(int $leadId): string

@@ -1,0 +1,405 @@
+/* ==========================================================================
+   Anupol Marketing UI Design System (Scoped .mkt-*)
+   Grounded in Mantis / Berry Bootstrap 5 + Sarabun ERP shell.
+   Palette:
+     - Primary Teal:  #0f766e / #2ca58d (CTAs, active tabs, positive accents)
+     - Deep Navy:     #0f2942 (filter / submit actions, strong headings)
+     - Slate Surface: #f8fafc (summary strips, callouts, table headers)
+     - Hairline:      #e2e8f0 (card & table borders)
+     - Semantic Soft: Emerald #059669, Amber #d97706, Crimson #dc2626, Sky #0284c7
+   ========================================================================== */
+
+.mkt-page {
+    --mkt-primary: #2ca58d;
+    --mkt-primary-dark: #1f8a75;
+    --mkt-navy: #0f2942;
+    --mkt-navy-hover: #1a3b5c;
+    --mkt-surface: #f8fafc;
+    --mkt-border: #e2e8f0;
+    --mkt-text: #0f172a;
+    --mkt-muted: #64748b;
+}
+
+/* ---- Fix Select2 Double-Caret & Height Alignment inside .mkt-page ---- */
+.mkt-page select.select2-hidden-accessible {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0 0 0 0) !important;
+    clip-path: inset(50%) !important;
+    border: 0 !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+}
+
+.mkt-page .select2-container {
+    width: 100% !important;
+    max-width: 100%;
+}
+
+.mkt-page .select2-container--default .select2-selection--single {
+    height: 38px !important;
+    min-height: 38px !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 6px !important;
+    background-color: #ffffff !important;
+    background-image: none !important;
+    display: flex !important;
+    align-items: center !important;
+    position: relative !important;
+    padding: 0 !important;
+}
+
+.mkt-page .select2-container--default .select2-selection--single .select2-selection__rendered {
+    line-height: 36px !important;
+    padding-left: 12px !important;
+    padding-right: 30px !important;
+    color: var(--mkt-text) !important;
+    font-size: 0.875rem !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    display: block !important;
+    width: 100% !important;
+}
+
+.mkt-page .select2-container--default .select2-selection--single .select2-selection__arrow {
+    position: absolute !important;
+    top: 0 !important;
+    right: 6px !important;
+    height: 36px !important;
+    width: 24px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+.mkt-page .select2-container--default .select2-selection--single .select2-selection__arrow b {
+    position: static !important;
+    margin: 0 !important;
+    border-color: #64748b transparent transparent transparent !important;
+}
+
+.mkt-page select.form-select-sm + .select2-container .select2-selection--single,
+.mkt-page select.form-control-sm + .select2-container .select2-selection--single {
+    height: 34px !important;
+    min-height: 34px !important;
+}
+
+.mkt-page select.form-select-sm + .select2-container .select2-selection--single .select2-selection__rendered,
+.mkt-page select.form-control-sm + .select2-container .select2-selection--single .select2-selection__rendered {
+    line-height: 32px !important;
+}
+
+.mkt-page select.form-select-sm + .select2-container .select2-selection--single .select2-selection__arrow,
+.mkt-page select.form-control-sm + .select2-container .select2-selection--single .select2-selection__arrow {
+    height: 32px !important;
+}
+
+.mkt-page .mkt-filter-bar .form-control:not(.select2-hidden-accessible),
+.mkt-page .mkt-filter-bar .btn {
+    min-height: 38px;
+    border-radius: 6px;
+}
+
+/* ---- Unified Button System (No Clashing Neon Green / Cyan) ---- */
+.mkt-page .mkt-btn-primary {
+    background-color: var(--mkt-primary);
+    border-color: var(--mkt-primary);
+    color: #ffffff;
+    font-weight: 500;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+}
+
+.mkt-page .mkt-btn-primary:hover,
+.mkt-page .mkt-btn-primary:focus {
+    background-color: var(--mkt-primary-dark);
+    border-color: var(--mkt-primary-dark);
+    color: #ffffff;
+}
+
+.mkt-page .mkt-btn-navy {
+    background-color: var(--mkt-navy);
+    border-color: var(--mkt-navy);
+    color: #ffffff;
+    font-weight: 500;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+}
+
+.mkt-page .mkt-btn-navy:hover,
+.mkt-page .mkt-btn-navy:focus {
+    background-color: var(--mkt-navy-hover);
+    border-color: var(--mkt-navy-hover);
+    color: #ffffff;
+}
+
+.mkt-page .mkt-btn-ghost {
+    background-color: #ffffff;
+    border: 1px solid #cbd5e1;
+    color: #334155;
+    font-weight: 500;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+}
+
+.mkt-page .mkt-btn-ghost:hover {
+    background-color: #f1f5f9;
+    border-color: #94a3b8;
+    color: #0f172a;
+}
+
+/* ---- Executive KPI Stat Cards ---- */
+.mkt-stat-card {
+    border: 1px solid var(--mkt-border);
+    border-left: 3.5px solid var(--mkt-accent, var(--mkt-primary));
+    border-radius: 8px;
+    background: #ffffff;
+    box-shadow: none;
+    height: 100%;
+    margin-bottom: 0;
+}
+
+.mkt-stat-card .card-body {
+    padding: 1rem 1.125rem;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.mkt-stat-label {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--mkt-muted);
+    margin-bottom: 0.3rem;
+    line-height: 1.3;
+}
+
+.mkt-stat-value {
+    font-size: 1.55rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--mkt-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.mkt-stat-unit {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--mkt-muted);
+    margin-left: 0.25rem;
+}
+
+.mkt-stat-sub {
+    font-size: 0.75rem;
+    color: var(--mkt-muted);
+    margin-top: 0.25rem;
+}
+
+.mkt-stat-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 1.15rem;
+    background-color: var(--mkt-icon-bg, #ecfdf5);
+    color: var(--mkt-accent, var(--mkt-primary));
+}
+
+.mkt-accent-teal   { --mkt-accent: #0f766e; --mkt-icon-bg: #f0fdfa; }
+.mkt-accent-navy   { --mkt-accent: #0f2942; --mkt-icon-bg: #f1f5f9; }
+.mkt-accent-amber  { --mkt-accent: #d97706; --mkt-icon-bg: #fffbeb; }
+.mkt-accent-sky    { --mkt-accent: #0284c7; --mkt-icon-bg: #f0f9ff; }
+.mkt-accent-danger { --mkt-accent: #dc2626; --mkt-icon-bg: #fef2f2; }
+.mkt-accent-green  { --mkt-accent: #059669; --mkt-icon-bg: #ecfdf5; }
+
+/* ---- Soft Status Pill Badges ---- */
+.mkt-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.28rem 0.62rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.mkt-badge-teal    { background: #ccfbf1; color: #0f766e; }
+.mkt-badge-green   { background: #dcfce7; color: #15803d; }
+.mkt-badge-amber   { background: #fef3c7; color: #b45309; }
+.mkt-badge-danger  { background: #fee2e2; color: #b91c1c; }
+.mkt-badge-sky     { background: #e0f2fe; color: #0369a1; }
+.mkt-badge-slate   { background: #f1f5f9; color: #475569; }
+
+/* ---- Card & Section Header Polish ---- */
+.mkt-card {
+    border: 1px solid var(--mkt-border);
+    border-radius: 8px;
+    box-shadow: none;
+    background: #ffffff;
+}
+
+.mkt-card > .card-header {
+    background: #ffffff;
+    border-bottom: 1px solid var(--mkt-border);
+    padding: 0.9rem 1.25rem;
+}
+
+.mkt-card-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.975rem;
+    font-weight: 600;
+    color: var(--mkt-text);
+    margin: 0;
+}
+
+.mkt-card-title i {
+    color: var(--mkt-primary);
+    font-size: 1.1rem;
+}
+
+/* ---- Compact Tables & Preventing Horizontal Clipping ---- */
+.mkt-table-compact {
+    width: 100%;
+    margin-bottom: 0;
+}
+
+.mkt-table-compact thead th {
+    background-color: var(--mkt-surface);
+    color: #334155;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    padding: 0.65rem 0.65rem;
+    border-bottom: 1px solid var(--mkt-border);
+    white-space: nowrap;
+    text-transform: none !important;
+    letter-spacing: 0 !important;
+}
+
+.mkt-table-compact tbody td {
+    padding: 0.625rem 0.65rem;
+    font-size: 0.85rem;
+    vertical-align: middle;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.mkt-num {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.mkt-wrap-col {
+    white-space: normal !important;
+    min-width: 140px;
+    max-width: 240px;
+    word-break: break-word;
+}
+
+.mkt-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    white-space: nowrap;
+}
+
+.mkt-action-btn {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+}
+
+/* Hide duplicate DataTables export buttons when page has dedicated PDF/Excel toolbar */
+.mkt-no-dt-buttons .dt-buttons {
+    display: none !important;
+}
+
+/* ---- Empty State Component ---- */
+.mkt-empty-state {
+    text-align: center;
+    padding: 2.25rem 1.25rem;
+    color: var(--mkt-muted);
+}
+
+.mkt-empty-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #64748b;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.35rem;
+    margin-bottom: 0.75rem;
+}
+
+.mkt-empty-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: #334155;
+    margin-bottom: 0.25rem;
+}
+
+.mkt-empty-desc {
+    font-size: 0.825rem;
+    color: var(--mkt-muted);
+    margin-bottom: 1rem;
+}
+
+/* ---- Subtle Info Callout (Settings / Notes) ---- */
+.mkt-info-callout {
+    background: var(--mkt-surface);
+    border: 1px solid var(--mkt-border);
+    border-left: 3px solid var(--mkt-primary);
+    border-radius: 8px;
+    padding: 0.875rem 1rem;
+}
+
+.mkt-info-callout-title {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #334155;
+    margin-bottom: 0.2rem;
+}
+
+.mkt-info-callout-value {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--mkt-text);
+}
+
+/* ---- Handoff Mini Stat Strip ---- */
+.mkt-sub-stat {
+    background: var(--mkt-surface);
+    border: 1px solid var(--mkt-border);
+    border-radius: 8px;
+    padding: 0.85rem 1rem;
+    height: 100%;
+}

@@ -128,6 +128,7 @@ if (!function_exists('settingsKeys')) {
             'twilio_from_number' => '',
 
             'contract' => '',
+            'marketing_stale_deal_days' => (int) config('marketing.stale_deal_days', 14),
 
             'rate_fine' => '0',
             'rate_hourly' => '0',
@@ -401,8 +402,8 @@ if (!function_exists('settingsById')) {
 
         config(
             [
-                'captcha.secret' => $settings['recaptcha_key'],
-                'captcha.sitekey' => $settings['recaptcha_secret'],
+                'captcha.secret' => $settings['recaptcha_secret'],
+                'captcha.sitekey' => $settings['recaptcha_key'],
                 'options' => [
                     'timeout' => 30,
                 ],
@@ -410,6 +411,33 @@ if (!function_exists('settingsById')) {
         );
 
         return $settings;
+    }
+}
+
+if (!function_exists('marketingStaleDealDays')) {
+    function marketingStaleDealDays(?int $parentId = null): int
+    {
+        $default = max(1, (int) config('marketing.stale_deal_days', 14));
+        if (!\Illuminate\Support\Facades\Schema::hasTable('settings')) {
+            return $default;
+        }
+
+        $resolvedParentId = $parentId ?? (\Auth::check() ? (int) parentId() : 1);
+        $raw = DB::table('settings')
+            ->where('name', 'marketing_stale_deal_days')
+            ->where('parent_id', $resolvedParentId)
+            ->value('value');
+
+        if ($raw === null || $raw === '') {
+            $raw = DB::table('settings')
+                ->where('name', 'marketing_stale_deal_days')
+                ->where('parent_id', 1)
+                ->value('value');
+        }
+
+        $days = is_numeric($raw) ? (int) $raw : $default;
+
+        return ($days >= 1 && $days <= 365) ? $days : $default;
     }
 }
 
@@ -1351,8 +1379,18 @@ if (!function_exists('getQuotationPrefix')) {
     function getQuotationPrefix()
     {
         $buddhistYear = (int) date('Y') + 543;
+        $parentId = (int) parentId();
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('document_sequences')) {
+            $seq = app(\App\Services\Marketing\DocumentSequenceService::class)
+                ->nextNumber($parentId, 'quotation', 'QT', (string) $buddhistYear, 5);
+            if (preg_match('/-(\d+)$/', $seq, $m)) {
+                return $buddhistYear . '/' . str_pad($m[1], 5, '0', STR_PAD_LEFT);
+            }
+        }
+
         $prefix = $buddhistYear . '/';
-        $latest = \App\Models\Quotation::where('parent_id', parentId())
+        $latest = \App\Models\Quotation::where('parent_id', $parentId)
             ->where('quotation_prefix_id', 'like', $prefix . '%')
             ->orderBy('id', 'desc')
             ->first();
@@ -2869,6 +2907,19 @@ if (!function_exists('NewPermission')) {
             ['name' => 'edit website quote request', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'show website quote request', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'delete website quote request', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
+
+            // Marketing Workflow (Wave 0)
+            ['name' => 'manage marketing dashboard', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'manage contract addendum', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'renew security contract', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'revise marketing document', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'void marketing document', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'manage lead pipeline', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'view billing status', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'export marketing report', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'manage document template', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'show security employment contract', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'show site survey info', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
 
             // List of event participants (รายชื่อผู้เข้าร่วมกิจกรรม)
             ['name' => 'manage list of event participants', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],

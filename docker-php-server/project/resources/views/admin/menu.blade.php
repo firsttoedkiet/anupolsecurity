@@ -1208,16 +1208,134 @@
                             </a>
                         </li>
                     @endif
-                    @if (Gate::check('manage pnd3') || Gate::check('manage payroll documents') || Gate::check('manage payroll') || Gate::check('manage invoice-new') || Gate::check('report invoice-new') || Gate::check('profit loss report') || Gate::check('manage receipt') || Gate::check('manage credit note tax invoice') || Gate::check('manage accept the debt') || Gate::check('manage reserve money') || Gate::check('manage website quote request') || Gate::check('manage purchase tax report'))
+                    @php
+                        $marketingMenuRoutes = [
+                            'marketing.dashboard',
+                            'marketing.pipeline.index',
+                            'marketing.handoff.index',
+                            'marketing.reports.contract-billing',
+                            'marketing.reports.expiring-contracts',
+                            'marketing.wage-rates.index', 'marketing.wage-rates.create', 'marketing.wage-rates.edit',
+                            'marketing.addendums.index', 'marketing.addendums.create', 'marketing.addendums.show',
+                            'invoice-new.batch-create',
+                            'website-quote-request.index', 'website-quote-request.create', 'website-quote-request.show', 'website-quote-request.edit',
+                            'site-survey-info.index', 'site-survey-info.create', 'site-survey-info.edit', 'site-survey-info.show', 'site-survey-info.print',
+                            'quotation.index', 'quotation.create', 'quotation.edit', 'quotation.show',
+                            'security-employment-contract.index', 'security-employment-contract.create', 'security-employment-contract.edit', 'security-employment-contract.show', 'security-employment-contract.print',
+                            'personnel-request.index', 'personnel-request.create', 'personnel-request.edit', 'personnel-request.show', 'personnel-request.print',
+                            'marketing.handover.index',
+                            'marketing.templates.index', 'marketing.templates.create', 'marketing.templates.edit', 'marketing.templates.show',
+                        ];
+                        $isMarketingMenuActive = in_array($routeName ?? '', $marketingMenuRoutes, true);
+                        $canShowMarketingMenu = Gate::check('manage marketing dashboard')
+                            || Gate::check('manage lead pipeline')
+                            || Gate::check('view billing status')
+                            || Gate::check('export marketing report')
+                            || Gate::check('manage website quote request')
+                            || Gate::check('manage site survey info')
+                            || Gate::check('manage quotation')
+                            || Gate::check('manage security employment contract')
+                            || Gate::check('manage personnel request')
+                            || Gate::check('manage document template')
+                            || Gate::check('manage contract template')
+                            || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true);
+                    @endphp
+                    @if ($canShowMarketingMenu)
+                        <li class="pc-item pc-hasmenu {{ $isMarketingMenuActive ? 'pc-trigger active' : '' }}">
+                            <a href="#!" class="pc-link">
+                                <span class="pc-micon"><i class="ti ti-speakerphone"></i></span>
+                                <span class="pc-mtext">{{ __('ระบบการตลาด') }}</span>
+                                <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
+                            </a>
+                            <ul class="pc-submenu" style="display: {{ $isMarketingMenuActive ? 'block' : 'none' }}">
+                                @if (\Illuminate\Support\Facades\Route::has('marketing.dashboard') && (Gate::check('manage marketing dashboard') || Gate::check('view billing status') || Gate::check('manage quotation') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                    <li class="pc-item {{ ($routeName ?? '') === 'marketing.dashboard' ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('marketing.dashboard') }}">{{ __('Marketing Daily Dashboard') }}</a>
+                                    </li>
+                                @endif
+                                @if (\Illuminate\Support\Facades\Route::has('marketing.pipeline.index') && (Gate::check('manage lead pipeline') || Gate::check('manage marketing dashboard') || Gate::check('manage website quote request') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                    <li class="pc-item {{ ($routeName ?? '') === 'marketing.pipeline.index' ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('marketing.pipeline.index') }}">{{ __('Lead Pipeline') }}</a>
+                                    </li>
+                                @endif
+                                @if (\Illuminate\Support\Facades\Route::has('marketing.handoff.index') && (Gate::check('manage marketing dashboard') || Gate::check('manage site survey info') || Gate::check('manage personnel request') || Gate::check('manage security employment contract') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                    <li class="pc-item {{ ($routeName ?? '') === 'marketing.handoff.index' ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('marketing.handoff.index') }}">{{ __('New-Site Handoff') }}</a>
+                                    </li>
+                                @endif
+                                @if (Gate::check('manage website quote request'))
+                                    <li class="pc-item {{ in_array($routeName ?? '', ['website-quote-request.index', 'website-quote-request.create', 'website-quote-request.show', 'website-quote-request.edit'], true) ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('website-quote-request.index') }}">{{ __('ลูกค้าขอใบเสนอราคา') }}</a>
+                                    </li>
+                                @endif
+                                @if (Gate::check('manage site survey info'))
+                                    <li class="pc-item {{ in_array($routeName ?? '', ['site-survey-info.index', 'site-survey-info.create', 'site-survey-info.edit', 'site-survey-info.show', 'site-survey-info.print'], true) ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('site-survey-info.index') }}">{{ __('site survey info menu') }}</a>
+                                    </li>
+                                @endif
+                                @if (Gate::check('manage quotation'))
+                                    <li class="pc-item {{ in_array($routeName ?? '', ['quotation.index', 'quotation.create', 'quotation.edit', 'quotation.show'], true) ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('quotation.index') }}">{{ __('ใบเสนอราคา') }}</a>
+                                    </li>
+                                @endif
+                                @if (Gate::check('manage security employment contract'))
+                                    <li class="pc-item {{ in_array($routeName ?? '', ['security-employment-contract.index', 'security-employment-contract.create', 'security-employment-contract.edit', 'security-employment-contract.show', 'security-employment-contract.print'], true) ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('security-employment-contract.index') }}">{{ __('สัญญาว่าจ้างรักษาความปลอดภัย') }}</a>
+                                    </li>
+                                @endif
+                                @if (Gate::check('manage personnel request'))
+                                    <li class="pc-item {{ in_array($routeName ?? '', ['personnel-request.index', 'personnel-request.create', 'personnel-request.edit', 'personnel-request.show', 'personnel-request.print'], true) ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('personnel-request.index') }}">{{ __('personnel request menu') }}</a>
+                                    </li>
+                                @endif
+                                @if (\Illuminate\Support\Facades\Route::has('marketing.reports.contract-billing') && (Gate::check('export marketing report') || Gate::check('view billing status') || Gate::check('manage marketing dashboard') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                    <li class="pc-item {{ ($routeName ?? '') === 'marketing.reports.contract-billing' ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('marketing.reports.contract-billing') }}">{{ __('Contract vs Billing Report') }}</a>
+                                    </li>
+                                @endif
+                                @if (\Illuminate\Support\Facades\Route::has('marketing.reports.expiring-contracts') && (Gate::check('export marketing report') || Gate::check('view billing status') || Gate::check('manage marketing dashboard') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                    <li class="pc-item {{ ($routeName ?? '') === 'marketing.reports.expiring-contracts' ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('marketing.reports.expiring-contracts') }}">{{ __('Expiring Contracts Report') }}</a>
+                                    </li>
+                                @endif
+                                @if (\Illuminate\Support\Facades\Route::has('marketing.handover.index') && (Gate::check('manage marketing dashboard') || Gate::check('manage quotation') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                    <li class="pc-item {{ ($routeName ?? '') === 'marketing.handover.index' ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('marketing.handover.index') }}">{{ __('Role Handover') }}</a>
+                                    </li>
+                                @endif
+                                @if (\Illuminate\Support\Facades\Route::has('marketing.templates.index') && (Gate::check('manage document template') || Gate::check('manage contract template')))
+                                    <li class="pc-item {{ in_array($routeName ?? '', ['marketing.templates.index', 'marketing.templates.create', 'marketing.templates.edit', 'marketing.templates.show'], true) ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('marketing.templates.index') }}">{{ __('Document Templates') }}</a>
+                                    </li>
+                                @endif
+                                @if (\Illuminate\Support\Facades\Route::has('marketing.wage-rates.index') && (Gate::check('manage minimum wage rate') || Gate::check('manage quotation') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                    <li class="pc-item {{ in_array($routeName ?? '', ['marketing.wage-rates.index', 'marketing.wage-rates.create', 'marketing.wage-rates.edit'], true) ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('marketing.wage-rates.index') }}">{{ __('Minimum Wage Rates') }}</a>
+                                    </li>
+                                @endif
+                                @if (\Illuminate\Support\Facades\Route::has('marketing.addendums.index') && (Gate::check('manage contract addendum') || Gate::check('manage security employment contract') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                    <li class="pc-item {{ in_array($routeName ?? '', ['marketing.addendums.index', 'marketing.addendums.create', 'marketing.addendums.show'], true) ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('marketing.addendums.index') }}">{{ __('Contract Addendums') }}</a>
+                                    </li>
+                                @endif
+                                @if (\Illuminate\Support\Facades\Route::has('invoice-new.batch-create') && (Gate::check('create invoice-new') || Gate::check('manage invoice-new') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                    <li class="pc-item {{ ($routeName ?? '') === 'invoice-new.batch-create' ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('invoice-new.batch-create') }}">{{ __('Batch Invoice Creation') }}</a>
+                                    </li>
+                                @endif
+                            </ul>
+                        </li>
+                    @endif
+                    @if (Gate::check('manage pnd3') || Gate::check('manage payroll documents') || Gate::check('manage payroll') || Gate::check('manage invoice-new') || Gate::check('report invoice-new') || Gate::check('profit loss report') || Gate::check('manage receipt') || Gate::check('manage credit note tax invoice') || Gate::check('manage accept the debt') || Gate::check('manage reserve money') || Gate::check('manage purchase tax report'))
                         <li
-                            class="pc-item pc-hasmenu {{ in_array(($routeName ?? ''), ['pnd3.index', 'social-security.index', 'payroll-report.documents', 'payroll-transfer.index', 'invoice-new.index', 'invoice-new.create', 'invoice-new.edit', 'invoice-new.show', 'receipt.index', 'receipt.create', 'receipt.edit', 'receipt.show', 'credit-note-tax-invoice.index', 'credit-note-tax-invoice.create', 'credit-note-tax-invoice.edit', 'credit-note-tax-invoice.show', 'credit-note-tax-invoice.print', 'receipt-report.index', 'profit-loss.index', 'profit-loss.export-excel', 'profit-loss.print', 'accept-the-debt.index', 'accept-the-debt.create', 'accept-the-debt.edit', 'accept-the-debt.show', 'reserve-money.index', 'reserve-money.create-general', 'reserve-money.create-fuel', 'reserve-money.show', 'reserve-money.edit', 'website-quote-request.index', 'website-quote-request.create', 'website-quote-request.show', 'website-quote-request.edit', 'purchase-tax.index', 'purchase-tax.create', 'purchase-tax.edit', 'purchase-tax.show', 'purchase-tax.print', 'purchase-tax.import-from-goods-receipts']) ? 'pc-trigger active' : '' }}">
+                            class="pc-item pc-hasmenu {{ in_array(($routeName ?? ''), ['pnd3.index', 'social-security.index', 'payroll-report.documents', 'payroll-transfer.index', 'invoice-new.index', 'invoice-new.create', 'invoice-new.edit', 'invoice-new.show', 'receipt.index', 'receipt.create', 'receipt.edit', 'receipt.show', 'credit-note-tax-invoice.index', 'credit-note-tax-invoice.create', 'credit-note-tax-invoice.edit', 'credit-note-tax-invoice.show', 'credit-note-tax-invoice.print', 'receipt-report.index', 'profit-loss.index', 'profit-loss.export-excel', 'profit-loss.print', 'accept-the-debt.index', 'accept-the-debt.create', 'accept-the-debt.edit', 'accept-the-debt.show', 'reserve-money.index', 'reserve-money.create-general', 'reserve-money.create-fuel', 'reserve-money.show', 'reserve-money.edit', 'purchase-tax.index', 'purchase-tax.create', 'purchase-tax.edit', 'purchase-tax.show', 'purchase-tax.print', 'purchase-tax.import-from-goods-receipts']) ? 'pc-trigger active' : '' }}">
                             <a href="#!" class="pc-link">
                                 <span class="pc-micon"><i class="ti ti-calculator"></i></span>
                                 <span class="pc-mtext">{{ __('บัญชี') }}</span>
                                 <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
                             </a>
                             <ul class="pc-submenu"
-                                style="display: {{ in_array(($routeName ?? ''), ['pnd3.index', 'social-security.index', 'payroll-report.documents', 'payroll-transfer.index', 'invoice-new.index', 'invoice-new.create', 'invoice-new.edit', 'invoice-new.show', 'receipt.index', 'receipt.create', 'receipt.edit', 'receipt.show', 'credit-note-tax-invoice.index', 'credit-note-tax-invoice.create', 'credit-note-tax-invoice.edit', 'credit-note-tax-invoice.show', 'credit-note-tax-invoice.print', 'receipt-report.index', 'profit-loss.index', 'profit-loss.export-excel', 'profit-loss.print', 'accept-the-debt.index', 'accept-the-debt.create', 'accept-the-debt.edit', 'accept-the-debt.show', 'reserve-money.index', 'reserve-money.create-general', 'reserve-money.create-fuel', 'reserve-money.show', 'reserve-money.edit', 'website-quote-request.index', 'website-quote-request.create', 'website-quote-request.show', 'website-quote-request.edit', 'purchase-tax.index', 'purchase-tax.create', 'purchase-tax.edit', 'purchase-tax.show', 'purchase-tax.print', 'purchase-tax.import-from-goods-receipts']) ? 'block' : 'none' }}">
+                                style="display: {{ in_array(($routeName ?? ''), ['pnd3.index', 'social-security.index', 'payroll-report.documents', 'payroll-transfer.index', 'invoice-new.index', 'invoice-new.create', 'invoice-new.edit', 'invoice-new.show', 'receipt.index', 'receipt.create', 'receipt.edit', 'receipt.show', 'credit-note-tax-invoice.index', 'credit-note-tax-invoice.create', 'credit-note-tax-invoice.edit', 'credit-note-tax-invoice.show', 'credit-note-tax-invoice.print', 'receipt-report.index', 'profit-loss.index', 'profit-loss.export-excel', 'profit-loss.print', 'accept-the-debt.index', 'accept-the-debt.create', 'accept-the-debt.edit', 'accept-the-debt.show', 'reserve-money.index', 'reserve-money.create-general', 'reserve-money.create-fuel', 'reserve-money.show', 'reserve-money.edit', 'purchase-tax.index', 'purchase-tax.create', 'purchase-tax.edit', 'purchase-tax.show', 'purchase-tax.print', 'purchase-tax.import-from-goods-receipts']) ? 'block' : 'none' }}">
                                 @if (Gate::check('manage invoice-new'))
                                     <li
                                         class="pc-item {{ in_array($routeName ?? '', ['invoice-new.index', 'invoice-new.create', 'invoice-new.edit', 'invoice-new.show']) ? 'active' : '' }}">
@@ -1279,13 +1397,6 @@
                                     <li class="pc-item {{ ($routeName ?? '') === 'reserve-money.index' ? 'active' : '' }}">
                                         <a class="pc-link"
                                             href="{{ route('reserve-money.index') }}">{{ __('เบิกเงินสำรองจ่าย') }}</a>
-                                    </li>
-                                @endif
-                                @if (Gate::check('manage website quote request'))
-                                    <li
-                                        class="pc-item {{ in_array($routeName ?? '', ['website-quote-request.index', 'website-quote-request.create', 'website-quote-request.show', 'website-quote-request.edit'], true) ? 'active' : '' }}">
-                                        <a class="pc-link"
-                                            href="{{ route('website-quote-request.index') }}">{{ __('ลูกค้าขอใบเสนอราคา') }}</a>
                                     </li>
                                 @endif
                             </ul>

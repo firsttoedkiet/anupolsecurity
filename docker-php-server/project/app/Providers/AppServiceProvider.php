@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Contracts\DocumentRepositoryInterface;
 use App\Contracts\Training\TrainingPushNotificationSender;
+use App\Repositories\LocalDocumentRepository;
 use App\Services\Training\NullTrainingPushNotificationSender;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Schema;
@@ -19,6 +21,7 @@ class AppServiceProvider extends ServiceProvider
     public function register()
     {
         $this->app->singleton(TrainingPushNotificationSender::class, NullTrainingPushNotificationSender::class);
+        $this->app->singleton(DocumentRepositoryInterface::class, LocalDocumentRepository::class);
     }
 
     /**

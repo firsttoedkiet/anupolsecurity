@@ -342,6 +342,15 @@ class ReceiptController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
+        if ($receiptModel->actual_received_amount === null || (float) $receiptModel->actual_received_amount <= 0 || empty($receiptModel->payment_received_date)) {
+            $message = 'ไม่สามารถอนุมัติ/ออกใบเสร็จได้ กรุณาระบุยอดเงินที่รับจริง (> 0) และวันที่รับชำระก่อน';
+            if (request()->expectsJson() || request()->ajax() || request()->wantsJson()) {
+                return response()->json(['status' => 'error', 'message' => $message], 422);
+            }
+
+            return redirect()->back()->with('error', $message);
+        }
+
         if (!$this->service->approveReceipt($receiptModel)) {
             if (request()->ajax() || request()->wantsJson()) {
                 return response()->json([
@@ -423,6 +432,15 @@ class ReceiptController extends Controller
 
         if ($receipt->isCompleted()) {
             return redirect()->route('receipt.index')->with('error', __('Approved receipts cannot be edited or deleted.'));
+        }
+
+        if ($receipt->actual_received_amount === null || (float) $receipt->actual_received_amount <= 0 || empty($receipt->payment_received_date)) {
+            $message = 'ไม่สามารถปิดรายการ/ออกใบเสร็จได้ กรุณาระบุยอดเงินที่รับจริง (> 0) และวันที่รับชำระก่อน';
+            if ($request->expectsJson() || $request->ajax() || $request->wantsJson()) {
+                return response()->json(['status' => 'error', 'message' => $message], 422);
+            }
+
+            return redirect()->back()->with('error', $message);
         }
 
         $request->validate([

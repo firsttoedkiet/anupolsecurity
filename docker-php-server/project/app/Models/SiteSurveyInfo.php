@@ -6,8 +6,28 @@ use Illuminate\Database\Eloquent\Model;
 
 class SiteSurveyInfo extends Model
 {
+    public const STATUS_REQUESTED = 'requested';
+
+    public const STATUS_SCHEDULED = 'scheduled';
+
+    public const STATUS_RETURNED = 'returned';
+
     protected $fillable = [
+        'survey_no',
         'parent_id',
+        'client_id',
+        'client_location_id',
+        'website_quote_request_id',
+        'quotation_id',
+        'status',
+        'requested_by',
+        'assigned_to',
+        'appointment_at',
+        'guard_headcount',
+        'shift_info',
+        'equipment_notes',
+        'survey_result_notes',
+        'surveyed_at',
         'establishment_name',
         'survey_date',
         'location',
@@ -49,5 +69,28 @@ class SiteSurveyInfo extends Model
      */
     protected $casts = [
         'survey_date' => 'date',
+        'appointment_at' => 'datetime',
+        'surveyed_at' => 'datetime',
+        'guard_headcount' => 'integer',
     ];
+
+    public function client()
+    {
+        return $this->belongsTo(Client::class, 'client_id');
+    }
+
+    public function clientLocation()
+    {
+        return $this->belongsTo(ClientLocation::class, 'client_location_id');
+    }
+
+    public function quotation()
+    {
+        return $this->belongsTo(Quotation::class, 'quotation_id');
+    }
+
+    public function lead()
+    {
+        return $this->belongsTo(WebsiteQuoteRequest::class, 'website_quote_request_id');
+    }
 }

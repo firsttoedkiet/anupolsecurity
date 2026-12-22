@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <title>{{ __('สัญญาว่าจ้างรักษาความปลอดภัย') }} — {{ $contract->contract_no }}</title>
+    @include('marketing.partials.print-style')
     <style>
         body, html {
             font-family: "DejaVu Sans", sans-serif;

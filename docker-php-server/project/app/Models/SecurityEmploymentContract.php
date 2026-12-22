@@ -13,6 +13,10 @@ class SecurityEmploymentContract extends Model
 
     protected $fillable = [
         'parent_id',
+        'client_id',
+        'quotation_id',
+        'template_version_id',
+        'parent_contract_id',
         'contract_no',
         'contract_date',
         'contractor_company_name',
@@ -50,12 +54,21 @@ class SecurityEmploymentContract extends Model
         'employer_witness_signature',
         'contractor_witness_signature',
         'signed_attachment',
+        'client_draft_pdf_path',
+        'postal_tracking_no',
+        'postal_carrier',
+        'sent_date',
+        'signed_received_date',
+        'is_master_copy',
     ];
 
     protected $casts = [
         'contract_date' => 'date',
         'contract_start_date' => 'date',
         'contract_end_date' => 'date',
+        'sent_date' => 'date',
+        'signed_received_date' => 'date',
+        'is_master_copy' => 'boolean',
         'head_team_monthly_fee' => 'decimal:2',
         'guard_team_monthly_fee' => 'decimal:2',
         'subtotal_amount' => 'decimal:2',
@@ -79,6 +92,31 @@ class SecurityEmploymentContract extends Model
         $be = (int) $d->format('Y') + 543;
 
         return $d->day . ' เดือน ' . ($months[(int) $d->format('n')] ?? '') . ' พ.ศ. ' . $be;
+    }
+
+    public function client()
+    {
+        return $this->belongsTo(Client::class, 'client_id');
+    }
+
+    public function quotation()
+    {
+        return $this->belongsTo(Quotation::class, 'quotation_id');
+    }
+
+    public function parentContract()
+    {
+        return $this->belongsTo(self::class, 'parent_contract_id');
+    }
+
+    public function renewals()
+    {
+        return $this->hasMany(self::class, 'parent_contract_id');
+    }
+
+    public function addendums()
+    {
+        return $this->hasMany(ContractAddendum::class, 'security_employment_contract_id')->orderByDesc('id');
     }
 
     public function items()
@@ -140,6 +178,15 @@ class SecurityEmploymentContract extends Model
     public static function generateContractNo(int $parentId): string
     {
         $beYear = (int) date('Y') + 543;
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('document_sequences')) {
+            $seq = app(\App\Services\Marketing\DocumentSequenceService::class)
+                ->nextNumber($parentId, 'security_employment_contract', 'ANP', (string) $beYear, 5);
+            if (preg_match('/-(\d+)$/', $seq, $m)) {
+                return sprintf('A.N.P. %d / %05d', $beYear, (int) $m[1]);
+            }
+        }
+
         $count = self::where('parent_id', $parentId)
             ->whereYear('created_at', (int) date('Y'))
             ->count();

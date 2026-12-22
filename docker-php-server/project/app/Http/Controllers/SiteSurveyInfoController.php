@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Repositories\SiteSurveyInfoRepository;
 use App\Services\SiteSurveyInfoService;
 use App\Services\SiteSurveyInfoSignatureImageService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -131,5 +132,75 @@ class SiteSurveyInfoController extends Controller
         return view('site-survey-info.print', [
             'record' => $record,
         ]);
+    }
+
+    /**
+     * MK-12: Operations accepts and schedules a site survey request (requested -> scheduled).
+     */
+    public function acceptAndSchedule(Request $request, int $site_survey_info): RedirectResponse|JsonResponse
+    {
+        if (! \Auth::user()->can('edit site survey info') && ! \Auth::user()->can('manage site survey info')) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => __('Permission Denied.')], 403);
+            }
+
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $record = $this->siteSurveyInfoRepository->findForParentOrFail($site_survey_info, parentId());
+
+        try {
+            $updated = $this->siteSurveyInfoService->acceptAndSchedule($record, $request, (int) \Auth::id());
+        } catch (ValidationException $e) {
+            if ($request->expectsJson()) {
+                return response()->json(['errors' => $e->errors()], 422);
+            }
+
+            return redirect()->back()->withErrors($e->validator)->withInput();
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => __('Site survey scheduled.'),
+                'data' => $updated,
+            ]);
+        }
+
+        return redirect()->back()->with('success', __('Site survey scheduled.'));
+    }
+
+    /**
+     * MK-12: Operations submits survey results (scheduled -> returned).
+     */
+    public function submitResult(Request $request, int $site_survey_info): RedirectResponse|JsonResponse
+    {
+        if (! \Auth::user()->can('edit site survey info') && ! \Auth::user()->can('manage site survey info')) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => __('Permission Denied.')], 403);
+            }
+
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $record = $this->siteSurveyInfoRepository->findForParentOrFail($site_survey_info, parentId());
+
+        try {
+            $updated = $this->siteSurveyInfoService->submitResult($record, $request);
+        } catch (ValidationException $e) {
+            if ($request->expectsJson()) {
+                return response()->json(['errors' => $e->errors()], 422);
+            }
+
+            return redirect()->back()->withErrors($e->validator)->withInput();
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => __('Site survey results returned to Marketing.'),
+                'data' => $updated,
+            ]);
+        }
+
+        return redirect()->back()->with('success', __('Site survey results returned to Marketing.'));
     }
 }

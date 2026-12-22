@@ -17,6 +17,8 @@ use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
 use Spatie\Permission\Models\Role;
@@ -86,11 +88,18 @@ class ClientController extends Controller
                 $request->all(),
                 [
                     'name' => 'required',
-                    'email' => 'required|email|unique:users',
+                    'email' => 'nullable|email|unique:users,email',
                     'phone_number' => 'required',
                     'contract_end_date' => 'required',
                     'contract_start_date' => 'required',
                     'address' => 'required',
+                    'contact_person' => 'nullable|string|max:255',
+                    'contact_phone' => 'nullable|string|max:50',
+                    'authorized_signatory_name' => 'nullable|string|max:255',
+                    'authorized_signatory_title' => 'nullable|string|max:255',
+                    'billing_day' => 'nullable|integer|min:1|max:31',
+                    'billing_cycle' => 'nullable|string|max:30',
+                    'billing_condition' => 'nullable|string',
                     'parameter_zone_id' => [
                         'nullable',
                         Rule::exists('parameter_zones', 'id')->where('parent_id', $parentId),
@@ -111,16 +120,20 @@ class ClientController extends Controller
                 return redirect()->back()->with('error', __('Your client limit is over, please upgrade your subscription.'));
             }
             $userRole = Role::where('parent_id', parentId())->where('name', 'client')->first();
+            if (!$userRole) {
+                return redirect()->back()->with('error', __('Client role not found.'))->withInput();
+            }
+            $email = trim((string) $request->input('email', ''));
             $client = new User();
             $client->name = $request->name;
-            $client->email = $request->email;
+            $client->email = $email !== '' ? $email : null;
             $client->phone_number = $request->phone_number;
-            $client->password = \Hash::make(123456);
+            $client->password = \Hash::make(Str::random(32));
             $client->type = $userRole->name;
             $client->profile = 'avatar.jpg';
-            $client->lang = 'english';
+            $client->lang = 'thai';
             $client->parent_id = parentId();
-            $client->email_verified_at = now();
+            $client->email_verified_at = $email !== '' ? now() : null;
             $client->save();
             $client->assignRole($userRole);
             if ($request->hasFile('profile')) {
@@ -141,6 +154,7 @@ class ClientController extends Controller
                 $clientDetail->parent_id = parentId();
                 $clientDetail->address = $request->address;
                 $clientDetail->tax_id = $request->tax_id;
+                $this->fillMarketingClientFields($clientDetail, $request);
                 $clientDetail->latitude = $this->singleLatLng($request->client_latitude);
                 $clientDetail->longitude = $this->singleLatLng($request->client_longitude);
                 $clientDetail->contract_start_date = $request->contract_start_date;
@@ -188,8 +202,8 @@ class ClientController extends Controller
                     'logo'    => $setting['company_logo'],
                 ];
 
-                if ($notification->enabled_email == 1) {
-                    $to = $request->email;
+                if ($notification->enabled_email == 1 && !empty($client->email)) {
+                    $to = $client->email;
                     $response = commonEmailSend($to, $datas);
                     if ($response['status'] == 'error') {
                         $errorMessage = $response['message'];
@@ -201,6 +215,44 @@ class ClientController extends Controller
                     if (!empty($twilio_sid)) {
                         send_twilio_msg($request->phone_number, $notificationResponse['sms_message']);
                     }
+                }
+            }
+
+            // MK-03 AC1: Notify Operations & HR when a new client is created
+            if (class_exists(\App\Services\Marketing\UserNotificationService::class) && Schema::hasTable('user_notifications')) {
+                try {
+                    $notifService = app(\App\Services\Marketing\UserNotificationService::class);
+                    $actionUrl = \Illuminate\Support\Facades\Route::has('marketing.handoff.index')
+                        ? route('marketing.handoff.index')
+                        : route('client.index');
+                    $title = __('New client created');
+                    $body = __('New client :name has been created by Marketing.', ['name' => $client->name]);
+
+                    $notifService->sendToRole(
+                        (int) $parentId,
+                        'Operations',
+                        'new_client_created',
+                        $title,
+                        $body,
+                        $actionUrl,
+                        Client::class,
+                        (int) $clientDetail->id
+                    );
+                    $notifService->sendToRole(
+                        (int) $parentId,
+                        'HR',
+                        'new_client_created',
+                        $title,
+                        $body,
+                        $actionUrl,
+                        Client::class,
+                        (int) $clientDetail->id
+                    );
+                } catch (\Throwable $e) {
+                    \Log::warning('Failed to dispatch new client notifications to OP/HR', [
+                        'client_id' => $clientDetail->id ?? null,
+                        'error' => $e->getMessage(),
+                    ]);
                 }
             }
 
@@ -261,11 +313,18 @@ class ClientController extends Controller
                 $request->all(),
                 [
                     'name' => 'required',
-                    'email' => 'required|email|unique:users,email,' . $id,
+                    'email' => 'nullable|email|unique:users,email,' . $id,
                     'phone_number' => 'required',
                     'contract_end_date' => 'required',
                     'contract_start_date' => 'required',
                     'address' => 'required',
+                    'contact_person' => 'nullable|string|max:255',
+                    'contact_phone' => 'nullable|string|max:50',
+                    'authorized_signatory_name' => 'nullable|string|max:255',
+                    'authorized_signatory_title' => 'nullable|string|max:255',
+                    'billing_day' => 'nullable|integer|min:1|max:31',
+                    'billing_cycle' => 'nullable|string|max:30',
+                    'billing_condition' => 'nullable|string',
                     'parameter_zone_id' => [
                         'nullable',
                         Rule::exists('parameter_zones', 'id')->where('parent_id', $parentId),
@@ -282,8 +341,9 @@ class ClientController extends Controller
             foreach ($client->clients->location as $key => $value) {
                 $ids[$value->id] = $value->id;
             }
+            $email = trim((string) $request->input('email', ''));
             $client->name = $request->name;
-            $client->email = $request->email;
+            $client->email = $email !== '' ? $email : null;
             $client->phone_number = $request->phone_number;
             $client->save();
             if ($request->hasFile('profile')) {
@@ -300,6 +360,7 @@ class ClientController extends Controller
                 $clientDetail = Client::where('user_id', $client->id)->first();
                 $clientDetail->address = $request->address;
                 $clientDetail->tax_id = $request->tax_id;
+                $this->fillMarketingClientFields($clientDetail, $request);
                 $clientDetail->latitude = $this->singleLatLng($request->client_latitude);
                 $clientDetail->longitude = $this->singleLatLng($request->client_longitude);
                 $clientDetail->contract_start_date = $request->contract_start_date;
@@ -715,5 +776,77 @@ class ClientController extends Controller
         $z = ParameterZone::where('parent_id', $parentId)->where('name', $name)->first();
 
         return $z?->id;
+    }
+
+    /**
+     * Fill MK-01 marketing/billing fields on a Client model if the columns exist.
+     */
+    private function fillMarketingClientFields(Client $clientDetail, Request $request): void
+    {
+        if (Schema::hasColumn('clients', 'contact_person')) {
+            $clientDetail->contact_person = $request->input('contact_person');
+        }
+        if (Schema::hasColumn('clients', 'contact_phone')) {
+            $clientDetail->contact_phone = $request->input('contact_phone');
+        }
+        if (Schema::hasColumn('clients', 'authorized_signatory_name')) {
+            $clientDetail->authorized_signatory_name = $request->input('authorized_signatory_name');
+        }
+        if (Schema::hasColumn('clients', 'authorized_signatory_title')) {
+            $clientDetail->authorized_signatory_title = $request->input('authorized_signatory_title');
+        }
+        if (Schema::hasColumn('clients', 'billing_day')) {
+            $clientDetail->billing_day = $request->filled('billing_day') ? (int) $request->input('billing_day') : null;
+        }
+        if (Schema::hasColumn('clients', 'billing_cycle')) {
+            $clientDetail->billing_cycle = $request->input('billing_cycle');
+        }
+        if (Schema::hasColumn('clients', 'billing_condition')) {
+            $clientDetail->billing_condition = $request->input('billing_condition');
+        }
+    }
+
+    /**
+     * JSON summary for Marketing auto-link across Quotation / Contract / Survey / Pre-opening docs.
+     * Returns both `client_id` (clients.id) and `user_id` (clients.user_id).
+     */
+    public function summaryJson(Client $client)
+    {
+        if (!\Auth::check()) {
+            abort(403);
+        }
+
+        if ((int) $client->parent_id !== (int) parentId() && !\Auth::user()->hasRole('super admin')) {
+            abort(403);
+        }
+
+        $client->load(['users', 'location']);
+        $user = $client->users;
+
+        return response()->json([
+            'client_id' => (int) $client->id,
+            'user_id' => (int) $client->user_id,
+            'name' => (string) ($user->name ?? ''),
+            'email' => $user->email ?? null,
+            'phone_number' => $user->phone_number ?? null,
+            'tax_id' => $client->tax_id ?? null,
+            'address' => $client->address ?? null,
+            'contact_person' => $client->contact_person ?? null,
+            'contact_phone' => $client->contact_phone ?? null,
+            'authorized_signatory_name' => $client->authorized_signatory_name ?? null,
+            'authorized_signatory_title' => $client->authorized_signatory_title ?? null,
+            'billing_day' => $client->billing_day,
+            'billing_cycle' => $client->billing_cycle ?? null,
+            'billing_condition' => $client->billing_condition ?? null,
+            'locations' => $client->location->map(static function (ClientLocation $loc) {
+                return [
+                    'id' => (int) $loc->id,
+                    'client_id' => (int) $loc->client_id,
+                    'site_name' => $loc->site_name,
+                    'location' => $loc->location,
+                    'site_instruction' => $loc->site_instruction,
+                ];
+            })->values(),
+        ]);
     }
 }

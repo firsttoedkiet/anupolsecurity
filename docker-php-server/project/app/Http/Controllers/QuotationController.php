@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Client;
 use App\Models\GuardType;
 use App\Models\Quotation;
 use App\Models\QuotationItem;
+use App\Models\User;
 use App\Services\QuotationSignatureImageService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
@@ -43,8 +46,9 @@ class QuotationController extends Controller
         $guardTypes = GuardType::where('parent_id', parentId())->orderBy('id')->get()->pluck('name', 'id')->prepend('', __('Select Position'));
         $workingDayOptions = quotationWorkingDayOptions();
         $workingHoursOptions = quotationWorkingHoursOptions();
+        $clients = $this->clientsForQuotationSelect(parentId());
 
-        return view('quotation.create', compact('guardTypes', 'workingDayOptions', 'workingHoursOptions'));
+        return view('quotation.create', compact('guardTypes', 'workingDayOptions', 'workingHoursOptions', 'clients'));
     }
 
     public function store(Request $request)
@@ -56,6 +60,8 @@ class QuotationController extends Controller
         $validator = \Validator::make($request->all(), [
             'quotation_date' => 'required',
             'customer_name' => 'required',
+            'client_id' => 'nullable|integer',
+            'company_profile_version_id' => 'nullable|integer',
             'vat_included' => 'nullable|boolean',
             'images' => 'nullable|array',
             'images.*' => 'image|max:5120',
@@ -65,19 +71,35 @@ class QuotationController extends Controller
             return redirect()->back()->with('error', $validator->getMessageBag()->first());
         }
 
+        $clientUserId = (int) $request->input('client_id', 0);
+        $clientUser = null;
+        $clientProfile = null;
+        if ($clientUserId > 0) {
+            $clientUser = User::where('id', $clientUserId)->where('type', 'client')->first();
+            if ($clientUser) {
+                $clientProfile = Client::where('user_id', $clientUser->id)->first();
+            } else {
+                $clientUserId = 0;
+            }
+        }
+
         $quotation = new Quotation();
         $quotation->quotation_prefix_id = getQuotationPrefix();
-        $quotation->client_id = 0;
+        // NOTE: quotations.client_id stores users.id (users.type = 'client')
+        $quotation->client_id = $clientUserId;
         $quotation->quotation_date = $request->quotation_date;
-        $quotation->customer_name = $request->customer_name;
-        $quotation->office_address = $request->office_address;
+        $quotation->customer_name = $request->filled('customer_name') ? $request->customer_name : ($clientUser->name ?? '');
+        $quotation->office_address = $request->filled('office_address') ? $request->office_address : ($clientProfile->address ?? null);
         $quotation->work_location = $request->work_location;
-        $quotation->email = $request->email;
-        $quotation->tax_id = $request->tax_id;
-        $quotation->contact_person = $request->contact_person;
+        $quotation->email = $request->filled('email') ? $request->email : ($clientUser->email ?? null);
+        $quotation->tax_id = $request->filled('tax_id') ? $request->tax_id : ($clientProfile->tax_id ?? null);
+        $quotation->contact_person = $request->filled('contact_person') ? $request->contact_person : ($clientProfile->contact_person ?? null);
         $quotation->location_type = $request->location_type;
         $quotation->branch_detail = $request->branch_detail;
         $quotation->notes = $request->notes;
+        if ($request->filled('company_profile_version_id') && Schema::hasColumn('quotations', 'company_profile_version_id')) {
+            $quotation->company_profile_version_id = (int) $request->input('company_profile_version_id');
+        }
         for ($i = 1; $i <= 4; $i++) {
             $quotation->{'footer_note_' . $i} = $request->input('footer_note_' . $i);
         }
@@ -230,8 +252,9 @@ class QuotationController extends Controller
         $guardTypes = GuardType::where('parent_id', parentId())->orderBy('id')->get()->pluck('name', 'id')->prepend('', __('Select Position'));
         $workingDayOptions = quotationWorkingDayOptions();
         $workingHoursOptions = quotationWorkingHoursOptions();
+        $clients = $this->clientsForQuotationSelect(parentId());
 
-        return view('quotation.edit', compact('quotation', 'guardTypes', 'workingDayOptions', 'workingHoursOptions'));
+        return view('quotation.edit', compact('quotation', 'guardTypes', 'workingDayOptions', 'workingHoursOptions', 'clients'));
     }
 
     public function update(Request $request, $id)
@@ -243,6 +266,8 @@ class QuotationController extends Controller
         $validator = \Validator::make($request->all(), [
             'quotation_date' => 'required',
             'customer_name' => 'required',
+            'client_id' => 'nullable|integer',
+            'company_profile_version_id' => 'nullable|integer',
             'vat_included' => 'nullable|boolean',
             'images' => 'nullable|array',
             'images.*' => 'image|max:5120',
@@ -254,6 +279,15 @@ class QuotationController extends Controller
 
         $id = Crypt::decrypt($id);
         $quotation = Quotation::findOrFail($id);
+        if ($request->has('client_id')) {
+            $clientUserId = (int) $request->input('client_id', 0);
+            if ($clientUserId > 0 && User::where('id', $clientUserId)->where('type', 'client')->exists()) {
+                // NOTE: quotations.client_id stores users.id (users.type = 'client')
+                $quotation->client_id = $clientUserId;
+            } elseif ($clientUserId === 0) {
+                $quotation->client_id = 0;
+            }
+        }
         $quotation->quotation_date = $request->quotation_date;
         $quotation->customer_name = $request->customer_name;
         $quotation->office_address = $request->office_address;
@@ -264,6 +298,11 @@ class QuotationController extends Controller
         $quotation->location_type = $request->location_type;
         $quotation->branch_detail = $request->branch_detail;
         $quotation->notes = $request->notes;
+        if ($request->has('company_profile_version_id') && Schema::hasColumn('quotations', 'company_profile_version_id')) {
+            $quotation->company_profile_version_id = $request->filled('company_profile_version_id')
+                ? (int) $request->input('company_profile_version_id')
+                : null;
+        }
         for ($i = 1; $i <= 4; $i++) {
             $quotation->{'footer_note_' . $i} = $request->input('footer_note_' . $i);
         }
@@ -376,5 +415,23 @@ class QuotationController extends Controller
             }
         }
         return !empty($list) ? $list : null;
+    }
+
+    /**
+     * Clients list with both users.id (stored in quotations.client_id) and clients.id (for summary-json auto-fill).
+     */
+    private function clientsForQuotationSelect(int $parentId)
+    {
+        return Client::with('users')
+            ->where('parent_id', $parentId)
+            ->get()
+            ->filter(static fn (Client $c) => $c->users !== null)
+            ->map(static fn (Client $c) => (object) [
+                'client_id' => (int) $c->id,
+                'user_id' => (int) $c->user_id,
+                'name' => (string) $c->users->name,
+            ])
+            ->sortBy('name')
+            ->values();
     }
 }

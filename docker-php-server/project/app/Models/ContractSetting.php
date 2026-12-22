@@ -30,4 +30,18 @@ class ContractSetting extends Model
     {
         return $this->hasMany(ContractClauseItem::class)->orderBy('sort_order');
     }
+
+    /**
+     * Return the default ContractSetting for a tenant, safely falling back
+     * to the first row when no record has is_default = 1.
+     */
+    public static function defaultForParent(int $parentId): ?self
+    {
+        return static::where('parent_id', $parentId)
+            ->where('is_default', true)
+            ->first()
+            ?? static::where('parent_id', $parentId)
+                ->orderBy('id')
+                ->first();
+    }
 }

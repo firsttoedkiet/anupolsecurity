@@ -210,6 +210,7 @@ Route::group(
 
         Route::post('settings/twilio', [SettingController::class, 'twilio'])->name('setting.twilio');
         Route::post('settings/contract', [SettingController::class, 'Contract'])->name('setting.contract');
+        Route::post('settings/marketing', [SettingController::class, 'marketingData'])->name('setting.marketing');
 
         //-------------------------------Role & Permissions-------------------------------------------
         Route::resource('permission', PermissionController::class);
@@ -835,6 +836,9 @@ Route::group(
         Route::post('invoice-new/{invoice_new}/complete', [InvoiceNewController::class, 'complete'])->name('invoice-new.complete');
         Route::put('invoice-new/{invoice_new}/approve', [InvoiceNewController::class, 'approve'])->name('invoice-new.approve');
         Route::post('invoice-new-bulk-approve', [InvoiceNewController::class, 'bulkApprove'])->name('invoice-new.bulk-approve');
+        if (file_exists(__DIR__ . '/marketing_batch3_accounting.php')) {
+            require __DIR__ . '/marketing_batch3_accounting.php';
+        }
         Route::resource('invoice-new', InvoiceNewController::class);
         Route::get('invoice-new-client-details', [InvoiceNewController::class, 'clientDetails'])->name('invoice-new.client-details');
         Route::get('invoice-new-main-site-locations', [InvoiceNewController::class, 'mainSiteLocations'])->name('invoice-new.main-site-locations');
@@ -957,6 +961,14 @@ Route::group(
         //-------------------------------ลูกค้าขอใบเสนอราคา (เว็บไซต์)-------------------------------------------
         Route::get('website-quote-request/export-excel', [WebsiteQuoteRequestController::class, 'exportExcel'])->name('website-quote-request.export-excel');
         Route::resource('website-quote-request', WebsiteQuoteRequestController::class);
+
+        //-------------------------------Marketing Workflow Modules-------------------------------------------
+        foreach (['marketing_wave0.php', 'marketing_client.php', 'marketing_templates.php', 'marketing_pipeline.php', 'marketing_dashboard.php', 'marketing_handoff.php', 'marketing_batch3_docs.php', 'marketing_batch3_reports.php'] as $mktRouteFile) {
+            $mktRoutePath = __DIR__ . '/' . $mktRouteFile;
+            if (file_exists($mktRoutePath)) {
+                require $mktRoutePath;
+            }
+        }
     }
 );
 

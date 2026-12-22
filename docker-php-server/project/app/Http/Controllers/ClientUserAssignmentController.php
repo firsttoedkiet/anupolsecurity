@@ -239,6 +239,69 @@ class ClientUserAssignmentController extends Controller
         return $redirect;
     }
 
+    /**
+     * MK-03 AC3: Operations marks guard scheduling complete for a client location
+     * and notifies Role Marketing via UserNotificationService.
+     */
+    public function markScheduleComplete(Request $request, $locationId)
+    {
+        if (
+            !\Auth::user()->can('edit client user assignment')
+            && !\Auth::user()->can('create client user assignment')
+            && !\Auth::user()->can('manage client user assignment')
+        ) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => __('Permission Denied.')], 403);
+            }
+
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $location = ClientLocation::where('parent_id', parentId())->findOrFail((int) $locationId);
+        $location->handoff_status = 'op_scheduled';
+        $location->op_scheduled_at = now();
+        $location->op_scheduled_by = (int) \Auth::id();
+        $location->save();
+
+        if (
+            class_exists(\App\Services\Marketing\UserNotificationService::class)
+            && \Illuminate\Support\Facades\Schema::hasTable('user_notifications')
+        ) {
+            try {
+                $actionUrl = \Illuminate\Support\Facades\Route::has('marketing.handoff.index')
+                    ? route('marketing.handoff.index')
+                    : route('client-user-assignment.index');
+
+                app(\App\Services\Marketing\UserNotificationService::class)->sendToRole(
+                    (int) $location->parent_id,
+                    'Marketing',
+                    'op_schedule_complete',
+                    __('OP schedule completed'),
+                    __('Operations completed shift scheduling for site :site.', [
+                        'site' => $location->site_name ?: ($location->location ?: ('#' . $location->id)),
+                    ]),
+                    $actionUrl,
+                    ClientLocation::class,
+                    (int) $location->id
+                );
+            } catch (\Throwable $e) {
+                \Log::warning('Failed to notify Marketing of OP schedule completion', [
+                    'client_location_id' => $location->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => __('OP schedule marked complete.'),
+                'data' => $location->fresh(),
+            ]);
+        }
+
+        return redirect()->back()->with('success', __('บันทึกการจัดตารางเวรเสร็จสิ้นและแจ้งฝ่ายการตลาดเรียบร้อย'));
+    }
+
     private function safeInternalRedirectUrl(?string $url, string $fallback): string
     {
         if ($url === null || $url === '') {

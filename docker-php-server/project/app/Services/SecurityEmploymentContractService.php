@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Client;
 use App\Models\ClientLocation;
 use App\Models\ContractUser;
 use App\Models\SecurityEmploymentContract;
@@ -98,6 +99,13 @@ class SecurityEmploymentContractService
      */
     public function resolveEmployerClientIdFromContract(SecurityEmploymentContract $contract, int $parentId): ?int
     {
+        if (!empty($contract->client_id)) {
+            $userId = Client::query()->where('id', $contract->client_id)->value('user_id');
+            if ($userId !== null) {
+                return (int) $userId;
+            }
+        }
+
         $name = trim((string) ($contract->employer_company_name ?? ''));
         if ($name === '') {
             return null;
@@ -208,7 +216,16 @@ class SecurityEmploymentContractService
 
     public function validatePayload(array $data, int $parentId, ?int $id = null): \Illuminate\Validation\Validator
     {
+        $clientIdRule = $id === null
+            ? 'required|integer|exists:clients,id'
+            : 'nullable|integer|exists:clients,id';
+
         $validator = Validator::make($data, array_merge([
+            'client_id' => $clientIdRule,
+            'quotation_id' => 'nullable|integer',
+            'template_version_id' => 'nullable|integer',
+            'parent_contract_id' => 'nullable|integer',
+            'is_master_copy' => 'nullable|boolean',
             'contract_no' => 'required|string|max:80',
             'contract_date' => 'required|date',
             'contractor_company_name' => 'required|string|max:500',
@@ -293,8 +310,16 @@ class SecurityEmploymentContractService
         $employerLocId = isset($data['employer_client_location_id']) && $data['employer_client_location_id'] !== ''
             ? (int) $data['employer_client_location_id']
             : null;
+        $clientId = isset($data['client_id']) && $data['client_id'] !== ''
+            ? (int) $data['client_id']
+            : $contract->client_id;
 
         $contract->fill([
+            'client_id' => $clientId,
+            'quotation_id' => array_key_exists('quotation_id', $data) && $data['quotation_id'] !== '' ? (int) $data['quotation_id'] : $contract->quotation_id,
+            'template_version_id' => array_key_exists('template_version_id', $data) && $data['template_version_id'] !== '' ? (int) $data['template_version_id'] : $contract->template_version_id,
+            'parent_contract_id' => array_key_exists('parent_contract_id', $data) && $data['parent_contract_id'] !== '' ? (int) $data['parent_contract_id'] : $contract->parent_contract_id,
+            'is_master_copy' => array_key_exists('is_master_copy', $data) ? (bool) $data['is_master_copy'] : (bool) $contract->is_master_copy,
             'contract_no' => $data['contract_no'],
             'contract_date' => $data['contract_date'],
             'contractor_company_name' => $this->contractorCompanyNameFromSettings(),

@@ -22,6 +22,9 @@
                         @if($quotation->signed_document)
                         <a href="{{ route('quotation.signed-document.download', encrypt($quotation->id)) }}" class="btn btn-sm btn-success" target="_blank"><i class="ti ti-file-check"></i> {{ __('Signed document') }}</a>
                         @endif
+                        @if(!empty($quotation->company_profile_version_id))
+                        <a href="{{ route('marketing.templates.versions.download', $quotation->company_profile_version_id) }}" class="btn btn-sm btn-outline-primary" target="_blank"><i class="ti ti-download"></i> Company Profile</a>
+                        @endif
                         @php
                             $qAnySig = collect([
                                 $quotation->sign_proposer ?? null,

@@ -10,6 +10,13 @@ class PersonnelRequest extends Model
 
     protected $fillable = [
         'parent_id',
+        'client_id',
+        'client_location_id',
+        'security_employment_contract_id',
+        'site_survey_info_id',
+        'shift_info',
+        'wage_rate',
+        'status',
         'document_date',
         'requester_first_name',
         'requester_last_name',
@@ -33,8 +40,19 @@ class PersonnelRequest extends Model
         'required_date' => 'date',
         'qty_security_guard_male' => 'integer',
         'qty_security_guard_female' => 'integer',
+        'wage_rate' => 'decimal:2',
         'purposes' => 'array',
         'qualifications' => 'array',
         'responsibilities' => 'array',
     ];
+
+    public function client()
+    {
+        return $this->belongsTo(Client::class, 'client_id');
+    }
+
+    public function clientLocation()
+    {
+        return $this->belongsTo(ClientLocation::class, 'client_location_id');
+    }
 }

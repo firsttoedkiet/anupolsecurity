@@ -15,6 +15,7 @@ class StockRequisition extends Model
         'purpose',
         'purpose_other',
         'warehouse_id',
+        'client_location_id',
         'requisition_date',
         'status',
         'approved_by',

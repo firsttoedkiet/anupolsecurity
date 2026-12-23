@@ -24,6 +24,12 @@
         </div>
     @endif
     <div class="row">
+        <div class="col-12">
+            <div class="alert alert-light border d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 d-print-none">
+                <div class="small"><i class="ti ti-file-check text-primary me-1"></i> <strong>Workflow อนุมัติสัญญา & งานหลังลงนาม 3 ฝ่าย:</strong> สถานะ <span class="badge bg-primary">{{ $contract->executive_approval_status ?: 'draft' }}</span> / <span class="badge bg-info">{{ $contract->customer_sign_status ?: 'pending' }}</span></div>
+                <a href="{{ route('marketing.v24.contract.show', $contract->id) }}" class="btn btn-sm btn-primary">เปิดจัดการในหน้า Workflow →</a>
+            </div>
+        </div>
         <div class="col-lg-8">
             {{-- คู่สัญญา --}}
             <div class="card mb-3">

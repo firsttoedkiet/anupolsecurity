@@ -1033,6 +1033,15 @@ const Home = () => {
       permissions: ["manage spot check", "show spot check"],
     },
     {
+      label: "สำรวจหน้างาน",
+      subLabel: "รับงานและส่งผลสำรวจ",
+      icon: <Description sx={{ fontSize: 30 }} />,
+      iconBg: "#ccfbf1",
+      iconColor: "#0f766e",
+      path: "/patrol-surveys",
+      permissions: ["manage patrol work", "manage site survey info"],
+    },
+    {
       label: "การเบิกของ",
       subLabel: "อนุมัติ / จ่ายสินค้า",
       icon: <Inventory2 sx={{ fontSize: 30 }} />,

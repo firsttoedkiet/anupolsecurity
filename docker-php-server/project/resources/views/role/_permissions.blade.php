@@ -55,6 +55,9 @@
         'central vehicle request' => __('คำขอใช้รถส่วนกลาง'),
 
         // 4. Marketing, CRM, Contracts & Site Survey
+        'marketing dashboard' => __('แดชบอร์ดการตลาด ไปป์ไลน์ และรายงาน'),
+        'marketing document' => __('แม่แบบเอกสาร การปรับรุ่น และยกเลิกเอกสารการตลาด'),
+        'contract addendum' => __('บันทึกแนบท้ายสัญญา และการต่ออายุสัญญา'),
         'client' => __('ข้อมูลลูกค้า / หน่วยงาน'),
         'basic customer information' => __('ข้อมูลพื้นฐานลูกค้า'),
         'client user assignment' => __('การมอบหมายผู้ใช้ให้ลูกค้า'),
@@ -164,6 +167,7 @@
             'icon' => 'ti ti-briefcase',
             'accent' => '#7c3aed',
             'modules' => [
+                'marketing dashboard', 'marketing document', 'contract addendum',
                 'client', 'basic customer information', 'client user assignment', 'contact',
                 'website quote request', 'site survey info', 'quotation', 'contract',
                 'security employment contract', 'contract user',
@@ -397,8 +401,29 @@
         if ($modName === 'register of purpose' && str_contains($permName, 'purchase tax report')) {
             $matches = false;
         }
-        if ($modName === 'contract' && str_contains($permName, 'contract user')) {
+        if ($modName === 'contract' && (str_contains($permName, 'contract user') || str_contains($permName, 'contract addendum') || str_contains($permName, 'renew security contract'))) {
             $matches = false;
+        }
+        if ($modName === 'marketing dashboard') {
+            $matches = in_array($permName, [
+                'manage marketing dashboard',
+                'manage lead pipeline',
+                'view billing status',
+                'export marketing report',
+            ], true);
+        }
+        if ($modName === 'marketing document') {
+            $matches = in_array($permName, [
+                'manage document template',
+                'revise marketing document',
+                'void marketing document',
+            ], true);
+        }
+        if ($modName === 'contract addendum') {
+            $matches = in_array($permName, [
+                'manage contract addendum',
+                'renew security contract',
+            ], true);
         }
         if ($modName === 'patrol work' && (str_contains($permName, 'patrol operation plan') || str_contains($permName, 'patrol operation record'))) {
             $matches = false;

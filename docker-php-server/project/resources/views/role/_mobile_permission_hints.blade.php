@@ -72,6 +72,11 @@
                 <code>edit patrol work</code> <span class="text-muted">({{ __('edit patrol work') }})</span>
             </li>
             <li>
+                <strong>{{ __('Site Survey (Mobile menu)') }}</strong>:
+                <code>manage patrol work</code> <span class="text-muted">({{ __('manage patrol work') }})</span>,
+                <code>manage site survey info</code> <span class="text-muted">({{ __('manage site survey info') }})</span>
+            </li>
+            <li>
                 <strong>{{ __('Stock Requisition (Mobile menu)') }}</strong>:
                 <code>manage stock requisition</code> <span class="text-muted">({{ __('manage stock requisition') }})</span>,
                 <code>create stock requisition</code> <span class="text-muted">({{ __('create stock requisition') }})</span>,

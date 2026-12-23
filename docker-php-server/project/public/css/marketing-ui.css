@@ -403,3 +403,130 @@
     padding: 0.85rem 1rem;
     height: 100%;
 }
+
+/* ==========================================================================
+   v24 Cross-Department Workflow Refinements (Scoped .mkt-page)
+   ========================================================================== */
+.mkt-page select.form-control:not(.select2-hidden-accessible),
+.mkt-page select.form-select:not(.select2-hidden-accessible) {
+    -webkit-appearance: none !important;
+    -moz-appearance: none !important;
+    appearance: none !important;
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23475569' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.75' d='m2 5 6 6 6-6'/%3e%3c/svg%3e") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 0.7rem center !important;
+    background-size: 12px 10px !important;
+    padding-right: 2rem !important;
+}
+
+.mkt-page .mkt-label-nowrap {
+    white-space: nowrap;
+}
+
+.mkt-page .mkt-section-box {
+    background: #ffffff;
+    border: 1px solid var(--mkt-border);
+    border-radius: 8px;
+    padding: 1rem 1.15rem;
+}
+
+.mkt-page .mkt-section-box-muted {
+    background: var(--mkt-surface);
+    border: 1px solid var(--mkt-border);
+    border-left: 3px solid var(--mkt-primary);
+    border-radius: 8px;
+    padding: 1rem 1.15rem;
+}
+
+.mkt-page .mkt-stepper {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.5rem;
+    align-items: center;
+}
+
+@media (max-width: 767.98px) {
+    .mkt-page .mkt-stepper {
+        grid-template-columns: 1fr;
+        gap: 0.4rem;
+    }
+}
+
+.mkt-page .mkt-step-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 0.65rem;
+    border-radius: 8px;
+    border: 1px solid var(--mkt-border);
+    background: #ffffff;
+    font-size: 0.8125rem;
+    color: var(--mkt-muted);
+}
+
+.mkt-page .mkt-step-item.is-done {
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+    color: #065f46;
+    font-weight: 600;
+}
+
+.mkt-page .mkt-step-item.is-current {
+    border-color: var(--mkt-primary);
+    background: #f0fdfa;
+    color: var(--mkt-navy);
+    font-weight: 600;
+}
+
+.mkt-page .mkt-step-num {
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    font-weight: 700;
+    flex-shrink: 0;
+    background: #e2e8f0;
+    color: #475569;
+}
+
+.mkt-page .mkt-step-item.is-done .mkt-step-num {
+    background: #059669;
+    color: #ffffff;
+}
+
+.mkt-page .mkt-step-item.is-current .mkt-step-num {
+    background: var(--mkt-primary);
+    color: #ffffff;
+}
+
+.mkt-page .mkt-handoff-card {
+    border: 1px solid var(--mkt-border);
+    border-radius: 8px;
+    padding: 1rem;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: #ffffff;
+}
+
+.mkt-page .mkt-handoff-card.is-done {
+    border-color: #a7f3d0;
+    background: #f7fefb;
+}
+
+.mkt-page .mkt-handoff-card.is-locked {
+    background: var(--mkt-surface);
+    opacity: 0.78;
+}
+
+.mkt-page .mkt-done-banner {
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    color: #065f46;
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    font-size: 0.85rem;
+}

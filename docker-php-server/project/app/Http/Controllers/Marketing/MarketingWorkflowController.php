@@ -817,7 +817,7 @@ class MarketingWorkflowController extends Controller
             ->exists();
 
         if ($alreadySent) {
-            return redirect()->route('invoice-new.batch-create')->with('info', __('เอกสารการวางบิลของสัญญานี้ถูกส่งแจ้งเตือนฝ่ายการเงินแล้ว'));
+            return redirect()->route('marketing.v24.contract.show', $contract->id)->with('info', __('เอกสารการวางบิลของสัญญานี้ถูกส่งแจ้งเตือนฝ่ายการเงินแล้ว'));
         }
 
         $this->workflowLog->record(
@@ -841,7 +841,7 @@ class MarketingWorkflowController extends Controller
             (int) $contract->id
         );
 
-        return redirect()->route('invoice-new.batch-create')->with('success', __('ส่งเอกสารการวางบิลและแจ้งเตือนเจ้าหน้าที่การเงินเรียบร้อยแล้ว'));
+        return redirect()->route('marketing.v24.contract.show', $contract->id)->with('success', __('ส่งเอกสารการวางบิลและแจ้งเตือนเจ้าหน้าที่การเงินเรียบร้อยแล้ว'));
     }
 
     public function handoffPrToHr(int $id): RedirectResponse

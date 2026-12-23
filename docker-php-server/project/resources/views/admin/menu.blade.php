@@ -1250,6 +1250,7 @@
                         ];
                         $isMarketingMenuActive = in_array($routeName ?? '', $marketingMenuRoutes, true);
                         $canShowMarketingMenu = Gate::check('manage marketing dashboard')
+                            || Gate::check('manage marketing workspace')
                             || Gate::check('manage lead pipeline')
                             || Gate::check('view billing status')
                             || Gate::check('export marketing report')
@@ -1285,7 +1286,7 @@
                                         <a class="pc-link" href="{{ route('marketing.handoff.index') }}">{{ __('New-Site Handoff') }}</a>
                                     </li>
                                 @endif
-                                @if (\Illuminate\Support\Facades\Route::has('marketing.v24.workspace'))
+                                @if (\Illuminate\Support\Facades\Route::has('marketing.v24.workspace') && (Gate::check('manage marketing workspace') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
                                     <li class="pc-item {{ str_starts_with($routeName ?? '', 'marketing.v24.') ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('marketing.v24.workspace') }}">{{ __('พื้นที่งานการตลาด (Workspace)') }}</a>
                                     </li>

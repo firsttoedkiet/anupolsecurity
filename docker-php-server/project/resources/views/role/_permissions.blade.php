@@ -55,7 +55,7 @@
         'central vehicle request' => __('คำขอใช้รถส่วนกลาง'),
 
         // 4. Marketing, CRM, Contracts & Site Survey
-        'marketing dashboard' => __('แดชบอร์ดการตลาด ไปป์ไลน์ และรายงาน'),
+        'marketing dashboard' => __('แดชบอร์ดการตลาด พื้นที่งานระหว่างแผนก ไปป์ไลน์ และรายงาน'),
         'marketing document' => __('แม่แบบเอกสาร การปรับรุ่น และยกเลิกเอกสารการตลาด'),
         'contract addendum' => __('บันทึกแนบท้ายสัญญา และการต่ออายุสัญญา'),
         'client' => __('ข้อมูลลูกค้า / หน่วยงาน'),
@@ -407,6 +407,7 @@
         if ($modName === 'marketing dashboard') {
             $matches = in_array($permName, [
                 'manage marketing dashboard',
+                'manage marketing workspace',
                 'manage lead pipeline',
                 'view billing status',
                 'export marketing report',

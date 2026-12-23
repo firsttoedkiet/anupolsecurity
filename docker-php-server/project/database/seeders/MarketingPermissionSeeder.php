@@ -15,6 +15,7 @@ class MarketingPermissionSeeder extends Seeder
 
         $permissions = [
             'manage marketing dashboard',
+            'manage marketing workspace',
             'manage contract addendum',
             'renew security contract',
             'revise marketing document',
@@ -42,6 +43,17 @@ class MarketingPermissionSeeder extends Seeder
             foreach ($roles as $role) {
                 if (!$role->hasPermissionTo($permission)) {
                     $role->givePermissionTo($permission);
+                }
+            }
+        }
+
+        // Also grant Marketing Workspace & Dashboard to CEO role if present
+        $ceoRole = Role::query()->where('guard_name', 'web')->where('name', 'CEO')->first();
+        if ($ceoRole) {
+            foreach (['manage marketing dashboard', 'manage marketing workspace'] as $ceoPermName) {
+                $perm = Permission::query()->where('name', $ceoPermName)->where('guard_name', 'web')->first();
+                if ($perm && !$ceoRole->hasPermissionTo($perm)) {
+                    $ceoRole->givePermissionTo($perm);
                 }
             }
         }

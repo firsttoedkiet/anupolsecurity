@@ -33,6 +33,9 @@ class MarketingV24PagesController extends Controller
     // =========================================================================
     public function workspace(Request $request): View
     {
+        if (!Auth::user()->can('manage marketing workspace') && !in_array(Auth::user()->type ?? '', ['super admin', 'owner'], true)) {
+            abort(403, __('Permission Denied.'));
+        }
         $parentId = (int) parentId();
         $tab = (string) $request->query('tab', 'inbox');
         $docType = (string) $request->query('type', 'all');

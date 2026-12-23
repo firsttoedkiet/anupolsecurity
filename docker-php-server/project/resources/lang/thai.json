@@ -6031,6 +6031,8 @@
     "Standard KPI calculation used in Marketing CRM Pipeline.": "สูตรมาตรฐานที่ใช้คำนวณในหน้า CRM Pipeline แผนกการตลาด",
     "Marketing settings updated successfully.": "บันทึกการตั้งค่าการตลาดเรียบร้อยแล้ว",
     "manage marketing dashboard": "จัดการแดชบอร์ดการตลาด",
+    "manage marketing workspace": "จัดการพื้นที่งานระหว่างแผนก (Marketing Workspace)",
+    "แดชบอร์ดการตลาด พื้นที่งานระหว่างแผนก ไปป์ไลน์ และรายงาน": "แดชบอร์ดการตลาด พื้นที่งานระหว่างแผนก ไปป์ไลน์ และรายงาน",
     "manage lead pipeline": "จัดการไปป์ไลน์ลูกค้าเป้าหมาย",
     "view billing status": "ดูสถานะการวางบิล",
     "export marketing report": "ส่งออกรายงานการตลาด",

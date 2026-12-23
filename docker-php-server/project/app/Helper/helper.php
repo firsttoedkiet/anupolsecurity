@@ -2505,6 +2505,7 @@ if (!function_exists('NewPermission')) {
 
             // Marketing Workflow & v24 Cross-Department Permissions
             ['name' => 'manage marketing dashboard', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'CEO', 'super admin']],
+            ['name' => 'manage marketing workspace', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'CEO', 'super admin']],
             ['name' => 'manage lead pipeline', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
             ['name' => 'view billing status', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'Finance', 'super admin']],
             ['name' => 'export marketing report', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'CEO', 'super admin']],
@@ -2923,6 +2924,7 @@ if (!function_exists('NewPermission')) {
 
             // Marketing Workflow (Wave 0)
             ['name' => 'manage marketing dashboard', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'manage marketing workspace', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'CEO', 'super admin']],
             ['name' => 'manage contract addendum', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
             ['name' => 'renew security contract', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
             ['name' => 'revise marketing document', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],

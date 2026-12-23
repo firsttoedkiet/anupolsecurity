@@ -73,6 +73,7 @@
             </li>
             <li>
                 <strong>{{ __('Site Survey (Mobile menu)') }}</strong>:
+                <code>manage patrol site survey</code> <span class="text-muted">({{ __('manage patrol site survey') }})</span>,
                 <code>manage patrol work</code> <span class="text-muted">({{ __('manage patrol work') }})</span>,
                 <code>manage site survey info</code> <span class="text-muted">({{ __('manage site survey info') }})</span>
             </li>

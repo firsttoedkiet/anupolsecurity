@@ -409,6 +409,8 @@
                 'manage marketing dashboard',
                 'manage marketing workspace',
                 'manage lead pipeline',
+                'manage new site handoff',
+                'manage role handover',
                 'view billing status',
                 'export marketing report',
             ], true);
@@ -424,7 +426,11 @@
             $matches = in_array($permName, [
                 'manage contract addendum',
                 'renew security contract',
+                'manage minimum wage rate',
             ], true);
+        }
+        if ($modName === 'patrol work' && in_array($permName, ['manage op site survey', 'manage patrol site survey'], true)) {
+            $matches = true;
         }
         if ($modName === 'patrol work' && (str_contains($permName, 'patrol operation plan') || str_contains($permName, 'patrol operation record'))) {
             $matches = false;

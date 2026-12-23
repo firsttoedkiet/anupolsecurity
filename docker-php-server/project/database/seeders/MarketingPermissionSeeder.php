@@ -16,6 +16,9 @@ class MarketingPermissionSeeder extends Seeder
         $permissions = [
             'manage marketing dashboard',
             'manage marketing workspace',
+            'manage new site handoff',
+            'manage role handover',
+            'manage minimum wage rate',
             'manage contract addendum',
             'renew security contract',
             'revise marketing document',
@@ -26,34 +29,73 @@ class MarketingPermissionSeeder extends Seeder
             'manage document template',
             'show security employment contract',
             'show site survey info',
+            'manage op site survey',
+            'manage patrol site survey',
+            'approve quotation',
+            'approve security employment contract',
         ];
 
-        $roleNames = ['owner', 'Marketing', 'super admin'];
-        $roles = Role::query()
-            ->where('guard_name', 'web')
-            ->whereIn('name', $roleNames)
-            ->get();
+        $rolePermissionsMap = [
+            'owner' => $permissions,
+            'super admin' => $permissions,
+            'Marketing' => [
+                'manage marketing dashboard',
+                'manage marketing workspace',
+                'manage new site handoff',
+                'manage role handover',
+                'manage minimum wage rate',
+                'manage contract addendum',
+                'renew security contract',
+                'revise marketing document',
+                'void marketing document',
+                'manage lead pipeline',
+                'view billing status',
+                'export marketing report',
+                'manage document template',
+                'show security employment contract',
+                'show site survey info',
+            ],
+            'Operations' => [
+                'manage new site handoff',
+                'manage op site survey',
+                'manage patrol site survey',
+                'show site survey info',
+                'show security employment contract',
+            ],
+            'Patrol' => [
+                'manage patrol site survey',
+                'show site survey info',
+            ],
+            'CEO' => [
+                'manage marketing dashboard',
+                'manage marketing workspace',
+                'export marketing report',
+                'approve quotation',
+                'approve security employment contract',
+                'show security employment contract',
+            ],
+        ];
 
+        $permModels = [];
         foreach ($permissions as $permissionName) {
-            $permission = Permission::firstOrCreate([
+            $permModels[$permissionName] = Permission::firstOrCreate([
                 'name' => $permissionName,
                 'guard_name' => 'web',
             ]);
-
-            foreach ($roles as $role) {
-                if (!$role->hasPermissionTo($permission)) {
-                    $role->givePermissionTo($permission);
-                }
-            }
         }
 
-        // Also grant Marketing Workspace & Dashboard to CEO role if present
-        $ceoRole = Role::query()->where('guard_name', 'web')->where('name', 'CEO')->first();
-        if ($ceoRole) {
-            foreach (['manage marketing dashboard', 'manage marketing workspace'] as $ceoPermName) {
-                $perm = Permission::query()->where('name', $ceoPermName)->where('guard_name', 'web')->first();
-                if ($perm && !$ceoRole->hasPermissionTo($perm)) {
-                    $ceoRole->givePermissionTo($perm);
+        foreach ($rolePermissionsMap as $roleName => $allowedPerms) {
+            $roles = Role::query()
+                ->where('guard_name', 'web')
+                ->where('name', $roleName)
+                ->get();
+
+            foreach ($roles as $role) {
+                foreach ($allowedPerms as $permName) {
+                    $perm = $permModels[$permName] ?? null;
+                    if ($perm && !$role->hasPermissionTo($perm)) {
+                        $role->givePermissionTo($perm);
+                    }
                 }
             }
         }

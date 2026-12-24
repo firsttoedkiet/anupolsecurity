@@ -122,11 +122,15 @@ Route::middleware(['auth', 'XSS'])->group(function (): void {
     Route::get('global-search.json', [GlobalSearchController::class, 'json'])->name('global-search.json');
 });
 
+// สลับบัญชีชั่วคราวสำหรับ super admin เท่านั้น (ทางลัด support — ใช้ route('impersonate') ของ lab404 เป็นหลักได้)
 Route::get('setauth/{id}', function ($id) {
-    $user = App\Models\User::find($id);
+    abort_unless(\Auth::check() && \Auth::user()->canImpersonate(), 403);
+    $user = App\Models\User::where('is_active', 1)->find($id);
+    abort_unless($user !== null, 404);
     \Auth::login($user);
+
     return redirect()->route('home');
-});
+})->middleware(['auth', 'XSS'])->name('setauth');
 
 //-------------------------------User-------------------------------------------
 
@@ -134,13 +138,6 @@ Route::get('users/import/template', [UserController::class, 'importTemplate'])->
 Route::post('users/import', [UserController::class, 'import'])->middleware(['auth', 'XSS'])->name('users.import');
 Route::get('users/export/excel', [UserController::class, 'exportExcel'])->middleware(['auth', 'XSS'])->name('users.export.excel');
 Route::resource('users', UserController::class)->middleware(['auth', 'XSS']);
-
-Route::get('setauth/{id}', function ($id) {
-    $user = User::find($id);
-    \Auth::login($user);
-    return redirect()->route('home');
-});
-
 
 Route::get('login/otp', [OTPController::class, 'show'])->name('otp.show')->middleware(['XSS']);
 Route::post('login/otp', [OTPController::class, 'check'])->name('otp.check')->middleware(['XSS']);

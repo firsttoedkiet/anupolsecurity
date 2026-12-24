@@ -24,6 +24,8 @@ services:
       TZ: Asia/Bangkok
       DEBUG: "false"
       LARAVEL_INTERNAL_BASE_URL: http://anupolsecurity-nginx/api/internal
+      # กำหนดค่าใน docker-php-server/.env (ห้าม commit ค่าจริง)
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN}
     depends_on:
       - app
       

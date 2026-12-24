@@ -271,6 +271,9 @@ class UserController extends Controller
                 $userData['deduct_social_security'] = $request->boolean('deduct_social_security');
                 $userData['deduct_withholding_tax'] = $request->boolean('deduct_withholding_tax');
                 $user->fill($userData)->save();
+                if (empty($userData['is_active'])) {
+                    $user->tokens()->delete(); // ตัดสิทธิ์ token ทันทีเมื่อระงับบัญชี (TOR SYS-02)
+                }
 
                 return redirect()->route('users.index')->with('success', 'User successfully updated.');
             } else {
@@ -305,6 +308,9 @@ class UserController extends Controller
                 $user->deduct_social_security = $request->boolean('deduct_social_security');
                 $user->deduct_withholding_tax = $request->boolean('deduct_withholding_tax');
                 $user->save();
+                if ((int) $user->is_active === 0) {
+                    $user->tokens()->delete(); // ตัดสิทธิ์ token ทันทีเมื่อระงับบัญชี (TOR SYS-02)
+                }
                 $user->roles()->sync($userRole);
                 return redirect()->route('users.index')->with('success', 'User successfully updated.');
             }
@@ -327,6 +333,7 @@ class UserController extends Controller
             if ($blockReason !== null) {
                 return redirect()->back()->with('error', $blockReason);
             }
+            $user->tokens()->delete();
             $user->delete();
 
             return redirect()->route('users.index')->with('success', __('User successfully deleted.'));

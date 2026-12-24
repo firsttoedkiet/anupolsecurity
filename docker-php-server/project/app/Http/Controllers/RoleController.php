@@ -16,14 +16,16 @@ class RoleController extends Controller
 
     public function index()
     {
-         // $roleData = Role::where('parent_id', parentId())->whereNotIn('name', ['client', 'security guard'])->orderBy('id', 'desc')->get();
-         $roleData = Role::where('parent_id', parentId())->orderBy('id', 'desc')->paginate(datatableListPerPage())->withQueryString();
+        abort_unless(Gate::any(['manage role', 'create role', 'edit role']), 403);
+        // $roleData = Role::where('parent_id', parentId())->whereNotIn('name', ['client', 'security guard'])->orderBy('id', 'desc')->get();
+        $roleData = Role::where('parent_id', parentId())->orderBy('id', 'desc')->paginate(datatableListPerPage())->withQueryString();
             return view('role.index', compact('roleData'));
     }
 
 
     public function create()
     {
+        abort_unless(Gate::any(['manage role', 'create role']), 403);
         $permissionList = new Collection();
         foreach (\Auth::user()->roles as $role) {
             $permissionList = $permissionList->merge($role->permissions);
@@ -35,7 +37,9 @@ class RoleController extends Controller
 
     public function store(Request $request)
     {
-       $validator = \Validator::make(
+        abort_unless(Gate::any(['manage role', 'create role']), 403);
+
+        $validator = \Validator::make(
                 $request->all(), [
                     'title' => 'required|unique:roles,name,null,id,parent_id,' . parentId(),
                     'user_permission' => 'required',
@@ -44,6 +48,14 @@ class RoleController extends Controller
             if ($validator->fails()) {
                 $messages = $validator->getMessageBag();
                 return redirect()->route('role.index')->with('error', $messages->first());
+            }
+
+            // กัน privilege escalation: มอบสิทธิ์ที่ได้เฉพาะสิทธิ์ที่ตัวเองมีอยู่จริง (TOR SYS-02)
+            $assignableIds = \Auth::user()->getAllPermissions()->pluck('id');
+            foreach ($request->user_permission as $permission) {
+                if (! $assignableIds->contains((int) $permission)) {
+                    abort(403, 'Cannot grant a permission you do not own.');
+                }
             }
 
             $userRole = new Role();
@@ -87,9 +99,15 @@ class RoleController extends Controller
 
     public function edit($id)
     {
-        $id = decrypt($id);
+        abort_unless(Gate::any(['manage role', 'edit role']), 403);
 
-        $role = Role::find($id);
+        try {
+            $id = decrypt($id);
+        } catch (\Throwable $e) {
+            abort(404);
+        }
+
+        $role = Role::where('parent_id', parentId())->where('id', $id)->firstOrFail();
         $permissionList = new Collection();
         foreach (\Auth::user()->roles as $userRole) {
             $permissionList = $permissionList->merge($userRole->permissions);
@@ -105,9 +123,22 @@ class RoleController extends Controller
 
     public function update(Request $request, $id)
     {
-        $id = decrypt($id);
+        abort_unless(Gate::any(['manage role', 'edit role']), 403);
 
-       $userRole = Role::find($id);
+        try {
+            $id = decrypt($id);
+        } catch (\Throwable $e) {
+            abort(404);
+        }
+
+        $userRole = Role::where('parent_id', parentId())->where('id', $id)->firstOrFail();
+
+        $assignableIds = \Auth::user()->getAllPermissions()->pluck('id');
+        foreach ($request->user_permission as $permission) {
+            if (! $assignableIds->contains((int) $permission)) {
+                abort(403, 'Cannot grant a permission you do not own.');
+            }
+        }
             $validator = \Validator::make(
                 $request->all(), [
                     'title' => 'required|unique:roles,name,' . $userRole->id . ',id,parent_id,' . parentId(),
@@ -137,11 +168,20 @@ class RoleController extends Controller
 
     public function destroy($id)
     {
-        $id = decrypt($id);
+        abort_unless(Gate::any(['manage role']), 403);
 
-       $userRole = Role::find($id);
-            $userRole->delete();
-            return redirect()->route('role.index')->with('success', 'Role successfully deleted.');
+        try {
+            $id = decrypt($id);
+        } catch (\Throwable $e) {
+            abort(404);
+        }
+
+        $userRole = Role::where('parent_id', parentId())->where('id', $id)->firstOrFail();
+        if ($userRole->users()->exists()) {
+            return redirect()->route('role.index')->with('error', 'ยังไม่มีสิทธิ์ลบ role ที่มีผู้ใช้งานอยู่');
+        }
+        $userRole->delete();
+        return redirect()->route('role.index')->with('success', 'Role successfully deleted.');
     }
 
 }

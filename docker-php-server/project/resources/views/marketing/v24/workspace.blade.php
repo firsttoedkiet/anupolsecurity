@@ -146,10 +146,14 @@
                             @endphp
                             @foreach ($tabs as $tKey => [$tLabel, $tCount])
                                 <li class="nav-item">
-                                    <a class="nav-link {{ $tab === $tKey ? 'active' : '' }}"
+                                    <a class="nav-link d-inline-flex align-items-center gap-1 {{ $tab === $tKey ? 'active' : '' }}"
                                        href="{{ route('marketing.v24.workspace', ['tab' => $tKey, 'type' => $docType]) }}">
-                                        {{ $tLabel }}
-                                        <span class="badge {{ $tab === $tKey ? 'bg-white text-primary' : 'bg-light text-dark border' }} ms-1">{{ $tCount }}</span>
+                                        <span>{{ $tLabel }}</span>
+                                        @if ($tKey === 'inbox' && $tCount > 0)
+                                            <span class="mkt-notif-dot ms-1">{{ $tCount }}</span>
+                                        @else
+                                            <span class="badge {{ $tab === $tKey ? 'bg-white text-primary' : 'bg-light text-dark border' }} ms-1">{{ $tCount }}</span>
+                                        @endif
                                     </a>
                                 </li>
                             @endforeach

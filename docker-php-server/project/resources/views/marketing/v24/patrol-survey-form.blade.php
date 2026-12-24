@@ -12,22 +12,32 @@
     @php
         $mapQuery = ($survey->latitude && $survey->longitude) ? ($survey->latitude . ',' . $survey->longitude) : ($survey->location ?: $survey->establishment_name);
         $isPatrolSubmitted = in_array($survey->status, ['patrol_completed', 'returned'], true);
+        $needsAccept = in_array($survey->status, ['patrol_assigned', 'patrol_returned'], true);
     @endphp
     <div class="mkt-page">
     <div class="row justify-content-center">
-        <div class="col-lg-8">
-            {{-- Quick Mobile Action Bar --}}
+        <div class="col-lg-9 col-xl-8">
+            {{-- Header & Field Quick Actions --}}
             <div class="card mkt-card mb-3">
                 <div class="card-body">
-                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
                         <div>
-                            <span class="badge bg-primary mb-1">{{ $survey->survey_no ?: ('SUR-' . $survey->id) }}</span>
-                            <h5 class="mb-1">{{ $survey->establishment_name ?: '-' }}</h5>
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                <span class="mkt-pill mkt-pill-primary">{{ $survey->survey_no ?: ('SUR-' . $survey->id) }}</span>
+                                @if ($isPatrolSubmitted)
+                                    <span class="mkt-pill mkt-pill-success">{{ $survey->status === 'returned' ? __('ผ่านตรวจแล้ว') : __('ส่งผลให้ OP แล้ว') }}</span>
+                                @elseif ($needsAccept)
+                                    <span class="mkt-pill mkt-pill-warning">{{ __('รอรับงาน') }}</span>
+                                @else
+                                    <span class="mkt-pill mkt-pill-info">{{ __('กำลังลงพื้นที่สำรวจ') }}</span>
+                                @endif
+                            </div>
+                            <h5 class="fw-bold mb-1" style="color: var(--mkt-navy);">{{ $survey->establishment_name ?: '-' }}</h5>
                             <div class="small text-muted"><i class="ti ti-map-pin me-1"></i>{{ $survey->location ?: '-' }}</div>
                         </div>
                         <div class="d-flex flex-wrap gap-2">
                             <a href="{{ route('site-survey-info.print', $survey->id) }}" target="_blank" class="btn btn-sm btn-outline-secondary">
-                                <i class="ti ti-printer me-1"></i> {{ __('พิมพ์ใบสำรวจ') }}
+                                <i class="ti ti-printer me-1"></i> {{ __('พิมพ์') }}
                             </a>
                             @if ($survey->contact_phone || $survey->representative_phone)
                                 <a href="tel:{{ $survey->contact_phone ?: $survey->representative_phone }}" class="btn btn-sm btn-success">
@@ -35,7 +45,7 @@
                                 </a>
                             @endif
                             @if ($mapQuery)
-                                <a href="https://www.google.com/maps/search/?api=1&query={{ urlencode($mapQuery) }}" target="_blank" class="btn btn-sm btn-info">
+                                <a href="https://www.google.com/maps/search/?api=1&query={{ urlencode($mapQuery) }}" target="_blank" class="btn btn-sm btn-outline-primary">
                                     <i class="ti ti-map me-1"></i> {{ __('เปิดแผนที่') }}
                                 </a>
                             @endif
@@ -43,23 +53,29 @@
                     </div>
 
                     @if ($survey->op_review_status === 'rejected' && $survey->op_review_note)
-                        <div class="alert alert-danger py-2 small mb-2">
-                            <strong>OP ส่งกลับให้แก้ไข:</strong> {{ $survey->op_review_note }}
+                        <div class="alert alert-danger py-2 small mb-3">
+                            <strong>{{ __('OP ส่งกลับให้แก้ไข') }}:</strong> {{ $survey->op_review_note }}
                         </div>
                     @endif
 
                     @if ($isPatrolSubmitted)
-                        <div class="mkt-done-banner mt-2">
+                        <div class="mkt-done-banner">
                             <i class="ti ti-circle-check me-1"></i>
-                            {{ $survey->status === 'returned' ? __('ผลสำรวจนี้ผ่านการตรวจสอบจาก OP และส่งให้การตลาดเรียบร้อยแล้ว') : __('ส่งผลสำรวจให้ฝ่ายปฏิบัติการ (OP) ตรวจสอบเรียบร้อยแล้ว อยู่ระหว่างรอผลตรวจ') }}
+                            {{ $survey->status === 'returned' ? __('ผลสำรวจนี้ผ่านการตรวจสอบจาก OP และส่งให้การตลาดเรียบร้อยแล้ว') : __('ส่งผลสำรวจให้ฝ่ายปฏิบัติการตรวจสอบเรียบร้อยแล้ว อยู่ระหว่างรอผลตรวจ') }}
                         </div>
-                    @elseif (in_array($survey->status, ['patrol_assigned', 'patrol_returned'], true))
-                        <form method="POST" action="{{ route('marketing.workflow.survey.patrol-accept', $survey->id) }}" class="mt-2">
-                            @csrf
-                            <button type="submit" class="btn btn-warning w-100">
-                                <i class="ti ti-player-play me-1"></i> {{ __('กดรับงานและเริ่มลงพื้นที่สำรวจ') }}
-                            </button>
-                        </form>
+                    @elseif ($needsAccept)
+                        <div class="mkt-section-box-muted d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div class="small">
+                                <strong class="d-block text-dark">{{ __('ขั้นตอนที่ 1: กดรับงานก่อนเริ่มสำรวจพื้นที่') }}</strong>
+                                <span class="text-muted">{{ __('เมื่อกดรับงานแล้วสามารถกรอกรายละเอียดและส่งผลด้านล่างได้ทันที') }}</span>
+                            </div>
+                            <form method="POST" action="{{ route('marketing.workflow.survey.patrol-accept', $survey->id) }}">
+                                @csrf
+                                <button type="submit" class="btn btn-warning">
+                                    <i class="ti ti-player-play me-1"></i> {{ __('รับงานและเริ่มลงพื้นที่') }}
+                                </button>
+                            </form>
+                        </div>
                     @endif
                 </div>
             </div>
@@ -69,8 +85,10 @@
                 @csrf
                 <fieldset @disabled($isPatrolSubmitted)>
                 <div class="card mkt-card mb-3">
-                    <div class="card-header">
-                        <h5 class="mb-0"><i class="ti ti-clipboard-check me-1 text-primary"></i> {{ __('บันทึกข้อมูลจากการลงสำรวจพื้นที่จริง') }}</h5>
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0 fw-bold" style="color: var(--mkt-navy);">
+                            <i class="ti ti-clipboard-check me-1 text-primary"></i> {{ __('บันทึกข้อมูลจากการลงสำรวจพื้นที่จริง') }}
+                        </h5>
                     </div>
                     <div class="card-body">
                         <div class="row g-3">
@@ -92,9 +110,9 @@
                                     <table class="table table-bordered table-sm align-middle mb-0" id="patrolEquipTable">
                                         <thead class="table-light">
                                             <tr>
-                                                <th>อุปกรณ์ในคลัง</th>
-                                                <th style="width:100px;" class="text-center">จำนวน</th>
-                                                <th style="width:90px;" class="text-center">หน่วย</th>
+                                                <th>{{ __('อุปกรณ์ในคลัง') }}</th>
+                                                <th style="width:100px;" class="text-center">{{ __('จำนวน') }}</th>
+                                                <th style="width:90px;" class="text-center">{{ __('หน่วย') }}</th>
                                                 <th style="width:42px;"></th>
                                             </tr>
                                         </thead>
@@ -104,7 +122,7 @@
                                                 <tr>
                                                     <td>
                                                         <select name="equipment_items[{{ $eIdx }}][stock_item_id]" class="form-control form-control-sm basic-select">
-                                                            <option value="">-- เลือกอุปกรณ์จากคลัง (ไม่บังคับ) --</option>
+                                                            <option value="">-- {{ __('เลือกอุปกรณ์จากคลัง (ไม่บังคับ)') }} --</option>
                                                             @foreach (($stockItems ?? []) as $si)
                                                                 <option value="{{ $si->id }}" @selected((int)($eRow['stock_item_id'] ?? 0) === (int)$si->id)>
                                                                     {{ $si->equipment_code ? '[' . $si->equipment_code . '] ' : '' }}{{ $si->name }}{{ $si->size ? ' (' . $si->size . ')' : '' }} (คงเหลือ {{ (int)$si->quantity }})
@@ -125,31 +143,45 @@
                                     </table>
                                 </div>
                                 @if (!$isPatrolSubmitted)
-                                    <button type="button" id="patrolAddEqBtn" class="btn btn-xs btn-outline-primary mb-2"><i class="ti ti-plus"></i> เพิ่มอุปกรณ์จากคลัง</button>
+                                    <button type="button" id="patrolAddEqBtn" class="btn btn-xs btn-outline-primary mb-2"><i class="ti ti-plus"></i> {{ __('เพิ่มอุปกรณ์จากคลัง') }}</button>
                                 @endif
-                                <textarea name="equipment_notes" rows="2" class="form-control" placeholder="หรือระบุอุปกรณ์เพิ่มเติมเป็นข้อความ เช่น วิทยุสื่อสาร 4 เครื่อง, เสื้อจราจร 4 ตัว">{{ old('equipment_notes', $survey->equipment_notes) }}</textarea>
+                                <textarea name="equipment_notes" rows="2" class="form-control" placeholder="{{ __('หรือระบุอุปกรณ์เพิ่มเติมเป็นข้อความ เช่น วิทยุสื่อสาร 4 เครื่อง, เสื้อจราจร 4 ตัว') }}">{{ old('equipment_notes', $survey->equipment_notes) }}</textarea>
                             </div>
-                            <div class="col-md-6">
-                                <label class="form-label">พิกัด Latitude</label>
-                                <input type="text" name="latitude" class="form-control" value="{{ old('latitude', $survey->latitude) }}" placeholder="13.7563">
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label">พิกัด Longitude</label>
-                                <input type="text" name="longitude" class="form-control" value="{{ old('longitude', $survey->longitude) }}" placeholder="100.5018">
-                            </div>
+
+                            {{-- GPS Coordinates with 1-Click Geolocation --}}
                             <div class="col-12">
-                                <label class="form-label">หมายเหตุ / สภาพแวดล้อมหน้างานเพิ่มเติม</label>
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                    <label class="form-label mb-0">{{ __('พิกัด GPS หน้างาน') }}</label>
+                                    @if (!$isPatrolSubmitted)
+                                        <button type="button" id="patrolGetGpsBtn" class="btn btn-xs btn-outline-primary">
+                                            <i class="ti ti-current-location me-1"></i> {{ __('ดึงพิกัดปัจจุบันอัตโนมัติ') }}
+                                        </button>
+                                    @endif
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-sm-6">
+                                        <input type="text" name="latitude" id="patrolLatInput" class="form-control" value="{{ old('latitude', $survey->latitude) }}" placeholder="Latitude เช่น 13.7563">
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <input type="text" name="longitude" id="patrolLngInput" class="form-control" value="{{ old('longitude', $survey->longitude) }}" placeholder="Longitude เช่น 100.5018">
+                                    </div>
+                                </div>
+                                <div id="patrolGpsHint" class="small text-muted mt-1"></div>
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label">{{ __('หมายเหตุ / สภาพแวดล้อมหน้างานเพิ่มเติม') }}</label>
                                 <textarea name="survey_result_notes" rows="3" class="form-control">{{ old('survey_result_notes', $survey->survey_result_notes) }}</textarea>
                             </div>
                         </div>
                     </div>
-                    <div class="card-footer d-flex justify-content-between align-items-center">
+                    <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
                         <a href="{{ route('marketing.workflow.patrol.inbox') }}" class="btn btn-light border">{{ __('กลับหน้ารายการ') }}</a>
                         @if ($isPatrolSubmitted)
-                            <span class="badge bg-success py-2 px-3"><i class="ti ti-circle-check me-1"></i> {{ __('ส่งผลสำรวจแล้ว') }}</span>
+                            <span class="mkt-pill mkt-pill-success"><i class="ti ti-circle-check"></i> {{ __('ส่งผลสำรวจแล้ว') }}</span>
                         @else
                             <button type="submit" class="btn btn-success">
-                                <i class="ti ti-send me-1"></i> {{ __('ยืนยันผลสำรวจส่งให้ OP ตรวจ') }}
+                                <i class="ti ti-send me-1"></i> {{ __('ส่งผลสำรวจให้ OP ตรวจ') }}
                             </button>
                         @endif
                     </div>
@@ -181,6 +213,30 @@
         });
         $(document).on('click', '.patrol-del-eq', function () {
             if ($('#patrolEquipTable tbody tr').length > 1) $(this).closest('tr').remove();
+        });
+
+        $('#patrolGetGpsBtn').on('click', function () {
+            const $btn = $(this);
+            const $hint = $('#patrolGpsHint');
+            if (!navigator.geolocation) {
+                $hint.text('เบราว์เซอร์ไม่รองรับการดึงพิกัด GPS กรุณากรอกพิกัดด้วยตนเอง');
+                return;
+            }
+            $btn.prop('disabled', true);
+            $hint.text('กำลังดึงพิกัด GPS ปัจจุบัน...');
+            navigator.geolocation.getCurrentPosition(
+                function (pos) {
+                    $('#patrolLatInput').val(pos.coords.latitude.toFixed(6));
+                    $('#patrolLngInput').val(pos.coords.longitude.toFixed(6));
+                    $hint.text('ดึงพิกัดสำเร็จแล้ว');
+                    $btn.prop('disabled', false);
+                },
+                function () {
+                    $hint.text('ไม่สามารถดึงพิกัดได้ กรุณาอนุญาตการเข้าถึงตำแหน่งหรือกรอกพิกัดด้วยตนเอง');
+                    $btn.prop('disabled', false);
+                },
+                { enableHighAccuracy: true, timeout: 10000 }
+            );
         });
     })();
 </script>

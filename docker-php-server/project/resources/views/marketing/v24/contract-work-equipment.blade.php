@@ -23,13 +23,15 @@
                 <div class="card mkt-card mb-3">
                     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                         <div>
-                            <h5 class="mb-0"><i class="ti ti-package me-1 text-warning"></i> {{ __('ใบเบิกอุปกรณ์เปิดหน่วยงานใหม่ (เลือกจากคลังสินค้าจริง)') }}</h5>
-                            <small class="text-muted">{{ __('ปลายทาง: แผนกการคลัง (WH)') }} | {{ $contract->contract_no }}</small>
+                            <h5 class="mb-1 fw-bold" style="color: var(--mkt-navy);">
+                                <i class="ti ti-package me-1 text-warning"></i> {{ __('ใบเบิกอุปกรณ์เปิดหน่วยงานใหม่') }}
+                            </h5>
+                            <small class="text-muted">{{ __('ปลายทาง: แผนกการคลัง') }} | {{ $contract->contract_no }}</small>
                         </div>
                         @if ($isEquSent)
-                            <span class="badge bg-success">{{ __('ส่งใบเบิกแล้ว') }} ({{ $linkedEqu->requisition_no }})</span>
+                            <span class="mkt-pill mkt-pill-success"><i class="ti ti-circle-check"></i> {{ __('ส่งใบเบิกแล้ว') }} ({{ $linkedEqu->requisition_no }})</span>
                         @else
-                            <span class="badge bg-info">{{ __('เตรียมส่งต่อแผนกการคลัง') }}</span>
+                            <span class="mkt-pill mkt-pill-info">{{ __('เตรียมส่งต่อแผนกการคลัง') }}</span>
                         @endif
                     </div>
                     <div class="card-body">
@@ -119,9 +121,15 @@
                                     </tbody>
                                 </table>
                             </div>
-                            <small class="text-muted d-block mt-2">
-                                <i class="ti ti-info-circle me-1"></i> หากจำนวนที่เบิกมากกว่าคงเหลือในคลัง แผนกการคลังสามารถกดสร้างใบขอซื้อ (Shortage PR) ต่อจากใบเบิกนี้ได้ทันที
-                            </small>
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2 pt-2 border-top small">
+                                <div class="text-muted">
+                                    <i class="ti ti-info-circle me-1"></i> {{ __('หากจำนวนเบิกมากกว่าคงเหลือ แผนกการคลังสามารถสร้างใบขอซื้อ (Shortage PR) ต่อจากใบเบิกนี้ได้ทันที') }}
+                                </div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="mkt-pill mkt-pill-muted" id="equSummaryCount">0 รายการ · รวม 0 ชิ้น</span>
+                                    <span class="mkt-pill mkt-pill-danger d-none" id="equShortageAlert"></span>
+                                </div>
+                            </div>
                         </div>
 
                         <div>
@@ -174,6 +182,31 @@
             updateRowStock($sel.closest('tr'));
         }
 
+        function updateSummary() {
+            let itemCount = 0;
+            let totalQty = 0;
+            let shortageCount = 0;
+            $('#equItemsTable tbody tr').each(function () {
+                const $sel = $(this).find('.equ-item-select');
+                const $opt = $sel.find('option:selected');
+                const val = $sel.val();
+                const qty = parseInt($(this).find('.equ-qty').val() || 0, 10);
+                const stock = parseInt($opt.data('stock'), 10);
+                if (val) {
+                    itemCount++;
+                    if (!isNaN(qty) && qty > 0) totalQty += qty;
+                    if (!isNaN(stock) && qty > stock) shortageCount++;
+                }
+            });
+            $('#equSummaryCount').text(itemCount + ' รายการ · รวม ' + totalQty + ' ชิ้น');
+            const $alert = $('#equShortageAlert');
+            if (shortageCount > 0) {
+                $alert.text('สต็อกไม่พอ ' + shortageCount + ' รายการ').removeClass('d-none');
+            } else {
+                $alert.addClass('d-none');
+            }
+        }
+
         function updateRowStock($tr) {
             const $opt = $tr.find('.equ-item-select option:selected');
             const stock = parseInt($opt.data('stock'), 10);
@@ -181,13 +214,15 @@
             const $badge = $tr.find('.equ-stock-badge');
             if (isNaN(stock)) {
                 $badge.html('<span class="text-muted">-</span>');
+                updateSummary();
                 return;
             }
             if (qty > stock) {
-                $badge.html(`<span class="badge bg-danger">${stock} (ไม่พอ)</span>`);
+                $badge.html(`<span class="mkt-pill mkt-pill-danger">${stock} (ไม่พอ)</span>`);
             } else {
-                $badge.html(`<span class="badge bg-success">${stock}</span>`);
+                $badge.html(`<span class="mkt-pill mkt-pill-success">${stock}</span>`);
             }
+            updateSummary();
         }
 
         function refreshAllRows() {
@@ -221,6 +256,7 @@
         $(document).on('click', '.equ-del-row', function () {
             if ($('#equItemsTable tbody tr').length > 1) {
                 $(this).closest('tr').remove();
+                updateSummary();
             }
         });
 

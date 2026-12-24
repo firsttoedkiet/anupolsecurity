@@ -440,12 +440,19 @@
 
 .mkt-page .mkt-stepper {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--mkt-steps, 5), minmax(0, 1fr));
     gap: 0.5rem;
-    align-items: center;
+    align-items: stretch;
 }
 
-@media (max-width: 767.98px) {
+@media (max-width: 991.98px) {
+    .mkt-page .mkt-stepper {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.45rem;
+    }
+}
+
+@media (max-width: 575.98px) {
     .mkt-page .mkt-stepper {
         grid-template-columns: 1fr;
         gap: 0.4rem;
@@ -456,11 +463,12 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.45rem 0.65rem;
+    padding: 0.5rem 0.7rem;
     border-radius: 8px;
     border: 1px solid var(--mkt-border);
     background: #ffffff;
     font-size: 0.8125rem;
+    line-height: 1.25;
     color: var(--mkt-muted);
 }
 
@@ -475,6 +483,14 @@
     border-color: var(--mkt-primary);
     background: #f0fdfa;
     color: var(--mkt-navy);
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px rgba(44, 165, 141, 0.25);
+}
+
+.mkt-page .mkt-step-item.is-rejected {
+    border-color: #fecaca;
+    background: #fef2f2;
+    color: #991b1b;
     font-weight: 600;
 }
 
@@ -501,6 +517,200 @@
     background: var(--mkt-primary);
     color: #ffffff;
 }
+
+.mkt-page .mkt-step-item.is-rejected .mkt-step-num {
+    background: #dc2626;
+    color: #ffffff;
+}
+
+/* Sticky right-side action column on desktop */
+@media (min-width: 992px) {
+    .mkt-page .mkt-sticky-rail {
+        position: sticky;
+        top: 84px;
+    }
+}
+
+/* Clean Document Sheet Sections (avoid nested card-in-card clutter) */
+.mkt-page .mkt-doc-section {
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--mkt-border);
+}
+
+.mkt-page .mkt-doc-section:first-child {
+    padding-top: 0.25rem;
+}
+
+.mkt-page .mkt-doc-section:last-child {
+    padding-bottom: 0.25rem;
+    border-bottom: 0;
+}
+
+.mkt-page .mkt-doc-heading {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--mkt-navy);
+    margin-bottom: 0.65rem;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.mkt-page .mkt-doc-heading i {
+    color: var(--mkt-primary);
+    font-size: 1rem;
+}
+
+.mkt-page .mkt-kv-label {
+    font-size: 0.78rem;
+    color: var(--mkt-muted);
+    margin-bottom: 0.15rem;
+}
+
+.mkt-page .mkt-kv-value {
+    font-size: 0.9rem;
+    color: var(--mkt-text);
+    font-weight: 500;
+}
+
+.mkt-page .mkt-kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+    background: var(--mkt-surface);
+    border: 1px solid var(--mkt-border);
+    border-radius: 8px;
+    padding: 0.85rem 1rem;
+}
+
+@media (max-width: 767.98px) {
+    .mkt-page .mkt-kpi-strip {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Soft semantic status pills */
+.mkt-page .mkt-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.28rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    border: 1px solid transparent;
+    white-space: nowrap;
+}
+
+.mkt-page .mkt-pill-success { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
+.mkt-page .mkt-pill-warning { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+.mkt-page .mkt-pill-danger  { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
+.mkt-page .mkt-pill-info    { background: #eff6ff; color: #1e40af; border-color: #bfdbfe; }
+.mkt-page .mkt-pill-primary { background: #f0fdfa; color: #0f766e; border-color: #99f6e4; }
+.mkt-page .mkt-pill-muted   { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
+
+/* Responsive wrapping filter pills */
+.mkt-page .mkt-filter-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.mkt-page .mkt-filter-pills .btn {
+    border-radius: 999px;
+    font-size: 0.8rem;
+    padding: 0.28rem 0.75rem;
+}
+
+/* Collapsible secondary/reject action box */
+.mkt-page .mkt-reject-disclosure {
+    margin-top: 0.85rem;
+    padding-top: 0.85rem;
+    border-top: 1px dashed var(--mkt-border);
+}
+
+.mkt-page .mkt-reject-disclosure > summary {
+    list-style: none;
+    cursor: pointer;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: #b91c1c;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.45rem 0.75rem;
+    border-radius: 6px;
+    border: 1px solid #fecaca;
+    background: #fff;
+}
+
+.mkt-page .mkt-reject-disclosure > summary::-webkit-details-marker {
+    display: none;
+}
+
+.mkt-page .mkt-reject-disclosure > summary:hover {
+    background: #fef2f2;
+}
+
+.mkt-page .mkt-reject-disclosure[open] > summary {
+    background: #fef2f2;
+    margin-bottom: 0.65rem;
+}
+
+.mkt-page .mkt-reject-disclosure.is-warning > summary {
+    color: #92400e;
+    border-color: #fde68a;
+}
+
+.mkt-page .mkt-reject-disclosure.is-warning > summary:hover,
+.mkt-page .mkt-reject-disclosure.is-warning[open] > summary {
+    background: #fffbeb;
+}
+
+/* Vertical Workflow Timeline */
+.mkt-page .mkt-timeline {
+    position: relative;
+    list-style: none;
+    margin: 0;
+    padding: 0.25rem 0 0.25rem 1.25rem;
+}
+
+.mkt-page .mkt-timeline::before {
+    content: "";
+    position: absolute;
+    left: 5px;
+    top: 0.5rem;
+    bottom: 0.5rem;
+    width: 2px;
+    background: var(--mkt-border);
+}
+
+.mkt-page .mkt-timeline-item {
+    position: relative;
+    padding-bottom: 0.85rem;
+}
+
+.mkt-page .mkt-timeline-item:last-child {
+    padding-bottom: 0;
+}
+
+.mkt-page .mkt-timeline-dot {
+    position: absolute;
+    left: -1.25rem;
+    top: 0.28rem;
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 0 1px var(--mkt-border);
+    background: var(--mkt-primary);
+}
+
+.mkt-page .mkt-timeline-dot.is-success { background: #059669; box-shadow: 0 0 0 1px #a7f3d0; }
+.mkt-page .mkt-timeline-dot.is-danger  { background: #dc2626; box-shadow: 0 0 0 1px #fecaca; }
+.mkt-page .mkt-timeline-dot.is-warning { background: #d97706; box-shadow: 0 0 0 1px #fde68a; }
+.mkt-page .mkt-timeline-dot.is-info    { background: #0284c7; box-shadow: 0 0 0 1px #bae6fd; }
 
 .mkt-page .mkt-handoff-card {
     border: 1px solid var(--mkt-border);

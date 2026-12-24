@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('page-title')
-    {{ __('พื้นที่งานระหว่างแผนก (Marketing Workspace)') }}
+    {{ __('พื้นที่งานระหว่างแผนก') }}
 @endsection
 @section('breadcrumb')
     <ul class="breadcrumb mb-0">
@@ -10,53 +10,133 @@
     </ul>
 @endsection
 @section('content')
+    @php
+        $user = auth()->user();
+        $canCreateSurvey = $user && $user->can('create site survey info');
+        $canCreateQuotation = $user && $user->can('create quotation');
+
+        $formatWorkspaceStatus = static function (string $raw, string $docType): array {
+            $parts = array_map('trim', explode('/', strtolower($raw)));
+            $primary = $parts[0] ?? '';
+            $secondary = $parts[1] ?? null;
+
+            if ($docType === 'survey') {
+                return match ($primary) {
+                    'draft' => [__('ฉบับร่าง'), 'mkt-pill-muted'],
+                    'requested' => [__('รอ OP มอบหมายสายตรวจ'), 'mkt-pill-warning'],
+                    'scheduled' => [__('นัดหมายเข้าสำรวจแล้ว'), 'mkt-pill-info'],
+                    'patrol_assigned' => [__('มอบหมายสายตรวจแล้ว'), 'mkt-pill-primary'],
+                    'in_progress' => [__('สายตรวจกำลังลงพื้นที่'), 'mkt-pill-warning'],
+                    'patrol_completed' => [__('รอ OP ตรวจผลสำรวจ'), 'mkt-pill-info'],
+                    'patrol_returned' => [__('OP ส่งกลับสายตรวจแก้ไข'), 'mkt-pill-danger'],
+                    'returned' => [__('ผลสำรวจผ่านตรวจแล้ว'), 'mkt-pill-success'],
+                    default => [$raw, 'mkt-pill-muted'],
+                };
+            }
+
+            if ($docType === 'quotation') {
+                if ($secondary === 'accepted') {
+                    return [__('ลูกค้ายอมรับข้อเสนอแล้ว'), 'mkt-pill-success'];
+                }
+                if ($secondary === 'rejected') {
+                    return [__('ลูกค้าไม่ยอมรับข้อเสนอ'), 'mkt-pill-danger'];
+                }
+                return match ($primary) {
+                    'draft' => [__('ฉบับร่าง'), 'mkt-pill-muted'],
+                    'pending_mk_manager' => [__('รอหัวหน้าการตลาดตรวจ'), 'mkt-pill-info'],
+                    'mk_manager_rejected' => [__('หัวหน้าการตลาดส่งกลับแก้ไข'), 'mkt-pill-danger'],
+                    'pending_executive' => [__('รอผู้บริหารอนุมัติ'), 'mkt-pill-warning'],
+                    'approved' => [__('อนุมัติแล้ว · รอผลลูกค้า'), 'mkt-pill-primary'],
+                    'rejected' => [__('ผู้บริหารส่งกลับแก้ไข'), 'mkt-pill-danger'],
+                    default => [$raw, 'mkt-pill-muted'],
+                };
+            }
+
+            if ($secondary === 'signed') {
+                return [__('ลูกค้าลงนามสัญญาแล้ว'), 'mkt-pill-success'];
+            }
+            if ($secondary === 'sent_to_client') {
+                return [__('ส่งสัญญาให้ลูกค้าแล้ว'), 'mkt-pill-primary'];
+            }
+            if ($secondary === 'revision_requested') {
+                return [__('ลูกค้าขอแก้ไขสัญญา'), 'mkt-pill-danger'];
+            }
+            return match ($primary) {
+                'draft' => [__('ฉบับร่างสัญญา'), 'mkt-pill-muted'],
+                'pending_mk_manager' => [__('รอหัวหน้าการตลาดตรวจ'), 'mkt-pill-info'],
+                'mk_manager_rejected' => [__('หัวหน้าการตลาดส่งกลับแก้ไข'), 'mkt-pill-danger'],
+                'pending_executive' => [__('รอผู้บริหารอนุมัติสัญญา'), 'mkt-pill-warning'],
+                'approved' => [__('อนุมัติแล้ว · พร้อมส่งลูกค้า'), 'mkt-pill-primary'],
+                'rejected' => [__('ผู้บริหารส่งกลับแก้ไข'), 'mkt-pill-danger'],
+                default => [$raw, 'mkt-pill-muted'],
+            };
+        };
+    @endphp
+
     <div class="mkt-page">
     <div class="row">
         <div class="col-12">
-            {{-- Top Quick Actions Bar --}}
+            {{-- Header & Role-Aware Quick Actions --}}
             <div class="card mkt-card mb-3">
-                <div class="card-body py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="card-body py-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
                     <div>
-                        <h5 class="mb-1"><i class="ti ti-briefcase me-1 text-primary"></i> {{ __('พื้นที่งานระหว่างแผนก (Marketing Workspace)') }}</h5>
-                        <small class="text-muted">{{ __('ติดตามสถานะเอกสารทุกขั้นตอน แยกคิวงานที่ต้องดำเนินการและประวัติการส่งต่อชัดเจน') }}</small>
+                        <h5 class="mb-1 fw-bold" style="color: var(--mkt-navy);">
+                            <i class="ti ti-briefcase me-1 text-primary"></i> {{ __('พื้นที่งานระหว่างแผนก') }}
+                        </h5>
+                        <div class="small text-muted">{{ __('ติดตามคิวงานที่ต้องดำเนินการและสถานะเอกสารการตลาด ปฏิบัติการ และผู้บริหารในที่เดียว') }}</div>
                     </div>
-                    <div class="d-flex flex-wrap gap-2">
-                        <a href="{{ route('site-survey-info.create') }}" class="btn btn-sm btn-primary">
-                            <i class="ti ti-map-pin me-1"></i> {{ __('สร้างใบสำรวจหน้างาน') }}
-                        </a>
-                        <a href="{{ route('quotation.create') }}" class="btn btn-sm btn-success">
-                            <i class="ti ti-file-text me-1"></i> {{ __('สร้างใบเสนอราคา') }}
-                        </a>
-                    </div>
+                    @if ($canCreateSurvey || $canCreateQuotation)
+                        <div class="d-flex flex-wrap gap-2">
+                            @if ($canCreateSurvey)
+                                <a href="{{ route('site-survey-info.create') }}" class="btn btn-sm mkt-btn-navy">
+                                    <i class="ti ti-map-pin me-1"></i> {{ __('สร้างใบสำรวจหน้างาน') }}
+                                </a>
+                            @endif
+                            @if ($canCreateQuotation)
+                                <a href="{{ route('quotation.create') }}" class="btn btn-sm mkt-btn-primary">
+                                    <i class="ti ti-file-text me-1"></i> {{ __('สร้างใบเสนอราคา') }}
+                                </a>
+                            @endif
+                        </div>
+                    @endif
                 </div>
             </div>
 
-            {{-- Tabs & Filters --}}
+            {{-- Tabs, Type Filters & Quick Search --}}
             <div class="card mkt-card">
-                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-                    <ul class="nav nav-pills nav-sm gap-1">
-                        @php
-                            $tabs = [
-                                'inbox' => [__('งานที่ได้รับ / รอตรวจ'), $counts['inbox'] ?? 0],
-                                'active' => [__('กำลังดำเนินการ'), $counts['active'] ?? 0],
-                                'outbox' => [__('งานที่ส่งออก'), $counts['outbox'] ?? 0],
-                                'history' => [__('เสร็จสิ้น / ประวัติ'), $counts['history'] ?? 0],
-                                'all' => [__('ทั้งหมด'), $counts['all'] ?? 0],
-                            ];
-                        @endphp
-                        @foreach ($tabs as $tKey => [$tLabel, $tCount])
-                            <li class="nav-item">
-                                <a class="nav-link {{ $tab === $tKey ? 'active' : '' }}"
-                                   href="{{ route('marketing.v24.workspace', ['tab' => $tKey, 'type' => $docType]) }}">
-                                    {{ $tLabel }}
-                                    <span class="badge {{ $tab === $tKey ? 'bg-white text-primary' : 'bg-light text-dark border' }} ms-1">{{ $tCount }}</span>
-                                </a>
-                            </li>
-                        @endforeach
-                    </ul>
+                <div class="card-header d-flex flex-column gap-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <ul class="nav nav-pills nav-sm gap-1">
+                            @php
+                                $tabs = [
+                                    'inbox' => [__('งานที่ได้รับ / รอตรวจ'), $counts['inbox'] ?? 0],
+                                    'active' => [__('กำลังดำเนินการ'), $counts['active'] ?? 0],
+                                    'outbox' => [__('งานที่ส่งออก'), $counts['outbox'] ?? 0],
+                                    'history' => [__('เสร็จสิ้น / ประวัติ'), $counts['history'] ?? 0],
+                                    'all' => [__('ทั้งหมด'), $counts['all'] ?? 0],
+                                ];
+                            @endphp
+                            @foreach ($tabs as $tKey => [$tLabel, $tCount])
+                                <li class="nav-item">
+                                    <a class="nav-link {{ $tab === $tKey ? 'active' : '' }}"
+                                       href="{{ route('marketing.v24.workspace', ['tab' => $tKey, 'type' => $docType]) }}">
+                                        {{ $tLabel }}
+                                        <span class="badge {{ $tab === $tKey ? 'bg-white text-primary' : 'bg-light text-dark border' }} ms-1">{{ $tCount }}</span>
+                                    </a>
+                                </li>
+                            @endforeach
+                        </ul>
 
-                    <div class="btn-group btn-group-sm">
-                        @foreach (['all' => __('ทุกประเภท'), 'survey' => __('ใบสำรวจ'), 'quotation' => __('ใบเสนอราคา'), 'contract' => __('สัญญาจ้าง')] as $dtKey => $dtLabel)
+                        <div style="min-width: 220px; max-width: 280px; width: 100%;">
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text bg-white border-end-0 text-muted"><i class="ti ti-search"></i></span>
+                                <input type="search" id="mktWorkspaceSearch" class="form-control border-start-0" placeholder="{{ __('ค้นหาเลขเอกสาร หรือชื่อลูกค้า...') }}">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mkt-filter-pills">
+                        @foreach (['all' => __('ทุกประเภทเอกสาร'), 'survey' => __('ใบสำรวจหน้างาน'), 'quotation' => __('ใบเสนอราคา'), 'contract' => __('สัญญาจ้าง')] as $dtKey => $dtLabel)
                             <a href="{{ route('marketing.v24.workspace', ['tab' => $tab, 'type' => $dtKey]) }}"
                                class="btn {{ $docType === $dtKey ? 'btn-dark' : 'btn-outline-secondary' }}">{{ $dtLabel }}</a>
                         @endforeach
@@ -66,12 +146,13 @@
                 <div class="card-body p-0">
                     @if ($items->isEmpty())
                         <div class="text-center py-5 text-muted">
-                            <i class="ti ti-inbox fs-1 d-block mb-2"></i>
-                            {{ __('ไม่มีรายการเอกสารในหมวดนี้') }}
+                            <i class="ti ti-inbox fs-1 d-block mb-2 opacity-50"></i>
+                            <div class="fw-semibold text-dark mb-1">{{ __('ไม่มีรายการเอกสารในหมวดนี้') }}</div>
+                            <div class="small">{{ __('ลองสลับแท็บด้านบน หรือสร้างใบสำรวจหน้างานและใบเสนอราคาใหม่') }}</div>
                         </div>
                     @else
                         <div class="table-responsive">
-                            <table class="table table-hover align-middle mb-0 mkt-table-compact">
+                            <table class="table table-hover align-middle mb-0 mkt-table-compact" id="mktWorkspaceTable">
                                 <thead class="table-light">
                                     <tr>
                                         <th>{{ __('เลขที่เอกสาร') }}</th>
@@ -80,35 +161,39 @@
                                         <th>{{ __('รายละเอียด') }}</th>
                                         <th>{{ __('สถานะปัจจุบัน') }}</th>
                                         <th>{{ __('อัปเดตล่าสุด') }}</th>
-                                        <th class="text-end">{{ __('ดำเนินการ') }}</th>
+                                        <th class="text-end">{{ __('จัดการ') }}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach ($items as $row)
                                         @php
-                                            $typeBadge = match ($row['type']) {
-                                                'survey' => 'bg-info',
-                                                'quotation' => 'bg-primary',
-                                                'contract' => 'bg-success',
-                                                default => 'bg-secondary',
+                                            $typePill = match ($row['type']) {
+                                                'survey' => 'mkt-pill-info',
+                                                'quotation' => 'mkt-pill-primary',
+                                                'contract' => 'mkt-pill-success',
+                                                default => 'mkt-pill-muted',
                                             };
+                                            [$stLabel, $stPill] = $formatWorkspaceStatus((string) $row['status'], (string) $row['type']);
                                         @endphp
-                                        <tr>
-                                            <td class="fw-bold text-primary">{{ $row['code'] }}</td>
-                                            <td><span class="badge {{ $typeBadge }}">{{ $row['type_label'] }}</span></td>
+                                        <tr data-search="{{ strtolower(($row['code'] ?? '') . ' ' . ($row['title'] ?? '') . ' ' . ($row['subtitle'] ?? '') . ' ' . $stLabel) }}">
+                                            <td class="fw-bold text-nowrap" style="color: var(--mkt-navy);">{{ $row['code'] }}</td>
+                                            <td><span class="mkt-pill {{ $typePill }}">{{ $row['type_label'] }}</span></td>
                                             <td class="fw-semibold">{{ $row['title'] }}</td>
                                             <td class="small text-muted">{{ \Illuminate\Support\Str::limit($row['subtitle'], 60) }}</td>
-                                            <td><span class="badge bg-light text-dark border">{{ $row['status'] }}</span></td>
-                                            <td class="small text-muted">{{ $row['updated_at']?->format('d/m/Y H:i') ?: '-' }}</td>
-                                            <td class="text-end">
+                                            <td><span class="mkt-pill {{ $stPill }}">{{ $stLabel }}</span></td>
+                                            <td class="small text-muted text-nowrap">{{ $row['updated_at']?->format('d/m/Y H:i') ?: '-' }}</td>
+                                            <td class="text-end text-nowrap">
                                                 <a href="{{ $row['url'] }}" class="btn btn-sm btn-outline-primary">
-                                                    <i class="ti ti-eye me-1"></i> {{ __('เปิดจัดการ') }}
+                                                    <i class="ti ti-arrow-up-right me-1"></i> {{ __('เปิดจัดการ') }}
                                                 </a>
                                             </td>
                                         </tr>
                                     @endforeach
                                 </tbody>
                             </table>
+                        </div>
+                        <div id="mktWorkspaceNoMatch" class="text-center py-4 text-muted small d-none">
+                            {{ __('ไม่พบรายการที่ตรงกับคำค้นหา') }}
                         </div>
                     @endif
                 </div>
@@ -117,3 +202,24 @@
     </div>
     </div>
 @endsection
+@push('script-page')
+<script>
+    (function () {
+        const input = document.getElementById('mktWorkspaceSearch');
+        const table = document.getElementById('mktWorkspaceTable');
+        const noMatch = document.getElementById('mktWorkspaceNoMatch');
+        if (!input || !table) return;
+        input.addEventListener('input', function () {
+            const q = this.value.trim().toLowerCase();
+            let visible = 0;
+            table.querySelectorAll('tbody tr').forEach(function (tr) {
+                const hay = tr.getAttribute('data-search') || '';
+                const show = !q || hay.indexOf(q) !== -1;
+                tr.style.display = show ? '' : 'none';
+                if (show) visible++;
+            });
+            if (noMatch) noMatch.classList.toggle('d-none', visible > 0);
+        });
+    })();
+</script>
+@endpush

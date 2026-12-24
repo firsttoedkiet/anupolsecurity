@@ -13,6 +13,10 @@
 @section('content')
 <div class="row">
     <div class="col-sm-12">
+        <div class="alert alert-light border d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 d-print-none">
+            <div class="small"><i class="ti ti-checks text-primary me-1"></i> <strong>Workflow อนุมัติใบเสนอราคา & การตอบรับลูกค้า:</strong> สถานะ <span class="badge bg-primary">{{ $quotation->approval_status ?: 'draft' }}</span> (Rev. {{ $quotation->revision_no ?: 1 }})</div>
+            <a href="{{ route('marketing.v24.quotation.show', $quotation->id) }}" class="btn btn-sm btn-primary">เปิดจัดการในหน้า Workflow →</a>
+        </div>
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <h5 class="mb-0">{{ __('ใบเสนอราคา') }} {{ $quotation->quotation_prefix_id }}</h5>

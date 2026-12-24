@@ -173,6 +173,7 @@ class RoleHandoverController extends Controller
 
         if (
             in_array($user->type, ['super admin', 'owner'], true)
+            || $user->can('manage role handover')
             || $user->can('manage marketing dashboard')
             || $user->can('manage quotation')
         ) {

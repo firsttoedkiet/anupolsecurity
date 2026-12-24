@@ -403,3 +403,353 @@
     padding: 0.85rem 1rem;
     height: 100%;
 }
+
+/* ==========================================================================
+   v24 Cross-Department Workflow Refinements (Scoped .mkt-page)
+   ========================================================================== */
+.mkt-page select.form-control:not(.select2-hidden-accessible),
+.mkt-page select.form-select:not(.select2-hidden-accessible) {
+    -webkit-appearance: none !important;
+    -moz-appearance: none !important;
+    appearance: none !important;
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23475569' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.75' d='m2 5 6 6 6-6'/%3e%3c/svg%3e") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 0.7rem center !important;
+    background-size: 12px 10px !important;
+    padding-right: 2rem !important;
+}
+
+.mkt-page .mkt-label-nowrap {
+    white-space: nowrap;
+}
+
+.mkt-page .mkt-section-box {
+    background: #ffffff;
+    border: 1px solid var(--mkt-border);
+    border-radius: 8px;
+    padding: 1rem 1.15rem;
+}
+
+.mkt-page .mkt-section-box-muted {
+    background: var(--mkt-surface);
+    border: 1px solid var(--mkt-border);
+    border-left: 3px solid var(--mkt-primary);
+    border-radius: 8px;
+    padding: 1rem 1.15rem;
+}
+
+.mkt-page .mkt-stepper {
+    display: grid;
+    grid-template-columns: repeat(var(--mkt-steps, 5), minmax(0, 1fr));
+    gap: 0.5rem;
+    align-items: stretch;
+}
+
+@media (max-width: 991.98px) {
+    .mkt-page .mkt-stepper {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.45rem;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .mkt-page .mkt-stepper {
+        grid-template-columns: 1fr;
+        gap: 0.4rem;
+    }
+}
+
+.mkt-page .mkt-step-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.7rem;
+    border-radius: 8px;
+    border: 1px solid var(--mkt-border);
+    background: #ffffff;
+    font-size: 0.8125rem;
+    line-height: 1.25;
+    color: var(--mkt-muted);
+}
+
+.mkt-page .mkt-step-item.is-done {
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+    color: #065f46;
+    font-weight: 600;
+}
+
+.mkt-page .mkt-step-item.is-current {
+    border-color: var(--mkt-primary);
+    background: #f0fdfa;
+    color: var(--mkt-navy);
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px rgba(44, 165, 141, 0.25);
+}
+
+.mkt-page .mkt-step-item.is-rejected {
+    border-color: #fecaca;
+    background: #fef2f2;
+    color: #991b1b;
+    font-weight: 600;
+}
+
+.mkt-page .mkt-step-num {
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    font-weight: 700;
+    flex-shrink: 0;
+    background: #e2e8f0;
+    color: #475569;
+}
+
+.mkt-page .mkt-step-item.is-done .mkt-step-num {
+    background: #059669;
+    color: #ffffff;
+}
+
+.mkt-page .mkt-step-item.is-current .mkt-step-num {
+    background: var(--mkt-primary);
+    color: #ffffff;
+}
+
+.mkt-page .mkt-step-item.is-rejected .mkt-step-num {
+    background: #dc2626;
+    color: #ffffff;
+}
+
+/* Sticky right-side action column on desktop */
+@media (min-width: 992px) {
+    .mkt-page .mkt-sticky-rail {
+        position: sticky;
+        top: 84px;
+    }
+}
+
+/* Clean Document Sheet Sections (avoid nested card-in-card clutter) */
+.mkt-page .mkt-doc-section {
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--mkt-border);
+}
+
+.mkt-page .mkt-doc-section:first-child {
+    padding-top: 0.25rem;
+}
+
+.mkt-page .mkt-doc-section:last-child {
+    padding-bottom: 0.25rem;
+    border-bottom: 0;
+}
+
+.mkt-page .mkt-doc-heading {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--mkt-navy);
+    margin-bottom: 0.65rem;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.mkt-page .mkt-doc-heading i {
+    color: var(--mkt-primary);
+    font-size: 1rem;
+}
+
+.mkt-page .mkt-kv-label {
+    font-size: 0.78rem;
+    color: var(--mkt-muted);
+    margin-bottom: 0.15rem;
+}
+
+.mkt-page .mkt-kv-value {
+    font-size: 0.9rem;
+    color: var(--mkt-text);
+    font-weight: 500;
+}
+
+.mkt-page .mkt-kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+    background: var(--mkt-surface);
+    border: 1px solid var(--mkt-border);
+    border-radius: 8px;
+    padding: 0.85rem 1rem;
+}
+
+@media (max-width: 767.98px) {
+    .mkt-page .mkt-kpi-strip {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Soft semantic status pills */
+.mkt-page .mkt-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.28rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    border: 1px solid transparent;
+    white-space: nowrap;
+}
+
+.mkt-page .mkt-pill-success { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
+.mkt-page .mkt-pill-warning { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+.mkt-page .mkt-pill-danger  { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
+.mkt-page .mkt-pill-info    { background: #eff6ff; color: #1e40af; border-color: #bfdbfe; }
+.mkt-page .mkt-pill-primary { background: #f0fdfa; color: #0f766e; border-color: #99f6e4; }
+.mkt-page .mkt-pill-muted   { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
+
+/* Responsive wrapping filter pills */
+.mkt-page .mkt-filter-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.mkt-page .mkt-filter-pills .btn {
+    border-radius: 999px;
+    font-size: 0.8rem;
+    padding: 0.28rem 0.75rem;
+}
+
+/* Collapsible secondary/reject action box */
+.mkt-page .mkt-reject-disclosure {
+    margin-top: 0.85rem;
+    padding-top: 0.85rem;
+    border-top: 1px dashed var(--mkt-border);
+}
+
+.mkt-page .mkt-reject-disclosure > summary {
+    list-style: none;
+    cursor: pointer;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: #b91c1c;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.45rem 0.75rem;
+    border-radius: 6px;
+    border: 1px solid #fecaca;
+    background: #fff;
+}
+
+.mkt-page .mkt-reject-disclosure > summary::-webkit-details-marker {
+    display: none;
+}
+
+.mkt-page .mkt-reject-disclosure > summary:hover {
+    background: #fef2f2;
+}
+
+.mkt-page .mkt-reject-disclosure[open] > summary {
+    background: #fef2f2;
+    margin-bottom: 0.65rem;
+}
+
+.mkt-page .mkt-reject-disclosure.is-warning > summary {
+    color: #92400e;
+    border-color: #fde68a;
+}
+
+.mkt-page .mkt-reject-disclosure.is-warning > summary:hover,
+.mkt-page .mkt-reject-disclosure.is-warning[open] > summary {
+    background: #fffbeb;
+}
+
+/* Vertical Workflow Timeline */
+.mkt-page .mkt-timeline {
+    position: relative;
+    list-style: none;
+    margin: 0;
+    padding: 0.25rem 0 0.25rem 1.25rem;
+}
+
+.mkt-page .mkt-timeline::before {
+    content: "";
+    position: absolute;
+    left: 5px;
+    top: 0.5rem;
+    bottom: 0.5rem;
+    width: 2px;
+    background: var(--mkt-border);
+}
+
+.mkt-page .mkt-timeline-item {
+    position: relative;
+    padding-bottom: 0.85rem;
+}
+
+.mkt-page .mkt-timeline-item:last-child {
+    padding-bottom: 0;
+}
+
+.mkt-page .mkt-timeline-dot {
+    position: absolute;
+    left: -1.25rem;
+    top: 0.28rem;
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 0 1px var(--mkt-border);
+    background: var(--mkt-primary);
+}
+
+.mkt-page .mkt-timeline-dot.is-success { background: #059669; box-shadow: 0 0 0 1px #a7f3d0; }
+.mkt-page .mkt-timeline-dot.is-danger  { background: #dc2626; box-shadow: 0 0 0 1px #fecaca; }
+.mkt-page .mkt-timeline-dot.is-warning { background: #d97706; box-shadow: 0 0 0 1px #fde68a; }
+.mkt-page .mkt-timeline-dot.is-info    { background: #0284c7; box-shadow: 0 0 0 1px #bae6fd; }
+
+.mkt-page .mkt-handoff-card {
+    border: 1px solid var(--mkt-border);
+    border-radius: 8px;
+    padding: 1rem;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: #ffffff;
+}
+
+.mkt-page .mkt-handoff-card.is-done {
+    border-color: #a7f3d0;
+    background: #f7fefb;
+}
+
+.mkt-page .mkt-handoff-card.is-locked {
+    background: var(--mkt-surface);
+    opacity: 0.78;
+}
+
+/* Prevent horizontal clipping on standard 1366/1440px desktops in Workspace tables */
+.mkt-page .mkt-table-compact th,
+.mkt-page .mkt-table-compact td {
+    padding: 0.55rem 0.65rem;
+    font-size: 0.85rem;
+}
+
+.mkt-page .mkt-col-desc {
+    max-width: 220px;
+    white-space: normal;
+    word-break: break-word;
+}
+
+.mkt-page .mkt-done-banner {
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    color: #065f46;
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    font-size: 0.85rem;
+}

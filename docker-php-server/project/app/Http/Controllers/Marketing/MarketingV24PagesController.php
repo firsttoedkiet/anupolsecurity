@@ -1,0 +1,616 @@
+<?php
+
+namespace App\Http\Controllers\Marketing;
+
+use App\Http\Controllers\Controller;
+use App\Models\Client;
+use App\Models\GuardType;
+use App\Models\PersonnelRequest;
+use App\Models\Quotation;
+use App\Models\QuotationItem;
+use App\Models\SecurityEmploymentContract;
+use App\Models\SiteSurveyInfo;
+use App\Models\StockItem;
+use App\Models\StockRequisition;
+use App\Models\User;
+use App\Models\Warehouse;
+use App\Services\Marketing\MarketingWorkflowLogService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
+
+class MarketingV24PagesController extends Controller
+{
+    public function __construct(
+        protected MarketingWorkflowLogService $workflowLog
+    ) {}
+
+    // =========================================================================
+    // 1. INTER-DEPARTMENT WORKSPACE (/marketing/workspace)
+    // =========================================================================
+    public function workspace(Request $request): View
+    {
+        if (!Auth::user()->can('manage marketing workspace') && !in_array(Auth::user()->type ?? '', ['super admin', 'owner'], true)) {
+            abort(403, __('Permission Denied.'));
+        }
+        $parentId = (int) parentId();
+        $tab = (string) $request->query('tab', 'inbox');
+        $docType = (string) $request->query('type', 'all');
+
+        $surveys = SiteSurveyInfo::query()
+            ->where('parent_id', $parentId)
+            ->with(['client.user', 'patrolUser'])
+            ->orderByDesc('id')
+            ->limit(30)
+            ->get();
+
+        $quotations = Quotation::query()
+            ->where('parent_id', $parentId)
+            ->with(['items', 'siteSurvey'])
+            ->orderByDesc('id')
+            ->limit(30)
+            ->get();
+
+        $contracts = SecurityEmploymentContract::query()
+            ->where('parent_id', $parentId)
+            ->with(['quotation'])
+            ->orderByDesc('id')
+            ->limit(30)
+            ->get();
+
+        // Build unified workspace rows matching Demo v24 tabs
+        $items = collect();
+
+        if ($docType === 'all' || $docType === 'survey') {
+            foreach ($surveys as $sv) {
+                $st = (string) $sv->status;
+                $bucket = match ($st) {
+                    'requested', 'patrol_assigned', 'patrol_returned', 'patrol_completed' => 'inbox',
+                    'scheduled', 'in_progress' => 'active',
+                    'returned' => 'history',
+                    default => 'outbox',
+                };
+                $items->push([
+                    'id' => $sv->id,
+                    'code' => $sv->survey_no ?: ('SUR-' . $sv->id),
+                    'type' => 'survey',
+                    'type_label' => __('ใบสำรวจหน้างาน'),
+                    'title' => $sv->establishment_name ?: '-',
+                    'subtitle' => $sv->location ?: '-',
+                    'status' => $st,
+                    'bucket' => $bucket,
+                    'updated_at' => $sv->updated_at,
+                    'url' => route('marketing.v24.survey.show', $sv->id),
+                ]);
+            }
+        }
+
+        if ($docType === 'all' || $docType === 'quotation') {
+            foreach ($quotations as $qt) {
+                $app = (string) ($qt->approval_status ?: 'draft');
+                $cust = (string) ($qt->customer_status ?: 'pending');
+                $bucket = match (true) {
+                    in_array($app, ['pending_mk_manager', 'mk_manager_rejected', 'pending_executive', 'rejected'], true) => 'inbox',
+                    $app === 'draft' || ($app === 'approved' && $cust === 'pending') => 'active',
+                    $cust === 'accepted' => 'history',
+                    default => 'outbox',
+                };
+                $items->push([
+                    'id' => $qt->id,
+                    'code' => $qt->quotation_prefix_id ?: ('QT-' . $qt->id),
+                    'type' => 'quotation',
+                    'type_label' => __('ใบเสนอราคา'),
+                    'title' => $qt->customer_name ?: '-',
+                    'subtitle' => 'Rev.' . ($qt->revision_no ?: 1) . ' | ' . number_format((float) $qt->grand_total, 2) . ' บาท',
+                    'status' => $app . ($cust !== 'pending' ? ' / ' . $cust : ''),
+                    'bucket' => $bucket,
+                    'updated_at' => $qt->updated_at,
+                    'url' => route('marketing.v24.quotation.show', $qt->id),
+                ]);
+            }
+        }
+
+        if ($docType === 'all' || $docType === 'contract') {
+            foreach ($contracts as $ct) {
+                $exec = (string) ($ct->executive_approval_status ?: 'draft');
+                $sign = (string) ($ct->customer_sign_status ?: 'pending');
+                $bucket = match (true) {
+                    in_array($exec, ['pending_mk_manager', 'mk_manager_rejected', 'pending_executive', 'rejected'], true) || $sign === 'revision_requested' => 'inbox',
+                    $exec === 'draft' || $sign === 'sent_to_client' => 'active',
+                    $sign === 'signed' => 'history',
+                    default => 'outbox',
+                };
+                $items->push([
+                    'id' => $ct->id,
+                    'code' => $ct->contract_no ?: ('CT-' . $ct->id),
+                    'type' => 'contract',
+                    'type_label' => __('สัญญาจ้าง รปภ.'),
+                    'title' => $ct->employer_company_name ?: '-',
+                    'subtitle' => 'Rev.' . ($ct->revision_no ?: 1) . ' | ' . number_format((float) $ct->total_amount, 2) . ' บาท',
+                    'status' => $exec . ($sign !== 'pending' ? ' / ' . $sign : ''),
+                    'bucket' => $bucket,
+                    'updated_at' => $ct->updated_at,
+                    'url' => route('marketing.v24.contract.show', $ct->id),
+                ]);
+            }
+        }
+
+        $counts = [
+            'inbox' => $items->where('bucket', 'inbox')->count(),
+            'active' => $items->where('bucket', 'active')->count(),
+            'outbox' => $items->where('bucket', 'outbox')->count(),
+            'history' => $items->where('bucket', 'history')->count(),
+            'all' => $items->count(),
+        ];
+
+        $filtered = ($tab === 'all')
+            ? $items->sortByDesc('updated_at')->values()
+            : $items->where('bucket', $tab)->sortByDesc('updated_at')->values();
+
+        return view('marketing.v24.workspace', [
+            'items' => $filtered,
+            'counts' => $counts,
+            'tab' => $tab,
+            'docType' => $docType,
+        ]);
+    }
+
+    // =========================================================================
+    // 2. SITE SURVEY CREATE (4-Section Demo v24 Form) & DETAIL + PATROL PAGE
+    // =========================================================================
+    public function surveyCreate(Request $request): RedirectResponse
+    {
+        return redirect()->route('site-survey-info.create', $request->query());
+    }
+
+    public function surveyStore(Request $request): RedirectResponse
+    {
+        $parentId = (int) parentId();
+        $data = $request->validate([
+            'client_id' => 'nullable|integer',
+            'request_type' => 'required|in:survey,presentation',
+            'establishment_name' => 'required|string|max:255',
+            'establishment_type' => 'nullable|string|max:255',
+            'location' => 'required|string|max:2000',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
+            'employer_representative' => 'nullable|string|max:255',
+            'contact_phone' => 'nullable|string|max:64',
+            'appointment_at' => 'nullable|date',
+            'survey_result_notes' => 'nullable|string|max:2000',
+            'submit_action' => 'nullable|in:draft,submit',
+        ]);
+
+        $surveyNo = 'SUR-' . Carbon::now()->format('Ymd') . '-' . str_pad((string) (SiteSurveyInfo::query()->max('id') + 1), 4, '0', STR_PAD_LEFT);
+        $isSubmit = ($data['submit_action'] ?? 'submit') === 'submit';
+
+        $survey = SiteSurveyInfo::create([
+            'parent_id' => $parentId,
+            'survey_no' => $surveyNo,
+            'client_id' => !empty($data['client_id']) ? (int) $data['client_id'] : null,
+            'status' => $isSubmit ? SiteSurveyInfo::STATUS_REQUESTED : 'draft',
+            'requested_by' => (int) Auth::id(),
+            'establishment_name' => $data['establishment_name'],
+            'establishment_type' => $data['establishment_type'] ?? null,
+            'location' => $data['location'],
+            'latitude' => $data['latitude'] ?? null,
+            'longitude' => $data['longitude'] ?? null,
+            'employer_representative' => $data['employer_representative'] ?? null,
+            'contact_phone' => $data['contact_phone'] ?? null,
+            'appointment_at' => !empty($data['appointment_at']) ? Carbon::parse($data['appointment_at']) : null,
+            'survey_date' => Carbon::today(),
+            'survey_result_notes' => $data['survey_result_notes'] ?? null,
+        ]);
+
+        $this->workflowLog->record(
+            $parentId,
+            'site_survey',
+            (int) $survey->id,
+            $isSubmit ? 'submit_survey_request' : 'save_survey_draft',
+            null,
+            $survey->status,
+            ($data['request_type'] === 'presentation' ? '[พรีเซ็นต์หน้างาน] ' : '[สำรวจพื้นที่] ') . $survey->establishment_name
+        );
+
+        if ($isSubmit) {
+            $this->workflowLog->notifyRoles(
+                $parentId,
+                ['Operations', 'manager'],
+                'survey_requested_op',
+                __('คำขอสำรวจหน้างานใหม่จากฝ่ายการตลาด') . ': ' . $survey->survey_no,
+                $survey->establishment_name . ' | ' . $survey->location,
+                route('operations.v24.surveys.show', $survey->id),
+                'site_survey_infos',
+                (int) $survey->id
+            );
+        }
+
+        return redirect()
+            ->route('marketing.v24.survey.show', $survey->id)
+            ->with('success', $isSubmit ? __('ส่งคำขอสำรวจหน้างานไปยังฝ่ายปฏิบัติการ (OP) เรียบร้อยแล้ว') : __('บันทึกร่างคำขอสำรวจเรียบร้อยแล้ว'));
+    }
+
+    public function surveyShow(int $id): View
+    {
+        $parentId = (int) parentId();
+        $survey = SiteSurveyInfo::query()
+            ->where('parent_id', $parentId)
+            ->with(['client.user', 'patrolUser', 'opReviewer', 'quotation'])
+            ->findOrFail($id);
+
+        return view('marketing.v24.survey-show', [
+            'survey' => $survey,
+        ]);
+    }
+
+    public function opSurveyIndex(Request $request): View
+    {
+        $parentId = (int) parentId();
+        $statusFilter = (string) $request->query('status', 'all');
+
+        $query = SiteSurveyInfo::query()
+            ->where('parent_id', $parentId)
+            ->with(['client.user', 'patrolUser'])
+            ->orderByDesc('id');
+
+        if ($statusFilter !== 'all' && $statusFilter !== '') {
+            $query->where('status', $statusFilter);
+        }
+
+        $surveys = $query->paginate(20)->withQueryString();
+
+        return view('marketing.v24.op-survey-index', [
+            'surveys' => $surveys,
+            'statusFilter' => $statusFilter,
+        ]);
+    }
+
+    public function opSurveyShow(int $id): View
+    {
+        $parentId = (int) parentId();
+        $survey = SiteSurveyInfo::query()
+            ->where('parent_id', $parentId)
+            ->with(['client.user', 'patrolUser', 'opReviewer', 'quotation'])
+            ->findOrFail($id);
+
+        $patrolUsers = User::query()
+            ->where('parent_id', $parentId)
+            ->whereIn('type', ['Patrol', 'patrol', 'Operations', 'manager'])
+            ->orderBy('name')
+            ->get(['id', 'name', 'type']);
+
+        return view('marketing.v24.op-survey-show', [
+            'survey' => $survey,
+            'patrolUsers' => $patrolUsers,
+        ]);
+    }
+
+    public function patrolSurveyForm(int $id): View
+    {
+        $parentId = (int) parentId();
+        $survey = SiteSurveyInfo::query()
+            ->where('parent_id', $parentId)
+            ->with(['client.user', 'patrolUser'])
+            ->findOrFail($id);
+
+        $stockItems = StockItem::query()
+            ->where('parent_id', $parentId)
+            ->orderBy('name')
+            ->get(['id', 'equipment_code', 'name', 'size', 'quantity']);
+
+        return view('marketing.v24.patrol-survey-form', [
+            'survey' => $survey,
+            'stockItems' => $stockItems,
+        ]);
+    }
+
+    // =========================================================================
+    // 3. QUOTATION 3-STEP CREATE & DEDICATED DETAIL PAGE
+    // =========================================================================
+    public function quotationCreate(Request $request): RedirectResponse
+    {
+        return redirect()->route('quotation.create', $request->query());
+    }
+
+    public function quotationStore(Request $request): RedirectResponse
+    {
+        $parentId = (int) parentId();
+        $data = $request->validate([
+            'site_survey_info_id' => 'nullable|integer',
+            'client_id' => 'nullable|integer',
+            'quotation_date' => 'required|date',
+            'customer_name' => 'required|string|max:191',
+            'office_address' => 'nullable|string|max:2000',
+            'work_location' => 'nullable|string|max:2000',
+            'contact_person' => 'nullable|string|max:191',
+            'notes' => 'nullable|string|max:3000',
+            'vat_included' => 'nullable|boolean',
+            'submit_action' => 'nullable|in:draft,submit_executive',
+            'items' => 'required|array|min:1',
+            'items.*.position' => 'required|string|max:191',
+            'items.*.working_day' => 'nullable|string|max:191',
+            'items.*.working_hours' => 'nullable|string|max:191',
+            'items.*.day_shift_count' => 'nullable|integer|min:0',
+            'items.*.night_shift_count' => 'nullable|integer|min:0',
+            'items.*.price_per_person' => 'required|numeric|min:0',
+        ]);
+
+        $submitExec = ($data['submit_action'] ?? 'draft') === 'submit_executive';
+
+        $quotation = DB::transaction(function () use ($data, $parentId, $submitExec) {
+            $q = Quotation::create([
+                'parent_id' => $parentId,
+                'quotation_prefix_id' => function_exists('getQuotationPrefix') ? getQuotationPrefix() : ('QT-' . Carbon::now()->format('YmdHis')),
+                'client_id' => (int) ($data['client_id'] ?? 0),
+                'site_survey_info_id' => !empty($data['site_survey_info_id']) ? (int) $data['site_survey_info_id'] : null,
+                'quotation_date' => $data['quotation_date'],
+                'customer_name' => $data['customer_name'],
+                'office_address' => $data['office_address'] ?? null,
+                'work_location' => $data['work_location'] ?? null,
+                'contact_person' => $data['contact_person'] ?? null,
+                'notes' => $data['notes'] ?? null,
+                'vat_included' => !empty($data['vat_included']),
+                'approval_status' => $submitExec ? 'pending_executive' : 'draft',
+                'customer_status' => 'pending',
+                'revision_no' => 1,
+            ]);
+
+            foreach ($data['items'] as $row) {
+                $day = (int) ($row['day_shift_count'] ?? 0);
+                $night = (int) ($row['night_shift_count'] ?? 0);
+                $total = max(1, $day + $night);
+                $price = (float) ($row['price_per_person'] ?? 0);
+
+                QuotationItem::create([
+                    'quotation_id' => $q->id,
+                    'working_day' => $row['working_day'] ?? 'จันทร์ - อาทิตย์',
+                    'working_hours' => $row['working_hours'] ?? '12 ชม./กะ',
+                    'position' => $row['position'],
+                    'day_shift_count' => $day,
+                    'night_shift_count' => $night,
+                    'total_count' => $total,
+                    'price_per_person' => $price,
+                    'price_per_month' => $total * $price,
+                ]);
+            }
+
+            if (!empty($q->site_survey_info_id)) {
+                SiteSurveyInfo::where('id', $q->site_survey_info_id)->update(['quotation_id' => $q->id]);
+            }
+
+            return $q->fresh(['items']);
+        });
+
+        $this->workflowLog->record(
+            $parentId,
+            'quotation',
+            (int) $quotation->id,
+            $submitExec ? 'submit_executive' : 'create_quotation',
+            null,
+            $quotation->approval_status,
+            ($submitExec ? 'สร้างและส่งใบเสนอราคาให้ผู้บริหารอนุมัติ' : 'บันทึกร่างใบเสนอราคา') . ' ' . $quotation->quotation_prefix_id
+        );
+
+        if ($submitExec) {
+            $this->workflowLog->notifyRoles(
+                $parentId,
+                ['CEO', 'owner'],
+                'quotation_pending_executive',
+                __('ใบเสนอราคารอผู้บริหารอนุมัติ') . ': ' . $quotation->quotation_prefix_id,
+                $quotation->customer_name . ' | ยอดรวม ' . number_format((float) $quotation->grand_total, 2) . ' บาท',
+                route('marketing.v24.quotation.show', $quotation->id),
+                'quotations',
+                (int) $quotation->id
+            );
+        }
+
+        return redirect()
+            ->route('marketing.v24.quotation.show', $quotation->id)
+            ->with('success', $submitExec ? __('สร้างและส่งใบเสนอราคาให้ผู้บริหารอนุมัติแล้ว') : __('บันทึกร่างใบเสนอราคาเรียบร้อยแล้ว'));
+    }
+
+    public function quotationShow(int $id): View
+    {
+        $parentId = (int) parentId();
+        $quotation = Quotation::query()
+            ->where('parent_id', $parentId)
+            ->with(['items', 'siteSurvey.patrolUser', 'executiveReviewer'])
+            ->findOrFail($id);
+
+        $linkedContract = SecurityEmploymentContract::query()
+            ->where('parent_id', $parentId)
+            ->where('quotation_id', $quotation->id)
+            ->orderByDesc('id')
+            ->first();
+
+        return view('marketing.v24.quotation-show', [
+            'quotation' => $quotation,
+            'linkedContract' => $linkedContract,
+        ]);
+    }
+
+    // =========================================================================
+    // 4. DEDICATED CONTRACT DETAIL PAGE & 3 POST-SIGNING CONTRACT-WORK PAGES
+    // =========================================================================
+    public function contractShow(int $id): View
+    {
+        $parentId = (int) parentId();
+        $contract = SecurityEmploymentContract::query()
+            ->where('parent_id', $parentId)
+            ->with(['items', 'quotation.siteSurvey'])
+            ->findOrFail($id);
+
+        $linkedSurvey = $contract->quotation?->siteSurvey
+            ?? ($contract->client_id ? SiteSurveyInfo::where('parent_id', $parentId)->where('client_id', $contract->client_id)->orderByDesc('id')->first() : null);
+
+        $linkedPr = PersonnelRequest::where('parent_id', $parentId)
+            ->where('security_employment_contract_id', $contract->id)
+            ->first();
+
+        $linkedEqu = StockRequisition::where('parent_id', $parentId)
+            ->where('security_employment_contract_id', $contract->id)
+            ->first();
+
+        $billingHandoffDone = \App\Models\MarketingWorkflowLog::query()
+            ->where('parent_id', $parentId)
+            ->where('subject_type', 'contract')
+            ->where('subject_id', $contract->id)
+            ->where('action', 'handoff_billing')
+            ->exists();
+
+        $manpowerInternalReady = \App\Models\MarketingWorkflowLog::query()
+            ->where('parent_id', $parentId)
+            ->where('subject_type', 'contract')
+            ->where('subject_id', $contract->id)
+            ->where('action', 'manpower_internal_ready')
+            ->exists();
+
+        return view('marketing.v24.contract-show', [
+            'contract' => $contract,
+            'linkedSurvey' => $linkedSurvey,
+            'linkedPr' => $linkedPr,
+            'linkedEqu' => $linkedEqu,
+            'billingHandoffDone' => $billingHandoffDone,
+            'manpowerInternalReady' => $manpowerInternalReady,
+        ]);
+    }
+
+    public function contractWorkBilling(int $id): RedirectResponse
+    {
+        return redirect()->route('invoice-new.batch-create');
+    }
+
+    public function contractWorkManpower(int $id): RedirectResponse
+    {
+        $parentId = (int) parentId();
+        $linkedPr = PersonnelRequest::where('parent_id', $parentId)
+            ->where('security_employment_contract_id', $id)
+            ->first();
+
+        if ($linkedPr) {
+            return redirect()->route('personnel-request.show', $linkedPr->id);
+        }
+
+        return redirect()->route('personnel-request.create', ['contract_id' => $id]);
+    }
+
+    public function contractWorkEquipment(int $id): View
+    {
+        $parentId = (int) parentId();
+        $contract = SecurityEmploymentContract::query()
+            ->where('parent_id', $parentId)
+            ->with(['items', 'quotation.siteSurvey'])
+            ->findOrFail($id);
+
+        $linkedEqu = StockRequisition::where('parent_id', $parentId)
+            ->where('security_employment_contract_id', $contract->id)
+            ->with(['items.stockItem', 'warehouse'])
+            ->first();
+
+        $warehouses = Warehouse::forDropdown();
+        $stockItems = StockItem::with(['category', 'warehouse'])
+            ->where('parent_id', $parentId)
+            ->whereNotNull('warehouse_id')
+            ->orderBy('name')
+            ->get();
+
+        $stockItemsJson = $stockItems->map(function (StockItem $i) {
+            return [
+                'id' => (int) $i->id,
+                'warehouse_id' => (int) $i->warehouse_id,
+                'code' => (string) ($i->equipment_code ?? ''),
+                'name' => $i->name . ($i->size ? ' (' . $i->size . ')' : ''),
+                'quantity' => (int) $i->quantity,
+                'unit_price' => (float) $i->effectiveGuardDeductPrice(),
+            ];
+        })->values();
+
+        $linkedSurvey = $contract->quotation?->siteSurvey;
+        $prefilledRows = $this->buildPrefilledEquipmentRows($linkedEqu, $linkedSurvey, $stockItems);
+
+        return view('marketing.v24.contract-work-equipment', [
+            'contract' => $contract,
+            'linkedSurvey' => $linkedSurvey,
+            'linkedEqu' => $linkedEqu,
+            'warehouses' => $warehouses,
+            'stockItems' => $stockItems,
+            'stockItemsJson' => $stockItemsJson,
+            'prefilledRows' => $prefilledRows,
+        ]);
+    }
+
+    /**
+     * Auto-pull equipment rows from:
+     * 1) Existing StockRequisition items
+     * 2) Structured equipment_items selected by Patrol on SiteSurveyInfo
+     * 3) Parsed equipment_notes text from SiteSurveyInfo (e.g. "วิทยุสื่อสาร 4 เครื่อง, เสื้อจราจร 4 ตัว") with fuzzy Warehouse match
+     */
+    private function buildPrefilledEquipmentRows(?StockRequisition $linkedEqu, ?SiteSurveyInfo $survey, $stockItems): array
+    {
+        if ($linkedEqu && $linkedEqu->items && $linkedEqu->items->isNotEmpty()) {
+            return $linkedEqu->items->map(fn ($ei) => [
+                'stock_item_id' => (int) $ei->stock_item_id,
+                'quantity' => (int) $ei->quantity,
+                'unit' => (string) ($ei->unit ?: 'ชิ้น'),
+                'remark' => (string) ($ei->remark ?? ''),
+            ])->values()->all();
+        }
+
+        if ($survey && !empty($survey->equipment_items) && is_array($survey->equipment_items)) {
+            $rows = [];
+            foreach ($survey->equipment_items as $it) {
+                $rows[] = [
+                    'stock_item_id' => !empty($it['stock_item_id']) ? (int) $it['stock_item_id'] : null,
+                    'quantity' => max(1, (int) ($it['quantity'] ?? 1)),
+                    'unit' => (string) ($it['unit'] ?? 'ชิ้น'),
+                    'remark' => (string) ($it['name'] ?? 'ดึงจากใบสำรวจ'),
+                ];
+            }
+            if (!empty($rows)) {
+                return $rows;
+            }
+        }
+
+        $raw = trim((string) ($survey?->equipment_notes ?? ''));
+        if ($raw === '') {
+            return [];
+        }
+
+        $parts = array_values(array_filter(array_map('trim', preg_split('/[,;\n]+/', $raw))));
+        $rows = [];
+        foreach ($parts as $part) {
+            $qty = 1;
+            $unit = 'ชิ้น';
+            $nameOnly = $part;
+            if (preg_match('/^(.*?)\s+(\d+)\s*([^\d\s]*)$/u', $part, $m)) {
+                $nameOnly = trim($m[1]);
+                $qty = max(1, (int) $m[2]);
+                if (trim($m[3]) !== '') {
+                    $unit = trim($m[3]);
+                }
+            }
+
+            $matchedId = null;
+            $needle = mb_strtolower($nameOnly);
+            foreach ($stockItems as $si) {
+                $siName = mb_strtolower((string) $si->name);
+                if ($needle !== '' && (str_contains($siName, $needle) || str_contains($needle, $siName))) {
+                    $matchedId = (int) $si->id;
+                    break;
+                }
+            }
+
+            $rows[] = [
+                'stock_item_id' => $matchedId,
+                'quantity' => $qty,
+                'unit' => $unit,
+                'remark' => 'จากใบสำรวจ: ' . $part,
+            ];
+        }
+
+        return $rows;
+    }
+}

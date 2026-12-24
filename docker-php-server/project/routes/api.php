@@ -116,6 +116,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/patrol-work/mobile/check-in', [PatrolWorkMobileController::class, 'checkIn']);
     Route::post('/patrol-work/mobile/check-out', [PatrolWorkMobileController::class, 'checkOut']);
 
+    // Patrol Site Survey (v24 Cross-Department Workflow — Mobile)
+    Route::get('/patrol-surveys', [\App\Http\Controllers\Api\PatrolSiteSurveyMobileController::class, 'index']);
+    Route::get('/patrol-surveys/{id}', [\App\Http\Controllers\Api\PatrolSiteSurveyMobileController::class, 'show'])->whereNumber('id');
+    Route::post('/patrol-surveys/{id}/accept', [\App\Http\Controllers\Api\PatrolSiteSurveyMobileController::class, 'accept'])->whereNumber('id');
+    Route::post('/patrol-surveys/{id}/submit', [\App\Http\Controllers\Api\PatrolSiteSurveyMobileController::class, 'submit'])->whereNumber('id');
+
     Route::get('/notes', [NoticeBoardController::class, 'index']);
     Route::get('/notes/{id}', [NoticeBoardController::class, 'show']);
     Route::post('/notes', [NoticeBoardController::class, 'store']);

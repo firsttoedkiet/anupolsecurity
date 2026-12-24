@@ -102,15 +102,24 @@
                         <div class="dropdown-divider my-0"></div>
                         <div style="max-height: 300px; overflow-y: auto;">
                             @forelse ($headerUnreadNotifications as $notif)
-                                <div class="dropdown-item text-wrap py-2 border-bottom">
+                                @php
+                                    $notifSeverity = in_array($notif->severity ?? '', ['warn', 'critical'], true) ? $notif->severity : 'info';
+                                    $notifBorder = ['info' => '', 'warn' => 'border-start border-warning border-3', 'critical' => 'border-start border-danger border-3'][$notifSeverity];
+                                    $notifIcon = ['info' => 'ti-info-circle', 'warn' => 'ti-alert-triangle', 'critical' => 'ti-alert-octagon'][$notifSeverity];
+                                @endphp
+                                <div class="dropdown-item text-wrap py-2 border-bottom {{ $notifBorder }}">
                                     <div class="d-flex justify-content-between align-items-start gap-2">
                                         <div>
                                             @if (!empty($notif->action_url))
                                                 <a href="{{ $notif->action_url }}" class="text-body fw-semibold text-decoration-none d-block">
+                                                    <i class="ti {{ $notifIcon }} {{ $notifSeverity === 'critical' ? 'text-danger' : ($notifSeverity === 'warn' ? 'text-warning' : 'text-muted') }}"></i>
                                                     {{ $notif->title }}
                                                 </a>
                                             @else
-                                                <div class="fw-semibold">{{ $notif->title }}</div>
+                                                <div class="fw-semibold">
+                                                    <i class="ti {{ $notifIcon }} {{ $notifSeverity === 'critical' ? 'text-danger' : ($notifSeverity === 'warn' ? 'text-warning' : 'text-muted') }}"></i>
+                                                    {{ $notif->title }}
+                                                </div>
                                             @endif
                                             @if (!empty($notif->body))
                                                 <div class="small text-muted">{{ \Illuminate\Support\Str::limit($notif->body, 80) }}</div>

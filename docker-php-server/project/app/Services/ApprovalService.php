@@ -530,7 +530,7 @@ class ApprovalService
                 ? 'ใบลาของคุณได้รับอนุมัติแล้ว'
                 : 'ใบลาของคุณไม่ได้รับอนุมัติ'.($leave->getAttribute('reject_reason') ? ' — เหตุผล: '.$leave->getAttribute('reject_reason') : '');
 
-            app(LineMessagingService::class)->pushForSecurityGuard($guard->line_user_id, $message);
+            app(LineMessagingService::class)->pushForSecurityGuard($guard->line_user_id, $message, 'approval-inbox');
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('Approval inbox LINE leave notify failed: '.$e->getMessage());
         }

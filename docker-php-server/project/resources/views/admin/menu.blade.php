@@ -507,6 +507,21 @@
                             </ul>
                         </li>
                     @endif
+                    @php
+                        $lineBudgetUser = \Auth::user();
+                        $canManageLineBudget = $lineBudgetUser !== null && (
+                            in_array($lineBudgetUser->type, ['super admin', 'owner'], true)
+                            || Gate::check('manage line budget')
+                        );
+                    @endphp
+                    @if ($canManageLineBudget)
+                        <li class="pc-item {{ $routeName === 'line-budget.index' ? 'active' : '' }}">
+                            <a href="{{ route('line-budget.index') }}" class="pc-link">
+                                <span class="pc-micon"><i class="ti ti-chart-pie"></i></span>
+                                <span class="pc-mtext">{{ __('โควต้าข้อความ LINE') }}</span>
+                            </a>
+                        </li>
+                    @endif
                     @if (Gate::check('manage leave'))
                         <li
                             class="pc-item pc-hasmenu {{ in_array($routeName, ['today.leave', 'leave.index', 'leave.create', 'leave.edit', 'leave.show']) ? 'pc-trigger active' : '' }}">

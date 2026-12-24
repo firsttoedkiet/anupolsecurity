@@ -13,6 +13,7 @@ class UserNotification extends Model
         'user_id',
         'role_name',
         'type',
+        'severity',
         'title',
         'body',
         'action_url',

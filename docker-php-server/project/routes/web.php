@@ -35,6 +35,7 @@ use App\Http\Controllers\IncidentController;
 use App\Http\Controllers\ApprovalDelegateController;
 use App\Http\Controllers\ApprovalInboxController;
 use App\Http\Controllers\ApprovalMatrixController;
+use App\Http\Controllers\LineBudgetController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\InvoiceNewController;
 use App\Http\Controllers\ReceiptController;
@@ -262,6 +263,10 @@ Route::group(
         Route::get('approval-delegate', [ApprovalDelegateController::class, 'index'])->name('approval-delegate.index');
         Route::post('approval-delegate', [ApprovalDelegateController::class, 'store'])->name('approval-delegate.store');
         Route::delete('approval-delegate/{id}', [ApprovalDelegateController::class, 'destroy'])->name('approval-delegate.destroy');
+
+        //-------------------------------LINE Budget (TOR SYS-15)-------------------------------------------
+        Route::get('line-budget', [LineBudgetController::class, 'index'])->name('line-budget.index');
+        Route::post('line-budget', [LineBudgetController::class, 'update'])->name('line-budget.update');
 
         //-------------------------------logged History-------------------------------------------
         // Audit logs are immutable (TOR SYS-07): delete routes intentionally removed.

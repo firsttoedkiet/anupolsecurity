@@ -18,13 +18,15 @@ class UserNotificationService
         ?string $body = null,
         ?string $actionUrl = null,
         ?string $relatedType = null,
-        ?int $relatedId = null
+        ?int $relatedId = null,
+        ?string $severity = null
     ): UserNotification {
         return UserNotification::create([
             'parent_id' => $parentId,
             'user_id' => $userId,
             'role_name' => null,
             'type' => $type,
+            'severity' => in_array($severity, ['info', 'warn', 'critical'], true) ? $severity : 'info',
             'title' => $title,
             'body' => $body,
             'action_url' => $actionUrl,
@@ -42,13 +44,15 @@ class UserNotificationService
         ?string $body = null,
         ?string $actionUrl = null,
         ?string $relatedType = null,
-        ?int $relatedId = null
+        ?int $relatedId = null,
+        ?string $severity = null
     ): UserNotification {
         return UserNotification::create([
             'parent_id' => $parentId,
             'user_id' => null,
             'role_name' => $roleName,
             'type' => $type,
+            'severity' => in_array($severity, ['info', 'warn', 'critical'], true) ? $severity : 'info',
             'title' => $title,
             'body' => $body,
             'action_url' => $actionUrl,

@@ -68,7 +68,7 @@
                             </div>
                             <div class="col-md-4">
                                 <label for="condition_status" class="form-label">{{ __('ผลตรวจสภาพชุด') }} <span class="text-danger">*</span></label>
-                                <select name="condition_status" id="condition_status" class="form-select" required>
+                                <select name="condition_status" id="condition_status" class="form-select form-control" style="white-space: nowrap;" required>
                                     <option value="usable" @selected(old('condition_status', 'usable') === 'usable')>{{ __('ผ่านการตรวจสภาพ (เสนอรับซื้อคืน)') }}</option>
                                     <option value="rejected" @selected(old('condition_status') === 'rejected')>{{ __('ไม่ผ่านสภาพ (ไม่รับซื้อคืน)') }}</option>
                                 </select>

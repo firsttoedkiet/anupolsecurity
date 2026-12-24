@@ -145,7 +145,7 @@
                                                     <span class="badge bg-light text-dark border ms-1">{{ $whCondLabels[$tr->warehouse_condition] ?? $tr->warehouse_condition }}</span>
                                                 @endif
                                             @else
-                                                {{ $tr->toLocation?->name ?? __('ย้ายจุดปฏิบัติงาน') }}
+                                                {{ $tr->toLocation?->site_name ?: ($tr->toLocation?->location ?: __('ย้ายจุดปฏิบัติงาน')) }}
                                             @endif
                                         </td>
                                         <td>{{ $tr->scheduled_date?->format('d/m/Y') ?? $tr->transfer_date?->format('d/m/Y') ?? '—' }}</td>

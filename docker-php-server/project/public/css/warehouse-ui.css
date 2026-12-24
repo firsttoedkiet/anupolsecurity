@@ -895,3 +895,11 @@ select.form-control-sm + .select2-container .select2-selection--single .select2-
     color: #0f766e;
     font-weight: 600;
 }
+
+/* Ensure Bootstrap modals render crisply above backdrop inside Berry layout */
+.modal-backdrop {
+    z-index: 1050 !important;
+}
+.modal {
+    z-index: 1060 !important;
+}

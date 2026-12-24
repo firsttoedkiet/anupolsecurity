@@ -71,8 +71,9 @@ class UnitAssetRegisterController extends Controller
             ->orderByDesc('id')
             ->get();
         $locations = \App\Models\ClientLocation::where('parent_id', parentId())
-            ->orderBy('name')
-            ->pluck('name', 'id')
+            ->orderBy('site_name')
+            ->get()
+            ->mapWithKeys(fn ($loc) => [$loc->id => $loc->site_name ?: ($loc->location ?: ('#' . $loc->id))])
             ->toArray();
 
         return view('asset-register.show', compact('register', 'transfers', 'locations'));

@@ -83,7 +83,7 @@
                         <div>
                             <div class="mkt-kv-label">{{ __('จำนวนกำลังพลที่ต้องการ') }}</div>
                             <div class="fs-5 fw-bold" style="color: var(--mkt-navy);">
-                                {{ $survey->guard_headcount ? ($survey->guard_headcount . ' นาย') : __('รอสายตรวจบันทึก') }}
+                                {{ $survey->guard_headcount ? ($survey->guard_headcount . ' ' . __('นาย')) : __('รอสายตรวจบันทึก') }}
                             </div>
                         </div>
                         <div>

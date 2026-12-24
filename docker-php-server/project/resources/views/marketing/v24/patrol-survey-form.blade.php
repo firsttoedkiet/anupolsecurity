@@ -219,20 +219,20 @@
             const $btn = $(this);
             const $hint = $('#patrolGpsHint');
             if (!navigator.geolocation) {
-                $hint.text('เบราว์เซอร์ไม่รองรับการดึงพิกัด GPS กรุณากรอกพิกัดด้วยตนเอง');
+                $hint.text(@json(__('เบราว์เซอร์ไม่รองรับการดึงพิกัด GPS กรุณากรอกพิกัดด้วยตนเอง')));
                 return;
             }
             $btn.prop('disabled', true);
-            $hint.text('กำลังดึงพิกัด GPS ปัจจุบัน...');
+            $hint.text(@json(__('กำลังดึงพิกัด GPS ปัจจุบัน...')));
             navigator.geolocation.getCurrentPosition(
                 function (pos) {
                     $('#patrolLatInput').val(pos.coords.latitude.toFixed(6));
                     $('#patrolLngInput').val(pos.coords.longitude.toFixed(6));
-                    $hint.text('ดึงพิกัดสำเร็จแล้ว');
+                    $hint.text(@json(__('ดึงพิกัดสำเร็จแล้ว')));
                     $btn.prop('disabled', false);
                 },
                 function () {
-                    $hint.text('ไม่สามารถดึงพิกัดได้ กรุณาอนุญาตการเข้าถึงตำแหน่งหรือกรอกพิกัดด้วยตนเอง');
+                    $hint.text(@json(__('ไม่สามารถดึงพิกัดได้ กรุณาอนุญาตการเข้าถึงตำแหน่งหรือกรอกพิกัดด้วยตนเอง')));
                     $btn.prop('disabled', false);
                 },
                 { enableHighAccuracy: true, timeout: 10000 }

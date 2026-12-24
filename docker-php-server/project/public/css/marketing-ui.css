@@ -732,6 +732,19 @@
     opacity: 0.78;
 }
 
+/* Prevent horizontal clipping on standard 1366/1440px desktops in Workspace tables */
+.mkt-page .mkt-table-compact th,
+.mkt-page .mkt-table-compact td {
+    padding: 0.55rem 0.65rem;
+    font-size: 0.85rem;
+}
+
+.mkt-page .mkt-col-desc {
+    max-width: 220px;
+    white-space: normal;
+    word-break: break-word;
+}
+
 .mkt-page .mkt-done-banner {
     background: #ecfdf5;
     border: 1px solid #a7f3d0;

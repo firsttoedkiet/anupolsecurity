@@ -178,8 +178,8 @@
                                         <tr data-search="{{ strtolower(($row['code'] ?? '') . ' ' . ($row['title'] ?? '') . ' ' . ($row['subtitle'] ?? '') . ' ' . $stLabel) }}">
                                             <td class="fw-bold text-nowrap" style="color: var(--mkt-navy);">{{ $row['code'] }}</td>
                                             <td><span class="mkt-pill {{ $typePill }}">{{ $row['type_label'] }}</span></td>
-                                            <td class="fw-semibold">{{ $row['title'] }}</td>
-                                            <td class="small text-muted">{{ \Illuminate\Support\Str::limit($row['subtitle'], 60) }}</td>
+                                            <td class="fw-semibold">{{ \Illuminate\Support\Str::limit($row['title'], 36) }}</td>
+                                            <td class="small text-muted mkt-col-desc">{{ \Illuminate\Support\Str::limit($row['subtitle'], 48) }}</td>
                                             <td><span class="mkt-pill {{ $stPill }}">{{ $stLabel }}</span></td>
                                             <td class="small text-muted text-nowrap">{{ $row['updated_at']?->format('d/m/Y H:i') ?: '-' }}</td>
                                             <td class="text-end text-nowrap">

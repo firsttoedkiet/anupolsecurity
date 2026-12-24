@@ -46,18 +46,24 @@
 @endpush
 
 @section('content')
+    <div class="mkt-page">
     {{ Form::open(['route' => 'personnel-request.store', 'method' => 'POST']) }}
     <div class="row">
         <div class="col-xl-12">
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="mb-0">{{ __('Create') }} — {{ __('personnel request menu') }}</h5>
+            <div class="card mkt-card">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <h5 class="mb-0 fw-bold" style="color: var(--mkt-navy);">
+                        <i class="ti ti-user-plus me-1 text-primary"></i> {{ __('Create') }} — {{ __('personnel request menu') }}
+                    </h5>
+                    @if (!empty($linkedContract))
+                        <span class="mkt-pill mkt-pill-primary">{{ $linkedContract->contract_no }}</span>
+                    @endif
                 </div>
                 <div class="card-body">
                     @if (!empty($linkedContract))
-                        <div class="alert alert-info py-2 px-3 mb-3 small d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div class="mkt-section-box-muted mb-3 small d-flex flex-wrap justify-content-between align-items-center gap-2">
                             <div>
-                                <i class="ti ti-link me-1"></i>
+                                <i class="ti ti-link me-1 text-primary"></i>
                                 <strong>{{ __('อ้างอิงสัญญาจ้าง') }} {{ $linkedContract->contract_no }}</strong>
                                 — {{ $linkedContract->employer_company_name ?: '-' }}
                                 @if (!empty($linkedSurvey?->shift_info))
@@ -76,10 +82,10 @@
                     @endif
                     <div class="row mb-3">
                         <div class="col-md-6 mb-3">
-                            <label class="form-label">เลือกลูกค้าในระบบ (ดึงข้อมูลอัตโนมัติ)</label>
+                            <label class="form-label">{{ __('เลือกลูกค้าในระบบ (ดึงข้อมูลอัตโนมัติ)') }}</label>
                             @php $selectedClientId = old('client_id', $linkedContract->client_id ?? ''); @endphp
-                            <select name="client_id" id="pr_client_autofill_id" class="form-control basic-select" data-placeholder="เลือกลูกค้า">
-                                <option value="">-- ไม่ระบุ / กรอกเอง --</option>
+                            <select name="client_id" id="pr_client_autofill_id" class="form-control basic-select" data-placeholder="{{ __('เลือกลูกค้า') }}">
+                                <option value="">-- {{ __('ไม่ระบุ / กรอกเอง') }} --</option>
                                 @foreach($prClients as $c)
                                     <option value="{{ $c->id }}" @selected((string) $selectedClientId === (string) $c->id)>
                                         {{ $c->users?->name ?? ('Client #' . $c->id) }}
@@ -88,20 +94,23 @@
                             </select>
                         </div>
                         <div class="col-md-6 mb-3">
-                            <label class="form-label">ไซต์งานของลูกค้า</label>
-                            <select name="client_location_id" id="pr_client_location_id" class="form-control basic-select" data-placeholder="เลือกไซต์งาน">
-                                <option value="">-- ไม่ระบุไซต์ --</option>
+                            <label class="form-label">{{ __('ไซต์งานของลูกค้า') }}</label>
+                            <select name="client_location_id" id="pr_client_location_id" class="form-control basic-select" data-placeholder="{{ __('เลือกไซต์งาน') }}">
+                                <option value="">-- {{ __('ไม่ระบุไซต์') }} --</option>
                             </select>
                         </div>
                     </div>
                     @include('personnel-request.partials.form-fields', ['personnelRequest' => $prefill ?? null])
                 </div>
-                <div class="card-footer">
-                    <a href="{{ route('personnel-request.index') }}" class="btn btn-secondary">{{ __('Cancel') }}</a>
-                    {{ Form::submit(__('Save'), ['class' => 'btn btn-secondary btn-rounded']) }}
+                <div class="card-footer d-flex justify-content-between align-items-center">
+                    <a href="{{ !empty($linkedContract) ? route('marketing.v24.contract.show', $linkedContract->id) : route('personnel-request.index') }}" class="btn btn-light border">{{ __('Cancel') }}</a>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="ti ti-send me-1"></i> {{ __('Save') }}
+                    </button>
                 </div>
             </div>
         </div>
     </div>
     {{ Form::close() }}
+    </div>
 @endsection

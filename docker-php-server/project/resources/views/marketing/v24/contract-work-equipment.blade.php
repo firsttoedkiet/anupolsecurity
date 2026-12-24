@@ -37,13 +37,13 @@
                     <div class="card-body">
                         @if ($isEquSent)
                             <div class="mkt-done-banner mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                                <span><i class="ti ti-circle-check me-1"></i> ส่งใบเบิกอุปกรณ์เลขที่ <strong>{{ $linkedEqu->requisition_no }}</strong> ให้แผนกการคลังเรียบร้อยแล้ว (ไม่สามารถกดส่งซ้ำได้)</span>
+                                <span><i class="ti ti-circle-check me-1"></i> {{ __('ส่งใบเบิกอุปกรณ์เลขที่') }} <strong>{{ $linkedEqu->requisition_no }}</strong> {{ __('ให้แผนกการคลังเรียบร้อยแล้ว (ไม่สามารถกดส่งซ้ำได้)') }}</span>
                                 <div class="d-flex gap-2">
                                     <a href="{{ route('stock-requisition.print', encrypt($linkedEqu->id)) }}" target="_blank" class="btn btn-sm btn-outline-secondary bg-white">
-                                        <i class="ti ti-printer me-1"></i> พิมพ์ใบเบิก (ฟอร์มเดิม)
+                                        <i class="ti ti-printer me-1"></i> {{ __('พิมพ์ใบเบิก (ฟอร์มเดิม)') }}
                                     </a>
                                     <a href="{{ route('stock-requisition.show', encrypt($linkedEqu->id)) }}" class="btn btn-sm btn-success">
-                                        <i class="ti ti-external-link me-1"></i> เปิดใบเบิกในระบบคลัง
+                                        <i class="ti ti-external-link me-1"></i> {{ __('เปิดใบเบิกในระบบคลัง') }}
                                     </a>
                                 </div>
                             </div>
@@ -52,25 +52,25 @@
                         {{-- Reference from Site Survey --}}
                         @if ($linkedSurvey && ($linkedSurvey->equipment_notes || $linkedSurvey->special_points))
                             <div class="alert alert-info py-2 px-3 mb-3 small">
-                                <strong><i class="ti ti-clipboard-list me-1"></i> ข้อมูลอ้างอิงจากใบสำรวจ {{ $linkedSurvey->survey_no ?: ('SUR-' . $linkedSurvey->id) }}:</strong>
-                                อุปกรณ์ที่สายตรวจแนะนำ: <strong>{{ $linkedSurvey->equipment_notes ?: '-' }}</strong>
+                                <strong><i class="ti ti-clipboard-list me-1"></i> {{ __('ข้อมูลอ้างอิงจากใบสำรวจ') }} {{ $linkedSurvey->survey_no ?: ('SUR-' . $linkedSurvey->id) }}:</strong>
+                                {{ __('อุปกรณ์ที่สายตรวจแนะนำ') }}: <strong>{{ $linkedSurvey->equipment_notes ?: '-' }}</strong>
                                 @if ($linkedSurvey->special_points)
-                                    | จุดพิเศษ: {{ $linkedSurvey->special_points }}
+                                    | {{ __('จุดพิเศษหน้างาน') }}: {{ $linkedSurvey->special_points }}
                                 @endif
                             </div>
                         @endif
 
                         <div class="row g-3 mb-3">
                             <div class="col-md-4">
-                                <label class="form-label">หน่วยงาน</label>
+                                <label class="form-label">{{ __('หน่วยงาน') }}</label>
                                 <input type="text" class="form-control bg-light" value="{{ $contract->employer_company_name }}" readonly>
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label">สถานที่ปฏิบัติงาน</label>
+                                <label class="form-label">{{ __('สถานที่ปฏิบัติงาน') }}</label>
                                 <input type="text" class="form-control bg-light" value="{{ $contract->site_location_detail }}" readonly>
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label">เลือกคลังสินค้าที่ต้องการเบิก <span class="text-danger">*</span></label>
+                                <label class="form-label">{{ __('เลือกคลังสินค้าที่ต้องการเบิก') }} <span class="text-danger">*</span></label>
                                 <select name="warehouse_id" id="equWarehouseSelect" class="form-control basic-select" required>
                                     @foreach ($warehouses as $wId => $wName)
                                         <option value="{{ $wId }}" @selected((string) $selectedWarehouseId === (string) $wId)>{{ $wName }}</option>
@@ -82,10 +82,10 @@
                         {{-- Real Stock Items Table --}}
                         <div class="border rounded p-3 mb-3">
                             <div class="d-flex justify-content-between align-items-center mb-2">
-                                <h6 class="fw-bold small text-primary mb-0"><i class="ti ti-box me-1"></i> รายการอุปกรณ์จากคลังสินค้า (Stock Items)</h6>
+                                <h6 class="fw-bold small text-primary mb-0"><i class="ti ti-box me-1"></i> {{ __('รายการอุปกรณ์จากคลังสินค้า') }}</h6>
                                 @if (!$isEquSent)
                                     <button type="button" id="equAddRowBtn" class="btn btn-sm btn-outline-primary">
-                                        <i class="ti ti-plus me-1"></i> เพิ่มรายการอุปกรณ์
+                                        <i class="ti ti-plus me-1"></i> {{ __('เพิ่มรายการอุปกรณ์') }}
                                     </button>
                                 @endif
                             </div>
@@ -93,11 +93,11 @@
                                 <table class="table table-bordered align-middle mb-0" id="equItemsTable">
                                     <thead class="table-light">
                                         <tr>
-                                            <th>รายการอุปกรณ์ในคลัง (รหัส / ชื่อ)</th>
-                                            <th class="text-center" style="width:120px;">คงเหลือในคลัง</th>
-                                            <th class="text-center" style="width:110px;">จำนวนที่เบิก</th>
-                                            <th class="text-center" style="width:95px;">หน่วยนับ</th>
-                                            <th style="width:200px;">หมายเหตุ</th>
+                                            <th>{{ __('รายการอุปกรณ์ในคลัง (รหัส / ชื่อ)') }}</th>
+                                            <th class="text-center" style="width:120px;">{{ __('คงเหลือในคลัง') }}</th>
+                                            <th class="text-center" style="width:110px;">{{ __('จำนวนที่เบิก') }}</th>
+                                            <th class="text-center" style="width:95px;">{{ __('หน่วยนับ') }}</th>
+                                            <th style="width:200px;">{{ __('หมายเหตุ') }}</th>
                                             <th style="width:45px;"></th>
                                         </tr>
                                     </thead>
@@ -109,8 +109,8 @@
                                                 </td>
                                                 <td class="text-center equ-stock-badge">-</td>
                                                 <td><input type="number" name="items[{{ $idx }}][quantity]" min="1" class="form-control form-control-sm text-center equ-qty" value="{{ $r['quantity'] ?? 1 }}" required></td>
-                                                <td><input type="text" name="items[{{ $idx }}][unit]" class="form-control form-control-sm text-center" value="{{ $r['unit'] ?? 'ชิ้น' }}"></td>
-                                                <td><input type="text" name="items[{{ $idx }}][remark]" class="form-control form-control-sm" value="{{ $r['remark'] ?? '' }}" placeholder="หมายเหตุ..."></td>
+                                                <td><input type="text" name="items[{{ $idx }}][unit]" class="form-control form-control-sm text-center" value="{{ $r['unit'] ?? __('ชิ้น') }}"></td>
+                                                <td><input type="text" name="items[{{ $idx }}][remark]" class="form-control form-control-sm" value="{{ $r['remark'] ?? '' }}" placeholder="{{ __('หมายเหตุ') }}..."></td>
                                                 <td class="text-center">
                                                     @if (!$isEquSent)
                                                         <button type="button" class="btn btn-xs btn-outline-danger equ-del-row"><i class="ti ti-trash"></i></button>
@@ -126,15 +126,15 @@
                                     <i class="ti ti-info-circle me-1"></i> {{ __('หากจำนวนเบิกมากกว่าคงเหลือ แผนกการคลังสามารถสร้างใบขอซื้อ (Shortage PR) ต่อจากใบเบิกนี้ได้ทันที') }}
                                 </div>
                                 <div class="d-flex align-items-center gap-2">
-                                    <span class="mkt-pill mkt-pill-muted" id="equSummaryCount">0 รายการ · รวม 0 ชิ้น</span>
+                                    <span class="mkt-pill mkt-pill-muted" id="equSummaryCount">0 {{ __('รายการ') }} · {{ __('รวม') }} 0 {{ __('ชิ้น') }}</span>
                                     <span class="mkt-pill mkt-pill-danger d-none" id="equShortageAlert"></span>
                                 </div>
                             </div>
                         </div>
 
                         <div>
-                            <label class="form-label">หมายเหตุเพิ่มเติมถึงแผนกการคลัง</label>
-                            <textarea name="note" rows="2" class="form-control" placeholder="ระบุวันนัดรับอุปกรณ์หรือรายละเอียดเพิ่มเติม...">{{ old('note', $linkedEqu?->purpose_other ?? '') }}</textarea>
+                            <label class="form-label">{{ __('หมายเหตุเพิ่มเติมถึงแผนกการคลัง') }}</label>
+                            <textarea name="note" rows="2" class="form-control" placeholder="{{ __('ระบุวันนัดรับอุปกรณ์หรือรายละเอียดเพิ่มเติม...') }}">{{ old('note', $linkedEqu?->purpose_other ?? '') }}</textarea>
                         </div>
                         </fieldset>
                     </div>
@@ -165,13 +165,24 @@
         const ALL_STOCK_ITEMS = @json($stockItemsJson);
         let rowIdx = $('#equItemsTable tbody tr').length;
 
+        const EQU_I18N = {
+            selectPrompt: @json('-- ' . __('เลือกอุปกรณ์จากคลัง (ไม่บังคับ)') . ' --'),
+            inStock: @json(__('คงเหลือในคลัง')),
+            items: @json(__('รายการ')),
+            total: @json(__('รวม')),
+            pcs: @json(__('ชิ้น')),
+            shortagePrefix: @json(__('คงเหลือในคลัง')),
+            shortageSuffix: @json(__('ไม่พอ')),
+            remarkPlaceholder: @json(__('หมายเหตุ') . '...'),
+        };
+
         function populateSelect($sel, warehouseId, selectedId) {
             const wId = parseInt(warehouseId || 0, 10);
             const filtered = wId > 0 ? ALL_STOCK_ITEMS.filter(i => i.warehouse_id === wId) : ALL_STOCK_ITEMS;
             const list = filtered.length > 0 ? filtered : ALL_STOCK_ITEMS;
-            let html = '<option value="">-- เลือกอุปกรณ์จากคลัง --</option>';
+            let html = '<option value="">' + EQU_I18N.selectPrompt + '</option>';
             list.forEach(item => {
-                const label = (item.code ? '[' + item.code + '] ' : '') + item.name + ' (คงเหลือ: ' + item.quantity + ')';
+                const label = (item.code ? '[' + item.code + '] ' : '') + item.name + ' (' + EQU_I18N.inStock + ': ' + item.quantity + ')';
                 const sel = String(selectedId || '') === String(item.id) ? ' selected' : '';
                 html += `<option value="${item.id}" data-stock="${item.quantity}"${sel}>${label}</option>`;
             });
@@ -198,10 +209,10 @@
                     if (!isNaN(stock) && qty > stock) shortageCount++;
                 }
             });
-            $('#equSummaryCount').text(itemCount + ' รายการ · รวม ' + totalQty + ' ชิ้น');
+            $('#equSummaryCount').text(itemCount + ' ' + EQU_I18N.items + ' · ' + EQU_I18N.total + ' ' + totalQty + ' ' + EQU_I18N.pcs);
             const $alert = $('#equShortageAlert');
             if (shortageCount > 0) {
-                $alert.text('สต็อกไม่พอ ' + shortageCount + ' รายการ').removeClass('d-none');
+                $alert.text(EQU_I18N.shortageSuffix + ': ' + shortageCount + ' ' + EQU_I18N.items).removeClass('d-none');
             } else {
                 $alert.addClass('d-none');
             }
@@ -218,7 +229,7 @@
                 return;
             }
             if (qty > stock) {
-                $badge.html(`<span class="mkt-pill mkt-pill-danger">${stock} (ไม่พอ)</span>`);
+                $badge.html(`<span class="mkt-pill mkt-pill-danger">${stock} (${EQU_I18N.shortageSuffix})</span>`);
             } else {
                 $badge.html(`<span class="mkt-pill mkt-pill-success">${stock}</span>`);
             }
@@ -244,8 +255,8 @@
                 <td><select name="items[${rowIdx}][stock_item_id]" class="form-control form-control-sm basic-select equ-item-select" required></select></td>
                 <td class="text-center equ-stock-badge">-</td>
                 <td><input type="number" name="items[${rowIdx}][quantity]" min="1" class="form-control form-control-sm text-center equ-qty" value="1" required></td>
-                <td><input type="text" name="items[${rowIdx}][unit]" class="form-control form-control-sm text-center" value="ชิ้น"></td>
-                <td><input type="text" name="items[${rowIdx}][remark]" class="form-control form-control-sm" placeholder="หมายเหตุ..."></td>
+                <td><input type="text" name="items[${rowIdx}][unit]" class="form-control form-control-sm text-center" value="${EQU_I18N.pcs}"></td>
+                <td><input type="text" name="items[${rowIdx}][remark]" class="form-control form-control-sm" placeholder="${EQU_I18N.remarkPlaceholder}"></td>
                 <td class="text-center"><button type="button" class="btn btn-xs btn-outline-danger equ-del-row"><i class="ti ti-trash"></i></button></td>
             </tr>`);
             rowIdx++;

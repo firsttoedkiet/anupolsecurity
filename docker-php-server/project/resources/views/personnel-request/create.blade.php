@@ -54,13 +54,34 @@
                     <h5 class="mb-0">{{ __('Create') }} — {{ __('personnel request menu') }}</h5>
                 </div>
                 <div class="card-body">
+                    @if (!empty($linkedContract))
+                        <div class="alert alert-info py-2 px-3 mb-3 small d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div>
+                                <i class="ti ti-link me-1"></i>
+                                <strong>{{ __('อ้างอิงสัญญาจ้าง') }} {{ $linkedContract->contract_no }}</strong>
+                                — {{ $linkedContract->employer_company_name ?: '-' }}
+                                @if (!empty($linkedSurvey?->shift_info))
+                                    | {{ __('กะ') }}: {{ $linkedSurvey->shift_info }}
+                                @endif
+                            </div>
+                            <a href="{{ route('marketing.v24.contract.show', $linkedContract->id) }}" class="btn btn-xs btn-outline-primary bg-white">
+                                {{ __('กลับหน้าสัญญา') }}
+                            </a>
+                        </div>
+                        <input type="hidden" name="security_employment_contract_id" value="{{ $linkedContract->id }}">
+                        @if (!empty($linkedSurvey))
+                            <input type="hidden" name="site_survey_info_id" value="{{ $linkedSurvey->id }}">
+                            <input type="hidden" name="shift_info" value="{{ $linkedSurvey->shift_info }}">
+                        @endif
+                    @endif
                     <div class="row mb-3">
                         <div class="col-md-6 mb-3">
                             <label class="form-label">เลือกลูกค้าในระบบ (ดึงข้อมูลอัตโนมัติ)</label>
+                            @php $selectedClientId = old('client_id', $linkedContract->client_id ?? ''); @endphp
                             <select name="client_id" id="pr_client_autofill_id" class="form-control basic-select" data-placeholder="เลือกลูกค้า">
                                 <option value="">-- ไม่ระบุ / กรอกเอง --</option>
                                 @foreach($prClients as $c)
-                                    <option value="{{ $c->id }}" @selected((string) old('client_id') === (string) $c->id)>
+                                    <option value="{{ $c->id }}" @selected((string) $selectedClientId === (string) $c->id)>
                                         {{ $c->users?->name ?? ('Client #' . $c->id) }}
                                     </option>
                                 @endforeach
@@ -73,7 +94,7 @@
                             </select>
                         </div>
                     </div>
-                    @include('personnel-request.partials.form-fields', ['personnelRequest' => null])
+                    @include('personnel-request.partials.form-fields', ['personnelRequest' => $prefill ?? null])
                 </div>
                 <div class="card-footer">
                     <a href="{{ route('personnel-request.index') }}" class="btn btn-secondary">{{ __('Cancel') }}</a>

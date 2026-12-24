@@ -48,7 +48,7 @@ class PatrolWorkAssignmentController extends Controller
                 && ! $user->can('edit patrol work')
             )
         ) {
-            return redirect()->back()->with('error', __('Permission Denied.'));
+            return redirect()->route('dashboard')->with('error', __('Permission Denied.'));
         }
 
         $perPage = (int) config('patrol.list_per_page', 10);

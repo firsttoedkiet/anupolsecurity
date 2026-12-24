@@ -445,6 +445,12 @@ class ReserveMoneyService
 
     public function approve(ReserveMoney $record, int $userId): ReserveMoney
     {
+        // TOR SYS-02: ห้ามผู้จัดทำอนุมัติเอง
+        if ((int) $record->created_by === $userId
+            || ($record->requester_user_id !== null && (int) $record->requester_user_id === $userId)) {
+            throw new InvalidArgumentException('ไม่สามารถอนุมัติรายการที่ตนเองจัดทำหรือเป็นผู้ขอได้');
+        }
+
         $record->update([
             'status' => ReserveMoney::STATUS_APPROVED,
             'approved_by' => $userId,
@@ -457,12 +463,13 @@ class ReserveMoneyService
     }
 
     /**
-     * @return array{approved: int, skipped: int, errors: list<string>}
+     * @return array{approved: int, skipped: int, self_skipped: int, errors: list<string>}
      */
     public function bulkApproveRecords(array $encryptedIds, int $parentId, int $userId): array
     {
         $approved = 0;
         $skipped = 0;
+        $selfSkipped = 0;
         $errors = [];
 
         foreach ($encryptedIds as $encId) {
@@ -489,13 +496,19 @@ class ReserveMoneyService
                 continue;
             }
 
-            $this->approve($record, $userId);
-            $approved++;
+            try {
+                $this->approve($record, $userId);
+                $approved++;
+            } catch (InvalidArgumentException $e) {
+                // TOR SYS-02: ข้ามรายการที่ผู้จัดทำอนุมัติเอง
+                $selfSkipped++;
+            }
         }
 
         return [
             'approved' => $approved,
             'skipped' => $skipped,
+            'self_skipped' => $selfSkipped,
             'errors' => array_values(array_unique($errors)),
         ];
     }

@@ -245,6 +245,14 @@ class LeaveController extends Controller
             if (! $authUser->can('leave approve')) {
                 $leave->status = $oldStatus;
             }
+
+            // TOR SYS-02: ห้ามอนุมัติใบลาของตนเอง
+            if ($oldStatus !== $leave->status
+                && in_array($leave->status, ['Approved', 'Approve'], true)
+                && (int) $leave->guard_id === (int) $authUser->id) {
+                return redirect()->back()->with('error', __('อนุมัติใบลาของตนเองไม่ได้'));
+            }
+
             $this->leaveService->fillLeaveFromRequest($leave, $request);
 
             if ($request->hasFile('attachment')) {

@@ -342,6 +342,16 @@ class ReceiptController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
+        // TOR SYS-02: ห้ามผู้จัดทำอนุมัติเอง (เฉพาะแถวที่บันทึกผู้จัดทำไว้)
+        if ($receiptModel->created_by !== null && (int) $receiptModel->created_by === (int) \Auth::id()) {
+            $message = __('ไม่สามารถอนุมัติเอกสารที่ตนเองจัดทำได้');
+            if (request()->ajax() || request()->wantsJson()) {
+                return response()->json(['status' => 'error', 'message' => $message], 403);
+            }
+
+            return redirect()->back()->with('error', $message);
+        }
+
         if ($receiptModel->actual_received_amount === null || (float) $receiptModel->actual_received_amount <= 0 || empty($receiptModel->payment_received_date)) {
             $message = 'ไม่สามารถอนุมัติ/ออกใบเสร็จได้ กรุณาระบุยอดเงินที่รับจริง (> 0) และวันที่รับชำระก่อน';
             if (request()->expectsJson() || request()->ajax() || request()->wantsJson()) {
@@ -428,6 +438,16 @@ class ReceiptController extends Controller
 
         if (!$receipt) {
             return redirect()->route('receipt.index')->with('error', __('Receipt not found.'));
+        }
+
+        // TOR SYS-02: ห้ามผู้จัดทำอนุมัติ/ปิดรายการเอง (เฉพาะแถวที่บันทึกผู้จัดทำไว้)
+        if ($receipt->created_by !== null && (int) $receipt->created_by === (int) \Auth::id()) {
+            $message = __('ไม่สามารถอนุมัติเอกสารที่ตนเองจัดทำได้');
+            if ($request->expectsJson() || $request->ajax() || $request->wantsJson()) {
+                return response()->json(['status' => 'error', 'message' => $message], 403);
+            }
+
+            return redirect()->back()->with('error', $message);
         }
 
         if ($receipt->isCompleted()) {

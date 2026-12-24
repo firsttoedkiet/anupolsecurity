@@ -146,6 +146,13 @@ class WageRateAgreementController extends Controller
                 ->with('error', __('ไม่สามารถอนุมัติเอกสารในสถานะนี้ได้'));
         }
 
+        // TOR SYS-02: ห้ามผู้จัดทำอนุมัติเอง
+        if ($agreement->created_by !== null && (int) $agreement->created_by === (int) Auth::id()) {
+            return redirect()
+                ->route('marketing.wage-rates.show', $agreement->id)
+                ->with('error', __('ไม่สามารถอนุมัติเอกสารที่ตนเองจัดทำได้'));
+        }
+
         $agreement->status = WageRateAgreement::STATUS_APPROVED;
         $agreement->approved_by = Auth::id();
         $agreement->approved_at = now();

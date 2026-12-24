@@ -498,6 +498,15 @@ class StockRequisitionController extends Controller
             $id = decrypt($id);
             $pid = parentId();
 
+            // TOR SYS-02: ห้ามผู้จัดทำ/ผู้ขอจ่ายสินค้าใบเบิกของตนเอง
+            $authId = (int) \Auth::id();
+            $existingReq = StockRequisition::where('parent_id', $pid)->find($id);
+            if ($existingReq
+                && ((int) $existingReq->requester_id === $authId
+                    || ($existingReq->created_by !== null && (int) $existingReq->created_by === $authId))) {
+                return redirect()->back()->with('error', __('ไม่สามารถจ่ายสินค้าใบเบิกที่ตนเองจัดทำหรือเป็นผู้ขอได้'));
+            }
+
             try {
                 $lowStockItems = [];
                 $req = DB::transaction(function () use ($id, $pid, &$lowStockItems) {

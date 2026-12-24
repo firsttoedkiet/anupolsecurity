@@ -398,6 +398,11 @@ class PurchaseOrderController extends Controller
         $id = decrypt($id);
         $po = PurchaseOrder::with('items')->where('parent_id', parentId())->findOrFail($id);
 
+        // TOR WH-08: ห้ามผู้จัดทำ PO ยืนยันรับของจากใบสั่งซื้อของตนเอง
+        if ($po->created_by !== null && (int) $po->created_by === (int) \Auth::id()) {
+            return redirect()->back()->with('error', __('ผู้จัดทำเอกสารไม่สามารถยืนยันการรับของเองได้'));
+        }
+
         try {
             $gr = $this->goodsReceiptService->confirmFromPurchaseOrder($po, (int) \Auth::id());
 

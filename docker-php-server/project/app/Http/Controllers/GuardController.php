@@ -496,12 +496,13 @@ class GuardController extends Controller
 
     public function guardNumber()
     {
-        $latestGuard = Guard::where('parent_id', parentId())->latest()->first();
-        if ($latestGuard == null) {
-            return 1;
-        } else {
-            return $latestGuard->guard_id + 1;
-        }
+        return \Illuminate\Support\Facades\DB::transaction(function () {
+            $max = Guard::where('parent_id', parentId())
+                ->lockForUpdate()
+                ->max('guard_id');
+
+            return $max === null ? 1 : ((int) $max) + 1;
+        }, 3);
     }
 
     public function importTemplate()

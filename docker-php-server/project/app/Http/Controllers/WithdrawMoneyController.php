@@ -600,7 +600,12 @@ class WithdrawMoneyController extends Controller
             return redirect()->back()->with('error', $validator->getMessageBag()->first());
         }
 
-        $this->withdrawMoneyService->updateStatus(decrypt($id), parentId(), $request->status);
+        try {
+            $this->withdrawMoneyService->updateStatus(decrypt($id), parentId(), $request->status, (int) \Auth::id());
+        } catch (\InvalidArgumentException $e) {
+            // TOR SYS-02: ห้ามผู้จัดทำอนุมัติเอง
+            return redirect()->back()->with('error', $e->getMessage());
+        }
 
         return redirect()->back()->with('success', __('อัปเดตสถานะเรียบร้อยแล้ว'));
     }

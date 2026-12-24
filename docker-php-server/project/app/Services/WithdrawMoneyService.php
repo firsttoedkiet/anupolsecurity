@@ -762,7 +762,7 @@ class WithdrawMoneyService
      * - เปลี่ยนเป็นอนุมัติ: บวก expense ตามวันเบิก
      * - เลิกอนุมัติ (อนุมัติ→ไม่อนุมัติ): หัก expense ตามวันเบิก
      */
-    public function updateStatus(int $id, int $parentId, string $status): void
+    public function updateStatus(int $id, int $parentId, string $status, ?int $actorId = null): void
     {
         $withdrawal = $this->repository->findById($id, $parentId);
         if (!$withdrawal) {
@@ -777,6 +777,12 @@ class WithdrawMoneyService
 
         if (! in_array($newStatus, ['Approved', 'Rejected', 'Pending'], true)) {
             throw new InvalidArgumentException(__('สถานะไม่ถูกต้อง'));
+        }
+
+        // TOR SYS-02: ห้ามผู้จัดทำอนุมัติเอง (ตารางนี้ไม่มี created_by ใช้ guard_id ผู้ขอเบิก)
+        $actorId = $actorId ?? (int) \Auth::id();
+        if ($newStatus === 'Approved' && $actorId > 0 && (int) $withdrawal->guard_id === $actorId) {
+            throw new InvalidArgumentException('ไม่สามารถอนุมัติรายการเบิกเงินของตนเองได้');
         }
 
         $date = $withdrawal->withdraw_date ? Carbon::parse($withdrawal->withdraw_date)->format('Y-m-d') : null;
@@ -813,8 +819,13 @@ class WithdrawMoneyService
             if (! $withdrawal || $withdrawal->status !== 'Pending') {
                 continue;
             }
-            $this->updateStatus($id, $parentId, $status);
-            $processed++;
+            try {
+                $this->updateStatus($id, $parentId, $status);
+                $processed++;
+            } catch (InvalidArgumentException $e) {
+                // TOR SYS-02: ข้ามรายการที่ผู้จัดทำอนุมัติเอง
+                continue;
+            }
         }
 
         return $processed;

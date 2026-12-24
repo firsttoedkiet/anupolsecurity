@@ -453,6 +453,12 @@ class StockRequisitionController extends Controller
         $pid = $user->type === 'owner' ? $user->id : ($user->parent_id ?? $user->id);
         $req = StockRequisition::where('parent_id', $pid)->findOrFail($id);
 
+        // TOR SYS-02: ห้ามผูจัดทำอนุมัติเอง
+        if ((int) $req->requester_id === (int) $user->id
+            || ($req->created_by !== null && (int) $req->created_by === (int) $user->id)) {
+            return response()->json(['success' => false, 'message' => 'ไม่สามารถอนุมัติใบเบิกที่ตนเองจัดทำได้'], 403);
+        }
+
         if ($req->status !== 'submitted') {
             return response()->json(['success' => false, 'message' => 'สถานะไม่ถูกต้อง'], 400);
         }
@@ -487,14 +493,30 @@ class StockRequisitionController extends Controller
         }
 
         $pid = $user->type === 'owner' ? $user->id : ($user->parent_id ?? $user->id);
-        $req = StockRequisition::with('items.stockItem')->where('parent_id', $pid)->findOrFail($id);
+        $req = StockRequisition::where('parent_id', $pid)->findOrFail($id);
+
+        // TOR SYS-02: ห้ามผู้จัดทำ/ผู้ขอจ่ายสินค้าใบเบิกของตนเอง
+        if ((int) $req->requester_id === (int) $user->id
+            || ($req->created_by !== null && (int) $req->created_by === (int) $user->id)) {
+            return response()->json(['success' => false, 'message' => 'ไม่สามารถจ่ายสินค้าใบเบิกที่ตนเองจัดทำหรือเป็นผู้ขอได้'], 403);
+        }
 
         if (!in_array($req->status, ['submitted', 'approved'])) {
             return response()->json(['success' => false, 'message' => 'สถานะไม่ถูกต้อง'], 400);
         }
 
         try {
-            $missingItemMessage = DB::transaction(function () use ($req, $pid, $user) {
+            $missingItemMessage = DB::transaction(function () use ($id, $pid, $user) {
+                // lock แถวใบเบิกก่อนอ่านรายการ เพื่อกันการจ่ายซ้ำเมื่อเรียกพร้อมกัน
+                $req = StockRequisition::with('items.stockItem')
+                    ->where('parent_id', $pid)
+                    ->lockForUpdate()
+                    ->findOrFail($id);
+
+                if (!in_array($req->status, ['submitted', 'approved'], true)) {
+                    throw new InvalidArgumentException(__('สถานะไม่ถูกต้อง'));
+                }
+
                 foreach ($req->items as $item) {
                     $stockItem = StockItem::where('id', $item->stock_item_id)
                         ->where('parent_id', $pid)
@@ -519,7 +541,7 @@ class StockRequisitionController extends Controller
                 $req->save();
 
                 return null;
-            });
+            }, 3);
 
             if ($missingItemMessage !== null) {
                 return response()->json([

@@ -444,12 +444,13 @@ class ClientController extends Controller
     }
     public function clientNumber()
     {
-        $latestclient = Client::where('parent_id', parentId())->latest()->first();
-        if ($latestclient == null) {
-            return 1;
-        } else {
-            return $latestclient->client_id + 1;
-        }
+        return \Illuminate\Support\Facades\DB::transaction(function () {
+            $max = Client::where('parent_id', parentId())
+                ->lockForUpdate()
+                ->max('client_id');
+
+            return $max === null ? 1 : ((int) $max) + 1;
+        }, 3);
     }
 
     public function importTemplate()

@@ -109,6 +109,11 @@ class LeaveController extends Controller
         $parentId = parentId();
         $leave = Leave::where('parent_id', $parentId)->findOrFail($id);
 
+        // TOR SYS-02: ห้ามอนุมัติใบลาของตนเอง
+        if ((int) $leave->guard_id === (int) $user->id) {
+            return response()->json(['status' => 'error', 'message' => 'อนุมัติใบลาของตนเองไม่ได้'], 403);
+        }
+
         $leave->status = 'Approved';
         $leave->save();
 
@@ -142,6 +147,11 @@ class LeaveController extends Controller
 
         $parentId = parentId();
         $leave = Leave::where('parent_id', $parentId)->findOrFail($id);
+
+        // TOR SYS-02: ห้ามอนุมัติใบลาของตนเอง
+        if ((int) $leave->guard_id === (int) $user->id) {
+            return response()->json(['status' => 'error', 'message' => 'อนุมัติใบลาของตนเองไม่ได้'], 403);
+        }
 
         $leave->status = 'Reject';
         $leave->save();
@@ -239,6 +249,12 @@ class LeaveController extends Controller
         }
 
         $leave = Leave::findOrFail($id);
+
+        // TOR SYS-02: ห้ามอนุมัติใบลาของตนเอง
+        if ((int) $leave->guard_id === (int) $user->id) {
+            return response()->json(['status' => 'error', 'message' => 'อนุมัติใบลาของตนเองไม่ได้'], 403);
+        }
+
         $leave->status = 'Approved';
         $leave->save();
 
@@ -270,6 +286,12 @@ class LeaveController extends Controller
         }
 
         $leave = Leave::findOrFail($id);
+
+        // TOR SYS-02: ห้ามอนุมัติใบลาของตนเอง
+        if ((int) $leave->guard_id === (int) $user->id) {
+            return response()->json(['status' => 'error', 'message' => 'อนุมัติใบลาของตนเองไม่ได้'], 403);
+        }
+
         $leave->status = 'Reject';
         $leave->save();
 

@@ -209,7 +209,12 @@ class ReserveMoneyController extends Controller
             return redirect()->back()->with('error', __('อนุมัติแล้ว'));
         }
 
-        $this->reserveMoneyService->approve($record, \Auth::id());
+        try {
+            $this->reserveMoneyService->approve($record, \Auth::id());
+        } catch (\InvalidArgumentException $e) {
+            // TOR SYS-02: ห้ามผู้จัดทำอนุมัติเอง
+            return redirect()->back()->with('error', $e->getMessage());
+        }
 
         return redirect()->back()->with('success', __('อนุมัติสำเร็จ'));
     }
@@ -246,7 +251,13 @@ class ReserveMoneyController extends Controller
         }
 
         $message = __('Approved :count reserve money request(s).', ['count' => $result['approved']]);
-        if ($result['skipped'] > 0) {
+        if (! empty($result['self_skipped'])) {
+            // TOR SYS-02: รายงานจำนวนรายการที่ผู้จัดทำอนุมัติเองไม่ได้
+            $message = __('อนุมัติ :approved รายการ, ข้าม :skipped รายการ (ผู้จัดทำอนุมัติเองไม่ได้)', [
+                'approved' => $result['approved'],
+                'skipped' => $result['self_skipped'],
+            ]);
+        } elseif ($result['skipped'] > 0) {
             $message .= ' ' . __('Skipped :count already approved.', ['count' => $result['skipped']]);
         }
 

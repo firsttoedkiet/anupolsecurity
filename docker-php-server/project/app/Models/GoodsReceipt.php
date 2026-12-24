@@ -61,12 +61,22 @@ class GoodsReceipt extends Model
 
     public static function generateReferenceNo(int $parentId): string
     {
-        $month = date('m');
-        $count = static::where('parent_id', $parentId)
-            ->whereMonth('created_at', (int) $month)
-            ->whereYear('created_at', date('Y'))
-            ->count();
-        $running = $count + 1;
-        return 'GRPC-' . $month . '-' . str_pad((string) $running, 4, '0', STR_PAD_LEFT);
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($parentId) {
+            $prefix = 'GRPC-' . date('m') . '-';
+
+            $values = static::where('parent_id', $parentId)
+                ->where('reference_no', 'like', $prefix . '%')
+                ->lockForUpdate()
+                ->pluck('reference_no');
+
+            $max = 0;
+            foreach ($values as $value) {
+                if (preg_match('#^' . preg_quote($prefix, '#') . '(\d+)$#', (string) $value, $m)) {
+                    $max = max($max, (int) $m[1]);
+                }
+            }
+
+            return $prefix . str_pad((string) ($max + 1), 4, '0', STR_PAD_LEFT);
+        }, 3);
     }
 }

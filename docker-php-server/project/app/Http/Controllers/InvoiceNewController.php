@@ -522,6 +522,16 @@ class InvoiceNewController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
+        // TOR SYS-02: ห้ามผู้จัดทำอนุมัติเอง (เฉพาะแถวที่บันทึกผู้จัดทำไว้)
+        if ($invoice->created_by !== null && (int) $invoice->created_by === (int) \Auth::id()) {
+            $message = __('ไม่สามารถอนุมัติเอกสารที่ตนเองจัดทำได้');
+            if (request()->ajax() || request()->wantsJson()) {
+                return response()->json(['status' => 'error', 'message' => $message], 403);
+            }
+
+            return redirect()->back()->with('error', $message);
+        }
+
         if (!$this->service->approveInvoice($invoice)) {
             if (request()->ajax() || request()->wantsJson()) {
                 return response()->json([

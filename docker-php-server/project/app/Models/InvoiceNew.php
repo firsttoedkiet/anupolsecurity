@@ -42,6 +42,7 @@ class InvoiceNew extends Model
         'sign_invoice_receiver',
         'sign_invoice_submitter',
         'sign_authorized_signatory',
+        'created_by',
     ];
 
     protected $casts = [

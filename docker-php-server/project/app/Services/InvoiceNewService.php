@@ -519,6 +519,8 @@ class InvoiceNewService
         $data['book_no'] = $data['book_no'] ?? '001';
         $data['ref_no'] = $data['ref_no'] ?? getInvoiceNewRefNo($this->resolveRefNoDate($data));
         $data['status'] = InvoiceNew::STATUS_PENDING;
+        // TOR SYS-02: บันทึกผู้จัดทำเพื่อกันการอนุมัติเอกสารของตนเอง
+        $data['created_by'] = \Auth::check() ? \Auth::id() : null;
 
         $data = $this->enrichCustomerFieldsFromClient($data, $parentId);
 
@@ -657,6 +659,12 @@ class InvoiceNewService
 
             if ($clientUserId !== null && (int) $invoice->client_id !== $clientUserId) {
                 $errors[] = __('Permission Denied.');
+                continue;
+            }
+
+            // TOR SYS-02: ห้ามผู้จัดทำอนุมัติเอง (ข้ามเฉพาะแถวที่บันทึกผู้จัดทำไว้)
+            if ($invoice->created_by !== null && (int) $invoice->created_by === (int) \Auth::id()) {
+                $skipped++;
                 continue;
             }
 

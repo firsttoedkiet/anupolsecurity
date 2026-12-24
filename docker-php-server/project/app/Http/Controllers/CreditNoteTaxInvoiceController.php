@@ -363,6 +363,16 @@ class CreditNoteTaxInvoiceController extends Controller
             return redirect()->route('credit-note-tax-invoice.index')->with('error', __('Document not found.'));
         }
 
+        // TOR SYS-02: ห้ามผู้จัดทำอนุมัติเอง (เฉพาะแถวที่บันทึกผู้จัดทำไว้)
+        if ($creditNote->created_by !== null && (int) $creditNote->created_by === (int) \Auth::id()) {
+            $message = __('ไม่สามารถอนุมัติเอกสารที่ตนเองจัดทำได้');
+            if (request()->ajax() || request()->wantsJson()) {
+                return response()->json(['status' => 'error', 'message' => $message], 403);
+            }
+
+            return redirect()->back()->with('error', $message);
+        }
+
         if (!$this->service->approveCreditNote($creditNote)) {
             if (request()->ajax() || request()->wantsJson()) {
                 return response()->json([

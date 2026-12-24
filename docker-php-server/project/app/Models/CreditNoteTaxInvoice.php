@@ -36,6 +36,7 @@ class CreditNoteTaxInvoice extends Model
         'sign_recipient',
         'sign_authorized_signatory',
         'sign_customer',
+        'created_by',
     ];
 
     protected $casts = [

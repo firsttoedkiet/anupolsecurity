@@ -233,6 +233,11 @@ class MarketingWorkflowController extends Controller
         $parentId = (int) parentId();
         $survey = SiteSurveyInfo::query()->where('parent_id', $parentId)->findOrFail($id);
 
+        // TOR SYS-02: ห้ามผู้จัดทำอนุมัติผลสำรวจของตนเอง (ใช้ requested_by เป็นผู้จัดทำ)
+        if ($survey->requested_by !== null && (int) $survey->requested_by === (int) Auth::id()) {
+            return redirect()->back()->with('error', __('ไม่สามารถอนุมัติผลสำรวจที่ตนเองจัดทำได้'));
+        }
+
         $data = $request->validate([
             'decision' => 'required|in:approve,return',
             'op_review_note' => 'required_if:decision,return|nullable|string|max:2000',
@@ -908,6 +913,11 @@ class MarketingWorkflowController extends Controller
 
         $parentId = (int) parentId();
         $contract = SecurityEmploymentContract::query()->where('parent_id', $parentId)->findOrFail($id);
+
+        // TOR SYS-02: ห้ามผู้จัดทำอนุมัติสัญญาของตนเอง
+        if ($contract->created_by !== null && (int) $contract->created_by === (int) Auth::id()) {
+            return redirect()->back()->with('error', __('ไม่สามารถอนุมัติสัญญาที่ตนเองจัดทำได้'));
+        }
 
         $data = $request->validate([
             'decision' => 'required|in:approve,reject',

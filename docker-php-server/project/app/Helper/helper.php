@@ -1207,12 +1207,13 @@ if (!function_exists('userPayrollRateUnit')) {
 if (!function_exists('getPayrollPrefix')) {
     function getPayrollPrefix()
     {
-        $latestinvoice = PayRoll::where('parent_id', parentId())->latest()->first();
-        if ($latestinvoice == null) {
-            return 1;
-        } else {
-            return $latestinvoice->payroll_id + 1;
-        }
+        return DB::transaction(function () {
+            $max = PayRoll::where('parent_id', parentId())
+                ->lockForUpdate()
+                ->max('payroll_id');
+
+            return $max === null ? 1 : ((int) $max) + 1;
+        }, 3);
     }
 }
 
@@ -1227,12 +1228,13 @@ if (!function_exists('invoicePrefix')) {
 if (!function_exists('getInvoicePrefix')) {
     function getInvoicePrefix()
     {
-        $latestinvoice = Invoice::where('parent_id', parentId())->latest()->first();
-        if ($latestinvoice == null) {
-            return 1;
-        } else {
-            return $latestinvoice->invoice_prefix_id + 1;
-        }
+        return DB::transaction(function () {
+            $max = Invoice::where('parent_id', parentId())
+                ->lockForUpdate()
+                ->max('invoice_prefix_id');
+
+            return $max === null ? 1 : ((int) $max) + 1;
+        }, 3);
     }
 }
 
@@ -1247,8 +1249,13 @@ if (!function_exists('invoiceNewPrefix')) {
 if (!function_exists('getInvoiceNewPrefix')) {
     function getInvoiceNewPrefix()
     {
-        $latest = \App\Models\InvoiceNew::where('parent_id', parentId())->latest()->first();
-        return $latest ? $latest->invoice_prefix_id + 1 : 1;
+        return DB::transaction(function () {
+            $max = \App\Models\InvoiceNew::where('parent_id', parentId())
+                ->lockForUpdate()
+                ->max('invoice_prefix_id');
+
+            return $max === null ? 1 : ((int) $max) + 1;
+        }, 3);
     }
 }
 
@@ -1278,18 +1285,21 @@ if (!function_exists('getInvoiceNewRefNo')) {
         $month = (int) $date->format('m');
         $prefix = sprintf('%02d%02d-', $yearShort, $month);
 
-        $invoices = \App\Models\InvoiceNew::where('parent_id', parentId())
-            ->where('ref_no', 'like', $prefix.'%')
-            ->pluck('ref_no');
+        return DB::transaction(function () use ($prefix) {
+            $invoices = \App\Models\InvoiceNew::where('parent_id', parentId())
+                ->where('ref_no', 'like', $prefix.'%')
+                ->lockForUpdate()
+                ->pluck('ref_no');
 
-        $maxSeq = 0;
-        foreach ($invoices as $refNo) {
-            if (preg_match('#^'.preg_quote($prefix, '#').'(\d+)$#', $refNo, $m)) {
-                $maxSeq = max($maxSeq, (int) $m[1]);
+            $maxSeq = 0;
+            foreach ($invoices as $refNo) {
+                if (preg_match('#^'.preg_quote($prefix, '#').'(\d+)$#', $refNo, $m)) {
+                    $maxSeq = max($maxSeq, (int) $m[1]);
+                }
             }
-        }
 
-        return $prefix.str_pad((string) ($maxSeq + 1), 3, '0', STR_PAD_LEFT);
+            return $prefix.str_pad((string) ($maxSeq + 1), 3, '0', STR_PAD_LEFT);
+        }, 3);
     }
 }
 
@@ -1330,18 +1340,21 @@ if (!function_exists('getReceiptRefNo')) {
         $month = (int) $date->format('m');
         $prefix = 'R' . sprintf('%02d%02d-', $yearShort, $month);
 
-        $receipts = \App\Models\Receipt::where('parent_id', parentId())
-            ->where('ref_no', 'like', $prefix.'%')
-            ->pluck('ref_no');
+        return DB::transaction(function () use ($prefix) {
+            $receipts = \App\Models\Receipt::where('parent_id', parentId())
+                ->where('ref_no', 'like', $prefix.'%')
+                ->lockForUpdate()
+                ->pluck('ref_no');
 
-        $maxSeq = 0;
-        foreach ($receipts as $refNo) {
-            if (preg_match('#^'.preg_quote($prefix, '#').'(\d+)$#', $refNo, $m)) {
-                $maxSeq = max($maxSeq, (int) $m[1]);
+            $maxSeq = 0;
+            foreach ($receipts as $refNo) {
+                if (preg_match('#^'.preg_quote($prefix, '#').'(\d+)$#', $refNo, $m)) {
+                    $maxSeq = max($maxSeq, (int) $m[1]);
+                }
             }
-        }
 
-        return $prefix.str_pad((string) ($maxSeq + 1), 3, '0', STR_PAD_LEFT);
+            return $prefix.str_pad((string) ($maxSeq + 1), 3, '0', STR_PAD_LEFT);
+        }, 3);
     }
 }
 
@@ -1352,18 +1365,21 @@ if (!function_exists('getCreditNoteTaxInvoiceRefNo')) {
         $yearShort = $buddhistYear % 100;
         $prefix = 'CN' . sprintf('%02d-', $yearShort);
 
-        $docs = \App\Models\CreditNoteTaxInvoice::where('parent_id', parentId())
-            ->where('ref_no', 'like', $prefix . '%')
-            ->pluck('ref_no');
+        return DB::transaction(function () use ($prefix) {
+            $docs = \App\Models\CreditNoteTaxInvoice::where('parent_id', parentId())
+                ->where('ref_no', 'like', $prefix . '%')
+                ->lockForUpdate()
+                ->pluck('ref_no');
 
-        $maxSeq = 0;
-        foreach ($docs as $refNo) {
-            if (preg_match('#^CN\d+-(\d+)$#', $refNo, $m)) {
-                $maxSeq = max($maxSeq, (int) $m[1]);
+            $maxSeq = 0;
+            foreach ($docs as $refNo) {
+                if (preg_match('#^'.preg_quote($prefix, '#').'(\d+)$#', $refNo, $m)) {
+                    $maxSeq = max($maxSeq, (int) $m[1]);
+                }
             }
-        }
 
-        return $prefix . ($maxSeq + 1);
+            return $prefix . ($maxSeq + 1);
+        }, 3);
     }
 }
 
@@ -1390,15 +1406,22 @@ if (!function_exists('getQuotationPrefix')) {
         }
 
         $prefix = $buddhistYear . '/';
-        $latest = \App\Models\Quotation::where('parent_id', $parentId)
-            ->where('quotation_prefix_id', 'like', $prefix . '%')
-            ->orderBy('id', 'desc')
-            ->first();
-        $nextSeq = 1;
-        if ($latest && preg_match('#^(\d+)/(\d+)$#', $latest->quotation_prefix_id, $m)) {
-            $nextSeq = (int) $m[2] + 1;
-        }
-        return $buddhistYear . '/' . str_pad((string) $nextSeq, 5, '0', STR_PAD_LEFT);
+
+        return DB::transaction(function () use ($parentId, $prefix) {
+            $values = \App\Models\Quotation::where('parent_id', $parentId)
+                ->where('quotation_prefix_id', 'like', $prefix . '%')
+                ->lockForUpdate()
+                ->pluck('quotation_prefix_id');
+
+            $maxSeq = 0;
+            foreach ($values as $value) {
+                if (preg_match('#^'.preg_quote($prefix, '#').'(\d+)$#', (string) $value, $m)) {
+                    $maxSeq = max($maxSeq, (int) $m[1]);
+                }
+            }
+
+            return $prefix . str_pad((string) ($maxSeq + 1), 5, '0', STR_PAD_LEFT);
+        }, 3);
     }
 }
 
@@ -3148,5 +3171,25 @@ if (!function_exists('bahtText')) {
             $result .= 'ถ้วน';
         }
         return $result;
+    }
+}
+
+if (! function_exists('nextNumericSequenceValue')) {
+    /**
+     * จองเลข running แบบ atomic (TOR SYS-01/MK-06): SELECT MAX(...) FOR UPDATE
+     * ภายใน transaction + retry กัน deadlock — ใช้แทน count()+1 / latest()+1
+     *
+     * @param  class-string<\Illuminate\Database\Eloquent\Model>  $modelClass
+     */
+    function nextNumericSequenceValue(string $modelClass, string $column, int $parentId): int
+    {
+        return \DB::transaction(function () use ($modelClass, $column, $parentId) {
+            $max = $modelClass::where('parent_id', $parentId)
+                ->whereNotNull($column)
+                ->lockForUpdate()
+                ->max($column);
+
+            return ((int) $max) + 1;
+        }, 3);
     }
 }

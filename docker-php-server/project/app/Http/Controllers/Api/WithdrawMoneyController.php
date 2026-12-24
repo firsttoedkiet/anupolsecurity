@@ -670,7 +670,15 @@ class WithdrawMoneyController extends Controller
             if ($record->isApproved()) {
                 return response()->json(['success' => false, 'message' => __('อนุมัติแล้ว')], 422);
             }
-            $this->reserveMoneyService->approve($record, (int) $user->id);
+            try {
+                $this->reserveMoneyService->approve($record, (int) $user->id);
+            } catch (\InvalidArgumentException $e) {
+                // TOR SYS-02: ห้ามผู้จัดทำอนุมัติเอง
+                return response()->json([
+                    'success' => false,
+                    'message' => $e->getMessage(),
+                ], 422);
+            }
 
             return response()->json([
                 'success' => true,
@@ -679,7 +687,7 @@ class WithdrawMoneyController extends Controller
         }
 
         try {
-            $this->withdrawMoneyService->updateStatus((int) $id, $pid, $request->status);
+            $this->withdrawMoneyService->updateStatus((int) $id, $pid, $request->status, (int) $user->id);
         } catch (InvalidArgumentException $e) {
             return response()->json([
                 'success' => false,

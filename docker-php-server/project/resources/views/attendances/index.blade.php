@@ -62,6 +62,18 @@
                                 <i class="ti ti-file-export align-text-bottom"></i>
                                 {{ __('Export Excel') }}
                             </a>
+                            @if (Gate::check('manage attendance'))
+                                <form method="POST" action="{{ route('exports.start', 'attendance') }}" class="d-inline">
+                                    @csrf
+                                    @foreach (array_filter(['date_from' => request('date_from'), 'date_to' => request('date_to'), 'client' => request('client'), 'guard_id' => request('guard_id')]) as $fk => $fv)
+                                        <input type="hidden" name="{{ $fk }}" value="{{ $fv }}">
+                                    @endforeach
+                                    <button type="submit" class="btn btn-outline-success" title="ให้ระบบสร้างไฟล์ในเบื้องหลัง เหมาะกับช่วงข้อมูลมาก">
+                                        <i class="ti ti-loader align-text-bottom"></i>
+                                        {{ __('Export เบื้องหลัง') }}
+                                    </button>
+                                </form>
+                            @endif
                             <a class="btn btn-primary"
                                 href="{{ route('attendance.report', array_filter(['date_from' => request('date_from'), 'date_to' => request('date_to'), 'client' => request('client'), 'guard_id' => request('guard_id')])) }}">
                                 <i class="ti ti-report align-text-bottom"></i>

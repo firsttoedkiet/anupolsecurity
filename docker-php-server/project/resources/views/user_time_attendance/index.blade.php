@@ -24,6 +24,18 @@
                                 <i class="ti ti-file-export align-text-bottom"></i>
                                 {{ __('Export Excel') }}
                             </a>
+                            @if (Gate::check('manage user time attendance'))
+                                <form method="POST" action="{{ route('exports.start', 'user-time-attendance') }}" class="d-inline">
+                                    @csrf
+                                    @foreach (array_filter(['date_from' => request('date_from'), 'date_to' => request('date_to'), 'user_id' => request('user_id', request('guard_id'))]) as $fk => $fv)
+                                        <input type="hidden" name="{{ $fk }}" value="{{ $fv }}">
+                                    @endforeach
+                                    <button type="submit" class="btn btn-outline-success" title="ให้ระบบสร้างไฟล์ในเบื้องหลัง เหมาะกับช่วงข้อมูลมาก">
+                                        <i class="ti ti-loader align-text-bottom"></i>
+                                        {{ __('Export เบื้องหลัง') }}
+                                    </button>
+                                </form>
+                            @endif
                             @if (Gate::check('create user time attendance'))
                                 <a class="btn btn-secondary customModal" href="#" data-size="xl"
                                     data-url="{{ route('user-time-attendance.create') }}"

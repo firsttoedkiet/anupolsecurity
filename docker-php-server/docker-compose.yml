@@ -10,6 +10,25 @@ services:
     volumes:
       - ./project:/var/www/html
 
+  # TOR SYS-06: worker สำหรับ background export / งาน queue
+  # เปิดใช้จริง: ตั้ง QUEUE_CONNECTION=database (หรือ redis) ใน project/.env — ถ้าเป็น sync worker จะนอนเฉยๆ
+  queue-worker:
+    build: .
+    container_name: anupolsecurity-queue-worker
+    restart: unless-stopped
+    networks:
+      webnet:
+        aliases:
+          - anupolsecurity-queue-worker
+    volumes:
+      - ./project:/var/www/html
+    environment:
+      TZ: Asia/Bangkok
+      QUEUE_CONNECTION: ${QUEUE_CONNECTION:-sync}
+    command: sh -c 'if [ "$$QUEUE_CONNECTION" = "sync" ]; then echo "[queue] QUEUE_CONNECTION=sync — งาน queue จะรัน inline ใน request; ตั้งเป็น database/redis เพื่อให้ worker ทำงานจริง"; while true; do sleep 3600; done; fi; php artisan queue:work --sleep=3 --tries=1 --max-time=3600'
+    depends_on:
+      - app
+
   node-scheduler:
     build: ./node-scheduler
     container_name: anupolsecurity-node-scheduler

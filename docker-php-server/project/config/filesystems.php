@@ -46,6 +46,14 @@ return [
             'throw' => false,
         ],
 
+        // TOR SYS-06: ไฟล์ export ที่สร้างเบื้องหลัง — ไม่ expose ผ่าน symlink /storage
+        'exports' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/exports'),
+            'visibility' => 'private',
+            'throw' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

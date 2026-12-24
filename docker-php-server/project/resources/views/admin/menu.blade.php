@@ -522,6 +522,14 @@
                             </a>
                         </li>
                     @endif
+                    @if (Gate::check('manage attendance') || Gate::check('manage user time attendance') || Gate::check('show attendance missing checkin') || Gate::check('show attendance late absent report'))
+                        <li class="pc-item {{ $routeName === 'exports.index' ? 'active' : '' }}">
+                            <a href="{{ route('exports.index') }}" class="pc-link">
+                                <span class="pc-micon"><i class="ti ti-file-import"></i></span>
+                                <span class="pc-mtext">{{ __('รายการส่งออก') }}</span>
+                            </a>
+                        </li>
+                    @endif
                     @if (Gate::check('manage leave'))
                         <li
                             class="pc-item pc-hasmenu {{ in_array($routeName, ['today.leave', 'leave.index', 'leave.create', 'leave.edit', 'leave.show']) ? 'pc-trigger active' : '' }}">

@@ -36,6 +36,7 @@ use App\Http\Controllers\ApprovalDelegateController;
 use App\Http\Controllers\ApprovalInboxController;
 use App\Http\Controllers\ApprovalMatrixController;
 use App\Http\Controllers\LineBudgetController;
+use App\Http\Controllers\ExportController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\InvoiceNewController;
 use App\Http\Controllers\ReceiptController;
@@ -267,6 +268,11 @@ Route::group(
         //-------------------------------LINE Budget (TOR SYS-15)-------------------------------------------
         Route::get('line-budget', [LineBudgetController::class, 'index'])->name('line-budget.index');
         Route::post('line-budget', [LineBudgetController::class, 'update'])->name('line-budget.update');
+
+        //-------------------------------Background export (TOR SYS-06)-------------------------------------
+        Route::get('exports', [ExportController::class, 'index'])->name('exports.index');
+        Route::post('exports/{module}', [ExportController::class, 'start'])->name('exports.start');
+        Route::get('exports/{id}/download', [ExportController::class, 'download'])->name('exports.download');
 
         //-------------------------------logged History-------------------------------------------
         // Audit logs are immutable (TOR SYS-07): delete routes intentionally removed.

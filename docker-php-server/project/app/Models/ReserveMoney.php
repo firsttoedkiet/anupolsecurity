@@ -3,12 +3,13 @@
 namespace App\Models;
 
 use App\Models\Concerns\AuditableChanges;
+use App\Models\Concerns\RecordsApprovalDecisions;
 use App\Models\Concerns\Voidable;
 use Illuminate\Database\Eloquent\Model;
 
 class ReserveMoney extends Model
 {
-    use AuditableChanges, Voidable;
+    use AuditableChanges, Voidable, RecordsApprovalDecisions;
 
     protected $table = 'reserve_money';
 
@@ -17,6 +18,7 @@ class ReserveMoney extends Model
 
     public const STATUS_PENDING = 'pending';
     public const STATUS_APPROVED = 'approved';
+    public const STATUS_REJECTED = 'rejected';
 
     public static $typeLabels = [
         self::TYPE_GENERAL => 'สำรองเบิกเงินทั่วไป',
@@ -26,6 +28,7 @@ class ReserveMoney extends Model
     public static $statusLabels = [
         self::STATUS_PENDING => 'รออนุมัติ',
         self::STATUS_APPROVED => 'อนุมัติแล้ว',
+        self::STATUS_REJECTED => 'ปฏิเสธแล้ว',
     ];
 
     protected $fillable = [
@@ -41,12 +44,16 @@ class ReserveMoney extends Model
         'status',
         'approved_by',
         'approved_at',
+        'rejected_by',
+        'rejected_at',
+        'reject_reason',
     ];
 
     protected $casts = [
         'reserve_date' => 'date',
         'attachments' => 'array',
         'approved_at' => 'datetime',
+        'rejected_at' => 'datetime',
     ];
 
     public function items()
@@ -77,6 +84,11 @@ class ReserveMoney extends Model
     public function isPending(): bool
     {
         return $this->status === self::STATUS_PENDING;
+    }
+
+    public function isRejected(): bool
+    {
+        return $this->status === self::STATUS_REJECTED;
     }
 
     public function approver()

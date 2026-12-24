@@ -597,13 +597,27 @@ class JobApplicationController extends Controller
         }
     }
 
-    public function reject($id)
+    public function reject(Request $request, $id)
     {
         if (\Auth::user()->canApproveJobApplication()) {
             $application = JobApplication::where('parent_id', parentId())->findOrFail($id);
+
+            $reason = trim((string) $request->input('reject_reason'));
+            if ($reason === '') {
+                if (request()->ajax()) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => __('กรุณาระบุเหตุผลการปฏิเสธ'),
+                    ], 422);
+                }
+
+                return redirect()->back()->with('error', __('กรุณาระบุเหตุผลการปฏิเสธ'));
+            }
+
             $application->status = 'rejected';
             $application->rejected_by = \Auth::id();
             $application->rejected_at = now();
+            $application->reject_reason = $reason;
             $application->approved_by = null;
             $application->approved_at = null;
             $application->save();

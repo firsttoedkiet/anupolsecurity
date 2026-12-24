@@ -36,7 +36,7 @@ class ReserveMoneyController extends Controller
             ],
             [
                 'type' => 'nullable|in:general,fuel',
-                'status' => 'nullable|in:pending,approved',
+                'status' => 'nullable|in:pending,approved,rejected',
                 'start_date' => 'nullable|date',
                 'end_date' => 'nullable|date|after_or_equal:start_date',
             ]
@@ -81,7 +81,7 @@ class ReserveMoneyController extends Controller
             ],
             [
                 'type' => 'nullable|in:general,fuel',
-                'status' => 'nullable|in:pending,approved',
+                'status' => 'nullable|in:pending,approved,rejected',
                 'start_date' => 'nullable|date',
                 'end_date' => 'nullable|date|after_or_equal:start_date',
             ]
@@ -217,6 +217,27 @@ class ReserveMoneyController extends Controller
         }
 
         return redirect()->back()->with('success', __('อนุมัติสำเร็จ'));
+    }
+
+    public function reject(Request $request, $id)
+    {
+        if (!\Auth::user()->can('approve reserve money') && !\Auth::user()->can('manage reserve money')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $record = $this->reserveMoneyService->findByIdAndParent(decrypt($id), parentId());
+
+        if (!$record) {
+            return redirect()->route('reserve-money.index')->with('error', __('ไม่พบข้อมูล'));
+        }
+
+        try {
+            $this->reserveMoneyService->reject($record, \Auth::id(), trim((string) $request->input('reason')));
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->back()->with('success', __('ปฏิเสธรายการเรียบร้อย'));
     }
 
     public function bulkApprove(Request $request)

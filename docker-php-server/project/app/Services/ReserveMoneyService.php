@@ -463,6 +463,34 @@ class ReserveMoneyService
     }
 
     /**
+     * ปฏิเสธใบเงินสำรอง (SYS-04: ต้องมีเหตุผล และห้ามผู้จัดทำ/ผู้ขอปฏิเสธเอง)
+     */
+    public function reject(ReserveMoney $record, int $userId, string $reason): ReserveMoney
+    {
+        if (trim($reason) === '') {
+            throw new InvalidArgumentException('กรุณาระบุเหตุผลการปฏิเสธ');
+        }
+
+        if ((int) $record->created_by === $userId
+            || ($record->requester_user_id !== null && (int) $record->requester_user_id === $userId)) {
+            throw new InvalidArgumentException('ไม่สามารถปฏิเสธรายการที่ตนเองจัดทำหรือเป็นผู้ขอได้');
+        }
+
+        if ($record->status !== ReserveMoney::STATUS_PENDING) {
+            throw new InvalidArgumentException('รายการไม่อยู่ในสถานะรออนุมัติ');
+        }
+
+        $record->update([
+            'status' => ReserveMoney::STATUS_REJECTED,
+            'rejected_by' => $userId,
+            'rejected_at' => now(),
+            'reject_reason' => trim($reason),
+        ]);
+
+        return $record;
+    }
+
+    /**
      * @return array{approved: int, skipped: int, self_skipped: int, errors: list<string>}
      */
     public function bulkApproveRecords(array $encryptedIds, int $parentId, int $userId): array

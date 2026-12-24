@@ -30,6 +30,12 @@
                                 @csrf
                                 <button type="submit" class="btn btn-success btn-sm"><i class="ti ti-check"></i> {{ __('อนุมัติ') }}</button>
                             </form>
+                            <form action="{{ route('reserve-money.reject', encrypt($record->id)) }}" method="POST" class="d-inline"
+                                  onsubmit="var r = prompt('{{ __('เหตุผลการปฏิเสธ (บังคับ)') }}'); if (!r || !r.trim()) { alert('{{ __('กรุณาระบุเหตุผลการปฏิเสธ') }}'); return false; } this.querySelector('input[name=reason]').value = r.trim(); return true;">
+                                @csrf
+                                <input type="hidden" name="reason" value="">
+                                <button type="submit" class="btn btn-outline-danger btn-sm"><i class="ti ti-x"></i> {{ __('ปฏิเสธ') }}</button>
+                            </form>
                             @endif
                             @if ($record->isPending() && Gate::check('edit reserve money'))
                                 <a href="{{ route('reserve-money.edit', encrypt($record->id)) }}" class="btn btn-secondary btn-sm">
@@ -56,6 +62,16 @@
                         @if ($record->approver)
                         ({{ $record->approver->name }})
                         @endif
+                        @endif
+                    </div>
+                    @elseif ($record->isRejected())
+                    <div class="alert alert-danger mb-4 py-2">
+                        {{ __('ปฏิเสธแล้ว') }}
+                        @if ($record->rejected_at)
+                        - {{ dateFormatWithEra($record->rejected_at) }}
+                        @endif
+                        @if ($record->reject_reason)
+                        <br>{{ __('เหตุผล') }}: {{ $record->reject_reason }}
                         @endif
                     </div>
                     @endif

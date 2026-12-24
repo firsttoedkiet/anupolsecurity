@@ -81,6 +81,9 @@ class ExpenseController extends Controller
             $expense->date = $request->date;
             $expense->notes = $request->notes;
             $expense->parent_id = parentId();
+            // SYS-04: ค่าใช้จ่ายคีย์มือต้องผ่านการอนุมัติจากกล่องรออนุมัติ (ข้อมูลเดิม/auto = approved)
+            $expense->created_by = \Auth::id();
+            $expense->approval_status = 'pending';
             if ($request->hasFile('attachment')) {
                 $extension = $request->file('attachment')->getClientOriginalExtension();
                 $name = \Str::uuid() . '.' . $extension;

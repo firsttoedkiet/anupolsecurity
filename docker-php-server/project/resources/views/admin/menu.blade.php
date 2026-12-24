@@ -472,6 +472,41 @@
                             </a>
                         </li>
                     @endif
+                    @php
+                        $approvalUser = \Auth::user();
+                        $canUseApprovalInbox = $approvalUser !== null && (
+                            in_array($approvalUser->type, ['super admin', 'owner'], true)
+                            || $approvalUser->canApproveJobApplication()
+                            || Gate::check('leave approve')
+                            || Gate::check('approve reserve money')
+                            || Gate::check('approve withdraw money')
+                            || Gate::check('approve expense')
+                            || Gate::check('manage expense')
+                        );
+                        $approvalActive = in_array($routeName, ['approval-inbox.index', 'approval-matrix.index', 'approval-delegate.index']);
+                    @endphp
+                    @if ($canUseApprovalInbox)
+                        <li class="pc-item pc-hasmenu {{ $approvalActive ? 'pc-trigger active' : '' }}">
+                            <a href="#!" class="pc-link">
+                                <span class="pc-micon"><i class="ti ti-inbox"></i></span>
+                                <span class="pc-mtext">{{ __('กล่องรออนุมัติ') }}</span>
+                                <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
+                            </a>
+                            <ul class="pc-submenu" style="display: {{ $approvalActive ? 'block' : 'none' }}">
+                                <li class="pc-item {{ $routeName === 'approval-inbox.index' ? 'active' : '' }}">
+                                    <a class="pc-link" href="{{ route('approval-inbox.index') }}">{{ __('รายการรออนุมัติ') }}</a>
+                                </li>
+                                <li class="pc-item {{ $routeName === 'approval-delegate.index' ? 'active' : '' }}">
+                                    <a class="pc-link" href="{{ route('approval-delegate.index') }}">{{ __('มอบหมายชั่วคราว') }}</a>
+                                </li>
+                                @if ($approvalUser->type === 'super admin' || $approvalUser->type === 'owner' || Gate::check('manage approval matrix'))
+                                    <li class="pc-item {{ $routeName === 'approval-matrix.index' ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('approval-matrix.index') }}">{{ __('Approval Matrix') }}</a>
+                                    </li>
+                                @endif
+                            </ul>
+                        </li>
+                    @endif
                     @if (Gate::check('manage leave'))
                         <li
                             class="pc-item pc-hasmenu {{ in_array($routeName, ['today.leave', 'leave.index', 'leave.create', 'leave.edit', 'leave.show']) ? 'pc-trigger active' : '' }}">

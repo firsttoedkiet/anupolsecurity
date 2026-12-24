@@ -32,6 +32,9 @@ use App\Http\Controllers\GuardController;
 use App\Http\Controllers\GuardTypeController;
 use App\Http\Controllers\HomePageController;
 use App\Http\Controllers\IncidentController;
+use App\Http\Controllers\ApprovalDelegateController;
+use App\Http\Controllers\ApprovalInboxController;
+use App\Http\Controllers\ApprovalMatrixController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\InvoiceNewController;
 use App\Http\Controllers\ReceiptController;
@@ -249,6 +252,16 @@ Route::group(
         Route::get('void-manage', [VoidManageController::class, 'index'])->name('void-manage.index');
         Route::post('void-manage/{module}/{id}/void', [VoidManageController::class, 'void'])->name('void-manage.void');
         Route::post('void-manage/{module}/{id}/restore', [VoidManageController::class, 'restore'])->name('void-manage.restore');
+
+        //-------------------------------Approval engine (TOR SYS-04)-------------------------------------------
+        Route::get('approval-inbox', [ApprovalInboxController::class, 'index'])->name('approval-inbox.index');
+        Route::post('approval-inbox/{module}/{id}/decision', [ApprovalInboxController::class, 'decide'])->name('approval-inbox.decide');
+        Route::get('approval-matrix', [ApprovalMatrixController::class, 'index'])->name('approval-matrix.index');
+        Route::post('approval-matrix', [ApprovalMatrixController::class, 'store'])->name('approval-matrix.store');
+        Route::delete('approval-matrix/{id}', [ApprovalMatrixController::class, 'destroy'])->name('approval-matrix.destroy');
+        Route::get('approval-delegate', [ApprovalDelegateController::class, 'index'])->name('approval-delegate.index');
+        Route::post('approval-delegate', [ApprovalDelegateController::class, 'store'])->name('approval-delegate.store');
+        Route::delete('approval-delegate/{id}', [ApprovalDelegateController::class, 'destroy'])->name('approval-delegate.destroy');
 
         //-------------------------------logged History-------------------------------------------
         // Audit logs are immutable (TOR SYS-07): delete routes intentionally removed.
@@ -822,6 +835,7 @@ Route::group(
         Route::get('reserve-money/create-fuel', [ReserveMoneyController::class, 'createFuel'])->name('reserve-money.create-fuel');
         Route::post('reserve-money', [ReserveMoneyController::class, 'store'])->name('reserve-money.store');
         Route::post('reserve-money/{id}/approve', [ReserveMoneyController::class, 'approve'])->name('reserve-money.approve');
+        Route::post('reserve-money/{id}/reject', [ReserveMoneyController::class, 'reject'])->name('reserve-money.reject');
         Route::post('reserve-money-bulk-approve', [ReserveMoneyController::class, 'bulkApprove'])->name('reserve-money.bulk-approve');
         Route::get('reserve-money/{id}/print', [ReserveMoneyController::class, 'print'])->name('reserve-money.print');
         Route::get('reserve-money/{id}', [ReserveMoneyController::class, 'show'])->name('reserve-money.show');

@@ -226,15 +226,26 @@
                     <h6 class="mb-0"><i class="ti ti-bolt me-1 text-primary"></i> {{ __('การดำเนินการขั้นถัดไป') }}</h6>
                 </div>
                 <div class="card-body">
-                    {{-- Step 1: Draft or Returned -> MK Submit to Marketing Manager --}}
+                    {{-- Step 1: Draft or Returned -> MK Submit to Marketing Manager (or 1-click self-verify if user is MK Manager) --}}
                     @if (in_array($execStatus, ['draft', 'mk_manager_rejected', 'rejected'], true) && $signStatus !== 'signed')
-                        <p class="small text-muted mb-3">{{ __('ตรวจสอบร่างสัญญาเรียบร้อยแล้ว กดส่งให้หัวหน้าฝ่ายการตลาดตรวจสอบก่อนส่งผู้บริหาร') }}</p>
-                        <form method="POST" action="{{ route('marketing.workflow.contract.submit-mk-manager', $contract->id) }}">
-                            @csrf
-                            <button type="submit" class="btn btn-primary w-100">
-                                <i class="ti ti-send me-1"></i> {{ in_array($execStatus, ['mk_manager_rejected', 'rejected'], true) ? __('ส่งสัญญาให้หัวหน้าฝ่ายการตลาดตรวจสอบใหม่') : __('ส่งสัญญาให้หัวหน้าฝ่ายการตลาดตรวจสอบ') }}
-                            </button>
-                        </form>
+                        @if ($isMkMgr)
+                            <p class="small text-muted mb-3">{{ __('บัญชีของคุณมีสิทธิ์หัวหน้าฝ่ายการตลาด สามารถยืนยันตรวจสอบและส่งต่อผู้บริหารอนุมัติได้ทันทีใน 1 คลิก') }}</p>
+                            <form method="POST" action="{{ route('marketing.workflow.contract.submit-mk-manager', $contract->id) }}">
+                                @csrf
+                                <input type="hidden" name="direct_to_executive" value="1">
+                                <button type="submit" class="btn btn-primary w-100">
+                                    <i class="ti ti-circle-check me-1"></i> {{ __('ยืนยันตรวจสอบและส่งผู้บริหารอนุมัติทันที') }}
+                                </button>
+                            </form>
+                        @else
+                            <p class="small text-muted mb-3">{{ __('ตรวจสอบร่างสัญญาเรียบร้อยแล้ว กดส่งให้หัวหน้าฝ่ายการตลาดตรวจสอบก่อนส่งผู้บริหาร') }}</p>
+                            <form method="POST" action="{{ route('marketing.workflow.contract.submit-mk-manager', $contract->id) }}">
+                                @csrf
+                                <button type="submit" class="btn btn-primary w-100">
+                                    <i class="ti ti-send me-1"></i> {{ in_array($execStatus, ['mk_manager_rejected', 'rejected'], true) ? __('ส่งสัญญาให้หัวหน้าฝ่ายการตลาดตรวจสอบใหม่') : __('ส่งสัญญาให้หัวหน้าฝ่ายการตลาดตรวจสอบ') }}
+                                </button>
+                            </form>
+                        @endif
                     @endif
 
                     {{-- Step 2: Pending Marketing Manager -> Review & Forward to Executive or Return --}}

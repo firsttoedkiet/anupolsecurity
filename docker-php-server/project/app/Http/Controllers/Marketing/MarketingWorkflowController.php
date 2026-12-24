@@ -318,12 +318,45 @@ class MarketingWorkflowController extends Controller
     // PHASE 2: QUOTATION (MK <-> EXECUTIVE <-> CUSTOMER)
     // =========================================================================
 
-    public function submitQuotationToMkManager(int $id): RedirectResponse
+    public function submitQuotationToMkManager(Request $request, int $id): RedirectResponse
     {
         $parentId = (int) parentId();
         $quotation = Quotation::query()->where('parent_id', $parentId)->findOrFail($id);
 
         $fromStatus = (string) ($quotation->approval_status ?? 'draft');
+
+        // Support case where Marketing Officer & Marketing Manager are the same person (1-click self-verify -> Executive)
+        if ($request->boolean('direct_to_executive') && MarketingWorkflowLogService::isMarketingManager(Auth::user())) {
+            $quotation->mk_manager_note = __('หัวหน้าฝ่ายการตลาดจัดทำและตรวจสอบเอง');
+            $quotation->mk_manager_reviewed_by = (int) Auth::id();
+            $quotation->mk_manager_reviewed_at = Carbon::now();
+            $quotation->approval_status = 'pending_executive';
+            $quotation->save();
+
+            $this->workflowLog->record(
+                $parentId,
+                'quotation',
+                (int) $quotation->id,
+                'mk_manager_approve',
+                $fromStatus,
+                'pending_executive',
+                __('หัวหน้าฝ่ายการตลาดจัดทำและตรวจสอบเอง — ส่งต่อผู้บริหารอนุมัติ') . ' (Rev.' . ($quotation->revision_no ?: 1) . ')'
+            );
+
+            $this->workflowLog->notifyRoles(
+                $parentId,
+                ['CEO', 'Test - CEO', 'owner'],
+                'quotation_pending_executive',
+                __('ใบเสนอราคารอผู้บริหารอนุมัติ') . ': ' . $quotation->quotation_prefix_id,
+                ($quotation->customer_name ?: '-') . ' | ยอดรวม ' . number_format((float) $quotation->grand_total, 2) . ' บาท',
+                route('marketing.v24.quotation.show', $quotation->id),
+                'quotations',
+                (int) $quotation->id
+            );
+
+            return redirect()->back()->with('success', __('ยืนยันตรวจสอบและส่งใบเสนอราคาให้ผู้บริหารพิจารณาอนุมัติเรียบร้อยแล้ว'));
+        }
+
         $quotation->approval_status = 'pending_mk_manager';
         $quotation->save();
 
@@ -693,12 +726,45 @@ class MarketingWorkflowController extends Controller
     // PHASE 3: CONTRACT (MK <-> EXECUTIVE <-> CUSTOMER)
     // =========================================================================
 
-    public function submitContractToMkManager(int $id): RedirectResponse
+    public function submitContractToMkManager(Request $request, int $id): RedirectResponse
     {
         $parentId = (int) parentId();
         $contract = SecurityEmploymentContract::query()->where('parent_id', $parentId)->findOrFail($id);
 
         $fromStatus = (string) ($contract->executive_approval_status ?? 'draft');
+
+        // Support case where Marketing Officer & Marketing Manager are the same person (1-click self-verify -> Executive)
+        if ($request->boolean('direct_to_executive') && MarketingWorkflowLogService::isMarketingManager(Auth::user())) {
+            $contract->mk_manager_note = __('หัวหน้าฝ่ายการตลาดจัดทำและตรวจสอบเอง');
+            $contract->mk_manager_reviewed_by = (int) Auth::id();
+            $contract->mk_manager_reviewed_at = Carbon::now();
+            $contract->executive_approval_status = 'pending_executive';
+            $contract->save();
+
+            $this->workflowLog->record(
+                $parentId,
+                'contract',
+                (int) $contract->id,
+                'mk_manager_approve',
+                $fromStatus,
+                'pending_executive',
+                __('หัวหน้าฝ่ายการตลาดจัดทำและตรวจสอบเอง — ส่งต่อผู้บริหารอนุมัติ') . ' (Rev.' . ($contract->revision_no ?: 1) . ')'
+            );
+
+            $this->workflowLog->notifyRoles(
+                $parentId,
+                ['CEO', 'Test - CEO', 'owner'],
+                'contract_pending_executive',
+                __('สัญญาจ้างรอผู้บริหารอนุมัติ') . ': ' . $contract->contract_no,
+                ($contract->employer_company_name ?: '-') . ' | ยอดรวม ' . number_format((float) $contract->total_amount, 2) . ' บาท',
+                route('marketing.v24.contract.show', $contract->id),
+                'security_employment_contracts',
+                (int) $contract->id
+            );
+
+            return redirect()->back()->with('success', __('ยืนยันตรวจสอบและส่งสัญญาให้ผู้บริหารพิจารณาอนุมัติเรียบร้อยแล้ว'));
+        }
+
         $contract->executive_approval_status = 'pending_mk_manager';
         $contract->save();
 

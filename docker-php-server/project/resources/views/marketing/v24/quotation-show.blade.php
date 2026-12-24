@@ -151,15 +151,26 @@
                     <h6 class="mb-0"><i class="ti ti-bolt me-1 text-primary"></i> {{ __('การดำเนินการขั้นถัดไป') }}</h6>
                 </div>
                 <div class="card-body">
-                    {{-- State 1: Draft or Returned -> MK Submit to Marketing Manager --}}
+                    {{-- State 1: Draft or Returned -> MK Submit to Marketing Manager (or 1-click self-verify if user is MK Manager) --}}
                     @if (in_array($appStatus, ['draft', 'mk_manager_rejected', 'rejected'], true))
-                        <p class="small text-muted mb-3">{{ __('ตรวจสอบรายละเอียดและอัตราค่าบริการเรียบร้อยแล้ว กดส่งให้หัวหน้าฝ่ายการตลาดตรวจสอบก่อนส่งผู้บริหาร') }}</p>
-                        <form method="POST" action="{{ route('marketing.workflow.quotation.submit-mk-manager', $quotation->id) }}">
-                            @csrf
-                            <button type="submit" class="btn btn-primary w-100">
-                                <i class="ti ti-send me-1"></i> {{ in_array($appStatus, ['mk_manager_rejected', 'rejected'], true) ? __('ส่งหัวหน้าฝ่ายการตลาดตรวจสอบใหม่อีกครั้ง') : __('ส่งใบเสนอราคาให้หัวหน้าฝ่ายการตลาดตรวจสอบ') }}
-                            </button>
-                        </form>
+                        @if ($isMkMgr)
+                            <p class="small text-muted mb-3">{{ __('บัญชีของคุณมีสิทธิ์หัวหน้าฝ่ายการตลาด สามารถยืนยันตรวจสอบและส่งต่อผู้บริหารอนุมัติได้ทันทีใน 1 คลิก') }}</p>
+                            <form method="POST" action="{{ route('marketing.workflow.quotation.submit-mk-manager', $quotation->id) }}">
+                                @csrf
+                                <input type="hidden" name="direct_to_executive" value="1">
+                                <button type="submit" class="btn btn-primary w-100">
+                                    <i class="ti ti-circle-check me-1"></i> {{ __('ยืนยันตรวจสอบและส่งผู้บริหารอนุมัติทันที') }}
+                                </button>
+                            </form>
+                        @else
+                            <p class="small text-muted mb-3">{{ __('ตรวจสอบรายละเอียดและอัตราค่าบริการเรียบร้อยแล้ว กดส่งให้หัวหน้าฝ่ายการตลาดตรวจสอบก่อนส่งผู้บริหาร') }}</p>
+                            <form method="POST" action="{{ route('marketing.workflow.quotation.submit-mk-manager', $quotation->id) }}">
+                                @csrf
+                                <button type="submit" class="btn btn-primary w-100">
+                                    <i class="ti ti-send me-1"></i> {{ in_array($appStatus, ['mk_manager_rejected', 'rejected'], true) ? __('ส่งหัวหน้าฝ่ายการตลาดตรวจสอบใหม่อีกครั้ง') : __('ส่งใบเสนอราคาให้หัวหน้าฝ่ายการตลาดตรวจสอบ') }}
+                                </button>
+                            </form>
+                        @endif
                     @endif
 
                     {{-- State 1.5: Pending Marketing Manager -> Review & Forward to Executive or Return --}}

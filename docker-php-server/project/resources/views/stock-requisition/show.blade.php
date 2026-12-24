@@ -196,8 +196,13 @@
                                 <p class="mb-1"><strong>{{ __('ผู้รับวัสดุ') }}:</strong> {{ $req->receiver?->name }} ({{ $req->received_at->format('d/m/Y H:i') }})</p>
                             @endif
                             @if ($req->discrepancy_status === 'reported')
-                                <div class="alert alert-warning py-2 px-3 mb-0">
+                                <div class="alert alert-warning py-2 px-3 mb-2">
                                     <strong>{{ $discrepancyLabels[$req->discrepancy_type] ?? __('แจ้งรับสินค้าไม่ครบ/ไม่ถูกต้อง') }}:</strong> {{ $req->discrepancy_notes }}
+                                </div>
+                            @endif
+                            @if ($req->status === 'rejected' && $req->rejection_reason)
+                                <div class="alert alert-danger py-2 px-3 mb-0">
+                                    <strong>{{ __('เหตุผลการไม่อนุมัติ') }}:</strong> {{ $req->rejection_reason }}
                                 </div>
                             @endif
                         </div>

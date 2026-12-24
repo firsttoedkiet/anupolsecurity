@@ -39,7 +39,7 @@ class WarehouseE2eController extends Controller
 
         try {
             $this->reqE2e->reject($req, (int) Auth::id(), $validated['rejection_reason']);
-            return redirect()->route('stock-requisition.show', $req->id)->with('success', __('ปฏิเสธและส่งกลับใบเบิกให้ผู้ขอแก้ไขแล้ว'));
+            return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', __('ปฏิเสธและส่งกลับใบเบิกให้ผู้ขอแก้ไขแล้ว'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
@@ -64,7 +64,7 @@ class WarehouseE2eController extends Controller
                 $validated['items'] ?? null,
                 $validated['delivery_method'] ?? null
             );
-            return redirect()->route('stock-requisition.show', $req->id)->with('success', __('บันทึกการจ่ายสินค้าเรียบร้อยแล้ว'));
+            return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', __('บันทึกการจ่ายสินค้าเรียบร้อยแล้ว'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
@@ -88,7 +88,7 @@ class WarehouseE2eController extends Controller
                 $validated['received_qty'] ?? [],
                 $validated['discrepancy_notes']
             );
-            return redirect()->route('stock-requisition.show', $req->id)->with('success', __('บันทึกแจ้งรับสินค้าไม่ครบ/ไม่ถูกต้องและแจ้งคลังแล้ว'));
+            return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', __('บันทึกแจ้งรับสินค้าไม่ครบ/ไม่ถูกต้องและแจ้งคลังแล้ว'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
@@ -107,7 +107,7 @@ class WarehouseE2eController extends Controller
 
         try {
             $this->reqE2e->resolveDiscrepancy($req, (int) Auth::id(), $validated['resolution_action'], $validated['resolution_notes'] ?? null);
-            return redirect()->route('stock-requisition.show', $req->id)->with('success', __('บันทึกการแก้ไขรายการไม่ถูกต้องเรียบร้อยแล้ว'));
+            return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', __('บันทึกการแก้ไขรายการไม่ถูกต้องเรียบร้อยแล้ว'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
@@ -122,7 +122,7 @@ class WarehouseE2eController extends Controller
 
         try {
             $pr = $this->reqE2e->createShortagePrFromRequisition($req, (int) Auth::id());
-            return redirect()->route('purchase-request.show', $pr->id)->with('success', __('สร้างใบขอซื้อเฉพาะส่วนที่ขาดจากใบเบิกเรียบร้อยแล้ว'));
+            return redirect()->route('purchase-request.show', encrypt($pr->id))->with('success', __('สร้างใบขอซื้อเฉพาะส่วนที่ขาดจากใบเบิกเรียบร้อยแล้ว'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
@@ -138,7 +138,7 @@ class WarehouseE2eController extends Controller
 
         try {
             $this->reqE2e->confirmPayrollDeductionAndNotify($req, (int) Auth::id(), $validated['payroll_period']);
-            return redirect()->route('stock-requisition.show', $req->id)->with('success', __('ยืนยันผลหักเงินเดือน คำนวณกำไร และแจ้งเตือนผู้เบิกแล้ว'));
+            return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', __('ยืนยันผลหักเงินเดือน คำนวณกำไร และแจ้งเตือนผู้เบิกแล้ว'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
@@ -154,7 +154,7 @@ class WarehouseE2eController extends Controller
         }
         $pr->status = 'draft';
         $pr->save();
-        return redirect()->route('purchase-request.edit', $pr->id)->with('success', __('เปิดใบขอซื้อกลับเป็นแบบร่างเพื่อแก้ไขแล้ว'));
+        return redirect()->route('purchase-request.edit', encrypt($pr->id))->with('success', __('เปิดใบขอซื้อกลับเป็นแบบร่างเพื่อแก้ไขแล้ว'));
     }
 
     public function cancelPurchaseRequest(Request $request, int $id)
@@ -166,7 +166,7 @@ class WarehouseE2eController extends Controller
         $pr->cancelled_by = (int) Auth::id();
         $pr->cancelled_at = now();
         $pr->save();
-        return redirect()->route('purchase-request.show', $pr->id)->with('success', __('ยกเลิกใบขอซื้อเรียบร้อยแล้ว'));
+        return redirect()->route('purchase-request.show', encrypt($pr->id))->with('success', __('ยกเลิกใบขอซื้อเรียบร้อยแล้ว'));
     }
 
     public function revisePurchaseOrder(int $id)
@@ -177,7 +177,7 @@ class WarehouseE2eController extends Controller
         }
         $po->status = 'draft';
         $po->save();
-        return redirect()->route('purchase-order.edit', $po->id)->with('success', __('เปิดใบสั่งซื้อกลับเป็นแบบร่างเพื่อแก้ไขแล้ว'));
+        return redirect()->route('purchase-order.edit', encrypt($po->id))->with('success', __('เปิดใบสั่งซื้อกลับเป็นแบบร่างเพื่อแก้ไขแล้ว'));
     }
 
     public function cancelPurchaseOrder(Request $request, int $id)
@@ -189,7 +189,7 @@ class WarehouseE2eController extends Controller
         $po->cancelled_by = (int) Auth::id();
         $po->cancelled_at = now();
         $po->save();
-        return redirect()->route('purchase-order.show', $po->id)->with('success', __('ยกเลิกใบสั่งซื้อเรียบร้อยแล้ว'));
+        return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ยกเลิกใบสั่งซื้อเรียบร้อยแล้ว'));
     }
 
     // ==================== FLOW 03: Uniform Buyback E2E ====================

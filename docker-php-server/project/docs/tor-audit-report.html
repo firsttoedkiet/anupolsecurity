@@ -1,0 +1,284 @@
+<title>Anupol TOR Audit</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="รายงานตรวจสอบความถูกต้อง (audit) ของระบบ Anupol Security เทียบกับข้อกำหนด TOR 3 ฉบับ รวม 44 ข้อ แยกเป็นระบบส่วนกลาง SYS, แผนกการตลาด MK และแผนกคลัง WH แสดงเปอร์เซ็นต์ความพร้อม ตารางสถานะรายข้อ (PASS / PARTIAL / MISSING) หลักฐาน path ไฟล์ รายการช่องโหว่วิกฤต และแผนแก้ไขเรียงลำดับความสำคัญ มีตัวกรองสถานะและค้นหา">
+<style>
+:root{
+  --bg:#f5f7f9; --surface:#ffffff; --surface2:#eef1f5; --ink:#17222e; --muted:#5b6875;
+  --line:#dce2e9; --accent:#14548c; --accent-soft:#e3edf6;
+  --pass:#177a4c; --pass-bg:#e2f2e9; --warn:#a36b12; --warn-bg:#f7ecd8; --fail:#bc3a2e; --fail-bg:#f8e4e1;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
+  --bg:#0f151d; --surface:#171f2a; --surface2:#1e2836; --ink:#e6ebf1; --muted:#94a3b3;
+  --line:#2b3644; --accent:#74b5e8; --accent-soft:#1c3042;
+  --pass:#4cc98b; --pass-bg:#153025; --warn:#e3ab52; --warn-bg:#33260f; --fail:#ec7466; --fail-bg:#3a1d19;
+  color-scheme:dark;
+} }
+:root[data-theme="dark"]{
+  --bg:#0f151d; --surface:#171f2a; --surface2:#1e2836; --ink:#e6ebf1; --muted:#94a3b3;
+  --line:#2b3644; --accent:#74b5e8; --accent-soft:#1c3042;
+  --pass:#4cc98b; --pass-bg:#153025; --warn:#e3ab52; --warn-bg:#33260f; --fail:#ec7466; --fail-bg:#3a1d19;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:'IBM Plex Sans Thai',system-ui,'Noto Sans Thai',sans-serif;
+  font-size:15px; line-height:1.65;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+.wrap{max-width:1180px;margin:0 auto;padding-block:28px 64px}
+h1,h2,h3{font-family:'Bai Jamjuree','IBM Plex Sans Thai',sans-serif;margin:0;line-height:1.25}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+.hero{border-bottom:1px solid var(--line);padding-block:10px 22px;margin-block-end:26px}
+.hero h1{font-size:clamp(26px,4.4vw,38px);font-weight:700;margin-block:6px 8px}
+.hero .sub{color:var(--muted);max-width:70ch}
+.meta-chips{display:flex;flex-wrap:wrap;gap:8px;margin-block-start:14px}
+.chip{font-size:12.5px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px 12px;color:var(--muted)}
+.score-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-block-end:14px}
+.score{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.score .k{font-size:12.5px;color:var(--muted);font-weight:600;letter-spacing:.05em}
+.score .v{font-family:'Bai Jamjuree',sans-serif;font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15}
+.score.total{border-color:var(--accent);background:var(--accent-soft)}
+.meter{height:8px;border-radius:999px;background:var(--surface2);overflow:hidden;margin-block-start:8px}
+.meter>span{display:block;height:100%;border-radius:999px;background:var(--accent)}
+.meter.warn>span{background:var(--warn)} .meter.bad>span{background:var(--fail)} .meter.good>span{background:var(--pass)}
+.counts{display:flex;flex-wrap:wrap;gap:8px;font-size:13px;color:var(--muted)}
+.pill-n{border-radius:999px;padding:2px 10px;font-weight:600;font-variant-numeric:tabular-nums}
+.pill-n.p{background:var(--pass-bg);color:var(--pass)} .pill-n.w{background:var(--warn-bg);color:var(--warn)} .pill-n.f{background:var(--fail-bg);color:var(--fail)}
+section{margin-block-start:38px}
+.sec-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-block-end:6px}
+.sec-head h2{font-size:22px;font-weight:700}
+.sec-head .note{color:var(--muted);font-size:13.5px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-block:14px 12px}
+.toolbar input[type="search"]{flex:1 1 220px;min-width:0;font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.toolbar input:focus-visible,.fbtn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.fbtn{font:inherit;font-size:13px;font-weight:600;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:5px 14px;cursor:pointer}
+.fbtn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.tbl-wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+thead th{text-align:left;font-family:'Bai Jamjuree',sans-serif;font-size:13px;font-weight:600;letter-spacing:.06em;color:var(--muted);background:var(--surface2);padding:10px 14px;border-bottom:1px solid var(--line);position:sticky;top:0}
+tbody td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover{background:var(--surface2)}
+td.id{font-family:var(--mono);font-weight:500;white-space:nowrap;color:var(--accent)}
+.st{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.06em;border-radius:6px;padding:2px 8px;white-space:nowrap}
+.st.pass{background:var(--pass-bg);color:var(--pass)} .st.partial{background:var(--warn-bg);color:var(--warn)} .st.missing{background:var(--fail-bg);color:var(--fail)}
+td.ev,td.gp{max-width:460px}
+.ev p,.gp p{margin:0}
+.ev + .gp{border-left:3px solid var(--line)}
+.gp.m-b{border-left-color:var(--fail)} .gp.m-w{border-left-color:var(--warn)}
+.ev p + p,.gp p + p{margin-block-start:6px}
+.gap-h{display:block;font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--muted);margin-block-end:3px}
+.ev .m{font:11.5px/1.55 var(--mono);word-break:break-word;color:var(--muted)}
+.group-row td{background:var(--accent-soft);font-family:'Bai Jamjuree',sans-serif;font-weight:700;font-size:14px;color:var(--ink);letter-spacing:.03em}
+.risk{display:grid;grid-template-columns:44px 1fr;gap:0 14px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--fail);border-radius:8px;padding:13px 16px;margin-block-end:10px}
+.risk.p1{border-left-color:var(--fail)} .risk.p2{border-left-color:var(--warn)}
+.risk .no{font-family:'Bai Jamjuree',sans-serif;font-size:24px;font-weight:700;color:var(--fail);font-variant-numeric:tabular-nums;line-height:1.2}
+.risk.p2 .no{color:var(--warn)}
+.risk h3{font-size:15.5px;font-weight:700;margin-block-end:3px}
+.risk p{margin:0;font-size:13.5px;color:var(--muted)}
+.risk .m{font:11.5px/1.6 var(--mono);color:var(--muted);word-break:break-word}
+.plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.plan{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.plan.qw{border-top:4px solid var(--pass)} .plan.sp{border-top:4px solid var(--warn)} .plan.ow{border-top:4px solid var(--accent)}
+.plan h3{font-size:16px;margin-block-end:2px}
+.plan .when{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-block-end:10px}
+.plan ol,.plan ul{margin:0;padding-inline-start:20px;font-size:13.5px}
+.plan li{margin-block-end:7px}
+.plan li b{font-weight:600}
+footer{margin-block-start:44px;border-top:1px solid var(--line);padding-block-start:16px;color:var(--muted);font-size:12.5px}
+footer p{margin:0 0 5px}
+@media (max-width:720px){ td.ev,td.gp{max-width:none} thead th:nth-child(3),tbody td.ev{width:auto} }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+
+<div class="wrap">
+<header class="hero">
+  <div class="eyebrow">Compliance Audit · ตรวจจากโค้ดจริงใน repository</div>
+  <h1>Anupol TOR Audit</h1>
+  <p class="sub">ผลการตรวจระบบงานสารพัน (Laravel + React Mobile + WP-Website) เทียบข้อกำหนด TOR 3 ฉบับ รวม <b>44 ข้อ</b> — ระบบส่วนกลาง SYS-01–20 · การตลาด MK-01–12 · คลังและจัดซื้อ WH-01–12 · ตรวจแบบ read-only static analysis ณ วันที่ 22 ธ.ค. 2026</p>
+  <div class="meta-chips">
+    <span class="chip">Laravel 9 · 138 controllers · 172 models · 367 migrations</span>
+    <span class="chip">React mobile (codebase แยก)</span>
+    <span class="chip">MariaDB + node-scheduler</span>
+    <span class="chip">WP-Website lead form</span>
+  </div>
+</header>
+
+<section aria-label="สรุปความพร้อม">
+  <div class="score-grid">
+    <div class="score total"><div class="k">ความพร้อมรวม</div><div class="v">43%</div><div class="meter"><span style="width:43%"></span></div></div>
+    <div class="score"><div class="k">ระบบส่วนกลาง (20 ข้อ)</div><div class="v">50%</div><div class="meter warn"><span style="width:50%"></span></div></div>
+    <div class="score"><div class="k">การตลาด (12 ข้อ)</div><div class="v">29%</div><div class="meter bad"><span style="width:29%"></span></div></div>
+    <div class="score"><div class="k">คลังและจัดซื้อ (12 ข้อ)</div><div class="v">46%</div><div class="meter warn"><span style="width:46%"></span></div></div>
+  </div>
+  <div class="counts">
+    <span class="pill-n p">PASS 1</span>
+    <span class="pill-n w">PARTIAL 36</span>
+    <span class="pill-n f">MISSING 7</span>
+    <span>· คิดคะแนน PASS=1, PARTIAL=0.5, MISSING=0 — ประเด็น runtime (P95, uptime, virus scan) ตรวจไม่ได้จากโค้ด บันทึกเป็นความเสี่ยงในช่อง "สิ่งที่ขาด"</span>
+  </div>
+</section>
+
+<section id="detail">
+  <div class="sec-head"><h2>สถานะรายข้อ (44)</h2><span class="note">หลักฐาน = path ใน <span style="font-family:var(--mono);font-size:12px">docker-php-server/project/</span> ยกเว้นระบุเป็นอย่างอื่น</span></div>
+  <div class="toolbar" role="group" aria-label="ตัวกรอง">
+    <input type="search" id="q" placeholder="ค้นหา เช่น backup, approval, stock, SYS-07…" aria-label="ค้นหาในตาราง">
+    <button class="fbtn" data-f="all" aria-pressed="true">ทั้งหมด</button>
+    <button class="fbtn" data-f="pass" aria-pressed="false">PASS</button>
+    <button class="fbtn" data-f="partial" aria-pressed="false">PARTIAL</button>
+    <button class="fbtn" data-f="missing" aria-pressed="false">MISSING</button>
+  </div>
+  <div class="tbl-wrap">
+  <table id="tbl">
+    <thead><tr><th>รหัส TOR</th><th>สถานะ</th><th>หลักฐานที่พบในโค้ด</th><th>สิ่งที่ขาด / ความเสี่ยง</th></tr></thead>
+    <tbody>
+      <tr class="group-row"><td colspan="4">ระบบส่วนกลาง — SYS-01 ถึง SYS-20 · พร้อม ~50%</td></tr>
+      <tr data-s="partial"><td class="id">SYS-01</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>ตารางหลัก clients / client_locations / guards / contracts; ตรวจ exists 94 จุด, FK 126 จุดใน 49 migrations</p></td><td class="gp m-w"><p>รหัสธุรกิจไม่ถูกใช้ข้ามโมดูล — เอกสารอ้าง users.id ไม่ใช่ client_id; employee_code เป็น free-text ซ้ำหลายตาราง; ไม่มี unique ใน DB ที่ client_id / guard_id / document_no (สร้างแบบ max+1 แข่งกันซ้ำได้); PR/PO ใช้ prefix "FM-PC-" ซ้ำกัน; ClientController::destroy ลบลูกค้าถาวรไม่ตรวจสัญญา/ใบวางบิล และลบ site แค่ record แรก</p></td></tr>
+      <tr data-s="partial"><td class="id">SYS-02</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>Spatie roles/permissions + Gate ใน controller 125/136 ตัว; เมนูกรองตามสิทธิ์; Verify2FA middleware; scope ข้อมูลตามบริษัท (parent_id)</p></td><td class="gp m-w"><p><span class="gap-h">วิกฤต</span>พบ route หลังบ้าน <span class="m">setauth/{id}</span> log-in เป็นใครก็ได้โดยไม่ต้อง auth (web.php:125-129,138-142); จอจัดการ Role/Permission ไม่ตรวจสิทธิ์ — ผู้ใช้ log-in ทั่วไปสร้าง/ลบสิทธิ์ได้; MFA เป็น opt-in (ปิดเองผ่าน GET ได้); ปิดบัญชีไม่ตัด session (sanctum ไม่หมดอายุ); <b>ไม่มีการตรวจ Maker ≠ Approver ทุกจุดอนุมัติ</b>; ไม่มี scope ระดับแผนก</p></td></tr>
+      <tr data-s="partial"><td class="id">SYS-03</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>status/reject_reason บน PR/PO</p></td><td class="gp m-w"><p>SoftDeletes เพียง 6/182 models; เรียก <span class="m">-&gt;delete()</span> 188 จุด, endpoint destroy 118 ตัว — ลบ invoice/quotation/ลูกค้า ถาวรจากหน้าจอ; ไม่มี Void / Revise / Restore, ไม่มีเหตุผลบังคับตอนยกเลิก, ไม่มีประวัติรายการที่ถูกยกเลิก → ขัดข้อกำหนดโดยตรง</p></td></tr>
+      <tr data-s="partial"><td class="id">SYS-04</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>ฟิลด์อนุมัติรายโมดูล: job_applications, reserve_money, leaves (ช่องเซ็น 4 ระดับ), resignation (ขั้นตามฝ่าย), PR/PO (pending/rejected + เหตุผล)</p></td><td class="gp m-w"><p>ไม่มี engine อนุมัติกลาง / หน้า inbox รออนุมัติรวม; ไม่มี Approval Matrix ตามประเภท/หน่วยงาน/วงเงิน; ไม่รองรับอนุมัติพร้อมกันหรือมอบหมายแทนชั่วคราว; ไม่มี reject reason ใน job_applications/leaves/reserve_money; expenses และ day-off ไม่มีสถานะอนุมัติเลย</p></td></tr>
+      <tr data-s="partial"><td class="id">SYS-05</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>settings table + SettingController (บริษัท/SMTP/ธีม), GeneralSettingsController (ค่าปรับOT,รัศมี spot check ฯลฯ)</p></td><td class="gp m-w"><p>ตัวแปร 4 รายการตาม TOR (กำไรขั้นต่ำ % / วันเตือนหมดอายุ / เพดานเงินเบิก / วันหยุด) แก้ผ่านหน้าจอไม่ได้ — เพดานเบิก hardcode ใน WithdrawMoneyService, training เตือนผ่าน env เท่านั้น, กำไรขั้นต่ำไม่พบ implementation</p></td></tr>
+      <tr data-s="partial"><td class="id">SYS-06</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>DataTables + paginate 15 + กรองวันที่รายจอ; maatwebsite/excel (45 classes, ~28 routes), dompdf</p></td><td class="gp m-w"><p>ค้นหา/เรียงลำดับทำงานเฉพาะแถวบนหน้า (client-side) ไม่ใช่ทั้งตาราง; export เป็น sync ในหน่วยความจำ — ไม่มี background job สำหรับ &gt;20,000 แถว (QUEUE=sync); ลิงก์ export ไม่ใช่ signed URL ไม่มีวันหมดอายุ; ฟอนต์ไทย PDF ไม่ถูก bundle (DejaVu / Google Fonts link)</p></td></tr>
+      <tr data-s="partial"><td class="id">SYS-07</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>usage_histories (LogUsageHistory ครอบ web หมด: create/edit/delete/export/import/view/login) + logged_histories (login + IP geo)</p></td><td class="gp m-w"><p><span class="gap-h">วิกฤต</span>ไม่มี before/after ของข้อมูล, ไม่มีเหตุผลบังคับ, API/mobile ไม่ถูก log, ดาวน์โหลดไม่ถูกจัดว่าเป็น download — และ<b>ลบ audit log ผ่านหน้าจอได้</b> (ปุ่ม trash + perm "delete logged history") แก้ไขให้ "ตัดสิทธิ์/ลบไม่ได้" ก่อนขึ้นระบบ</p></td></tr>
+      <tr data-s="partial"><td class="id">SYS-08</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>DatabaseBackupService (mysqldump+gzip, retention 30 วัน) รัน daily 02:00 โดย node-scheduler; import จุดตรวจแบบ Excel</p></td><td class="gp m-w"><p><span class="gap-h">วิกฤต</span>RPO = 24 ชม. (TOR ≤1 ชม.); ไม่เข้ารหัส ไม่ส่งออกนอกพื้นที่; ไม่ backup ไฟล์อัปโหลด; ไม่มีคำสั่ง restore/เคยทดสอบ; ไฟล์ backup ใน repo เป็น 0 bytes; <span class="m">/api/internal/database-backup</span ไม่มี auth — ใครก็ trigger ได้; ไม่มี export พิกัดจุดตรวจ (มีแต่ import)</p></td></tr>
+      <tr data-s="partial"><td class="id">SYS-09</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>check-in web+mobile พร้อม GPS haversine + รูป; throttle:api; paginate 75 จุด</p></td><td class="gp m-w"><p>อัปโหลดรูป sync ทั้งหมด, queue = sync, php-fpm ไม่ได้ตั้ง pm (ค่า default ~5 children), no Redis/worker; attendances/schedulings ไม่มี index บน guard_id/date → full scan; N+1 ใน attendance list; findOpen-then-save ไม่ lock → duplicate เมื่อ 500-600 คนเข้าพร้อมกัน — เป้า P95 ≤2s ที่ 600 users เป็นไปไม่ได้ด้วยโครงสร้างปัจจุบัน</p></td></tr>
+      <tr data-s="partial"><td class="id">SYS-10</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>bcrypt, AES-256-CBC cipher, forceScheme https (conditional), cookie http_only/same-site, throttle login 5 ครั้ง</p></td><td class="gp m-w"><p><span class="gap-h">วิกฤต</span>session 120 นาที ≠ TOR 15; PII (เลขบัตร/บัญชีธนาคาร/2FA secret) ข้อความธรรมดาไม่มี encryption at rest; TLS ไม่มีใน repo — nginx listen 8000 HTTP ล้วน, APP_URL = http://; <span class="m">APP_KEY + DB root password committed ใน git (env.txt, mariadb compose)</span>; TrustProxies รับ X-Forwarded ทุกแหล่ง; ตัวกรอง XSS ถูก comment ทิ้ง; display_errors=On; รหัสผ่าน min 6</p></td></tr>
+      <tr data-s="partial"><td class="id">SYS-11</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>กลไก APP_ENV + phpunit env แยก; compose แยกตาม component</p></td><td class="gp m-w"><p>ไม่มี .env.example/.env.testing/manifest แยก test/prod; ไม่มี CI/CD pipeline (repo GitLab); env.txt ชี้ APP_URL เป็น IP prod; test ที่ใช้ RefreshDatabase วิ่งชน DB จริง (sqlite ถูก comment ทิ้ง)</p></td></tr>
+      <tr data-s="partial"><td class="id">SYS-12</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>filesystems public/s3/wasabi; mimes validation 45 จุด; signed URL สำหรับ contract print</p></td><td class="gp m-w"><p>ไม่มี document center เดียว — ไฟล์กระจาย 84 จุด storeAs ตามโมดูล; เพดานจริง 5–10MB ≠ TOR 25MB และ PHP limit 10M, ไม่มี DOCX; ไม่มีสแกนไวรัส/กักกัน; ลิงก์หมดอายุ 7 วัน ≠ 15 นาที; ไม่มี versioning ของไฟล์; module document_registrations/requests ไม่ได้เก็บไฟล์จริง</p></td></tr>
+      <tr data-s="partial"><td class="id">SYS-13</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>HomeController แยก view 3 แบบ (super admin / guard+client / staff) + widget ค่าใช้จ่ายเฉพาะ owner/ceo; Mobile แยก home ตาม role</p></td><td class="gp m-w"><p>กรองหยาบ "ตามตำแหน่ง" ยังไม่เป็นระดับ function/แผนก (manager/HR/OP/จัดซื้อ/การเงิน ใช้หน้าเดียวกัน); ไม่มี widget config ต่อตำแหน่ง</p></td></tr>
+      <tr data-s="partial"><td class="id">SYS-14</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>GlobalSearchService ค้นหาข้าม ลูกค้า / โซน / ไซต์ / การ์ด / พนักงาน / สัญญาจ้าง / ใบวางบิล + gate ด้วย permission; หน้า global-search</p></td><td class="gp m-w"><p>ประเภทเอกสารครอบคลุมเพียง 2 ชนิด (สัญญาจ้าง, invoice-new) — ขาด quotation/PR/PO/ใบเสร็จ/ใบลา; ชريطค้นหาถูกซ่อนบนจอเล็ก</p></td></tr>
+      <tr data-s="partial"><td class="id">SYS-15</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>LineMessagingService (push/multicast) + rich templates (ลา, การจ้าง, ลงเวลา); email ผ่าน Mail/Common; reminder jobs ใน node-scheduler</p></td><td class="gp m-w"><p><span class="gap-h">วิกฤต</span>ไม่มีการทำ LINE Budget ทั้งระบบ — ไม่มีโควตารายเดือน, ไม่มีนับ usage, ไม่มีเตือน 80%/100%, ไม่มี stop-sending; ไม่มีแยก severity ตามช่อง (มีแต่ label ใน incident); ไม่มี in-app notification inbox (ตาราง notifications เป็นชุดเทมเพลตเมล ไม่ใช่ laravel notifications → database channel พังเงียบ); ไม่มี push บนมือถือ (Null sender)</p></td></tr>
+      <tr data-s="partial"><td class="id">SYS-16</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>reject_reason (PR/PO), rejection_reason (stock requisition); revision_no ในทะเบียนเอกสาร</p></td><td class="gp m-w"><p>ไม่มีคำสั่ง Void + กู้คืน (restore = 0 จุดทั้ง repo), เหตุผลไม่บังคับตอนลบ, revision_no เป็น metadata ระบบ ISO ไม่ใช่ version ของรายการ</p></td></tr>
+      <tr data-s="partial"><td class="id">SYS-17</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>CRUD ผ่านจอมีจริงสำหรับ general settings, document layout, contract template (contract_settings + clauses)</p></td><td class="gp m-w"><p>ตัวเลือกกลางตาม TOR ยัง hardcode: ธนาคาร = config/thai_banks.php, ประเภทลา = in:personal,sick ใน validation, ประเภทเอกสาร = constants ใน model, จังหวัด = remote JSON + free text; catalog document_templates แก้ในหน้าจอไม่ได้</p></td></tr>
+      <tr data-s="partial"><td class="id">SYS-18</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>คู่มือวิดีโอ + PDF ลิงก์จากเมนู; โมดูล FAQ; form-text ตัวอย่างบางฟอร์ม; ตัวอย่างเอกสารใน document-settings</p></td><td class="gp m-w"><p>help ไม่ contextual ต่อหน้าซับซ้อนจริง ๆ (มี helper น้อยมากเมื่อเทียบ 138 จอ); responsive ใช้ Bootstrap 5 แต่ไม่มีหลักฐานทดสอบ tablet/desktop</p></td></tr>
+      <tr data-s="partial"><td class="id">SYS-19</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>health endpoint + scheduler ทำงานต่อเนื่อง; unique constraints บน check_in_records/lineup photos</p></td><td class="gp m-w"><p>ไม่รองรับ Uptime 99.5%: ไม่มี HEALTHCHECK, restart:no ใน nginx+scheduler, app container เดียวไม่ scaling, Redis ถูก comment, ไม่มี monitoring/APM, ไม่มี load test (k6/Locust ไม่พบ)</p></td></tr>
+      <tr data-s="partial"><td class="id">SYS-20</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>locale = thai + thai.json; helper พ.ศ. (+543) ใน invoice/receipt/แบบฟอร์มสำคัญ; Asia/Bangkok ใน app config, scheduler TZ, Mobile dayjs</p></td><td class="gp m-w"><p>ไม่ใช่โค้ดชุดเดียว — web (Blade/Bootstrap) กับ Mobile (React/MUI) เป็นคนละ codebase; ความเสี่ยง lang path (root lang/ มีแต่ en อาจทับ resources/lang/thai); จอทั่วไปยังแสดง ค.ศ. เป็นหลักไม่สม่ำเสมอ; user ตั้ง timezone เองได้</p></td></tr>
+
+      <tr class="group-row"><td colspan="4">การตลาด — MK-01 ถึง MK-12 · พร้อม ~29%</td></tr>
+      <tr data-s="partial"><td class="id">MK-01</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>clients (client_id, ที่อยู่ออฟฟิศ) แยก client_locations (สถานที่ปฏิบัติงาน) ชัด; สรุปลูกค้าจากสัญญาต้องผูก user type=client</p></td><td class="gp m-w"><p><span class="gap-h">ขัด TOR</span> email บังคับ required ทั้งที่ไม่ควรบังคับ; เอกสารอ้าง users.id ไม่ใช่รหัสลูกค้ากลาง, quotation เขียน client_id=0; clientNumber() แบบ max+1 ไม่มี unique → ซ้ำได้</p></td></tr>
+      <tr data-s="partial"><td class="id">MK-02</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>แม่แบบกลาง config/document_templates.php + จอ DocumentSettings; ใบเสนอราคาเต็มระบบ (create/pdf/sign); contract_settings + clause items เลือกเป็นค่า default ได้</p></td><td class="gp m-w"><p>แม่แบบไม่มี version; ไม่มี action คัดลอก-แก้เฉพาะราย (กระทบต้นฉบับไม่ได้); ช่องพยานมีเฉพาะสัญญาน้อง รปภ. ไม่ใช่ลูกค้า/quotation; ไม่มีเลขพัสดุ (grep tracking/พัสดุ ไม่พบ)</p></td></tr>
+      <tr data-s="missing"><td class="id">MK-03</td><td><span class="st missing">MISSING</span></td><td class="ev"><p>ส่ง email หาลูกค้าเมื่อสร้างลูกค้าเท่านั้น</p></td><td class="gp m-b"><p>ไม่มี pipeline ข้ามแผนกทั้งข้อ: ไม่ notify OP/HR เมื่อสร้างลูกค้า, ไม่ generate ใบขอกำลังพลอัตโนมัติ (personnel_requests เป็นเอกสารอิสระไม่ผูกสัญญา — ไม่พบ status ของ contracts ด้วย), ไม่ส่ง equipment list ไปคลัง, ไม่มีสถานะย้อนเมื่อ OP จัดตาราง (schedulings ไม่มี status)</p></td></tr>
+      <tr data-s="missing"><td class="id">MK-04</td><td><span class="st missing">MISSING</span></td><td class="ev"><p>dashboard ปัจจุบันเป็นสรุปยอดทั่วไป (ลูกค้า/การ์ด/ลา/ตาราง)</p></td><td class="gp m-b"><p>ไม่มี widget งานประจำวันตามข้อกำหนดทั้ง 4 (วางบิลครบกำหนด / ใบขอกำลังพลค้าง / ใบเสนอราคารออนุมัติ / สัญญาหมดใน 90 วัน — ค้น 90/expire ไม่พบ); quotations ไม่มีสถานะอนุมัติจึงแสดงไม่ได้</p></td></tr>
+      <tr data-s="missing"><td class="id">MK-05</td><td><span class="st missing">MISSING</span></td><td class="ev"><p>ContractController มีเฉพาะ CRUD + attachments JSON</p></td><td class="gp m-b"><p>ไม่มีปุ่ม Renew 1 คลิก (ไม่พบ renew/clone ใน routes), ไม่มีตาราง/จอ Addendum เพิ่ม-ลดกำลังพล, ไม่มีการปรับยอดวางบิลเดือนถัดไปอัตโนมัติ</p></td></tr>
+      <tr data-s="partial"><td class="id">MK-06</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>generator เลขที่กลาง: quotation (พ.ศ.+running), invoice, receipt, credit note, payroll — เก็บใน DB อยู่ต่อจากรีสตาร์ท</p></td><td class="gp m-w"><p>ไม่มี transaction/lock/unique ตรงสร้างเลข → ซ้ำ/ข้ามเมื่อพร้อมกัน; ref_no ผู้ใช้แก้ได้และ validate ซ้ำเฉพาะตอน update; ไม่มีประวัติเลขยกเลิก (quotation hard delete = ข้ามเลขไม่มีอ้างอิง); ไม่ผูกงานค้างกับตำแหน่ง</p></td></tr>
+      <tr data-s="missing"><td class="id">MK-07</td><td><span class="st missing">MISSING</span></td><td class="ev"><p>— (ค้น deal/lead/pipeline/source ใน migrations, controllers, jobs)</p></td><td class="gp m-b"><p>clients ไม่มีฟิลด์ช่องทางรับลูกค้า; ไม่มีสถานะดีล/อัตราความสำเร็จ; ไม่มี job เตือนดีลนิ่ง-นัดติดตาม-สัญญาใกล้หมด</p></td></tr>
+      <tr data-s="partial"><td class="id">MK-08</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>แนบไฟล์สัญญา (PDF/JPG/PNG ≤10) + signed_document ของ quotation; ผู้จัดพิมพ์/MD/ผู้อนุมัติด้านลูกค้าใน quotation</p></td><td class="gp m-w"><p>ไม่เก็บเลขพัสดุ/tracking แนบรายการ; การคัดลอกแม่แบบเฉพาะรายยังไม่มี (ดู MK-02)</p></td></tr>
+      <tr data-s="missing"><td class="id">MK-09</td><td><span class="st missing">MISSING</span></td><td class="ev"><p>ไม่พบ integration ใดกับระบบบัญชีเดิม (config/database ไม่มี connection ภายนอก, ไม่พบ API/sync)</p></td><td class="gp m-b"><p><span class="gap-h">ต้องยืนยัน</span>ระบบเลือกสร้างงานบัญชีเอง (InvoiceNew/Receipt/CreditNote/PND3/รายงานภาษี) — ขัดข้อกำหนด "ไม่สร้างระบบบัญชีซ้ำ, ดึงข้อมูลจากระบบเดิม" ต้องตกลงกับเจ้าของงานว่าจะเชื่อมหรือใช้โมดูลใหม่</p></td></tr>
+      <tr data-s="partial"><td class="id">MK-10</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>หัวกระดาษกลาง (print-letterhead partials), ตัวเลขชิดขวาในตารางราคา, จอใช้ฟอนต์ไทย Sarabun</p></td><td class="gp m-w"><p>ไม่มีไฟล์ฟอนต์ Angsana New ใน repo (เป็นแค่ชื่อ fallback), ขนาด 11px ≠ 16pt; PDF ใช้ DejaVu ไม่มี Thai font ในตัว (dompdf ไม่ดึง Google Fonts) → เสี่ยงสระ/วรรณยุกต์เพี้ยน และ screen ≠ PDF</p></td></tr>
+      <tr data-s="partial"><td class="id">MK-11</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>form lead จาก WP-Website ตรวจ reCAPTCHA v2 ฝั่งเซิร์ฟเวอร์แล้วลงตาราง website_quote_requests ทันที; จอ Laravel จัดการรายการ + export</p></td><td class="gp m-w"><p>แจ้งเตือนทันทีมีแค่ PHP mail() (ไม่เข้าแอป/LINE); ไม่มี channel field/สถานะ lead/แปลงเป็น quotation อัตโนมัติ; กันสแปมเท่า reCAPTCHA — ไม่มี rate limit/honeypot</p></td></tr>
+      <tr data-s="partial"><td class="id">MK-12</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>โมดูล Site Survey ครวญหน้าเดียว: model/controller/print, ผู้สำรวจ + ลายเซ็น + แผนที่</p></td><td class="gp m-w"><p>เป็นฟอร์มอิสระ ไม่ใช่ workflow: ไม่มีสถานะ/วันนัด/ผู้รับผิดชอบ, ไม่ผูกลูกค้าหรือ Lead (ไม่มี FK), ไม่ส่งผลกลับ MK, ไม่เชื่อม quotation/ใบขอกำลังพล/ใบเบิกอุปกรณ์</p></td></tr>
+
+      <tr class="group-row"><td colspan="4">คลังและจัดซื้อ — WH-01 ถึง WH-12 · พร้อม ~46%</td></tr>
+      <tr data-s="partial"><td class="id">WH-01</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>สาย PR→PO→GR ครบ (purchase_requests → createFromPr → goods_receipts/create-from-po, confirm); รับไม่ครบเก็บเป็น received_quantity แล้วคำนวณยอดค้าง, PO ต้นฉบับไม่ถูกแก้</p></td><td class="gp m-w"><p><span class="gap-h">วิกฤต</span>รับของโดยไม่มี PO ได้ (ฟอร์มมี branch manual); confirm() ไม่ห่อ transaction — item ถัดไป fail แล้ว retry = <b>สต็อกเพิ่มซ้ำ</b>; ไม่มีช่องกรรมการใหญ่ลงนาม (มี approver เดียว), ไม่มี PO ฉุกเฉิน + อนุมัติย้อนหลัง, ไม่มีเอกสารเคลม/สถานะค้างส่งทางการ</p></td></tr>
+      <tr data-s="partial"><td class="id">WH-02</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>ราคาซื้อ (unit_price) แยกราคาขาย (selling_price); ทะเบียนผู้ขายแบบประเมิน (vendor_selections + evaluation records)</p></td><td class="gp m-w"><p>ไม่มี master ผู้ขาย/เงื่อนไขเครดิต/ประวัติราคา; ไม่มีการเปรียบเทียบราคาย้อนหลังก่อนออก PO; ราคาหักพนักงานไม่แยก (ใช้ selling_price)</p></td></tr>
+      <tr data-s="partial"><td class="id">WH-03</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>แบบฟอร์มเดียวเบิก+ส่งมอบ (draft→submitted→approved→disbursed→completed) ทั้ง web และ mobile + camera ถ่ายรูปรับของ + upload ใบเซ็น</p></td><td class="gp m-w"><p>ช่องลงนาม 5 ช่องและ<b>บังคับครบทุกช่อง</b> (≠ TOR 3 ช่องเว้นว่างได้); ผู้เบิกเห็นยอดคงเหลือ+ราคา (API ส่ง quantity, จอแสดง "มีในคลัง") ซึ่ง TOR ห้าม; ฝั่ง web ไม่มีอัปโหลดภาพใบเบิก</p></td></tr>
+      <tr data-s="partial"><td class="id">WH-04</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>ตัดสต็อกทันทีตอน disburse (StockMovementService::issue); ผูกยอดหักค่าชุดกับพนักงาน ส่งเข้า payroll จริง (PayrollDeductionService + PayRoll::getStockRequisitionDeductions); มี purpose สำหรับหน่วยงานใหม่</p></td><td class="gp m-w"><p>ไม่มีจุดสั่งซื้อขั้นต่ำ (ROP) และไม่มี job เตือนสต็อกต่ำ (grep reorder/min_stock ไม่พบ, schedule ไม่มี job นี้); รับรายการอุปกรณ์จาก OP/MK ผ่านฟิลด์ affiliation/ฟรีเท็กซ์ ไม่ใช่เอกสารเชื่อมกัน</p></td></tr>
+      <tr data-s="missing"><td class="id">WH-05</td><td><span class="st missing">MISSING</span></td><td class="ev"><p>— (ค้น return/refund/มือสอง/tenure/นับสต็อก ใน migrations + routes ทั้งหมด)</p></td><td class="gp m-b"><p>ไม่มีระบบรับคืนชุดมือสอง (คำนวณเงินคืน/ครึ่งราคา/แยกสต็อกใหม่-มือสอง — movement types มีแค่ receive/issue/transfer); ไม่มี stock count, ไม่มีผู้ตรวจระดับ 2 ของการปรับยอด (แก้ยอด manual โดยคนเดียว)</p></td></tr>
+      <tr data-s="pass"><td class="id">WH-06</td><td><span class="st pass">PASS</span></td><td class="ev"><p>Stock Card: stock_movements เขียนอัตโนมัติทุก receive/issue/transfer (อ้าง GR/requisition, ผู้ทำ); จอดูย้อนหลัง + export ทะเบียนคุมสต็อกประจำเดือน (เปิด-รับ-จ่าย-คงเหลือ); ไม่โพสต์ซ้ำเข้าบัญชี (ค่าใช้จ่ายบันทึกครั้งเดียวตอน PO)</p></td><td class="gp m-b"><p>ข้อจำกัดเล็กน้อย: ไม่มี movement ชนิด "คืน" (ตาม WH-05) และยอดสะสม running balance มีเฉพาะในไฟล์ Excel</p></td></tr>
+      <tr data-s="partial"><td class="id">WH-07</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>unit_asset_registers + lines, asset_inspections (ปกติ/ชำรุด/ส่งซ่อม/ปลด), asset_handovers, safect_stock_reports รายลูกค้า; warehouse ประเภท client_site</p></td><td class="gp m-w"><p>ทะเบียนยังผูก item เป็นข้อความอิสระ (ไม่ reference stock_item); ไม่มีประวัติย้าย/ถอนรายชิ้นรายจุด (stock_movements ไม่มีคอลัมน์ไซต์/ตำแหน่ง); inspection ไม่ใช่ movement ledger</p></td></tr>
+      <tr data-s="partial"><td class="id">WH-08</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>แยกสิทธิ์ approve/disburse (seeded); dropdown รายชื่อบุคคลเรียง A-Z ทุกฟอร์ม PR/PO/เบิก</p></td><td class="gp m-w"><p>ไม่มีการกันผู้จัดทำอนุมัติตัวเอง (approved_by = Auth::id() ไม่เทียบกับผู้สร้าง); ลายเซ็นเป็น image ไม่มีตัวตนผู้เซ็น → เช็คซ้ำข้ามช่องไม่ได้; สิทธิ์ "approve stock requisition" ถูก seed แต่ไม่มี route ใช้งานจริง และไม่มี reject ในหน้าจอบันทึกเบิก</p></td></tr>
+      <tr data-s="missing"><td class="id">WH-09</td><td><span class="st missing">MISSING</span></td><td class="ev"><p>qr scanner ใน Mobile ใช้เฉพาะสแกนจุดตรวจสายตรวจ (CheckSpot)</p></td><td class="gp m-b"><p>ไม่มีการ generate/print barcode/QR สินค้า (bacon-qr-code ใช้กับ 2FA เท่านั้น), ไม่มี endpoint รับ-จ่ายผ่านการสแกน, ไม่มีหน้า stock scan ใน Mobile</p></td></tr>
+      <tr data-s="partial"><td class="id">WH-10</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>รายงานมูลค่าคงเหลือ (StockItem::totalValue + stock control export), รายงานซื้อ-ถอนอุปกรณ์รายคน</p></td><td class="gp m-w"><p>ไม่มีรายงานสินค้าค้างนานแบบกำหนดจำนวนวัน และไม่มีรายงานสินค้าเคลื่อนไหวต่ำ (ค้น slow/aging ไม่พบ)</p></td></tr>
+      <tr data-s="partial"><td class="id">WH-11</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>แยกราคาต้นทุน/ขายใน stock_items; ผู้ขายผ่าน vendor selections</p></td><td class="gp m-w"><p>ต้นทุนไม่ซ่อน — หน้าจอ stock แสดง unit_price ให้ทุกคนที่มี manage stock, ไม่พบสิทธิ์/view-level แยกต้นทุนใน controller หรือ Blade</p></td></tr>
+      <tr data-s="partial"><td class="id">WH-12</td><td><span class="st partial">PARTIAL</span></td><td class="ev"><p>DB::transaction ภายใน receive/issue; validateStockAvailable กันติดลบ; lockForUpdate ตอนแก้/ลบ movement</p></td><td class="gp m-w"><p><span class="gap-h">วิกฤต</span>เขียนสต็อกแบบ read-modify-write โดยอ่าน StockItem <b>นอก</b> transaction และไม่ lock → concurrency รับ-จ่ายพร้อมกันหาย/overdraw เกินตัวกัน; loop หลายรายการไม่ห่อ transaction เดียว (จ่ายครึ่งชุดค้างได้), ไม่มี idempotency ระบุซ้ำ</p></td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><h2>ความเสี่ยงวิกฤตก่อนขึ้นใช้งานจริง</h2><span class="note">เรียงจากกระทบมากสุด · P1 = ต้องแก้ก่อน go-live</span></div>
+  <div class="risk p1"><div class="no">1</div><div><h3>Route หลังบ้านล็อกอินแทนทุก user + จอสิทธิ์เปิดอิสระ</h3><p><span class="m">web.php:125-129, 138-142</span> — <span class="m">GET /setauth/{id}</span> เข้าระบบเป็นใครก็ได้โดยไม่ต้องยืนยันตัวตน และ PermissionController / RoleController ไม่ตรวจสิทธิ์ ผู้ใช้ทุกคน (รวมการ์ด) สร้าง/ลบสิทธิ์ได้ ข้าม tenant ได้ด้วย</p></div></div>
+  <div class="risk p1"><div class="no">2</div><div><h3>Maker ≠ Approver ไม่ถูกบังคับเลย (SYS-02 / WH-08)</h3><p>ทุก endpoint อนุมัติ (leave, reserve money, invoice, requisition, job application) เซ็ต approved_by โดยไม่เทียบผู้จัดทำ — ผู้ใช้คนเดียวสร้าง-อนุมัติ-เบิกจ่ายตัวเองได้ทั้งระบบ</p></div></div>
+  <div class="risk p1"><div class="no">3</div><div><h3>ข้อมูลSensitive ปลอดภัยต่ำทั้งชั้น (SYS-10 / SYS-02)</h3><p>เลขบัตรประชาชน เลขบัญชีธนาคาร เก็บ plaintext, deploy ผ่าน HTTP ล้วน (ไม่มี TLS config), APP_KEY + DB root password อยู่ใน git (env.txt), session ยาว 120 นาที (TOR = 15), XSS sanitizer ถูก comment ทิ้ง, TrustProxies รับ header ปลอม</p></div></div>
+  <div class="risk p1"><div class="no">4</div><div><h3>Hard delete ท่วมระบบ + audit log ลบได้ (SYS-03/07/16)</h3><p>ลบจริงทางเดียว 188 จุด (เช่น ลบ invoice ถาวร, ลบลูกค้าไม่เช็คเอกสารอ้างอิง), SoftDeletes แค่ 6/182 models, ไม่มี Void/Restore และหน้า usage/logged history มีปุ่มลบ log ตัวเอง — หลักฐานธุรกรรมไม่อยู่ในสภาพที่ศาล/auditor รับได้</p></div></div>
+  <div class="risk p1"><div class="no">5</div><div><h3>สต็อกคลาดเคลื่อนได้จริง (WH-01/12)</h3><p>GoodsReceiptController::confirm ไม่เป็น transaction — ยืนยันรับของไม่สำเร็จแล้วกดซ้ำ สต็อกเพิ่มสองเท่า; issue/receive ไม่มี row lock, disburse loop ครึ่ง ๆ กลาง ๆ; รับของไม่ผูก PO ก็ทำได้ — ยอดคลังและทะเบียนคุมจะเชื่อไม่ได้</p></div></div>
+  <div class="risk p1"><div class="no">6</div><div><h3>Backup/Recovery ไม่เข้าเกณฑ์ + endpoint เปิด (SYS-08)</h3><p>RPO = 24 ชม., ไม่เข้ารหัส, เก็บเฉพาะ DB, ไฟล์ที่มียังเป็น 0 bytes, ไม่มี script restore — และ /api/internal/* ไม่มี auth (เรียก trigger backup/reminder ได้จากภายนอก)</p></div></div>
+  <div class="risk p1"><div class="no">7</div><div><h3>รับ 600 คนเปลี่ยนกะไม่ได้ (SYS-09/19)</h3><p>QUEUE=sync, ไม่มี queue worker/Redis, php-fpm ~5 children, รูป check-in เขียน disk แบบ sync, hot tables ไม่มี index → เป้า P95 ≤ 2s ที่ 600 concurrent users ขัดกับโครงสร้างปัจจุบันโดยตรง</p></div></div>
+  <div class="risk p2"><div class="no">8</div><div><h3>LINE ไม่มี Budget คุมโควตา (SYS-15)</h3><p>ส่ง LINE ผ่าน bot จริง แต่ไม่มีเพดานรายเดือน ไม่มีนับ usage ไม่มีเตือน 80/100% ไม่มี stop — ความเสี่ยงบิลบานปลาย/ส่งไม่ครบตามที่สัญญาไว้ใน TOR</p></div></div>
+  <div class="risk p2"><div class="no">9</div><div><h3>เลขที่เอกสาร race + เอกสารถูกข้ามเลข (MK-06)</h3><p>ทุก generator ใช้ max+1 ไม่มี lock/unique — เลขซ้ำเมื่อสร้างพร้อมกัน; ลบเอกสารหายเลขโดยไม่เหลือประวัติ</p></div></div>
+  <div class="risk p2"><div class="no">10</div><div><h3>ปิดบัญชีไม่ตัดสิทธิ์ + MFA เป็น option (SYS-02)</h3><p>is_active ตรวจตอน log-in ครั้งเดียว session/token เดินต่อไม่จำกัด (sanctum expiration=null), ผู้ใช้ปิด 2FA เองผ่าน GET ได้ไม่ถามรหัส</p></div></div>
+</section>
+
+<section>
+  <div class="sec-head"><h2>แผนแก้ไขเรียงลำดับความสำคัญ</h2></div>
+  <div class="plan-grid">
+    <div class="plan qw">
+      <h3>Quick Wins</h3><div class="when">ทำทันที · ~1–2 สัปดาห์ · ความเสี่ยงลดลงมาก</div>
+      <ol>
+        <li><b>ตัด route setauth</b> + ใส่ Gate ใน Role/PermissionController + scope parent_id + ปิด auth ให้ /api/internal/* (shared secret)</li>
+        <li><b>Maker ≠ Approver</b>: เช็คราคาผู้สร้าง/ผู้อนุมัติทุก approve endpoint (แก้ ~10 จุด)</li>
+        <li>ตั้งค่า session <span class="m">lifetime=15</span> + middleware ตรวจ is_active ตัด session/token เมื่อปิดบัญชี</li>
+        <li>หมุน APP_KEY/DB password ใหม่, ลบ env.txt ออกจาก git + .gitignore, ปิด display_errors, จำกัด TrustProxies</li>
+        <li>ห่อ DB::transaction + lockForUpdate ใน StockMovementService และ GR confirm + unique กันยืนยันซ้ำ</li>
+        <li>เพิ่ม unique index บน client_id/guard_id/document_no + ล็อกตอน generate เลข</li>
+        <li>ถอดปุ่มลบ audit log (เพิกถอน permission "delete logged history")</li>
+        <li>แก้ email ลูกค้าเป็น optional + ปิด hard delete ลูกค้า (เปลี่ยนเป็น deactivate)</li>
+      </ol>
+    </div>
+    <div class="plan sp">
+      <h3>Sprint ถัดไป</h3><div class="when">~1–2 เดือน · ปิดช่องว่างโครงสร้าง</div>
+      <ol>
+        <li><b>Approval engine</b> กลาง: inbox รออนุมัติรวม, matrix (ชนิดเอกสาร/หน่วยงาน/วงเงิน), reject+เหตุผล, delegate ชั่วคราว (SYS-04)</li>
+        <li><b>Void/Revise/Restore</b>: soft-delete 176 models ที่เหลือ + เหตุผลบังคับ + audit before/after (SYS-03/07/16)</li>
+        <li>PII encryption at rest (encrypted cast / AES-256-GCM) + TLS 1.2+ ที่ reverse proxy + force HTTPS</li>
+        <li>Performance: index hot tables, queue worker + Redis, check-in รูป async + resize, jmeter k6 ที่ 600 users (SYS-09/19)</li>
+        <li>LINE budget: usage counter, quota, เตือน 80/100%, stop gate + notification inbox แยก severity (SYS-15)</li>
+        <li>Background export &gt;20k rows (FromQuery + ShouldQueue) + signed download ≤24h; bundle Angsana/Sarabun ttf ใน dompdf, 16pt (SYS-06, MK-10)</li>
+        <li>WH เพิ่ม: รับคืนชุดมือสอง + stock count two-level (WH-05), barcode/QR generation + สแกนรับ-จ่าย (WH-09), ROP + แจ้งเตือน (WH-04), ผู้ขาย master + ประวัติราคา + ซ่อนต้นทุน (WH-02/11), ลดช่องเซ็นเหลือ 3 (WH-03)</li>
+        <li>MK เพิ่ม: dashboard งานประจำวัน + เตือนสัญญา 90 วัน (MK-04), notify MK→OP/HR + ใบขอกำลังพลอัตโนมัติ (MK-03), Renew 1 คลิก + Addendum ผูกวางบิล (MK-05), lead status + pipeline (MK-07/11), survey workflow ผูกลูกค้า (MK-12)</li>
+        <li>Master data เข้าจอ: banks/leave types/document types/provinces/holidays + ตัวแปร TOR (SYS-05/17), document center เดียว + scan virus + signed 15 นาที (SYS-12), backup hourly-incremental + เข้ารหัส + offsite + restore drill (SYS-08)</li>
+      </ol>
+    </div>
+    <div class="plan ow">
+      <h3>ต้องยืนยันกับเจ้าของงาน</h3><div class="when">ก่อนออกแบบ — มีผลต่อย่านงาน/งบประมาณ</div>
+      <ul>
+        <li><b>ระบบบัญชีเดิม (MK-09)</b>: TOR ห้ามสร้างซ้ำ แต่ระบบสร้าง invoice/receipt/PND3/credit note เองแล้ว — จะเชื่อมข้อมูลระบบเดิม หรือใช้โมดูลนี้แทนอย่างเป็นทางการ?</li>
+        <li><b>โค้ดเดียว responsive (SYS-20)</b>: team ทำ web Blade + Mobile React แยก 2 แอป — รับได้หรือไม่ หรือต้องรวม stack</li>
+        <li><b>มาตรฐานพิมพ์ (MK-10)</b>: TOR ให้ Angsana New 16pt แต่ UI ปัจจุบันใช้ Sarabun — ยืนยันฟอนต์/ขนาดที่ลูกค้าต้องการจริง</li>
+        <li><b>ลายเซ็นกรรมการ (WH-01)</b>: PO ต้องกรรมการกี่คน ลงนามรูปแบบใด</li>
+        <li><b>MFA ขอบเขตไหน</b> Admin เท่านั้น / รวมการเงิน-ส่งออกข้อมูล / บังคับ role ไหนบ้าง</li>
+        <li><b>Topology TLS/Load balancer</b>: โปรเจกต์วาง HTTP ไว้ใน repo — ใบสำคัญ/TLS ถูก terminate ที่ใด (ต้องได้ config จริงมา audit)</li>
+        <li><b>PDPA</b>: นโยบายเก็บ/ทำลายข้อมูลอ่อนไหว (เลขบัตร) และระยะเวลา retention</li>
+        <li><b>เพดานไฟล์ 25MB</b>: ต้องเพิ่ม PHP upload limit + ที่ว่าง storage — ยืนยัน host</li>
+        <li><b>Uptime 99.5%</b>: ยอมรับ restart policy + replica ที่ต้องเพิ่ม (มีผลต่อค่า infrastructure)</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <p><b>วิธีตรวจ</b>: static audit จากโค้ดจริงใน repo (Laravel app + migrations + config + routes + Blade views + Mobile src + node-scheduler + WP-Website + nginx) โดยทีตรวจสอบ 5 ชุดแยกโดเมน ทุกข้ออ้างอิง path/ตาราง/endpoint ที่เปิดยืนยันแล้ว</p>
+  <p><b>ข้อจำกัด</b>: ประเด็น runtime — P95/P99 ที่ 600 users, uptime 99.5%, พฤติกรรมฟอนต์ PDF จริง, TLS ที่ proxy ภายนอก — ตรวจไม่ได้จากโค้ด ถูกบันทึกเป็นความเสี่ยงในช่องสิ่งที่ขาด แนะนำให้ทำ load test + penetration test ประกอบหลังแก้ Quick Wins</p>
+</footer>
+</div>
+
+<script>
+(function(){
+  var tbl=document.getElementById('tbl'), q=document.getElementById('q'), btns=document.querySelectorAll('.fbtn');
+  var state='all';
+  try{ state=localStorage.getItem('tor-audit-filter')||'all'; }catch(e){}
+  function apply(){
+    var term=q.value.trim().toLowerCase();
+    tbl.querySelectorAll('tbody tr').forEach(function(row){
+      if(row.classList.contains('group-row')){ row.hidden=false; return; }
+      var okS = state==='all' || row.dataset.s===state;
+      var okT = !term || row.textContent.toLowerCase().indexOf(term)>-1;
+      row.hidden = !(okS&&okT);
+    });
+    tbl.querySelectorAll('tbody tr.group-row').forEach(function(g){
+      var n=g.nextElementSibling, any=false;
+      while(n && !n.classList.contains('group-row')){ if(!n.hidden){any=true;} n=n.nextElementSibling; }
+      g.hidden=!any;
+    });
+    btns.forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.f===state?'true':'false'); });
+    try{ localStorage.setItem('tor-audit-filter', state); }catch(e){}
+  }
+  btns.forEach(function(b){ b.addEventListener('click',function(){ state=b.dataset.f; apply(); }); });
+  q.addEventListener('input', apply);
+  apply();
+})();
+</script>

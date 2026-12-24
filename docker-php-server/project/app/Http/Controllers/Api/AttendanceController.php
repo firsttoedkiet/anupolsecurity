@@ -123,6 +123,7 @@ class AttendanceController extends Controller
             $file = $request->file('photo');
             $fileName = 'checkin_' . $user->id . '_' . time() . '.' . $file->getClientOriginalExtension();
             $file->storeAs('upload/attendance', $fileName, 'public');
+            \App\Jobs\OptimizeCheckInPhoto::dispatch('public', 'upload/attendance/' . $fileName);
             $attendance->check_in_photo = $fileName;
         }
 
@@ -239,6 +240,7 @@ class AttendanceController extends Controller
             $file = $request->file('photo');
             $fileName = 'checkout_' . $user->id . '_' . time() . '.' . $file->getClientOriginalExtension();
             $file->storeAs('upload/attendance', $fileName, 'public');
+            \App\Jobs\OptimizeCheckInPhoto::dispatch('public', 'upload/attendance/' . $fileName);
             $attendance->check_out_photo = $fileName;
         }
 

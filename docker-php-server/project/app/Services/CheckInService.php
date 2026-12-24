@@ -673,6 +673,8 @@ class CheckInService
             ]);
         }
 
+        \App\Jobs\OptimizeCheckInPhoto::dispatch('public', $path);
+
         if ($existing && $existing->photo_path && Storage::disk('public')->exists($existing->photo_path)) {
             Storage::disk('public')->delete($existing->photo_path);
         }

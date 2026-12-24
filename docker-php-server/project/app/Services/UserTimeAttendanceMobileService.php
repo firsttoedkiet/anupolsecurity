@@ -706,6 +706,7 @@ class UserTimeAttendanceMobileService
         $ext = $file->getClientOriginalExtension() ?: 'jpg';
         $name = Str::uuid()->toString() . '.' . $ext;
         $file->storeAs(self::UPLOAD_DIR, $name, 'public');
+        \App\Jobs\OptimizeCheckInPhoto::dispatch('public', self::UPLOAD_DIR . '/' . $name);
 
         return $name;
     }

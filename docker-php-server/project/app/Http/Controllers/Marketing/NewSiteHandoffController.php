@@ -21,7 +21,7 @@ class NewSiteHandoffController extends Controller
         $uType = strtolower(trim((string) ($user->type ?? '')));
         $isOwnerOrAdmin = in_array($uType, ['super admin', 'owner'], true);
         if (! $isOwnerOrAdmin && ! $user->can('manage new site handoff')) {
-            return redirect()->back()->with('error', __('Permission Denied.'));
+            return redirect()->route('dashboard')->with('error', __('Permission Denied.'));
         }
 
         $pid = parentId();

@@ -122,6 +122,7 @@ class StockCountController extends Controller
         $validated = $request->validate([
             'items' => 'required|array',
             'items.*.counted_qty' => 'required|integer|min:0',
+            'items.*.item_condition' => 'nullable|in:new,second_hand,repair',
             'items.*.adjustment_reason' => 'nullable|string|max:1000',
         ]);
 

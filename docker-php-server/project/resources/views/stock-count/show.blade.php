@@ -121,11 +121,11 @@
         </div>
     </div>
 
-    @if ($stockCount->status === 'counted' && Auth::user()->can('verify stock count'))
+    @if (in_array($stockCount->status, ['counted', 'verified_pending_approval'], true) && Auth::user()->can('verify stock count'))
         <div class="modal fade" id="rejectCountModal" tabindex="-1">
             <div class="modal-dialog">
                 <div class="modal-content">
-                    <form method="POST" action="{{ route('stock-count.reject', $stockCount->id) }}">
+                    <form method="POST" action="{{ route('stock-count.recount', $stockCount->id) }}">
                         @csrf
                         <div class="modal-header">
                             <h5 class="modal-title">{{ __('ส่งกลับใบตรวจนับให้นับใหม่') }}</h5>

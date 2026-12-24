@@ -29,6 +29,7 @@
                                         <th>{{ __('รหัสสินค้า') }}</th>
                                         <th>{{ __('ชื่อสินค้า') }}</th>
                                         <th>{{ __('ขนาด') }}</th>
+                                        <th style="width: 140px;">{{ __('สภาพสินค้า') }}</th>
                                         <th style="width: 150px;">{{ __('จำนวนที่นับได้จริง') }}</th>
                                         <th>{{ __('หมายเหตุ/เหตุผล') }}</th>
                                     </tr>
@@ -40,6 +41,13 @@
                                             <td>{{ $item->stockItem?->equipment_code ?? '-' }}</td>
                                             <td>{{ $item->stockItem?->name ?? '-' }}</td>
                                             <td>{{ $item->stockItem?->size ?? '-' }}</td>
+                                            <td>
+                                                <select name="items[{{ $item->id }}][item_condition]" class="form-select form-select-sm">
+                                                    <option value="new" @selected(($item->item_condition ?? 'new') === 'new')>{{ __('สินค้าใหม่') }}</option>
+                                                    <option value="second_hand" @selected(($item->item_condition ?? '') === 'second_hand')>{{ __('สินค้ามือสอง') }}</option>
+                                                    <option value="repair" @selected(($item->item_condition ?? '') === 'repair')>{{ __('รอซ่อม') }}</option>
+                                                </select>
+                                            </td>
                                             <td>
                                                 <input type="number" min="0" name="items[{{ $item->id }}][counted_qty]" class="form-control" value="{{ old("items.{$item->id}.counted_qty", $item->counted_qty) }}" required>
                                             </td>

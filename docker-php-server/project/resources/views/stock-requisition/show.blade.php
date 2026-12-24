@@ -198,6 +198,12 @@
 
                     {{-- Wave 4 E2E Action Strip (Flow 01 -> Flow 02) --}}
                     <div class="mt-3 pt-3 border-top d-flex flex-wrap gap-2">
+                        @if (in_array($req->status, ['draft', 'submitted'], true) && Auth::user()->can('manage stock'))
+                            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectReqModal">{{ __('ไม่อนุมัติ / ส่งกลับแก้ไข') }}</button>
+                        @endif
+                        @if (in_array($req->status, ['approved', 'partially_disbursed'], true) && Auth::user()->can('manage stock'))
+                            <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#partialDisburseModal">{{ __('จ่ายสินค้า (บางส่วน/เลือกวิธีส่ง)') }}</button>
+                        @endif
                         @if (in_array($req->status, ['draft', 'submitted', 'approved', 'partially_disbursed'], true) && Auth::user()->can('manage stock'))
                             <form method="POST" action="{{ route('stock-requisition.shortage-pr', $req->id) }}" class="d-inline" onsubmit="return confirm('{{ __('สร้างใบขอซื้อ (PR) เฉพาะรายการที่สต็อกไม่พอจากใบเบิกนี้?') }}');">
                                 @csrf
@@ -214,11 +220,116 @@
                                 <button type="submit" class="btn btn-success btn-sm">{{ __('ปิดรายการแจ้งความไม่ถูกต้อง') }}</button>
                             </form>
                         @endif
+                        @if (in_array($req->status, ['disbursed', 'completed'], true) && !$req->payroll_notified_at && Auth::user()->can('manage stock'))
+                            <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#confirmPayrollModal">{{ __('ยืนยันหักเงินเดือน & แจ้งผู้เบิก') }}</button>
+                        @endif
                     </div>
                 </div>
             </div>
         </div>
     </div>
+
+    @if (in_array($req->status, ['draft', 'submitted'], true) && Auth::user()->can('manage stock'))
+    <div class="modal fade" id="rejectReqModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form method="POST" action="{{ route('stock-requisition.reject', $req->id) }}">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title">{{ __('ไม่อนุมัติและส่งกลับให้ผู้ขอแก้ไข') }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <label class="form-label">{{ __('เหตุผลการไม่อนุมัติ') }}</label>
+                        <textarea name="rejection_reason" rows="3" class="form-control" required></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+                        <button type="submit" class="btn btn-danger">{{ __('ยืนยันไม่อนุมัติ') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    @endif
+
+    @if (in_array($req->status, ['approved', 'partially_disbursed'], true) && Auth::user()->can('manage stock'))
+    <div class="modal fade" id="partialDisburseModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <form method="POST" action="{{ route('stock-requisition.disburse-partial', $req->id) }}">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title">{{ __('จ่ายสินค้าและระบุช่องทางจัดส่ง') }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label">{{ __('ช่องทางจัดส่ง') }}</label>
+                            <select name="delivery_method" class="form-select">
+                                <option value="">{{ __('Select') }}</option>
+                                @foreach (\App\Models\StockRequisition::$deliveryMethods as $dmKey => $dmLabel)
+                                    <option value="{{ $dmKey }}" {{ $req->delivery_method === $dmKey ? 'selected' : '' }}>{{ $dmLabel }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <table class="table table-sm table-bordered">
+                            <thead>
+                                <tr>
+                                    <th>{{ __('รายการ') }}</th>
+                                    <th class="text-end">{{ __('ขอเบิก') }}</th>
+                                    <th class="text-end">{{ __('จ่ายแล้ว') }}</th>
+                                    <th class="text-end" style="width:140px;">{{ __('จ่ายรอบนี้') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($req->items as $it)
+                                    @php $rem = max(0, (int) $it->quantity - (int) ($it->disbursed_qty ?? 0)); @endphp
+                                    <tr>
+                                        <td>{{ $it->stockItem?->name ?? '-' }}</td>
+                                        <td class="text-end">{{ $it->quantity }}</td>
+                                        <td class="text-end">{{ (int) ($it->disbursed_qty ?? 0) }}</td>
+                                        <td>
+                                            <input type="number" name="items[{{ $it->id }}]" class="form-control form-control-sm text-end" min="0" max="{{ $rem }}" value="{{ $rem }}">
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+                        <button type="submit" class="btn btn-primary">{{ __('ยืนยันจ่ายสินค้า') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    @endif
+
+    @if (in_array($req->status, ['disbursed', 'completed'], true) && !$req->payroll_notified_at && Auth::user()->can('manage stock'))
+    <div class="modal fade" id="confirmPayrollModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form method="POST" action="{{ route('stock-requisition.confirm-payroll', $req->id) }}">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title">{{ __('ยืนยันผลหักเงินเดือนและคำนวณกำไร') }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <label class="form-label">{{ __('รอบเงินเดือน (เช่น 2026-12)') }}</label>
+                        <input type="text" name="payroll_period" class="form-control" value="{{ now()->format('Y-m') }}" required>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+                        <button type="submit" class="btn btn-success">{{ __('ยืนยันและแจ้งผู้เบิก') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    @endif
 
     @if (in_array($req->status, ['disbursed', 'partially_disbursed'], true))
     <div class="modal fade" id="reportDiscrepancyModal" tabindex="-1">

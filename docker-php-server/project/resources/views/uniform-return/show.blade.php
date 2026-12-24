@@ -27,6 +27,7 @@
                                 @csrf
                                 <button type="submit" class="btn btn-primary btn-sm">{{ __('อนุมัติเครดิตซื้อคืน') }}</button>
                             </form>
+                            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectBuybackModal">{{ __('ไม่อนุมัติเครดิต') }}</button>
                         @endif
                         @if ($uniformReturn->approval_status === 'approved' && !$uniformReturn->credit_applied_to_payroll && (float) $uniformReturn->credit_amount > 0)
                             <form method="POST" action="{{ route('uniform-return.apply-credit', $uniformReturn->id) }}" class="d-inline">
@@ -93,8 +94,37 @@
                             <div class="fw-medium">{{ $uniformReturn->notes }}</div>
                         </div>
                     @endif
+                    @if ($uniformReturn->rejection_reason || $uniformReturn->disposition_notes)
+                        <div class="mt-3 pt-3 border-top">
+                            <div class="wh-kv-label">{{ __('เหตุผล/วิธีจัดการ') }}</div>
+                            <div class="fw-medium">{{ $uniformReturn->rejection_reason }} {{ $uniformReturn->disposition_notes ? '— ' . $uniformReturn->disposition_notes : '' }}</div>
+                        </div>
+                    @endif
                 </div>
             </div>
         </div>
     </div>
+    @if ($uniformReturn->approval_status === 'pending')
+    <div class="modal fade" id="rejectBuybackModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form method="POST" action="{{ route('uniform-return.reject-buyback', $uniformReturn->id) }}">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title">{{ __('ไม่อนุมัติยอดเครดิตรับซื้อคืน') }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <label class="form-label">{{ __('เหตุผลการไม่อนุมัติ') }}</label>
+                        <textarea name="rejection_reason" rows="3" class="form-control" required></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+                        <button type="submit" class="btn btn-danger">{{ __('ยืนยันไม่อนุมัติ') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    @endif
 @endsection

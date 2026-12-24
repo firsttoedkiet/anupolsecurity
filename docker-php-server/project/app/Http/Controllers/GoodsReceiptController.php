@@ -177,6 +177,8 @@ class GoodsReceiptController extends Controller
         $hasOrderedQtyCol = Schema::hasColumn('goods_receipt_items', 'ordered_qty');
         $hasBackorderQtyCol = Schema::hasColumn('goods_receipt_items', 'backorder_qty');
         $hasClaimQtyCol = Schema::hasColumn('goods_receipt_items', 'claim_qty');
+        $hasQuarantineQtyCol = Schema::hasColumn('goods_receipt_items', 'quarantine_qty');
+        $hasInspectionStatusCol = Schema::hasColumn('goods_receipt_items', 'inspection_status');
 
         foreach ($request->items as $row) {
             $poItem = null;
@@ -212,6 +214,13 @@ class GoodsReceiptController extends Controller
             }
             if ($hasClaimQtyCol) {
                 $item->setAttribute('claim_qty', (int) round((float) ($row['claim_qty'] ?? 0)));
+            }
+            if ($hasQuarantineQtyCol) {
+                $qQty = (int) round((float) ($row['quarantine_qty'] ?? 0));
+                $item->setAttribute('quarantine_qty', $qQty);
+                if ($hasInspectionStatusCol) {
+                    $item->setAttribute('inspection_status', $qQty > 0 ? ($receivedQty > 0 ? 'partial' : 'quarantined') : 'passed');
+                }
             }
             $item->save();
         }

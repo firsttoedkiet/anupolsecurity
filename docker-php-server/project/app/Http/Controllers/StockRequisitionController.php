@@ -215,6 +215,12 @@ class StockRequisitionController extends Controller
             $req->requester_affiliation = $request->requester_affiliation;
             $req->purpose = $request->purpose;
             $req->purpose_other = $request->purpose_other;
+            if (Schema::hasColumn('stock_requisitions', 'delivery_method')) {
+                $req->delivery_method = $request->input('delivery_method') ?: null;
+            }
+            if (Schema::hasColumn('stock_requisitions', 'allow_partial_issue')) {
+                $req->allow_partial_issue = $request->boolean('allow_partial_issue');
+            }
             $req->warehouse_id = $request->warehouse_id;
             $req->requisition_date = $request->requisition_date;
             $req->status = 'draft';
@@ -331,6 +337,15 @@ class StockRequisitionController extends Controller
             $req->requester_affiliation = $request->requester_affiliation;
             $req->purpose = $request->purpose;
             $req->purpose_other = $request->purpose_other;
+            if (Schema::hasColumn('stock_requisitions', 'delivery_method')) {
+                $req->delivery_method = $request->input('delivery_method') ?: null;
+            }
+            if (Schema::hasColumn('stock_requisitions', 'allow_partial_issue')) {
+                $req->allow_partial_issue = $request->boolean('allow_partial_issue');
+            }
+            if ($req->status === 'rejected') {
+                $req->status = 'draft';
+            }
             $req->warehouse_id = $request->warehouse_id;
             $req->requisition_date = $request->requisition_date;
             if (Schema::hasColumn('stock_requisitions', 'is_payroll_deductible')) {

@@ -288,4 +288,36 @@
         </div>
     </div>
     @endif
+    @if (in_array($po->status, ['draft', 'pending', 'rejected'], true) && Gate::check('edit purchase order'))
+    <div class="mt-3 d-flex flex-wrap gap-2">
+        @if ($po->status === 'rejected')
+            <form method="POST" action="{{ route('purchase-order.revise', $po->id) }}" class="d-inline">
+                @csrf
+                <button type="submit" class="btn btn-warning btn-sm">{{ __('ส่งแก้ไขใบสั่งซื้อ (Revise)') }}</button>
+            </form>
+        @endif
+        <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#cancelPoModal">{{ __('ยกเลิกใบสั่งซื้อ') }}</button>
+    </div>
+    <div class="modal fade" id="cancelPoModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form method="POST" action="{{ route('purchase-order.cancel', $po->id) }}">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title">{{ __('ยกเลิกใบสั่งซื้อ (PO)') }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <label class="form-label">{{ __('เหตุผลการยกเลิก') }}</label>
+                        <textarea name="cancel_reason" rows="3" class="form-control" required></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+                        <button type="submit" class="btn btn-danger">{{ __('ยืนยันยกเลิก') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    @endif
 @endsection

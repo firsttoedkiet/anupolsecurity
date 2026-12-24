@@ -242,6 +242,9 @@ class User extends Authenticatable
         'external training request',
         'central vehicle request',
         'profit loss',
+        'marketing dashboard',
+        'marketing document',
+        'contract addendum',
     ];
 
     public function thirdPartyRecords()

@@ -963,7 +963,7 @@ Route::group(
         Route::resource('website-quote-request', WebsiteQuoteRequestController::class);
 
         //-------------------------------Marketing Workflow Modules-------------------------------------------
-        foreach (['marketing_wave0.php', 'marketing_client.php', 'marketing_templates.php', 'marketing_pipeline.php', 'marketing_dashboard.php', 'marketing_handoff.php', 'marketing_batch3_docs.php', 'marketing_batch3_reports.php'] as $mktRouteFile) {
+        foreach (['marketing_wave0.php', 'marketing_client.php', 'marketing_templates.php', 'marketing_pipeline.php', 'marketing_dashboard.php', 'marketing_handoff.php', 'marketing_batch3_docs.php', 'marketing_batch3_reports.php', 'marketing_v24_workflow.php'] as $mktRouteFile) {
             $mktRoutePath = __DIR__ . '/' . $mktRouteFile;
             if (file_exists($mktRoutePath)) {
                 require $mktRoutePath;

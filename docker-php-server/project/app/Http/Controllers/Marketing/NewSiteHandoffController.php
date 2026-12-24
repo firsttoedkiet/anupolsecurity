@@ -19,7 +19,8 @@ class NewSiteHandoffController extends Controller
     {
         $user = \Auth::user();
         if (
-            !$user->can('manage client')
+            !$user->can('manage new site handoff')
+            && !$user->can('manage client')
             && !$user->can('manage security employment contract')
             && !$user->can('manage site survey info')
             && !$user->can('manage client user assignment')

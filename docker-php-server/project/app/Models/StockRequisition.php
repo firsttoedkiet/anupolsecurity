@@ -16,6 +16,8 @@ class StockRequisition extends Model
         'purpose_other',
         'warehouse_id',
         'client_location_id',
+        'security_employment_contract_id',
+        'site_survey_info_id',
         'requisition_date',
         'status',
         'approved_by',

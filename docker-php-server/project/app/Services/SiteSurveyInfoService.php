@@ -158,7 +158,7 @@ class SiteSurveyInfoService
     {
         if (class_exists(DocumentSequenceService::class) && Schema::hasTable('document_sequences')) {
             return app(DocumentSequenceService::class)
-                ->nextNumber($parentId, 'site_survey_info', 'SV-' . date('Ym') . '-', date('Ym'));
+                ->nextNumber($parentId, 'site_survey_info', 'SV', date('Ym'));
         }
 
         return 'SV-' . date('Ym') . '-' . str_pad((string) random_int(1, 9999), 4, '0', STR_PAD_LEFT);

@@ -10,6 +10,14 @@ class SiteSurveyInfo extends Model
 
     public const STATUS_SCHEDULED = 'scheduled';
 
+    public const STATUS_PATROL_ASSIGNED = 'patrol_assigned';
+
+    public const STATUS_IN_PROGRESS = 'in_progress';
+
+    public const STATUS_PATROL_COMPLETED = 'patrol_completed';
+
+    public const STATUS_PATROL_RETURNED = 'patrol_returned';
+
     public const STATUS_RETURNED = 'returned';
 
     protected $fillable = [
@@ -22,15 +30,27 @@ class SiteSurveyInfo extends Model
         'status',
         'requested_by',
         'assigned_to',
+        'patrol_user_id',
+        'patrol_accepted_at',
+        'patrol_started_at',
+        'patrol_submitted_at',
+        'op_review_status',
+        'op_review_note',
+        'op_reviewed_by',
+        'op_reviewed_at',
         'appointment_at',
         'guard_headcount',
         'shift_info',
         'equipment_notes',
+        'equipment_items',
+        'special_points',
         'survey_result_notes',
         'surveyed_at',
         'establishment_name',
         'survey_date',
         'location',
+        'latitude',
+        'longitude',
         'employer_representative',
         'representative_phone',
         'contact_person',
@@ -71,8 +91,23 @@ class SiteSurveyInfo extends Model
         'survey_date' => 'date',
         'appointment_at' => 'datetime',
         'surveyed_at' => 'datetime',
+        'patrol_accepted_at' => 'datetime',
+        'patrol_started_at' => 'datetime',
+        'patrol_submitted_at' => 'datetime',
+        'op_reviewed_at' => 'datetime',
+        'equipment_items' => 'array',
         'guard_headcount' => 'integer',
     ];
+
+    public function patrolUser()
+    {
+        return $this->belongsTo(User::class, 'patrol_user_id');
+    }
+
+    public function opReviewer()
+    {
+        return $this->belongsTo(User::class, 'op_reviewed_by');
+    }
 
     public function client()
     {

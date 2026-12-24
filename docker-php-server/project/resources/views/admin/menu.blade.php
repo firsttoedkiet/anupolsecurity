@@ -346,6 +346,10 @@
                                 'patrol-work.assignments.index',
                                 'patrol-work.assignments.create',
                                 'patrol-work.assignments.edit',
+                                'operations.v24.surveys.index',
+                                'operations.v24.surveys.show',
+                                'marketing.workflow.patrol.inbox',
+                                'marketing.v24.patrol.survey',
                             ];
                             $patrolWorkMenuOpen = in_array($routeName, $patrolWorkRoutes, true);
                         @endphp
@@ -365,6 +369,16 @@
                                     class="pc-item {{ in_array($routeName, ['patrol-work.index', 'patrol-work.create', 'patrol-work.edit', 'patrol-work.show', 'patrol-work.day.show'], true) ? 'active' : '' }}">
                                     <a class="pc-link" href="{{ route('patrol-work.index') }}">{{ __('Patrol visits') }}</a>
                                 </li>
+                                @if (\Illuminate\Support\Facades\Route::has('operations.v24.surveys.index') && (Gate::check('manage op site survey') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                    <li class="pc-item {{ in_array($routeName, ['operations.v24.surveys.index', 'operations.v24.surveys.show'], true) ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('operations.v24.surveys.index') }}">{{ __('คำขอสำรวจหน้างาน (OP)') }}</a>
+                                    </li>
+                                @endif
+                                @if (\Illuminate\Support\Facades\Route::has('marketing.workflow.patrol.inbox') && (Gate::check('manage patrol site survey') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                    <li class="pc-item {{ in_array($routeName, ['marketing.workflow.patrol.inbox', 'marketing.v24.patrol.survey'], true) ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('marketing.workflow.patrol.inbox') }}">{{ __('งานสำรวจสายตรวจ') }}</a>
+                                    </li>
+                                @endif
                             </ul>
                         </li>
                     @endif
@@ -1213,6 +1227,14 @@
                             'marketing.dashboard',
                             'marketing.pipeline.index',
                             'marketing.handoff.index',
+                            'marketing.v24.workspace',
+                            'marketing.v24.survey.create',
+                            'marketing.v24.survey.show',
+                            'marketing.v24.patrol.survey',
+                            'marketing.v24.quotation.create',
+                            'marketing.v24.quotation.show',
+                            'marketing.v24.contract.show',
+                            'marketing.v24.contract.work.billing',
                             'marketing.reports.contract-billing',
                             'marketing.reports.expiring-contracts',
                             'marketing.wage-rates.index', 'marketing.wage-rates.create', 'marketing.wage-rates.edit',
@@ -1228,6 +1250,10 @@
                         ];
                         $isMarketingMenuActive = in_array($routeName ?? '', $marketingMenuRoutes, true);
                         $canShowMarketingMenu = Gate::check('manage marketing dashboard')
+                            || Gate::check('manage marketing workspace')
+                            || Gate::check('manage new site handoff')
+                            || Gate::check('manage role handover')
+                            || Gate::check('manage minimum wage rate')
                             || Gate::check('manage lead pipeline')
                             || Gate::check('view billing status')
                             || Gate::check('export marketing report')
@@ -1258,9 +1284,14 @@
                                         <a class="pc-link" href="{{ route('marketing.pipeline.index') }}">{{ __('Lead Pipeline') }}</a>
                                     </li>
                                 @endif
-                                @if (\Illuminate\Support\Facades\Route::has('marketing.handoff.index') && (Gate::check('manage marketing dashboard') || Gate::check('manage site survey info') || Gate::check('manage personnel request') || Gate::check('manage security employment contract') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                @if (\Illuminate\Support\Facades\Route::has('marketing.handoff.index') && (Gate::check('manage new site handoff') || Gate::check('manage marketing dashboard') || Gate::check('manage site survey info') || Gate::check('manage personnel request') || Gate::check('manage security employment contract') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
                                     <li class="pc-item {{ ($routeName ?? '') === 'marketing.handoff.index' ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('marketing.handoff.index') }}">{{ __('New-Site Handoff') }}</a>
+                                    </li>
+                                @endif
+                                @if (\Illuminate\Support\Facades\Route::has('marketing.v24.workspace') && (Gate::check('manage marketing workspace') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                    <li class="pc-item {{ str_starts_with($routeName ?? '', 'marketing.v24.') ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('marketing.v24.workspace') }}">{{ __('พื้นที่งานการตลาด (Workspace)') }}</a>
                                     </li>
                                 @endif
                                 @if (Gate::check('manage website quote request'))
@@ -1298,7 +1329,7 @@
                                         <a class="pc-link" href="{{ route('marketing.reports.expiring-contracts') }}">{{ __('Expiring Contracts Report') }}</a>
                                     </li>
                                 @endif
-                                @if (\Illuminate\Support\Facades\Route::has('marketing.handover.index') && (Gate::check('manage marketing dashboard') || Gate::check('manage quotation') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                @if (\Illuminate\Support\Facades\Route::has('marketing.handover.index') && (Gate::check('manage role handover') || Gate::check('manage marketing dashboard') || Gate::check('manage quotation') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
                                     <li class="pc-item {{ ($routeName ?? '') === 'marketing.handover.index' ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('marketing.handover.index') }}">{{ __('Role Handover') }}</a>
                                     </li>

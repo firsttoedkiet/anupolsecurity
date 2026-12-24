@@ -81,6 +81,8 @@ import AttendanceTracking from "./Employee/controller/Attendance/AttendanceTrack
 import AttendanceManagementDetail from "./Employee/controller/Attendance/AttendanceDetail";
 import SpotCheckTracking from "./Employee/controller/SpotCheck/SpotCheckTracking";
 import SpotCheckDetail from "./Employee/controller/SpotCheck/SpotCheckDetail";
+import PatrolSurveyList from "./Employee/controller/PatrolSurvey/PatrolSurveyList";
+import PatrolSurveyDetail from "./Employee/controller/PatrolSurvey/PatrolSurveyDetail";
 import EmergencyNumbersPage from "./Employee/controller/Emergency/EmergencyNumbers";
 import ContactStaff from "./Guard/controller/Contact/ContactStaff";
 import IncidentForm from "./Guard/controller/Incident/IncidentForm";
@@ -351,6 +353,8 @@ function App() {
             <Route path="/attendance-management/:id" element={<AttendanceManagementDetail />} />
             <Route path="/spot-check-tracking" element={<SpotCheckTracking />} />
             <Route path="/spot-check-tracking/detail" element={<SpotCheckDetail />} />
+            <Route path="/patrol-surveys" element={<PatrolSurveyList />} />
+            <Route path="/patrol-surveys/:id" element={<PatrolSurveyDetail />} />
             <Route path="/withdraw-money-management" element={<WithdrawMoneyManagement />} />
             <Route path="/withdraw-money-management/form" element={<WithdrawMoneyRequestForm />} />
             <Route path="/check-in" element={<EmployeeCheckIn />} />
@@ -389,6 +393,8 @@ function App() {
             <Route path={`${GUARD_ATTENDANCE_HISTORY_PATH}/:id`} element={<GuardAttendanceDetail />} />
             <Route path={GUARD_PATROL_HISTORY_PATH} element={<PatrolWorkHistory />} />
             <Route path={`${GUARD_PATROL_HISTORY_PATH}/:date`} element={<PatrolWorkHistoryDetail />} />
+            <Route path="/patrol-surveys" element={<PatrolSurveyList />} />
+            <Route path="/patrol-surveys/:id" element={<PatrolSurveyDetail />} />
             <Route path="/driver/task" element={<TaskToday />} />
             <Route path="/driver/task-detail/:detailId" element={<TaskDetail />} />
             <Route path="/driver/task/finished" element={<TaskFinish />} />

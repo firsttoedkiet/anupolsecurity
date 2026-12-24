@@ -49,6 +49,11 @@ class Client extends Model
         return $this->hasOne('App\Models\User','id','user_id');
     }
 
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
     public function parameterZone()
     {
         return $this->belongsTo(ParameterZone::class, 'parameter_zone_id');

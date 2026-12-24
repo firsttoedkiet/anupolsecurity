@@ -63,16 +63,37 @@ class MarketingV24PagesController extends Controller
 
         // Build unified workspace rows matching Demo v24 tabs
         $items = collect();
+        $authUser = auth()->user();
+        $uType = strtolower(trim((string) ($authUser->type ?? '')));
+        $isOwnerOrAdmin = in_array($uType, ['super admin', 'owner'], true);
+        $isExecRole = ! $isOwnerOrAdmin && \App\Services\Marketing\MarketingWorkflowLogService::isExecutive($authUser);
+        $isMkMgrRole = ! $isOwnerOrAdmin && ! $isExecRole && \App\Services\Marketing\MarketingWorkflowLogService::isMarketingManager($authUser);
 
         if ($docType === 'all' || $docType === 'survey') {
             foreach ($surveys as $sv) {
                 $st = (string) $sv->status;
-                $bucket = match ($st) {
-                    'requested', 'patrol_assigned', 'patrol_returned', 'patrol_completed' => 'inbox',
-                    'scheduled', 'in_progress' => 'active',
-                    'returned' => 'history',
-                    default => 'outbox',
-                };
+                if ($isExecRole || $isMkMgrRole) {
+                    $bucket = match ($st) {
+                        'returned' => 'history',
+                        'draft' => 'active',
+                        default => 'outbox',
+                    };
+                } elseif ($isOwnerOrAdmin) {
+                    $bucket = match ($st) {
+                        'requested', 'patrol_assigned', 'patrol_returned', 'patrol_completed' => 'inbox',
+                        'scheduled', 'in_progress' => 'active',
+                        'returned' => 'history',
+                        default => 'outbox',
+                    };
+                } else {
+                    // Marketing Officer (MK): inbox = OP returned completed survey ready for quotation
+                    $bucket = match (true) {
+                        $st === 'returned' && empty($sv->quotation_id) => 'inbox',
+                        $st === 'returned' && ! empty($sv->quotation_id) => 'history',
+                        in_array($st, ['requested', 'scheduled', 'patrol_assigned', 'in_progress', 'patrol_completed', 'patrol_returned'], true) => 'outbox',
+                        default => 'active',
+                    };
+                }
                 $items->push([
                     'id' => $sv->id,
                     'code' => $sv->survey_no ?: ('SUR-' . $sv->id),
@@ -92,12 +113,36 @@ class MarketingV24PagesController extends Controller
             foreach ($quotations as $qt) {
                 $app = (string) ($qt->approval_status ?: 'draft');
                 $cust = (string) ($qt->customer_status ?: 'pending');
-                $bucket = match (true) {
-                    in_array($app, ['pending_mk_manager', 'mk_manager_rejected', 'pending_executive', 'rejected'], true) => 'inbox',
-                    $app === 'draft' || ($app === 'approved' && $cust === 'pending') => 'active',
-                    $cust === 'accepted' => 'history',
-                    default => 'outbox',
-                };
+                if ($isExecRole) {
+                    $bucket = match (true) {
+                        $app === 'pending_executive' => 'inbox',
+                        $cust === 'accepted' => 'history',
+                        $app === 'approved' => 'active',
+                        default => 'outbox',
+                    };
+                } elseif ($isMkMgrRole) {
+                    $bucket = match (true) {
+                        $app === 'pending_mk_manager' => 'inbox',
+                        $app === 'pending_executive' => 'outbox',
+                        $cust === 'accepted' => 'history',
+                        default => 'active',
+                    };
+                } elseif ($isOwnerOrAdmin) {
+                    $bucket = match (true) {
+                        in_array($app, ['pending_mk_manager', 'mk_manager_rejected', 'pending_executive', 'rejected'], true) => 'inbox',
+                        $app === 'draft' || ($app === 'approved' && $cust === 'pending') => 'active',
+                        $cust === 'accepted' => 'history',
+                        default => 'outbox',
+                    };
+                } else {
+                    // Marketing Officer (MK): inbox = returned for edit OR approved ready for client response
+                    $bucket = match (true) {
+                        in_array($app, ['mk_manager_rejected', 'rejected'], true) || ($app === 'approved' && $cust === 'pending') => 'inbox',
+                        in_array($app, ['pending_mk_manager', 'pending_executive'], true) => 'outbox',
+                        $cust === 'accepted' => 'history',
+                        default => 'active',
+                    };
+                }
                 $items->push([
                     'id' => $qt->id,
                     'code' => $qt->quotation_prefix_id ?: ('QT-' . $qt->id),
@@ -117,12 +162,36 @@ class MarketingV24PagesController extends Controller
             foreach ($contracts as $ct) {
                 $exec = (string) ($ct->executive_approval_status ?: 'draft');
                 $sign = (string) ($ct->customer_sign_status ?: 'pending');
-                $bucket = match (true) {
-                    in_array($exec, ['pending_mk_manager', 'mk_manager_rejected', 'pending_executive', 'rejected'], true) || $sign === 'revision_requested' => 'inbox',
-                    $exec === 'draft' || $sign === 'sent_to_client' => 'active',
-                    $sign === 'signed' => 'history',
-                    default => 'outbox',
-                };
+                if ($isExecRole) {
+                    $bucket = match (true) {
+                        $exec === 'pending_executive' => 'inbox',
+                        $sign === 'signed' => 'history',
+                        $exec === 'approved' => 'active',
+                        default => 'outbox',
+                    };
+                } elseif ($isMkMgrRole) {
+                    $bucket = match (true) {
+                        $exec === 'pending_mk_manager' => 'inbox',
+                        $exec === 'pending_executive' => 'outbox',
+                        $sign === 'signed' => 'history',
+                        default => 'active',
+                    };
+                } elseif ($isOwnerOrAdmin) {
+                    $bucket = match (true) {
+                        in_array($exec, ['pending_mk_manager', 'mk_manager_rejected', 'pending_executive', 'rejected'], true) || $sign === 'revision_requested' => 'inbox',
+                        $exec === 'draft' || $sign === 'sent_to_client' => 'active',
+                        $sign === 'signed' => 'history',
+                        default => 'outbox',
+                    };
+                } else {
+                    // Marketing Officer (MK): inbox = returned for edit OR approved ready to send to client
+                    $bucket = match (true) {
+                        in_array($exec, ['mk_manager_rejected', 'rejected'], true) || $sign === 'revision_requested' || ($exec === 'approved' && $sign === 'pending') => 'inbox',
+                        in_array($exec, ['pending_mk_manager', 'pending_executive'], true) => 'outbox',
+                        $sign === 'signed' => 'history',
+                        default => 'active',
+                    };
+                }
                 $items->push([
                     'id' => $ct->id,
                     'code' => $ct->contract_no ?: ('CT-' . $ct->id),
@@ -262,9 +331,17 @@ class MarketingV24PagesController extends Controller
 
         $surveys = $query->paginate(20)->withQueryString();
 
+        $statusCounts = SiteSurveyInfo::query()
+            ->where('parent_id', $parentId)
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status')
+            ->toArray();
+
         return view('marketing.v24.op-survey-index', [
             'surveys' => $surveys,
             'statusFilter' => $statusFilter,
+            'statusCounts' => $statusCounts,
         ]);
     }
 

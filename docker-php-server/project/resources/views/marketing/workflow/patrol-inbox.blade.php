@@ -15,10 +15,18 @@
         <div class="col-12">
             <div class="card mkt-card mb-3">
                 <div class="card-header d-flex flex-column gap-3">
+                    @php
+                        $patrolPendingActionCount = $surveys->getCollection()->whereIn('status', ['patrol_assigned', 'in_progress', 'patrol_returned'])->count();
+                    @endphp
                     <div>
-                        <h5 class="mb-1 fw-bold" style="color: var(--mkt-navy);">
-                            <i class="ti ti-map-pin me-1 text-primary"></i> {{ __('รายการงานสำรวจหน้างาน') }}
-                        </h5>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                            <h5 class="mb-0 fw-bold" style="color: var(--mkt-navy);">
+                                <i class="ti ti-map-pin me-1 text-primary"></i> {{ __('รายการงานสำรวจหน้างาน') }}
+                            </h5>
+                            @if ($patrolPendingActionCount > 0)
+                                <span class="mkt-notif-dot">{{ $patrolPendingActionCount }}</span>
+                            @endif
+                        </div>
                         <div class="small text-muted">
                             {{ $isPatrolOnly ? __('แสดงเฉพาะงานสำรวจที่ได้รับมอบหมายให้คุณลงพื้นที่') : __('ติดตามงานสำรวจหน้างานของสายตรวจทั้งหมด') }}
                         </div>

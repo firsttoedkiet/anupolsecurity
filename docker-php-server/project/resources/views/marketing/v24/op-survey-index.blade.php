@@ -27,9 +27,24 @@
                 </div>
             </div>
             <div class="mkt-filter-pills">
+                @php
+                    $opCounts = $statusCounts ?? [];
+                    $opAlertKeys = ['requested', 'patrol_completed'];
+                @endphp
                 @foreach (['all' => __('ทั้งหมด'), 'requested' => __('รอมอบหมาย'), 'patrol_assigned' => __('มอบหมายแล้ว'), 'patrol_completed' => __('รอ OP ตรวจ'), 'patrol_returned' => __('ส่งกลับสายตรวจ'), 'returned' => __('ส่ง MK แล้ว')] as $stKey => $stLbl)
+                    @php
+                        $cnt = $stKey === 'all' ? array_sum($opCounts) : (int) ($opCounts[$stKey] ?? 0);
+                        $isAlert = in_array($stKey, $opAlertKeys, true) && $cnt > 0;
+                    @endphp
                     <a href="{{ route('operations.v24.surveys.index', ['status' => $stKey]) }}"
-                       class="btn {{ $statusFilter === $stKey ? 'btn-primary' : 'btn-outline-secondary' }}">{{ $stLbl }}</a>
+                       class="btn d-inline-flex align-items-center gap-1 {{ $statusFilter === $stKey ? 'btn-primary' : 'btn-outline-secondary' }}">
+                        <span>{{ $stLbl }}</span>
+                        @if ($isAlert)
+                            <span class="mkt-notif-dot">{{ $cnt }}</span>
+                        @elseif ($cnt > 0)
+                            <span class="badge {{ $statusFilter === $stKey ? 'bg-white text-primary' : 'bg-light text-dark border' }}">{{ $cnt }}</span>
+                        @endif
+                    </a>
                 @endforeach
             </div>
         </div>

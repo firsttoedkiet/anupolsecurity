@@ -6227,5 +6227,14 @@
     "ต้องการกำลังพล": "Required Guards",
     "บันทึกใบขอกำลังพล PR-#": "Saved Personnel Request PR-#",
     "และส่งแจ้งเตือนฝ่ายบุคคล (HR) เรียบร้อยแล้ว": "and notified HR.",
-    "ไม่พอ": "Insufficient"
+    "ไม่พอ": "Insufficient",
+    "บันทึกใบสำรวจหน้างานเรียบร้อยแล้ว — ส่งคำขอไปยังฝ่ายปฏิบัติการ (OP) เพื่อมอบหมายสายตรวจแล้ว": "Site survey saved — request sent to Operations (OP) for patrol assignment.",
+    "สร้างใบเสนอราคาเรียบร้อยแล้ว — กดส่งหัวหน้าการตลาดตรวจสอบได้ที่แถบด้านขวา": "Quotation created — submit to Marketing Manager using the right-hand action panel.",
+    "บันทึกการแก้ไขใบเสนอราคาเรียบร้อยแล้ว — สามารถกดส่งตรวจสอบได้ที่แถบด้านขวา": "Quotation updated — ready to submit for review in the right-hand panel.",
+    "ประวัติลงพื้นที่ของฉัน": "My Patrol Visits",
+    "รอคุณดำเนินการ": "Pending Your Action",
+    "รายการถัดไป": "Next Item",
+    "คลิกดูแท็บ \"งานที่ได้รับ / รอตรวจ\" เพื่อดำเนินการขั้นถัดไปทันที": "Open the \"Received / Pending\" tab to proceed with the next step.",
+    "ดำเนินการรายการนี้ทันที": "Proceed Now",
+    "เปิดคิวงานที่รอตรวจ": "Open Pending Queue"
 }

@@ -162,8 +162,19 @@
                 <li class="dropdown pc-h-item header-user-profile">
                     <a class="pc-head-link head-link-primary dropdown-toggle arrow-none me-0" data-bs-toggle="dropdown"
                         href="#" role="button" aria-haspopup="false" aria-expanded="false">
-                        <span class="user-avtar overflow-hidden rounded-circle d-inline-block" style="width: 40px; height: 40px;">
-                            <img src="{{ $headerProfileImageUrl }}" alt="user-image" class="w-100 h-100" style="object-fit: cover; object-position: center;" />
+                        @php
+                            $profileFile = trim((string) ($users->profile ?? ''));
+                            $hasRealAvatar = $profileFile !== ''
+                                && $profileFile !== 'avatar.jpg'
+                                && file_exists(storage_path('app/public/upload/profile/' . $profileFile));
+                            $avatarInitial = mb_strtoupper(mb_substr(trim((string) ($users->name ?? 'U')), 0, 1));
+                        @endphp
+                        <span class="user-avtar overflow-hidden rounded-circle d-inline-flex align-items-center justify-content-center" style="width: 40px; height: 40px; background: #0f2942; color: #ffffff; font-weight: 700; font-size: 0.95rem;">
+                            @if ($hasRealAvatar)
+                                <img src="{{ $headerProfileImageUrl }}" alt="user-image" class="w-100 h-100" style="object-fit: cover; object-position: center;" />
+                            @else
+                                {{ $avatarInitial ?: 'U' }}
+                            @endif
                         </span>
                         <span>
                             <i class="ti ti-user-check"></i>

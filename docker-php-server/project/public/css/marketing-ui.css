@@ -745,6 +745,14 @@
     word-break: break-word;
 }
 
+/* Keep top-right notifier toasts below header & inside viewport */
+.notifier-container {
+    top: 76px !important;
+    right: 16px !important;
+    max-width: calc(100vw - 32px) !important;
+    z-index: 1090 !important;
+}
+
 .mkt-page .mkt-done-banner {
     background: #ecfdf5;
     border: 1px solid #a7f3d0;

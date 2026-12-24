@@ -60,7 +60,7 @@
                                     <div class="card border h-100 shadow-none" style="border-radius: 10px;">
                                         <div class="card-body d-flex flex-column">
                                             <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                                                <span class="fw-bold" style="color: var(--mkt-navy);">{{ $sv->survey_no ?: ('SUR-' . $sv->id) }}</span>
+                                                <span class="fw-bold text-nowrap" style="color: var(--mkt-navy);">{{ $sv->survey_no ?: ('SUR-' . $sv->id) }}</span>
                                                 <span class="mkt-pill {{ $stPill }}">{{ $stText }}</span>
                                             </div>
                                             <h6 class="fw-bold mb-1">{{ $sv->establishment_name ?: '-' }}</h6>

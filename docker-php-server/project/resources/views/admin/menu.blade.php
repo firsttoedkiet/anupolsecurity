@@ -57,7 +57,51 @@
                         </li>
                     @endif
                 @else
-                    @if (Gate::check('manage user') || Gate::check('manage role') || Gate::check('manage logged history') || Gate::check('manage patrol work') || Gate::check('show patrol work'))
+                    @php
+                        $menuUser = \Auth::user();
+                        $menuUserType = strtolower(trim((string) ($menuUser->type ?? '')));
+                        $isPatrolOnlyMenu = ($menuUserType === 'patrol' || ($menuUser && ($menuUser->hasRole('Patrol') || $menuUser->hasRole('Test - Patrol'))))
+                            && !in_array($menuUserType, ['super admin', 'owner', 'manager', 'operations'], true)
+                            && !Gate::check('manage user')
+                            && !Gate::check('manage op site survey');
+
+                        $navPendingOpSurveys = 0;
+                        $navPendingPatrolSurveys = 0;
+                        $navPendingMkWorkspace = 0;
+                        try {
+                            $navParentId = (int) parentId();
+                            if (Gate::check('manage op site survey') || in_array($menuUserType, ['super admin', 'owner'], true)) {
+                                $navPendingOpSurveys = \App\Models\SiteSurveyInfo::where('parent_id', $navParentId)
+                                    ->whereIn('status', ['requested', 'patrol_completed'])
+                                    ->count();
+                            }
+                            if (Gate::check('manage patrol site survey')) {
+                                $patrolQ = \App\Models\SiteSurveyInfo::where('parent_id', $navParentId)
+                                    ->whereIn('status', ['patrol_assigned', 'in_progress', 'patrol_returned']);
+                                if ($isPatrolOnlyMenu && $menuUser) {
+                                    $patrolQ->where('patrol_user_id', (int) $menuUser->id);
+                                }
+                                $navPendingPatrolSurveys = $patrolQ->count();
+                            }
+                            if (Gate::check('manage marketing workspace') || in_array($menuUserType, ['super admin', 'owner'], true)) {
+                                $isNavMkMgr = \App\Services\Marketing\MarketingWorkflowLogService::isMarketingManager($menuUser);
+                                $isNavExec = \App\Services\Marketing\MarketingWorkflowLogService::isExecutive($menuUser);
+                                if ($isNavExec) {
+                                    $navPendingMkWorkspace = \App\Models\Quotation::where('parent_id', $navParentId)->where('approval_status', 'pending_executive')->count()
+                                        + \App\Models\SecurityEmploymentContract::where('parent_id', $navParentId)->where('executive_approval_status', 'pending_executive')->count();
+                                } elseif ($isNavMkMgr) {
+                                    $navPendingMkWorkspace = \App\Models\Quotation::where('parent_id', $navParentId)->where('approval_status', 'pending_mk_manager')->count()
+                                        + \App\Models\SecurityEmploymentContract::where('parent_id', $navParentId)->where('executive_approval_status', 'pending_mk_manager')->count();
+                                } else {
+                                    $navPendingMkWorkspace = \App\Models\SiteSurveyInfo::where('parent_id', $navParentId)->where('status', 'returned')->whereNull('quotation_id')->count()
+                                        + \App\Models\Quotation::where('parent_id', $navParentId)->whereIn('approval_status', ['mk_manager_rejected', 'rejected'])->count()
+                                        + \App\Models\SecurityEmploymentContract::where('parent_id', $navParentId)->whereIn('executive_approval_status', ['mk_manager_rejected', 'rejected'])->count();
+                                }
+                            }
+                        } catch (\Throwable $e) {
+                        }
+                    @endphp
+                    @if (Gate::check('manage user') || Gate::check('manage role') || Gate::check('manage logged history') || (!$isPatrolOnlyMenu && (Gate::check('manage patrol work') || Gate::check('show patrol work'))))
                         <li
                             class="pc-item pc-hasmenu {{ in_array($routeName, ['users.index', 'logged.history', 'role.index', 'role.create', 'role.edit', 'patrol-user-history.index', 'patrol-user-history.show']) ? 'pc-trigger active' : '' }}">
                             <a href="#!" class="pc-link">
@@ -80,7 +124,7 @@
                                         <a class="pc-link" href="{{ route('role.index') }}">{{ __('Roles') }} </a>
                                     </li>
                                 @endif
-                                @if (Gate::check('manage patrol work') || Gate::check('show patrol work') || Gate::check('manage user'))
+                                @if (!$isPatrolOnlyMenu && (Gate::check('manage patrol work') || Gate::check('show patrol work') || Gate::check('manage user')))
                                     <li class="pc-item {{ in_array($routeName, ['patrol-user-history.index', 'patrol-user-history.show']) ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('patrol-user-history.index') }}">{{ __('Patrol user history') }}</a>
                                     </li>
@@ -360,25 +404,37 @@
                                 <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
                             </a>
                             <ul class="pc-submenu" style="display: {{ $patrolWorkMenuOpen ? 'block' : 'none' }}">
-                                <li
-                                    class="pc-item {{ in_array($routeName, ['patrol-work.assignments.index', 'patrol-work.assignments.create', 'patrol-work.assignments.edit'], true) ? 'active' : '' }}">
-                                    <a class="pc-link"
-                                        href="{{ route('patrol-work.assignments.index') }}">{{ __('Patrol site assignments') }}</a>
-                                </li>
-                                <li
-                                    class="pc-item {{ in_array($routeName, ['patrol-work.index', 'patrol-work.create', 'patrol-work.edit', 'patrol-work.show', 'patrol-work.day.show'], true) ? 'active' : '' }}">
-                                    <a class="pc-link" href="{{ route('patrol-work.index') }}">{{ __('Patrol visits') }}</a>
-                                </li>
                                 @if (\Illuminate\Support\Facades\Route::has('operations.v24.surveys.index') && (Gate::check('manage op site survey') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
                                     <li class="pc-item {{ in_array($routeName, ['operations.v24.surveys.index', 'operations.v24.surveys.show'], true) ? 'active' : '' }}">
-                                        <a class="pc-link" href="{{ route('operations.v24.surveys.index') }}">{{ __('คำขอสำรวจหน้างาน (OP)') }}</a>
+                                        <a class="pc-link d-flex justify-content-between align-items-center" href="{{ route('operations.v24.surveys.index') }}">
+                                            <span>{{ __('คำขอสำรวจหน้างาน (OP)') }}</span>
+                                            @if ($navPendingOpSurveys > 0)
+                                                <span class="badge bg-danger rounded-pill ms-1">{{ $navPendingOpSurveys }}</span>
+                                            @endif
+                                        </a>
                                     </li>
                                 @endif
                                 @if (\Illuminate\Support\Facades\Route::has('marketing.workflow.patrol.inbox') && (Gate::check('manage patrol site survey') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
                                     <li class="pc-item {{ in_array($routeName, ['marketing.workflow.patrol.inbox', 'marketing.v24.patrol.survey'], true) ? 'active' : '' }}">
-                                        <a class="pc-link" href="{{ route('marketing.workflow.patrol.inbox') }}">{{ __('งานสำรวจสายตรวจ') }}</a>
+                                        <a class="pc-link d-flex justify-content-between align-items-center" href="{{ route('marketing.workflow.patrol.inbox') }}">
+                                            <span>{{ __('งานสำรวจสายตรวจ') }}</span>
+                                            @if ($navPendingPatrolSurveys > 0)
+                                                <span class="badge bg-warning text-dark rounded-pill ms-1">{{ $navPendingPatrolSurveys }}</span>
+                                            @endif
+                                        </a>
                                     </li>
                                 @endif
+                                @if (!$isPatrolOnlyMenu)
+                                    <li
+                                        class="pc-item {{ in_array($routeName, ['patrol-work.assignments.index', 'patrol-work.assignments.create', 'patrol-work.assignments.edit'], true) ? 'active' : '' }}">
+                                        <a class="pc-link"
+                                            href="{{ route('patrol-work.assignments.index') }}">{{ __('Patrol site assignments') }}</a>
+                                    </li>
+                                @endif
+                                <li
+                                    class="pc-item {{ in_array($routeName, ['patrol-work.index', 'patrol-work.create', 'patrol-work.edit', 'patrol-work.show', 'patrol-work.day.show'], true) ? 'active' : '' }}">
+                                    <a class="pc-link" href="{{ route('patrol-work.index') }}">{{ $isPatrolOnlyMenu ? __('ประวัติลงพื้นที่ของฉัน') : __('Patrol visits') }}</a>
+                                </li>
                             </ul>
                         </li>
                     @endif
@@ -1249,7 +1305,8 @@
                             'marketing.templates.index', 'marketing.templates.create', 'marketing.templates.edit', 'marketing.templates.show',
                         ];
                         $isMarketingMenuActive = in_array($routeName ?? '', $marketingMenuRoutes, true);
-                        $canShowMarketingMenu = Gate::check('manage marketing dashboard')
+                        $canShowMarketingMenu = !$isPatrolOnlyMenu && (
+                            Gate::check('manage marketing dashboard')
                             || Gate::check('manage marketing workspace')
                             || Gate::check('manage new site handoff')
                             || Gate::check('manage role handover')
@@ -1264,16 +1321,30 @@
                             || Gate::check('manage personnel request')
                             || Gate::check('manage document template')
                             || Gate::check('manage contract template')
-                            || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true);
+                            || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)
+                        );
                     @endphp
                     @if ($canShowMarketingMenu)
                         <li class="pc-item pc-hasmenu {{ $isMarketingMenuActive ? 'pc-trigger active' : '' }}">
                             <a href="#!" class="pc-link">
                                 <span class="pc-micon"><i class="ti ti-speakerphone"></i></span>
                                 <span class="pc-mtext">{{ __('ระบบการตลาด') }}</span>
+                                @if ($navPendingMkWorkspace > 0)
+                                    <span class="badge bg-danger rounded-pill me-2">{{ $navPendingMkWorkspace }}</span>
+                                @endif
                                 <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
                             </a>
                             <ul class="pc-submenu" style="display: {{ $isMarketingMenuActive ? 'block' : 'none' }}">
+                                @if (\Illuminate\Support\Facades\Route::has('marketing.v24.workspace') && (Gate::check('manage marketing workspace') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                    <li class="pc-item {{ str_starts_with($routeName ?? '', 'marketing.v24.') ? 'active' : '' }}">
+                                        <a class="pc-link d-flex justify-content-between align-items-center fw-semibold" href="{{ route('marketing.v24.workspace') }}">
+                                            <span>{{ __('พื้นที่งานระหว่างแผนก') }}</span>
+                                            @if ($navPendingMkWorkspace > 0)
+                                                <span class="badge bg-danger rounded-pill ms-1">{{ $navPendingMkWorkspace }}</span>
+                                            @endif
+                                        </a>
+                                    </li>
+                                @endif
                                 @if (\Illuminate\Support\Facades\Route::has('marketing.dashboard') && (Gate::check('manage marketing dashboard') || Gate::check('view billing status') || Gate::check('manage quotation') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
                                     <li class="pc-item {{ ($routeName ?? '') === 'marketing.dashboard' ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('marketing.dashboard') }}">{{ __('Marketing Daily Dashboard') }}</a>
@@ -1284,14 +1355,9 @@
                                         <a class="pc-link" href="{{ route('marketing.pipeline.index') }}">{{ __('Lead Pipeline') }}</a>
                                     </li>
                                 @endif
-                                @if (\Illuminate\Support\Facades\Route::has('marketing.handoff.index') && (Gate::check('manage new site handoff') || Gate::check('manage marketing dashboard') || Gate::check('manage site survey info') || Gate::check('manage personnel request') || Gate::check('manage security employment contract') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                @if (\Illuminate\Support\Facades\Route::has('marketing.handoff.index') && (Gate::check('manage new site handoff') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
                                     <li class="pc-item {{ ($routeName ?? '') === 'marketing.handoff.index' ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('marketing.handoff.index') }}">{{ __('New-Site Handoff') }}</a>
-                                    </li>
-                                @endif
-                                @if (\Illuminate\Support\Facades\Route::has('marketing.v24.workspace') && (Gate::check('manage marketing workspace') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
-                                    <li class="pc-item {{ str_starts_with($routeName ?? '', 'marketing.v24.') ? 'active' : '' }}">
-                                        <a class="pc-link" href="{{ route('marketing.v24.workspace') }}">{{ __('พื้นที่งานการตลาด (Workspace)') }}</a>
                                     </li>
                                 @endif
                                 @if (Gate::check('manage website quote request'))

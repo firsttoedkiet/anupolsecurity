@@ -110,6 +110,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Backup (TOR SYS-08)
+    |--------------------------------------------------------------------------
+    | key ตั้ง env BACKUP_ENCRYPTION_KEY =เข้ารหัส aes-256-cbc ผ่าน openssl
+    | เก็บ key ไว้คนละที่กับไฟล์ backup — ลืมkey = ไฟล์ใช้ไม่ได้
+    */
+
+    'backup' => [
+        'directory' => env('BACKUP_DIRECTORY', storage_path('backups/database')),
+        'retention_days' => (int) env('BACKUP_RETENTION_DAYS', 30),
+        'timeout_seconds' => (int) env('BACKUP_TIMEOUT_SECONDS', 3600),
+        'encryption_key' => env('BACKUP_ENCRYPTION_KEY'),
+        'uploads_enabled' => filter_var(env('BACKUP_UPLOADS', false), FILTER_VALIDATE_BOOLEAN),
+        'uploads_directory' => env('BACKUP_UPLOADS_DIRECTORY', storage_path('backups/uploads')),
+        'rclone_remote' => env('BACKUP_RCLONE_REMOTE'), // เช่น "offsite:anupol-backups" — เว้นว่างเพื่อปิด
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Redis Databases
     |--------------------------------------------------------------------------
     |

@@ -25,9 +25,19 @@ class BackupDatabaseCommand extends Command
         }
 
         $sizeMb = round(($result['size_bytes'] ?? 0) / 1024 / 1024, 2);
-        $this->info('Backup saved: '.($result['filename'] ?? ''));
+        $this->info('Backup saved: '.($result['filename'] ?? '').(! empty($result['encrypted']) ? ' (encrypted)' : ''));
         $this->info('Path: '.($result['path'] ?? ''));
         $this->info('Size: '.$sizeMb.' MB');
+
+        $uploads = $result['uploads'] ?? null;
+        if (is_array($uploads)) {
+            if (! empty($uploads['ok'])) {
+                $uploadMb = round((int) ($uploads['size_bytes'] ?? 0) / 1024 / 1024, 2);
+                $this->info('Uploads backup: '.($uploads['filename'] ?? '').' ('.$uploadMb.' MB)');
+            } elseif (empty($uploads['skipped'])) {
+                $this->warn('Uploads backup: '.($uploads['message'] ?? 'failed'));
+            }
+        }
 
         return self::SUCCESS;
     }

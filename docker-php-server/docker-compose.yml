@@ -9,6 +9,8 @@ services:
           - anupolsecurity
     volumes:
       - ./project:/var/www/html
+      # TOR SYS-08: ไฟล์ backup อยู่นอก repo tree — ไม่ติด git/ไม่ทับตอน deploy
+      - backup-data:/var/www/html/storage/backups
 
   # TOR SYS-06: worker สำหรับ background export / งาน queue
   # เปิดใช้จริง: ตั้ง QUEUE_CONNECTION=database (หรือ redis) ใน project/.env — ถ้าเป็น sync worker จะนอนเฉยๆ
@@ -48,6 +50,9 @@ services:
     depends_on:
       - app
       
+volumes:
+  backup-data:
+
 networks:
   webnet:
     name: webnet

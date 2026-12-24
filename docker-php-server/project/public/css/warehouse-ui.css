@@ -761,3 +761,137 @@ select.form-control-sm + .select2-container .select2-selection--single .select2-
     margin: 1.25rem 0 0.75rem;
     border-bottom: 2px solid #e2e8f0;
 }
+
+/* ---- Wave 4 E2E: Workflow Stepper, Action Dock & History Chips ---- */
+.wh-stepper {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    padding: 0.75rem 1rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    margin-bottom: 1rem;
+}
+
+.wh-step {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.85rem;
+    color: #64748b;
+    font-weight: 500;
+}
+
+.wh-step-dot {
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    font-weight: 700;
+    background: #e2e8f0;
+    color: #475569;
+    flex: 0 0 22px;
+}
+
+.wh-step.is-done {
+    color: #15803d;
+}
+
+.wh-step.is-done .wh-step-dot {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.wh-step.is-active {
+    color: #0f766e;
+    font-weight: 700;
+}
+
+.wh-step.is-active .wh-step-dot {
+    background: #0f766e;
+    color: #ffffff;
+}
+
+.wh-step.is-alert {
+    color: #b91c1c;
+    font-weight: 700;
+}
+
+.wh-step.is-alert .wh-step-dot {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.wh-step-sep {
+    flex: 1 1 16px;
+    min-width: 14px;
+    max-width: 48px;
+    height: 1px;
+    background: #cbd5e1;
+}
+
+.wh-action-dock {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.875rem 1rem;
+    margin-top: 1.25rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+}
+
+.wh-action-dock-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.wh-action-dock .btn {
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    border-radius: 6px;
+    font-weight: 500;
+}
+
+.wh-history-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 0.5rem;
+}
+
+.wh-history-chip {
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    border-radius: 6px;
+    padding: 0.35rem 0.65rem;
+    font-size: 0.8125rem;
+    line-height: 1.3;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.wh-history-chip:hover {
+    border-color: #0f766e;
+    background: #f0fdfa;
+}
+
+.wh-history-chip.is-selected {
+    border-color: #0f766e;
+    background: #ccfbf1;
+    color: #0f766e;
+    font-weight: 600;
+}

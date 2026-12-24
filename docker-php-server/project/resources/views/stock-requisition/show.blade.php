@@ -172,58 +172,79 @@
                         </tfoot>
                     </table>
 
+                    @php
+                        $discrepancyLabels = [
+                            'short' => __('ได้รับสินค้าไม่ครบตามจำนวน'),
+                            'wrong_item' => __('ได้รับสินค้าไม่ตรงรายการ/ไซส์'),
+                            'both' => __('ได้รับไม่ครบและไม่ตรงรายการ'),
+                        ];
+                    @endphp
                     <div class="row mt-4 small">
                         <div class="col-md-6">
                             @if ($req->disbursed_at)
-                                <p><strong>{{ __('ผู้อนุมัติจ่าย') }}:</strong> {{ $req->disburser?->name }} ({{ $req->disbursed_at->format('d/m/Y H:i') }})</p>
+                                <p class="mb-1"><strong>{{ __('ผู้อนุมัติจ่าย') }}:</strong> {{ $req->disburser?->name }} ({{ $req->disbursed_at->format('d/m/Y H:i') }})</p>
                             @endif
                             @if ($req->delivery_method)
-                                <p><strong>{{ __('ช่องทางจัดส่ง') }}:</strong> {{ \App\Models\StockRequisition::$deliveryMethods[$req->delivery_method] ?? $req->delivery_method }}</p>
+                                <p class="mb-1"><strong>{{ __('ช่องทางจัดส่ง') }}:</strong> {{ \App\Models\StockRequisition::$deliveryMethods[$req->delivery_method] ?? $req->delivery_method }}</p>
                             @endif
                             @if ($req->payroll_notified_at)
-                                <p><strong>{{ __('รอบหักเงินเดือน') }}:</strong> {{ $req->payroll_period }} ({{ __('กำไรสุทธิ') }}: {{ number_format((float) $req->total_profit_amount, 2) }})</p>
+                                <p class="mb-1"><strong>{{ __('รอบหักเงินเดือน') }}:</strong> {{ $req->payroll_period }} — <span class="text-success fw-semibold wh-num">{{ __('กำไรสุทธิ') }} {{ number_format((float) $req->total_profit_amount, 2) }} {{ __('บาท') }}</span></p>
                             @endif
                         </div>
                         <div class="col-md-6">
                             @if ($req->received_at)
-                                <p><strong>{{ __('ผู้รับวัสดุ') }}:</strong> {{ $req->receiver?->name }} ({{ $req->received_at->format('d/m/Y H:i') }})</p>
+                                <p class="mb-1"><strong>{{ __('ผู้รับวัสดุ') }}:</strong> {{ $req->receiver?->name }} ({{ $req->received_at->format('d/m/Y H:i') }})</p>
                             @endif
                             @if ($req->discrepancy_status === 'reported')
-                                <div class="alert alert-warning py-2 px-3 mb-2">
-                                    <strong>{{ __('แจ้งรับสินค้าไม่ครบ/ไม่ถูกต้อง') }} ({{ $req->discrepancy_type }}):</strong> {{ $req->discrepancy_notes }}
+                                <div class="alert alert-warning py-2 px-3 mb-0">
+                                    <strong>{{ $discrepancyLabels[$req->discrepancy_type] ?? __('แจ้งรับสินค้าไม่ครบ/ไม่ถูกต้อง') }}:</strong> {{ $req->discrepancy_notes }}
                                 </div>
                             @endif
                         </div>
                     </div>
 
-                    {{-- Wave 4 E2E Action Strip (Flow 01 -> Flow 02) --}}
-                    <div class="mt-3 pt-3 border-top d-flex flex-wrap gap-2">
-                        @if (in_array($req->status, ['draft', 'submitted'], true) && Auth::user()->can('manage stock'))
-                            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectReqModal">{{ __('ไม่อนุมัติ / ส่งกลับแก้ไข') }}</button>
-                        @endif
-                        @if (in_array($req->status, ['approved', 'partially_disbursed'], true) && Auth::user()->can('manage stock'))
-                            <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#partialDisburseModal">{{ __('จ่ายสินค้า (บางส่วน/เลือกวิธีส่ง)') }}</button>
-                        @endif
-                        @if (in_array($req->status, ['draft', 'submitted', 'approved', 'partially_disbursed'], true) && Auth::user()->can('manage stock'))
-                            <form method="POST" action="{{ route('stock-requisition.shortage-pr', $req->id) }}" class="d-inline" onsubmit="return confirm('{{ __('สร้างใบขอซื้อ (PR) เฉพาะรายการที่สต็อกไม่พอจากใบเบิกนี้?') }}');">
-                                @csrf
-                                <button type="submit" class="btn btn-outline-warning btn-sm">{{ __('เปิด PR เฉพาะส่วนขาด') }}</button>
-                            </form>
-                        @endif
-                        @if (in_array($req->status, ['disbursed', 'partially_disbursed'], true) && $req->discrepancy_status !== 'reported')
-                            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#reportDiscrepancyModal">{{ __('แจ้งรับของไม่ครบ/ผิดรายการ') }}</button>
-                        @endif
-                        @if ($req->discrepancy_status === 'reported' && Auth::user()->can('manage stock'))
-                            <form method="POST" action="{{ route('stock-requisition.resolve-discrepancy', $req->id) }}" class="d-inline">
-                                @csrf
-                                <input type="hidden" name="resolution_action" value="resolved">
-                                <button type="submit" class="btn btn-success btn-sm">{{ __('ปิดรายการแจ้งความไม่ถูกต้อง') }}</button>
-                            </form>
-                        @endif
-                        @if (in_array($req->status, ['disbursed', 'completed'], true) && !$req->payroll_notified_at && Auth::user()->can('manage stock'))
-                            <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#confirmPayrollModal">{{ __('ยืนยันหักเงินเดือน & แจ้งผู้เบิก') }}</button>
-                        @endif
+                    {{-- Wave 4 E2E Action Dock (Primary next step left, exceptions/secondary right) --}}
+                    @php
+                        $hasPrimaryActions = (in_array($req->status, ['approved', 'partially_disbursed'], true) && Auth::user()->can('manage stock'))
+                            || ($req->discrepancy_status === 'reported' && Auth::user()->can('manage stock'))
+                            || (in_array($req->status, ['disbursed', 'completed'], true) && !$req->payroll_notified_at && Auth::user()->can('manage stock'));
+                        $hasSecondaryActions = (in_array($req->status, ['draft', 'submitted'], true) && Auth::user()->can('manage stock'))
+                            || (in_array($req->status, ['draft', 'submitted', 'approved', 'partially_disbursed'], true) && Auth::user()->can('manage stock'))
+                            || (in_array($req->status, ['disbursed', 'partially_disbursed'], true) && $req->discrepancy_status !== 'reported');
+                    @endphp
+                    @if ($hasPrimaryActions || $hasSecondaryActions)
+                    <div class="wh-action-dock">
+                        <div class="wh-action-dock-group">
+                            @if (in_array($req->status, ['approved', 'partially_disbursed'], true) && Auth::user()->can('manage stock'))
+                                <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#partialDisburseModal">{{ __('บันทึกจ่ายสินค้าและวิธีจัดส่ง') }}</button>
+                            @endif
+                            @if ($req->discrepancy_status === 'reported' && Auth::user()->can('manage stock'))
+                                <form method="POST" action="{{ route('stock-requisition.resolve-discrepancy', $req->id) }}" class="d-inline">
+                                    @csrf
+                                    <input type="hidden" name="resolution_action" value="resolved">
+                                    <button type="submit" class="btn btn-success btn-sm">{{ __('ปิดรายการแจ้งของไม่ครบ/ผิด') }}</button>
+                                </form>
+                            @endif
+                            @if (in_array($req->status, ['disbursed', 'completed'], true) && !$req->payroll_notified_at && Auth::user()->can('manage stock'))
+                                <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#confirmPayrollModal">{{ __('ยืนยันหักเงินเดือนและแจ้งผู้เบิก') }}</button>
+                            @endif
+                        </div>
+                        <div class="wh-action-dock-group">
+                            @if (in_array($req->status, ['draft', 'submitted', 'approved', 'partially_disbursed'], true) && Auth::user()->can('manage stock'))
+                                <form method="POST" action="{{ route('stock-requisition.shortage-pr', $req->id) }}" class="d-inline" onsubmit="return confirm('{{ __('สร้างใบขอซื้อเฉพาะรายการที่สต็อกไม่พอจากใบเบิกนี้?') }}');">
+                                    @csrf
+                                    <button type="submit" class="btn btn-outline-warning btn-sm">{{ __('เปิดใบขอซื้อเฉพาะส่วนขาด') }}</button>
+                                </form>
+                            @endif
+                            @if (in_array($req->status, ['draft', 'submitted'], true) && Auth::user()->can('manage stock'))
+                                <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectReqModal">{{ __('ไม่อนุมัติ / ส่งกลับแก้ไข') }}</button>
+                            @endif
+                            @if (in_array($req->status, ['disbursed', 'partially_disbursed'], true) && $req->discrepancy_status !== 'reported')
+                                <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#reportDiscrepancyModal">{{ __('แจ้งรับของไม่ครบ/ผิดรายการ') }}</button>
+                            @endif
+                        </div>
                     </div>
+                    @endif
                 </div>
             </div>
         </div>

@@ -53,6 +53,31 @@
                     </div>
                 </div>
                 <div class="card-body">
+                    @php
+                        $cntStage = match ($stockCount->status) {
+                            'draft', 'recount', 'rejected' => 1,
+                            'counted' => 2,
+                            'verified_pending_approval' => 3,
+                            'verified' => 4,
+                            default => 1,
+                        };
+                    @endphp
+                    <div class="wh-stepper">
+                        <div class="wh-step {{ $cntStage > 1 ? 'is-done' : ($stockCount->status === 'recount' ? 'is-alert' : 'is-active') }}">
+                            <span class="wh-step-dot">1</span>{{ __('ตรวจนับจริง (ผู้นับ)') }}
+                            @if ((int) ($stockCount->recount_count ?? 0) > 0)
+                                <span class="badge bg-danger-subtle text-danger ms-1">{{ __('นับซ้ำครั้งที่') }} {{ $stockCount->recount_count }}</span>
+                            @endif
+                        </div>
+                        <span class="wh-step-sep"></span>
+                        <div class="wh-step {{ $cntStage > 2 ? 'is-done' : ($cntStage === 2 ? 'is-active' : '') }}">
+                            <span class="wh-step-dot">2</span>{{ __('ทวนสอบ (ผู้ตรวจคนที่ 2)') }}
+                        </div>
+                        <span class="wh-step-sep"></span>
+                        <div class="wh-step {{ $cntStage >= 4 ? 'is-done' : ($cntStage === 3 ? 'is-active' : '') }}">
+                            <span class="wh-step-dot">3</span>{{ __('อนุมัติปรับยอด (ผู้อนุมัติ)') }}
+                        </div>
+                    </div>
                     <div class="wh-summary-strip mb-3">
                         <div class="wh-kv-item">
                             <div class="wh-kv-label">{{ __('คลัง') }}</div>

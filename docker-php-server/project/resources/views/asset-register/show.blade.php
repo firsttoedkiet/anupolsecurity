@@ -94,16 +94,36 @@
             </div>
 
             {{-- Flow 04: OP Asset Return & Transfer Workflow --}}
+            @php
+                $whCondLabels = ['available' => __('พร้อมใช้งาน'), 'repair' => __('รอซ่อม')];
+                $latestTransfer = collect($transfers ?? [])->first();
+                $trStage = match ($latestTransfer?->status) {
+                    'requested', 'scheduled' => 1,
+                    'handed_over' => 2,
+                    'exception' => 3,
+                    'completed' => 4,
+                    default => 0,
+                };
+            @endphp
             <div class="card mt-3">
                 <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <h5 class="mb-0">{{ __('คำขอคืนและย้ายอุปกรณ์ประจำหน้างาน (OP Workflow)') }}</h5>
+                    <h5 class="mb-0">{{ __('การคืนและย้ายอุปกรณ์ประจำหน้างาน') }}</h5>
                     <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createTransferRequestModal">
                         + {{ __('สร้างคำขอคืน/ย้ายอุปกรณ์') }}
                     </button>
                 </div>
                 <div class="card-body">
+                    <div class="wh-stepper">
+                        <div class="wh-step {{ $trStage > 1 ? 'is-done' : ($trStage === 1 ? 'is-active' : '') }}"><span class="wh-step-dot">1</span>{{ __('สร้างคำขอและนัดหมาย') }}</div>
+                        <span class="wh-step-sep"></span>
+                        <div class="wh-step {{ $trStage > 2 ? 'is-done' : ($trStage === 2 ? 'is-active' : '') }}"><span class="wh-step-dot">2</span>{{ __('หน้างานส่งมอบ') }}</div>
+                        <span class="wh-step-sep"></span>
+                        <div class="wh-step {{ $trStage === 4 ? 'is-done' : ($trStage === 3 ? 'is-alert' : '') }}"><span class="wh-step-dot">3</span>{{ __('คลังตรวจรับ/พิจารณา') }}</div>
+                        <span class="wh-step-sep"></span>
+                        <div class="wh-step {{ $trStage === 4 ? 'is-done' : '' }}"><span class="wh-step-dot">4</span>{{ __('อัปเดตทะเบียนและปิดรายการ') }}</div>
+                    </div>
                     <div class="table-responsive">
-                        <table class="table table-bordered table-sm align-middle">
+                        <table class="table table-bordered table-sm align-middle mb-0">
                             <thead>
                                 <tr>
                                     <th>{{ __('เลขที่คำขอ') }}</th>
@@ -117,9 +137,16 @@
                             <tbody>
                                 @forelse ($transfers ?? [] as $tr)
                                     <tr>
-                                        <td>{{ $tr->request_no ?: ('#' . $tr->id) }}</td>
+                                        <td class="wh-num">{{ $tr->request_no ?: ('#' . $tr->id) }}</td>
                                         <td>
-                                            {{ $tr->destination_type === 'warehouse' ? __('รับเข้าคลัง') . ($tr->warehouse_condition ? ' (' . $tr->warehouse_condition . ')' : '') : ($tr->toLocation?->name ?? __('ย้ายจุดปฏิบัติงาน')) }}
+                                            @if ($tr->destination_type === 'warehouse')
+                                                {{ __('รับเข้าคลัง') }}
+                                                @if ($tr->warehouse_condition)
+                                                    <span class="badge bg-light text-dark border ms-1">{{ $whCondLabels[$tr->warehouse_condition] ?? $tr->warehouse_condition }}</span>
+                                                @endif
+                                            @else
+                                                {{ $tr->toLocation?->name ?? __('ย้ายจุดปฏิบัติงาน') }}
+                                            @endif
                                         </td>
                                         <td>{{ $tr->scheduled_date?->format('d/m/Y') ?? $tr->transfer_date?->format('d/m/Y') ?? '—' }}</td>
                                         <td>
@@ -165,13 +192,13 @@
                     <div class="modal-body">
                         <div class="mb-3">
                             <label class="form-label">{{ __('ปลายทาง') }}</label>
-                            <select name="destination_type" class="form-select" required>
+                            <select name="destination_type" id="transferDestType" class="form-select" required>
                                 <option value="warehouse">{{ __('คืนเข้าคลังสินค้า') }}</option>
                                 <option value="site">{{ __('ย้ายไปจุดปฏิบัติงานใหม่') }}</option>
                             </select>
                         </div>
-                        <div class="mb-3">
-                            <label class="form-label">{{ __('จุดปฏิบัติงานปลายทาง (กรณีย้ายจุด)') }}</label>
+                        <div class="mb-3" id="transferToSiteWrap" style="display:none;">
+                            <label class="form-label">{{ __('จุดปฏิบัติงานปลายทาง') }}</label>
                             <select name="to_client_location_id" class="form-select basic-select">
                                 <option value="">{{ __('-- เลือกหน่วยงาน --') }}</option>
                                 @foreach ($locations ?? [] as $locId => $locName)
@@ -271,4 +298,16 @@
         </div>
         @endif
     @endforeach
+    <script>
+        (function () {
+            const destSel = document.getElementById('transferDestType');
+            const siteWrap = document.getElementById('transferToSiteWrap');
+            function syncDest() {
+                if (!destSel || !siteWrap) return;
+                siteWrap.style.display = destSel.value === 'site' ? '' : 'none';
+            }
+            destSel?.addEventListener('change', syncDest);
+            syncDest();
+        })();
+    </script>
 @endsection

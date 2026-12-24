@@ -155,18 +155,22 @@
                             @endif
                         </tfoot>
                     </table>
-                    {{-- Flow 02: Revise / Cancel PR Actions --}}
-                    <div class="mt-3 pt-3 border-top d-flex flex-wrap gap-2">
-                        @if ($pr->status === 'rejected' && Gate::check('edit purchase request'))
-                            <form method="POST" action="{{ route('purchase-request.revise', $pr->id) }}" class="d-inline">
-                                @csrf
-                                <button type="submit" class="btn btn-warning btn-sm">{{ __('ส่งแก้ไขใบขอซื้อ (Revise)') }}</button>
-                            </form>
-                        @endif
-                        @if (in_array($pr->status, ['draft', 'pending', 'rejected'], true) && Gate::check('edit purchase request'))
+                    {{-- Flow 02: Revise / Cancel PR Action Dock --}}
+                    @if (in_array($pr->status, ['draft', 'pending', 'rejected'], true) && Gate::check('edit purchase request'))
+                    <div class="wh-action-dock">
+                        <div class="wh-action-dock-group">
+                            @if ($pr->status === 'rejected')
+                                <form method="POST" action="{{ route('purchase-request.revise', $pr->id) }}" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-warning btn-sm">{{ __('นำกลับไปแก้ไขใบขอซื้อ') }}</button>
+                                </form>
+                            @endif
+                        </div>
+                        <div class="wh-action-dock-group">
                             <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#cancelPrModal">{{ __('ยกเลิกใบขอซื้อ') }}</button>
-                        @endif
+                        </div>
                     </div>
+                    @endif
                 </div>
             </div>
         </div>

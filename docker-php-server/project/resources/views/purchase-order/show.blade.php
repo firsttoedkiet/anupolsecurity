@@ -239,6 +239,21 @@
                             @endif
                         </tfoot>
                     </table>
+                    @if (in_array($po->status, ['draft', 'pending', 'rejected'], true) && Gate::check('edit purchase order'))
+                    <div class="wh-action-dock">
+                        <div class="wh-action-dock-group">
+                            @if ($po->status === 'rejected')
+                                <form method="POST" action="{{ route('purchase-order.revise', $po->id) }}" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-warning btn-sm">{{ __('นำกลับไปแก้ไขใบสั่งซื้อ') }}</button>
+                                </form>
+                            @endif
+                        </div>
+                        <div class="wh-action-dock-group">
+                            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#cancelPoModal">{{ __('ยกเลิกใบสั่งซื้อ') }}</button>
+                        </div>
+                    </div>
+                    @endif
                 </div>
             </div>
         </div>
@@ -289,15 +304,6 @@
     </div>
     @endif
     @if (in_array($po->status, ['draft', 'pending', 'rejected'], true) && Gate::check('edit purchase order'))
-    <div class="mt-3 d-flex flex-wrap gap-2">
-        @if ($po->status === 'rejected')
-            <form method="POST" action="{{ route('purchase-order.revise', $po->id) }}" class="d-inline">
-                @csrf
-                <button type="submit" class="btn btn-warning btn-sm">{{ __('ส่งแก้ไขใบสั่งซื้อ (Revise)') }}</button>
-            </form>
-        @endif
-        <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#cancelPoModal">{{ __('ยกเลิกใบสั่งซื้อ') }}</button>
-    </div>
     <div class="modal fade" id="cancelPoModal" tabindex="-1">
         <div class="modal-dialog">
             <div class="modal-content">

@@ -248,6 +248,80 @@
                             </div>
                         </div>
                     </div>
+
+                    {{-- OP-Only Optional Manpower Readiness Strip (Create PR with Auto-fill OR Confirm Existing Reserve Staff) --}}
+                    @if ($isOpOrAdmin)
+                        @php
+                            $manpowerReady = !empty($manpowerInternalReady);
+                            $guardNeed = $linkedSurvey?->guard_headcount ?: (($contract->head_count ?? 0) + ($contract->guard_count ?? 0));
+                        @endphp
+                        <div class="mt-3 pt-3 border-top">
+                            <div class="mkt-handoff-card {{ !$isSigned ? 'is-locked' : (($linkedPr || $manpowerReady) ? 'is-done' : '') }}">
+                                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                                    <div>
+                                        <span class="mkt-pill mkt-pill-info mb-1">{{ __('เฉพาะฝ่ายปฏิบัติการ (OP) · การจัดเตรียมกำลังพล') }}</span>
+                                        <h6 class="fw-bold mb-1">{{ __('จัดเตรียมกำลังพล รปภ. เปิดหน่วยงาน') }} ({{ $guardNeed ?: '-' }} {{ __('นาย') }})</h6>
+                                        <div class="small text-muted">
+                                            @if ($linkedPr)
+                                                {{ __('สร้างใบขอกำลังพลส่งฝ่ายบุคคลแล้ว') }} (<strong>PR-#{{ $linkedPr->id }}</strong>)
+                                            @elseif ($manpowerReady)
+                                                {{ __('ยืนยันใช้กำลังพลสำรองที่มีอยู่แล้ว (ไม่ต้องเปิดรับเพิ่ม)') }}
+                                            @elseif (!$isSigned)
+                                                {{ __('เปิดใช้งานเมื่อลูกค้าลงนามสัญญาเรียบร้อย') }}
+                                            @else
+                                                {{ __('เลือกออกใบขอกำลังพลส่งฝ่ายบุคคล (ดึงข้อมูลจากสัญญาอัตโนมัติ) หรือยืนยันใช้กำลังพลสำรองที่มีอยู่แล้ว') }}
+                                            @endif
+                                        </div>
+                                    </div>
+                                    @if ($linkedPr)
+                                        <span class="mkt-pill mkt-pill-success"><i class="ti ti-circle-check"></i> {{ __('ออกใบขอกำลังพลแล้ว') }}</span>
+                                    @elseif ($manpowerReady)
+                                        <span class="mkt-pill mkt-pill-success"><i class="ti ti-circle-check"></i> {{ __('กำลังพลพร้อมแล้ว') }}</span>
+                                    @endif
+                                </div>
+
+                                @if ($isSigned)
+                                    @if ($linkedPr)
+                                        <div class="d-flex flex-wrap gap-2 mt-2">
+                                            <a href="{{ route('personnel-request.show', $linkedPr->id) }}" class="btn btn-sm btn-outline-success">
+                                                <i class="ti ti-users me-1"></i> {{ __('เปิดใบขอกำลังพล') }} (PR-#{{ $linkedPr->id }})
+                                            </a>
+                                            <a href="{{ route('personnel-request.print', $linkedPr->id) }}" target="_blank" class="btn btn-sm btn-outline-secondary">
+                                                <i class="ti ti-printer me-1"></i> {{ __('พิมพ์ใบขอกำลังพล') }}
+                                            </a>
+                                        </div>
+                                    @elseif ($manpowerReady)
+                                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">
+                                            <span class="small text-success fw-medium"><i class="ti ti-shield-check me-1"></i> {{ __('จัดสรรจากกำลังพลที่มีอยู่เรียบร้อยแล้ว') }}</span>
+                                            <a href="{{ route('operations.v24.contract.work.manpower', $contract->id) }}" class="btn btn-xs btn-outline-primary">
+                                                <i class="ti ti-user-plus me-1"></i> {{ __('สร้างใบขอกำลังพลเพิ่มเติม') }}
+                                            </a>
+                                        </div>
+                                    @else
+                                        <div class="d-flex flex-wrap gap-2 mt-2">
+                                            <a href="{{ route('operations.v24.contract.work.manpower', $contract->id) }}" class="btn btn-sm btn-primary">
+                                                <i class="ti ti-user-plus me-1"></i> {{ __('สร้างใบขอกำลังพล (ดึงข้อมูลจากสัญญา)') }}
+                                            </a>
+                                        </div>
+                                        <details class="mt-2 small">
+                                            <summary class="text-primary fw-medium" style="cursor:pointer;">
+                                                <i class="ti ti-checkup-list me-1"></i> {{ __('กรณีใช้กำลังพลสำรองที่มีอยู่แล้ว (ไม่ต้องขอรับเพิ่ม)') }}
+                                            </summary>
+                                            <form method="POST" action="{{ route('marketing.workflow.contract.manpower-internal-ready', $contract->id) }}" class="mt-2 pt-2 border-top d-flex flex-wrap gap-2">
+                                                @csrf
+                                                <input type="text" name="manpower_note" class="form-control form-control-sm flex-grow-1" style="min-width:220px;" placeholder="{{ __('ระบุแหล่งจัดสรรกำลังพล เช่น โยกจากสายตรวจสำรองเขตบางพลี (ไม่บังคับ)') }}">
+                                                <button type="submit" class="btn btn-sm btn-outline-success">
+                                                    <i class="ti ti-circle-check me-1"></i> {{ __('ยืนยันใช้กำลังพลที่มีอยู่แล้ว') }}
+                                                </button>
+                                            </form>
+                                        </details>
+                                    @endif
+                                @else
+                                    <button type="button" class="btn btn-sm btn-light border text-muted mt-2" disabled>{{ __('รอลูกค้าลงนาม') }}</button>
+                                @endif
+                            </div>
+                        </div>
+                    @endif
                 </div>
             </div>
         </div>

@@ -461,12 +461,20 @@ class MarketingV24PagesController extends Controller
             ->where('action', 'handoff_billing')
             ->exists();
 
+        $manpowerInternalReady = \App\Models\MarketingWorkflowLog::query()
+            ->where('parent_id', $parentId)
+            ->where('subject_type', 'contract')
+            ->where('subject_id', $contract->id)
+            ->where('action', 'manpower_internal_ready')
+            ->exists();
+
         return view('marketing.v24.contract-show', [
             'contract' => $contract,
             'linkedSurvey' => $linkedSurvey,
             'linkedPr' => $linkedPr,
             'linkedEqu' => $linkedEqu,
             'billingHandoffDone' => $billingHandoffDone,
+            'manpowerInternalReady' => $manpowerInternalReady,
         ]);
     }
 

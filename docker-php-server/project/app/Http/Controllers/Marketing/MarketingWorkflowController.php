@@ -1052,7 +1052,7 @@ class MarketingWorkflowController extends Controller
             'client_signed',
             $fromStatus,
             'signed',
-            __('ลูกค้าลงนามสัญญาเรียบร้อยแล้ว — เริ่มขั้นตอนวางบิลและเปิดหน่วยงาน (OP / HR / คลัง / การเงิน)')
+            __('ลูกค้าลงนามสัญญาเรียบร้อยแล้ว — เริ่มขั้นตอนส่งมอบงานให้ฝ่ายการเงินและฝ่ายปฏิบัติการ/คลังสินค้า')
         );
 
         // Parallel Path 1: Notify Finance for billing preparation
@@ -1124,6 +1124,33 @@ class MarketingWorkflowController extends Controller
         );
 
         return redirect()->route('marketing.v24.contract.show', $contract->id)->with('success', __('ส่งเอกสารการวางบิลและแจ้งเตือนเจ้าหน้าที่การเงินเรียบร้อยแล้ว'));
+    }
+
+    public function confirmInternalManpower(Request $request, int $id): RedirectResponse
+    {
+        $parentId = (int) parentId();
+        $contract = SecurityEmploymentContract::query()
+            ->where('parent_id', $parentId)
+            ->findOrFail($id);
+
+        $uType = strtolower(trim((string) (Auth::user()->type ?? '')));
+        if (!in_array($uType, ['operations', 'manager', 'owner', 'super admin'], true)) {
+            return redirect()->back()->with('error', __('เฉพาะฝ่ายปฏิบัติการ (OP) หรือผู้ดูแลระบบเท่านั้นที่สามารถยืนยันการจัดเตรียมกำลังพลได้'));
+        }
+
+        $note = trim((string) $request->input('manpower_note', ''));
+        $this->workflowLog->record(
+            $parentId,
+            'contract',
+            (int) $contract->id,
+            'manpower_internal_ready',
+            'signed',
+            'manpower_ready',
+            $note !== '' ? $note : __('OP ยืนยันจัดสรรกำลังพลสำรองที่มีอยู่แล้ว (ไม่ต้องเปิดใบขอกำลังพลเพิ่ม)')
+        );
+
+        return redirect()->route('marketing.v24.contract.show', $contract->id)
+            ->with('success', __('บันทึกยืนยันใช้กำลังพลที่มีอยู่แล้วเรียบร้อย'));
     }
 
     public function handoffPrToHr(int $id): RedirectResponse

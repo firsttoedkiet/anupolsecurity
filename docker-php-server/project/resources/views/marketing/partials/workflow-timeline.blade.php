@@ -22,12 +22,13 @@
         'client_revision_requested' => __('ลูกค้าขอแก้ไขสัญญา'),
         'handoff_billing' => __('ส่งข้อมูลสัญญาให้ฝ่ายการเงินทำใบวางบิล'),
         'handoff_pr' => __('OP ส่งใบขอกำลังพลให้ฝ่ายบุคคล'),
+        'manpower_internal_ready' => __('OP ยืนยันใช้กำลังพลสำรองที่มีอยู่แล้ว (ไม่ต้องขอรับเพิ่ม)'),
         'handoff_equipment' => __('OP ส่งใบเบิกอุปกรณ์ให้แผนกการคลัง'),
     ];
     $dotTone = static function (string $action): string {
         return match (true) {
             str_contains($action, 'reject'), str_contains($action, 'return'), str_contains($action, 'revision') => 'is-danger',
-            str_contains($action, 'approve'), str_contains($action, 'accept'), str_contains($action, 'signed'), str_contains($action, 'handoff') => 'is-success',
+            str_contains($action, 'approve'), str_contains($action, 'accept'), str_contains($action, 'signed'), str_contains($action, 'handoff'), str_contains($action, 'ready') => 'is-success',
             str_contains($action, 'submit'), str_contains($action, 'send'), str_contains($action, 'assign') => 'is-info',
             default => '',
         };

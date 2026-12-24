@@ -2642,7 +2642,7 @@ if (!function_exists('NewPermission')) {
             ['name' => 'view stock cost price', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'count stock', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'verify stock count', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
-            ['name' => 'allow negative stock', 'guard_name' => 'web', 'roles' => ['owner']],
+            ['name' => 'allow negative stock', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
 
             // Stock Category Permissions
             ['name' => 'manage stock category', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
@@ -2681,7 +2681,7 @@ if (!function_exists('NewPermission')) {
             ['name' => 'edit purchase order', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'delete purchase order', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'approve purchase order', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
-            ['name' => 'approve emergency purchase order', 'guard_name' => 'web', 'roles' => ['owner']],
+            ['name' => 'approve emergency purchase order', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
 
             // Goods Receipt Permissions
             ['name' => 'manage goods receipt', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],

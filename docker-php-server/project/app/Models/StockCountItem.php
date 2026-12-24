@@ -9,6 +9,7 @@ class StockCountItem extends Model
     protected $fillable = [
         'stock_count_id',
         'stock_item_id',
+        'item_condition',
         'system_qty',
         'counted_qty',
         'diff_qty',

@@ -22,7 +22,18 @@
                         </span>
                     </h5>
                     <div class="d-flex gap-2">
-                        @if ($uniformReturn->accounting_status !== 'settled')
+                        @if ($uniformReturn->approval_status === 'pending' && $uniformReturn->condition_status === 'usable')
+                            <form method="POST" action="{{ route('uniform-return.approve-buyback', $uniformReturn->id) }}" class="d-inline" onsubmit="return confirm('{{ __('อนุมัติเครดิตซื้อคืนและรับเข้าสต็อกมือสอง (-2ND)?') }}');">
+                                @csrf
+                                <button type="submit" class="btn btn-primary btn-sm">{{ __('อนุมัติเครดิตซื้อคืน') }}</button>
+                            </form>
+                        @endif
+                        @if ($uniformReturn->approval_status === 'approved' && !$uniformReturn->credit_applied_to_payroll && (float) $uniformReturn->credit_amount > 0)
+                            <form method="POST" action="{{ route('uniform-return.apply-credit', $uniformReturn->id) }}" class="d-inline">
+                                @csrf
+                                <button type="submit" class="btn btn-success btn-sm">{{ __('หักกลบเครดิต/ส่งบัญชี') }}</button>
+                            </form>
+                        @elseif ($uniformReturn->accounting_status !== 'settled')
                             <form method="POST" action="{{ route('uniform-return.settle', $uniformReturn->id) }}" class="d-inline">
                                 @csrf
                                 <button type="submit" class="btn btn-success btn-sm">{{ __('ทำเครื่องหมายส่งบัญชีแล้ว') }}</button>

@@ -62,7 +62,7 @@ class StockCountService
         return DB::transaction(function () use ($count, $items, $userId) {
             $locked = StockCount::with('items')->lockForUpdate()->findOrFail($count->id);
 
-            if (!in_array($locked->status, ['draft', 'rejected'], true)) {
+            if (!in_array($locked->status, ['draft', 'recount', 'rejected'], true)) {
                 throw new InvalidArgumentException('ไม่สามารถบันทึกผลนับซ้ำในสถานะปัจจุบันได้');
             }
 
@@ -93,6 +93,9 @@ class StockCountService
                 $countItem->counted_qty = $countedQty;
                 $countItem->diff_qty = $countedQty - (int) $countItem->system_qty;
                 $countItem->adjustment_reason = $payload['adjustment_reason'] ?? $countItem->adjustment_reason;
+                if (!empty($payload['item_condition']) && in_array($payload['item_condition'], ['new', 'second_hand', 'repair'], true)) {
+                    $countItem->item_condition = $payload['item_condition'];
+                }
                 $countItem->save();
             }
 
@@ -177,6 +180,107 @@ class StockCountService
 
             $locked->status = 'rejected';
             $locked->reject_reason = $trimmed;
+            $locked->verified_by = $userId;
+            $locked->verified_at = now();
+            $locked->save();
+
+            return $locked;
+        }, 3);
+    }
+
+    /**
+     * Flow 05 (3-Role): Step 2 — Second verifier confirms count.
+     * - If all items match (diff_qty == 0): closes directly as 'verified' without altering stock.
+     * - If variance exists: moves to 'verified_pending_approval' for final adjustment approver.
+     */
+    public function verifyStep2(StockCount $count, int $verifierId): StockCount
+    {
+        return DB::transaction(function () use ($count, $verifierId) {
+            $locked = StockCount::with('items')->lockForUpdate()->findOrFail($count->id);
+
+            if ($locked->status !== 'counted') {
+                throw new InvalidArgumentException('ต้องอยู่ในสถานะนับแล้วก่อนทำการทวนสอบโดยผู้ตรวจคนที่สอง');
+            }
+            if ($locked->counted_by !== null && (int) $locked->counted_by === $verifierId) {
+                throw new InvalidArgumentException('ผู้ตรวจนับไม่สามารถเป็นผู้ทวนสอบคนที่สองของตนเองได้');
+            }
+
+            $hasVariance = $locked->items->contains(fn ($it) => $it->counted_qty !== null && (int) $it->diff_qty !== 0);
+
+            $locked->verified_by = $verifierId;
+            $locked->verified_at = now();
+            $locked->status = $hasVariance ? 'verified_pending_approval' : 'verified';
+            $locked->save();
+
+            return $locked->fresh('items.stockItem');
+        }, 3);
+    }
+
+    /**
+     * Flow 05 (3-Role): Step 3 — Final approver approves stock adjustment (Approver != Counter && Approver != Verifier).
+     */
+    public function approveAdjustment(StockCount $count, int $approverId): StockCount
+    {
+        return DB::transaction(function () use ($count, $approverId) {
+            $locked = StockCount::with('items')->lockForUpdate()->findOrFail($count->id);
+
+            if ($locked->status !== 'verified_pending_approval') {
+                throw new InvalidArgumentException('ใบตรวจนับต้องผ่านการทวนสอบจากผู้ตรวจคนที่สองก่อนอนุมัติปรับยอด');
+            }
+            if ($locked->counted_by !== null && (int) $locked->counted_by === $approverId) {
+                throw new InvalidArgumentException('ผู้ตรวจนับไม่สามารถอนุมัติปรับยอดของตนเองได้');
+            }
+            if ($locked->verified_by !== null && (int) $locked->verified_by === $approverId) {
+                throw new InvalidArgumentException('ผู้ทวนสอบคนที่สองไม่สามารถเป็นผู้อนุมัติปรับยอดขั้นสุดท้ายคนเดียวกันได้');
+            }
+
+            $sortedItems = $locked->items->sortBy('stock_item_id')->values();
+            foreach ($sortedItems as $countItem) {
+                if ($countItem->counted_qty === null || (int) $countItem->diff_qty === 0) {
+                    continue;
+                }
+
+                $reason = $countItem->adjustment_reason ?: ('อนุมัติปรับยอดตรวจนับ ' . $locked->count_no);
+                $this->stockMovementService->adjust(
+                    (int) $countItem->stock_item_id,
+                    (int) $countItem->counted_qty,
+                    $reason,
+                    (int) $locked->parent_id,
+                    $approverId,
+                    'CNT ' . $locked->count_no,
+                    'stock_count',
+                    (int) $locked->id
+                );
+            }
+
+            $locked->approved_by = $approverId;
+            $locked->approved_at = now();
+            $locked->status = 'verified';
+            $locked->save();
+
+            return $locked->fresh('items.stockItem');
+        }, 3);
+    }
+
+    /**
+     * Flow 05: Send count back for recount (from 'counted' or 'verified_pending_approval').
+     */
+    public function requestRecount(StockCount $count, int $userId, string $reason): StockCount
+    {
+        $trimmed = trim($reason);
+        if ($trimmed === '') {
+            throw new InvalidArgumentException('กรุณาระบุเหตุผล/ข้อสังเกตสำหรับการนับซ้ำ');
+        }
+
+        return DB::transaction(function () use ($count, $userId, $trimmed) {
+            $locked = StockCount::lockForUpdate()->findOrFail($count->id);
+            if (!in_array($locked->status, ['counted', 'verified_pending_approval'], true)) {
+                throw new InvalidArgumentException('ไม่สามารถส่งกลับนับซ้ำในสถานะปัจจุบันได้');
+            }
+
+            $locked->status = 'recount';
+            $locked->reject_reason = $trimmed;
+            $locked->recount_count = ((int) ($locked->recount_count ?? 0)) + 1;
             $locked->verified_by = $userId;
             $locked->verified_at = now();
             $locked->save();

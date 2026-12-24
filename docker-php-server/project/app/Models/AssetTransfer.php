@@ -18,19 +18,50 @@ class AssetTransfer extends Model
         self::TYPE_SWAP => 'สับเปลี่ยน',
     ];
 
+    public static array $statuses = [
+        'requested' => 'รอประสาน/ส่งมอบ',
+        'scheduled' => 'นัดหมายแล้ว',
+        'handed_over' => 'OP ส่งมอบแล้ว (รอคลังตรวจ)',
+        'exception' => 'พบรายการขาด/ชำรุด (รอพิจารณา)',
+        'completed' => 'ปิดรายการแล้ว',
+        'cancelled' => 'ยกเลิก',
+    ];
+
     protected $fillable = [
         'parent_id',
+        'request_no',
         'unit_asset_register_id',
         'transfer_type',
+        'status',
         'from_client_location_id',
         'to_client_location_id',
         'transfer_date',
+        'scheduled_date',
+        'destination_type',
+        'warehouse_condition',
         'reason',
+        'serial_numbers',
+        'condition_notes',
+        'is_matched',
+        'exception_notes',
+        'exception_resolution',
         'transferred_by',
+        'requested_by',
+        'handed_over_by',
+        'handed_over_at',
+        'received_by',
+        'received_at',
+        'custodian_confirmed_by',
+        'custodian_confirmed_at',
     ];
 
     protected $casts = [
         'transfer_date' => 'date',
+        'scheduled_date' => 'date',
+        'is_matched' => 'boolean',
+        'handed_over_at' => 'datetime',
+        'received_at' => 'datetime',
+        'custodian_confirmed_at' => 'datetime',
     ];
 
     public function register(): BelongsTo

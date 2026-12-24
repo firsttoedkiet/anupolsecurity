@@ -14,6 +14,8 @@ class GoodsReceiptItem extends Model
         'unit',
         'order_quantity',
         'received_quantity',
+        'quarantine_qty',
+        'inspection_status',
         'unit_price',
         'notes',
     ];

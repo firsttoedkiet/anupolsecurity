@@ -15,9 +15,12 @@ class StockCount extends Model
         'warehouse_keeper_id',
         'counted_by',
         'verified_by',
+        'approved_by',
         'counted_at',
         'verified_at',
+        'approved_at',
         'reject_reason',
+        'recount_count',
         'created_by',
     ];
 
@@ -28,14 +31,19 @@ class StockCount extends Model
         'warehouse_keeper_id' => 'integer',
         'counted_by' => 'integer',
         'verified_by' => 'integer',
+        'approved_by' => 'integer',
         'counted_at' => 'datetime',
         'verified_at' => 'datetime',
+        'approved_at' => 'datetime',
+        'recount_count' => 'integer',
         'created_by' => 'integer',
     ];
 
     public static $statuses = [
         'draft' => 'รอนับสต็อก',
-        'counted' => 'นับแล้ว (รอตรวจสอบระดับ 2)',
+        'recount' => 'ส่งกลับให้นับซ้ำ',
+        'counted' => 'นับแล้ว (รอผู้ตรวจสอบคนที่ 2)',
+        'verified_pending_approval' => 'ทวนสอบแล้ว (รออนุมัติปรับยอด)',
         'verified' => 'ยืนยันและปรับยอดแล้ว',
         'rejected' => 'ปฏิเสธ/ให้นับใหม่',
     ];

@@ -14,6 +14,8 @@ class StockRequisition extends Model
         'requester_affiliation',
         'purpose',
         'purpose_other',
+        'delivery_method',
+        'allow_partial_issue',
         'warehouse_id',
         'client_location_id',
         'security_employment_contract_id',
@@ -31,6 +33,13 @@ class StockRequisition extends Model
         'rejected_by',
         'rejected_at',
         'rejection_reason',
+        'discrepancy_status',
+        'discrepancy_type',
+        'discrepancy_notes',
+        'discrepancy_reported_by',
+        'discrepancy_reported_at',
+        'discrepancy_resolved_by',
+        'discrepancy_resolved_at',
         'signed_attachment',
         'requester_signature',
         'approver_issue_signature',
@@ -41,6 +50,10 @@ class StockRequisition extends Model
         'parent_id',
         'payroll_deduction_mode',
         'payroll_deduction_installments',
+        'payroll_period',
+        'payroll_notified_at',
+        'total_cost_amount',
+        'total_profit_amount',
         'created_by',
     ];
 
@@ -51,6 +64,18 @@ class StockRequisition extends Model
         'received_at' => 'datetime',
         'recorded_at' => 'datetime',
         'rejected_at' => 'datetime',
+        'allow_partial_issue' => 'boolean',
+        'discrepancy_reported_at' => 'datetime',
+        'discrepancy_resolved_at' => 'datetime',
+        'payroll_notified_at' => 'datetime',
+        'total_cost_amount' => 'decimal:2',
+        'total_profit_amount' => 'decimal:2',
+    ];
+
+    public static $deliveryMethods = [
+        'office' => 'รับที่ออฟฟิศ',
+        'post' => 'ส่งไปรษณีย์',
+        'courier' => 'ฝากส่ง / พนักงานส่งของ',
     ];
 
     public static $purposes = [
@@ -64,14 +89,16 @@ class StockRequisition extends Model
         'draft' => 'แบบร่าง',
         'submitted' => 'รอเอกสารแนบ',
         'approved' => 'อนุมัติแล้ว',
+        'partially_disbursed' => 'จ่ายบางส่วนแล้ว',
         'disbursed' => 'จ่ายแล้ว',
         'completed' => 'รับแล้ว',
+        'rejected' => 'ไม่อนุมัติ/ส่งกลับแก้ไข',
     ];
 
     /** @return list<string> */
     public static function editableStatuses(): array
     {
-        return ['draft', 'submitted', 'approved'];
+        return ['draft', 'submitted', 'approved', 'rejected'];
     }
 
     public function canEdit(): bool

@@ -28,15 +28,26 @@
                         <span class="badge bg-{{ $badge }} ms-1">{{ \App\Models\StockCount::$statuses[$stockCount->status] ?? $stockCount->status }}</span>
                     </h5>
                     <div class="d-flex gap-2">
-                        @if (in_array($stockCount->status, ['draft', 'rejected'], true) && Auth::user()->can('count stock'))
+                        @if (in_array($stockCount->status, ['draft', 'recount', 'rejected'], true) && Auth::user()->can('count stock'))
                             <a href="{{ route('stock-count.count-form', $stockCount->id) }}" class="btn btn-primary btn-sm">{{ __('กรอกผลนับ (Blind Count)') }}</a>
                         @endif
                         @if ($stockCount->status === 'counted' && Auth::user()->can('verify stock count'))
+                            <form method="POST" action="{{ route('stock-count.verify-step2', $stockCount->id) }}" class="d-inline" onsubmit="return confirm('{{ __('ยืนยันการทวนสอบโดยผู้ตรวจคนที่สอง?') }}');">
+                                @csrf
+                                <button type="submit" class="btn btn-info btn-sm text-white">{{ __('ทวนสอบ (ขั้นที่ 2)') }}</button>
+                            </form>
                             <form method="POST" action="{{ route('stock-count.verify', $stockCount->id) }}" class="d-inline" onsubmit="return confirm('{{ __('ยืนยันผลตรวจนับและปรับยอดสต็อกจริง?') }}');">
                                 @csrf
                                 <button type="submit" class="btn btn-success btn-sm">{{ __('ยืนยันและปรับยอดสต็อก') }}</button>
                             </form>
-                            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectCountModal">{{ __('ส่งกลับให้นับใหม่') }}</button>
+                            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectCountModal">{{ __('ส่งกลับให้นับซ้ำ') }}</button>
+                        @endif
+                        @if ($stockCount->status === 'verified_pending_approval' && Auth::user()->can('verify stock count'))
+                            <form method="POST" action="{{ route('stock-count.approve-adjustment', $stockCount->id) }}" class="d-inline" onsubmit="return confirm('{{ __('อนุมัติปรับยอดสต็อกขั้นสุดท้ายตามผลตรวจนับ?') }}');">
+                                @csrf
+                                <button type="submit" class="btn btn-success btn-sm">{{ __('อนุมัติปรับยอด (ขั้นที่ 3)') }}</button>
+                            </form>
+                            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectCountModal">{{ __('ส่งกลับให้นับซ้ำ') }}</button>
                         @endif
                         <a href="{{ route('stock-count.index') }}" class="btn btn-outline-secondary btn-sm">{{ __('กลับ') }}</a>
                     </div>

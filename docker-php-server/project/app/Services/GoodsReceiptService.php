@@ -58,6 +58,35 @@ class GoodsReceiptService
             $lockedGr->status = 'received';
             $lockedGr->save();
 
+            // Flow 02 -> Flow 01 (B): If linked PO is now fully received and PR came from a StockRequisition,
+            // notify warehouse/requester that backordered stock has arrived.
+            if ($lockedGr->purchase_order_id && Schema::hasColumn('purchase_requests', 'stock_requisition_id')) {
+                $po = PurchaseOrder::with(['items', 'purchaseRequest'])->find($lockedGr->purchase_order_id);
+                if ($po && $po->isFullyReceived() && $po->purchaseRequest && $po->purchaseRequest->stock_requisition_id) {
+                    $req = \App\Models\StockRequisition::find($po->purchaseRequest->stock_requisition_id);
+                    if ($req && $req->requester_id && Schema::hasTable('notifications')) {
+                        try {
+                            \Illuminate\Support\Facades\DB::table('notifications')->insert([
+                                'id' => (string) \Illuminate\Support\Str::uuid(),
+                                'type' => 'App\\Notifications\\WarehouseStockArrivedNotification',
+                                'notifiable_type' => \App\Models\User::class,
+                                'notifiable_id' => (int) $req->requester_id,
+                                'data' => json_encode([
+                                    'title' => 'สินค้าตามใบสั่งซื้อรับเข้าคลังครบแล้ว',
+                                    'message' => 'PO ' . $po->reference_no . ' รับเข้าครบแล้ว พร้อมตรวจสต็อกสำหรับใบเบิก ' . $req->requisition_no,
+                                    'stock_requisition_id' => $req->id,
+                                    'purchase_order_id' => $po->id,
+                                ], JSON_UNESCAPED_UNICODE),
+                                'created_at' => now(),
+                                'updated_at' => now(),
+                            ]);
+                        } catch (\Throwable $e) {
+                            // Non-blocking notification
+                        }
+                    }
+                }
+            }
+
             return $lockedGr;
         }, 3);
     }

@@ -10,14 +10,22 @@ class StockRequisitionItem extends Model
         'stock_requisition_id',
         'stock_item_id',
         'quantity',
+        'disbursed_qty',
+        'received_qty',
+        'shortage_qty',
         'unit',
         'unit_price',
+        'unit_cost_snapshot',
         'remark',
     ];
 
     protected $casts = [
         'quantity' => 'integer',
+        'disbursed_qty' => 'integer',
+        'received_qty' => 'integer',
+        'shortage_qty' => 'integer',
         'unit_price' => 'decimal:2',
+        'unit_cost_snapshot' => 'decimal:2',
     ];
 
     public function stockRequisition()

@@ -104,7 +104,7 @@ class StockCountController extends Controller
             ->where('parent_id', parentId())
             ->findOrFail($id);
 
-        if (!in_array($stockCount->status, ['draft', 'rejected'], true)) {
+        if (!in_array($stockCount->status, ['draft', 'recount', 'rejected'], true)) {
             return redirect()->route('stock-count.show', $stockCount->id)->with('error', __('ใบตรวจนับนี้ไม่อยู่ในสถานะให้นับสินค้า'));
         }
 

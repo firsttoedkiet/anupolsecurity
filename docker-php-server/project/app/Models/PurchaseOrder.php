@@ -24,6 +24,9 @@ class PurchaseOrder extends Model
         'signed_attachment',
         'order_approver_signature',
         'reject_reason',
+        'cancel_reason',
+        'cancelled_by',
+        'cancelled_at',
         'purchase_request_id',
         'parent_id',
         'created_by',
@@ -33,6 +36,7 @@ class PurchaseOrder extends Model
         'order_date' => 'date',
         'delivery_date' => 'date',
         'is_vat_applicable' => 'boolean',
+        'cancelled_at' => 'datetime',
     ];
 
     public static $statuses = [
@@ -40,6 +44,7 @@ class PurchaseOrder extends Model
         'pending' => 'รอเอกสารที่เซ็นแล้ว',
         'submitted' => 'ส่งแล้ว',
         'rejected' => 'ปฏิเสธ',
+        'cancelled' => 'ยกเลิก',
     ];
 
     public function items()

@@ -3,11 +3,13 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Concerns\AuditableChanges;
+use App\Models\Concerns\Voidable;
 use Illuminate\Database\Eloquent\Model;
 
 class InvoiceNew extends Model
 {
-    use HasFactory;
+    use HasFactory, AuditableChanges, Voidable;
 
     protected $table = 'invoice_new';
 

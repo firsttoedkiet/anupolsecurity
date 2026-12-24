@@ -153,8 +153,19 @@ class ExpenseController extends Controller
     {
         if (\Auth::user()->can('create expense')) {
             $id = decrypt($id);
-            $expense = Expense::findOrFail($id);
-            $expense->delete();
+            $expense = Expense::where('parent_id', parentId())->findOrFail($id);
+
+            $reason = trim((string) request('reason'));
+            if ($reason === '') {
+                return redirect()->back()->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
+            }
+
+            try {
+                $expense->void($reason, (int) \Auth::id());
+            } catch (\InvalidArgumentException $e) {
+                return redirect()->back()->with('error', $e->getMessage());
+            }
+
             return redirect()->route('expense.index')->with('success', __('Expense successfully deleted.'));
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));

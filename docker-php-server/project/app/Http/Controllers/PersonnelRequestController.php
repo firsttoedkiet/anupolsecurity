@@ -230,8 +230,17 @@ class PersonnelRequestController extends Controller
         }
 
         $personnelRequest = $this->personnelRequestRepository->findForParentOrFail($personnel_request, parentId());
-        $this->personnelRequestSignatureImageService->deleteAllStoredFiles($personnelRequest);
-        $this->personnelRequestRepository->delete($personnelRequest);
+
+        $reason = trim((string) request('reason'));
+        if ($reason === '') {
+            return redirect()->back()->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
+        }
+
+        try {
+            $personnelRequest->void($reason, (int) \Auth::id());
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
 
         return redirect()->route('personnel-request.index')->with('success', __('personnel request deleted'));
     }

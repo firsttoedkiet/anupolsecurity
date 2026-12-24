@@ -113,7 +113,7 @@
                             @endif
                             <a href="{{ route('purchase-order.print', encrypt($po->id)) }}" target="_blank" class="btn btn-secondary btn-sm"><i class="ti ti-printer"></i> {{ __('พิมพ์') }}</a>
                             @if (Gate::check('delete purchase order'))
-                                {!! \Collective\Html\FormFacade::open(['method' => 'DELETE', 'route' => ['purchase-order.destroy', encrypt($po->id)], 'class' => 'd-inline']) !!}
+                                {!! \Collective\Html\FormFacade::open(['method' => 'DELETE', 'route' => ['purchase-order.destroy', encrypt($po->id)], 'class' => 'd-inline js-void-form']) !!}
                                 <a href="#" class="btn btn-outline-danger btn-sm confirm_dialog">{{ __('Delete') }}</a>
                                 {!! \Collective\Html\FormFacade::close() !!}
                             @endif

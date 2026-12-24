@@ -37,7 +37,7 @@
                                 </a>
                             @endif
                             @if (Gate::check('delete reserve money'))
-                                <form action="{{ route('reserve-money.destroy', encrypt($record->id)) }}" method="POST" class="d-inline" onsubmit="return confirm('{{ __('Are you sure?') }}')">
+                                <form action="{{ route('reserve-money.destroy', encrypt($record->id)) }}" method="POST" class="d-inline js-void-form" onsubmit="return confirm('{{ __('Are you sure?') }}')">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="btn btn-outline-danger btn-sm"><i class="ti ti-trash"></i> {{ __('Delete') }}</button>

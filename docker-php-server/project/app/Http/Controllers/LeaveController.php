@@ -322,8 +322,18 @@ class LeaveController extends Controller
             if ($this->leaveApplicantService->restrictsToOwnLeavesOnly(auth()->user())) {
                 return redirect()->back()->with('error', __('Permission Denied.'));
             }
-            $this->leaveSignatureImageService->deleteSignatureFiles($leave);
-            $leave->delete();
+
+            $reason = trim((string) request('reason'));
+            if ($reason === '') {
+                return redirect()->back()->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
+            }
+
+            try {
+                $leave->void($reason, (int) \Auth::id());
+            } catch (\InvalidArgumentException $e) {
+                return redirect()->back()->with('error', $e->getMessage());
+            }
+
             return redirect()->route('leave.index')->with('success', __('Leave successfully deleted.'));
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));

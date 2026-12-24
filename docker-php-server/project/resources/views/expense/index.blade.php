@@ -119,7 +119,7 @@
                                         @if (Gate::check('edit expense') || Gate::check('delete expense'))
                                             <td>
                                                 <div class="cart-action">
-                                                    {!! Form::open(['method' => 'DELETE', 'route' => ['expense.destroy', encrypt($expense->id)]]) !!}
+                                                    {!! Form::open(['method' => 'DELETE', 'class' => 'js-void-form', 'route' => ['expense.destroy', encrypt($expense->id)]]) !!}
                                                     @if (Gate::check('edit expense'))
                                                         <a class="avtar avtar-xs btn-link-secondary text-secondary customModal" data-bs-toggle="tooltip"
                                                             data-bs-original-title="{{ __('Edit') }}" href="#"

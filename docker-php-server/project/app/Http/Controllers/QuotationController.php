@@ -505,12 +505,20 @@ class QuotationController extends Controller
         }
 
         $id = Crypt::decrypt($id);
-        $quotation = Quotation::find($id);
+        $quotation = Quotation::where('parent_id', parentId())->find($id);
 
         if ($quotation) {
-            $this->quotationSignatureImageService->deleteSignatureFiles($quotation);
-            QuotationItem::where('quotation_id', $id)->delete();
-            $quotation->delete();
+            $reason = trim((string) request('reason'));
+            if ($reason === '') {
+                return redirect()->back()->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
+            }
+
+            try {
+                $quotation->void($reason, (int) \Auth::id());
+            } catch (\InvalidArgumentException $e) {
+                return redirect()->back()->with('error', $e->getMessage());
+            }
+
             return redirect()->route('quotation.index')->with('success', __('Quotation successfully deleted.'));
         }
 

@@ -2,10 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AuditableChanges;
+use App\Models\Concerns\Voidable;
 use Illuminate\Database\Eloquent\Model;
 
 class WageRateAgreement extends Model
 {
+    use AuditableChanges, Voidable;
+
     public const STATUS_PRE_CONTRACT_DRAFT = 'pre_contract_draft';
     public const STATUS_DRAFT = 'draft';
     public const STATUS_APPROVED = 'approved';

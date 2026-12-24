@@ -450,8 +450,25 @@ class GuardController extends Controller
             if ($replacementGuardAvailabilityService->guardHasActiveOrFutureWorkAssignments(parentId(), (int) $guard->id)) {
                 return redirect()->back()->with('error', __('Cannot delete guard: there are active or future rows in scheduling for this guard.'));
             }
-            Guard::where('user_id', $guard->id)->delete();
-            $guard->delete();
+
+            $reason = trim((string) request('reason'));
+            if ($reason === '') {
+                return redirect()->back()->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
+            }
+
+            $guardDetail = Guard::where('parent_id', parentId())->where('user_id', $guard->id)->first();
+            try {
+                if ($guardDetail) {
+                    $guardDetail->void($reason, (int) \Auth::id());
+                }
+            } catch (\InvalidArgumentException $e) {
+                return redirect()->back()->with('error', $e->getMessage());
+            }
+
+            // ปิดการใช้งานบัญชีและตัดสิทธิ์ token แต่ไม่ลบ users row
+            $guard->is_active = 0;
+            $guard->save();
+            $guard->tokens()->delete();
 
             return redirect()->route('guard.index')->with('success', __('Guard successfully deleted.'));
         } else {

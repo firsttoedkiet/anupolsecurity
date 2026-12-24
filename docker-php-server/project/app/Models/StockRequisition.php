@@ -2,10 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AuditableChanges;
+use App\Models\Concerns\Voidable;
 use Illuminate\Database\Eloquent\Model;
 
 class StockRequisition extends Model
 {
+    use AuditableChanges, Voidable;
+
     protected $fillable = [
         'requisition_no',
         'requester_id',

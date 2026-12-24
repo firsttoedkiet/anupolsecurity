@@ -98,7 +98,7 @@ use Collective\Html\FormFacade as Form;
                                                 <a href="{{ route('security-employment-contract.edit', encrypt($row->id)) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('Edit') }}"><i data-feather="edit"></i></a>
                                             @endif
                                             @if ($row->status === 'draft' && Gate::check('delete security employment contract'))
-                                                {!! Form::open(['method' => 'DELETE', 'route' => ['security-employment-contract.destroy', encrypt($row->id)], 'class' => 'd-inline']) !!}
+                                                {!! Form::open(['method' => 'DELETE', 'route' => ['security-employment-contract.destroy', encrypt($row->id)], 'class' => 'd-inline js-void-form']) !!}
                                                 <a href="#" class="avtar avtar-xs btn-link-danger confirm_dialog" title="{{ __('Delete') }}"><i data-feather="trash-2"></i></a>
                                                 {!! Form::close() !!}
                                             @endif

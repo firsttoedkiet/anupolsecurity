@@ -4,6 +4,7 @@ use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\AuthPageController;
 use App\Http\Controllers\ClientController;
+use App\Http\Controllers\VoidManageController;
 use App\Http\Controllers\OverviewMapController;
 use App\Http\Controllers\ComplainantattAchmentController;
 use App\Http\Controllers\ComplainantController;
@@ -244,11 +245,15 @@ Route::group(
         //-------------------------------Contact-------------------------------------------
         Route::resource('contact', ContactController::class);
 
+        //-------------------------------Void / Restore (TOR SYS-03)-------------------------------------------
+        Route::get('void-manage', [VoidManageController::class, 'index'])->name('void-manage.index');
+        Route::post('void-manage/{module}/{id}/void', [VoidManageController::class, 'void'])->name('void-manage.void');
+        Route::post('void-manage/{module}/{id}/restore', [VoidManageController::class, 'restore'])->name('void-manage.restore');
+
         //-------------------------------logged History-------------------------------------------
+        // Audit logs are immutable (TOR SYS-07): delete routes intentionally removed.
         Route::get('logged/history', [UserController::class, 'loggedHistory'])->name('logged.history');
         Route::get('logged/{id}/history/show', [UserController::class, 'loggedHistoryShow'])->name('logged.history.show');
-        Route::delete('logged/{id}/history', [UserController::class, 'loggedHistoryDestroy'])->name('logged.history.destroy');
-        Route::post('logged/history/bulk-destroy', [UserController::class, 'loggedHistoryBulkDestroy'])->name('logged.history.bulk-destroy');
 
         //-------------------------------Plan Payment-------------------------------------------
         Route::post('subscription/{id}/bank-transfer', [PaymentController::class, 'subscriptionBankTransfer'])->name('subscription.bank.transfer');

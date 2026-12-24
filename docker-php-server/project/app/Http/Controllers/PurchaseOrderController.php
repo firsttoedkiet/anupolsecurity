@@ -330,7 +330,21 @@ class PurchaseOrderController extends Controller
         }
 
         try {
-            $this->purchaseOrderService->deletePurchaseOrder(decrypt($id), parentId());
+            $id = decrypt($id);
+            $po = PurchaseOrder::where('parent_id', parentId())->find($id);
+            if ($po === null) {
+                throw new InvalidArgumentException(__('ไม่พบข้อมูล'));
+            }
+            if (\App\Models\GoodsReceipt::where('purchase_order_id', $po->id)->exists()) {
+                throw new InvalidArgumentException(__('ไม่สามารถลบได้ เนื่องจากมีใบรับของที่เกี่ยวข้อง'));
+            }
+
+            $reason = trim((string) request('reason'));
+            if ($reason === '') {
+                return redirect()->back()->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
+            }
+
+            $po->void($reason, (int) \Auth::id());
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }

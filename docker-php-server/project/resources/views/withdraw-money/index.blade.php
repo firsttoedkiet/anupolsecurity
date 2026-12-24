@@ -209,7 +209,7 @@
                                                         </a>
                                                     @endif
                                                     @if (Gate::check('delete reserve money'))
-                                                        {!! Form::open(['method' => 'DELETE', 'route' => ['reserve-money.destroy', encrypt($row->id)], 'class' => 'd-inline']) !!}
+                                                        {!! Form::open(['method' => 'DELETE', 'route' => ['reserve-money.destroy', encrypt($row->id)], 'class' => 'd-inline js-void-form']) !!}
                                                         <a class="avtar avtar-xs btn-link-danger text-danger confirm_dialog" href="#" data-bs-toggle="tooltip" title="{{ __('ลบ') }}">
                                                             <i data-feather="trash-2"></i>
                                                         </a>
@@ -261,7 +261,7 @@
                                                         <a class="avtar avtar-xs btn-link-info text-info" href="{{ route('withdraw-money.show', encrypt($row->id)) }}" data-bs-toggle="tooltip" title="{{ __('ดูรายละเอียด') }}">
                                                             <i data-feather="eye"></i>
                                                         </a>
-                                                        {!! Form::open(['method' => 'DELETE', 'route' => ['withdraw-money.destroy', encrypt($row->id)], 'class' => 'd-inline']) !!}
+                                                        {!! Form::open(['method' => 'DELETE', 'route' => ['withdraw-money.destroy', encrypt($row->id)], 'class' => 'd-inline js-void-form']) !!}
                                                         <a class="avtar avtar-xs btn-link-danger text-danger confirm_dialog" href="#" data-bs-toggle="tooltip" title="{{ __('ลบ') }}">
                                                             <i data-feather="trash-2"></i>
                                                         </a>

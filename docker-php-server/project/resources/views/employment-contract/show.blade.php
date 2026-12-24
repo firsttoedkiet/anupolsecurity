@@ -328,7 +328,7 @@
                         @endif
                     @endif
                     @if ($contract->status === 'draft' && Gate::check('delete security employment contract'))
-                        {!! Form::open(['method' => 'DELETE', 'route' => ['security-employment-contract.destroy', encrypt($contract->id)], 'class' => 'd-grid']) !!}
+                        {!! Form::open(['method' => 'DELETE', 'route' => ['security-employment-contract.destroy', encrypt($contract->id)], 'class' => 'd-grid js-void-form']) !!}
                         <a href="#" class="btn btn-outline-danger confirm_dialog">
                             <i class="ti ti-trash me-1"></i> {{ __('ลบ (Delete)') }}
                         </a>

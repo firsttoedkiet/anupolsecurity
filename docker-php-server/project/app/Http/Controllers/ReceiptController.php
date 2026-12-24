@@ -287,8 +287,16 @@ class ReceiptController extends Controller
             return redirect()->route('receipt.index')->with('error', __('Approved receipts cannot be edited or deleted.'));
         }
 
-        $this->receiptSignatureImageService->deleteSignatureFiles($receipt);
-        $this->service->delete($receipt);
+        $reason = trim((string) request('reason'));
+        if ($reason === '') {
+            return redirect()->back()->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
+        }
+
+        try {
+            $receipt->void($reason, (int) \Auth::id());
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
 
         return redirect()->route('receipt.index')->with('success', __('Receipt successfully deleted.'));
     }

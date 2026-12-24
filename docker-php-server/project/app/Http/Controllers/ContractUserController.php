@@ -267,9 +267,18 @@ class ContractUserController extends Controller
     {
         if (\Auth::user()->can('delete employee contract')) {
             $id = decrypt($id);
-            $item = ContractUser::findOrFail($id);
-            $this->deleteContractUserFiles($item);
-            $item->delete();
+            $item = ContractUser::where('parent_id', parentId())->findOrFail($id);
+
+            $reason = trim((string) request('reason'));
+            if ($reason === '') {
+                return redirect()->back()->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
+            }
+
+            try {
+                $item->void($reason, (int) \Auth::id());
+            } catch (\InvalidArgumentException $e) {
+                return redirect()->back()->with('error', $e->getMessage());
+            }
 
             return redirect()->back()->with('success', __('Contract successfully deleted.'));
         }

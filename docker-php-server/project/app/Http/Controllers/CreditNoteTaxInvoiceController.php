@@ -203,12 +203,16 @@ class CreditNoteTaxInvoiceController extends Controller
             return redirect()->route('credit-note-tax-invoice.index')->with('error', __('Approved credit notes cannot be edited or deleted.'));
         }
 
-        if ($creditNote->attachment) {
-            \Illuminate\Support\Facades\Storage::disk('public')->delete('upload/credit-note-tax-invoice/' . $creditNote->attachment);
+        $reason = trim((string) request('reason'));
+        if ($reason === '') {
+            return redirect()->back()->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
         }
 
-        $this->creditNoteTaxInvoiceSignatureImageService->deleteSignatureFiles($creditNote);
-        $this->service->delete($creditNote);
+        try {
+            $creditNote->void($reason, (int) \Auth::id());
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
 
         return redirect()->route('credit-note-tax-invoice.index')->with('success', __('Document deleted.'));
     }

@@ -161,7 +161,7 @@
                                                     @endcan
                                                     @can('delete invoice-new')
                                                         @if ($item->isPending())
-                                                            {!! Form::open(['method' => 'DELETE', 'class' => 'd-inline', 'route' => ['invoice-new.destroy', encrypt($item->id)]]) !!}
+                                                            {!! Form::open(['method' => 'DELETE', 'class' => 'd-inline js-void-form', 'route' => ['invoice-new.destroy', encrypt($item->id)]]) !!}
                                                             <a class="avtar avtar-xs btn-link-danger text-danger confirm_dialog"
                                                                 data-bs-toggle="tooltip" data-bs-original-title="{{ __('Delete') }}" href="#">
                                                                 <i data-feather="trash-2"></i></a>

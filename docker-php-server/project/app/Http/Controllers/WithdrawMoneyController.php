@@ -574,8 +574,13 @@ class WithdrawMoneyController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
+        $reason = trim((string) request('reason'));
+        if ($reason === '') {
+            return redirect()->route('withdraw-money.index')->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
+        }
+
         try {
-            $this->withdrawMoneyService->deleteWithdraw(decrypt($id), parentId());
+            $this->withdrawMoneyService->deleteWithdraw(decrypt($id), parentId(), $reason, (int) \Auth::id());
         } catch (InvalidArgumentException $e) {
             return redirect()->route('withdraw-money.index')->with('error', $e->getMessage());
         }

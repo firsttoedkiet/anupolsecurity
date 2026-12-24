@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Contract;
 use App\Models\User;
 use App\Services\ContractService;
 use Illuminate\Contracts\View\View;
@@ -155,7 +156,18 @@ class ContractController extends Controller
         }
 
         $id = decrypt($id);
-        $this->contractService->deleteContract((int) $id, parentId());
+        $contract = Contract::where('parent_id', parentId())->findOrFail($id);
+
+        $reason = trim((string) request('reason'));
+        if ($reason === '') {
+            return redirect()->back()->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
+        }
+
+        try {
+            $contract->void($reason, (int) Auth::id());
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
 
         return redirect()->back()->with('success', __('Contract successfully deleted.'));
     }

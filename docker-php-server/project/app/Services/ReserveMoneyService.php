@@ -595,22 +595,16 @@ class ReserveMoneyService
         return $amountByDate;
     }
 
-    public function delete(ReserveMoney $record): bool
+    /**
+     * ยกเลิกเอกสารเงินสำรอง (soft delete พร้อมบันทึกเหตุผล) —
+     * หักยอด expense ที่เกิดขึ้นแล้วตามวันเดิม แต่คงไฟล์ภาพ/เอกสารแนบไว้เพื่อให้กู้คืนได้
+     */
+    public function delete(ReserveMoney $record, string $reason, int $userId): void
     {
         $record->loadMissing('items');
         $this->subtractExpenseOnDelete($record);
 
-        foreach ($record->items as $item) {
-            if ($item->odometer_photo) {
-                Storage::disk('public')->delete(self::UPLOAD_PATH . '/' . $item->odometer_photo);
-            }
-        }
-
-        foreach ($record->attachments ?? [] as $filename) {
-            Storage::disk('public')->delete(self::UPLOAD_PATH . '/' . $filename);
-        }
-
-        return $record->delete();
+        $record->void($reason, $userId);
     }
 
     public function storeEvidenceFile(UploadedFile $file): string

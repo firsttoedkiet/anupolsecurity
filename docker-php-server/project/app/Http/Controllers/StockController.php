@@ -236,7 +236,18 @@ class StockController extends Controller
         if (\Auth::user()->can('delete stock')) {
             $id = decrypt($id);
             $item = StockItem::where('parent_id', parentId())->findOrFail($id);
-            $item->delete();
+
+            $reason = trim((string) request('reason'));
+            if ($reason === '') {
+                return redirect()->back()->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
+            }
+
+            try {
+                $item->void($reason, (int) \Auth::id());
+            } catch (\InvalidArgumentException $e) {
+                return redirect()->back()->with('error', $e->getMessage());
+            }
+
             return redirect()->route('stock.index')->with('success', __('Stock item successfully deleted.'));
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));

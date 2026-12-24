@@ -375,14 +375,15 @@ class StockRequisitionController extends Controller
             if (! $req->canDelete()) {
                 return redirect()->back()->with('error', __('สามารถลบได้เฉพาะใบเบิกที่ยังไม่ได้จ่ายสินค้า'));
             }
-            $this->stockRequisitionSignatureImageService->deleteSignatureFiles($req);
-            if ($req->received_attachment) {
-                $receivedPath = 'upload/stock-requisition/' . ltrim($req->received_attachment, '/');
-                if (\Storage::disk('public')->exists($receivedPath)) {
-                    \Storage::disk('public')->delete($receivedPath);
-                }
+            $reason = trim((string) request('reason'));
+            if ($reason === '') {
+                return redirect()->back()->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
             }
-            $req->delete();
+            try {
+                $req->void($reason, (int) \Auth::id());
+            } catch (\InvalidArgumentException $e) {
+                return redirect()->back()->with('error', $e->getMessage());
+            }
             return redirect()->route('stock-requisition.index')->with('success', __('ลบใบเบิกเรียบร้อย'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));

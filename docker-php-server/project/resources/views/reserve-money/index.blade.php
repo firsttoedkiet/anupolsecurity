@@ -158,7 +158,7 @@
                                                 </a>
                                             @endif
                                             @if (Gate::check('delete reserve money'))
-                                                <form action="{{ route('reserve-money.destroy', encrypt($record->id)) }}" method="POST" class="d-inline" onsubmit="return confirm('{{ __('Are you sure?') }}')">
+                                                <form action="{{ route('reserve-money.destroy', encrypt($record->id)) }}" method="POST" class="d-inline js-void-form" onsubmit="return confirm('{{ __('Are you sure?') }}')">
                                                     @csrf
                                                     @method('DELETE')
                                                     <button type="submit" class="btn btn-sm btn-outline-danger" data-bs-toggle="tooltip" title="{{ __('Delete') }}">

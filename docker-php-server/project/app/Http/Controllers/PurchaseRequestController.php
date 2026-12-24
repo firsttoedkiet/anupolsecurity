@@ -213,7 +213,15 @@ class PurchaseRequestController extends Controller
             if ($pr->status !== 'draft') {
                 return redirect()->back()->with('error', __('สามารถลบเฉพาะใบขอสั่งซื้อแบบร่างเท่านั้น'));
             }
-            $pr->delete();
+            $reason = trim((string) request('reason'));
+            if ($reason === '') {
+                return redirect()->back()->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
+            }
+            try {
+                $pr->void($reason, (int) \Auth::id());
+            } catch (\InvalidArgumentException $e) {
+                return redirect()->back()->with('error', $e->getMessage());
+            }
             return redirect()->route('purchase-request.index')->with('success', __('ลบใบขอสั่งซื้อเรียบร้อย'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));

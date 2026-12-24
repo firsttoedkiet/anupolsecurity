@@ -431,8 +431,15 @@ class GoodsReceiptController extends Controller
         if ($gr->status !== 'draft') {
             return redirect()->back()->with('error', __('สามารถลบเฉพาะใบรับของแบบร่างเท่านั้น'));
         }
-        $this->goodsReceiptSignatureImageService->deleteAllStoredFiles($gr);
-        $gr->delete();
+        $reason = trim((string) request('reason'));
+        if ($reason === '') {
+            return redirect()->back()->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
+        }
+        try {
+            $gr->void($reason, (int) \Auth::id());
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
 
         return redirect()->route('goods-receipt.index')->with('success', __('ลบใบรับของเรียบร้อย'));
     }

@@ -157,7 +157,7 @@
                                         <td>{{ $client->clients?->parameterZone?->name ?? '-' }}</td>
                                         <td>
                                             <div class="cart-action">
-                                                {!! Form::open(['method' => 'DELETE', 'route' => ['client.destroy', encrypt($client->id)]]) !!}
+                                                {!! Form::open(['method' => 'DELETE', 'class' => 'js-void-form', 'route' => ['client.destroy', encrypt($client->id)]]) !!}
                                                 @can('edit client')
                                                     <a class="avtar avtar-xs btn-link-warning text-warning" data-bs-toggle="tooltip"
                                                         data-bs-original-title="{{ __('Detail') }}"

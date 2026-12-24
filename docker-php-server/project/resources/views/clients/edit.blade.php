@@ -37,6 +37,7 @@
                             <div class="form-group col-md-4 col-lg-4">
                                 {{ Form::label('email', __('Email'), ['class' => 'form-label']) }}
                                 {{ Form::text('email', null, ['class' => 'form-control', 'placeholder' => __('Enter email') . ' (' . __('Optional') . ')']) }}
+                                <small class="form-text text-muted">{{ __('ไม่บังคับกรอก') }}</small>
                             </div>
                             <div class="form-group col-md-4 col-lg-4">
                                 {{ Form::label('phone_number', __('Phone Number'), ['class' => 'form-label']) }}<span class="text-danger">*</span>

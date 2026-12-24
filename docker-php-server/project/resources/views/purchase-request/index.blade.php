@@ -72,7 +72,7 @@
                                             <a href="{{ route('purchase-request.show', encrypt($pr->id)) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('View') }}"><i data-feather="eye"></i></a>
                                             @if ($pr->status === 'draft' && Gate::check('edit purchase request'))
                                                 <a href="{{ route('purchase-request.edit', encrypt($pr->id)) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('Edit') }}"><i data-feather="edit"></i></a>
-                                                {!! Form::open(['method' => 'DELETE', 'route' => ['purchase-request.destroy', encrypt($pr->id)], 'class' => 'd-inline']) !!}
+                                                {!! Form::open(['method' => 'DELETE', 'route' => ['purchase-request.destroy', encrypt($pr->id)], 'class' => 'd-inline js-void-form']) !!}
                                                 <a href="#" class="avtar avtar-xs btn-link-danger confirm_dialog" title="{{ __('Delete') }}"><i data-feather="trash-2"></i></a>
                                                 {!! Form::close() !!}
                                             @endif

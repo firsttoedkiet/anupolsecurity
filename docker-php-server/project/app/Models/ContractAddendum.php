@@ -2,10 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AuditableChanges;
+use App\Models\Concerns\Voidable;
 use Illuminate\Database\Eloquent\Model;
 
 class ContractAddendum extends Model
 {
+    use AuditableChanges, Voidable;
+
     public const STATUS_DRAFT = 'draft';
     public const STATUS_APPROVED = 'approved';
     public const STATUS_APPLIED_TO_BILLING = 'applied_to_billing';

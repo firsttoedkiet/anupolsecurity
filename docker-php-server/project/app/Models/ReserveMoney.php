@@ -2,10 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AuditableChanges;
+use App\Models\Concerns\Voidable;
 use Illuminate\Database\Eloquent\Model;
 
 class ReserveMoney extends Model
 {
+    use AuditableChanges, Voidable;
+
     protected $table = 'reserve_money';
 
     public const TYPE_GENERAL = 'general';

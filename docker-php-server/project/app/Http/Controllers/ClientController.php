@@ -11,10 +11,17 @@ use App\Services\ClientListService;
 use App\Services\ClientMapPinsService;
 use App\Models\ClientLocation;
 use App\Models\Contract;
+use App\Models\ContractUser;
+use App\Models\CreditNoteTaxInvoice;
+use App\Models\InvoiceNew;
+use App\Models\InvoicePayment;
 use App\Models\Notification;
 use App\Models\ParameterZone;
+use App\Models\Receipt;
+use App\Models\SecurityEmploymentContract;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Models\WageRateAgreement;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Schema;
@@ -424,20 +431,55 @@ class ClientController extends Controller
         if (\Auth::user()->can('delete client')) {
             $id = Crypt::decrypt($id);
             $client = User::find($id);
-            if (!empty($client)) {
-                $clientDetail = Client::where('user_id', $client->id)->first();
-                if (!empty($clientDetail)) {
-                    $clientLocation = ClientLocation::where('client_id', $clientDetail->id)->first();
-                    if ($clientLocation) {
-                        $clientLocation->delete();
-                    }
-                    $clientDetail->delete();
-                }
-                $client->delete();
-                return redirect()->route('client.index')->with('success', __('Client successfully deleted.'));
-            } else {
+            if (empty($client)) {
                 return redirect()->back()->with('error', __('Client not found.'));
             }
+
+            $clientDetail = Client::where('parent_id', parentId())->where('user_id', $client->id)->first();
+            $clientDetailId = $clientDetail?->id;
+
+            // ห้ามยกเลิกลูกค้าที่มีเอกสารการเงิน/สัญญาอ้างอิงอยู่ (TOR SYS-03)
+            $blockingLinks = [
+                'ใบวางบิล' => InvoiceNew::where('parent_id', parentId())->where('client_id', $client->id)->count(),
+                'ใบเสร็จรับเงิน' => Receipt::where('parent_id', parentId())->where('client_id', $client->id)->count(),
+                'ใบลดหนี้/ใบกำกับภาษี' => CreditNoteTaxInvoice::where('parent_id', parentId())->where('client_id', $client->id)->count(),
+                'การชำระเงิน' => InvoicePayment::where('parent_id', parentId())->where('user_id', $client->id)->count(),
+                'สัญญา' => Contract::where('parent_id', parentId())->where('user_id', $client->id)->count(),
+                'สัญญาพนักงาน' => ContractUser::where('parent_id', parentId())->where('user_id', $client->id)->count(),
+            ];
+            if ($clientDetailId) {
+                $blockingLinks['สัญญาจ้างพนักงานรักษาความปลอดภัย'] = SecurityEmploymentContract::where('parent_id', parentId())->where('client_id', $clientDetailId)->count();
+                $blockingLinks['ข้อตกลงอัตราค่าจ้าง'] = WageRateAgreement::where('parent_id', parentId())->where('client_id', $clientDetailId)->count();
+            }
+            $blockingLinks = array_filter($blockingLinks);
+            if (! empty($blockingLinks)) {
+                $parts = [];
+                foreach ($blockingLinks as $label => $count) {
+                    $parts[] = $label . ' ' . $count . ' รายการ';
+                }
+
+                return redirect()->back()->with('error', 'ไม่สามารถยกเลิกได้ เนื่องจากมีเอกสารอ้างอิง: ' . implode(', ', $parts));
+            }
+
+            $reason = trim((string) request('reason'));
+            if ($reason === '') {
+                return redirect()->back()->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
+            }
+
+            try {
+                if ($clientDetail) {
+                    $clientDetail->void($reason, (int) \Auth::id());
+                }
+            } catch (\InvalidArgumentException $e) {
+                return redirect()->back()->with('error', $e->getMessage());
+            }
+
+            // ปิดการใช้งานบัญชีและตัดสิทธิ์ token แต่ไม่ลบ users/ClientLocation
+            $client->is_active = 0;
+            $client->save();
+            $client->tokens()->delete();
+
+            return redirect()->route('client.index')->with('success', __('Client successfully deleted.'));
         } else {
             return redirect()->back()->with('error', __('Permission denied.'));
         }

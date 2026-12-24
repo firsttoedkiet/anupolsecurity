@@ -467,8 +467,16 @@ class InvoiceNewController extends Controller
             return redirect()->route('invoice-new.index')->with('error', __('Approved invoices cannot be edited or deleted.'));
         }
 
-        $this->invoiceNewSignatureImageService->deleteSignatureFiles($invoice);
-        $this->service->delete($invoice);
+        $reason = trim((string) request('reason'));
+        if ($reason === '') {
+            return redirect()->back()->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
+        }
+
+        try {
+            $invoice->void($reason, (int) \Auth::id());
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
 
         return redirect()->route('invoice-new.index')->with('success', __('Invoice successfully deleted.'));
     }

@@ -71,7 +71,7 @@
                                                         </a>
                                                     @endcan
                                                     @can('edit employee contract')
-                                                        {!! Form::open(['method' => 'DELETE', 'route' => ['contract-user.destroy', encrypt($item->id)], 'class' => 'd-inline']) !!}
+                                                        {!! Form::open(['method' => 'DELETE', 'route' => ['contract-user.destroy', encrypt($item->id)], 'class' => 'd-inline js-void-form']) !!}
                                                         <a class="avtar avtar-xs btn-link-danger text-danger confirm_dialog"
                                                             data-bs-toggle="tooltip" data-bs-original-title="{{ __('Delete') }}" href="#">
                                                             <i data-feather="trash-2"></i>

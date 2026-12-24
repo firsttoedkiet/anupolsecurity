@@ -380,7 +380,16 @@ class ReserveMoneyController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
-        $this->reserveMoneyService->delete($record);
+        $reason = trim((string) request('reason'));
+        if ($reason === '') {
+            return redirect()->route('reserve-money.index')->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
+        }
+
+        try {
+            $this->reserveMoneyService->delete($record, $reason, (int) \Auth::id());
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->route('reserve-money.index')->with('error', $e->getMessage());
+        }
 
         return redirect()->route('reserve-money.index', ['type' => $record->type])
             ->with('success', __('ลบสำเร็จ'));

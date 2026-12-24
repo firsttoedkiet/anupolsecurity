@@ -264,7 +264,7 @@
                                                             </button>
                                                         @endif
                                                     @endif
-                                                    {!! Form::open(['method' => 'DELETE', 'route' => ['leave.destroy', encrypt($leave->id)]]) !!}
+                                                    {!! Form::open(['method' => 'DELETE', 'class' => 'js-void-form', 'route' => ['leave.destroy', encrypt($leave->id)]]) !!}
                                                     <a href="{{ route('leave.print', encrypt($leave->id)) }}" target="_blank"
                                                         class="btn btn-sm btn-outline-info" data-bs-toggle="tooltip"
                                                         data-bs-original-title="{{ __('พิมพ์ใบลา') }}">

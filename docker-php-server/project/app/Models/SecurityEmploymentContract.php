@@ -3,10 +3,14 @@
 namespace App\Models;
 
 use Carbon\Carbon;
+use App\Models\Concerns\AuditableChanges;
+use App\Models\Concerns\Voidable;
 use Illuminate\Database\Eloquent\Model;
 
 class SecurityEmploymentContract extends Model
 {
+    use AuditableChanges, Voidable;
+
     public const STATUS_DRAFT = 'draft';
 
     public const STATUS_PUBLISHED = 'published';

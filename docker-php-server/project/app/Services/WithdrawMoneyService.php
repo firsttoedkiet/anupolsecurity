@@ -883,9 +883,10 @@ class WithdrawMoneyService
     }
 
     /**
-     * ลบรายการเบิก — ถ้าอนุมัติแล้วจะหักยอดจาก expense หมวด «เบิกเงิน» ตามวันเดิม
+     * ยกเลิกเอกสารเบิก (soft delete พร้อมบันทึกเหตุผล) —
+     * ถ้าอนุมัติแล้วจะหักยอดจาก expense หมวด «เบิกเงิน» ตามวันเดิม
      */
-    public function deleteWithdraw(int $id, int $parentId): void
+    public function deleteWithdraw(int $id, int $parentId, string $reason, int $userId): void
     {
         $withdrawal = $this->repository->findById($id, $parentId);
         if (! $withdrawal) {
@@ -905,8 +906,8 @@ class WithdrawMoneyService
             }
         }
 
-        $this->deleteRequestAttachmentFile($withdrawal->request_attachment);
-        $withdrawal->delete();
+        // ยกเลิกแบบ soft delete — คงไฟล์แนบไว้เพื่อให้กู้คืนได้
+        $withdrawal->void($reason, $userId);
     }
 
     /**

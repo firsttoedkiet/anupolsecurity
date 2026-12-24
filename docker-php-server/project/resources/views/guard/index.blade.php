@@ -173,7 +173,7 @@
                                         </td>
                                         <td>
                                             <div class="cart-action">
-                                                <form method="post" action="{{ route('guard.destroy', encrypt($guard->id)) }}">
+                                                <form method="post" action="{{ route('guard.destroy', encrypt($guard->id)) }}" class="js-void-form">
                                                     @csrf
                                                     @method('DELETE')
                                                     @can('show guard')

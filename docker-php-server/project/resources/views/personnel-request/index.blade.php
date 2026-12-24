@@ -64,7 +64,7 @@
                                                         data-feather="edit"></i></a>
                                             @endcan
                                             @can('delete personnel request')
-                                                {!! Form::open(['method' => 'DELETE', 'route' => ['personnel-request.destroy', $row->id], 'class' => 'd-inline']) !!}
+                                                {!! Form::open(['method' => 'DELETE', 'route' => ['personnel-request.destroy', $row->id], 'class' => 'd-inline js-void-form']) !!}
                                                 <a href="#" class="avtar avtar-xs btn-link-danger confirm_dialog"
                                                     title="{{ __('Delete') }}"><i data-feather="trash-2"></i></a>
                                                 {!! Form::close() !!}

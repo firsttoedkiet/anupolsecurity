@@ -44,7 +44,7 @@
                                     @if (Gate::check('edit contract') || Gate::check('delete contract') || Gate::check('show contract'))
                                         <td>
                                             <div class="cart-action">
-                                                {!! Form::open(['method' => 'DELETE', 'route' => ['contract.destroy', encrypt($item->id)]]) !!}
+                                                {!! Form::open(['method' => 'DELETE', 'class' => 'js-void-form', 'route' => ['contract.destroy', encrypt($item->id)]]) !!}
                                                 @can('show contract')
                                                     <a class="avtar avtar-xs btn-link-info text-info customModal" data-bs-toggle="tooltip"
                                                         data-size="lg" data-bs-original-title="{{ __('Show') }}"

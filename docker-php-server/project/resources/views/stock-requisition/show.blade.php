@@ -71,7 +71,7 @@
                             @endif
                             @can('delete stock requisition')
                                 @if ($req->canDelete())
-                                    {!! \Collective\Html\FormFacade::open(['method' => 'DELETE', 'route' => ['stock-requisition.destroy', encrypt($req->id)], 'class' => 'd-inline']) !!}
+                                    {!! \Collective\Html\FormFacade::open(['method' => 'DELETE', 'route' => ['stock-requisition.destroy', encrypt($req->id)], 'class' => 'd-inline js-void-form']) !!}
                                     <button type="submit" class="btn btn-danger btn-sm confirm_dialog">{{ __('Delete') }}</button>
                                     {!! \Collective\Html\FormFacade::close() !!}
                                 @endif

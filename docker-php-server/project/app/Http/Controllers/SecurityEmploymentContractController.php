@@ -266,7 +266,16 @@ class SecurityEmploymentContractController extends Controller
             return redirect()->route('security-employment-contract.index')->with('error', __('ลบได้เฉพาะสัญญาที่อยู่ในสถานะร่าง'));
         }
 
-        $this->securityEmploymentContractService->delete($contract);
+        $reason = trim((string) request('reason'));
+        if ($reason === '') {
+            return redirect()->back()->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
+        }
+
+        try {
+            $contract->void($reason, (int) \Auth::id());
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
 
         return redirect()->route('security-employment-contract.index')->with('success', __('ลบสัญญาเรียบร้อย'));
     }

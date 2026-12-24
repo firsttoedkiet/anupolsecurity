@@ -13,28 +13,30 @@
     @php
         $execStatus = $contract->executive_approval_status ?: 'draft';
         $signStatus = $contract->customer_sign_status ?: 'pending';
+        $isMkMgr = \App\Services\Marketing\MarketingWorkflowLogService::isMarketingManager(auth()->user());
         $isExec = \App\Services\Marketing\MarketingWorkflowLogService::isExecutive(auth()->user());
         $stepNum = match (true) {
-            $signStatus === 'signed' => 5,
-            $signStatus === 'sent_to_client' => 4,
-            $execStatus === 'approved' => 3,
-            $execStatus === 'pending_executive' => 2,
+            $signStatus === 'signed' => 6,
+            $signStatus === 'sent_to_client' => 5,
+            $execStatus === 'approved' => 4,
+            $execStatus === 'pending_executive' => 3,
+            $execStatus === 'pending_mk_manager' => 2,
             default => 1,
         };
     @endphp
 
     <div class="mkt-page">
-    {{-- 5-Step Contract Lifecycle Stepper --}}
+    {{-- 6-Step Contract Lifecycle Stepper (MK -> MK Manager -> Executive -> Client Sign) --}}
     <div class="card mkt-card mb-3">
         <div class="card-body py-3">
             <div class="mkt-stepper">
-                @foreach ([1 => __('สร้างเอกสาร'), 2 => __('ส่งผู้บริหารอนุมัติ'), 3 => __('อนุมัติสัญญา'), 4 => __('ส่งสัญญาให้ลูกค้า'), 5 => __('ลูกค้าลงนามแล้ว')] as $sIdx => $sLbl)
+                @foreach ([1 => __('สร้างเอกสาร'), 2 => __('หัวหน้าตรวจ'), 3 => __('ส่งผู้บริหารอนุมัติ'), 4 => __('อนุมัติสัญญา'), 5 => __('ส่งสัญญาให้ลูกค้า'), 6 => __('ลูกค้าลงนามแล้ว')] as $sIdx => $sLbl)
                     @php
-                        $stepClass = $stepNum > $sIdx ? 'is-done' : ($stepNum === $sIdx ? ($stepNum === 5 ? 'is-done' : 'is-current') : '');
+                        $stepClass = $stepNum > $sIdx ? 'is-done' : ($stepNum === $sIdx ? ($stepNum === 6 ? 'is-done' : 'is-current') : '');
                     @endphp
                     <div class="mkt-step-item {{ $stepClass }}">
                         <span class="mkt-step-num">
-                            @if ($stepNum > $sIdx || ($stepNum === 5 && $sIdx === 5))
+                            @if ($stepNum > $sIdx || ($stepNum === 6 && $sIdx === 6))
                                 <i class="ti ti-check"></i>
                             @else
                                 {{ $sIdx }}
@@ -66,6 +68,11 @@
                     </div>
                 </div>
                 <div class="card-body">
+                    @if ($contract->mk_manager_note)
+                        <div class="alert alert-{{ $execStatus === 'mk_manager_rejected' ? 'danger' : 'info' }} py-2 mb-3">
+                            <strong>{{ __('หมายเหตุหัวหน้าฝ่ายการตลาด') }}:</strong> {{ $contract->mk_manager_note }}
+                        </div>
+                    @endif
                     @if ($contract->executive_note)
                         <div class="alert alert-{{ $execStatus === 'rejected' ? 'danger' : 'info' }} py-2 mb-3">
                             <strong>หมายเหตุผู้บริหาร:</strong> {{ $contract->executive_note }}
@@ -136,36 +143,36 @@
             @endphp
             <div class="card mkt-card border-success mb-3">
                 <div class="card-header bg-light d-flex justify-content-between align-items-center">
-                    <h6 class="mb-0 text-success"><i class="ti ti-arrows-split me-1"></i> {{ __('งานหลังลงนามสัญญา (ส่งต่อ 3 ฝ่าย)') }}</h6>
+                    <h6 class="mb-0 text-success"><i class="ti ti-arrows-split me-1"></i> {{ __('งานหลังลงนามสัญญา (ส่งต่อฝ่ายการเงินและฝ่ายคลัง)') }}</h6>
                     <span class="badge bg-{{ $isSigned ? 'success' : 'secondary' }}">
                         {{ $isSigned ? __('พร้อมดำเนินการส่งต่อ') : __('รอลูกค้าลงนาม') }}
                     </span>
                 </div>
                 <div class="card-body">
                     <div class="row g-3">
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="mkt-handoff-card {{ !$isSigned ? 'is-locked' : ($billingSent ? 'is-done' : '') }}">
                                 <span class="badge bg-primary align-self-start mb-2">MK → การเงิน</span>
-                                <h6 class="fw-bold mb-1">ออกใบวางบิล</h6>
+                                <h6 class="fw-bold mb-1">{{ __('ส่งข้อมูลสัญญาให้ฝ่ายการเงินทำใบวางบิล') }}</h6>
                                 <p class="small text-muted mb-3">
                                     @if ($billingSent)
-                                        <span class="badge bg-success">ส่งแจ้งเตือนการเงินแล้ว</span>
+                                        <span class="badge bg-success">ส่งข้อมูลสัญญาให้ฝ่ายการเงินแล้ว</span>
                                     @elseif (!$isSigned)
-                                        รอลูกค้าลงนามสัญญาก่อนส่งวางบิล
+                                        รอลูกค้าลงนามสัญญาก่อนส่งข้อมูลให้ฝ่ายการเงิน
                                     @else
-                                        แจ้งเตือนฝ่ายการเงินและเปิดหน้าออกใบวางบิลชุด
+                                        ส่งเอกสารสัญญาและแจ้งเตือนให้ฝ่ายการเงินจัดทำใบวางบิล
                                     @endif
                                 </p>
                                 @if ($isSigned)
                                     @if ($billingSent)
-                                        <a href="{{ route('invoice-new.batch-create') }}" class="btn btn-sm btn-outline-primary mt-auto w-100">
-                                            <i class="ti ti-receipt me-1"></i> เปิดหน้าวางบิล
-                                        </a>
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle py-2 mt-auto w-100">
+                                            <i class="ti ti-circle-check me-1"></i> {{ __('ส่งข้อมูลสัญญาให้ฝ่ายการเงินเรียบร้อยแล้ว') }}
+                                        </span>
                                     @else
                                         <form method="POST" action="{{ route('marketing.workflow.contract.handoff-billing', $contract->id) }}" class="mt-auto">
                                             @csrf
                                             <button type="submit" class="btn btn-sm btn-primary w-100">
-                                                <i class="ti ti-send me-1"></i> ส่งแจ้งเตือนการเงิน
+                                                <i class="ti ti-send me-1"></i> {{ __('ส่งข้อมูลสัญญาให้ฝ่ายการเงิน') }}
                                             </button>
                                         </form>
                                     @endif
@@ -174,43 +181,7 @@
                                 @endif
                             </div>
                         </div>
-                        <div class="col-md-4">
-                            <div class="mkt-handoff-card {{ !$isSigned ? 'is-locked' : ($linkedPr ? 'is-done' : '') }}">
-                                <span class="badge bg-success align-self-start mb-2">OP → ฝ่ายบุคคล (HR)</span>
-                                <h6 class="fw-bold mb-1">ใบขอกำลังพล (HR)</h6>
-                                <p class="small text-muted mb-3">
-                                    @if ($linkedPr)
-                                        <span class="badge bg-success">ส่งแล้ว (PR #{{ $linkedPr->id }})</span>
-                                    @elseif (!$isSigned)
-                                        รอลูกค้าลงนามสัญญา
-                                    @else
-                                        รอดำเนินการโดยฝ่ายปฏิบัติการ (OP)
-                                    @endif
-                                </p>
-                                @if ($isSigned && $isOpOrAdmin)
-                                    @if ($linkedPr)
-                                        <div class="d-flex flex-column gap-1 mt-auto">
-                                            <a href="{{ route('personnel-request.show', $linkedPr->id) }}" class="btn btn-sm btn-outline-success w-100">
-                                                <i class="ti ti-eye me-1"></i> เปิดใบขอกำลังพล (#{{ $linkedPr->id }})
-                                            </a>
-                                            <a href="{{ route('personnel-request.print', $linkedPr->id) }}" target="_blank" class="btn btn-sm btn-outline-secondary w-100">
-                                                <i class="ti ti-printer me-1"></i> พิมพ์ใบขอกำลังพล
-                                            </a>
-                                        </div>
-                                    @else
-                                        <form method="POST" action="{{ route('marketing.workflow.contract.handoff-hr', $contract->id) }}" class="mt-auto">
-                                            @csrf
-                                            <button type="submit" class="btn btn-sm btn-success w-100">
-                                                <i class="ti ti-send me-1"></i> สร้างและส่งใบขอกำลังพล
-                                            </button>
-                                        </form>
-                                    @endif
-                                @elseif (!$isSigned)
-                                    <button type="button" class="btn btn-sm btn-light border text-muted mt-auto w-100" disabled>รอลูกค้าลงนาม</button>
-                                @endif
-                            </div>
-                        </div>
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="mkt-handoff-card {{ !$isSigned ? 'is-locked' : ($linkedEqu ? 'is-done' : '') }}">
                                 <span class="badge bg-warning text-dark align-self-start mb-2">OP → แผนกการคลัง</span>
                                 <h6 class="fw-bold mb-1">ใบเบิกอุปกรณ์ (EQU)</h6>
@@ -255,15 +226,37 @@
                     <h6 class="mb-0"><i class="ti ti-bolt me-1 text-primary"></i> {{ __('การดำเนินการขั้นถัดไป') }}</h6>
                 </div>
                 <div class="card-body">
-                    {{-- Step 1: Draft or Rejected -> Submit to Executive --}}
-                    @if (in_array($execStatus, ['draft', 'rejected'], true) && $signStatus !== 'signed')
-                        <p class="small text-muted mb-3">{{ __('ตรวจสอบร่างสัญญาเรียบร้อยแล้ว กดส่งให้ผู้บริหารพิจารณาอนุมัติ') }}</p>
-                        <form method="POST" action="{{ route('marketing.workflow.contract.submit-executive', $contract->id) }}">
+                    {{-- Step 1: Draft or Returned -> MK Submit to Marketing Manager --}}
+                    @if (in_array($execStatus, ['draft', 'mk_manager_rejected', 'rejected'], true) && $signStatus !== 'signed')
+                        <p class="small text-muted mb-3">{{ __('ตรวจสอบร่างสัญญาเรียบร้อยแล้ว กดส่งให้หัวหน้าฝ่ายการตลาดตรวจสอบก่อนส่งผู้บริหาร') }}</p>
+                        <form method="POST" action="{{ route('marketing.workflow.contract.submit-mk-manager', $contract->id) }}">
                             @csrf
                             <button type="submit" class="btn btn-primary w-100">
-                                <i class="ti ti-send me-1"></i> {{ __('ส่งสัญญาให้ผู้บริหารอนุมัติ') }}
+                                <i class="ti ti-send me-1"></i> {{ in_array($execStatus, ['mk_manager_rejected', 'rejected'], true) ? __('ส่งสัญญาให้หัวหน้าฝ่ายการตลาดตรวจสอบใหม่') : __('ส่งสัญญาให้หัวหน้าฝ่ายการตลาดตรวจสอบ') }}
                             </button>
                         </form>
+                    @endif
+
+                    {{-- Step 2: Pending Marketing Manager -> Review & Forward to Executive or Return --}}
+                    @if ($execStatus === 'pending_mk_manager')
+                        @if ($isMkMgr)
+                            <h6 class="fw-bold small text-dark mb-2">{{ __('การตรวจสอบของหัวหน้าฝ่ายการตลาด') }}</h6>
+                            <form method="POST" action="{{ route('marketing.workflow.contract.mk-manager-review', $contract->id) }}" class="mb-3">
+                                @csrf
+                                <input type="hidden" name="decision" value="approve">
+                                <input type="text" name="mk_manager_note" class="form-control form-control-sm mb-2" placeholder="{{ __('หมายเหตุเพิ่มเติม (ไม่บังคับ)') }}">
+                                <button type="submit" class="btn btn-success w-100"><i class="ti ti-circle-check me-1"></i> {{ __('ถูกต้อง — ส่งต่อผู้บริหารอนุมัติ') }}</button>
+                            </form>
+                            <hr>
+                            <form method="POST" action="{{ route('marketing.workflow.contract.mk-manager-review', $contract->id) }}">
+                                @csrf
+                                <input type="hidden" name="decision" value="reject">
+                                <input type="text" name="mk_manager_note" class="form-control form-control-sm mb-2" placeholder="{{ __('เขียนหมายเหตุส่งกลับแก้ไข *') }}" required>
+                                <button type="submit" class="btn btn-outline-danger w-100"><i class="ti ti-arrow-back-up me-1"></i> {{ __('ไม่ถูกต้อง — ส่งกลับการตลาดแก้ไข') }}</button>
+                            </form>
+                        @else
+                            <div class="alert alert-info py-2 small mb-0">{{ __('อยู่ระหว่างรอหัวหน้าฝ่ายการตลาดตรวจสอบความถูกต้อง') }}</div>
+                        @endif
                     @endif
 
                     {{-- Step 2: Pending Executive -> CEO/Owner Approve or Reject --}}
@@ -313,10 +306,10 @@
                         </form>
                     @endif
 
-                    {{-- Step 5: Signed --}}
+                    {{-- Step 6: Signed --}}
                     @if ($signStatus === 'signed')
                         <div class="alert alert-success py-2 small mb-0">
-                            <i class="ti ti-circle-check me-1"></i> {{ __('ลูกค้าลงนามสัญญาเรียบร้อยแล้ว สามารถเปิดหน้าเอกสารส่งต่อทั้ง 3 ฝ่ายด้านซ้ายมือได้เลย') }}
+                            <i class="ti ti-circle-check me-1"></i> {{ __('ลูกค้าลงนามสัญญาเรียบร้อยแล้ว สามารถส่งข้อมูลสัญญาให้ฝ่ายการเงินและเบิกอุปกรณ์ฝ่ายคลังด้านซ้ายมือได้เลย') }}
                         </div>
                     @endif
                 </div>

@@ -13,9 +13,12 @@
     @php
         $appStatus = $quotation->approval_status ?: 'draft';
         $custStatus = $quotation->customer_status ?: 'pending';
+        $isMkMgr = \App\Services\Marketing\MarketingWorkflowLogService::isMarketingManager(auth()->user());
         $isExec = \App\Services\Marketing\MarketingWorkflowLogService::isExecutive(auth()->user());
         $appMap = [
             'draft' => [__('ฉบับร่าง'), 'secondary'],
+            'pending_mk_manager' => [__('รอหัวหน้าฝ่ายการตลาดตรวจ'), 'info'],
+            'mk_manager_rejected' => [__('หัวหน้าฝ่ายการตลาดส่งกลับแก้ไข'), 'danger'],
             'pending_executive' => [__('รอผู้บริหารอนุมัติ'), 'warning'],
             'approved' => [__('ผู้บริหารอนุมัติแล้ว'), 'success'],
             'rejected' => [__('ส่งกลับแก้ไข'), 'danger'],
@@ -46,7 +49,7 @@
                         <a href="{{ route('quotation.pdf', encrypt($quotation->id)) }}" target="_blank" class="btn btn-sm btn-outline-danger">
                             <i class="ti ti-file-type-pdf me-1"></i> {{ __('ดาวน์โหลด PDF') }}
                         </a>
-                        @if (!$linkedContract && in_array($appStatus, ['draft', 'rejected'], true))
+                        @if (!$linkedContract && in_array($appStatus, ['draft', 'mk_manager_rejected', 'rejected'], true))
                             <a href="{{ route('quotation.edit', encrypt($quotation->id)) }}" class="btn btn-sm btn-outline-primary">
                                 <i class="ti ti-edit me-1"></i> {{ __('แก้ไขใบเสนอราคา') }}
                             </a>
@@ -54,6 +57,11 @@
                     </div>
                 </div>
                 <div class="card-body">
+                    @if ($quotation->mk_manager_note)
+                        <div class="alert alert-{{ $appStatus === 'mk_manager_rejected' ? 'danger' : 'info' }} py-2 mb-3">
+                            <strong>{{ __('หมายเหตุหัวหน้าฝ่ายการตลาด') }}:</strong> {{ $quotation->mk_manager_note }}
+                        </div>
+                    @endif
                     @if ($quotation->executive_note)
                         <div class="alert alert-{{ $appStatus === 'rejected' ? 'danger' : 'info' }} py-2 mb-3">
                             <strong>หมายเหตุผู้บริหาร:</strong> {{ $quotation->executive_note }}
@@ -143,15 +151,39 @@
                     <h6 class="mb-0"><i class="ti ti-bolt me-1 text-primary"></i> {{ __('การดำเนินการขั้นถัดไป') }}</h6>
                 </div>
                 <div class="card-body">
-                    {{-- State 1: Draft or Rejected -> MK Submit to Executive --}}
-                    @if (in_array($appStatus, ['draft', 'rejected'], true))
-                        <p class="small text-muted mb-3">{{ __('ตรวจสอบรายละเอียดและอัตราค่าบริการเรียบร้อยแล้ว กดส่งให้ผู้บริหารพิจารณาอนุมัติ') }}</p>
-                        <form method="POST" action="{{ route('marketing.workflow.quotation.submit-executive', $quotation->id) }}">
+                    {{-- State 1: Draft or Returned -> MK Submit to Marketing Manager --}}
+                    @if (in_array($appStatus, ['draft', 'mk_manager_rejected', 'rejected'], true))
+                        <p class="small text-muted mb-3">{{ __('ตรวจสอบรายละเอียดและอัตราค่าบริการเรียบร้อยแล้ว กดส่งให้หัวหน้าฝ่ายการตลาดตรวจสอบก่อนส่งผู้บริหาร') }}</p>
+                        <form method="POST" action="{{ route('marketing.workflow.quotation.submit-mk-manager', $quotation->id) }}">
                             @csrf
                             <button type="submit" class="btn btn-primary w-100">
-                                <i class="ti ti-send me-1"></i> {{ $appStatus === 'rejected' ? __('ส่งผู้บริหารอนุมัติใหม่อีกครั้ง') : __('ส่งใบเสนอราคาให้ผู้บริหารอนุมัติ') }}
+                                <i class="ti ti-send me-1"></i> {{ in_array($appStatus, ['mk_manager_rejected', 'rejected'], true) ? __('ส่งหัวหน้าฝ่ายการตลาดตรวจสอบใหม่อีกครั้ง') : __('ส่งใบเสนอราคาให้หัวหน้าฝ่ายการตลาดตรวจสอบ') }}
                             </button>
                         </form>
+                    @endif
+
+                    {{-- State 1.5: Pending Marketing Manager -> Review & Forward to Executive or Return --}}
+                    @if ($appStatus === 'pending_mk_manager')
+                        @if ($isMkMgr)
+                            <h6 class="fw-bold small text-dark mb-2">{{ __('การตรวจสอบของหัวหน้าฝ่ายการตลาด') }}</h6>
+                            <form method="POST" action="{{ route('marketing.workflow.quotation.mk-manager-review', $quotation->id) }}" class="mb-3">
+                                @csrf
+                                <input type="hidden" name="decision" value="approve">
+                                <input type="text" name="mk_manager_note" class="form-control form-control-sm mb-2" placeholder="{{ __('หมายเหตุเพิ่มเติม (ไม่บังคับ)') }}">
+                                <button type="submit" class="btn btn-success w-100"><i class="ti ti-circle-check me-1"></i> {{ __('ถูกต้อง — ส่งต่อผู้บริหารอนุมัติ') }}</button>
+                            </form>
+                            <hr>
+                            <form method="POST" action="{{ route('marketing.workflow.quotation.mk-manager-review', $quotation->id) }}">
+                                @csrf
+                                <input type="hidden" name="decision" value="reject">
+                                <input type="text" name="mk_manager_note" class="form-control form-control-sm mb-2" placeholder="{{ __('เขียนหมายเหตุส่งกลับให้การตลาดแก้ไข *') }}" required>
+                                <button type="submit" class="btn btn-outline-danger w-100"><i class="ti ti-arrow-back-up me-1"></i> {{ __('ไม่ถูกต้อง — ส่งกลับการตลาดแก้ไข') }}</button>
+                            </form>
+                        @else
+                            <div class="alert alert-info py-2 small mb-0">
+                                {{ __('อยู่ระหว่างรอหัวหน้าฝ่ายการตลาดตรวจสอบความถูกต้อง') }}
+                            </div>
+                        @endif
                     @endif
 
                     {{-- State 2: Pending Executive -> CEO/Owner Approve or Reject --}}

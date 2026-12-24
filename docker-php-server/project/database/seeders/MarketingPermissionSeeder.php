@@ -31,6 +31,8 @@ class MarketingPermissionSeeder extends Seeder
             'show site survey info',
             'manage op site survey',
             'manage patrol site survey',
+            'review quotation as marketing manager',
+            'review security employment contract as marketing manager',
             'approve quotation',
             'approve security employment contract',
         ];
@@ -64,6 +66,20 @@ class MarketingPermissionSeeder extends Seeder
             ],
             'Patrol' => [
                 'manage patrol site survey',
+                'show site survey info',
+            ],
+            'Marketing Manager' => [
+                'manage marketing dashboard',
+                'manage marketing workspace',
+                'manage lead pipeline',
+                'export marketing report',
+                'view billing status',
+                'manage quotation',
+                'show quotation',
+                'review quotation as marketing manager',
+                'manage security employment contract',
+                'show security employment contract',
+                'review security employment contract as marketing manager',
                 'show site survey info',
             ],
             'CEO' => [

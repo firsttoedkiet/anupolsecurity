@@ -44,7 +44,11 @@ Route::middleware(['auth', 'XSS'])->prefix('marketing/workflow')->name('marketin
     Route::post('survey/{id}/op-review', [MarketingWorkflowController::class, 'opReviewSurvey'])
         ->name('survey.op-review');
 
-    // Phase 2: Quotation (MK <-> Executive <-> Customer)
+    // Phase 2: Quotation (MK <-> Marketing Manager <-> Executive <-> Customer)
+    Route::post('quotation/{id}/submit-mk-manager', [MarketingWorkflowController::class, 'submitQuotationToMkManager'])
+        ->name('quotation.submit-mk-manager');
+    Route::post('quotation/{id}/mk-manager-review', [MarketingWorkflowController::class, 'mkManagerReviewQuotation'])
+        ->name('quotation.mk-manager-review');
     Route::post('quotation/{id}/submit-executive', [MarketingWorkflowController::class, 'submitQuotationToExecutive'])
         ->name('quotation.submit-executive');
     Route::post('quotation/{id}/executive-review', [MarketingWorkflowController::class, 'executiveReviewQuotation'])
@@ -54,7 +58,11 @@ Route::middleware(['auth', 'XSS'])->prefix('marketing/workflow')->name('marketin
     Route::post('quotation/{id}/create-contract', [MarketingWorkflowController::class, 'createContractFromQuotation'])
         ->name('quotation.create-contract');
 
-    // Phase 3: Contract (MK <-> Executive <-> Customer)
+    // Phase 3: Contract (MK <-> Marketing Manager <-> Executive <-> Customer)
+    Route::post('contract/{id}/submit-mk-manager', [MarketingWorkflowController::class, 'submitContractToMkManager'])
+        ->name('contract.submit-mk-manager');
+    Route::post('contract/{id}/mk-manager-review', [MarketingWorkflowController::class, 'mkManagerReviewContract'])
+        ->name('contract.mk-manager-review');
     Route::post('contract/{id}/submit-executive', [MarketingWorkflowController::class, 'submitContractToExecutive'])
         ->name('contract.submit-executive');
     Route::post('contract/{id}/executive-review', [MarketingWorkflowController::class, 'executiveReviewContract'])

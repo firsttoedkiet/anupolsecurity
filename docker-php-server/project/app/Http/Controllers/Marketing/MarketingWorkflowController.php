@@ -318,6 +318,114 @@ class MarketingWorkflowController extends Controller
     // PHASE 2: QUOTATION (MK <-> EXECUTIVE <-> CUSTOMER)
     // =========================================================================
 
+    public function submitQuotationToMkManager(int $id): RedirectResponse
+    {
+        $parentId = (int) parentId();
+        $quotation = Quotation::query()->where('parent_id', $parentId)->findOrFail($id);
+
+        $fromStatus = (string) ($quotation->approval_status ?? 'draft');
+        $quotation->approval_status = 'pending_mk_manager';
+        $quotation->save();
+
+        $this->workflowLog->record(
+            $parentId,
+            'quotation',
+            (int) $quotation->id,
+            'submit_mk_manager',
+            $fromStatus,
+            'pending_mk_manager',
+            __('ส่งใบเสนอราคาให้หัวหน้าฝ่ายการตลาดตรวจสอบ') . ' (Rev.' . ($quotation->revision_no ?: 1) . ')'
+        );
+
+        $this->workflowLog->notifyRoles(
+            $parentId,
+            ['Marketing Manager', 'Test - Marketing Manager', 'owner'],
+            'quotation_pending_mk_manager',
+            __('ใบเสนอราคารอหัวหน้าฝ่ายการตลาดตรวจสอบ') . ': ' . $quotation->quotation_prefix_id,
+            ($quotation->customer_name ?: '-') . ' | ยอดรวม ' . number_format((float) $quotation->grand_total, 2) . ' บาท',
+            route('marketing.v24.quotation.show', $quotation->id),
+            'quotations',
+            (int) $quotation->id
+        );
+
+        return redirect()->back()->with('success', __('ส่งใบเสนอราคาให้หัวหน้าฝ่ายการตลาดตรวจสอบเรียบร้อยแล้ว'));
+    }
+
+    public function mkManagerReviewQuotation(Request $request, int $id): RedirectResponse
+    {
+        if (!MarketingWorkflowLogService::isMarketingManager(Auth::user())) {
+            return redirect()->back()->with('error', __('เฉพาะหัวหน้าฝ่ายการตลาด (Marketing Manager) เท่านั้นที่ตรวจสอบใบเสนอราคาได้'));
+        }
+
+        $parentId = (int) parentId();
+        $quotation = Quotation::query()->where('parent_id', $parentId)->findOrFail($id);
+
+        $data = $request->validate([
+            'decision' => 'required|in:approve,reject',
+            'mk_manager_note' => 'required_if:decision,reject|nullable|string|max:2000',
+        ]);
+
+        $fromStatus = (string) ($quotation->approval_status ?? 'pending_mk_manager');
+        $quotation->mk_manager_note = $data['mk_manager_note'] ?? null;
+        $quotation->mk_manager_reviewed_by = (int) Auth::id();
+        $quotation->mk_manager_reviewed_at = Carbon::now();
+
+        if ($data['decision'] === 'approve') {
+            $quotation->approval_status = 'pending_executive';
+            $quotation->save();
+
+            $this->workflowLog->record(
+                $parentId,
+                'quotation',
+                (int) $quotation->id,
+                'mk_manager_approve',
+                $fromStatus,
+                'pending_executive',
+                $data['mk_manager_note'] ?: __('หัวหน้าฝ่ายการตลาดตรวจสอบแล้ว ถูกต้อง — ส่งต่อผู้บริหารอนุมัติ')
+            );
+
+            $this->workflowLog->notifyRoles(
+                $parentId,
+                ['CEO', 'Test - CEO', 'owner'],
+                'quotation_pending_executive',
+                __('ใบเสนอราคารอผู้บริหารอนุมัติ') . ': ' . $quotation->quotation_prefix_id,
+                ($quotation->customer_name ?: '-') . ' | ยอดรวม ' . number_format((float) $quotation->grand_total, 2) . ' บาท',
+                route('marketing.v24.quotation.show', $quotation->id),
+                'quotations',
+                (int) $quotation->id
+            );
+
+            return redirect()->back()->with('success', __('ตรวจสอบใบเสนอราคาถูกต้องและส่งต่อผู้บริหารพิจารณาอนุมัติแล้ว'));
+        }
+
+        $quotation->approval_status = 'mk_manager_rejected';
+        $quotation->revision_no = ((int) ($quotation->revision_no ?: 1)) + 1;
+        $quotation->save();
+
+        $this->workflowLog->record(
+            $parentId,
+            'quotation',
+            (int) $quotation->id,
+            'mk_manager_reject',
+            $fromStatus,
+            'mk_manager_rejected',
+            $data['mk_manager_note']
+        );
+
+        $this->workflowLog->notifyRoles(
+            $parentId,
+            ['Marketing', 'Test - Marketing (MK)'],
+            'quotation_mk_manager_rejected',
+            __('หัวหน้าฝ่ายการตลาดส่งกลับใบเสนอราคาให้แก้ไข') . ': ' . $quotation->quotation_prefix_id,
+            (string) $data['mk_manager_note'],
+            route('marketing.v24.quotation.show', $quotation->id),
+            'quotations',
+            (int) $quotation->id
+        );
+
+        return redirect()->back()->with('success', __('ส่งกลับใบเสนอราคาพร้อมหมายเหตุให้เจ้าหน้าที่การตลาดแก้ไขแล้ว'));
+    }
+
     public function submitQuotationToExecutive(int $id): RedirectResponse
     {
         $parentId = (int) parentId();
@@ -414,16 +522,16 @@ class MarketingWorkflowController extends Controller
 
         $this->workflowLog->notifyRoles(
             $parentId,
-            ['Marketing'],
+            ['Marketing', 'Test - Marketing (MK)', 'Marketing Manager', 'Test - Marketing Manager'],
             'quotation_executive_rejected',
             __('ผู้บริหารส่งกลับใบเสนอราคาให้แก้ไข') . ': ' . $quotation->quotation_prefix_id,
             (string) $data['executive_note'],
-            route('quotation.show', encrypt($quotation->id)),
+            route('marketing.v24.quotation.show', $quotation->id),
             'quotations',
             (int) $quotation->id
         );
 
-        return redirect()->back()->with('success', __('ส่งกลับใบเสนอราคาพร้อมหมายเหตุให้ฝ่ายการตลาดแก้ไขแล้ว'));
+        return redirect()->back()->with('success', __('ส่งกลับใบเสนอราคาพร้อมหมายเหตุให้ฝ่ายการตลาดและแจ้งหัวหน้าฝ่ายการตลาดแล้ว'));
     }
 
     public function quotationCustomerResponse(Request $request, int $id): RedirectResponse
@@ -585,6 +693,114 @@ class MarketingWorkflowController extends Controller
     // PHASE 3: CONTRACT (MK <-> EXECUTIVE <-> CUSTOMER)
     // =========================================================================
 
+    public function submitContractToMkManager(int $id): RedirectResponse
+    {
+        $parentId = (int) parentId();
+        $contract = SecurityEmploymentContract::query()->where('parent_id', $parentId)->findOrFail($id);
+
+        $fromStatus = (string) ($contract->executive_approval_status ?? 'draft');
+        $contract->executive_approval_status = 'pending_mk_manager';
+        $contract->save();
+
+        $this->workflowLog->record(
+            $parentId,
+            'contract',
+            (int) $contract->id,
+            'submit_mk_manager',
+            $fromStatus,
+            'pending_mk_manager',
+            __('ส่งสัญญาให้หัวหน้าฝ่ายการตลาดตรวจสอบ') . ' (Rev.' . ($contract->revision_no ?: 1) . ')'
+        );
+
+        $this->workflowLog->notifyRoles(
+            $parentId,
+            ['Marketing Manager', 'Test - Marketing Manager', 'owner'],
+            'contract_pending_mk_manager',
+            __('สัญญาจ้างรอหัวหน้าฝ่ายการตลาดตรวจสอบ') . ': ' . $contract->contract_no,
+            ($contract->employer_company_name ?: '-') . ' | ยอดรวม ' . number_format((float) $contract->total_amount, 2) . ' บาท',
+            route('marketing.v24.contract.show', $contract->id),
+            'security_employment_contracts',
+            (int) $contract->id
+        );
+
+        return redirect()->back()->with('success', __('ส่งสัญญาให้หัวหน้าฝ่ายการตลาดตรวจสอบเรียบร้อยแล้ว'));
+    }
+
+    public function mkManagerReviewContract(Request $request, int $id): RedirectResponse
+    {
+        if (!MarketingWorkflowLogService::isMarketingManager(Auth::user())) {
+            return redirect()->back()->with('error', __('เฉพาะหัวหน้าฝ่ายการตลาด (Marketing Manager) เท่านั้นที่ตรวจสอบสัญญาได้'));
+        }
+
+        $parentId = (int) parentId();
+        $contract = SecurityEmploymentContract::query()->where('parent_id', $parentId)->findOrFail($id);
+
+        $data = $request->validate([
+            'decision' => 'required|in:approve,reject',
+            'mk_manager_note' => 'required_if:decision,reject|nullable|string|max:2000',
+        ]);
+
+        $fromStatus = (string) ($contract->executive_approval_status ?? 'pending_mk_manager');
+        $contract->mk_manager_note = $data['mk_manager_note'] ?? null;
+        $contract->mk_manager_reviewed_by = (int) Auth::id();
+        $contract->mk_manager_reviewed_at = Carbon::now();
+
+        if ($data['decision'] === 'approve') {
+            $contract->executive_approval_status = 'pending_executive';
+            $contract->save();
+
+            $this->workflowLog->record(
+                $parentId,
+                'contract',
+                (int) $contract->id,
+                'mk_manager_approve',
+                $fromStatus,
+                'pending_executive',
+                $data['mk_manager_note'] ?: __('หัวหน้าฝ่ายการตลาดตรวจสอบสัญญาแล้ว ถูกต้อง — ส่งต่อผู้บริหารอนุมัติ')
+            );
+
+            $this->workflowLog->notifyRoles(
+                $parentId,
+                ['CEO', 'Test - CEO', 'owner'],
+                'contract_pending_executive',
+                __('สัญญาจ้างรอผู้บริหารอนุมัติ') . ': ' . $contract->contract_no,
+                ($contract->employer_company_name ?: '-') . ' | ยอดรวม ' . number_format((float) $contract->total_amount, 2) . ' บาท',
+                route('marketing.v24.contract.show', $contract->id),
+                'security_employment_contracts',
+                (int) $contract->id
+            );
+
+            return redirect()->back()->with('success', __('ตรวจสอบสัญญาถูกต้องและส่งต่อผู้บริหารพิจารณาอนุมัติแล้ว'));
+        }
+
+        $contract->executive_approval_status = 'mk_manager_rejected';
+        $contract->revision_no = ((int) ($contract->revision_no ?: 1)) + 1;
+        $contract->save();
+
+        $this->workflowLog->record(
+            $parentId,
+            'contract',
+            (int) $contract->id,
+            'mk_manager_reject',
+            $fromStatus,
+            'mk_manager_rejected',
+            $data['mk_manager_note']
+        );
+
+        $this->workflowLog->notifyRoles(
+            $parentId,
+            ['Marketing', 'Test - Marketing (MK)'],
+            'contract_mk_manager_rejected',
+            __('หัวหน้าฝ่ายการตลาดส่งกลับสัญญาให้แก้ไข') . ': ' . $contract->contract_no,
+            (string) $data['mk_manager_note'],
+            route('marketing.v24.contract.show', $contract->id),
+            'security_employment_contracts',
+            (int) $contract->id
+        );
+
+        return redirect()->back()->with('success', __('ส่งกลับสัญญาพร้อมหมายเหตุให้เจ้าหน้าที่การตลาดแก้ไขแล้ว'));
+    }
+
     public function submitContractToExecutive(int $id): RedirectResponse
     {
         $parentId = (int) parentId();
@@ -681,16 +897,16 @@ class MarketingWorkflowController extends Controller
 
         $this->workflowLog->notifyRoles(
             $parentId,
-            ['Marketing'],
+            ['Marketing', 'Test - Marketing (MK)', 'Marketing Manager', 'Test - Marketing Manager'],
             'contract_executive_rejected',
             __('ผู้บริหารส่งกลับสัญญาให้แก้ไข') . ': ' . $contract->contract_no,
             (string) $data['executive_note'],
-            route('security-employment-contract.show', encrypt($contract->id)),
+            route('marketing.v24.contract.show', $contract->id),
             'security_employment_contracts',
             (int) $contract->id
         );
 
-        return redirect()->back()->with('success', __('ส่งกลับสัญญาพร้อมหมายเหตุให้ฝ่ายการตลาดแก้ไขแล้ว'));
+        return redirect()->back()->with('success', __('ส่งกลับสัญญาพร้อมหมายเหตุให้ฝ่ายการตลาดและแจ้งหัวหน้าฝ่ายการตลาดแล้ว'));
     }
 
     public function sendContractToClient(int $id): RedirectResponse

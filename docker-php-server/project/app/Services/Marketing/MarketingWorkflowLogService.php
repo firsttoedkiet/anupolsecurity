@@ -142,7 +142,36 @@ class MarketingWorkflowLogService
             return true;
         }
 
-        if (method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['super admin', 'owner', 'CEO'])) {
+        if (method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['super admin', 'owner', 'CEO', 'Test - CEO'])) {
+            return true;
+        }
+
+        if (method_exists($user, 'can') && ($user->can('approve quotation') || $user->can('approve security employment contract'))) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Check whether the given user has Marketing Manager review authority (หัวหน้าฝ่ายการตลาด).
+     */
+    public static function isMarketingManager(?User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        $type = strtolower(trim((string) ($user->type ?? '')));
+        if (in_array($type, ['super admin', 'owner', 'marketing manager', 'หัวหน้าฝ่ายการตลาด'], true)) {
+            return true;
+        }
+
+        if (method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['super admin', 'owner', 'Marketing Manager', 'Test - Marketing Manager'])) {
+            return true;
+        }
+
+        if (method_exists($user, 'can') && ($user->can('review quotation as marketing manager') || $user->can('review security employment contract as marketing manager'))) {
             return true;
         }
 

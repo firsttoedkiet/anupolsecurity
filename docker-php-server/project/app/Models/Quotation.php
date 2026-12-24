@@ -31,6 +31,9 @@ class Quotation extends Model
         'footer_note_4',
         'vat_included',
         'approval_status',
+        'mk_manager_note',
+        'mk_manager_reviewed_by',
+        'mk_manager_reviewed_at',
         'executive_note',
         'executive_reviewed_by',
         'executive_reviewed_at',
@@ -52,6 +55,7 @@ class Quotation extends Model
         'equipment_list' => 'array',
         'vat_included' => 'boolean',
         'needs_resurvey' => 'boolean',
+        'mk_manager_reviewed_at' => 'datetime',
         'executive_reviewed_at' => 'datetime',
         'revision_no' => 'integer',
     ];
@@ -59,6 +63,11 @@ class Quotation extends Model
     public function siteSurvey()
     {
         return $this->belongsTo(SiteSurveyInfo::class, 'site_survey_info_id');
+    }
+
+    public function mkManagerReviewer()
+    {
+        return $this->belongsTo(User::class, 'mk_manager_reviewed_by');
     }
 
     public function executiveReviewer()

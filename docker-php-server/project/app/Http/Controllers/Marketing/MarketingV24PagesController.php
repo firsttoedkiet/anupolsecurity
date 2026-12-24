@@ -93,7 +93,7 @@ class MarketingV24PagesController extends Controller
                 $app = (string) ($qt->approval_status ?: 'draft');
                 $cust = (string) ($qt->customer_status ?: 'pending');
                 $bucket = match (true) {
-                    $app === 'pending_executive' || $app === 'rejected' => 'inbox',
+                    in_array($app, ['pending_mk_manager', 'mk_manager_rejected', 'pending_executive', 'rejected'], true) => 'inbox',
                     $app === 'draft' || ($app === 'approved' && $cust === 'pending') => 'active',
                     $cust === 'accepted' => 'history',
                     default => 'outbox',
@@ -118,7 +118,7 @@ class MarketingV24PagesController extends Controller
                 $exec = (string) ($ct->executive_approval_status ?: 'draft');
                 $sign = (string) ($ct->customer_sign_status ?: 'pending');
                 $bucket = match (true) {
-                    $exec === 'pending_executive' || $exec === 'rejected' || $sign === 'revision_requested' => 'inbox',
+                    in_array($exec, ['pending_mk_manager', 'mk_manager_rejected', 'pending_executive', 'rejected'], true) || $sign === 'revision_requested' => 'inbox',
                     $exec === 'draft' || $sign === 'sent_to_client' => 'active',
                     $sign === 'signed' => 'history',
                     default => 'outbox',

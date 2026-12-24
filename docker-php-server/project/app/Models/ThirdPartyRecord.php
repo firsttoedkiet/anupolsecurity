@@ -14,8 +14,13 @@ class ThirdPartyRecord extends Model
         'signatory_signature',
     ];
 
+    use \App\Models\Concerns\LenientEncryptedAttributes;
+
+    protected array $lenientEncrypted = ['id_card'];
+
     protected $casts = [
         'record_date' => 'date',
+        'id_card' => 'encrypted',
     ];
 
     public function entries()

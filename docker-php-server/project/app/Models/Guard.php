@@ -53,8 +53,13 @@ class Guard extends Model
         'province',
     ];
 
+    use \App\Models\Concerns\LenientEncryptedAttributes;
+
+    protected array $lenientEncrypted = ['tax_id'];
+
     protected $casts = [
         'other_documents' => 'array',
+        'tax_id' => 'encrypted',
     ];
 
     public static $gender = [

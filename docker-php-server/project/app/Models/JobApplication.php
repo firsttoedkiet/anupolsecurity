@@ -110,7 +110,12 @@ class JobApplication extends Model
         'sign_applicant',
     ];
 
+    use \App\Models\Concerns\LenientEncryptedAttributes;
+
+    protected array $lenientEncrypted = ['id_card_number'];
+
     protected $casts = [
+        'id_card_number' => 'encrypted',
         'application_date' => 'date',
         'date_of_birth' => 'date',
         'available_start_date' => 'date',

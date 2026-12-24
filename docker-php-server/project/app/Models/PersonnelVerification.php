@@ -28,8 +28,13 @@ class PersonnelVerification extends Model
     /**
      * @var array<string, string>
      */
+    use \App\Models\Concerns\LenientEncryptedAttributes;
+
+    protected array $lenientEncrypted = ['national_id'];
+
     protected $casts = [
         'request_date' => 'date',
         'date_of_birth' => 'date',
+        'national_id' => 'encrypted',
     ];
 }

@@ -386,7 +386,9 @@
 <script src="{{ asset('js/custom.js') }}?v={{ file_exists(public_path('js/custom.js')) ? filemtime(public_path('js/custom.js')) : time() }}"></script>
 <script src="{{ asset('js/theme-color.js') }}"></script>
 @stack('script-page')
-<script src="{{ asset('js/backend-font.js') }}?v={{ file_exists(public_path('js/backend-font.js')) ? filemtime(public_path('js/backend-font.js')) : time() }}"></script>
+@if (file_exists(public_path('js/backend-font.js')))
+    <script src="{{ asset('js/backend-font.js') }}?v={{ filemtime(public_path('js/backend-font.js')) }}"></script>
+@endif
 @if ($statusMessage = Session::get('success'))
     <script>
         notifier.show('Success!', {!! json_encode($statusMessage, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!}, 'success',

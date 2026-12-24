@@ -19,14 +19,34 @@ class PatrolWorkAssignmentController extends Controller
     ) {
     }
 
+    private function isRestrictedPatrolUser(): bool
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return false;
+        }
+        $type = strtolower(trim((string) ($user->type ?? '')));
+        if (in_array($type, ['super admin', 'owner', 'manager', 'operations'], true)) {
+            return false;
+        }
+        if ($user->can('manage user') || $user->can('manage op site survey')) {
+            return false;
+        }
+
+        return $type === 'patrol' || $user->hasRole('Patrol') || $user->hasRole('Test - Patrol');
+    }
+
     public function index(): View|RedirectResponse
     {
         $user = auth()->user();
         if (
-            ! $user->can('manage patrol work')
-            && ! $user->can('show patrol work')
-            && ! $user->can('create patrol work')
-            && ! $user->can('edit patrol work')
+            $this->isRestrictedPatrolUser()
+            || (
+                ! $user->can('manage patrol work')
+                && ! $user->can('show patrol work')
+                && ! $user->can('create patrol work')
+                && ! $user->can('edit patrol work')
+            )
         ) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }

@@ -22,6 +22,7 @@
         clone.find('input[name="total_count[]"]').val('0');
         clone.find('input[name="price_per_person[]"]').val('0');
         clone.find('input[name="price_per_month[]"]').val('0');
+        clone.find('input[name="cost_per_month[]"]').val('');
         clone.find('.working-day-select').val('จันทร์ - อาทิตย์');
         clone.find('.working-hours-select').val('07.00-19.00 น. และ 19.00-07.00 น.');
         clone.find('.working-day-custom, .working-hours-custom').hide().val('');
@@ -272,6 +273,7 @@
                                 <th>{{ __('Total') }}</th>
                                 <th>{{ __('Price/Person') }}</th>
                                 <th>{{ __('Price/Month') }}</th>
+                                <th>{{ __('Cost/Month') }}</th>
                                 <th width="50"></th>
                             </tr>
                         </thead>
@@ -285,6 +287,7 @@
                                 <td>{!! Form::number('total_count[]', $surveyPrefill['total_count'] ?? 0, ['class' => 'form-control form-control-sm', 'readonly' => true]) !!}</td>
                                 <td>{!! Form::number('price_per_person[]', 0, ['class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => 0]) !!}</td>
                                 <td>{!! Form::number('price_per_month[]', 0, ['class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => 0, 'readonly' => true]) !!}</td>
+                                <td>{!! Form::number('cost_per_month[]', null, ['class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => 0, 'placeholder' => __('เว้นว่าง')]) !!}</td>
                                 <td><a href="#!" class="text-danger item_remove"><i data-feather="trash-2"></i></a></td>
                             </tr>
                             @if (empty($surveyPrefill))
@@ -297,6 +300,7 @@
                                 <td>{!! Form::number('total_count[]', 0, ['class' => 'form-control form-control-sm', 'readonly' => true]) !!}</td>
                                 <td>{!! Form::number('price_per_person[]', 0, ['class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => 0]) !!}</td>
                                 <td>{!! Form::number('price_per_month[]', 0, ['class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => 0, 'readonly' => true]) !!}</td>
+                                <td>{!! Form::number('cost_per_month[]', null, ['class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => 0, 'placeholder' => __('เว้นว่าง')]) !!}</td>
                                 <td><a href="#!" class="text-danger item_remove"><i data-feather="trash-2"></i></a></td>
                             </tr>
                             @endif

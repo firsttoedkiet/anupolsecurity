@@ -87,7 +87,51 @@
                                 {{ Form::number('expiry_warn_days', $settings['expiry_warn_days'] ?? 7, ['class' => 'form-control', 'min' => '0', 'max' => '180', 'step' => '1']) }}
                             </div>
                         </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                {{ Form::label('min_profit_percent', __('กำไรขั้นต่ำ (%) ใบเสนอราคา'), ['class' => 'form-label']) }}
+                                {{ Form::number('min_profit_percent', $settings['min_profit_percent'] ?? '', ['class' => 'form-control', 'min' => '0', 'max' => '99', 'step' => '0.01']) }}
+                                <small class="text-muted">{{ __('เว้นว่าง = ไม่บังคับ — ใบเสนอราคาที่มีต้นทุนจะแสดงคำเตือนถ้ากำไรต่ำกว่านี้') }}</small>
+                            </div>
+                        </div>
                     </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5>{{ __('วันหยุด (Holidays)') }}</h5>
+                    <small class="text-muted">{{ __('รายชื่อวันหยุดนักขัตฤกษ์/หยุดบริษัท ตั้งได้สูงสุด 200 รายการ — ระบบยังไม่ผูก logic สายตรวจลงเวลาจนกว่าจะยืนยันขอบเขต (ออฟฟิต/รปภ.)') }}</small>
+                </div>
+                <div class="card-body">
+                    @php
+                        $holidayRows = json_decode((string) ($settings['holidays'] ?? ''), true);
+                        if (! is_array($holidayRows)) {
+                            $holidayRows = [];
+                        }
+                    @endphp
+                    <div id="holiday-rows">
+                        @foreach ($holidayRows as $row)
+                            <div class="row g-2 mb-2 catalog-row">
+                                <div class="col-md-3">
+                                    <input type="date" name="holidays_rows[][date]" value="{{ $row['date'] ?? '' }}" class="form-control">
+                                </div>
+                                <div class="col-md-7">
+                                    <input type="text" name="holidays_rows[][name]" value="{{ $row['name'] ?? '' }}"
+                                        class="form-control" placeholder="เช่น วันขึ้นปีใหม่" maxlength="80">
+                                </div>
+                                <div class="col-md-2 d-grid">
+                                    <button type="button" class="btn btn-outline-danger btn-sm catalog-remove">{{ __('ลบ') }}</button>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-catalog-add="holiday-rows"
+                        data-row-template='{"name":"holidays_rows","type":"holiday"}'>
+                        <i class="ti ti-plus align-text-bottom"></i> {{ __('เพิ่มวันหยุด') }}
+                    </button>
                 </div>
             </div>
         </div>
@@ -325,6 +369,11 @@
                         row.className = 'col-md-6 mb-2 catalog-row d-flex gap-2';
                         row.innerHTML = '<input type="text" name="banks_rows[]" class="form-control" maxlength="80">'
                             + '<button type="button" class="btn btn-outline-danger btn-sm catalog-remove flex-shrink-0">ลบ</button>';
+                    } else if (tpl.type === 'holiday') {
+                        row.className = 'row g-2 mb-2 catalog-row';
+                        row.innerHTML = '<div class="col-md-3"><input type="date" name="holidays_rows[][date]" class="form-control"></div>'
+                            + '<div class="col-md-7"><input type="text" name="holidays_rows[][name]" class="form-control" placeholder="เช่น วันหยุดบริษัท" maxlength="80"></div>'
+                            + '<div class="col-md-2 d-grid"><button type="button" class="btn btn-outline-danger btn-sm catalog-remove">ลบ</button></div>';
                     } else {
                         row.className = 'row g-2 mb-2 catalog-row';
                         row.innerHTML = '<div class="col-md-4"><input type="text" name="' + tpl.name + '[][value]" class="form-control" placeholder="'

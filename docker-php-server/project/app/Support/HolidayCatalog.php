@@ -1,0 +1,176 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\GeneralSetting;
+use Illuminate\Support\Facades\Auth;
+
+/**
+ * TOR SYS-05: "วันหยุด" ตัวแปรที่ 4 ตาม TOR — เดิมระบบไม่มี concept วันหยุดนักขัตฤกษ์เลย
+ * ตั้งค่าผ่าน General Settings → general_settings.holidays (JSON)
+ * รูปแบบ: [{"date":"2026-01-01","name":"วันขึ้นปีใหม่"}, ...]
+ * หมายเหตุ: ยังไม่ผูกกับ logic สายงานัดอัตโนมัติของ รปภ. (หน้างานลูกค้าเปิดแม้วันหยุดบริษัท)
+ * — รอ owner ยืนยันขอบเขต (พนักงานออฟฟิต/รปภ.) ก่อนต่อ consumer ถัดไป
+ */
+class HolidayCatalog
+{
+    public const MAX_ROWS = 200;
+
+    /**
+     * @return list<array{date: string, name: string}> เรียงตามวันที่
+     */
+    public static function rows(?int $parentId = null): array
+    {
+        $parentId = $parentId ?? self::currentParentId();
+
+        try {
+            $raw = GeneralSetting::getForParent($parentId)['holidays'] ?? null;
+        } catch (\Throwable $e) {
+            return [];
+        }
+
+        if (! is_string($raw) || trim($raw) === '') {
+            return [];
+        }
+
+        $decoded = json_decode($raw, true);
+        if (! is_array($decoded)) {
+            return [];
+        }
+
+        $out = [];
+        $seen = [];
+        foreach ($decoded as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $date = trim((string) ($row['date'] ?? ''));
+            $name = trim((string) ($row['name'] ?? ''));
+            if (! self::validDate($date) || $name === '' || isset($seen[$date])) {
+                continue;
+            }
+            $seen[$date] = true;
+            $out[] = ['date' => $date, 'name' => mb_substr($name, 0, 80)];
+            if (count($out) >= self::MAX_ROWS) {
+                break;
+            }
+        }
+
+        usort($out, fn ($a, $b) => strcmp($a['date'], $b['date']));
+
+        return $out;
+    }
+
+    /**
+     * @return list<array{date: string, name: string}> เฉพาะปี พ.ศ./ค.ศ. ที่ถาม
+     */
+    public static function forYear(int $year, ?int $parentId = null): array
+    {
+        $prefix = sprintf('%04d-', $year);
+
+        return array_values(array_filter(
+            self::rows($parentId),
+            fn ($r) => str_starts_with($r['date'], $prefix)
+        ));
+    }
+
+    public static function isHoliday($date, ?int $parentId = null): bool
+    {
+        $ymd = self::toYmd($date);
+        if ($ymd === null) {
+            return false;
+        }
+        foreach (self::rows($parentId) as $row) {
+            if ($row['date'] === $ymd) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public static function name(?string $ymd, ?int $parentId = null): ?string
+    {
+        foreach (self::rows($parentId) as $row) {
+            if ($row['date'] === $ymd) {
+                return $row['name'];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<int|string, mixed> $rows input ฟอร์ม holidays_rows[][date]/[name]
+     * @return list<array{date: string, name: string}>
+     */
+    public static function normalizeRows(array $rows): array
+    {
+        $clean = [];
+        $seen = [];
+        foreach ($rows as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $date = trim((string) ($row['date'] ?? ''));
+            $name = trim((string) ($row['name'] ?? ''));
+            if ($date === '' && $name === '') {
+                continue;
+            }
+            if (! self::validDate($date) || $name === '' || mb_strlen($name) > 80) {
+                continue;
+            }
+            if (isset($seen[$date])) {
+                continue;
+            }
+            $seen[$date] = true;
+            $clean[] = ['date' => $date, 'name' => $name];
+            if (count($clean) >= self::MAX_ROWS) {
+                break;
+            }
+        }
+
+        usort($clean, fn ($a, $b) => strcmp($a['date'], $b['date']));
+
+        return $clean;
+    }
+
+    private static function validDate(string $date): bool
+    {
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date) !== 1) {
+            return false;
+        }
+        [$y, $m, $d] = array_map('intval', explode('-', $date));
+
+        return checkdate($m, $d, $y) && $y >= 1990 && $y <= 2200;
+    }
+
+    private static function toYmd($date): ?string
+    {
+        if ($date instanceof \DateTimeInterface) {
+            return $date->format('Y-m-d');
+        }
+        if (! is_string($date) || trim($date) === '') {
+            return null;
+        }
+        $ts = strtotime(trim($date));
+
+        return $ts === false ? null : date('Y-m-d', $ts);
+    }
+
+    private static function currentParentId(): int
+    {
+        foreach (['web', 'sanctum', 'api'] as $guard) {
+            try {
+                $u = Auth::guard($guard)->user();
+            } catch (\Throwable $e) {
+                continue;
+            }
+            if ($u && isset($u->parent_id)) {
+                return (int) $u->parent_id;
+            }
+        }
+
+        return 0;
+    }
+}

@@ -241,6 +241,7 @@ class QuotationController extends Controller
                     'total_count' => $totalCount,
                     'price_per_person' => $request->price_per_person[$key] ?? 0,
                     'price_per_month' => $request->price_per_month[$key] ?? 0,
+                    'cost_per_month' => is_numeric($request->cost_per_month[$key] ?? null) && (float) $request->cost_per_month[$key] > 0 ? round((float) $request->cost_per_month[$key], 2) : null,
                 ]);
             }
         }
@@ -458,6 +459,7 @@ class QuotationController extends Controller
                     'total_count' => $totalCount,
                     'price_per_person' => $request->price_per_person[$key] ?? 0,
                     'price_per_month' => $request->price_per_month[$key] ?? 0,
+                    'cost_per_month' => is_numeric($request->cost_per_month[$key] ?? null) && (float) $request->cost_per_month[$key] > 0 ? round((float) $request->cost_per_month[$key], 2) : null,
                 ]);
             }
         }

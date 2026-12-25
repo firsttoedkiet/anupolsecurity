@@ -33,6 +33,8 @@ class GeneralSetting extends Model
         'leave_types',
         'banks',
         'document_types',
+        'holidays',
+        'min_profit_percent',
     ];
 
     protected $casts = [
@@ -89,6 +91,8 @@ class GeneralSetting extends Model
             'leave_types' => null,
             'banks' => null,
             'document_types' => null,
+            'holidays' => null,
+            'min_profit_percent' => null,
         ];
     }
 }

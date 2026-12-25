@@ -91,6 +91,28 @@
 
                 @include('quotation.partials.pricing-table', ['quotation' => $quotation])
 
+                @php
+                    // TOR SYS-05: ตัวชี้วัดภายใน — ต้นทุน/กำไร ไม่แสดงบนเอกสารที่ลูกค้าเห็น (d-print-none)
+                    $quotationProfit = $quotation->profit_percent;
+                    $minProfitCfg = null;
+                    if ($quotationProfit !== null) {
+                        try {
+                            $minProfitCfg = \App\Models\GeneralSetting::getForParent(parentId())['min_profit_percent'] ?? null;
+                        } catch (\Throwable $e) {
+                            $minProfitCfg = null;
+                        }
+                    }
+                @endphp
+                @if($quotationProfit !== null)
+                    <div class="alert {{ $minProfitCfg !== null && $minProfitCfg !== '' && $quotationProfit < (float) $minProfitCfg ? 'alert-warning' : 'alert-light border' }} d-print-none py-2 small">
+                        {{ __('ต้นทุนรวม/เดือน') }}: {{ number_format((float) $quotation->total_cost, 2) }} ฿
+                        · {{ __('กำไร') }}: {{ number_format($quotationProfit, 2) }} %
+                        @if($minProfitCfg !== null && $minProfitCfg !== '' && $quotationProfit < (float) $minProfitCfg)
+                            <strong class="ms-2">{{ __('ต่ำกว่ากำไรขั้นต่ำที่ตั้งไว้') }} ({{ rtrim(rtrim(number_format((float) $minProfitCfg, 2), '0'), '.') }} %) {{ __('— ควรทบทวนราคา') }}</strong>
+                        @endif
+                    </div>
+                @endif
+
                 @include('quotation.partials.contact-block', ['quotation' => $quotation, 'settings' => $settings])
 
                 @include('quotation.partials.signature-blocks', ['quotation' => $quotation])

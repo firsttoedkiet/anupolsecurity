@@ -60,7 +60,7 @@ class GeneralSettingsController extends Controller
         $parentId = parentId();
         $fillable = (new GeneralSetting)->getFillable();
         // คอลัมน์ JSON catalog ตั้งตรงไม่ได้ — ให้ผ่าน *_rows ด้านล่างเท่านั้น (กัน POST ค่ามั่วเข้า DB)
-        $catalogKeys = ['leave_types', 'banks', 'document_types'];
+        $catalogKeys = ['leave_types', 'banks', 'document_types', 'holidays'];
         $data = [];
         foreach ($fillable as $key) {
             if ($key === 'parent_id' || in_array($key, $catalogKeys, true)) {
@@ -78,10 +78,19 @@ class GeneralSettingsController extends Controller
             'withdraw_new_phase_max' => [0, 7],
             'expiry_warn_days' => [0, 180],
         ];
+        $decimalBounds = [
+            'min_profit_percent' => [0, 99],
+        ];
         foreach ($countBounds as $key => [$lo, $hi]) {
             if (array_key_exists($key, $data)) {
                 $raw = (string) $data[$key];
                 $data[$key] = ($raw === '' || !is_numeric($raw)) ? null : max($lo, min($hi, (int) $raw));
+            }
+        }
+        foreach ($decimalBounds as $key => [$lo, $hi]) {
+            if (array_key_exists($key, $data)) {
+                $raw = (string) $data[$key];
+                $data[$key] = ($raw === '' || !is_numeric($raw)) ? null : max($lo, min($hi, round((float) $raw, 2)));
             }
         }
 
@@ -107,6 +116,13 @@ class GeneralSettingsController extends Controller
             $rows = $request->input('banks_rows');
             $clean = \App\Support\ThaiBankCatalog::normalizeNames(is_array($rows) ? $rows : []);
             $data['banks'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
+        }
+
+        // TOR SYS-05: รายการวันหยุด — ล้างทั้งหมด = ไม่มีวันหยุดตั้งไว้
+        if ($request->has('holidays_rows')) {
+            $rows = $request->input('holidays_rows');
+            $clean = \App\Support\HolidayCatalog::normalizeRows(is_array($rows) ? $rows : []);
+            $data['holidays'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
         }
 
         GeneralSetting::updateOrCreate(

@@ -92,6 +92,30 @@ class Quotation extends Model
         return $this->items->sum('price_per_month');
     }
 
+    /**
+     * TOR SYS-05: ต้นทุนรวม/กำไร — null เมื่อไม่มีรายการไหนบันทึก cost_per_month เลย (ยังไม่กระทบเอกสารเดิม)
+     */
+    public function getTotalCostAttribute(): ?float
+    {
+        $hasCost = $this->items->contains(fn ($item) => $item->cost_per_month !== null);
+        if (! $hasCost) {
+            return null;
+        }
+
+        return (float) $this->items->sum('cost_per_month');
+    }
+
+    public function getProfitPercentAttribute(): ?float
+    {
+        $total = (float) $this->total_amount;
+        $cost = $this->total_cost;
+        if ($cost === null || $total <= 0) {
+            return null;
+        }
+
+        return round((($total - $cost) / $total) * 100, 2);
+    }
+
     public function getVatAmountAttribute()
     {
         if (!$this->vat_included) {

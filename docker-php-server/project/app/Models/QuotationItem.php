@@ -19,6 +19,13 @@ class QuotationItem extends Model
         'total_count',
         'price_per_person',
         'price_per_month',
+        'cost_per_month',
+    ];
+
+    protected $casts = [
+        'price_per_person' => 'decimal:2',
+        'price_per_month' => 'decimal:2',
+        'cost_per_month' => 'decimal:2',
     ];
 
     public function quotation()

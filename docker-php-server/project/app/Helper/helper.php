@@ -3214,7 +3214,7 @@ if (!function_exists('btDate')) {
                 return $date->format($format);
             }
 
-            // object ที่ไม่ใช่日期 (เช่น Optional wrapper จาก optional()) — คืนค่าว่างเหมือนพฤติกรรมเดิม
+            // object ที่ไม่ใช่ชนิดวันที่ (เช่น Optional wrapper จาก optional()) — คืนค่าว่างเหมือนพฤติกรรมเดิม
             if (is_object($date)) {
                 return method_exists($date, '__toString') ? (string) $date : '';
             }

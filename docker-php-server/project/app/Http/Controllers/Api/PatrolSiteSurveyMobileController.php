@@ -39,14 +39,17 @@ class PatrolSiteSurveyMobileController extends Controller
             return true;
         }
 
-        return $user->can('manage patrol work') || $user->can('manage site survey info');
+        return $user->can('manage patrol site survey')
+            || $user->can('manage op site survey')
+            || $user->can('manage patrol work');
     }
 
     private function isAdminOrOp($user): bool
     {
         $type = strtolower(trim((string) ($user->type ?? '')));
 
-        return in_array($type, ['operations', 'manager', 'owner', 'super admin'], true);
+        return in_array($type, ['operations', 'manager', 'owner', 'super admin'], true)
+            || ($user && $user->can('manage op site survey'));
     }
 
     private function formatSurvey(SiteSurveyInfo $sv): array

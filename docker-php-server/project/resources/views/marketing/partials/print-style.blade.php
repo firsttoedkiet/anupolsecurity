@@ -8,14 +8,14 @@
 <style>
     @if (file_exists($angsanaPath))
     @font-face {
-        font-family: "Angsana New";
+        font-family: "Sarabun", "Angsana New";
         font-style: normal;
         font-weight: 400;
         src: url("{{ $angsanaSrc }}") format("truetype");
     }
 
     @font-face {
-        font-family: "Angsana New";
+        font-family: "Sarabun", "Angsana New";
         font-style: normal;
         font-weight: 700;
         src: url("{{ $angsanaSrc }}") format("truetype");
@@ -30,7 +30,7 @@
     body,
     .paper-form,
     .print-doc {
-        font-family: "Angsana New", "AngsanaUPC", "Sarabun", "DejaVu Sans", sans-serif;
+        font-family: "Sarabun", "Angsana New", "AngsanaUPC", "DejaVu Sans", sans-serif;
         font-size: 16pt;
         color: #000;
         line-height: 1.35;
@@ -74,7 +74,7 @@
     @media print {
         html,
         body {
-            font-family: "Angsana New", "AngsanaUPC", "Sarabun", "DejaVu Sans", sans-serif;
+            font-family: "Sarabun", "Angsana New", "AngsanaUPC", "DejaVu Sans", sans-serif;
             font-size: 16pt;
             color: #000;
             background: #fff !important;

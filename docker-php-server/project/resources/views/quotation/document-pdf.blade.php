@@ -6,7 +6,7 @@
     <title>{{ __('Quotation') }} - {{ $quotation->quotation_prefix_id }}</title>
     @include('marketing.partials.print-style')
     <style>
-        body { font-family: "DejaVu Sans", "Sarabun", sans-serif; font-size: 11px; color: #000; }
+        body { font-family: "Sarabun", "DejaVu Sans", sans-serif; font-size: 11px; color: #000; }
         .header { display: table; width: 100%; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 2px solid #000; }
         .header-cell { display: table-cell; vertical-align: top; }
         .doc-title { text-align: center; font-weight: bold; font-size: 13px; margin: 15px 0; }

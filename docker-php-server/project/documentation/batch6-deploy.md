@@ -21,6 +21,17 @@
 - **วันหยุด**: catalog + จอตั้งค่าแล้ว แต่ logic ผู้ใช้ (ใครได้หยุดจริง — ออฟฟิต/รปภ.)
   รอ owner decision ตามที่ flag ไว้ใน HelpRegistry/code comment
 
+### 6.10 — ฟอนต์ไทย PDF (SYS-06)
+- commit ฟอนต์ไว้ที่ `public/fonts/` ( Sarabun OFL ): `Sarabun-Regular.ttf/.ufm`, `Sarabun-Bold.ttf/.ufm`,
+  `installed-fonts.json` — dompdf อ่านจาก `fontDir` ตาม `config/dompdf.php` ใหม่ (default_font = Sarabun)
+- โฟลเดอร์ `public/` โดน gitignore ทั้งก้อน → ไฟล์ fonts ต้อง `git add -f` (แบบ angsa.ttf เดิม)
+  ถ้า clone ใหม่แล้วไฟล์หาย ให้รัน script generate metrics อีกครั้ง (dompdf 2.0.8, registerFont family
+  Sarabun + TH Sarabun New, fontDir=public/fonts แล้ว normalize json เป็น basename)
+- **โดเมน PDF ที่ควร smoke-test หลัง deploy**: ใบเสนอราคา, ใบเสร็จ/ใบกำกับ, รายงานการตลาด,
+  สัญญาจ้างอัตโนมัติ (ลงนาม) — มั่นใจแล้วว่า render ไทยปกติจาก metrics ชุดนี้ (ทดสอบด้วย dompdf 2.0.8 จริง)
+- ⚠️ dompdf 2.0.8 มี security advisory (PKSA-*) — ควรอัป barryvdh/laravel-dompdf ^3 เป็นอีก batch
+  แยกพร้อมรัน test suite (composer ไม่ยอมให้ install ^2 ใน lock ใหม่แล้ว)
+
 ## คืนค่าหากมีปัญหา
 - catalog ทุกตัว: ล้างรายการใน General Settings → ระบบกลับ default ทันที (ไม่ต้อง rollback code)
 - `git revert` เป็นราย commit: 6.1 `edacbe9`, 6.2 `c79b390`, 6.3 `4ce694e`, 6.4 `50264b2`,

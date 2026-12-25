@@ -60,7 +60,7 @@
 
                     @include('marketing.partials.print-style')
                     <style>
-                        .paper-form { font-family: "Angsana New", "AngsanaUPC", "Sarabun", "DejaVu Sans", sans-serif; color: #000; line-height: 1.5; font-size: 16pt; }
+                        .paper-form { font-family: "Sarabun", "Angsana New", "AngsanaUPC", "DejaVu Sans", sans-serif; color: #000; line-height: 1.5; font-size: 16pt; }
                         .paper-table { width: 100%; border-collapse: collapse; border: 1px solid #000; }
                         .paper-table td { border: 1px solid #000; padding: 6px 10px; vertical-align: top; }
                         .dotted-line { border-bottom: 1px dotted #000; width: 100%; display: block; min-height: 1.6em; }

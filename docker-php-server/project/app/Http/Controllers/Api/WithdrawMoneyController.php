@@ -399,7 +399,7 @@ class WithdrawMoneyController extends Controller
             $rules['tier'] = 'required|in:new,under_2_months,over_2_months';
         }
         if (in_array($withdrawalType, [WithdrawMoney::TYPE_RENT_WITHDRAW, WithdrawMoney::TYPE_FUEL_WITHDRAW], true)) {
-            $rules['request_attachment'] = 'required|file|mimes:pdf,jpg,jpeg,png|max:5120';
+            $rules['request_attachment'] = 'required|file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('upload');
         }
 
         $validator = \Validator::make($request->all(), $rules);

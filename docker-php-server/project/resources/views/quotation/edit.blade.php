@@ -229,7 +229,7 @@
                             <p class="text-muted small mb-2">{{ __('ลงลายเซ็นในส่วน “ลายเซ็นในเอกสาร” ด้านล่างหน้านี้ — เมื่อบันทึกลายเซ็นในระบบแล้ว ไฟล์ PDF เซ็นแล้วเดิมจะถูกลบออก (ถ้ามี)') }}</p>
                             @if($quotation->signed_document)
                             <div class="d-flex align-items-center gap-2 mb-2">
-                                <a href="{{ route('quotation.signed-document.download', encrypt($quotation->id)) }}" class="btn btn-sm btn-outline-primary" target="_blank"><i class="ti ti-file-text"></i> {{ __('Download legacy PDF') }}</a>
+                                <a href="{{ signedDownloadUrl('quotation.signed-document.download', encrypt($quotation->id)) }}" class="btn btn-sm btn-outline-primary" target="_blank"><i class="ti ti-file-text"></i> {{ __('Download legacy PDF') }}</a>
                                 <a href="{{ route('quotation.signed-document.delete', encrypt($quotation->id)) }}" class="btn btn-sm btn-outline-danger" onclick="return confirm('{{ __('Are you sure?') }}')"><i class="ti ti-trash"></i> {{ __('Delete') }}</a>
                             </div>
                             @endif

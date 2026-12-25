@@ -185,7 +185,7 @@ class StockController extends Controller
             'min_stock' => 'nullable|integer|min:0',
             'brand_model' => 'nullable|string|max:255',
             'description' => 'nullable|string|max:1000',
-            'image' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:2048',
+            'image' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:' . fileMaxKb('image'),
         ]);
         if ($validator->fails()) {
             return response()->json(['success' => false, 'message' => $validator->getMessageBag()->first()], 422);

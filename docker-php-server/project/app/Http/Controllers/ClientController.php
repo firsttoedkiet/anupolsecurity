@@ -511,7 +511,7 @@ class ClientController extends Controller
 
         $parentIdForImport = parentId();
         $request->validate([
-            'import_file' => 'required|file|mimes:csv,txt,xlsx,xls|max:5120',
+            'import_file' => 'required|file|mimes:csv,txt,xlsx,xls|max:' . fileMaxKb('upload'),
         ]);
 
         $file = $request->file('import_file');

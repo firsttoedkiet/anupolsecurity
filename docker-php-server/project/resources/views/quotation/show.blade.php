@@ -24,10 +24,10 @@
                     @can('show quotation')
                         <a href="{{ route('quotation.document', encrypt($quotation->id)) }}" class="btn btn-sm btn-info" target="_blank"><i class="ti ti-file-text"></i> {{ __('Document') }}</a>
                         @if($quotation->signed_document)
-                        <a href="{{ route('quotation.signed-document.download', encrypt($quotation->id)) }}" class="btn btn-sm btn-success" target="_blank"><i class="ti ti-file-check"></i> {{ __('Signed document') }}</a>
+                        <a href="{{ signedDownloadUrl('quotation.signed-document.download', encrypt($quotation->id)) }}" class="btn btn-sm btn-success" target="_blank"><i class="ti ti-file-check"></i> {{ __('Signed document') }}</a>
                         @endif
                         @if(!empty($quotation->company_profile_version_id))
-                        <a href="{{ route('marketing.templates.versions.download', $quotation->company_profile_version_id) }}" class="btn btn-sm btn-outline-primary" target="_blank"><i class="ti ti-download"></i> Company Profile</a>
+                        <a href="{{ signedDownloadUrl('marketing.templates.versions.download', $quotation->company_profile_version_id) }}" class="btn btn-sm btn-outline-primary" target="_blank"><i class="ti ti-download"></i> Company Profile</a>
                         @endif
                         @php
                             $qAnySig = collect([

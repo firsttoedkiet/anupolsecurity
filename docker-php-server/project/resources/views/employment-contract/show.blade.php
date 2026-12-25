@@ -202,7 +202,7 @@
                         <div class="d-flex justify-content-between align-items-center mb-1">
                             <small class="text-muted">{{ __('ร่างสัญญาลูกค้า (Draft PDF)') }}</small>
                             @if (!empty($contract->client_draft_pdf_path))
-                                <a href="{{ route('security-employment-contract.attachments.download', [encrypt($contract->id), 'draft']) }}" class="btn btn-sm btn-outline-info">
+                                <a href="{{ signedDownloadUrl('security-employment-contract.attachments.download', [encrypt($contract->id), 'draft']) }}" class="btn btn-sm btn-outline-info">
                                     <i class="ti ti-download me-1"></i> {{ __('ดาวน์โหลด') }}
                                 </a>
                             @endif
@@ -210,7 +210,7 @@
                         <div class="d-flex justify-content-between align-items-center">
                             <small class="text-muted">{{ __('สัญญาที่ลงนามแล้ว (Signed PDF)') }}</small>
                             @if (!empty($contract->signed_attachment))
-                                <a href="{{ route('security-employment-contract.attachments.download', [encrypt($contract->id), 'signed']) }}" class="btn btn-sm btn-outline-success">
+                                <a href="{{ signedDownloadUrl('security-employment-contract.attachments.download', [encrypt($contract->id), 'signed']) }}" class="btn btn-sm btn-outline-success">
                                     <i class="ti ti-download me-1"></i> {{ __('ดาวน์โหลด') }}
                                 </a>
                             @endif

@@ -1019,7 +1019,7 @@ class MarketingWorkflowController extends Controller
         $data = $request->validate([
             'decision' => 'required|in:signed,revision_requested',
             'customer_revision_note' => 'required_if:decision,revision_requested|nullable|string|max:2000',
-            'signed_attachment' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:10240',
+            'signed_attachment' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('document'),
         ]);
 
         $fromStatus = (string) ($contract->customer_sign_status ?? 'sent_to_client');

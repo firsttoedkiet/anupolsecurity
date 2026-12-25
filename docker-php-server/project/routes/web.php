@@ -272,7 +272,7 @@ Route::group(
         //-------------------------------Background export (TOR SYS-06)-------------------------------------
         Route::get('exports', [ExportController::class, 'index'])->name('exports.index');
         Route::post('exports/{module}', [ExportController::class, 'start'])->name('exports.start');
-        Route::get('exports/{id}/download', [ExportController::class, 'download'])->name('exports.download');
+        Route::get('exports/{id}/download', [ExportController::class, 'download'])->middleware('signed')->name('exports.download');
 
         //-------------------------------logged History-------------------------------------------
         // Audit logs are immutable (TOR SYS-07): delete routes intentionally removed.
@@ -931,7 +931,7 @@ Route::group(
         Route::get('quotation/{id}/pdf', [QuotationController::class, 'pdf'])->name('quotation.pdf');
         Route::get('quotation/{id}/image/{filename}/delete', [QuotationController::class, 'deleteImage'])->name('quotation.image.delete');
         Route::get('quotation/{id}/signed-document/delete', [QuotationController::class, 'deleteSignedDocument'])->name('quotation.signed-document.delete');
-        Route::get('quotation/{id}/signed-document', [QuotationController::class, 'downloadSignedDocument'])->name('quotation.signed-document.download');
+        Route::get('quotation/{id}/signed-document', [QuotationController::class, 'downloadSignedDocument'])->middleware('signed')->name('quotation.signed-document.download');
         Route::get('quotation/{id}/edit', [QuotationController::class, 'edit'])->name('quotation.edit');
         Route::put('quotation/{id}', [QuotationController::class, 'update'])->name('quotation.update');
         Route::delete('quotation/{id}', [QuotationController::class, 'destroy'])->name('quotation.destroy');

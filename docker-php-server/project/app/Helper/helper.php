@@ -3223,3 +3223,54 @@ if (!function_exists('btDate')) {
         }
     }
 }
+
+if (!function_exists('fileMaxKb')) {
+    /**
+     * TOR SYS-12: เพดานขนาดไฟล์ KB รวมศูนย์ — ยึด min(config, php ini) กันตั้ง config เกิน limit ของ php
+     * $kind: upload|document|image
+     */
+    function fileMaxKb(string $kind = 'document'): int
+     {
+        $map = [
+            'upload' => 'max_upload_kb',
+            'document' => 'max_document_kb',
+            'image' => 'max_image_kb',
+            'large' => 'max_large_kb',
+        ];
+        $kb = (int) config('uploads.' . ($map[$kind] ?? 'max_document_kb'), 10240);
+
+        $ini = strtolower(trim((string) ini_get('upload_max_filesize')));
+        if ($ini !== '') {
+            $unit = substr($ini, -1);
+            $num = (int) $ini;
+            $iniKb = match ($unit) {
+                'g', 'G' => $num * 1024 * 1024,
+                'm', 'M' => $num * 1024,
+                'k', 'K' => $num,
+                default => $num, // bytes
+            };
+            if ($iniKb > 0) {
+                $kb = min($kb, $iniKb);
+            }
+        }
+
+        return max(64, $kb);
+    }
+}
+
+if (!function_exists('signedDownloadUrl')) {
+    /**
+     * TOR SYS-12: ลิงก์ดาวน์โหลดไฟล์อ่อนไหวแบบ signed URL อายุสั้น (default ตาม config uploads.signed_url_minutes)
+     * ฝั่ง route ต้องมี middleware 'signed' — ดู web.php / marketing_client.php / marketing_templates.php
+     */
+    function signedDownloadUrl(string $routeName, $parameters = [], ?int $minutes = null): string
+    {
+        $minutes = $minutes ?? max(1, (int) config('uploads.signed_url_minutes', 15));
+
+        return \Illuminate\Support\Facades\URL::temporarySignedRoute(
+            $routeName,
+            \Illuminate\Support\Carbon::now()->addMinutes($minutes),
+            $parameters
+        );
+    }
+}

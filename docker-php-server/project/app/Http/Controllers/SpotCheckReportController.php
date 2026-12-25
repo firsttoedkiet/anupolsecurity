@@ -267,7 +267,7 @@ class SpotCheckReportController extends Controller
         }
 
         $request->validate([
-            'import_file' => 'required|file|mimes:csv,txt,xlsx,xls|max:10240',
+            'import_file' => 'required|file|mimes:csv,txt,xlsx,xls|max:' . fileMaxKb('document'),
             'default_guard_id' => 'nullable|integer|exists:users,id',
             'skip_duplicate_import' => 'nullable|boolean',
         ]);

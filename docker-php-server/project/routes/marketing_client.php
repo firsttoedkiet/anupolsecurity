@@ -18,6 +18,7 @@ Route::post('security-employment-contract/{id}/attachments', [SecurityEmployment
 
 Route::get('security-employment-contract/{id}/attachments/{type}', [SecurityEmploymentContractController::class, 'downloadAttachment'])
     ->whereIn('type', ['draft', 'signed'])
+    ->middleware('signed')
     ->name('security-employment-contract.attachments.download');
 
 Route::post('security-employment-contract/{id}/tracking', [SecurityEmploymentContractController::class, 'updateTracking'])

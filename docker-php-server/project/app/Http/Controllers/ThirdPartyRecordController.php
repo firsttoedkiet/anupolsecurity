@@ -168,7 +168,7 @@ class ThirdPartyRecordController extends Controller
         $validator = \Validator::make($request->all(), [
             'record_date' => 'required|date',
             'title' => 'nullable|string|max:255',
-            'signed_attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'signed_attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('upload'),
         ]);
 
         if ($validator->fails()) {
@@ -201,7 +201,7 @@ class ThirdPartyRecordController extends Controller
         }
 
         $validator = \Validator::make($request->all(), [
-            'signed_attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'signed_attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('upload'),
         ]);
 
         if ($validator->fails()) {

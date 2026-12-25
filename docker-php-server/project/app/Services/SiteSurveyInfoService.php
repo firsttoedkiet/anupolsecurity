@@ -268,7 +268,7 @@ class SiteSurveyInfoService
             'vulnerable_points' => ['nullable', 'string', 'max:5000'],
             'surveyor_name' => ['nullable', 'string', 'max:255'],
             'remove_location_map' => ['nullable', 'in:0,1'],
-            'location_map' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:5120'],
+            'location_map' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:' . fileMaxKb('upload')],
         ];
 
         $rules = array_merge($baseRules, SiteSurveyInfoSignatureImageService::requestValidationRules());

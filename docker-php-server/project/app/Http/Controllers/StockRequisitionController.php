@@ -57,7 +57,7 @@ class StockRequisitionController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
-            'import_file' => ['required', 'file', 'mimes:xlsx,xls', 'max:5120'],
+            'import_file' => ['required', 'file', 'mimes:xlsx,xls', 'max:' . fileMaxKb('upload')],
         ]);
         if ($validator->fails()) {
             $query = array_filter(
@@ -481,7 +481,7 @@ class StockRequisitionController extends Controller
         if ($req->status !== 'disbursed') {
             return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
         }
-        $validator = \Validator::make($request->all(), ['received_attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120']);
+        $validator = \Validator::make($request->all(), ['received_attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('upload')]);
         if ($validator->fails()) {
             return redirect()->back()->with('error', $validator->getMessageBag()->first());
         }

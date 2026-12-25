@@ -49,9 +49,24 @@ services:
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN}
     depends_on:
       - app
-      
+
+  # TOR SYS-12: ตัวสแกนมัลแวร์ — เปิดใช้ด้วย `docker compose --profile clamav up -d`
+  # แล้วตั้ง CLAMAV_ENABLED=true ใน project/.env (host=clamav port=3310)
+  clamav:
+    image: clamav/clamav:1.3
+    container_name: anupolsecurity-clamav
+    restart: unless-stopped
+    profiles: ["clamav"]
+    networks:
+      webnet:
+        aliases:
+          - clamav
+    volumes:
+      - clamav-signatures:/var/lib/clamav
+
 volumes:
   backup-data:
+  clamav-signatures:
 
 networks:
   webnet:

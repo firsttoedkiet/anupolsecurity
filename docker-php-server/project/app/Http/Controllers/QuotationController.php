@@ -166,7 +166,7 @@ class QuotationController extends Controller
             'company_profile_version_id' => 'nullable|integer',
             'vat_included' => 'nullable|boolean',
             'images' => 'nullable|array',
-            'images.*' => 'image|max:5120',
+            'images.*' => 'image|max:' . fileMaxKb('upload'),
         ]);
 
         if ($validator->fails()) {
@@ -388,7 +388,7 @@ class QuotationController extends Controller
             'company_profile_version_id' => 'nullable|integer',
             'vat_included' => 'nullable|boolean',
             'images' => 'nullable|array',
-            'images.*' => 'image|max:5120',
+            'images.*' => 'image|max:' . fileMaxKb('upload'),
         ]);
 
         if ($validator->fails()) {

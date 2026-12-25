@@ -350,7 +350,7 @@ class ReserveMoneyController extends Controller
             'transfer_account' => 'nullable|string|max:255',
             'account_number' => 'nullable|string|max:50',
             'attachments' => 'nullable|array',
-            'attachments.*' => 'file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'attachments.*' => 'file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('upload'),
         ]);
 
         if ($validator->fails()) {

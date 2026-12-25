@@ -262,7 +262,7 @@ class IncidentController extends Controller
             'conversion_with_person' => 'required|string',
             'severity' => 'nullable|in:general,urgent,emergency',
             'incident_photo' => 'nullable|array',
-            'incident_photo.*' => 'image|max:5120',
+            'incident_photo.*' => 'image|max:' . fileMaxKb('upload'),
         ]);
 
         if ($validator->fails()) {

@@ -467,15 +467,19 @@ class SecurityEmploymentContractController extends Controller
         $contract = $this->findContractByIdOrEncrypted($id);
 
         $validator = \Validator::make($request->all(), [
-            'client_draft_pdf' => 'nullable|file|mimes:pdf|max:10240',
-            'signed_attachment' => 'nullable|file|mimes:pdf|max:10240',
+            'client_draft_pdf' => 'nullable|file|mimes:pdf|max:' . fileMaxKb('document'),
+            'signed_attachment' => 'nullable|file|mimes:pdf|max:' . fileMaxKb('document'),
         ]);
         if ($validator->fails()) {
             return redirect()->back()->with('error', $validator->errors()->first());
         }
 
+        // TOR SYS-12: สแกนมัลแวร์ก่อนเก็บไฟล์แนบสัญญา
+        $scanner = app(\App\Services\FileScanService::class);
+
         if ($request->hasFile('client_draft_pdf')) {
             $file = $request->file('client_draft_pdf');
+            $scanner->assertClean($file);
             $filename = 'draft_' . $contract->id . '_' . Str::uuid() . '.pdf';
             $path = $file->storeAs('upload/employment-contract/drafts', $filename, 'public');
             $contract->client_draft_pdf_path = $path;
@@ -483,6 +487,7 @@ class SecurityEmploymentContractController extends Controller
 
         if ($request->hasFile('signed_attachment')) {
             $file = $request->file('signed_attachment');
+            $scanner->assertClean($file);
             $filename = 'signed_' . $contract->id . '_' . Str::uuid() . '.pdf';
             $path = $file->storeAs('upload/employment-contract/signed', $filename, 'public');
             $contract->signed_attachment = $path;

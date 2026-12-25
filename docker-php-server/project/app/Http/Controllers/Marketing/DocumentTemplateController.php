@@ -68,7 +68,7 @@ class DocumentTemplateController extends Controller
             'is_active' => ['nullable', 'boolean'],
             'body_html' => ['nullable', 'string'],
             'change_note' => ['nullable', 'string', 'max:1000'],
-            'file' => ['nullable', 'file', 'mimes:pdf,doc,docx,png,jpg,jpeg', 'max:20480'],
+            'file' => ['nullable', 'file', 'mimes:pdf,doc,docx,png,jpg,jpeg', 'max:' . fileMaxKb('large')],
         ]);
 
         $filePath = null;
@@ -137,7 +137,7 @@ class DocumentTemplateController extends Controller
         $validated = $request->validate([
             'body_html' => ['nullable', 'string'],
             'change_note' => ['nullable', 'string', 'max:1000'],
-            'file' => ['nullable', 'file', 'mimes:pdf,doc,docx,png,jpg,jpeg', 'max:20480'],
+            'file' => ['nullable', 'file', 'mimes:pdf,doc,docx,png,jpg,jpeg', 'max:' . fileMaxKb('large')],
         ]);
 
         if (empty($validated['body_html']) && !$request->hasFile('file')) {

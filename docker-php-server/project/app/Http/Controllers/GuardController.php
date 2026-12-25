@@ -537,7 +537,7 @@ class GuardController extends Controller
         }
 
         $request->validate([
-            'import_file' => 'required|file|mimes:csv,txt,xlsx|max:5120',
+            'import_file' => 'required|file|mimes:csv,txt,xlsx|max:' . fileMaxKb('upload'),
         ]);
 
         $deductionDefaultBatch = [false, false];

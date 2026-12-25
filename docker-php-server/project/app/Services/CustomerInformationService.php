@@ -91,7 +91,7 @@ class CustomerInformationService
         if ($agencyMapUpload !== null) {
             Validator::validate(
                 ['agency_map' => $agencyMapUpload],
-                ['agency_map' => ['required', 'image', 'max:5120']],
+                ['agency_map' => ['required', 'image', 'max:' . fileMaxKb('upload')]],
             );
         }
 

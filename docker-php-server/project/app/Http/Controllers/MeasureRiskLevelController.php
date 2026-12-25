@@ -204,7 +204,7 @@ class MeasureRiskLevelController extends Controller
             'organization_name' => 'nullable|string|max:255',
             'survey_date' => 'required|date',
             'surveyor_name' => 'nullable|string|max:255',
-            'signed_attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'signed_attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('upload'),
         ]);
 
         if ($validator->fails()) {

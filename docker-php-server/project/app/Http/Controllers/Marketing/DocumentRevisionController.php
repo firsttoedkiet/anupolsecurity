@@ -77,7 +77,7 @@ class DocumentRevisionController extends Controller
         }
 
         $request->validate([
-            'attachment' => 'required|file|max:10240',
+            'attachment' => 'required|file|max:' . fileMaxKb('document'),
         ]);
 
         $path = $request->file('attachment')->store('marketing/draft-attachments/' . $docType, 'public');

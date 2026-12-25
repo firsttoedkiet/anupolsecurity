@@ -332,7 +332,7 @@ class LeaveService
         $rules = [
             'leave_type' => 'required|in:' . implode(',', LeaveTypeCatalog::values((int) $user->parent_id)),
             'reason' => 'required|string|max:1000',
-            'attachment' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:10240',
+            'attachment' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:' . fileMaxKb('document'),
         ];
 
         if ($leaveUnit === 'hour') {

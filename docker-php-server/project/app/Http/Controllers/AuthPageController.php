@@ -52,7 +52,7 @@ class AuthPageController extends Controller
             'title' => 'nullable|array',
             'description' => 'nullable|array',
             'section' => 'nullable|string',
-            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:' . fileMaxKb('image'),
         ]);
 
         $authPage = AuthPage::firstOrCreate(['parent_id' => parentId()]);

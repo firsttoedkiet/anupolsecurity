@@ -32,7 +32,7 @@ class NoticeBoardController extends Controller
                     'title' => 'required',
                     'type' => 'required|in:urgent,announcement',
                     'description' => 'required',
-                    'thumbnail' => 'nullable|image|max:5120',
+                    'thumbnail' => 'nullable|image|max:' . fileMaxKb('upload'),
                 ]
             );
             if ($validator->fails()) {
@@ -100,7 +100,7 @@ class NoticeBoardController extends Controller
                     'title' => 'required',
                     'type' => 'required|in:urgent,announcement',
                     'description' => 'required',
-                    'thumbnail' => 'nullable|image|max:5120',
+                    'thumbnail' => 'nullable|image|max:' . fileMaxKb('upload'),
                 ]
             );
             if ($validator->fails()) {

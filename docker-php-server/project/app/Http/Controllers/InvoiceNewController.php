@@ -624,7 +624,7 @@ class InvoiceNewController extends Controller
         }
 
         $request->validate([
-            'attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('upload'),
         ]);
 
         if ($invoice->attachment) {

@@ -110,7 +110,7 @@
                                                 @if($template->currentVersion && $template->currentVersion->file_path)
                                                     <a class="btn btn-sm mkt-btn-ghost mkt-action-btn" data-bs-toggle="tooltip"
                                                         data-bs-original-title="{{ __('ดาวน์โหลดเวอร์ชันล่าสุด') }}"
-                                                        href="{{ route('marketing.templates.versions.download', $template->currentVersion->id) }}">
+                                                        href="{{ signedDownloadUrl('marketing.templates.versions.download', $template->currentVersion->id) }}">
                                                         <i class="ti ti-download"></i>
                                                     </a>
                                                 @endif

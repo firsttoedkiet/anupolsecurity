@@ -135,7 +135,7 @@ class PatrolWorkMobileController extends Controller
             'client_location_id' => 'required|integer',
             'latitude' => 'required|numeric|between:-90,90',
             'longitude' => 'required|numeric|between:-180,180',
-            'photo' => 'required|image|max:5120',
+            'photo' => 'required|image|max:' . fileMaxKb('upload'),
         ]);
 
         try {
@@ -167,7 +167,7 @@ class PatrolWorkMobileController extends Controller
             'patrol_work_visit_id' => 'required|integer',
             'latitude' => 'required|numeric|between:-90,90',
             'longitude' => 'required|numeric|between:-180,180',
-            'photo' => 'required|image|max:5120',
+            'photo' => 'required|image|max:' . fileMaxKb('upload'),
         ]);
 
         try {

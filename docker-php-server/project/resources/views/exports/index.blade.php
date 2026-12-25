@@ -86,7 +86,7 @@
                                     </td>
                                     <td class="text-end">
                                         @if ($record->isDownloadable())
-                                            <a href="{{ route('exports.download', $record->id) }}" class="btn btn-sm btn-primary">
+                                            <a href="{{ signedDownloadUrl('exports.download', $record->id) }}" class="btn btn-sm btn-primary">
                                                 <i class="ti ti-download align-text-bottom"></i> {{ $record->file_name }}
                                             </a>
                                             @if ($record->expires_at)

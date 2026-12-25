@@ -17,6 +17,9 @@ class PublicDiskUploadService
             throw new \InvalidArgumentException('Invalid upload.');
         }
 
+        // TOR SYS-12: สแกนมัลแวร์ก่อนเขียนลงดิสก์ — ติดเชื้อ = InfectedFileException (render เป็น 422/redirect เอง)
+        app(FileScanService::class)->assertClean($file);
+
         $relativeDirectory = trim($relativeDirectory, '/');
         $filename = Str::uuid()->toString() . '_' . time() . '.' . $this->safeExtension($file);
         $file->storeAs($relativeDirectory, $filename, 'public');

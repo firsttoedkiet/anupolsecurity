@@ -47,7 +47,7 @@ class ComplainantController extends Controller
             'priority' => 'required|in:low,medium,high',
             'description' => 'nullable|string',
             'attachment' => 'nullable|array',
-            'attachment.*' => 'file|max:10240',
+            'attachment.*' => 'file|max:' . fileMaxKb('document'),
         ]);
 
         if ($validator->fails()) {

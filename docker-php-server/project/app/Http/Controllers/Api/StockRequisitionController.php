@@ -288,7 +288,7 @@ class StockRequisitionController extends Controller
         }
 
         $validator = \Validator::make($request->all(), [
-            'received_attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'received_attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('upload'),
         ]);
 
         if ($validator->fails()) {
@@ -444,7 +444,7 @@ class StockRequisitionController extends Controller
         }
 
         $validator = \Validator::make($request->all(), [
-            'signed_attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'signed_attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('upload'),
         ]);
         if ($validator->fails()) {
             return response()->json(['success' => false, 'message' => $validator->errors()->first()], 422);

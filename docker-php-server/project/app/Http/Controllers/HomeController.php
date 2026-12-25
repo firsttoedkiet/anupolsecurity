@@ -117,8 +117,9 @@ class HomeController extends Controller
                 $eventData = $showScheduleCalendar ? $this->buildCalendarEvents($user, $parentId) : [];
                 $canClokin = 0;
                 $roleDashboard = $this->buildRoleDashboardData($user, $dashboardMode, $parentId, $result);
+                $dashboardSections = $this->widgetSections($user, (string) ($roleDashboard['mode'] ?? $dashboardMode));
 
-                return view('dashboard.index', compact('result', 'eventData', 'canClokin', 'roleDashboard'));
+                return view('dashboard.index', compact('result', 'eventData', 'canClokin', 'roleDashboard', 'dashboardSections'));
             }
         } else {
             if (!file_exists(setup())) {
@@ -136,6 +137,69 @@ class HomeController extends Controller
                     return redirect()->route('login');
                 }
             }
+        }
+    }
+
+    public const WIDGET_SECTIONS = ['header', 'cards', 'list'];
+
+    /**
+     * TOR SYS-13: ลำดับ/การเปิด-ปิด widget ของ dashboard ต่อผู้ใช้ต่อโหมด
+     * @return list<string>
+     */
+    private function widgetSections(User $user, string $mode): array
+    {
+        try {
+            $map = json_decode((string) ($user->dashboard_widgets ?? ''), true);
+        } catch (\Throwable $e) {
+            $map = null;
+        }
+        if (! is_array($map) || ! is_array($map[$mode] ?? null)) {
+            return self::WIDGET_SECTIONS;
+        }
+        $sel = array_values(array_unique(array_filter(
+            $map[$mode],
+            fn ($k) => in_array((string) $k, self::WIDGET_SECTIONS, true)
+        )));
+
+        return $sel !== [] ? $sel : self::WIDGET_SECTIONS;
+    }
+
+    /**
+     * TOR SYS-13: จอตั้งค่า widget — บันทึกผ่าน ajax จาก modal ใน role_section.blade
+     */
+    public function saveWidgets(\Illuminate\Http\Request $request)
+    {
+        $user = \Auth::user();
+        if (! $user) {
+            return response()->json(['ok' => false], 401);
+        }
+
+        $mode = (string) $request->input('mode', 'default');
+        if (preg_match('/^[a-z_]{3,24}$/', $mode) !== 1) {
+            $mode = 'default';
+        }
+        $clean = array_values(array_unique(array_filter(
+            (array) $request->input('sections', []),
+            fn ($k) => in_array((string) $k, self::WIDGET_SECTIONS, true)
+        )));
+        if ($clean === []) {
+            $clean = self::WIDGET_SECTIONS;
+        }
+
+        try {
+            $map = json_decode((string) ($user->dashboard_widgets ?? ''), true);
+            if (! is_array($map)) {
+                $map = [];
+            }
+            $map[$mode] = $clean;
+            $user->dashboard_widgets = json_encode($map, JSON_UNESCAPED_UNICODE);
+            $user->save();
+
+            return response()->json(['ok' => true, 'sections' => $clean]);
+        } catch (\Throwable $e) {
+            \Log::error('Dashboard widget prefs save failed: ' . $e->getMessage(), ['user_id' => $user->id]);
+
+            return response()->json(['ok' => false], 422);
         }
     }
 
@@ -175,6 +239,11 @@ class HomeController extends Controller
 
         if ($user->can('manage invoice-new') || $user->can('view billing status') || $uType === 'finance') {
             return 'finance';
+        }
+
+        // TOR SYS-13: function ระดับจัดซื้อ — เดิมใช้หน้าเดียวกับ finance/warehouse
+        if ($user->can('manage purchase request') || $user->can('manage purchase order') || $uType === 'procurement') {
+            return 'procurement';
         }
 
         if ($user->can('manage stock requisition') || $user->can('manage stock') || in_array($uType, ['resource', 'warehouse'], true)) {
@@ -571,6 +640,76 @@ class HomeController extends Controller
                         'updated_at' => btDate($inv->updated_at, 'd/m/Y H:i'),
                         'url' => route('invoice-new.show', $inv->id),
                         'action_label' => __('ดูรายละเอียด'),
+                    ];
+                }
+            } elseif ($mode === 'procurement') {
+                $prDraft = \App\Models\PurchaseRequest::where('parent_id', $parentId)->where('status', 'draft')->count();
+                $prOpen = \App\Models\PurchaseRequest::where('parent_id', $parentId)->whereIn('status', ['pending', 'submitted'])->count();
+                $poDraft = \App\Models\PurchaseOrder::where('parent_id', $parentId)->where('status', 'draft')->count();
+                $poOpen = \App\Models\PurchaseOrder::where('parent_id', $parentId)->whereIn('status', ['pending', 'submitted'])->count();
+
+                $recentPrs = \App\Models\PurchaseRequest::where('parent_id', $parentId)
+                    ->whereIn('status', ['draft', 'pending', 'submitted'])
+                    ->orderByDesc('updated_at')->limit(5)->get();
+                $recentPos = \App\Models\PurchaseOrder::where('parent_id', $parentId)
+                    ->whereIn('status', ['draft', 'pending', 'submitted'])
+                    ->orderByDesc('updated_at')->limit(5)->get();
+
+                $data['role_badge'] = __('ฝ่ายจัดซื้อ (Procurement)');
+                $data['heading'] = __('สรุปงานจัดซื้อ — ใบขอซื้อ/ใบสั่งซื้อ');
+                $data['subheading'] = __('ติดตามเอกสารรอเซ็น/รอส่ง และรายการที่ยังไม่ปิดรอบ');
+                $data['quick_actions'] = [
+                    ['label' => __('ใบขอซื้อ'), 'url' => route('purchase-request.index'), 'icon' => 'ti-clipboard-list', 'primary' => true],
+                    ['label' => __('ใบสั่งซื้อ'), 'url' => route('purchase-order.index'), 'icon' => 'ti-receipt'],
+                ];
+                $data['cards'] = [
+                    ['label' => __('ใบขอซื้อแบบร่าง'), 'value' => $prDraft, 'icon' => 'ti-edit', 'tone' => 'secondary', 'notify' => false, 'url' => route('purchase-request.index')],
+                    ['label' => __('ใบขอซื้อรอเซ็น/ส่งแล้ว'), 'value' => $prOpen, 'icon' => 'ti-clipboard-list', 'tone' => 'danger', 'notify' => $prOpen > 0, 'url' => route('purchase-request.index')],
+                    ['label' => __('ใบสั่งซื้อแบบร่าง'), 'value' => $poDraft, 'icon' => 'ti-edit', 'tone' => 'secondary', 'notify' => false, 'url' => route('purchase-order.index')],
+                    ['label' => __('ใบสั่งซื้อรอเซ็น/ส่งแล้ว'), 'value' => $poOpen, 'icon' => 'ti-receipt', 'tone' => 'warning', 'notify' => $poOpen > 0, 'url' => route('purchase-order.index')],
+                ];
+                $data['list_title'] = __('เอกสารจัดซื้อค้างดำเนินการล่าสุด');
+                $data['list_empty'] = __('ไม่มีใบขอซื้อ/ใบสั่งซื้อค้างในขณะนี้');
+                $data['list_more_url'] = route('purchase-request.index');
+                $data['list_more_label'] = __('ดูใบขอซื้อทั้งหมด');
+
+                $rows = collect($recentPrs)->map(fn ($r) => (object) [
+                    'kind' => 'PR', 'code' => $r->document_no ?: ('PR-' . $r->id),
+                    'title' => $r->requester_name ?: '-',
+                    'subtitle' => ($r->department ?: '-') . ($r->reference_no ? ' | ref: ' . $r->reference_no : ''),
+                    'status' => (string) ($r->status ?: 'draft'),
+                    'updated_at' => $r->updated_at,
+                    'url' => route('purchase-request.show', encrypt($r->id)),
+                ])->merge(collect($recentPos)->map(fn ($r) => (object) [
+                    'kind' => 'PO', 'code' => $r->document_no ?: ('PO-' . $r->id),
+                    'title' => $r->to ?: '-',
+                    'subtitle' => $r->reference_no ? 'ref: ' . $r->reference_no : '',
+                    'status' => (string) ($r->status ?: 'draft'),
+                    'updated_at' => $r->updated_at,
+                    'url' => route('purchase-order.show', encrypt($r->id)),
+                ]))
+                    ->sortByDesc(fn ($r) => optional($r->updated_at)->getTimestamp())
+                    ->take(8);
+
+                foreach ($rows as $r) {
+                    $data['items'][] = [
+                        'code' => $r->kind . ' ' . $r->code,
+                        'title' => $r->title,
+                        'subtitle' => $r->subtitle,
+                        'status_label' => match ($r->status) {
+                            'draft' => __('แบบร่าง'),
+                            'pending' => __('รอเอกสารที่เซ็นแล้ว'),
+                            'submitted' => __('ส่งแล้ว'),
+                            default => $r->status,
+                        },
+                        'status_tone' => match ($r->status) {
+                            'submitted' => 'info',
+                            'pending' => 'warning',
+                            default => 'secondary',
+                        },
+                        'updated_at' => btDate($r->updated_at, 'd/m/Y H:i'),
+                        'url' => $r->url,
+                        'action_label' => __('เปิดดู'),
                     ];
                 }
             } elseif ($mode === 'warehouse') {

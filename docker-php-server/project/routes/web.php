@@ -270,6 +270,7 @@ Route::group(
         Route::post('line-budget', [LineBudgetController::class, 'update'])->name('line-budget.update');
 
         //-------------------------------Background export (TOR SYS-06)-------------------------------------
+        Route::post('dashboard/widgets', [HomeController::class, 'saveWidgets'])->name('dashboard.widgets.save');
         Route::get('exports', [ExportController::class, 'index'])->name('exports.index');
         Route::post('exports/{module}', [ExportController::class, 'start'])->name('exports.start');
         Route::get('exports/{id}/download', [ExportController::class, 'download'])->middleware('signed')->name('exports.download');

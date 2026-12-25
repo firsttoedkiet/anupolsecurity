@@ -6,7 +6,13 @@
     $rdPendingExec = (int) ($rd['pending_exec_total'] ?? 0);
     $rdMode = $rd['mode'] ?? 'default';
 @endphp
-
+@php
+    // TOR SYS-13: widget config ต่อผู้ใช้/โหมด — เรียงตาม $dashboardSections, ซ่อนถ้าไม่อยู่ในรายการ
+    $rdSections = array_values(array_filter($dashboardSections ?? ['header', 'cards', 'list'], fn ($k) => in_array($k, ['header', 'cards', 'list'], true)));
+    if ($rdSections === []) { $rdSections = ['header', 'cards', 'list']; }
+@endphp
+@foreach ($rdSections as $rdSec)
+@if ($rdSec === 'header')
 <div class="col-12 mb-3">
     <div class="card border-0 shadow-sm mb-0" style="border-radius:12px;border-left:4px solid #0f2b46 !important;">
         <div class="card-body py-3 px-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
@@ -40,10 +46,17 @@
                     @endforeach
                 </div>
             @endif
+            <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary d-print-none" data-bs-toggle="modal" data-bs-target="#dashboard-widget-modal"
+                    title="{{ __('ตั้งค่า widget ของหน้านี้') }}" style="flex-shrink:0;">
+                <i class="ti ti-settings"></i>
+            </button>
+            </div>
         </div>
     </div>
 </div>
-
+@endif
+@if ($rdSec === 'cards')
 @if (!empty($rdCards))
     @foreach ($rdCards as $card)
         @php
@@ -87,7 +100,8 @@
         </div>
     @endforeach
 @endif
-
+@endif
+@if ($rdSec === 'list')
 @if (!empty($rd['list_title']))
     <div class="col-12 mt-2">
         <div class="card" style="border-radius:12px;">
@@ -165,3 +179,118 @@
         </div>
     </div>
 @endif
+@endif
+@endforeach
+
+{{-- TOR SYS-13: modal ตั้งค่า widget ต่อโหมด --}}
+<div class="modal fade" id="dashboard-widget-modal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">{{ __('ตั้งค่า Widget ของ Dashboard') }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted small mb-3">{{ __('จัดลำดับหรือซ่อนส่วนที่แสดง — ค่านี้บันทึกต่อบัญชีผู้ใช้และต่อโหมดบทบาท') }}</p>
+                <div class="list-group" id="widget-order-list">
+                    <label class="list-group-item d-flex align-items-center gap-2" data-widget="header">
+                        <input type="checkbox" class="form-check-input mt-0 widget-toggle" value="header" checked>
+                        <span class="flex-grow-1">{{ __('ส่วนหัว: บทบาท + ทางลัด') }}</span>
+                        <button type="button" class="btn btn-sm btn-link p-0 widget-move-up" title="ขึ้น"><i class="ti ti-arrow-up"></i></button>
+                        <button type="button" class="btn btn-sm btn-link p-0 widget-move-down" title="ลง"><i class="ti ti-arrow-down"></i></button>
+                    </label>
+                    <label class="list-group-item d-flex align-items-center gap-2" data-widget="cards">
+                        <input type="checkbox" class="form-check-input mt-0 widget-toggle" value="cards" checked>
+                        <span class="flex-grow-1">{{ __('การ์ดตัวเลขสรุป') }}</span>
+                        <button type="button" class="btn btn-sm btn-link p-0 widget-move-up" title="ขึ้น"><i class="ti ti-arrow-up"></i></button>
+                        <button type="button" class="btn btn-sm btn-link p-0 widget-move-down" title="ลง"><i class="ti ti-arrow-down"></i></button>
+                    </label>
+                    <label class="list-group-item d-flex align-items-center gap-2" data-widget="list">
+                        <input type="checkbox" class="form-check-input mt-0 widget-toggle" value="list" checked>
+                        <span class="flex-grow-1">{{ __('รายการค้างดำเนินการ') }}</span>
+                        <button type="button" class="btn btn-sm btn-link p-0 widget-move-up" title="ขึ้น"><i class="ti ti-arrow-up"></i></button>
+                        <button type="button" class="btn btn-sm btn-link p-0 widget-move-down" title="ลง"><i class="ti ti-arrow-down"></i></button>
+                    </label>
+                </div>
+                <div class="widget-save-msg small text-muted mt-2 d-none"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">{{ __('ปิด') }}</button>
+                <button type="button" class="btn btn-primary btn-sm" id="widget-save-btn">{{ __('บันทึก') }}</button>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+(function () {
+    var list = document.getElementById('widget-order-list');
+    if (!list) return;
+    var modal = document.getElementById('dashboard-widget-modal');
+    var mode = @json($rdMode);
+    var current = @json($rdSections);
+
+    if (modal) {
+        modal.addEventListener('show.bs.modal', function () {
+            list.querySelectorAll('[data-widget]').forEach(function (el) {
+                var k = el.getAttribute('data-widget');
+                el.style.order = current.indexOf(k) >= 0 ? current.indexOf(k) : 99;
+                el.querySelector('.widget-toggle').checked = current.indexOf(k) >= 0;
+                el.style.display = '';
+            });
+            var items = Array.prototype.slice.call(list.querySelectorAll('[data-widget]'));
+            items.sort(function (a, b) {
+                return (+a.style.order || 0) - (+b.style.order || 0);
+            });
+            items.forEach(function (el) { list.appendChild(el); });
+        });
+    }
+
+    list.addEventListener('click', function (e) {
+        var mv = e.target.closest('.widget-move-up, .widget-move-down');
+        if (mv) {
+            e.preventDefault();
+            e.stopPropagation();
+            var row = mv.closest('[data-widget]');
+            if (mv.classList.contains('widget-move-up') && row.previousElementSibling) {
+                list.insertBefore(row, row.previousElementSibling);
+            } else if (mv.classList.contains('widget-move-down') && row.nextElementSibling) {
+                list.insertBefore(row.nextElementSibling, row);
+            }
+        }
+    });
+
+    var btn = document.getElementById('widget-save-btn');
+    if (btn) {
+        btn.addEventListener('click', function () {
+            var order = [];
+            list.querySelectorAll('[data-widget]').forEach(function (el) {
+                var cb = el.querySelector('.widget-toggle');
+                if (cb && cb.checked) order.push(el.getAttribute('data-widget'));
+            });
+            if (order.length === 0) order = ['header', 'cards', 'list'];
+            fetch('{{ route("dashboard.widgets.save") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                },
+                body: JSON.stringify({ mode: mode, sections: order })
+            }).then(function (res) { return res.json(); }).then(function (data) {
+                var msg = document.querySelector('.widget-save-msg');
+                if (data && data.ok) {
+                    current = data.sections;
+                    if (msg) { msg.textContent = @json('บันทึกแล้ว — โหลดหน้าใหม่เพื่อจัดลำดับใหม่'); msg.classList.remove('d-none'); }
+                    setTimeout(function () { window.location.reload(); }, 800);
+                } else if (msg) {
+                    msg.textContent = @json('บันทึกไม่สำเร็จ');
+                    msg.classList.remove('d-none');
+                }
+            }).catch(function () {
+                var msg = document.querySelector('.widget-save-msg');
+                if (msg) { msg.textContent = @json('บันทึกไม่สำเร็จ'); msg.classList.remove('d-none'); }
+            });
+        });
+    }
+})();
+</script>

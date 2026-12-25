@@ -523,6 +523,14 @@ class UserController extends Controller
         $user = \Auth::user();
         $id = decrypt($id);
 
+        // TOR SYS-07: audit log ต้องไม่ลบได้ผ่านหน้าจอ (immutable) — เปิดเฉพาะ env เป็น case-by-case
+        if (! filter_var(env('AUDIT_LOG_DELETION', false), FILTER_VALIDATE_BOOLEAN)) {
+            \Log::warning('Blocked audit-log delete attempt', [
+                'by_user' => $user->id, 'target' => $id, 'bulk' => false,
+            ]);
+            return redirect()->back()->with('error', __('Audit history cannot be deleted (TOR SYS-07). Use export for retention.'));
+        }
+
         if ($user->type === 'super admin') {
             $history = UsageHistory::find($id);
             $successMessage = __('Usage history successfully hidden.');
@@ -545,6 +553,15 @@ class UserController extends Controller
     public function loggedHistoryBulkDestroy(Request $request)
     {
         $user = \Auth::user();
+
+        // TOR SYS-07: ห้ามลบ audit log ถอนเป็นชุด — ดูหมายเหตุใน loggedHistoryDestroy
+        if (! filter_var(env('AUDIT_LOG_DELETION', false), FILTER_VALIDATE_BOOLEAN)) {
+            \Log::warning('Blocked audit-log bulk delete attempt', [
+                'by_user' => $user->id, 'count' => count((array) $request->input('ids', [])),
+            ]);
+            return redirect()->back()->with('error', __('Audit history cannot be deleted (TOR SYS-07). Use export for retention.'));
+        }
+
         $isSuperAdmin = $user->type === 'super admin';
         $canDelete = $isSuperAdmin || $user->can('delete logged history');
 

@@ -313,6 +313,7 @@
     "usage_history.desc.edit": "Updated :module",
     "usage_history.desc.delete": "Deleted :module",
     "usage_history.desc.export": "Exported :module file",
+    "usage_history.desc.download": "Downloaded :module file",
     "usage_history.desc.import": "Imported :module",
     "usage_history.desc.search": "Searched :module",
     "usage_history.desc.login": "Logged in",

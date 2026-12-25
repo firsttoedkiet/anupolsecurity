@@ -140,6 +140,11 @@ class UsageHistoryLogger
 
     protected function resolveAction(Request $request, string $routeName): string
     {
+        // TOR SYS-07: ไฟล์ที่ดาวน์โหลดต้องถูก log เป็น "download" แยกจาก view/export
+        if (str_contains($routeName, 'download') || str_contains(strtolower($request->path()), '/download')) {
+            return 'download';
+        }
+
         if (str_contains($routeName, 'export')) {
             return 'export';
         }

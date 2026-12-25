@@ -362,6 +362,7 @@
     "usage_history.desc.edit": "แก้ไข :module",
     "usage_history.desc.delete": "ลบ :module",
     "usage_history.desc.export": "ส่งออกไฟล์ :module",
+    "usage_history.desc.download": "ดาวน์โหลดไฟล์ :module",
     "usage_history.desc.import": "นำเข้า :module",
     "usage_history.desc.search": "ค้นหา :module",
     "usage_history.desc.login": "เข้าสู่ระบบ",

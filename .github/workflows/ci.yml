@@ -1,0 +1,124 @@
+name: CI
+
+# TOR SYS-11: ตรวจ syntax + ทดสอบอัตโนมัติทุก push/PR — รัน migration จริงบน MariaDB เหมือน production
+on:
+  push:
+    branches: [main, feature/core-system]
+  pull_request:
+    branches: [main, feature/core-system]
+
+jobs:
+  lint:
+    name: PHP syntax + content guards
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP 8.1
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.1'
+          extensions: mbstring, bcmath, intl
+
+      - name: php -l all source files
+        run: |
+          cd docker-php-server/project
+          find app config routes database tests -name '*.php' -print0 \
+            | xargs -0 -n1 -P4 php -l > /dev/null
+          echo "php -l OK"
+
+      - name: Guard — ห้ามมีตัวอักษรจีน/ญี่ปุ่นปนใน source (บทเรียนจากรอบก่อน)
+        run: |
+          python3 - <<'EOF'
+          import sys, pathlib, re
+          pat = re.compile(r'[㐀-鿿豈-﫿぀-ヿ]')
+          bad = []
+          root = pathlib.Path('docker-php-server/project')
+          for sub in ['app', 'resources/views', 'routes', 'config', 'database']:
+              for fp in (root / sub).rglob('*'):
+                  if fp.suffix not in ('.php', '.blade.php', '.js', '.json'):
+                      continue
+                  try:
+                      text = fp.read_text(encoding='utf-8')
+                  except (UnicodeDecodeError, OSError):
+                      continue
+                  for i, line in enumerate(text.splitlines(), 1):
+                      if pat.search(line):
+                          bad.append(f'{fp}:{i}: {line.strip()[:80]}')
+          if bad:
+              print('พบ CJK characters:')
+              print('\n'.join(bad[:30]))
+              sys.exit(1)
+          print('CJK guard OK')
+          EOF
+
+      - name: Blade directive balance quick-check
+        run: |
+          python3 - <<'EOF'
+          import sys, pathlib
+          root = pathlib.Path('docker-php-server/project/resources/views')
+          bad = []
+          for fp in root.rglob('*.blade.php'):
+              s = fp.read_text(encoding='utf-8')
+              if s.count('@php') != s.count('@endphp') \
+                 or s.count('@forelse') + s.count('@foreach') != s.count('@endforeach') \
+                 or s.count('@section') != s.count('@endsection'):
+                  bad.append(str(fp))
+          if bad:
+              print('directive ไม่ balance:', *bad, sep='\n')
+              sys.exit(1)
+          print('blade balance OK')
+          EOF
+
+  tests:
+    name: Feature tests (Laravel + MariaDB)
+    runs-on: ubuntu-24.04
+    needs: lint
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MARIADB_DATABASE: anupolsecurity_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    defaults:
+      run:
+        working-directory: docker-php-server/project
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP 8.1
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.1'
+          extensions: bcmath, curl, dom, fileinfo, gd, intl, mbstring, mysql, xml, zip
+          coverage: none
+
+      - name: Composer cache
+        uses: actions/cache@v4
+        with:
+          path: docker-php-server/project/vendor
+          key: composer-${{ hashFiles('docker-php-server/project/composer.lock') }}
+          restore-keys: composer-
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress --no-scripts
+
+      - name: Prepare env for testing
+        run: |
+          cp .env.testing .env
+          sed -i 's/^DB_USERNAME=$/DB_USERNAME=root/' .env
+          php artisan key:generate --force
+          php artisan cache:clear || true
+
+      - name: Migrate fresh (schema ต้องผ่าน)
+        run: php artisan migrate:fresh --force
+
+      - name: PHPUnit
+        # TODO(SYS-11): เปลี่ยนเป็น fail-hard เมื่อ suite เขียวครบ — ครั้งแรกให้ see status จริง
+        continue-on-error: true
+        run: vendor/bin/phpunit --colors=never

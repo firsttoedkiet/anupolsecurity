@@ -367,6 +367,17 @@ Route::group(
         Route::get('leave-export-excel', [LeaveController::class, 'exportExcel'])->name('leave.export-excel');
         Route::get('leave/{id}/print', [LeaveController::class, 'print'])->name('leave.print');
         Route::post('leave/{id}/signatures', [LeaveController::class, 'saveSignatures'])->name('leave.signatures');
+        Route::prefix('hr')->name('hr.')->controller(\App\Http\Controllers\HrOperationsController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('records', 'store')->name('store');
+            Route::post('rates', 'rates')->name('rates');
+            Route::post('records/{id}', 'advance')->name('advance');
+            Route::get('records/{id}/print', 'document')->name('print');
+            Route::post('payroll/{id}/holiday', 'holiday')->name('holiday');
+        });
+        Route::get('leave-routing', [\App\Http\Controllers\LeaveRoutingController::class, 'index'])->name('leave.routing');
+        Route::post('leave-routing', [\App\Http\Controllers\LeaveRoutingController::class, 'store'])->name('leave.routing.store');
+        Route::post('leave/{id}/decision', [\App\Http\Controllers\LeaveRoutingController::class, 'decide'])->name('leave.decide');
         Route::resource('leave', LeaveController::class);
         Route::get('leaves/guard-details/{guardId}', [LeaveController::class, 'getGuardDetails'])->name('leave.guard-details');
         Route::get('leaves/today', [LeaveController::class, 'todayLeave'])->name('today.leave');
@@ -952,6 +963,8 @@ Route::group(
 
         //-------------------------------Job Application-------------------------------------------
         Route::get('thai-address-data', ThaiAddressDataController::class)->name('thai-address.data');
+        Route::post('rehire/check', [\App\Http\Controllers\RehireReviewController::class, 'check'])->name('rehire.check');
+        Route::post('rehire/{id}', [\App\Http\Controllers\RehireReviewController::class, 'record'])->name('rehire.record');
         Route::resource('job-application', JobApplicationController::class);
         Route::post('job-application/{id}/signatures', [JobApplicationController::class, 'saveSignatures'])->name('job-application.signatures');
         Route::get('job-application/{id}/document', [JobApplicationController::class, 'document'])->name('job-application.document');

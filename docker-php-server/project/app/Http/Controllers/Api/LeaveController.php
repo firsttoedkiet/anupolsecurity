@@ -8,9 +8,6 @@ use App\Models\Scheduling;
 use App\Models\User;
 use App\Services\LeaveApplicantService;
 use App\Services\LeaveService;
-use App\Services\LineManagementMulticastRecipientService;
-use App\Services\LineMessagingService;
-use App\Services\LineMessageTemplateService;
 use App\Services\ReplacementGuardAvailabilityService;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
@@ -21,9 +18,6 @@ use Illuminate\Support\Facades\Storage;
 class LeaveController extends Controller
 {
     public function __construct(
-        protected LineMessagingService $lineMessagingService,
-        protected LineMessageTemplateService $lineMessageTemplateService,
-        protected LineManagementMulticastRecipientService $lineManagementMulticastRecipientService,
         protected LeaveApplicantService $leaveApplicantService,
         protected LeaveService $leaveService,
     ) {}
@@ -35,8 +29,7 @@ class LeaveController extends Controller
     {
         $parentId = parentId();
 
-        $query = Leave::where('parent_id', $parentId)
-            ->orderBy('id', 'desc');
+        $query = $this->leaveService->listQueryForUser($request->user(), $parentId);
 
         if ($request->filled('status')) {
             $query->where('status', $request->input('status'));
@@ -55,6 +48,7 @@ class LeaveController extends Controller
         $leaveTypeMap = [
             'personal'          => 'ลากิจ',
             'emergency_personal' => 'ลากิจฉุกเฉิน',
+            'vacation' => __('ลาพักร้อน'),
             'sick'              => 'ลาป่วย',
         ];
 
@@ -96,31 +90,16 @@ class LeaveController extends Controller
     }
 
     /**
-     * อนุมัติใบลา (owner/super admin)
+     * อนุมัติใบลา (ผู้อนุมัติตามลำดับ)
      */
     public function approve(Request $request, $id)
     {
-        $user = $request->user();
-
-        if (!in_array($user->type, ['super admin', 'owner'])) {
-            return response()->json(['status' => 'error', 'message' => 'Permission Denied.'], 403);
-        }
-
-        $parentId = parentId();
-        $leave = Leave::where('parent_id', $parentId)->findOrFail($id);
-
-        $leave->status = 'Approved';
-        $leave->save();
-
-        // ส่ง Line Notification กลับ Guard
-        try {
-            $guard = User::find($leave->guard_id);
-            if ($guard && !empty($guard->line_user_id)) {
-                $message = $this->lineMessageTemplateService->getLeaveStatusUpdateMessage($leave, $guard->name);
-                $this->lineMessagingService->pushForSecurityGuard($guard->line_user_id, $message);
-            }
-        } catch (\Exception $e) {
-            Log::error('Line Leave Approve Notification Error: ' . $e->getMessage());
+        $request->validate(['rejection_reason' => 'nullable|string|max:1000']);
+        $leave = app(\App\Services\LeaveReviewService::class)->decide(
+            $request->user(), (int) $id, true, $request->input('rejection_reason')
+        );
+        if ($leave->status === 'Pending') {
+            return response()->json(['status' => 'success', 'message' => 'บันทึกแล้ว รอผู้อนุมัติขั้นถัดไป']);
         }
 
         return response()->json([
@@ -130,32 +109,14 @@ class LeaveController extends Controller
     }
 
     /**
-     * ปฏิเสธใบลา (owner/super admin)
+     * ปฏิเสธใบลา (ผู้อนุมัติตามลำดับ)
      */
     public function reject(Request $request, $id)
     {
-        $user = $request->user();
-
-        if (!in_array($user->type, ['super admin', 'owner'])) {
-            return response()->json(['status' => 'error', 'message' => 'Permission Denied.'], 403);
-        }
-
-        $parentId = parentId();
-        $leave = Leave::where('parent_id', $parentId)->findOrFail($id);
-
-        $leave->status = 'Reject';
-        $leave->save();
-
-        // ส่ง Line Notification กลับ Guard
-        try {
-            $guard = User::find($leave->guard_id);
-            if ($guard && !empty($guard->line_user_id)) {
-                $message = $this->lineMessageTemplateService->getLeaveStatusUpdateMessage($leave, $guard->name);
-                $this->lineMessagingService->pushForSecurityGuard($guard->line_user_id, $message);
-            }
-        } catch (\Exception $e) {
-            Log::error('Line Leave Reject Notification Error: ' . $e->getMessage());
-        }
+        $request->validate(['rejection_reason' => 'nullable|string|max:1000']);
+        $leave = app(\App\Services\LeaveReviewService::class)->decide(
+            $request->user(), (int) $id, false, $request->input('rejection_reason')
+        );
 
         return response()->json([
             'status' => 'success',
@@ -187,13 +148,14 @@ class LeaveController extends Controller
         $leaveTypeMap = [
             'personal'          => 'ลากิจ',
             'emergency_personal' => 'ลากิจฉุกเฉิน',
+            'vacation' => __('ลาพักร้อน'),
             'sick'              => 'ลาป่วย',
         ];
 
         $data = collect($leaves)->map(function ($item) use ($leaveTypeMap) {
             $start = Carbon::parse($item->start_date);
             $end   = Carbon::parse($item->end_date);
-            $days  = $start->diffInDays($end) + 1;
+            $days  = $item->leave_unit === 'hour' ? 0 : (float) ($item->total_days ?? ($start->diffInDays($end) + 1));
             $guard = User::find($item->guard_id);
 
             return [
@@ -207,6 +169,8 @@ class LeaveController extends Controller
                 'duration'   => $days,
                 'reason'     => $item->reason,
                 'status'     => $item->status,
+            'rejection_reason' => $item->rejection_reason,
+            'review_log' => json_decode($item->review_log ?? '[]', true),
                 'attachment' => $item->attachment
                     ? asset('storage/upload/leave/' . $item->attachment)
                     : null,
@@ -232,24 +196,13 @@ class LeaveController extends Controller
      */
     public function superAdminApprove(Request $request, $id)
     {
-        $user = $request->user();
-
-        if ($user->type !== 'super admin') {
-            return response()->json(['status' => 'error', 'message' => 'Unauthorized'], 403);
-        }
-
-        $leave = Leave::findOrFail($id);
-        $leave->status = 'Approved';
-        $leave->save();
-
-        try {
-            $guard = User::find($leave->guard_id);
-            if ($guard && !empty($guard->line_user_id)) {
-                $message = $this->lineMessageTemplateService->getLeaveStatusUpdateMessage($leave, $guard->name);
-                $this->lineMessagingService->pushForSecurityGuard($guard->line_user_id, $message);
-            }
-        } catch (\Exception $e) {
-            Log::error('Line Leave Approve Notification Error: ' . $e->getMessage());
+        abort_unless($request->user()->type === 'super admin', 403);
+        $request->validate(['rejection_reason' => 'nullable|string|max:1000']);
+        $leave = app(\App\Services\LeaveReviewService::class)->decide(
+            $request->user(), (int) $id, true, $request->input('rejection_reason')
+        );
+        if ($leave->status === 'Pending') {
+            return response()->json(['status' => 'success', 'message' => 'บันทึกแล้ว รอผู้อนุมัติขั้นถัดไป']);
         }
 
         return response()->json([
@@ -263,25 +216,11 @@ class LeaveController extends Controller
      */
     public function superAdminReject(Request $request, $id)
     {
-        $user = $request->user();
-
-        if ($user->type !== 'super admin') {
-            return response()->json(['status' => 'error', 'message' => 'Unauthorized'], 403);
-        }
-
-        $leave = Leave::findOrFail($id);
-        $leave->status = 'Reject';
-        $leave->save();
-
-        try {
-            $guard = User::find($leave->guard_id);
-            if ($guard && !empty($guard->line_user_id)) {
-                $message = $this->lineMessageTemplateService->getLeaveStatusUpdateMessage($leave, $guard->name);
-                $this->lineMessagingService->pushForSecurityGuard($guard->line_user_id, $message);
-            }
-        } catch (\Exception $e) {
-            Log::error('Line Leave Reject Notification Error: ' . $e->getMessage());
-        }
+        abort_unless($request->user()->type === 'super admin', 403);
+        $request->validate(['rejection_reason' => 'nullable|string|max:1000']);
+        $leave = app(\App\Services\LeaveReviewService::class)->decide(
+            $request->user(), (int) $id, false, $request->input('rejection_reason')
+        );
 
         return response()->json([
             'status' => 'success',
@@ -320,30 +259,10 @@ class LeaveController extends Controller
 
         $leave = new Leave();
         $leave->guard_id   = $user->id;
-        $leave->leave_type = $request->input('leave_type');
-        $leave->leave_unit = $leaveUnit;
-        $leave->reason     = $request->input('reason');
-        $leave->status     = 'Pending';
-        $leave->parent_id  = $user->parent_id;
-        $leave->position   = $request->input('position');
-        $leave->employee_code = $request->input('employee_code');
-        $leave->department = $request->input('department');
-        $leave->division   = $request->input('division');
-        $leave->contact_during_leave = $request->input('contact_during_leave');
-
-        if ($leaveUnit === 'hour') {
-            $leave->start_date = $leave->end_date = $request->input('hourly_leave_date');
-            $leave->hourly_leave_date = $request->input('hourly_leave_date');
-            $leave->hourly_from_time = $request->input('hourly_from_time');
-            $leave->hourly_to_time   = $request->input('hourly_to_time');
-            $leave->hourly_hours     = $request->input('hourly_hours');
-            $leave->total_days       = 0;
-        } else {
-            $leave->start_date = $request->input('start_date');
-            $leave->end_date   = $request->input('end_date');
-            $leave->return_to_work_date = $request->input('return_to_work_date');
-            $leave->total_days = Carbon::parse($leave->start_date)->diffInDays(Carbon::parse($leave->end_date)) + 1;
-        }
+        $leave->status = 'Pending';
+        $leave->parent_id = $user->parent_id;
+        $request->merge(['guard_id' => $user->id]);
+        $this->leaveService->fillLeaveFromRequest($leave, $request);
 
         if ($request->hasFile('attachment')) {
             $file     = $request->file('attachment');
@@ -352,24 +271,13 @@ class LeaveController extends Controller
             $leave->attachment = $fileName;
         }
 
-        $leave->save();
-
-        $this->leaveService->syncApplicantSignatureFromMobile($leave, $request);
+        DB::transaction(function () use ($leave, $request) {
+            $leave->save();
+            $this->leaveService->syncApplicantSignatureFromMobile($leave, $request);
+        });
         $leave->refresh();
 
-        try {
-            $parentId = $user->parent_id;
-            $lineUserIds = $this->lineManagementMulticastRecipientService->mainOaMulticastLineUserIds(
-                $parentId,
-                LineManagementMulticastRecipientService::MAIN_OA_CONTEXT_LEAVE_REQUEST
-            );
-            if (! empty($lineUserIds)) {
-                $message = $this->lineMessageTemplateService->getLeaveRequestMessage($leave, $user->name);
-                $this->lineMessagingService->multicast($lineUserIds, $message);
-            }
-        } catch (\Exception $e) {
-            Log::error('Line Leave Notification Error: ' . $e->getMessage());
-        }
+        app(\App\Services\LeaveReviewService::class)->notify($leave);
 
         return response()->json([
             'success' => true,
@@ -398,11 +306,12 @@ class LeaveController extends Controller
         $leaveTypeMap = [
             'personal' => 'ลากิจ',
             'emergency_personal' => 'ลากิจฉุกเฉิน',
+            'vacation' => __('ลาพักร้อน'),
             'sick' => 'ลาป่วย',
         ];
         $start = Carbon::parse($item->start_date);
         $end   = Carbon::parse($item->end_date);
-        $days  = ($item->leave_unit ?? 'day') === 'hour' ? 0 : ($start->diffInDays($end) + 1);
+        $days  = $item->leave_unit === 'hour' ? 0 : (float) ($item->total_days ?? ($start->diffInDays($end) + 1));
 
         $data = [
             'id'               => $item->id,
@@ -414,6 +323,8 @@ class LeaveController extends Controller
             'duration'         => $days,
             'reason'           => $item->reason,
             'status'           => $item->status,
+            'rejection_reason' => $item->rejection_reason,
+            'review_log' => json_decode($item->review_log ?? '[]', true),
             'attachment'       => $item->attachment ? asset('storage/upload/leave/' . $item->attachment) : null,
             'position'         => $item->position,
             'employee_code'    => $item->employee_code,
@@ -464,6 +375,7 @@ class LeaveController extends Controller
         $leaveTypeMap = [
             'personal'          => 'ลากิจ',
             'emergency_personal' => 'ลากิจฉุกเฉิน',
+            'vacation' => __('ลาพักร้อน'),
             'sick'              => 'ลาป่วย',
         ];
 
@@ -471,7 +383,7 @@ class LeaveController extends Controller
             $base = $this->formatLeaveResponse($item);
             $start = Carbon::parse($item->start_date);
             $end   = Carbon::parse($item->end_date);
-            $days  = ($item->leave_unit ?? 'day') === 'hour' ? 0 : ($start->diffInDays($end) + 1);
+            $days  = $item->leave_unit === 'hour' ? 0 : (float) ($item->total_days ?? ($start->diffInDays($end) + 1));
             return array_merge($base, [
                 'leave_id'   => $item->id,
                 'type'       => $base['type_label'],

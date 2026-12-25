@@ -246,7 +246,7 @@ class LineMessageTemplateService
      */
     public function getLeaveRequestMessage(Leave $leave, string $guardName): array
     {
-        $leaveTypeMap = ['personal' => 'ลากิจ', 'emergency_personal' => 'ลากิจฉุกเฉิน', 'sick' => 'ลาป่วย'];
+        $leaveTypeMap = ['personal' => 'ลากิจ', 'emergency_personal' => 'ลากิจฉุกเฉิน', 'sick' => 'ลาป่วย', 'vacation' => 'ลาพักร้อน'];
         $typeLabel = $leaveTypeMap[$leave->leave_type] ?? $leave->leave_type;
         $worksite = $this->resolveLeaveWorksite($leave);
         $unitLabel = $worksite['unit_name'];
@@ -425,7 +425,7 @@ class LineMessageTemplateService
      */
     public function getLeaveStatusUpdateMessage(Leave $leave, string $guardName): array
     {
-        $leaveTypeMap = ['personal' => 'ลากิจ', 'emergency_personal' => 'ลากิจฉุกเฉิน', 'sick' => 'ลาป่วย'];
+        $leaveTypeMap = ['personal' => 'ลากิจ', 'emergency_personal' => 'ลากิจฉุกเฉิน', 'sick' => 'ลาป่วย', 'vacation' => 'ลาพักร้อน'];
         $typeLabel = $leaveTypeMap[$leave->leave_type] ?? ($leave->leave_type ?: '-');
         $worksite = $this->resolveLeaveWorksite($leave);
         $unitLabel = $worksite['unit_name'];

@@ -123,6 +123,9 @@ Route::get('/', function () {
 Route::get('home', [HomeController::class, 'index'])->name('home')->middleware(['XSS']);
 Route::get('dashboard', [HomeController::class, 'index'])->name('dashboard')->middleware(['XSS']);
 
+// TOR SYS-19: health endpoint (public, ไม่มี auth/XSS middleware — ให้ container healthcheck ยิงตรง)
+Route::get('up', \App\Http\Controllers\HealthController::class)->name('health');
+
 Route::middleware(['auth', 'XSS'])->group(function (): void {
     Route::get('global-search', [GlobalSearchController::class, 'index'])->name('global-search.index');
     Route::get('global-search.json', [GlobalSearchController::class, 'json'])->name('global-search.json');

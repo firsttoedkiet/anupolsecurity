@@ -11,6 +11,13 @@ services:
       - ./project:/var/www/html
       # TOR SYS-08: ไฟล์ backup อยู่นอก repo tree — ไม่ติด git/ไม่ทับตอน deploy
       - backup-data:/var/www/html/storage/backups
+    # TOR SYS-19: fpm master ตาย = container unhealthy → restart policy จัดการต่อ
+    healthcheck:
+      test: ["CMD", "pgrep", "-f", "php-fpm: master"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
 
   # TOR SYS-06: worker สำหรับ background export / งาน queue
   # เปิดใช้จริง: ตั้ง QUEUE_CONNECTION=database (หรือ redis) ใน project/.env — ถ้าเป็น sync worker จะนอนเฉยๆ
@@ -28,14 +35,21 @@ services:
       TZ: Asia/Bangkok
       QUEUE_CONNECTION: ${QUEUE_CONNECTION:-sync}
     command: sh -c 'if [ "$$QUEUE_CONNECTION" = "sync" ]; then echo "[queue] QUEUE_CONNECTION=sync — งาน queue จะรัน inline ใน request; ตั้งเป็น database/redis เพื่อให้ worker ทำงานจริง"; while true; do sleep 3600; done; fi; php artisan queue:work --sleep=3 --tries=1 --max-time=3600'
+    # TOR SYS-19: worker ตายต้องเห็น (sync mode = loop sleep ถือว่า healthy ตามเจตนา)
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f 'queue:work' >/dev/null || pgrep -f 'sleep 3600' >/dev/null"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     depends_on:
       - app
 
   node-scheduler:
     build: ./node-scheduler
     container_name: anupolsecurity-node-scheduler
-    # restart: always
-    restart: no
+    # TOR SYS-19: ของเดิม restart: no — scheduler ตายแล้วเงียบ (backup/reminders หยุดทั้งดุ้น)
+    restart: unless-stopped
     networks:
       - webnet
     volumes:
@@ -47,6 +61,13 @@ services:
       LARAVEL_INTERNAL_BASE_URL: http://anupolsecurity-nginx/api/internal
       # กำหนดค่าใน docker-php-server/.env (ห้าม commit ค่าจริง)
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN}
+    # TOR SYS-19: node:18-alpine มี busybox pgrep — ตรวจ process scheduler ที่มีจริง
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f 'node' >/dev/null"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     depends_on:
       - app
 

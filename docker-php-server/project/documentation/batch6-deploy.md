@@ -21,6 +21,31 @@
 - **วันหยุด**: catalog + จอตั้งค่าแล้ว แต่ logic ผู้ใช้ (ใครได้หยุดจริง — ออฟฟิต/รปภ.)
   รอ owner decision ตามที่ flag ไว้ใน HelpRegistry/code comment
 
+### 6.16 — SYS-19 uptime hardening (compose + health)
+- **`GET /up`** (HealthController, public ไม่มี auth): ตรวจ DB `select 1` + storageWritable →
+  200 `{status:ok}` / 503 `{status:degraded}` + มี Feature test 3 เคส (ok / db-down 503 / guest)
+- **healthcheck ใส่ทุก container**: app (`pgrep php-fpm master` — ต้อง rebuild image เพราะเพิ่ม
+  procps), queue-worker, node-scheduler, db (`mariadb-admin ping`), nginx (**curl /up =
+  ตรวจทั้งเส้น nginx→fpm→Laravel→DB**), redis (`redis-cli ping`)
+- **`restart: no` → `unless-stopped`** ที่ node-scheduler (php-server) และ nginx —
+  ของเดิม ตายแล้วเงียบทั้งเว็บ/ทั้ง backup
+- **php-fpm tuning** (`docker-php-server/zz-app-tuning.conf` COPY เข้า image):
+  `pm.max_children 40 / start 8 / spare 5–15 / max_requests 500` + เปิด `fpm-status`/`fpm-ping`
+  (fastcgi เท่านั้น ไม่ใช่ HTTP) — **ปรับตาม RAM เซิร์ฟเวอร์**: 40 workers ≈ 1.6–2.4GB,
+  เครื่อง <=4GB ลดเหลือ 20; วิธีดูของจริง `docker stats` ช่วง peak
+- **nginx.conf**: `client_max_body_size` 100M → 30M ให้ตรง local.ini (SYS-12) — อัป >30MB จะ 413
+- **Redis opt-in** (mariadb compose): `docker compose --profile redis up -d` แล้ว set
+  `SESSION_DRIVER=redis CACHE_STORE=redis QUEUE_CONNECTION=redis REDIS_HOST=redis` ใน project/.env —
+  ไม่เปิด 6379 ออก host, `noeviction` (กัน session/queue โดนไล่) — ถ้ายังไม่เอา Redis,
+  QUEUE_CONNECTION=database ก็พอ (jobs table มีแล้วจาก 6.14, worker restart เอง)
+- **⚠️ deploy step**: ต้อง `docker compose build app queue-worker` (Dockerfile เปลี่ยน — procps + fpm conf)
+  ก่อน `up -d` ไม่งั้น healthcheck pgrep ไม่ทำงาน → container จะ unhealthy หลอก
+- **monitoring ต่อเติม**: ให้อุปกรณ์/บริการนอกเครื่อง (Uptime Kuma, Grafana, ฯลฯ) ยิง
+  `https://<host>:8001/up` เป็นระยะ — status code 503 = alert; ดูล้วนๆ บนเครื่องด้วย `docker ps`
+  ( cột STATUS จะมี `(unhealthy)` )
+- **เหลือตาม TOR (ยังไม่ปิด)**: load test 600 users จริง (jmeter/k6) หลังตั้ง fpm แล้ว,
+  multi-instance/HA — อยู่นอกขอบเขต single-host ปัจจุบัน
+
 ### 6.15 — QA fixes หลัง 6.14 (php 8.3 + seeder + front controller)
 - **`public/index.php` + `public/.htaccess` เข้า git แล้ว** (เดิมหายเพราะราก .gitignoreบล็อก
   `docker-php-server/project/public/` ทั้งโฟลเดอร์ — force-add เฉพาะไฟล์จำเป็นแบบ fonts)

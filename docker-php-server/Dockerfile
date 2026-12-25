@@ -3,6 +3,7 @@ FROM php:8.3-fpm
 # Install system dependencies (+ mysql client for db:backup)
 RUN apt-get update && apt-get install -y \
     default-mysql-client \
+    procps \
     build-essential \
     libpng-dev \
     libjpeg-dev \
@@ -62,6 +63,8 @@ WORKDIR /var/www/html
 
 COPY --from=composer:latest /usr/bin/composer /usr/local/bin/composer
 COPY ./local.ini /usr/local/etc/php/conf.d/local.ini
+# TOR SYS-19: php-fpm pool tuning (โหลดทีหลังสุด ชื่อ zz-*)
+COPY ./zz-app-tuning.conf /usr/local/etc/php-fpm.d/zz-app-tuning.conf
 
 RUN chown -R www-data:www-data /var/www/html
 

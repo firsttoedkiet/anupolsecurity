@@ -1,0 +1,38 @@
+[
+  {
+    "role": "patrol",
+    "path": "mobile/",
+    "status": 200,
+    "actual": "/mobile/"
+  },
+  {
+    "role": "owner",
+    "path": "leave",
+    "status": 200,
+    "actual": "/leave"
+  },
+  {
+    "role": "owner",
+    "path": "job-application/create",
+    "status": 200,
+    "actual": "/job-application/create"
+  },
+  {
+    "role": "owner",
+    "path": "payroll",
+    "status": 200,
+    "actual": "/payroll"
+  },
+  {
+    "role": "owner",
+    "path": "disciplinary-action/create",
+    "status": 200,
+    "actual": "/disciplinary-action/create"
+  },
+  {
+    "role": "owner",
+    "path": "resignation-form",
+    "status": 200,
+    "actual": "/resignation-form"
+  }
+]

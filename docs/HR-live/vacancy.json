@@ -1,0 +1,62 @@
+[
+  {
+    "role": "owner",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "owner",
+    "action": "return",
+    "result": "HR-1 / v2 · QA14-vacancy\nเปิดอัตรา\t—\t25/12/2026\n\tส่งกลับแก้ไข\t\nส่งใหม่"
+  },
+  {
+    "role": "hr",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "hr",
+    "action": "resubmit",
+    "result": "HR-1 / v3 · QA14-vacancy\nเปิดอัตรา\t—\t25/12/2026\n\tรอพิจารณา\t"
+  },
+  {
+    "role": "owner",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "owner",
+    "action": "approve",
+    "result": "HR-1 / v4 · QA14-vacancy\nเปิดอัตรา\t—\t25/12/2026\n\tอนุมัติแล้ว\t\nลงประกาศ"
+  },
+  {
+    "role": "hr",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "hr",
+    "action": "publish",
+    "result": "HR-1 / v5 · QA14-vacancy\nเปิดอัตรา\t—\t25/12/2026\n\tประกาศแล้ว\t\nบันทึกสัมภาษณ์"
+  },
+  {
+    "role": "hr",
+    "action": "interview",
+    "result": "HR-1 / v6 · QA14-vacancy\nเปิดอัตรา\t—\t25/12/2026\n\tสัมภาษณ์แล้ว\t\nปิดอัตรา"
+  },
+  {
+    "role": "hr",
+    "action": "fill",
+    "result": "HR-1 / v7 · QA14-vacancy\nเปิดอัตรา\t—\t25/12/2026\n25/12/2026\tปิดอัตรา\t"
+  },
+  {
+    "role": "hr",
+    "path": "hr/records/1/print",
+    "status": 200,
+    "actual": "/hr/records/1/print"
+  }
+]

@@ -176,10 +176,72 @@
         </div>
 
         <div class="col-sm-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5>{{ __('ประเภทการลา (Leave Types)') }}</h5>
+                    <small class="text-muted">{{ __('แก้ชื่อ/เรียงลำดับ/เพิ่ม-ลบประเภทรายบริษัท — อย่างน้อย 1 รายการ ตัวอักษรย่อต้องเป็น a-z0-9_- ความยาว 2-30; ล้างทั้งหมด = คืนค่าเริ่มต้น 5 ชนิด') }}</small>
+                </div>
+                <div class="card-body">
+                    @php
+                        $leaveTypeRows = json_decode((string) ($settings['leave_types'] ?? ''), true);
+                        if (! is_array($leaveTypeRows) || $leaveTypeRows === []) {
+                            $leaveTypeRows = array_map(
+                                fn ($v, $l) => ['value' => $v, 'label' => $l],
+                                array_keys(\App\Support\LeaveTypeCatalog::DEFAULTS),
+                                array_values(\App\Support\LeaveTypeCatalog::DEFAULTS)
+                            );
+                        }
+                    @endphp
+                    <div id="leave-type-rows">
+                        @foreach ($leaveTypeRows as $row)
+                            <div class="row g-2 mb-2 leave-type-row">
+                                <div class="col-md-4">
+                                    <input type="text" name="leave_types_rows[][value]" value="{{ $row['value'] ?? '' }}"
+                                        class="form-control" placeholder="เช่น personal" maxlength="30">
+                                </div>
+                                <div class="col-md-6">
+                                    <input type="text" name="leave_types_rows[][label]" value="{{ $row['label'] ?? '' }}"
+                                        class="form-control" placeholder="ชื่อที่แสดง เช่น ลากิจ" maxlength="60">
+                                </div>
+                                <div class="col-md-2 d-grid">
+                                    <button type="button" class="btn btn-outline-danger btn-sm leave-type-remove">{{ __('ลบ') }}</button>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="leave-type-add">
+                        <i class="ti ti-plus align-text-bottom"></i> {{ __('เพิ่มประเภท') }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-12">
             <div class="text-end">
                 {{ Form::submit(__('Save'), ['class' => 'btn btn-secondary btn-rounded']) }}
             </div>
         </div>
+
+        <script>
+        (function () {
+            var wrap = document.getElementById('leave-type-rows');
+            if (!wrap) return;
+            document.getElementById('leave-type-add').addEventListener('click', function () {
+                var row = document.createElement('div');
+                row.className = 'row g-2 mb-2 leave-type-row';
+                row.innerHTML = '<div class="col-md-4"><input type="text" name="leave_types_rows[][value]" class="form-control" placeholder="เช่น personal" maxlength="30"></div>'
+                    + '<div class="col-md-6"><input type="text" name="leave_types_rows[][label]" class="form-control" placeholder="ชื่อที่แสดง เช่น ลากิจ" maxlength="60"></div>'
+                    + '<div class="col-md-2 d-grid"><button type="button" class="btn btn-outline-danger btn-sm leave-type-remove">ลบ</button></div>';
+                wrap.appendChild(row);
+            });
+            wrap.addEventListener('click', function (e) {
+                if (e.target && e.target.classList.contains('leave-type-remove')) {
+                    var r = e.target.closest('.leave-type-row');
+                    if (r) r.remove();
+                }
+            });
+        })();
+        </script>
     </div>
     {{ Form::close() }}
 @endsection

@@ -30,6 +30,7 @@ class GeneralSetting extends Model
         'withdraw_new_weekly_max',
         'withdraw_new_phase_max',
         'expiry_warn_days',
+        'leave_types',
     ];
 
     protected $casts = [
@@ -83,6 +84,7 @@ class GeneralSetting extends Model
             'withdraw_new_weekly_max' => '7',
             'withdraw_new_phase_max' => '7',
             'expiry_warn_days' => '7',
+            'leave_types' => null,
         ];
     }
 }

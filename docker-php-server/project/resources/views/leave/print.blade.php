@@ -168,11 +168,14 @@
                         </div>
                     </div>
 
-                    <div class="d-flex align-items-end leave-section">
+                    <div class="d-flex align-items-end leave-section flex-wrap">
                         <span class="me-3">เรื่อง ขออนุญาตลา</span>
-                        <span class="leave-checkbox mb-1 {{ $leave->leave_type === 'personal' ? 'checked' : '' }}">{{ $leave->leave_type === 'personal' ? '✓' : '' }}</span> <span class="me-3">ลากิจ</span>
-                        <span class="leave-checkbox mb-1 {{ $leave->leave_type === 'emergency_personal' ? 'checked' : '' }}">{{ $leave->leave_type === 'emergency_personal' ? '✓' : '' }}</span> <span class="me-3">ลากิจฉุกเฉิน</span>
-                        <span class="leave-checkbox mb-1 {{ $leave->leave_type === 'sick' ? 'checked' : '' }}">{{ $leave->leave_type === 'sick' ? '✓' : '' }}</span> <span>ลาป่วย</span>
+                        @foreach (\App\Support\LeaveTypeCatalog::options((int) $leave->parent_id) as $ltValue => $ltLabel)
+                            <span class="d-inline-flex align-items-center me-3">
+                                <span class="leave-checkbox mb-1 {{ $leave->leave_type === $ltValue ? 'checked' : '' }}">{{ $leave->leave_type === $ltValue ? '✓' : '' }}</span>
+                                <span>{{ $ltLabel }}</span>
+                            </span>
+                        @endforeach
                     </div>
 
                     <div class="leave-section">

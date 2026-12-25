@@ -166,16 +166,18 @@
                                         @endif
 
                                         <td>
-                                            @if ($leave->leave_type == 'personal')
-                                                <span class="badge bg-primary">{{ __('ลากิจ') }}</span>
-                                            @elseif ($leave->leave_type == 'emergency_personal')
-                                                <span class="badge bg-warning text-dark">{{ __('ลากิจฉุกเฉิน') }}</span>
-                                            @elseif ($leave->leave_type == 'sick')
-                                                <span class="badge bg-danger">{{ __('ลาป่วย') }}</span>
-                                            @elseif ($leave->leave_type == 'vacation' || $leave->leave_type == 'other')
-                                                <span class="badge bg-info">{{ $leave->leave_type == 'vacation' ? __('ลาพักผ่อน') : __('ลาอื่นๆ') }}</span>
-                                            @elseif (!empty($leave->leave_type))
-                                                <span class="badge bg-secondary">{{ $leave->leave_type }}</span>
+                                            @php
+                                                $ltType = (string) $leave->leave_type;
+                                                $ltBadge = match ($ltType) {
+                                                    'personal' => 'bg-primary',
+                                                    'emergency_personal' => 'bg-warning text-dark',
+                                                    'sick' => 'bg-danger',
+                                                    'vacation', 'other' => 'bg-info',
+                                                    default => 'bg-secondary',
+                                                };
+                                            @endphp
+                                            @if ($ltType !== '')
+                                                <span class="badge {{ $ltBadge }}">{{ \App\Support\LeaveTypeCatalog::label($ltType) }}</span>
                                             @elseif (!empty($leave->reason))
                                                 <span class="text-muted" title="{{ $leave->reason }}">{{ Str::limit($leave->reason, 20) }}</span>
                                             @else

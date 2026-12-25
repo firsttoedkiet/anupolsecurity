@@ -52,11 +52,7 @@ class LeaveController extends Controller
         $paginated = $query->paginate($perPage);
         $leaves = $paginated->items();
 
-        $leaveTypeMap = [
-            'personal'          => 'ลากิจ',
-            'emergency_personal' => 'ลากิจฉุกเฉิน',
-            'sick'              => 'ลาป่วย',
-        ];
+        $leaveTypeMap = \App\Support\LeaveTypeCatalog::options();
 
         $pid = parentId();
         $data = collect($leaves)->map(function ($item) use ($pid) {
@@ -194,11 +190,7 @@ class LeaveController extends Controller
         $paginated = $query->paginate($perPage);
         $leaves = $paginated->items();
 
-        $leaveTypeMap = [
-            'personal'          => 'ลากิจ',
-            'emergency_personal' => 'ลากิจฉุกเฉิน',
-            'sick'              => 'ลาป่วย',
-        ];
+        $leaveTypeMap = \App\Support\LeaveTypeCatalog::options();
 
         $data = collect($leaves)->map(function ($item) use ($leaveTypeMap) {
             $start = Carbon::parse($item->start_date);
@@ -417,11 +409,7 @@ class LeaveController extends Controller
 
     private function formatLeaveResponse(Leave $item): array
     {
-        $leaveTypeMap = [
-            'personal' => 'ลากิจ',
-            'emergency_personal' => 'ลากิจฉุกเฉิน',
-            'sick' => 'ลาป่วย',
-        ];
+        $leaveTypeMap = \App\Support\LeaveTypeCatalog::options((int) $item->parent_id);
         $start = Carbon::parse($item->start_date);
         $end   = Carbon::parse($item->end_date);
         $days  = ($item->leave_unit ?? 'day') === 'hour' ? 0 : ($start->diffInDays($end) + 1);
@@ -483,11 +471,7 @@ class LeaveController extends Controller
 
         $paginated = $query->paginate($perPage);
 
-        $leaveTypeMap = [
-            'personal'          => 'ลากิจ',
-            'emergency_personal' => 'ลากิจฉุกเฉิน',
-            'sick'              => 'ลาป่วย',
-        ];
+        $leaveTypeMap = \App\Support\LeaveTypeCatalog::options();
 
         $data = collect($paginated->items())->map(function ($item) {
             $base = $this->formatLeaveResponse($item);

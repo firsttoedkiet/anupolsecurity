@@ -83,6 +83,13 @@ class GeneralSettingsController extends Controller
             }
         }
 
+        // TOR SYS-17: catalog ประเภทการลา — ล้างทั้งหมด/null = คืน default ของระบบ
+        if ($request->has('leave_types_rows')) {
+            $rows = $request->input('leave_types_rows');
+            $clean = \App\Support\LeaveTypeCatalog::normalizeRows(is_array($rows) ? $rows : []);
+            $data['leave_types'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
+        }
+
         GeneralSetting::updateOrCreate(
             ['parent_id' => $parentId],
             $data

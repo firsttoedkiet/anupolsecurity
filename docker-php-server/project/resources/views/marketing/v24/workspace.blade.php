@@ -102,6 +102,34 @@
                 </div>
             </div>
 
+            {{-- Guided Next-Step Banner when user has pending inbox items --}}
+            @if (($counts['inbox'] ?? 0) > 0)
+                @php $firstInboxItem = $tab === 'inbox' ? $items->first() : null; @endphp
+                <div class="mkt-section-box-muted mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="mkt-pill mkt-pill-warning"><i class="ti ti-bell-ringing"></i> {{ __('รอคุณดำเนินการ') }} {{ $counts['inbox'] }} {{ __('รายการ') }}</span>
+                        <span class="small text-dark">
+                            @if ($firstInboxItem)
+                                {{ __('รายการถัดไป') }}: <strong>{{ $firstInboxItem['code'] }}</strong> ({{ $firstInboxItem['title'] }})
+                            @else
+                                {{ __('คลิกดูแท็บ "งานที่ได้รับ / รอตรวจ" เพื่อดำเนินการขั้นถัดไปทันที') }}
+                            @endif
+                        </span>
+                    </div>
+                    <div>
+                        @if ($firstInboxItem)
+                            <a href="{{ $firstInboxItem['url'] }}" class="btn btn-sm btn-primary">
+                                <i class="ti ti-player-play me-1"></i> {{ __('ดำเนินการรายการนี้ทันที') }}
+                            </a>
+                        @else
+                            <a href="{{ route('marketing.v24.workspace', ['tab' => 'inbox']) }}" class="btn btn-sm btn-primary">
+                                <i class="ti ti-inbox me-1"></i> {{ __('เปิดคิวงานที่รอตรวจ') }}
+                            </a>
+                        @endif
+                    </div>
+                </div>
+            @endif
+
             {{-- Tabs, Type Filters & Quick Search --}}
             <div class="card mkt-card">
                 <div class="card-header d-flex flex-column gap-3">
@@ -118,10 +146,14 @@
                             @endphp
                             @foreach ($tabs as $tKey => [$tLabel, $tCount])
                                 <li class="nav-item">
-                                    <a class="nav-link {{ $tab === $tKey ? 'active' : '' }}"
+                                    <a class="nav-link d-inline-flex align-items-center gap-1 {{ $tab === $tKey ? 'active' : '' }}"
                                        href="{{ route('marketing.v24.workspace', ['tab' => $tKey, 'type' => $docType]) }}">
-                                        {{ $tLabel }}
-                                        <span class="badge {{ $tab === $tKey ? 'bg-white text-primary' : 'bg-light text-dark border' }} ms-1">{{ $tCount }}</span>
+                                        <span>{{ $tLabel }}</span>
+                                        @if ($tKey === 'inbox' && $tCount > 0)
+                                            <span class="mkt-notif-dot ms-1">{{ $tCount }}</span>
+                                        @else
+                                            <span class="badge {{ $tab === $tKey ? 'bg-white text-primary' : 'bg-light text-dark border' }} ms-1">{{ $tCount }}</span>
+                                        @endif
                                     </a>
                                 </li>
                             @endforeach

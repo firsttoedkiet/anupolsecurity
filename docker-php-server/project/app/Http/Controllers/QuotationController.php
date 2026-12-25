@@ -249,10 +249,12 @@ class QuotationController extends Controller
             \App\Models\SiteSurveyInfo::where('id', $quotation->site_survey_info_id)
                 ->where('parent_id', parentId())
                 ->update(['quotation_id' => $quotation->id]);
+        }
 
+        if (\Illuminate\Support\Facades\Route::has('marketing.v24.quotation.show')) {
             return redirect()
                 ->route('marketing.v24.quotation.show', $quotation->id)
-                ->with('success', __('สร้างใบเสนอราคาจากผลสำรวจเรียบร้อยแล้ว พร้อมส่งให้ผู้บริหารอนุมัติ'));
+                ->with('success', __('สร้างใบเสนอราคาเรียบร้อยแล้ว — กดส่งหัวหน้าการตลาดตรวจสอบได้ที่แถบด้านขวา'));
         }
 
         return redirect()->route('quotation.index')->with('success', __('Quotation successfully created.'));
@@ -458,6 +460,12 @@ class QuotationController extends Controller
                     'price_per_month' => $request->price_per_month[$key] ?? 0,
                 ]);
             }
+        }
+
+        if (\Illuminate\Support\Facades\Route::has('marketing.v24.quotation.show')) {
+            return redirect()
+                ->route('marketing.v24.quotation.show', $quotation->id)
+                ->with('success', __('บันทึกการแก้ไขใบเสนอราคาเรียบร้อยแล้ว — สามารถกดส่งตรวจสอบได้ที่แถบด้านขวา'));
         }
 
         return redirect()->route('quotation.index')->with('success', __('Quotation successfully updated.'));

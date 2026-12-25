@@ -1,0 +1,697 @@
+@extends('layouts.app')
+
+@section('page-title')
+    {{ __('Warehouse Overview') }}
+@endsection
+
+@section('breadcrumb')
+    <ul class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">{{ __('Dashboard') }}</a></li>
+        <li class="breadcrumb-item active">{{ __('Warehouse Overview') }}</li>
+    </ul>
+@endsection
+
+@section('content')
+    @php
+        $kpis = $kpis ?? [];
+        $roleFlags = $role_flags ?? [];
+        $flow01Queues = collect($flow01_queues ?? []);
+        $flow02Prs = collect($flow02_queues['prs'] ?? []);
+        $flow02Pos = collect($flow02_queues['pos'] ?? []);
+        $flow02Grs = collect($flow02_queues['grs_3way'] ?? []);
+        $flow02Total = $flow02Prs->count() + $flow02Pos->count() + $flow02Grs->count();
+        $flow03Queues = collect($flow03_queues ?? []);
+        $flow04Queues = collect($flow04_queues ?? []);
+
+        $rawAlerts = $low_stock_alerts ?? [];
+        if (is_array($rawAlerts) && (array_key_exists('open', $rawAlerts) || array_key_exists('resolved', $rawAlerts))) {
+            $openLowAlerts = collect($rawAlerts['open'] ?? []);
+            $resolvedLowAlerts = collect($rawAlerts['resolved'] ?? []);
+        } else {
+            $allLowAlerts = collect($rawAlerts);
+            $openLowAlerts = $allLowAlerts->where('status', 'open')->values();
+            $resolvedLowAlerts = $allLowAlerts->whereIn('status', ['pr_created', 'reviewed_no_order'])->values();
+        }
+
+        $roleBadges = [];
+        if (!empty($roleFlags['is_warehouse'])) {
+            $roleBadges[] = __('คลังสินค้า');
+        }
+        if (!empty($roleFlags['is_purchasing'])) {
+            $roleBadges[] = __('จัดซื้อ');
+        }
+        if (!empty($roleFlags['is_finance'])) {
+            $roleBadges[] = __('การเงินและบัญชี');
+        }
+        if (!empty($roleFlags['can_approve'])) {
+            $roleBadges[] = __('ผู้อนุมัติ');
+        }
+        if (empty($roleBadges)) {
+            $roleBadges[] = __('ผู้ปฏิบัติงานคลัง');
+        }
+
+        $kpiPendingReq = (int) ($kpis['pending_requisitions'] ?? $flow01Queues->count());
+        $kpiPendingProc = (int) ($kpis['pending_procurement'] ?? ($flow02Prs->count() + $flow02Pos->count()));
+        $kpiPendingRet = (int) ($kpis['pending_uniform_returns'] ?? $flow03Queues->count());
+        $kpiPendingCount = (int) ($kpis['pending_stock_counts'] ?? $flow04Queues->count());
+        $kpiLowStock = (int) ($kpis['open_low_stock_alerts'] ?? $openLowAlerts->count());
+        $kpi3Way = (int) ($kpis['pending_3way_match'] ?? $flow02Grs->count());
+    @endphp
+
+    {{-- Operational Command Header --}}
+    <div class="wh-dash-header">
+        <div>
+            <h4 class="wh-dash-title">{{ __('Warehouse Overview') }}</h4>
+            <p class="wh-dash-subtitle">
+                {{ __('คิวงานคลังสินค้า จัดซื้อ ตรวจรับ และแจ้งเตือนสต็อกต่ำตามสิทธิ์ของคุณ') }}
+                <span class="ms-2 d-inline-flex flex-wrap gap-1 align-middle">
+                    @foreach ($roleBadges as $rb)
+                        <span class="badge bg-light text-dark border fw-normal">{{ $rb }}</span>
+                    @endforeach
+                </span>
+            </p>
+        </div>
+        <div class="wh-dash-actions">
+            <form method="POST" action="{{ route('warehouse.dashboard.check-low-stock') }}" class="d-inline">
+                @csrf
+                <button type="submit" class="btn btn-primary btn-sm">
+                    <i class="ti ti-refresh me-1"></i>{{ __('Check Low Stock Now') }}
+                </button>
+            </form>
+            @if (Gate::check('create stock requisition'))
+                <a href="{{ route('stock-requisition.create') }}" class="btn btn-outline-secondary btn-sm">
+                    <i class="ti ti-file-plus me-1"></i>{{ __('เปิดใบเบิก') }}
+                </a>
+            @endif
+            @if (Gate::check('create purchase request'))
+                <a href="{{ route('purchase-request.create') }}" class="btn btn-outline-secondary btn-sm">
+                    <i class="ti ti-shopping-cart-plus me-1"></i>{{ __('สร้างใบขอซื้อ (PR)') }}
+                </a>
+            @endif
+        </div>
+    </div>
+
+    {{-- Compact Operational KPI Strip --}}
+    <div class="wh-dash-strip" role="region" aria-label="{{ __('สรุปงานค้างคลังสินค้า') }}">
+        <div class="wh-dash-kpi" style="--wh-kpi-accent: #1e3a5f;">
+            <div class="wh-dash-kpi-label">{{ __('ใบเบิกค้างดำเนินการ') }}</div>
+            <div class="wh-dash-kpi-value">{{ number_format($kpiPendingReq) }}</div>
+            <div class="wh-dash-kpi-meta">{{ __('Flow 01 เบิกจ่าย') }}</div>
+        </div>
+        <div class="wh-dash-kpi" style="--wh-kpi-accent: #2563eb;">
+            <div class="wh-dash-kpi-label">{{ __('งานจัดซื้อรอดำเนินการ') }}</div>
+            <div class="wh-dash-kpi-value">{{ number_format($kpiPendingProc) }}</div>
+            <div class="wh-dash-kpi-meta">{{ __('PR และ PO ค้าง') }}</div>
+        </div>
+        <div class="wh-dash-kpi {{ $kpi3Way > 0 ? 'is-warn' : '' }}" style="--wh-kpi-accent: {{ $kpi3Way > 0 ? '#d97706' : '#cbd5e1' }};">
+            <div class="wh-dash-kpi-label">{{ __('รอตรวจ 3-Way / ชำระเงิน') }}</div>
+            <div class="wh-dash-kpi-value">{{ number_format($kpi3Way) }}</div>
+            <div class="wh-dash-kpi-meta">{{ __('ใบรับของ (GR)') }}</div>
+        </div>
+        <div class="wh-dash-kpi" style="--wh-kpi-accent: #0d9488;">
+            <div class="wh-dash-kpi-label">{{ __('รับคืนชุดมือสองรอส่งบัญชี') }}</div>
+            <div class="wh-dash-kpi-value">{{ number_format($kpiPendingRet) }}</div>
+            <div class="wh-dash-kpi-meta">{{ __('Flow 03 รับคืนชุด') }}</div>
+        </div>
+        <div class="wh-dash-kpi" style="--wh-kpi-accent: #475569;">
+            <div class="wh-dash-kpi-label">{{ __('ใบตรวจนับสต็อกค้าง') }}</div>
+            <div class="wh-dash-kpi-value">{{ number_format($kpiPendingCount) }}</div>
+            <div class="wh-dash-kpi-meta">{{ __('Flow 04 ตรวจนับ') }}</div>
+        </div>
+        <div class="wh-dash-kpi {{ $kpiLowStock > 0 ? 'is-alert' : '' }}" style="--wh-kpi-accent: {{ $kpiLowStock > 0 ? '#b91c1c' : '#15803d' }};">
+            <div class="wh-dash-kpi-label">{{ __('สินค้าต่ำกว่าจุดสั่งซื้อ') }}</div>
+            <div class="wh-dash-kpi-value">{{ number_format($kpiLowStock) }}</div>
+            <div class="wh-dash-kpi-meta">{{ $kpiLowStock > 0 ? __('ต้องพิจารณาเปิด PR') : __('สต็อกอยู่ในเกณฑ์ปกติ') }}</div>
+        </div>
+    </div>
+
+    {{-- 2-Column Operational Workspace --}}
+    <div class="row g-3 align-items-stretch">
+        {{-- Left Column: Flow 00 Role-Based Work Queue --}}
+        <div class="col-12 col-xl-7">
+            <div class="wh-dash-panel">
+                <div class="wh-dash-panel-head">
+                    <h5 class="wh-dash-panel-title">
+                        <i class="ti ti-list-check text-primary"></i>
+                        {{ __('คิวงานตามกระบวนการคลังสินค้า') }}
+                    </h5>
+                    <span class="text-muted small">{{ __('แสดงรายการล่าสุดที่ต้องติดตาม') }}</span>
+                </div>
+
+                <ul class="nav nav-tabs wh-dash-tabs" id="whQueueTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="tab-flow01-btn" data-bs-toggle="tab" data-bs-target="#tab-flow01" type="button" role="tab">
+                            {{ __('เบิกจ่ายสินค้า') }}
+                            <span class="wh-dash-tab-count">{{ $flow01Queues->count() }}</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="tab-flow02-btn" data-bs-toggle="tab" data-bs-target="#tab-flow02" type="button" role="tab">
+                            {{ __('จัดซื้อและตรวจรับ') }}
+                            <span class="wh-dash-tab-count">{{ $flow02Total }}</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="tab-flow03-btn" data-bs-toggle="tab" data-bs-target="#tab-flow03" type="button" role="tab">
+                            {{ __('รับคืนชุดมือสอง') }}
+                            <span class="wh-dash-tab-count">{{ $flow03Queues->count() }}</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="tab-flow04-btn" data-bs-toggle="tab" data-bs-target="#tab-flow04" type="button" role="tab">
+                            {{ __('ตรวจนับสต็อก') }}
+                            <span class="wh-dash-tab-count">{{ $flow04Queues->count() }}</span>
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="wh-dash-panel-body tab-content" id="whQueueTabsContent">
+                    {{-- Flow 01: Stock Requisitions --}}
+                    <div class="tab-pane fade show active" id="tab-flow01" role="tabpanel">
+                        @if ($flow01Queues->isEmpty())
+                            <div class="wh-dash-empty">
+                                <div class="wh-dash-empty-title">{{ __('ไม่มีใบเบิกค้างดำเนินการ') }}</div>
+                                <div class="wh-dash-empty-sub">{{ __('ใบเบิกทั้งหมดได้รับการจัดการเรียบร้อยแล้ว หรือเริ่มต้นเปิดใบเบิกรายการใหม่ได้ทันที') }}</div>
+                                <div class="d-flex justify-content-center gap-2 flex-wrap">
+                                    @if (Gate::check('create stock requisition'))
+                                        <a href="{{ route('stock-requisition.create') }}" class="btn btn-primary btn-sm">{{ __('เปิดใบเบิก') }}</a>
+                                    @endif
+                                    <a href="{{ route('stock-requisition.index') }}" class="btn btn-outline-secondary btn-sm">{{ __('ดูรายการใบเบิกทั้งหมด') }}</a>
+                                </div>
+                            </div>
+                        @else
+                            <div class="table-responsive">
+                                <table class="table wh-dash-table align-middle">
+                                    <thead>
+                                        <tr>
+                                            <th>{{ __('เลขที่เอกสาร') }}</th>
+                                            <th>{{ __('ผู้ขอเบิก') }}</th>
+                                            <th class="text-center">{{ __('รายการ') }}</th>
+                                            <th>{{ __('สถานะ') }}</th>
+                                            <th class="text-end">{{ __('จัดการ') }}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach ($flow01Queues as $req)
+                                            @php
+                                                $reqBadge = match($req->status) {
+                                                    'disputed' => 'danger',
+                                                    'dispatched' => 'info',
+                                                    'approved' => 'primary',
+                                                    default => 'warning',
+                                                };
+                                            @endphp
+                                            <tr>
+                                                <td class="fw-semibold wh-num">{{ $req->requisition_no ?? ('REQ-' . $req->id) }}</td>
+                                                <td>{{ $req->requester?->name ?? $req->requester_name ?? '-' }}</td>
+                                                <td class="text-center wh-num">{{ $req->items?->count() ?? 0 }}</td>
+                                                <td>
+                                                    <span class="badge bg-{{ $reqBadge }}">
+                                                        {{ \App\Models\StockRequisition::$statuses[$req->status] ?? $req->status }}
+                                                    </span>
+                                                </td>
+                                                <td class="text-end">
+                                                    <a href="{{ route('stock-requisition.show', encrypt($req->id)) }}" class="btn btn-outline-primary btn-sm">
+                                                        {{ __('เปิดดู') }}
+                                                    </a>
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="mt-2 text-end">
+                                <a href="{{ route('stock-requisition.index') }}" class="small text-decoration-none">{{ __('ดูรายการใบเบิกทั้งหมด') }}</a>
+                            </div>
+                        @endif
+                    </div>
+
+                    {{-- Flow 02: Procurement (PR / PO / GR 3-Way Match) --}}
+                    <div class="tab-pane fade" id="tab-flow02" role="tabpanel">
+                        @if ($flow02Total === 0)
+                            <div class="wh-dash-empty">
+                                <div class="wh-dash-empty-title">{{ __('ไม่มีงานจัดซื้อหรือตรวจรับค้างดำเนินการ') }}</div>
+                                <div class="wh-dash-empty-sub">{{ __('ใบขอซื้อ ใบสั่งซื้อ และใบรับของทั้งหมดผ่านการตรวจสอบแล้ว') }}</div>
+                                <div class="d-flex justify-content-center gap-2 flex-wrap">
+                                    @if (Gate::check('create purchase request'))
+                                        <a href="{{ route('purchase-request.create') }}" class="btn btn-primary btn-sm">{{ __('สร้างใบขอซื้อ (PR)') }}</a>
+                                    @endif
+                                    <a href="{{ route('purchase-order.index') }}" class="btn btn-outline-secondary btn-sm">{{ __('ไปที่ใบสั่งซื้อ') }}</a>
+                                </div>
+                            </div>
+                        @else
+                            {{-- GR Pending 3-Way Match / Payment --}}
+                            <div class="wh-dash-subhead">
+                                <span>{{ __('ใบรับของรอตรวจ 3-Way Match / ชำระเงิน') }}</span>
+                                <span class="badge bg-light text-dark border wh-num">{{ $flow02Grs->count() }}</span>
+                            </div>
+                            @if ($flow02Grs->isEmpty())
+                                <p class="text-muted small mb-3">{{ __('ไม่มีใบรับของรอตรวจสอบการเงินในขณะนี้') }}</p>
+                            @else
+                                <div class="table-responsive mb-3">
+                                    <table class="table wh-dash-table align-middle">
+                                        <thead>
+                                            <tr>
+                                                <th>{{ __('เลขที่ GR') }}</th>
+                                                <th>{{ __('เงื่อนไขชำระ') }}</th>
+                                                <th>{{ __('3-Way Match') }}</th>
+                                                <th>{{ __('สถานะชำระ') }}</th>
+                                                <th class="text-end">{{ __('จัดการ') }}</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach ($flow02Grs as $gr)
+                                                @php
+                                                    $grTerm = $gr->payment_term_type ?? $gr->purchaseOrder?->payment_term_type ?? 'credit';
+                                                    $grMatch = $gr->three_way_match_status ?? 'pending';
+                                                    $grPay = $gr->payment_status ?? 'unpaid';
+                                                    $matchBadge = match($grMatch) {
+                                                        'matched' => 'success',
+                                                        'on_hold' => 'danger',
+                                                        default => 'warning',
+                                                    };
+                                                    $payBadge = match($grPay) {
+                                                        'paid' => 'success',
+                                                        'ap_recorded' => 'info',
+                                                        default => 'secondary',
+                                                    };
+                                                @endphp
+                                                <tr>
+                                                    <td class="fw-semibold wh-num">{{ $gr->reference_no }}</td>
+                                                    <td>
+                                                        <span class="badge bg-{{ $grTerm === 'cod' ? 'warning text-dark' : 'light text-dark border' }}">
+                                                            {{ $grTerm === 'cod' ? __('COD') : __('เครดิต') }}
+                                                        </span>
+                                                    </td>
+                                                    <td>
+                                                        <span class="badge bg-{{ $matchBadge }}">
+                                                            {{ $grMatch === 'matched' ? __('ตรงกันแล้ว') : ($grMatch === 'on_hold' ? __('พักการจ่าย') : __('รอตรวจสอบ')) }}
+                                                        </span>
+                                                    </td>
+                                                    <td>
+                                                        <span class="badge bg-{{ $payBadge }}">
+                                                            {{ $grPay === 'paid' ? __('ชำระเงินแล้ว') : ($grPay === 'ap_recorded' ? __('บันทึก AP แล้ว') : __('ยังไม่ชำระ')) }}
+                                                        </span>
+                                                    </td>
+                                                    <td class="text-end">
+                                                        <a href="{{ route('goods-receipt.show', encrypt($gr->id)) }}" class="btn btn-outline-primary btn-sm">
+                                                            {{ __('ตรวจสอบ') }}
+                                                        </a>
+                                                    </td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            @endif
+
+                            {{-- Pending PRs --}}
+                            <div class="wh-dash-subhead">
+                                <span>{{ __('ใบขอสั่งซื้อ (PR) รอพิจารณา') }}</span>
+                                <span class="badge bg-light text-dark border wh-num">{{ $flow02Prs->count() }}</span>
+                            </div>
+                            @if ($flow02Prs->isEmpty())
+                                <p class="text-muted small mb-3">{{ __('ไม่มีใบขอสั่งซื้อค้างพิจารณา') }}</p>
+                            @else
+                                <div class="table-responsive mb-3">
+                                    <table class="table wh-dash-table align-middle">
+                                        <thead>
+                                            <tr>
+                                                <th>{{ __('เลขที่ PR') }}</th>
+                                                <th>{{ __('ผู้ขอซื้อ / หน่วยงาน') }}</th>
+                                                <th>{{ __('สถานะ') }}</th>
+                                                <th class="text-end">{{ __('จัดการ') }}</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach ($flow02Prs as $pr)
+                                                <tr>
+                                                    <td class="fw-semibold wh-num">{{ $pr->reference_no ?? $pr->document_no }}</td>
+                                                    <td>{{ $pr->requester_name ?? $pr->department ?? '-' }}</td>
+                                                    <td>
+                                                        <span class="badge bg-{{ $pr->status === 'approved' ? 'success' : 'warning' }}">
+                                                            {{ \App\Models\PurchaseRequest::$statuses[$pr->status] ?? $pr->status }}
+                                                        </span>
+                                                    </td>
+                                                    <td class="text-end">
+                                                        <a href="{{ route('purchase-request.show', encrypt($pr->id)) }}" class="btn btn-outline-primary btn-sm">
+                                                            {{ __('เปิดดู') }}
+                                                        </a>
+                                                    </td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            @endif
+
+                            {{-- Active / Partial POs --}}
+                            <div class="wh-dash-subhead">
+                                <span>{{ __('ใบสั่งซื้อ (PO) กำลังดำเนินการ') }}</span>
+                                <span class="badge bg-light text-dark border wh-num">{{ $flow02Pos->count() }}</span>
+                            </div>
+                            @if ($flow02Pos->isEmpty())
+                                <p class="text-muted small mb-0">{{ __('ไม่มีใบสั่งซื้อที่รอรับของในขณะนี้') }}</p>
+                            @else
+                                <div class="table-responsive">
+                                    <table class="table wh-dash-table align-middle">
+                                        <thead>
+                                            <tr>
+                                                <th>{{ __('เลขที่ PO') }}</th>
+                                                <th>{{ __('ผู้ขาย / ถึง') }}</th>
+                                                <th>{{ __('สถานะ') }}</th>
+                                                <th class="text-end">{{ __('จัดการ') }}</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach ($flow02Pos as $po)
+                                                <tr>
+                                                    <td class="fw-semibold wh-num">{{ $po->reference_no ?? $po->document_no }}</td>
+                                                    <td>{{ $po->vendor?->name ?? $po->to ?? '-' }}</td>
+                                                    <td>
+                                                        <span class="badge bg-{{ $po->status === 'emergency_pending_approval' ? 'danger' : ($po->status === 'submitted' ? 'primary' : 'warning') }}">
+                                                            {{ \App\Models\PurchaseOrder::$statuses[$po->status] ?? $po->status }}
+                                                        </span>
+                                                    </td>
+                                                    <td class="text-end">
+                                                        <a href="{{ route('purchase-order.show', encrypt($po->id)) }}" class="btn btn-outline-primary btn-sm">
+                                                            {{ __('เปิดดู') }}
+                                                        </a>
+                                                    </td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            @endif
+                        @endif
+                    </div>
+
+                    {{-- Flow 03: Uniform Buyback --}}
+                    <div class="tab-pane fade" id="tab-flow03" role="tabpanel">
+                        @if ($flow03Queues->isEmpty())
+                            <div class="wh-dash-empty">
+                                <div class="wh-dash-empty-title">{{ __('ไม่มีรายการรับคืนชุดมือสองรอส่งบัญชี') }}</div>
+                                <div class="wh-dash-empty-sub">{{ __('รายการรับคืนทั้งหมดบันทึกส่งบัญชีเรียบร้อยแล้ว') }}</div>
+                                <div class="d-flex justify-content-center gap-2 flex-wrap">
+                                    <a href="{{ route('uniform-return.create') }}" class="btn btn-primary btn-sm">{{ __('บันทึกรับคืนชุดมือสอง') }}</a>
+                                    <a href="{{ route('uniform-return.index') }}" class="btn btn-outline-secondary btn-sm">{{ __('ดูประวัติรับคืนทั้งหมด') }}</a>
+                                </div>
+                            </div>
+                        @else
+                            <div class="table-responsive">
+                                <table class="table wh-dash-table align-middle">
+                                    <thead>
+                                        <tr>
+                                            <th>{{ __('เลขที่รับคืน') }}</th>
+                                            <th>{{ __('พนักงาน') }}</th>
+                                            <th class="text-end">{{ __('ยอดรับซื้อคืน') }}</th>
+                                            <th>{{ __('สถานะบัญชี') }}</th>
+                                            <th class="text-end">{{ __('จัดการ') }}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach ($flow03Queues as $ret)
+                                            <tr>
+                                                <td class="fw-semibold wh-num">{{ $ret->return_no ?? ('UR-' . $ret->id) }}</td>
+                                                <td>{{ $ret->guardUser?->name ?? '-' }}</td>
+                                                <td class="text-end wh-num">{{ priceFormat($ret->buyback_amount ?? 0) }}</td>
+                                                <td>
+                                                    <span class="badge bg-{{ $ret->accounting_status === 'settled' ? 'success' : 'warning' }}">
+                                                        {{ \App\Models\UniformReturn::$accountingStatuses[$ret->accounting_status] ?? $ret->accounting_status }}
+                                                    </span>
+                                                </td>
+                                                <td class="text-end">
+                                                    <a href="{{ route('uniform-return.show', $ret->id) }}" class="btn btn-outline-primary btn-sm">
+                                                        {{ __('เปิดดู') }}
+                                                    </a>
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        @endif
+                    </div>
+
+                    {{-- Flow 04: Stock Counts --}}
+                    <div class="tab-pane fade" id="tab-flow04" role="tabpanel">
+                        @if ($flow04Queues->isEmpty())
+                            <div class="wh-dash-empty">
+                                <div class="wh-dash-empty-title">{{ __('ไม่มีใบตรวจนับสต็อกค้างดำเนินการ') }}</div>
+                                <div class="wh-dash-empty-sub">{{ __('สามารถเปิดรอบตรวจนับสต็อก (Blind Count) เพื่อตรวจสอบยอดคงเหลือจริงได้ทุกเมื่อ') }}</div>
+                                <div class="d-flex justify-content-center gap-2 flex-wrap">
+                                    <a href="{{ route('stock-count.create') }}" class="btn btn-primary btn-sm">{{ __('เปิดรอบตรวจนับสต็อก') }}</a>
+                                    <a href="{{ route('stock-count.index') }}" class="btn btn-outline-secondary btn-sm">{{ __('ดูรายการตรวจนับทั้งหมด') }}</a>
+                                </div>
+                            </div>
+                        @else
+                            <div class="table-responsive">
+                                <table class="table wh-dash-table align-middle">
+                                    <thead>
+                                        <tr>
+                                            <th>{{ __('เลขที่ตรวจนับ') }}</th>
+                                            <th>{{ __('คลัง') }}</th>
+                                            <th>{{ __('วันที่นับ') }}</th>
+                                            <th>{{ __('สถานะ') }}</th>
+                                            <th class="text-end">{{ __('จัดการ') }}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach ($flow04Queues as $sc)
+                                            @php
+                                                $scBadge = match($sc->status) {
+                                                    'verified' => 'success',
+                                                    'counted' => 'warning',
+                                                    'rejected' => 'danger',
+                                                    default => 'secondary',
+                                                };
+                                            @endphp
+                                            <tr>
+                                                <td class="fw-semibold wh-num">{{ $sc->count_no ?? ('SC-' . $sc->id) }}</td>
+                                                <td>{{ $sc->warehouse?->name ?? '-' }}</td>
+                                                <td class="wh-num">{{ $sc->count_date?->format('d/m/Y') ?? '-' }}</td>
+                                                <td>
+                                                    <span class="badge bg-{{ $scBadge }}">
+                                                        {{ \App\Models\StockCount::$statuses[$sc->status] ?? $sc->status }}
+                                                    </span>
+                                                </td>
+                                                <td class="text-end">
+                                                    <a href="{{ route('stock-count.show', $sc->id) }}" class="btn btn-outline-primary btn-sm">
+                                                        {{ __('เปิดดู') }}
+                                                    </a>
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- Right Column: Flow 00.1 Auto Low-Stock Alert Panel --}}
+        <div class="col-12 col-xl-5">
+            <div class="wh-dash-panel">
+                <div class="wh-dash-panel-head">
+                    <h5 class="wh-dash-panel-title">
+                        <i class="ti ti-alert-triangle text-warning"></i>
+                        {{ __('แจ้งเตือนสต็อกต่ำกว่าเกณฑ์ (Low Stock)') }}
+                    </h5>
+                    <span class="badge bg-{{ $openLowAlerts->isNotEmpty() ? 'danger' : 'success' }} wh-num">
+                        {{ $openLowAlerts->count() }} {{ __('รายการรอตัดสินใจ') }}
+                    </span>
+                </div>
+
+                <div class="wh-dash-panel-body">
+                    @if ($openLowAlerts->isEmpty())
+                        <div class="wh-dash-empty mb-3">
+                            <div class="wh-dash-empty-title">{{ __('ไม่มีสินค้าต่ำกว่าเกณฑ์ในขณะนี้') }}</div>
+                            <div class="wh-dash-empty-sub">{{ __('ระบบจะตรวจเช็กอัตโนมัติทุกวัน หรือกดตรวจสอบสต็อกต่ำทันทีเพื่ออัปเดตล่าสุด') }}</div>
+                            <form method="POST" action="{{ route('warehouse.dashboard.check-low-stock') }}" class="d-inline">
+                                @csrf
+                                <button type="submit" class="btn btn-outline-primary btn-sm">
+                                    <i class="ti ti-refresh me-1"></i>{{ __('Check Low Stock Now') }}
+                                </button>
+                            </form>
+                        </div>
+                    @else
+                        <div class="mb-3">
+                            @foreach ($openLowAlerts as $alert)
+                                @php
+                                    $itemName = $alert->stockItem?->name ?? __('สินค้า #') . $alert->stock_item_id;
+                                    $itemCode = $alert->stockItem?->equipment_code ?? '-';
+                                    $currentQty = (int) ($alert->current_qty ?? 0);
+                                    $minStock = (int) ($alert->min_stock ?? 0);
+                                    $shortfall = max(0, $minStock - $currentQty);
+                                    $suggestedOrder = max(1, $shortfall > 0 ? $shortfall : $minStock);
+                                @endphp
+                                <div class="wh-dash-alert-item {{ $currentQty <= 0 ? 'is-critical' : '' }}">
+                                    <div class="wh-dash-alert-top">
+                                        <div>
+                                            <div class="wh-dash-alert-name">{{ $itemName }}</div>
+                                            <div class="wh-dash-alert-code">
+                                                {{ $itemCode }}
+                                                @if ($alert->warehouse)
+                                                    — {{ $alert->warehouse->name }}
+                                                @endif
+                                            </div>
+                                        </div>
+                                        @if ($currentQty <= 0)
+                                            <span class="badge bg-danger">{{ __('หมดสต็อก') }}</span>
+                                        @else
+                                            <span class="badge bg-warning text-dark">{{ __('ต่ำกว่าเกณฑ์') }}</span>
+                                        @endif
+                                    </div>
+                                    <div class="wh-dash-alert-metrics">
+                                        <span>{{ __('คงเหลือ') }}: <strong>{{ number_format($currentQty) }}</strong></span>
+                                        <span>{{ __('จุดสั่งซื้อ (Min)') }}: <strong>{{ number_format($minStock) }}</strong></span>
+                                        <span class="wh-dash-alert-shortfall">{{ __('ขาดอีก') }}: {{ number_format($shortfall) }}</span>
+                                    </div>
+                                    <div class="wh-dash-alert-actions">
+                                        <button type="button"
+                                            class="btn btn-primary btn-sm btn-open-lowstock-pr"
+                                            data-action="{{ route('warehouse.dashboard.low-stock.create-pr', $alert->id) }}"
+                                            data-item-name="{{ $itemName }}"
+                                            data-suggested-qty="{{ $suggestedOrder }}">
+                                            <i class="ti ti-shopping-cart-plus me-1"></i>{{ __('เปิด PR เติมสต็อก') }}
+                                        </button>
+                                        <button type="button"
+                                            class="btn btn-outline-secondary btn-sm btn-open-lowstock-review"
+                                            data-action="{{ route('warehouse.dashboard.low-stock.mark-reviewed', $alert->id) }}"
+                                            data-item-name="{{ $itemName }}">
+                                            <i class="ti ti-note me-1"></i>{{ __('บันทึกผลตรวจสอบ (ยังไม่เติม)') }}
+                                        </button>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    {{-- Recent Resolved Alerts --}}
+                    @if ($resolvedLowAlerts->isNotEmpty())
+                        <div class="wh-dash-subhead">
+                            <span>{{ __('ประวัติการจัดการล่าสุด') }}</span>
+                            <span class="badge bg-light text-dark border wh-num">{{ $resolvedLowAlerts->count() }}</span>
+                        </div>
+                        @foreach ($resolvedLowAlerts as $resolved)
+                            <div class="wh-dash-resolved-item">
+                                <div>
+                                    <div class="fw-semibold text-dark">{{ $resolved->stockItem?->name ?? ('#' . $resolved->stock_item_id) }}</div>
+                                    @if ($resolved->status === 'pr_created')
+                                        <div class="text-muted">
+                                            <span class="badge bg-success me-1">{{ __('เปิด PR แล้ว') }}</span>
+                                            @if ($resolved->purchase_request_id)
+                                                <a href="{{ route('purchase-request.show', encrypt($resolved->purchase_request_id)) }}" class="text-decoration-none">
+                                                    {{ $resolved->purchaseRequest?->reference_no ?? __('ดูใบขอสั่งซื้อ') }}
+                                                </a>
+                                            @endif
+                                        </div>
+                                    @else
+                                        <div class="text-muted">
+                                            <span class="badge bg-secondary me-1">{{ __('ตรวจสอบแล้ว (ยังไม่เติม)') }}</span>
+                                            {{ $resolved->review_notes ?? '-' }}
+                                        </div>
+                                    @endif
+                                </div>
+                                <div class="text-muted small wh-num">
+                                    {{ $resolved->reviewed_at?->format('d/m/Y H:i') ?? '' }}
+                                </div>
+                            </div>
+                        @endforeach
+                    @endif
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Modal: Create PR from Low-Stock Alert --}}
+    <div class="modal fade wh-modal-safe" id="lowStockCreatePrModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form method="POST" action="" id="lowStockCreatePrForm">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title">{{ __('เปิด PR เติมสต็อก') }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('Close') }}"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="small text-muted mb-3">
+                            {{ __('รายการสินค้า') }}: <strong class="text-dark" id="lowStockPrItemName">-</strong>
+                        </p>
+                        <div class="mb-3">
+                            <label for="lowStockOrderQty" class="form-label">{{ __('จำนวนที่ต้องการสั่งซื้อ') }} <span class="text-danger">*</span></label>
+                            <input type="number" class="form-control wh-num" id="lowStockOrderQty" name="order_qty" min="1" step="1" value="1" required>
+                        </div>
+                        <div class="mb-0">
+                            <label for="lowStockPrNotes" class="form-label">{{ __('หมายเหตุเพิ่มเติม') }}</label>
+                            <textarea class="form-control" id="lowStockPrNotes" name="notes" rows="3" placeholder="{{ __('ระบุเหตุผลหรือความเร่งด่วนในการสั่งซื้อ (ถ้ามี)') }}"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+                        <button type="submit" class="btn btn-primary">{{ __('ยืนยันเปิด PR เติมสต็อก') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    {{-- Modal: Mark Low-Stock Alert Reviewed (No Order Yet) --}}
+    <div class="modal fade wh-modal-safe" id="lowStockMarkReviewedModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form method="POST" action="" id="lowStockMarkReviewedForm">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title">{{ __('บันทึกผลตรวจสอบ (ยังไม่เติม)') }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('Close') }}"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="small text-muted mb-3">
+                            {{ __('รายการสินค้า') }}: <strong class="text-dark" id="lowStockReviewItemName">-</strong>
+                        </p>
+                        <div class="mb-0">
+                            <label for="lowStockReviewNotes" class="form-label">{{ __('เหตุผลที่ยังไม่สั่งซื้อเติม') }} <span class="text-danger">*</span></label>
+                            <textarea class="form-control" id="lowStockReviewNotes" name="review_notes" rows="3" required placeholder="{{ __('เช่น อยู่ระหว่างรอรับของจาก PO เดิม หรือปรับลดการใช้งานรุ่นนี้') }}"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+                        <button type="submit" class="btn btn-secondary">{{ __('บันทึกผลการตรวจสอบ') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    @push('script-page')
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var prModalEl = document.getElementById('lowStockCreatePrModal');
+            var reviewModalEl = document.getElementById('lowStockMarkReviewedModal');
+
+            document.querySelectorAll('.btn-open-lowstock-pr').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    document.getElementById('lowStockCreatePrForm').setAttribute('action', btn.getAttribute('data-action'));
+                    document.getElementById('lowStockPrItemName').textContent = btn.getAttribute('data-item-name') || '-';
+                    document.getElementById('lowStockOrderQty').value = btn.getAttribute('data-suggested-qty') || '1';
+                    document.getElementById('lowStockPrNotes').value = '';
+                    new bootstrap.Modal(prModalEl).show();
+                });
+            });
+
+            document.querySelectorAll('.btn-open-lowstock-review').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    document.getElementById('lowStockMarkReviewedForm').setAttribute('action', btn.getAttribute('data-action'));
+                    document.getElementById('lowStockReviewItemName').textContent = btn.getAttribute('data-item-name') || '-';
+                    document.getElementById('lowStockReviewNotes').value = '';
+                    new bootstrap.Modal(reviewModalEl).show();
+                });
+            });
+        });
+    </script>
+    @endpush
+@endsection

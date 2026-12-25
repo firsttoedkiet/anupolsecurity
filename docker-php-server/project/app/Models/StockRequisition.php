@@ -87,6 +87,7 @@ class StockRequisition extends Model
 
     public static $statuses = [
         'draft' => 'แบบร่าง',
+        'pending' => 'รอดำเนินการ',
         'submitted' => 'รอเอกสารแนบ',
         'approved' => 'อนุมัติแล้ว',
         'partially_disbursed' => 'จ่ายบางส่วนแล้ว',

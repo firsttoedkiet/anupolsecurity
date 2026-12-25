@@ -56,6 +56,10 @@ class GoodsReceiptService
             }
 
             $lockedGr->status = 'received';
+            if (Schema::hasColumn('goods_receipts', 'payment_term_type') && empty($lockedGr->payment_term_type)) {
+                $lockedGr->loadMissing('purchaseOrder');
+                $lockedGr->setAttribute('payment_term_type', $lockedGr->purchaseOrder?->payment_term_type ?? 'credit');
+            }
             $lockedGr->save();
 
             // Flow 02 -> Flow 01 (B): If linked PO is now fully received and PR came from a StockRequisition,
@@ -141,6 +145,9 @@ class GoodsReceiptService
                 $draftGr->status = 'draft';
                 $draftGr->parent_id = $lockedPo->parent_id;
                 $draftGr->created_by = $userId;
+                if (Schema::hasColumn('goods_receipts', 'payment_term_type')) {
+                    $draftGr->setAttribute('payment_term_type', $lockedPo->payment_term_type ?? 'credit');
+                }
                 $draftGr->save();
 
                 $hasOrderedQtyCol = Schema::hasColumn('goods_receipt_items', 'ordered_qty');

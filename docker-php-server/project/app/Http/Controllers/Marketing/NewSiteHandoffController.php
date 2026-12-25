@@ -18,15 +18,10 @@ class NewSiteHandoffController extends Controller
     public function index(Request $request): View|RedirectResponse
     {
         $user = \Auth::user();
-        if (
-            !$user->can('manage new site handoff')
-            && !$user->can('manage client')
-            && !$user->can('manage security employment contract')
-            && !$user->can('manage site survey info')
-            && !$user->can('manage client user assignment')
-            && !$user->can('manage marketing dashboard')
-        ) {
-            return redirect()->back()->with('error', __('Permission Denied.'));
+        $uType = strtolower(trim((string) ($user->type ?? '')));
+        $isOwnerOrAdmin = in_array($uType, ['super admin', 'owner'], true);
+        if (! $isOwnerOrAdmin && ! $user->can('manage new site handoff')) {
+            return redirect()->route('dashboard')->with('error', __('Permission Denied.'));
         }
 
         $pid = parentId();

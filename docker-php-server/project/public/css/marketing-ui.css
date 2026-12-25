@@ -745,6 +745,31 @@
     word-break: break-word;
 }
 
+/* Red circular notification badge for role-specific pending counts */
+.mkt-page .mkt-notif-dot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #ef4444;
+    color: #ffffff;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1;
+    box-shadow: 0 1px 3px rgba(239, 68, 68, 0.45);
+}
+
+/* Keep top-right notifier toasts below header & inside viewport */
+.notifier-container {
+    top: 76px !important;
+    right: 16px !important;
+    max-width: calc(100vw - 32px) !important;
+    z-index: 1090 !important;
+}
+
 .mkt-page .mkt-done-banner {
     background: #ecfdf5;
     border: 1px solid #a7f3d0;

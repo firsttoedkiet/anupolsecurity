@@ -163,11 +163,27 @@
                         <div class="col-md-4"><strong>{{ __('ผู้เสนอการสั่งซื้อ') }}:</strong> {{ $po->proposer ?? '-' }}</div>
                     </div>
                     <div class="row mb-3">
-                        <div class="col-md-12">
+                        <div class="col-md-6">
                             <strong>{{ __('ภาษีมูลค่าเพิ่ม (VAT)') }}:</strong>
                             {{ $po->is_vat_applicable ? __('มี VAT') : __('ไม่มี VAT') }}
                             @if ($po->is_vat_applicable)
                                 <span class="text-muted">({{ number_format((float) config('vat.rate', 0.07) * 100, 0) }}%)</span>
+                            @endif
+                        </div>
+                        <div class="col-md-6">
+                            @php
+                                $poTermType = $po->payment_term_type ?? 'credit';
+                            @endphp
+                            <strong>{{ __('ประเภทการชำระเงิน') }}:</strong>
+                            @if ($poTermType === 'cod')
+                                <span class="badge bg-warning text-dark ms-1">{{ __('ชำระเมื่อรับสินค้า (COD)') }}</span>
+                            @else
+                                <span class="badge bg-info text-dark ms-1">
+                                    {{ __('เครดิต (วางบิล / AP)') }}
+                                    @if (!empty($po->credit_days))
+                                        ({{ $po->credit_days }} {{ __('วัน') }})
+                                    @endif
+                                </span>
                             @endif
                         </div>
                     </div>

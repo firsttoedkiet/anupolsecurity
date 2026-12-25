@@ -57,6 +57,12 @@ class SiteSurveyInfoController extends Controller
                 ->withInput();
         }
 
+        if (\Illuminate\Support\Facades\Route::has('marketing.v24.survey.show')) {
+            return redirect()
+                ->route('marketing.v24.survey.show', $record->id)
+                ->with('success', __('บันทึกใบสำรวจหน้างานเรียบร้อยแล้ว — ส่งคำขอไปยังฝ่ายปฏิบัติการ (OP) เพื่อมอบหมายสายตรวจแล้ว'));
+        }
+
         return redirect()->route('site-survey-info.index')->with('success', __('site survey info saved'));
     }
 

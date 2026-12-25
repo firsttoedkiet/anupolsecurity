@@ -16,17 +16,46 @@ class GoodsReceipt extends Model
         'status',
         'signed_attachment',
         'receiver_signature',
+        'payment_term_type',
+        'invoice_no',
+        'invoice_amount',
+        'three_way_match_status',
+        'hold_reason',
+        'ap_due_date',
+        'payment_status',
+        'payment_proof',
+        'paid_at',
+        'verified_by',
+        'verified_at',
+        'finance_notes',
         'parent_id',
         'created_by',
     ];
 
     protected $casts = [
         'receipt_date' => 'date',
+        'invoice_amount' => 'decimal:2',
+        'ap_due_date' => 'date',
+        'paid_at' => 'datetime',
+        'verified_at' => 'datetime',
+        'verified_by' => 'integer',
     ];
 
     public static $statuses = [
         'draft' => 'แบบร่าง',
         'received' => 'รับของแล้ว',
+    ];
+
+    public static $threeWayMatchStatuses = [
+        'pending' => 'รอตรวจสอบ 3-Way Match',
+        'on_hold' => 'ระงับจ่าย (รอดำเนินการแก้ไข)',
+        'matched' => 'ตรวจสอบตรงกันแล้ว',
+    ];
+
+    public static $paymentStatuses = [
+        'unpaid' => 'ยังไม่ชำระ',
+        'ap_recorded' => 'ตั้งเจ้าหนี้ (AP) แล้ว',
+        'paid' => 'ชำระเงินแล้ว',
     ];
 
     public function items()
@@ -52,6 +81,11 @@ class GoodsReceipt extends Model
     public function receivedByUser()
     {
         return $this->belongsTo(User::class, 'received_by');
+    }
+
+    public function verifier()
+    {
+        return $this->belongsTo(User::class, 'verified_by');
     }
 
     public function getTotalReceivedAttribute(): float

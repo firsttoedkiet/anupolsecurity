@@ -102,12 +102,17 @@ class MarketingWageAddendumAndRevisionTest extends TestCase
         $this->assertSame('pre_contract_draft', $agreement->status);
         $this->assertEqualsWithDelta(92502.50, (float) $agreement->total_monthly_amount, 0.01);
 
+        // TOR SYS-02: the creator ($owner) must not approve their own document;
+        // approval is done by a different user in the same tenant.
+        $approver = $this->createUser('wage_approver', 'staff', $owner->id);
+        $this->actingAs($approver);
+
         $approveResponse = $this->post(route('marketing.wage-rates.approve', $agreement->id));
         $approveResponse->assertRedirect(route('marketing.wage-rates.show', $agreement->id));
 
         $agreement->refresh();
         $this->assertSame(WageRateAgreement::STATUS_APPROVED, $agreement->status);
-        $this->assertSame($owner->id, (int) $agreement->approved_by);
+        $this->assertSame($approver->id, (int) $agreement->approved_by);
         $this->assertNotNull($agreement->approved_at);
     }
 

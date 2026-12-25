@@ -21,10 +21,10 @@ class XSS
     {
         if(\Auth::check())
         {
-            \App::setLocale(\Auth::user()->lang);
+            \App::setLocale(\Auth::user()->lang ?: config('app.locale', 'en'));
             $timezone= getSettingsValByName('timezone');
-            \Config::set('app.timezone', $timezone);
             if(!empty($timezone)) {
+                \Config::set('app.timezone', $timezone);
                 date_default_timezone_set($timezone);
             }
 

@@ -21,6 +21,30 @@
 - **วันหยุด**: catalog + จอตั้งค่าแล้ว แต่ logic ผู้ใช้ (ใครได้หยุดจริง — ออฟฟิต/รปภ.)
   รอ owner decision ตามที่ flag ไว้ใน HelpRegistry/code comment
 
+### 6.14 — dompdf v3 + suite เขียวเต็มครั้งแรก (commit 52f3a34)
+- `barryvdh/laravel-dompdf` ^2.0 → **^3.1** (dompdf 3.1.6) + `config/dompdf.php` regenerate จาก
+  vendor default ของ v3 (คง font_dir/font_cache = public/fonts, default_font = Sarabun) —
+  **font metrics ชุด 6.10 ใช้ต่อได้ ไม่ต้อง regen** (ทดสอบ render บน 3.1.6 แล้ว)
+- ⚠️ `doctrine/dbal` ถูกลด ^4.4 → **^3.9**: ของเดิมเข้าไม่ได้กับ Laravel 9 (`migrate` พัง
+  signature clash) — บั๊กซ่อนตั้งแต่ commit แรกของโปรเจกต์ / อัปเดต lock พร้อม framework → 9.52.24
+- composer รุ่นใหม่ **block ด้วย security advisory**: Laravel 9.x โดนปิดกั้นทั้งกรอบ —
+  `composer update ...` ต้อง `--no-blocking` (หรือ policy ในโปรเจกต์ scratch) → ต้องคุย roadmap
+  อัปเกรด Laravel เป็นงานแยก (ยังไม่ต้องรีบ — production ยังรันได้)
+- commit โครง `storage/` (ชุด .gitignore 10 ไฟล์) + แก้ .gitignore รากที่เคยกลบทั้งโฟลเดอร์ —
+  fresh clone เดิม compile blade ไม่ได้ (HTTP 500 ทุกจอ)
+- สร้าง test rig ท้องถิ่น: mariadb:10.11 (`anupol-test-db`, port 13306) + image `anupol-test:php83`
+  รันผ่าน env ล้วน ๆ (ไม่แตะ .env จริง) — ผลเต็ม suite: **OK 100 tests / 661 assertions**
+- บั๊กเดิมที่แก้ทั้งชุด (ดู commit message): auth screens find(1)->lang, header()+die,
+  Role/Permission ยังไม่ถูก seed → firstOrCreate, EnsureUserIsActive is_active=null (regression 6.11),
+  XSS middleware เขียน app.timezone='', helper userLoggedHistory CLI-safe, view confirm-password
+  หาย + verification.resend ลอย, User เพิ่ม HasFactory, PSR-4 ComplainantController
+- ci.yml: PHP 8.1 → **8.3** (ตรง Dockerfile/lock), blade guard แก้สูตร (@forelse, @php(expr)),
+  **เปิด phpunit fail-hard** (ปิด TODO SYS-11 — suite เขียวจริงแล้ว)
+- `MarketingWorkflowTestUsersSeeder` ใหม่ (QA fixture 7 บทบาท) → MarketingMultiRoleE2ETest
+  รันจริงผ่าน (55 assertions) — ใช้ได้ทั้งกับ suite และ manual QA บน staging
+- ⚠️ หลัง deploy batch นี้: `composer install` ปกติ (install ไม่โดน advisory block) แล้วรัน
+  `php artisan migrate:fresh --seed` เฉพาะระบบ test เท่านั้น — production ห้าม migrate:fresh
+
 ### 6.13 — SYS-12: ศูนย์รวมเอกสาร (Document Center v1)
 - โมดูลใหม่: `documents` (route documents.index / documents.download — download เป็น signed URL)
 - Registry: `app/Support/DocumentCenterRegistry.php` — v1 ครอบคลุม leave, withdraw_money,

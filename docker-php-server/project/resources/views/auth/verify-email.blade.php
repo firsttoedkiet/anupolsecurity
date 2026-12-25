@@ -17,9 +17,11 @@
                         <p>{{ __('Before proceeding, please check your email for a verification link.') }}</p>
                     </div>
                     <hr />
-                    <h5 class="d-flex justify-content-center">{{ __('If you did not receive the email') }} <a
-                            class="ms-1 text-secondary"
-                            href="{{ route('verification.resend') }}">{{ __('click here to request another') }}</a>
+                    <h5 class="d-flex justify-content-center">
+                        {{ __('If you did not receive the email') }}
+                        {{ Form::open(['route' => 'verification.send', 'method' => 'post', 'class' => 'd-inline ms-1']) }}
+                        <button type="submit" class="btn btn-link p-0 text-secondary">{{ __('click here to request another') }}</button>
+                        {{ Form::close() }}
                     </h5>
                 </div>
             </div>

@@ -121,9 +121,9 @@ class ClientController extends Controller
 
             $ids = parentId();
             $authUser = \App\Models\User::find($ids);
-            $totalClient = $authUser->totalClient();
-            $subscription = Subscription::find($authUser->subscription);
-            if ($totalClient >= $subscription->client_limit && $subscription->client_limit != 0) {
+            $totalClient = $authUser ? $authUser->totalClient() : 0;
+            $subscription = $authUser ? Subscription::find($authUser->subscription) : null;
+            if ($subscription && $subscription->client_limit != 0 && $totalClient >= $subscription->client_limit) {
                 return redirect()->back()->with('error', __('Your client limit is over, please upgrade your subscription.'));
             }
             $userRole = Role::where('parent_id', parentId())->where('name', 'client')->first();

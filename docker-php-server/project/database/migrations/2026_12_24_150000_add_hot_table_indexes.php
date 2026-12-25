@@ -76,7 +76,7 @@ return new class extends Migration
                     continue;
                 }
 
-                $name = substr($table.'_'.$implode('_', $columns).'_idx', 0, 64);
+                $name = substr($table.'_'.implode('_', $columns).'_idx', 0, 64);
                 DB::statement('ALTER TABLE `'.$table.'` ADD INDEX `'.$name.'` ('
                     .implode(', ', array_map(fn ($c) => '`'.$c.'`', $columns)).')');
             }

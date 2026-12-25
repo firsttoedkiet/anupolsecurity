@@ -1562,7 +1562,7 @@ if (!function_exists('setup')) {
 if (!function_exists('userLoggedHistory')) {
     function userLoggedHistory()
     {
-        $serverip = $_SERVER['REMOTE_ADDR'];
+        $serverip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
 
         // Initialize basic data
         $data = [
@@ -1583,16 +1583,19 @@ if (!function_exists('userLoggedHistory')) {
         ];
 
         // Try to get IP details, but don't stop if it fails
-        try {
-            $ipData = @unserialize(file_get_contents('http://ip-api.com/php/' . $serverip));
-            if ($ipData && is_array($ipData) && isset($ipData['status']) && $ipData['status'] == 'success') {
-                $data = array_merge($data, $ipData);
+        // เฉพาะ IP สาธารณะ: local/CI ไม่ต้องรอ HTTP หมดอายุ + ไม่เรียก API ให้เปลือง
+        if (filter_var($serverip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+            try {
+                $ipData = @unserialize(file_get_contents('http://ip-api.com/php/' . $serverip));
+                if ($ipData && is_array($ipData) && isset($ipData['status']) && $ipData['status'] == 'success') {
+                    $data = array_merge($data, $ipData);
+                }
+            } catch (\Exception $e) {
+                // Ignore API failures
             }
-        } catch (\Exception $e) {
-            // Ignore API failures
         }
 
-        $browser = new \WhichBrowser\Parser($_SERVER['HTTP_USER_AGENT']);
+        $browser = new \WhichBrowser\Parser((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''));
         if ($browser->device->type == 'bot') {
             return redirect()->intended(RouteServiceProvider::HOME);
         }
@@ -1601,7 +1604,7 @@ if (!function_exists('userLoggedHistory')) {
         $data['browser'] = $browser->browser->name ?? null;
         $data['os'] = $browser->os->name ?? null;
         $data['language'] = isset($_SERVER['HTTP_ACCEPT_LANGUAGE']) ? mb_substr($_SERVER['HTTP_ACCEPT_LANGUAGE'], 0, 2) : null;
-        $data['device'] = User::getDevice($_SERVER['HTTP_USER_AGENT']);
+        $data['device'] = User::getDevice($_SERVER['HTTP_USER_AGENT'] ?? '');
         $data['referrer_host'] = !empty($referrerData['host']);
         $data['referrer_path'] = !empty($referrerData['path']);
 
@@ -1636,6 +1639,9 @@ if (!function_exists('defaultClientCreate')) {
             ['name' => 'edit note'],
             ['name' => 'delete note'],
         ];
+        foreach ($systemClientPermissions as $permissionData) {
+            Permission::firstOrCreate(['name' => $permissionData['name']]);
+        }
         $systemClientRole->givePermissionTo($systemClientPermissions);
         return $systemClientRole;
     }
@@ -1662,6 +1668,9 @@ if (!function_exists('defaultGuardCreate')) {
             ['name' => 'edit daily incident report'],
             ['name' => 'delete daily incident report'],
         ];
+        foreach ($systemGuardPermissions as $permissionData) {
+            Permission::firstOrCreate(['name' => $permissionData['name']]);
+        }
         $systemGuardRole->givePermissionTo($systemGuardPermissions);
         return $systemGuardRole;
     }

@@ -110,7 +110,7 @@ class UserController extends Controller
                 $user->deduct_social_security = $request->boolean('deduct_social_security');
                 $user->deduct_withholding_tax = $request->boolean('deduct_withholding_tax');
                 $user->save();
-                $userRole = Role::findByName('owner');
+                $userRole = Role::where('name', 'owner')->first() ?? Role::create(['name' => 'owner']);
                 $user->assignRole($userRole);
                 defaultClientCreate($user->id);
                 defaultGuardCreate($user->id);

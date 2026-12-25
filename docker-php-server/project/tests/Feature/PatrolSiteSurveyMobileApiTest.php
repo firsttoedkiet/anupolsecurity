@@ -12,12 +12,23 @@ class PatrolSiteSurveyMobileApiTest extends TestCase
 {
     public function test_patrol_mobile_api_list_detail_accept_submit_and_block_duplicate(): void
     {
+        // Self-provisioned patrol user so the test runs on any migrated DB
         $patrol = User::where('email', 'test.patrol@anupol.local')->first();
         if (!$patrol) {
-            $this->markTestSkipped('Local patrol test user not seeded.');
+            $patrol = User::create([
+                'name' => 'Patrol Mobile Test',
+                'email' => 'test.patrol@anupol.local',
+                'password' => bcrypt('secret123'),
+                'type' => 'Patrol',
+                'parent_id' => 1,
+                'lang' => 'thai',
+                'is_active' => 1,
+                'email_verified_at' => now(),
+            ]);
+            $patrol->assignRole('Patrol');
         }
 
-        $parentId = (int) ($patrol->parent_id ?: 2);
+        $parentId = (int) ($patrol->parent_id ?: 1);
         $stockItem = StockItem::where('parent_id', $parentId)->first();
 
         $survey = SiteSurveyInfo::create([

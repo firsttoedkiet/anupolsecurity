@@ -58,13 +58,16 @@ trait AuditableChanges
             }
         });
 
-        static::restored(function (Model $model): void {
-            $model->writeModelAudit(
-                'restored',
-                null,
-                $model->filterAuditableAttributes($model->getAttributes())
-            );
-        });
+        // restored() มีเฉพาะโมเดลที่ใช้ SoftDeletes (เช่น User/GeneralSetting ไม่มี)
+        if (in_array(\Illuminate\Database\Eloquent\SoftDeletes::class, class_uses_recursive(static::class), true)) {
+            static::restored(function (Model $model): void {
+                $model->writeModelAudit(
+                    'restored',
+                    null,
+                    $model->filterAuditableAttributes($model->getAttributes())
+                );
+            });
+        }
     }
 
     public function rememberAuditableOriginal(): void

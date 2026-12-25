@@ -1,10 +1,7 @@
 docker-php-server/project/.env
 docker-php-server/project/vendor
-docker-php-server/project/storage/framework/views
-docker-php-server/project/storage/framework/sessions
 docker-php-server/project/node_modules/
 docker-php-server/project/public/
-docker-php-server/project/storage
 .cursorrules
 .cursor
 

@@ -15,12 +15,11 @@ class AuthenticatedSessionController extends Controller
     public function create()
     {
         if (!file_exists(setup())) {
-            header('location:install');
-            die;
+            return redirect('install');
         }
 
         $user = \App\Models\User::find(1);
-        \App::setLocale($user->lang);
+        \App::setLocale($user->lang ?? 'english');
 
         return view('auth.login');
     }

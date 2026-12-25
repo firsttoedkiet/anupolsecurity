@@ -14,10 +14,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up PHP 8.1
+      - name: Set up PHP 8.3
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.1'
+          php-version: '8.3'
           extensions: mbstring, bcmath, intl
 
       - name: php -l all source files
@@ -55,14 +55,18 @@ jobs:
       - name: Blade directive balance quick-check
         run: |
           python3 - <<'EOF'
-          import sys, pathlib
+          import sys, pathlib, re
           root = pathlib.Path('docker-php-server/project/resources/views')
           bad = []
           for fp in root.rglob('*.blade.php'):
               s = fp.read_text(encoding='utf-8')
-              if s.count('@php') != s.count('@endphp') \
-                 or s.count('@forelse') + s.count('@foreach') != s.count('@endforeach') \
-                 or s.count('@section') != s.count('@endsection'):
+              sections = len(re.findall(r"@section\s*\(\s*['"][^'"]*['"]\s*\)", s))
+              section_ends = s.count('@endsection') + s.count('@stop') + s.count('@show')
+              php_blocks = len(re.findall(r"@php(?!\s*\()", s))
+              if php_blocks != s.count('@endphp') \
+                 or s.count('@foreach') != s.count('@endforeach') \
+                 or s.count('@forelse') != s.count('@endforelse') \
+                 or sections != section_ends:
                   bad.append(str(fp))
           if bad:
               print('directive ไม่ balance:', *bad, sep='\n')
@@ -91,10 +95,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up PHP 8.1
+      - name: Set up PHP 8.3
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.1'
+          php-version: '8.3'
           extensions: bcmath, curl, dom, fileinfo, gd, intl, mbstring, mysql, xml, zip
           coverage: none
 
@@ -119,6 +123,5 @@ jobs:
         run: php artisan migrate:fresh --force
 
       - name: PHPUnit
-        # TODO(SYS-11): เปลี่ยนเป็น fail-hard เมื่อ suite เขียวครบ — ครั้งแรกให้ see status จริง
-        continue-on-error: true
+        # SYS-11: suite เขียวครบแล้ว (batch 6.14) — fail-hard จริง
         run: vendor/bin/phpunit --colors=never

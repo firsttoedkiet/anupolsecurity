@@ -17,7 +17,7 @@ class EnsureUserIsActive
     {
         if ($request->hasSession()) {
             $webUser = Auth::guard('web')->user();
-            if ($webUser && (int) $webUser->is_active === 0) {
+            if ($webUser && $webUser->is_active !== null && (int) $webUser->is_active === 0) {
                 Auth::guard('web')->logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
@@ -28,7 +28,7 @@ class EnsureUserIsActive
         }
 
         $apiUser = Auth::guard('sanctum')->user();
-        if ($apiUser && (int) $apiUser->is_active === 0) {
+        if ($apiUser && $apiUser->is_active !== null && (int) $apiUser->is_active === 0) {
             $apiUser->tokens()->delete();
             abort(403, 'บัญชีถูกระงับการใช้งาน');
         }

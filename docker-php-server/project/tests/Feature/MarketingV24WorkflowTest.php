@@ -192,12 +192,27 @@ class MarketingV24WorkflowTest extends TestCase
         $this->post(route('marketing.workflow.contract.submit-executive', $contract->id))->assertRedirect();
         $this->assertSame('pending_executive', $contract->fresh()->executive_approval_status);
 
+        // TOR SYS-02: the contract maker ($owner) cannot approve it themselves,
+        // so the executive step runs as a separate executive user in the tenant.
+        $executive = User::query()->where('parent_id', $parentId)->where('type', 'ceo')->first()
+            ?? User::create([
+                'name' => 'V24 Test CEO',
+                'email' => 'v24_ceo_' . $parentId . '@example.test',
+                'password' => bcrypt('secret123'),
+                'type' => 'ceo',
+                'parent_id' => $parentId,
+                'lang' => 'thai',
+                'is_active' => 1,
+            ]);
+        $this->actingAs($executive);
+
         $this->post(route('marketing.workflow.contract.executive-review', $contract->id), [
             'decision' => 'approve',
             'executive_note' => 'อนุมัติสัญญา',
         ])->assertRedirect();
         $this->assertSame('approved', $contract->fresh()->executive_approval_status);
 
+        $this->actingAs($owner);
         $this->post(route('marketing.workflow.contract.send-to-client', $contract->id))->assertRedirect();
         $this->assertSame('sent_to_client', $contract->fresh()->customer_sign_status);
 

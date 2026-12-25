@@ -21,6 +21,13 @@ class MarketingMultiRoleE2ETest extends TestCase
 {
     use DatabaseTransactions;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // QA fixture users for the 7-role flow (rolled back with the test)
+        $this->seed(\Database\Seeders\MarketingWorkflowTestUsersSeeder::class);
+    }
+
     private function mustFindUser(string $email): User
     {
         $u = User::where('email', $email)->first();
@@ -231,8 +238,10 @@ class MarketingMultiRoleE2ETest extends TestCase
         // =====================================================================
         // 9A. MK -> Finance
         $this->actingAs($mk);
+        // handoff-billing lands back on the contract v24 page with a flash;
+        // the Finance notification deep-links to the batch-create page
         $this->post(route('marketing.workflow.contract.handoff-billing', $contract->id))
-            ->assertRedirect(route('invoice-new.batch-create'));
+            ->assertRedirect(route('marketing.v24.contract.show', $contract->id));
 
         $this->actingAs($finance);
         $this->assertTrue(UserNotification::where('role_name', 'Finance')->where('related_id', $contract->id)->exists());

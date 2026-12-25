@@ -22,7 +22,7 @@
                             <span class="input-group-text"><i class="ti ti-search"></i></span>
                             <input type="search" name="q" class="form-control" value="{{ $q }}"
                                 placeholder="{{ __('global_search.placeholder') }}" autocomplete="off" minlength="2"
-                                required />
+                                autofocus required />
                             <button type="submit" class="btn btn-primary">{{ __('Search') }}</button>
                         </div>
                         <small class="text-muted">{{ __('global_search.hint_min_length') }}</small>

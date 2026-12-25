@@ -4,7 +4,12 @@ namespace App\Services;
 
 use App\Models\ClientLocation;
 use App\Models\InvoiceNew;
+use App\Models\Leave;
 use App\Models\ParameterZone;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseRequest;
+use App\Models\Quotation;
+use App\Models\Receipt;
 use App\Models\Scheduling;
 use App\Models\SecurityEmploymentContract;
 use App\Models\User;
@@ -93,13 +98,24 @@ class GlobalSearchService
             }
         }
 
+        // TOR SYS-14: ขยายเอกสารที่ค้นหาได้ — quotation / PR / PO / ใบเสร็จ / ใบลา
+        $perDoc = max(4, intdiv($limitPerGroup, 2));
         $documentItems = array_merge(
-            $user->can('manage security employment contract') ? $this->searchEmploymentContracts($parentId, $like, $limitPerGroup) : [],
+            $user->can('manage security employment contract') ? $this->searchEmploymentContracts($parentId, $like, $perDoc) : [],
             ($user->can('manage invoice-new') || $user->can('show invoice-new'))
-                ? $this->searchInvoices($user, $parentId, $like, $limitPerGroup)
-                : []
+                ? $this->searchInvoices($user, $parentId, $like, $perDoc)
+                : [],
+            ($user->can('manage quotation') || $user->can('show quotation'))
+                ? $this->searchQuotations($parentId, $like, $perDoc)
+                : [],
+            $user->can('manage purchase request') ? $this->searchPurchaseRequests($parentId, $like, $perDoc) : [],
+            $user->can('manage purchase order') ? $this->searchPurchaseOrders($parentId, $like, $perDoc) : [],
+            ($user->can('manage receipt') || $user->can('show receipt'))
+                ? $this->searchReceipts($user, $parentId, $like, $perDoc)
+                : [],
+            $user->can('manage leave') ? $this->searchLeaves($parentId, $like, $perDoc) : []
         );
-        $documentItems = array_slice($documentItems, 0, $limitPerGroup);
+        $documentItems = array_slice($documentItems, 0, $limitPerGroup * 2);
         if ($documentItems !== []) {
             $groups[] = [
                 'type' => 'document',
@@ -377,6 +393,169 @@ class GlobalSearchService
                 'subtitle' => trim((string) ($row->customer_name ?? '')),
                 'url' => route('invoice-new.show', Crypt::encrypt($row->id)),
                 'icon' => 'ti-file-invoice',
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function searchQuotations(int $parentId, string $like, int $limit): array
+    {
+        $rows = Quotation::query()
+            ->where('parent_id', $parentId)
+            ->where(function ($q) use ($like): void {
+                $q->where('quotation_prefix_id', 'like', $like)
+                    ->orWhere('customer_name', 'like', $like)
+                    ->orWhere('work_location', 'like', $like);
+            })
+            ->orderByDesc('quotation_date')
+            ->limit($limit)
+            ->get(['id', 'quotation_prefix_id', 'customer_name', 'quotation_date']);
+
+        $items = [];
+        foreach ($rows as $row) {
+            $items[] = [
+                'title' => $row->quotation_prefix_id ?: __('Quotation') . ' #' . $row->id,
+                'subtitle' => trim((string) ($row->customer_name ?? '')),
+                'url' => route('quotation.show', Crypt::encrypt($row->id)),
+                'icon' => 'ti-file-text',
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function searchPurchaseRequests(int $parentId, string $like, int $limit): array
+    {
+        $rows = PurchaseRequest::query()
+            ->where('parent_id', $parentId)
+            ->where(function ($q) use ($like): void {
+                $q->where('document_no', 'like', $like)
+                    ->orWhere('reference_no', 'like', $like)
+                    ->orWhere('requester_name', 'like', $like)
+                    ->orWhere('department', 'like', $like);
+            })
+            ->orderByDesc('request_date')
+            ->limit($limit)
+            ->get(['id', 'document_no', 'reference_no', 'requester_name', 'status']);
+
+        $items = [];
+        foreach ($rows as $row) {
+            $items[] = [
+                'title' => $row->document_no ?: $row->reference_no ?: ('PR #' . $row->id),
+                'subtitle' => trim((string) ($row->requester_name ?? '')) . ($row->status ? ' · ' . $row->status : ''),
+                'url' => route('purchase-request.show', encrypt($row->id)),
+                'icon' => 'ti-clipboard-list',
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function searchPurchaseOrders(int $parentId, string $like, int $limit): array
+    {
+        $rows = PurchaseOrder::query()
+            ->where('parent_id', $parentId)
+            ->where(function ($q) use ($like): void {
+                $q->where('document_no', 'like', $like)
+                    ->orWhere('reference_no', 'like', $like)
+                    ->orWhere('to', 'like', $like);
+            })
+            ->orderByDesc('order_date')
+            ->limit($limit)
+            ->get(['id', 'document_no', 'reference_no', 'to', 'status']);
+
+        $items = [];
+        foreach ($rows as $row) {
+            $items[] = [
+                'title' => $row->document_no ?: $row->reference_no ?: ('PO #' . $row->id),
+                'subtitle' => trim((string) ($row->to ?? '')) . ($row->status ? ' · ' . $row->status : ''),
+                'url' => route('purchase-order.show', encrypt($row->id)),
+                'icon' => 'ti-truck',
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function searchReceipts(User $user, int $parentId, string $like, int $limit): array
+    {
+        $builder = Receipt::query()
+            ->where('parent_id', $parentId)
+            ->where(function ($q) use ($like): void {
+                $q->where('ref_no', 'like', $like)
+                    ->orWhere('book_no', 'like', $like)
+                    ->orWhere('customer_name', 'like', $like);
+            });
+
+        if ($user->type === 'client') {
+            $builder->where('client_id', $user->id);
+        }
+
+        $rows = $builder->orderByDesc('receipt_date')->limit($limit)->get(['id', 'ref_no', 'book_no', 'customer_name']);
+
+        $items = [];
+        foreach ($rows as $row) {
+            $label = trim((string) ($row->ref_no ?: $row->book_no ?: ''));
+            $items[] = [
+                'title' => $label !== '' ? $label : (__('Receipt') . ' #' . $row->id),
+                'subtitle' => trim((string) ($row->customer_name ?? '')),
+                'url' => route('receipt.show', Crypt::encrypt($row->id)),
+                'icon' => 'ti-receipt',
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * ใบลา — guard_id คือ users.id (ไม่ใช่ guards.id); เปิดเฉพาะผู้มีสิทธิ์ manage leave
+     * @return list<array<string, mixed>>
+     */
+    private function searchLeaves(int $parentId, string $like, int $limit): array
+    {
+        $rows = Leave::query()
+            ->where('parent_id', $parentId)
+            ->where(function ($q) use ($like): void {
+                $q->where('document_number', 'like', $like)
+                    ->orWhere('reason', 'like', $like)
+                    ->orWhere('employee_code', 'like', $like);
+            })
+            ->orderByDesc('created_at')
+            ->limit($limit)
+            ->get(['id', 'document_number', 'reason', 'guard_id', 'status']);
+
+        $names = User::query()
+            ->whereIn('id', $rows->pluck('guard_id')->filter()->all())
+            ->pluck('name', 'id');
+
+        $items = [];
+        foreach ($rows as $row) {
+            $title = trim((string) ($row->document_number ?? ''));
+            if ($title === '') {
+                $title = 'ใบลา #' . $row->id;
+            }
+            $subtitle = trim((string) ($names[$row->guard_id] ?? ''));
+            if ($subtitle === '') {
+                $subtitle = mb_substr(trim((string) ($row->reason ?? '')), 0, 60);
+            }
+            $items[] = [
+                'title' => $title,
+                'subtitle' => $subtitle . ($row->status ? ' · ' . $row->status : ''),
+                'url' => route('leave.print', encrypt($row->id)),
+                'icon' => 'ti-calendar-off',
             ];
         }
 

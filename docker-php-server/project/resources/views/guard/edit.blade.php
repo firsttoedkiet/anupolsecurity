@@ -164,7 +164,8 @@
                                 </div>
                                 <div class="col-md-4">
                                     <label class="form-label">{{ __('Province') }} <span class="text-danger">*</span></label>
-                                    {{ Form::text('province', old('province', $guardData->province ?? ''), ['class' => 'form-control', 'placeholder' => __('จังหวัด'), 'required' => 'required']) }}
+                                    {{ Form::text('province', old('province', $guardData->province ?? ''), ['class' => 'form-control', 'placeholder' => __('จังหวัด'), 'required' => 'required', 'list' => 'thai-province-options']) }}
+                                    @include('partials.thai-province-datalist')
                                 </div>
                                 <div class="col-md-4">
                                     <label class="form-label">{{ __('Zip Code') }} <span class="text-danger">*</span></label>

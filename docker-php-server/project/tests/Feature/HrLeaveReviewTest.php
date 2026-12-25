@@ -85,11 +85,17 @@ class HrLeaveReviewTest extends TestCase
         $url = '/api/leave/'.$leave->id.'/reject';
         $this->actingAs($this->people['super admin'])->putJson('/api/super-admin/leave/'.$leave->id.'/reject')->assertStatus(422);
         $this->actingAs($this->people['patrol'])->putJson($url, ['rejection_reason'=>'   '])->assertStatus(422);
+        $this->postJson('/leave/'.$leave->id.'/decision', ['decision'=>'reject'])->assertStatus(422);
         $this->assertSame('Pending', $leave->refresh()->status);
         $this->putJson($url, ['rejection_reason'=>'Missing document'])->assertOk();
         $this->assertSame('Reject', $leave->refresh()->status);
         $this->assertSame('Missing document', $leave->rejection_reason);
         $this->putJson($url, ['rejection_reason'=>'Changed'])->assertStatus(409);
+        $this->actingAs($this->people['owner'])->get('/hr?from=2027-01-01&to=2027-01-31')
+            ->assertOk()->assertViewHas('leaves', function ($rows) {
+                $row = $rows->sole();
+                return $row->month === '2027-01' && $row->status === 'Reject' && (int) $row->cases_count === 1;
+            });
     }
 
     public function test_leave_duration_and_invalid_ranges(): void

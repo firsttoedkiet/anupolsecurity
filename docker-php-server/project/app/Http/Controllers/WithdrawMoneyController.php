@@ -259,7 +259,7 @@ class WithdrawMoneyController extends Controller
         $todayYmd = Carbon::today()->format('Y-m-d');
         $canCreateReserve = \Auth::user()->can('create reserve money');
         $banks = $canCreateReserve
-            ? config('thai_banks.banks', ['' => '-- เลือกธนาคาร --'])
+            ? \App\Support\ThaiBankCatalog::options(parentId())
             : [];
         $reserveRequesters = $canCreateReserve
             ? $this->reserveMoneyService->getRequesterUsersForSelect(parentId())

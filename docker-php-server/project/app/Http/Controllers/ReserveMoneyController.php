@@ -114,7 +114,7 @@ class ReserveMoneyController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
-        $banks = config('thai_banks.banks', ['' => '-- เลือกธนาคาร --']);
+        $banks = \App\Support\ThaiBankCatalog::options(parentId());
         $reserveRequesters = $this->reserveMoneyService->getRequesterUsersForSelect(parentId());
 
         return view('reserve-money.create-general', compact('banks', 'reserveRequesters'));
@@ -126,7 +126,7 @@ class ReserveMoneyController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
-        $banks = config('thai_banks.banks', ['' => '-- เลือกธนาคาร --']);
+        $banks = \App\Support\ThaiBankCatalog::options(parentId());
         $reserveRequesters = $this->reserveMoneyService->getRequesterUsersForSelect(parentId());
 
         return view('reserve-money.create-fuel', compact('banks', 'reserveRequesters'));
@@ -311,7 +311,7 @@ class ReserveMoneyController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
-        $banks = config('thai_banks.banks', ['' => '-- เลือกธนาคาร --']);
+        $banks = \App\Support\ThaiBankCatalog::options(parentId());
         if ($record->transfer_account && !isset($banks[$record->transfer_account])) {
             $banks = [$record->transfer_account => $record->transfer_account] + $banks;
         }

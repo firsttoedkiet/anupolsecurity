@@ -59,9 +59,11 @@ class GeneralSettingsController extends Controller
 
         $parentId = parentId();
         $fillable = (new GeneralSetting)->getFillable();
+        // คอลัมน์ JSON catalog ตั้งตรงไม่ได้ — ให้ผ่าน *_rows ด้านล่างเท่านั้น (กัน POST ค่ามั่วเข้า DB)
+        $catalogKeys = ['leave_types', 'banks', 'document_types'];
         $data = [];
         foreach ($fillable as $key) {
-            if ($key === 'parent_id') {
+            if ($key === 'parent_id' || in_array($key, $catalogKeys, true)) {
                 continue;
             }
             if ($request->has($key) && Schema::hasColumn('general_settings', $key)) {
@@ -88,6 +90,23 @@ class GeneralSettingsController extends Controller
             $rows = $request->input('leave_types_rows');
             $clean = \App\Support\LeaveTypeCatalog::normalizeRows(is_array($rows) ? $rows : []);
             $data['leave_types'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
+        }
+
+        // TOR SYS-17: catalog ประเภทเอกสาร (ต้องเหลือ 'other' ไว้เสมอ — ข้อมูลเก่าอ้างอิง)
+        if ($request->has('document_types_rows')) {
+            $rows = $request->input('document_types_rows');
+            $clean = \App\Support\DocumentTypeCatalog::normalizeRows(is_array($rows) ? $rows : []);
+            if ($clean !== [] && ! in_array('other', array_column($clean, 'value'), true)) {
+                $clean[] = ['value' => 'other', 'label' => __('document registration type other')];
+            }
+            $data['document_types'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
+        }
+
+        // TOR SYS-17: catalog รายการธนาคาร
+        if ($request->has('banks_rows')) {
+            $rows = $request->input('banks_rows');
+            $clean = \App\Support\ThaiBankCatalog::normalizeNames(is_array($rows) ? $rows : []);
+            $data['banks'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
         }
 
         GeneralSetting::updateOrCreate(

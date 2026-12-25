@@ -17,17 +17,12 @@ class DocumentRegistration extends Model
     public const TYPE_OTHER = 'other';
 
     /**
+     * TOR SYS-17: delegate ไป DocumentTypeCatalog — tenant ตั้งค่าเองได้ผ่าน General Settings
      * @return array<string, string>
      */
     public static function typeLabels(): array
     {
-        return [
-            self::TYPE_MANUAL => __('document registration type manual'),
-            self::TYPE_REGULATION => __('document registration type regulation'),
-            self::TYPE_WORK_INSTRUCTION => __('document registration type work instruction'),
-            self::TYPE_FORM => __('document registration type form'),
-            self::TYPE_OTHER => __('document registration type other'),
-        ];
+        return \App\Support\DocumentTypeCatalog::options();
     }
 
     /**
@@ -35,13 +30,7 @@ class DocumentRegistration extends Model
      */
     public static function allowedTypes(): array
     {
-        return [
-            self::TYPE_MANUAL,
-            self::TYPE_REGULATION,
-            self::TYPE_WORK_INSTRUCTION,
-            self::TYPE_FORM,
-            self::TYPE_OTHER,
-        ];
+        return \App\Support\DocumentTypeCatalog::values();
     }
 
     public function displayTypeLabel(): string

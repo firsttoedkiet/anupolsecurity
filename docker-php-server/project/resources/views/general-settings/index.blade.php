@@ -217,6 +217,77 @@
         </div>
 
         <div class="col-sm-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5>{{ __('ประเภทเอกสาร (Document Types)') }}</h5>
+                    <small class="text-muted">{{ __('ตั้งประเภทรายบริษัทสำหรับทะเบียนเอกสาร — ค่า other จะถูกเก็บไว้เสมอ; ล้างทั้งหมด = คืนค่าเริ่มต้น 5 ชนิด') }}</small>
+                </div>
+                <div class="card-body">
+                    @php
+                        $docTypeRows = json_decode((string) ($settings['document_types'] ?? ''), true);
+                        if (! is_array($docTypeRows) || $docTypeRows === []) {
+                            $docTypeRows = array_map(
+                                fn ($v, $l) => ['value' => $v, 'label' => $l],
+                                array_keys(\App\Support\DocumentTypeCatalog::defaults()),
+                                array_values(\App\Support\DocumentTypeCatalog::defaults())
+                            );
+                        }
+                    @endphp
+                    <div id="doc-type-rows">
+                        @foreach ($docTypeRows as $row)
+                            <div class="row g-2 mb-2 catalog-row">
+                                <div class="col-md-4">
+                                    <input type="text" name="document_types_rows[][value]" value="{{ $row['value'] ?? '' }}"
+                                        class="form-control" placeholder="เช่น regulation" maxlength="30">
+                                </div>
+                                <div class="col-md-6">
+                                    <input type="text" name="document_types_rows[][label]" value="{{ $row['label'] ?? '' }}"
+                                        class="form-control" placeholder="ชื่อที่แสดง เช่น ระเบียบ" maxlength="60">
+                                </div>
+                                <div class="col-md-2 d-grid">
+                                    <button type="button" class="btn btn-outline-danger btn-sm catalog-remove">{{ __('ลบ') }}</button>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-catalog-add="doc-type-rows"
+                        data-row-template='{"name":"document_types_rows","valuePlaceholder":"เช่น regulation","labelPlaceholder":"ชื่อที่แสดง เช่น ระเบียบ"}'>
+                        <i class="ti ti-plus align-text-bottom"></i> {{ __('เพิ่มประเภท') }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5>{{ __('รายการธนาคาร (Banks)') }}</h5>
+                    <small class="text-muted">{{ __('ใช้กับฟอร์มธนาคาร รปภ./เงินสำรอง/เงินเบิก — เพิ่ม-ลบ-เรียงลำดับได้ สูงสุด 40 รายการ; ล้างทั้งหมด = คืนค่าเริ่มต้น') }}</small>
+                </div>
+                <div class="card-body">
+                    @php
+                        $bankNames = json_decode((string) ($settings['banks'] ?? ''), true);
+                        if (! is_array($bankNames) || $bankNames === []) {
+                            $bankNames = \App\Support\ThaiBankCatalog::defaultNames();
+                        }
+                    @endphp
+                    <div id="bank-rows" class="row">
+                        @foreach ($bankNames as $bankName)
+                            <div class="col-md-6 mb-2 catalog-row d-flex gap-2">
+                                <input type="text" name="banks_rows[]" value="{{ $bankName }}" class="form-control" maxlength="80">
+                                <button type="button" class="btn btn-outline-danger btn-sm catalog-remove flex-shrink-0">{{ __('ลบ') }}</button>
+                            </div>
+                        @endforeach
+                    </div>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-catalog-add="bank-rows"
+                        data-row-template='{"name":"banks_rows"}'>
+                        <i class="ti ti-plus align-text-bottom"></i> {{ __('เพิ่มธนาคาร') }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-12">
             <div class="text-end">
                 {{ Form::submit(__('Save'), ['class' => 'btn btn-secondary btn-rounded']) }}
             </div>
@@ -225,20 +296,51 @@
         <script>
         (function () {
             var wrap = document.getElementById('leave-type-rows');
-            if (!wrap) return;
-            document.getElementById('leave-type-add').addEventListener('click', function () {
-                var row = document.createElement('div');
-                row.className = 'row g-2 mb-2 leave-type-row';
-                row.innerHTML = '<div class="col-md-4"><input type="text" name="leave_types_rows[][value]" class="form-control" placeholder="เช่น personal" maxlength="30"></div>'
-                    + '<div class="col-md-6"><input type="text" name="leave_types_rows[][label]" class="form-control" placeholder="ชื่อที่แสดง เช่น ลากิจ" maxlength="60"></div>'
-                    + '<div class="col-md-2 d-grid"><button type="button" class="btn btn-outline-danger btn-sm leave-type-remove">ลบ</button></div>';
-                wrap.appendChild(row);
-            });
-            wrap.addEventListener('click', function (e) {
-                if (e.target && e.target.classList.contains('leave-type-remove')) {
-                    var r = e.target.closest('.leave-type-row');
-                    if (r) r.remove();
-                }
+            if (wrap) {
+                document.getElementById('leave-type-add').addEventListener('click', function () {
+                    var row = document.createElement('div');
+                    row.className = 'row g-2 mb-2 leave-type-row';
+                    row.innerHTML = '<div class="col-md-4"><input type="text" name="leave_types_rows[][value]" class="form-control" placeholder="เช่น personal" maxlength="30"></div>'
+                        + '<div class="col-md-6"><input type="text" name="leave_types_rows[][label]" class="form-control" placeholder="ชื่อที่แสดง เช่น ลากิจ" maxlength="60"></div>'
+                        + '<div class="col-md-2 d-grid"><button type="button" class="btn btn-outline-danger btn-sm leave-type-remove">ลบ</button></div>';
+                    wrap.appendChild(row);
+                });
+                wrap.addEventListener('click', function (e) {
+                    if (e.target && e.target.classList.contains('leave-type-remove')) {
+                        var r = e.target.closest('.leave-type-row');
+                        if (r) r.remove();
+                    }
+                });
+            }
+
+            // catalog rows แบบทั่วไป (document_types / banks) — ปุ่มที่มี data-catalog-add
+            document.querySelectorAll('[data-catalog-add]').forEach(function (btn) {
+                var container = document.getElementById(btn.getAttribute('data-catalog-add'));
+                if (!container) return;
+                var tpl;
+                try { tpl = JSON.parse(btn.getAttribute('data-row-template') || '{}'); } catch (err) { return; }
+                btn.addEventListener('click', function () {
+                    var row = document.createElement('div');
+                    if (tpl.name === 'banks_rows') {
+                        row.className = 'col-md-6 mb-2 catalog-row d-flex gap-2';
+                        row.innerHTML = '<input type="text" name="banks_rows[]" class="form-control" maxlength="80">'
+                            + '<button type="button" class="btn btn-outline-danger btn-sm catalog-remove flex-shrink-0">ลบ</button>';
+                    } else {
+                        row.className = 'row g-2 mb-2 catalog-row';
+                        row.innerHTML = '<div class="col-md-4"><input type="text" name="' + tpl.name + '[][value]" class="form-control" placeholder="'
+                            + (tpl.valuePlaceholder || '') + '" maxlength="30"></div>'
+                            + '<div class="col-md-6"><input type="text" name="' + tpl.name + '[][label]" class="form-control" placeholder="'
+                            + (tpl.labelPlaceholder || '') + '" maxlength="60"></div>'
+                            + '<div class="col-md-2 d-grid"><button type="button" class="btn btn-outline-danger btn-sm catalog-remove">ลบ</button></div>';
+                    }
+                    container.appendChild(row);
+                });
+                container.addEventListener('click', function (e) {
+                    if (e.target && e.target.classList.contains('catalog-remove')) {
+                        var r = e.target.closest('.catalog-row');
+                        if (r) r.remove();
+                    }
+                });
             });
         })();
         </script>

@@ -99,7 +99,7 @@ class GuardController extends Controller
             $namePrefixes = Guard::getNamePrefixesForForm();
             $guardType = GuardType::where('parent_id', parentId())->get()->pluck('name', 'id');
             $contract = getSettingsValByName('contract');
-            $banks = config('thai_banks.banks', ['' => '-- เลือกธนาคาร --']);
+            $banks = \App\Support\ThaiBankCatalog::options(parentId());
             return view('guard.create', compact('guardNumber', 'gender', 'namePrefixes', 'guardType', 'contract', 'banks'));
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));
@@ -306,7 +306,7 @@ class GuardController extends Controller
             $gender = Guard::$gender;
             $namePrefixes = Guard::getNamePrefixesForForm();
             $guardType = GuardType::where('parent_id', parentId())->get()->pluck('name', 'id');
-            $banks = config('thai_banks.banks', ['' => '-- เลือกธนาคาร --']);
+            $banks = \App\Support\ThaiBankCatalog::options(parentId());
             $guardBank = !empty($guard->guards) ? $guard->guards->bank_name : '';
             if ($guardBank && !isset($banks[$guardBank])) {
                 $banks = [$guardBank => $guardBank] + $banks;

@@ -237,7 +237,7 @@ class WithdrawMoneyController extends Controller
      */
     private function banksForApi(): array
     {
-        $banks = config('thai_banks.banks', []);
+        $banks = \App\Support\ThaiBankCatalog::options();
         $out = [];
         foreach ($banks as $value => $label) {
             if ($value === '') {

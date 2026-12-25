@@ -61,6 +61,7 @@ interface LeaveItem {
   end_date: string;
   duration: number;
   reason: string;
+  rejection_reason?: string;
   status: string;
   has_replacement?: boolean;
   attachment: string | null;
@@ -155,7 +156,7 @@ const LeaveManagement = () => {
     try {
       const res = await Put(`leave/${selectedLeave.id}/approve`, {});
       if (res?.data?.status === "success" || res?.data?.message === "Action successful") {
-        setSnackbar({ open: true, message: "อนุมัติใบลาเรียบร้อย", severity: "success" });
+        setSnackbar({ open: true, message: res.data.message || "บันทึกผลแล้ว", severity: "success" });
         setSelectedLeave(null);
         fetchLeaves();
       }
@@ -169,9 +170,11 @@ const LeaveManagement = () => {
 
   const handleReject = async () => {
     if (!selectedLeave) return;
+    const reason = window.prompt("กรุณาระบุเหตุผลไม่อนุมัติ")?.trim();
+    if (!reason) return;
     setActionLoading(true);
     try {
-      const res = await Put(`leave/${selectedLeave.id}/reject`, {});
+      const res = await Put(`leave/${selectedLeave.id}/reject`, { rejection_reason: reason });
       if (res?.data?.status === "success" || res?.data?.message === "Action successful") {
         setSnackbar({ open: true, message: "ปฏิเสธใบลาเรียบร้อย", severity: "success" });
         setSelectedLeave(null);
@@ -721,6 +724,7 @@ const LeaveManagement = () => {
                 </Typography>
                 <Typography variant="body1" sx={{ color: secondaryColor, lineHeight: 1.6, bgcolor: isDark ? "rgba(44,165,141,0.06)" : "rgba(44,165,141,0.04)", p: 2, borderRadius: 3 }}>
                   {selectedLeave.reason || "ไม่ได้ระบุเหตุผล"}
+                  {selectedLeave.rejection_reason && <span> • เหตุผลที่ไม่อนุมัติ {selectedLeave.rejection_reason}</span>}
                 </Typography>
               </Box>
 

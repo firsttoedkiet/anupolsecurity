@@ -27,8 +27,8 @@ import { useNavigate } from "react-router-dom";
 import { HttpContext, MainContext } from "@/context/Context";
 import ApplicantSignaturePad from "@/components/leave/ApplicantSignaturePad";
 
-type LeaveType = "personal" | "emergency_personal" | "sick";
-type LeaveUnit = "day" | "hour";
+type LeaveType = "personal" | "emergency_personal" | "sick" | "vacation";
+type LeaveUnit = "day" | "hour" | "half_day";
 
 type LeaveFormScreenProps = {
   historyPath: string;
@@ -94,12 +94,12 @@ const LeaveFormScreen = ({ historyPath, showApplicantSignature = false }: LeaveF
   }, [hourlyFromTime, hourlyToTime]);
 
   const handleSubmit = async () => {
-    if (leaveUnit === "day") {
+    if (leaveUnit !== "hour") {
       if (!startDate) {
         AddAlert("กรุณาเลือกวันที่เริ่มต้น", "error");
         return;
       }
-      if (!endDate) {
+      if (!endDate && leaveUnit === "day") {
         AddAlert("กรุณาเลือกวันที่สิ้นสุด", "error");
         return;
       }
@@ -129,9 +129,9 @@ const LeaveFormScreen = ({ historyPath, showApplicantSignature = false }: LeaveF
       fd.append("leave_type", leaveType);
       fd.append("leave_unit", leaveUnit);
 
-      if (leaveUnit === "day") {
+      if (leaveUnit !== "hour") {
         fd.append("start_date", startDate!.format("YYYY-MM-DD"));
-        fd.append("end_date", endDate!.format("YYYY-MM-DD"));
+        fd.append("end_date", (leaveUnit === "half_day" ? startDate! : endDate!).format("YYYY-MM-DD"));
         if (returnToWorkDate) {
           fd.append("return_to_work_date", returnToWorkDate.format("YYYY-MM-DD"));
         }
@@ -338,7 +338,8 @@ const LeaveFormScreen = ({ historyPath, showApplicantSignature = false }: LeaveF
           >
             ลากิจฉุกเฉิน
           </Button>
-          <Button
+          <Button fullWidth variant={leaveType === "vacation" ? "contained" : "outlined"} onClick={() => setLeaveType("vacation")}>พักร้อน</Button>
+            <Button
             fullWidth
             disableElevation
             disableRipple
@@ -380,7 +381,8 @@ const LeaveFormScreen = ({ historyPath, showApplicantSignature = false }: LeaveF
           >
             ลาวัน
           </Button>
-          <Button
+          <Button fullWidth variant={leaveUnit === "half_day" ? "contained" : "outlined"} onClick={() => setLeaveUnit("half_day")}>ครึ่งวัน</Button>
+            <Button
             fullWidth
             variant={leaveUnit === "hour" ? "contained" : "outlined"}
             onClick={() => setLeaveUnit("hour")}
@@ -397,7 +399,7 @@ const LeaveFormScreen = ({ historyPath, showApplicantSignature = false }: LeaveF
           </Button>
         </Box>
 
-        {leaveUnit === "day" ? (
+        {leaveUnit !== "hour" ? (
           <>
             <Typography sx={{ fontWeight: 700, color: labelColor, fontSize: 15, mb: 1.5 }}>ช่วงวันที่ลา</Typography>
             <Box sx={{ display: "flex", gap: 1.5, mb: 2 }}>

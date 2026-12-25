@@ -114,12 +114,9 @@ class LeaveController extends Controller
             $request->merge(['guard_id' => $applicantId]);
 
             $leave = new Leave();
-            $leave->status = ! empty($request->status) ? $request->status : 'Pending';
+            $leave->status = 'Pending';
             $leave->parent_id = $pid;
             $this->leaveService->fillLeaveFromRequest($leave, $request);
-            if (! \Auth::user()->can('leave approve')) {
-                $leave->status = 'Pending';
-            }
 
             if ($request->hasFile('attachment')) {
                 $file = $request->file('attachment');
@@ -129,7 +126,7 @@ class LeaveController extends Controller
             }
 
             $leave->save();
-
+            app(\App\Services\LeaveReviewService::class)->notify($leave);
 
             $module = 'leave_create';
             $notification = Notification::where('parent_id', parentId())->where('module', $module)->first();
@@ -236,15 +233,8 @@ class LeaveController extends Controller
             $id = decrypt($id);
             $leave = Leave::where('parent_id', $pid)->findOrFail($id);
             $this->leaveService->assertUserMayEditLeave($authUser, $leave);
-            $oldStatus = $leave->status;
-
-            $applicantId = $this->leaveService->resolveApplicantIdForStore($authUser, $request, $pid);
-            $request->merge(['guard_id' => $applicantId]);
-
-            $leave->status = ! empty($request->status) ? $request->status : 'Pending';
-            if (! $authUser->can('leave approve')) {
-                $leave->status = $oldStatus;
-            }
+            abort_unless($leave->status === 'Pending' && !$leave->review_log, 409);
+            $request->merge(['guard_id' => $leave->guard_id]);
             $this->leaveService->fillLeaveFromRequest($leave, $request);
 
             if ($request->hasFile('attachment')) {
@@ -254,22 +244,11 @@ class LeaveController extends Controller
                 $leave->attachment = $fileName;
             }
 
-            $leave->save();
-
-            // ส่ง Line Notification กลับ Guard เมื่อสถานะเปลี่ยน
-            if ($oldStatus !== $leave->status) {
-                try {
-                    $guard = User::find($leave->guard_id);
-                    if ($guard && !empty($guard->line_user_id)) {
-                        $lineService = app(LineMessagingService::class);
-                        $templateService = app(LineMessageTemplateService::class);
-                        $message = $templateService->getLeaveStatusUpdateMessage($leave, $guard->name);
-                        $lineService->pushForSecurityGuard($guard->line_user_id, $message);
-                    }
-                } catch (\Exception $e) {
-                    Log::error('Line Leave Status Notification Error: ' . $e->getMessage());
-                }
-            }
+            \DB::transaction(function () use ($leave, $pid) {
+                $locked = Leave::where('parent_id', $pid)->lockForUpdate()->findOrFail($leave->id);
+                abort_unless($locked->status === 'Pending' && !$locked->review_log, 409);
+                $leave->save();
+            });
 
             return redirect()->route('leave.index')->with('success', __('Leave successfully updated.'));
         } else {
@@ -314,8 +293,9 @@ class LeaveController extends Controller
             if ($this->leaveApplicantService->restrictsToOwnLeavesOnly(auth()->user())) {
                 return redirect()->back()->with('error', __('Permission Denied.'));
             }
+            abort_unless(Leave::whereKey($leave->id)->where('parent_id', parentId())
+                ->where('status', 'Pending')->whereNull('review_log')->delete(), 409);
             $this->leaveSignatureImageService->deleteSignatureFiles($leave);
-            $leave->delete();
             return redirect()->route('leave.index')->with('success', __('Leave successfully deleted.'));
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));

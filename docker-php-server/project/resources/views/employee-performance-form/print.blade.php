@@ -119,7 +119,7 @@
                             @endforeach
                         </tbody>
                     </table>
-                    <p class="mb-3"><strong>{{ __('epf_total_score') }}:</strong> {{ $form->criteria_total_score ?? '—' }} &nbsp; <strong>{{ __('epf_grade') }}:</strong> {{ $form->criteria_grade ?? '—' }}</p>
+                    <p class="mb-3"><strong>{{ __('epf_total_score') }}:</strong> {{ $form->criteria_total_score === null ? '—' : ($form->evaluation_data['weighted_percent'] ?? $form->criteria_total_score * 2.5).' / 100' }} &nbsp; <strong>{{ __('epf_grade') }}:</strong> {{ $form->criteria_grade ?? '—' }}</p>
 
                     <p class="fw-bold">{{ __('epf_comments') }}</p>
                     <p class="mb-2" style="min-height:2rem;">{{ $d['additional_comments'] ?? '' }}</p>

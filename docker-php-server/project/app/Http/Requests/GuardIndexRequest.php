@@ -38,6 +38,8 @@ class GuardIndexRequest extends FormRequest
 
         return [
             'search' => ['nullable', 'string', 'max:255'],
+            'sort' => ['nullable', 'string', 'max:50'],
+            'dir' => ['nullable', 'in:asc,desc'],
             'guard_type' => ['nullable', 'integer', Rule::exists('guard_types', 'id')->where('parent_id', $pid)],
             'client_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('parent_id', $pid)->where('type', 'client')],
             'is_active' => ['nullable', 'in:0,1'],

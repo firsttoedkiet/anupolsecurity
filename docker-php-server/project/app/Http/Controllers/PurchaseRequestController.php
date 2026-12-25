@@ -30,7 +30,14 @@ class PurchaseRequestController extends Controller
             if ($request->filled('status')) {
                 $query->where('status', $request->status);
             }
-            $purchaseRequests = $query->orderBy('created_at', 'desc')->paginate(20);
+            // TOR SYS-06: ค้น/เรียง server-side ทั้งตาราง
+            $purchaseRequests = applyListSearchSort(
+                $query,
+                $request,
+                ['document_no' => true, 'reference_no' => true, 'requester_name' => true, 'department' => true],
+                ['document_no', 'reference_no', 'department', 'requester_name', 'request_date', 'total_amount', 'status', 'created_at', 'id'],
+                'created_at', 'desc'
+            )->paginate(20)->withQueryString();
             return view('purchase-request.index', compact('purchaseRequests'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));

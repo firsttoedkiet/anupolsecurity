@@ -42,13 +42,33 @@ class LeaveService
             'department' => ['nullable', 'string', 'max:255'],
             'date_from' => ['nullable', 'date'],
             'date_to' => ['nullable', 'date'],
+            'sort' => ['nullable', 'string', 'max:50'],
+            'dir' => ['nullable', 'in:asc,desc'],
         ];
     }
 
     /**
      * @param  array<string, mixed>  $validated
      */
-    public function applyIndexFilters(Builder $query, array $validated): Builder
+    /**
+     * TOR SYS-06: เรียงลำดับ server-side ตาม whitelist (tumble override จาก listQueryForUser)
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    public function applyIndexSort(Builder $query, array $validated): Builder
+    {
+        $sortable = ['department', 'leave_type', 'start_date', 'end_date', 'status', 'document_number', 'created_at', 'id'];
+        $sort = (string) ($validated['sort'] ?? '');
+        $dir = strtolower((string) ($validated['dir'] ?? '')) === 'asc' ? 'asc' : 'desc';
+
+        if (in_array($sort, $sortable, true)) {
+            return $query->reorder($sort, $dir);
+        }
+
+        return $query;
+    }
+
+        public function applyIndexFilters(Builder $query, array $validated): Builder
     {
         $q = trim((string) ($validated['q'] ?? ''));
         if ($q !== '') {

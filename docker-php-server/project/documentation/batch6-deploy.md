@@ -21,6 +21,13 @@
 - **วันหยุด**: catalog + จอตั้งค่าแล้ว แต่ logic ผู้ใช้ (ใครได้หยุดจริง — ออฟฟิต/รปภ.)
   รอ owner decision ตามที่ flag ไว้ใน HelpRegistry/code comment
 
+### 6.12 — SYS-06 ต่อ: server-side search/sort ตารางหลัก
+- helper ใหม่ `applyListSearchSort()` + partial `partials/sortable-th` + `partials/list-search-form`
+- ตารางที่ได้: users, guards (sort ใน GuardRepository ผ่าน filters), purchase-request,
+  purchase-order, leave (LeaveService::applyIndexSort — ฝั่ง search มี q เดิมแล้ว), attendance
+- ทุกรายการเปลี่ยน paginate เป็น withQueryString() เพื่อกดหน้า 2 แล้ว search/sort ไม่หาย
+- ไม่มี migration — smoke-test: คลิกหัวคอลัมน์สลับ asc/desc + พิมพ์ค้นหาแล้วผลตรงทั้งตาราง (ไม่ใช่แค่หน้า)
+
 ### 6.11 — SYS-07 ต่อ: API usage log + หน้าจอ diff (model_audits)
 - middleware `LogUsageHistory` เพิ่มใน group 'api' → ทุก call จากแอปมือถือถูก log
   (route api ไร้ชื่อ → สังเคราะห์ชื่อจาก path, dedup หน้า view/search ขยายเป็น 300 วินาทีกัน spam poll)

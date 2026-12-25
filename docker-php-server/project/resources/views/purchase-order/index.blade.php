@@ -44,16 +44,17 @@
                 </div>
                 <div class="card-body pt-0">
                     <div class="table-responsive">
+                        @include('partials.list-search-form', ['action' => route('purchase-order.index'), 'placeholder' => 'เลขเอกสาร / ผู้ขาย', 'keep' => array_filter(['status' => request('status')])])
                         <table class="table table-hover">
                             <thead>
                                 <tr>
-                                    <th>{{ __('เลขที่') }}</th>
-                                    <th>{{ __('เลขเอกสาร') }}</th>
-                                    <th>{{ __('ถึง') }}</th>
-                                    <th>{{ __('วันที่') }}</th>
+                                    @include('partials.sortable-th', ['col' => 'id', 'label' => __('เลขที่')])
+                                    @include('partials.sortable-th', ['col' => 'document_no', 'label' => __('เลขเอกสาร')])
+                                    @include('partials.sortable-th', ['col' => 'to', 'label' => __('ถึง')])
+                                    @include('partials.sortable-th', ['col' => 'order_date', 'label' => __('วันที่')])
                                     <th>{{ __('จำนวนรายการ') }}</th>
-                                    <th>{{ __('จำนวนเงินสุทธิ') }}</th>
-                                    <th>{{ __('สถานะ') }}</th>
+                                    @include('partials.sortable-th', ['col' => 'sub_total', 'label' => __('จำนวนเงินสุทธิ')])
+                                    @include('partials.sortable-th', ['col' => 'status', 'label' => __('สถานะ')])
                                     <th>{{ __('Action') }}</th>
                                 </tr>
                             </thead>

@@ -138,16 +138,17 @@
                     {{ Form::close() }}
 
                     <div class="dt-responsive table-responsive">
+                        @include('partials.list-search-form', ['action' => route('attendance.index'), 'placeholder' => 'ชื่อพนักงาน / ลูกค้า / สถานที่', 'keep' => array_filter(['date_from' => request('date_from'), 'date_to' => request('date_to'), 'client' => request('client'), 'guard_id' => request('guard_id')])])
                         <table class="table table-hover advance-datatable-laravel-page">
                             <thead>
                                 <tr>
-                                    <th>{{ __('Guard Name') }}</th>
-                                    <th>{{ __('Client Name') }}</th>
+                                    @include('partials.sortable-th', ['col' => 'user_guards.name', 'label' => __('Guard Name')])
+                                    @include('partials.sortable-th', ['col' => 'user_clients.name', 'label' => __('Client Name')])
                                     <th>{{ __('Client Location') }}</th>
-                                    <th>{{ __('Date') }}</th>
-                                    <th>{{ __('Start Time') }}</th>
+                                    @include('partials.sortable-th', ['col' => 'attendances.date', 'label' => __('Date')])
+                                    @include('partials.sortable-th', ['col' => 'attendances.check_in', 'label' => __('Start Time')])
                                     <th>{{ __('Working Duration') }}</th>
-                                    <th>{{ __('End Time') }}</th>
+                                    @include('partials.sortable-th', ['col' => 'attendances.check_out', 'label' => __('End Time')])
                                     <th>{{ __('Fine status') }}</th>
                                     @if (Gate::check('edit attendance') || Gate::check('delete attendance'))
                                         <th>{{ __('Action') }}</th>

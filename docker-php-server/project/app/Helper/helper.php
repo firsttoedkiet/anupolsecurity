@@ -3274,3 +3274,41 @@ if (!function_exists('signedDownloadUrl')) {
         );
     }
 }
+
+if (! function_exists('applyListSearchSort')) {
+    /**
+     * TOR SYS-06: ค้นหา/เรียงลำดับ server-side สำหรับตารางรายการ (ใช้กับ paginate เดิม)
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder|\Illuminate\Database\Query\Builder  $query
+     * @param  array<string|int, mixed>  $searchable  คอลัมน์ => true หรือ callable($q,$term) สำหรับ whereHas/พิเศษ
+     * @param  array<int, string>  $sortable  คอลัมน์ที่อนุญาตใน ?sort=
+     * @return mixed
+     */
+    function applyListSearchSort($query, $request, array $searchable, array $sortable, ?string $defaultSort = null, string $defaultDir = 'desc')
+    {
+        $term = trim((string) $request->input('search', ''));
+        if ($term !== '' && $searchable) {
+            $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $term).'%';
+            $query->where(function ($q) use ($searchable, $like, $term) {
+                foreach ($searchable as $col => $handler) {
+                    if (is_callable($handler)) {
+                        $handler($q, $term);
+                    } else {
+                        $q->orWhere($col, 'like', $like);
+                    }
+                }
+            });
+        }
+
+        $sort = (string) $request->input('sort', '');
+        $dir = strtolower((string) $request->input('dir', '')) === 'asc' ? 'asc' : 'desc';
+
+        if ($sort !== '' && in_array($sort, $sortable, true)) {
+            $query->orderBy($sort, $dir);
+        } elseif ($defaultSort !== null) {
+            $query->orderBy($defaultSort, $defaultDir === 'asc' ? 'asc' : 'desc');
+        }
+
+        return $query;
+    }
+}

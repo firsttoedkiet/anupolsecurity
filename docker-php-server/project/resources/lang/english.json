@@ -6349,5 +6349,7 @@
     "audit.created": "created",
     "audit.updated": "updated",
     "audit.deleted": "deleted",
-    "audit.restored": "restored"
+    "audit.restored": "restored",
+    "Sort": "Sort",
+    "Name, email or phone number": "Name, email or phone number"
 }

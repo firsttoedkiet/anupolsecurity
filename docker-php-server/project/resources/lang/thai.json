@@ -6686,5 +6686,7 @@
     "audit.created": "เพิ่มใหม่",
     "audit.updated": "แก้ไข",
     "audit.deleted": "ลบถาวร",
-    "audit.restored": "กู้คืน"
+    "audit.restored": "กู้คืน",
+    "Sort": "เรียงลำดับ",
+    "Name, email or phone number": "ชื่อ, อีเมล หรือหมายเลขโทรศัพท์"
 }

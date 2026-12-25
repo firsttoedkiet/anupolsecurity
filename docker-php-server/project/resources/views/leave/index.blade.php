@@ -141,12 +141,12 @@
                                     @if ($showApplicantColumn)
                                         <th>{{ __('พนักงาน') }}</th>
                                         <th>{{ __('Type') }}</th>
-                                        <th>{{ __('หน่วยงาน') }}</th>
+                                        @include('partials.sortable-th', ['col' => 'department', 'label' => __('หน่วยงาน')])
                                     @endif
-                                    <th>{{ __('Leave Type') }}</th>
+                                    @include('partials.sortable-th', ['col' => 'leave_type', 'label' => __('Leave Type')])
                                     @if (!$isTodayLeave)
-                                        <th>{{ __('Start Date') }}</th>
-                                        <th>{{ __('End Date') }}</th>
+                                        @include('partials.sortable-th', ['col' => 'start_date', 'label' => __('Start Date')])
+                                        @include('partials.sortable-th', ['col' => 'end_date', 'label' => __('End Date')])
                                     @endif
                                     <th>{{ __('Reason') }}</th>
                                     <th>{{ __('Attachment') }}</th>

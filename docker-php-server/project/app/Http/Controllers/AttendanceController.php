@@ -668,7 +668,21 @@ class AttendanceController extends Controller
             $attendances_query->where('attendances.guard_id', $request->guard_id);
         }
 
-        $attendances = $attendances_query->orderBy('attendances.id', 'desc')->paginate(datatableListPerPage())->withQueryString();
+        // TOR SYS-06: ค้น/เรียง server-side ทั้งตาราง (คิวรี join — ใช้คอลัมน์ qualify)
+        $attendances = applyListSearchSort(
+            $attendances_query,
+            $request,
+            [
+                static function ($q, string $t): void {
+                    $like = '%'.addcslashes($t, '%_\\').'%';
+                    $q->orWhere('user_guards.name', 'like', $like)
+                        ->orWhere('user_clients.name', 'like', $like)
+                        ->orWhere('client_locations.location', 'like', $like);
+                },
+            ],
+            ['attendances.date', 'attendances.check_in', 'attendances.check_out', 'user_guards.name', 'user_clients.name', 'attendances.id'],
+            'attendances.id', 'desc'
+        )->paginate(datatableListPerPage())->withQueryString();
 
         $attendanceModels = Attendance::query()
             ->whereIn('id', $attendances->getCollection()->pluck('id'))

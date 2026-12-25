@@ -358,6 +358,7 @@ class LeaveController extends Controller
             $query->where('start_date', '<=', $today)->where('end_date', '>=', $today);
         }
         $this->leaveService->applyIndexFilters($query, $validated);
+        $this->leaveService->applyIndexSort($query, $validated);
 
         $leaves = $query->paginate(datatableListPerPage())->withQueryString();
         $this->injectLeaveHasReplacement($leaves);

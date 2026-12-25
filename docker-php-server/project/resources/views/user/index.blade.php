@@ -91,18 +91,19 @@
                         </div>
                     @endif
                     <div class="dt-responsive table-responsive">
+                        @include('partials.list-search-form', ['action' => route('users.index'), 'placeholder' => __('Name, email or phone number')])
                         <table class="table table-hover advance-datatable-laravel-page">
                             <thead>
                                 <tr>
-                                    <th>{{ __('User Profile') }}</th>
-                                    <th>{{ __('Email') }}</th>
+                                    @include('partials.sortable-th', ['col' => 'name', 'label' => __('User Profile')])
+                                    @include('partials.sortable-th', ['col' => 'email', 'label' => __('Email')])
                                     @if (\Auth::user()->type == 'super admin')
                                         <th>{{ __('Active Package') }}</th>
                                         <th>{{ __('Package Due Date') }}</th>
                                     @else
                                         <th>{{ __('Assign Role') }}</th>
                                     @endif
-                                    <th>{{ __('Status') }}</th>
+                                    @include('partials.sortable-th', ['col' => 'is_active', 'label' => __('Status')])
                                     <th>{{ __('Action') }}</th>
                                 </tr>
                             </thead>

@@ -23,15 +23,25 @@ use Spatie\Permission\Models\Role;
 class UserController extends Controller
 {
 
-    public function index()
+    public function index(Request $request)
     {
         if (\Auth::user()->can('manage user')) {
+            // TOR SYS-06: ค้น/เรียง server-side ทั้งตาราง (name/email/phone, sort whitelist)
+            $sortable = ['name', 'email', 'type', 'is_active', 'created_at', 'id'];
+            $searchable = ['name' => true, 'email' => true, 'phone_number' => true];
+
             if (\Auth::user()->type == 'super admin') {
-                $users = User::where('parent_id', parentId())->where('type', 'owner')->orderBy('id', 'desc')->paginate(datatableListPerPage())->withQueryString();
+                $users = applyListSearchSort(
+                    User::where('parent_id', parentId())->where('type', 'owner'),
+                    $request, $searchable, $sortable, 'id'
+                )->paginate(datatableListPerPage())->withQueryString();
 
                 return view('user.index', compact('users'));
             } else {
-                $users = User::where('parent_id', '=', parentId())->whereNotIn('type', ['client', 'security guard'])->with('roles')->orderBy('id', 'desc')->paginate(datatableListPerPage())->withQueryString();
+                $users = applyListSearchSort(
+                    User::where('parent_id', '=', parentId())->whereNotIn('type', ['client', 'security guard'])->with('roles'),
+                    $request, $searchable, $sortable, 'id'
+                )->paginate(datatableListPerPage())->withQueryString();
 
                 return view('user.index', compact('users'));
             }

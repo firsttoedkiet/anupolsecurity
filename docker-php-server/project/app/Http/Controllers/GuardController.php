@@ -358,7 +358,7 @@ class GuardController extends Controller
                     'language' => 'required|in:thai,english',
                     'join_date' => 'nullable|date',
                     'ot_pay_per_day' => 'nullable|numeric|min:0',
-                    'password' => 'nullable|string|min:6|confirmed',
+                    'password' => 'nullable|string|min:8|confirmed',
                 ]
             );
             if ($validator->fails()) {

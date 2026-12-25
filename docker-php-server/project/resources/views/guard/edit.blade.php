@@ -56,8 +56,8 @@
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label">{{ __('New Password') }}</label>
-                                    {{ Form::password('password', ['class' => 'form-control', 'placeholder' => __('Enter your new password'), 'autocomplete' => 'new-password', 'minlength' => 6]) }}
-                                    <small class="text-muted">เว้นว่างหากไม่ต้องการเปลี่ยนรหัสผ่าน (อย่างน้อย 6 ตัวอักษร)</small>
+                                    {{ Form::password('password', ['class' => 'form-control', 'placeholder' => __('Enter your new password'), 'autocomplete' => 'new-password', 'minlength' => 8]) }}
+                                    <small class="text-muted">เว้นว่างหากไม่ต้องการเปลี่ยนรหัสผ่าน (อย่างน้อย 8 ตัวอักษร)</small>
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label">{{ __('Confirm New Password') }}</label>

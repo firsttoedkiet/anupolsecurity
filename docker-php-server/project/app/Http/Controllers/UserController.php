@@ -72,7 +72,7 @@ class UserController extends Controller
                     [
                         'name' => 'required',
                         'email' => 'required|email|unique:users',
-                        'password' => 'required|min:6',
+                        'password' => 'required|min:8',
                         'bank_account_number' => 'nullable|string|max:32',
                         'bank_account_holder' => 'nullable|string|max:191',
                     ]
@@ -131,7 +131,7 @@ class UserController extends Controller
                     [
                         'name' => 'required',
                         'email' => 'required|email|unique:users',
-                        'password' => 'required|min:6',
+                        'password' => 'required|min:8',
                         'role' => 'required',
                         'bank_account_number' => 'nullable|string|max:32',
                         'bank_account_holder' => 'nullable|string|max:191',

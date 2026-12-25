@@ -26,6 +26,10 @@ class GeneralSetting extends Model
         'check_spot_max_minutes',
         'check_spot_min_interval_minutes',
         'replacement_grace_minutes',
+        'withdraw_office_monthly_max',
+        'withdraw_new_weekly_max',
+        'withdraw_new_phase_max',
+        'expiry_warn_days',
     ];
 
     protected $casts = [
@@ -75,6 +79,10 @@ class GeneralSetting extends Model
             'check_spot_max_minutes' => '30',
             'check_spot_min_interval_minutes' => '60',
             'replacement_grace_minutes' => '60',
+            'withdraw_office_monthly_max' => '4',
+            'withdraw_new_weekly_max' => '7',
+            'withdraw_new_phase_max' => '7',
+            'expiry_warn_days' => '7',
         ];
     }
 }

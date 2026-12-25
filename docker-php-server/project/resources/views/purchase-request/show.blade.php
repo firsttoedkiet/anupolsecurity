@@ -59,7 +59,7 @@
                     </div>
                     <div class="row mb-3">
                         <div class="col-md-6"><strong>{{ __('เลขที่') }}:</strong> {{ $pr->reference_no ?? $pr->document_no }}</div>
-                        <div class="col-md-6"><strong>{{ __('วันที่ขอซื้อ') }}:</strong> {{ $pr->request_date?->format('d/m/Y') ?? '-' }}</div>
+                        <div class="col-md-6"><strong>{{ __('วันที่ขอซื้อ') }}:</strong> {{ btDate($pr->request_date, 'd/m/Y') ?? '-' }}</div>
                     </div>
                     <div class="row mb-3">
                         <div class="col-md-6">
@@ -140,7 +140,7 @@
                                     <td class="text-center">{{ $i->unit }}</td>
                                     <td class="text-center">{{ number_format($i->quantity, 2) }}</td>
                                     <td class="text-end">{{ priceFormat($i->unit_price) }}</td>
-                                    <td class="text-center">{{ $i->required_date?->format('d/m/Y') ?? '-' }}</td>
+                                    <td class="text-center">{{ btDate($i->required_date, 'd/m/Y') ?? '-' }}</td>
                                     <td class="text-end">{{ priceFormat($i->total_amount) }}</td>
                                 </tr>
                             @endforeach

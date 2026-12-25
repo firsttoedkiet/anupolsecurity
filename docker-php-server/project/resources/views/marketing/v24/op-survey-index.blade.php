@@ -96,7 +96,7 @@
                                             <span class="text-muted small">{{ __('ยังไม่มอบหมาย') }}</span>
                                         @endif
                                     </td>
-                                    <td class="small text-nowrap">{{ $sv->appointment_at?->format('d/m/Y H:i') ?: '-' }}</td>
+                                    <td class="small text-nowrap">{{ btDate($sv->appointment_at, 'd/m/Y H:i') ?: '-' }}</td>
                                     <td><span class="mkt-pill {{ $sPill }}">{{ $sText }}</span></td>
                                     <td class="text-end text-nowrap">
                                         <a href="{{ route('operations.v24.surveys.show', $sv->id) }}" class="btn btn-sm {{ in_array($sv->status, ['requested', 'patrol_completed'], true) ? 'btn-primary' : 'btn-outline-primary' }}">

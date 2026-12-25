@@ -157,15 +157,15 @@
                         </li>
                         <li class="list-group-item d-flex justify-content-between">
                             <span class="text-muted">{{ __('วันที่ทำสัญญา') }}</span>
-                            <span>{{ $contract->contract_date?->format('d/m/Y') }}</span>
+                            <span>{{ btDate($contract->contract_date, 'd/m/Y') }}</span>
                         </li>
                         <li class="list-group-item d-flex justify-content-between">
                             <span class="text-muted">{{ __('วันเริ่มสัญญา') }}</span>
-                            <span>{{ $contract->contract_start_date?->format('d/m/Y') }}</span>
+                            <span>{{ btDate($contract->contract_start_date, 'd/m/Y') }}</span>
                         </li>
                         <li class="list-group-item d-flex justify-content-between">
                             <span class="text-muted">{{ __('วันสิ้นสุดสัญญา') }}</span>
-                            <span>{{ $contract->contract_end_date?->format('d/m/Y') }}</span>
+                            <span>{{ btDate($contract->contract_end_date, 'd/m/Y') }}</span>
                         </li>
                         <li class="list-group-item d-flex justify-content-between">
                             <span class="text-muted">{{ __('ต่ออายุคราวละ') }}</span>

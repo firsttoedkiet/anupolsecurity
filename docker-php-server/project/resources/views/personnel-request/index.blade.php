@@ -46,9 +46,9 @@
                                 @forelse ($personnelRequests as $row)
                                     <tr>
                                         <td>{{ $row->id }}</td>
-                                        <td>{{ $row->document_date?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($row->document_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>{{ \Illuminate\Support\Str::limit(trim($row->requester_first_name . ' ' . $row->requester_last_name), 40) }}</td>
-                                        <td>{{ $row->required_date?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($row->required_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>
                                             @can('show personnel request')
                                                 <a href="{{ route('personnel-request.show', $row->id) }}"

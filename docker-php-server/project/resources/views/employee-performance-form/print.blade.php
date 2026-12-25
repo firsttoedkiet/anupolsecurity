@@ -81,10 +81,10 @@
                         <tr><td><strong>{{ __('epf_field_full_name') }}</strong></td><td colspan="3">{{ $form->full_name ?: '…………………………' }}</td></tr>
                         <tr><td><strong>{{ __('epf_field_employee_code') }}</strong></td><td>{{ $form->employee_code ?: '……' }}</td><td><strong>{{ __('epf_field_education') }}</strong></td><td>{{ $form->education ?: '…………' }}</td></tr>
                         <tr><td><strong>{{ __('epf_field_position') }}</strong></td><td>{{ $form->position ?: '…………' }}</td><td><strong>{{ __('epf_field_department') }}</strong></td><td>{{ $form->department ?: '…………' }}</td></tr>
-                        <tr><td><strong>{{ __('epf_field_job_start_date') }}</strong></td><td>{{ $form->job_start_date?->format('d/m/Y') ?: '……' }}</td><td><strong>{{ __('epf_field_supervisor_name') }}</strong></td><td>{{ $form->supervisor_name ?: '…………' }}</td></tr>
-                        <tr><td colspan="2"><strong>{{ __('epf_field_probation_between') }}</strong> {{ __('epf_from_short') }} {{ $form->probation_from?->format('d/m/Y') ?: '……' }} {{ __('epf_to_short') }} {{ $form->probation_to?->format('d/m/Y') ?: '……' }}</td>
-                            <td><strong>{{ __('epf_field_probation_end') }}</strong></td><td>{{ $form->probation_end_date?->format('d/m/Y') ?: '……' }}</td></tr>
-                        <tr><td colspan="2"><strong>{{ __('epf_field_permanent_scheduled') }}</strong></td><td colspan="2">{{ $form->permanent_appointment_scheduled_date?->format('d/m/Y') ?: '……' }}</td></tr>
+                        <tr><td><strong>{{ __('epf_field_job_start_date') }}</strong></td><td>{{ btDate($form->job_start_date, 'd/m/Y') ?: '……' }}</td><td><strong>{{ __('epf_field_supervisor_name') }}</strong></td><td>{{ $form->supervisor_name ?: '…………' }}</td></tr>
+                        <tr><td colspan="2"><strong>{{ __('epf_field_probation_between') }}</strong> {{ __('epf_from_short') }} {{ btDate($form->probation_from, 'd/m/Y') ?: '……' }} {{ __('epf_to_short') }} {{ btDate($form->probation_to, 'd/m/Y') ?: '……' }}</td>
+                            <td><strong>{{ __('epf_field_probation_end') }}</strong></td><td>{{ btDate($form->probation_end_date, 'd/m/Y') ?: '……' }}</td></tr>
+                        <tr><td colspan="2"><strong>{{ __('epf_field_permanent_scheduled') }}</strong></td><td colspan="2">{{ btDate($form->permanent_appointment_scheduled_date, 'd/m/Y') ?: '……' }}</td></tr>
                     </tbody></table>
 
                     <p class="fw-bold mb-1">{{ __('epf_attendance_title') }}</p>

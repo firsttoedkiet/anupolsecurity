@@ -106,7 +106,7 @@
                             <tbody>
                                 @forelse ($timeline as $c)
                                     <tr>
-                                        <td>{{ $c->checked_at ? $c->checked_at->format('d/m/Y H:i:s') : '—' }}</td>
+                                        <td>{{ $c->checked_at ? btDate($c->checked_at, 'd/m/Y H:i:s') : '—' }}</td>
                                         <td class="text-center">{{ $roundByCheckId[$c->id] ?? '—' }}</td>
                                         <td>{{ $c->guardUser?->name ?? '—' }}</td>
                                         <td>{{ $subSiteLabel((int) $c->sub_site_index) }}</td>

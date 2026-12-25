@@ -52,7 +52,7 @@
                                         <td>{{ $records->firstItem() + $loop->index }}</td>
                                         <td>{{ $row->document_no ?: '—' }}</td>
                                         <td>{{ Str::limit($row->car_to ?? '', 48) ?: '—' }}</td>
-                                        <td>{{ $row->updated_at?->format('d/m/Y H:i') ?? '—' }}</td>
+                                        <td>{{ btDate($row->updated_at, 'd/m/Y H:i') ?? '—' }}</td>
                                         <td>
                                             @if (Gate::check('manage corrective action request document'))
                                                 <a href="{{ route('corrective-action-request.show', $row->id) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('View') }}"><i data-feather="eye"></i></a>

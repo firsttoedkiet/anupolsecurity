@@ -101,7 +101,7 @@
                             <span class="paper-label">{{ __('external training field requester name') }}</span>
                             <div class="paper-val">{{ $record->requester_name }}</div>
                             <span class="paper-label">{{ __('external training field request date') }}</span>
-                            <div class="paper-val" style="flex:0 0 140px">{{ $record->request_date?->format('d/m/Y') }}</div>
+                            <div class="paper-val" style="flex:0 0 140px">{{ btDate($record->request_date, 'd/m/Y') }}</div>
                         </div>
                         <div class="paper-row">
                             <span class="paper-label">{{ __('external training field course name') }}</span>

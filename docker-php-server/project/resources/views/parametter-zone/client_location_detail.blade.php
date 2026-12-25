@@ -318,7 +318,7 @@
                                         @endphp
                                         <tr>
                                             <td>{{ $sc->guardUser?->name ?? '—' }}</td>
-                                            <td>{{ $sc->checked_at ? $sc->checked_at->format('d/m/Y H:i') : '—' }}</td>
+                                            <td>{{ $sc->checked_at ? btDate($sc->checked_at, 'd/m/Y H:i') : '—' }}</td>
                                             <td>{{ $checkpointLabel }}</td>
                                             <td>
                                                 @if (($sc->status ?? 'normal') === 'abnormal')

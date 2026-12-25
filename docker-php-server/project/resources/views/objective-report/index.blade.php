@@ -48,7 +48,7 @@
                                         <td class="text-muted">
                                             {{ \Illuminate\Support\Str::limit(strip_tags($row->quality_objective), 96) ?: '—' }}
                                         </td>
-                                        <td>{{ $row->updated_at?->format('d/m/Y H:i') }}</td>
+                                        <td>{{ btDate($row->updated_at, 'd/m/Y H:i') }}</td>
                                         <td class="text-end">
                                             @if (Gate::check('manage objective report'))
                                                 <a href="{{ route('objective-report.show', $encId) }}" class="avtar avtar-xs btn-link-secondary"

@@ -158,8 +158,8 @@
                         <div class="col-md-4"><strong>{{ __('ถึง') }}:</strong> {{ $po->to }}</div>
                     </div>
                     <div class="row mb-3">
-                        <div class="col-md-4"><strong>{{ __('วันที่') }}:</strong> {{ $po->order_date?->format('d/m/Y') ?? '-' }}</div>
-                        <div class="col-md-4"><strong>{{ __('กำหนดส่งสินค้า') }}:</strong> {{ $po->delivery_date?->format('d/m/Y') ?? '-' }}</div>
+                        <div class="col-md-4"><strong>{{ __('วันที่') }}:</strong> {{ btDate($po->order_date, 'd/m/Y') ?? '-' }}</div>
+                        <div class="col-md-4"><strong>{{ __('กำหนดส่งสินค้า') }}:</strong> {{ btDate($po->delivery_date, 'd/m/Y') ?? '-' }}</div>
                         <div class="col-md-4"><strong>{{ __('ผู้เสนอการสั่งซื้อ') }}:</strong> {{ $po->proposer ?? '-' }}</div>
                     </div>
                     <div class="row mb-3">

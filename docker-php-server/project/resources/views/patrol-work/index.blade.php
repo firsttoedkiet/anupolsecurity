@@ -118,12 +118,12 @@
                                 @forelse ($daySummaries as $row)
                                     @php
                                         $tz = config('app.timezone');
-                                        $dayLabel = \Carbon\Carbon::parse($row->visit_day)->timezone($tz)->format('d/m/Y');
+                                        $dayLabel = btDate(\Carbon\Carbon::parse($row->visit_day)->timezone($tz), 'd/m/Y');
                                         $firstIn = $row->first_check_in_at
-                                            ? \Carbon\Carbon::parse($row->first_check_in_at)->timezone($tz)->format('d/m/Y H:i')
+                                            ? btDate(\Carbon\Carbon::parse($row->first_check_in_at)->timezone($tz), 'd/m/Y H:i')
                                             : '—';
                                         $lastIn = $row->last_check_in_at
-                                            ? \Carbon\Carbon::parse($row->last_check_in_at)->timezone($tz)->format('d/m/Y H:i')
+                                            ? btDate(\Carbon\Carbon::parse($row->last_check_in_at)->timezone($tz), 'd/m/Y H:i')
                                             : '—';
                                     @endphp
                                     <tr>

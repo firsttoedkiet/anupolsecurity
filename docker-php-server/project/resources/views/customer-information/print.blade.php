@@ -235,7 +235,7 @@
                     <div>ผู้สำรวจข้อมูล</div>
                     <div style="border-bottom: 1px dotted #000; width: 300px; text-align: center; height: 18px;">{{ $record->surveyed_by }}</div>
                     <div>วันที่</div>
-                    <div style="border-bottom: 1px dotted #000; width: 150px; text-align: center; height: 18px;">{{ $record->surveyed_date?->format('d/m/Y') ?? '' }}</div>
+                    <div style="border-bottom: 1px dotted #000; width: 150px; text-align: center; height: 18px;">{{ btDate($record->surveyed_date, 'd/m/Y') ?? '' }}</div>
                 </div>
             </div>
         </div>

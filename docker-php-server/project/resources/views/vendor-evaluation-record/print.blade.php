@@ -68,8 +68,8 @@
                     <h3>{{ __('vendor_eval_document_title') }}</h3>
                     <p class="text-center small mb-2">{{ __('เลขที่') }}: {{ $record->document_no }}</p>
                     <div class="ver-meta">
-                        <span><strong>{{ __('vendor_eval_period_from') }}:</strong> {{ $record->period_from?->format('d/m/Y') }}</span>
-                        <span><strong>{{ __('vendor_eval_period_to') }}:</strong> {{ $record->period_to?->format('d/m/Y') }}</span>
+                        <span><strong>{{ __('vendor_eval_period_from') }}:</strong> {{ btDate($record->period_from, 'd/m/Y') }}</span>
+                        <span><strong>{{ __('vendor_eval_period_to') }}:</strong> {{ btDate($record->period_to, 'd/m/Y') }}</span>
                         <span><strong>{{ __('vendor_eval_report_year') }}:</strong> {{ $record->report_year_label ?: '—' }}</span>
                     </div>
                     <table class="ver-tbl">

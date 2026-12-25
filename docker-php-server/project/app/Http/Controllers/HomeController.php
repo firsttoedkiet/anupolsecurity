@@ -283,10 +283,10 @@ class HomeController extends Controller
                     $data['items'][] = [
                         'code' => $sv->survey_no ?: ('SUR-' . $sv->id),
                         'title' => $sv->establishment_name ?: '-',
-                        'subtitle' => trim(($sv->location ?: '-') . ($sv->survey_schedule_at ? ' | ' . __('นัดหมาย') . ': ' . Carbon::parse($sv->survey_schedule_at)->format('d/m/Y H:i') : '')),
+                        'subtitle' => trim(($sv->location ?: '-') . ($sv->survey_schedule_at ? ' | ' . __('นัดหมาย') . ': ' . btDate(Carbon::parse($sv->survey_schedule_at), 'd/m/Y H:i') : '')),
                         'status_label' => $stLabel,
                         'status_tone' => $stTone,
-                        'updated_at' => optional($sv->updated_at)->format('d/m/Y H:i'),
+                        'updated_at' => btDate($sv->updated_at, 'd/m/Y H:i'),
                         'url' => route('marketing.v24.patrol.survey', $sv->id),
                         'action_label' => in_array($sv->status, ['patrol_assigned', 'in_progress', 'patrol_returned'], true) ? __('เปิดบันทึกผล') : __('ดูรายละเอียด'),
                     ];
@@ -325,7 +325,7 @@ class HomeController extends Controller
                         'subtitle' => __('ใบเสนอราคา') . ' | ' . number_format((float) $qt->grand_total, 2) . ' ' . __('บาท'),
                         'status_label' => __('รอหัวหน้าการตลาดตรวจ'),
                         'status_tone' => 'warning',
-                        'updated_at' => optional($qt->updated_at)->format('d/m/Y H:i'),
+                        'updated_at' => btDate($qt->updated_at, 'd/m/Y H:i'),
                         'url' => route('marketing.v24.quotation.show', $qt->id),
                         'action_label' => __('ตรวจสอบ'),
                     ];
@@ -337,7 +337,7 @@ class HomeController extends Controller
                         'subtitle' => __('สัญญาจ้าง รปภ.') . ' | ' . number_format((float) $ct->total_amount, 2) . ' ' . __('บาท'),
                         'status_label' => __('รอหัวหน้าการตลาดตรวจ'),
                         'status_tone' => 'warning',
-                        'updated_at' => optional($ct->updated_at)->format('d/m/Y H:i'),
+                        'updated_at' => btDate($ct->updated_at, 'd/m/Y H:i'),
                         'url' => route('marketing.v24.contract.show', $ct->id),
                         'action_label' => __('ตรวจสอบ'),
                     ];
@@ -402,7 +402,7 @@ class HomeController extends Controller
                         'subtitle' => __('ใบสำรวจเสร็จแล้ว — พร้อมออกใบเสนอราคา'),
                         'status_label' => __('รอออกใบเสนอราคา'),
                         'status_tone' => 'info',
-                        'updated_at' => optional($sv->updated_at)->format('d/m/Y H:i'),
+                        'updated_at' => btDate($sv->updated_at, 'd/m/Y H:i'),
                         'url' => route('marketing.v24.survey.show', $sv->id),
                         'action_label' => __('เปิดใบสำรวจ'),
                     ];
@@ -415,7 +415,7 @@ class HomeController extends Controller
                         'subtitle' => __('ใบเสนอราคา') . ' | ' . number_format((float) $qt->grand_total, 2) . ' ' . __('บาท'),
                         'status_label' => $isRejected ? __('ส่งกลับแก้ไข') : __('อนุมัติแล้ว รอบันทึกผลลูกค้า'),
                         'status_tone' => $isRejected ? 'danger' : 'success',
-                        'updated_at' => optional($qt->updated_at)->format('d/m/Y H:i'),
+                        'updated_at' => btDate($qt->updated_at, 'd/m/Y H:i'),
                         'url' => route('marketing.v24.quotation.show', $qt->id),
                         'action_label' => __('ดำเนินการต่อ'),
                     ];
@@ -428,7 +428,7 @@ class HomeController extends Controller
                         'subtitle' => __('สัญญาจ้าง รปภ.') . ' | ' . number_format((float) $ct->total_amount, 2) . ' ' . __('บาท'),
                         'status_label' => $isRejected ? __('ส่งกลับแก้ไข') : __('อนุมัติแล้ว พร้อมส่งลูกค้าลงนาม'),
                         'status_tone' => $isRejected ? 'danger' : 'success',
-                        'updated_at' => optional($ct->updated_at)->format('d/m/Y H:i'),
+                        'updated_at' => btDate($ct->updated_at, 'd/m/Y H:i'),
                         'url' => route('marketing.v24.contract.show', $ct->id),
                         'action_label' => __('ดำเนินการต่อ'),
                     ];
@@ -477,7 +477,7 @@ class HomeController extends Controller
                         'subtitle' => $sv->location ?: '-',
                         'status_label' => $stLabel,
                         'status_tone' => $stTone,
-                        'updated_at' => optional($sv->updated_at)->format('d/m/Y H:i'),
+                        'updated_at' => btDate($sv->updated_at, 'd/m/Y H:i'),
                         'url' => route('operations.v24.surveys.show', $sv->id),
                         'action_label' => $actLabel,
                     ];
@@ -521,10 +521,10 @@ class HomeController extends Controller
                     $data['items'][] = [
                         'code' => 'PR-#' . $pr->id,
                         'title' => $pr->requester_department ?: (optional($pr->clientLocation)->location ?: '-'),
-                        'subtitle' => __('ต้องการกำลังพล') . ' ' . $qty . ' ' . __('นาย') . ($pr->required_date ? ' | ' . __('วันที่ต้องการ') . ': ' . $pr->required_date->format('d/m/Y') : ''),
+                        'subtitle' => __('ต้องการกำลังพล') . ' ' . $qty . ' ' . __('นาย') . ($pr->required_date ? ' | ' . __('วันที่ต้องการ') . ': ' . btDate($pr->required_date, 'd/m/Y') : ''),
                         'status_label' => __($st),
                         'status_tone' => $tone,
-                        'updated_at' => optional($pr->updated_at)->format('d/m/Y H:i'),
+                        'updated_at' => btDate($pr->updated_at, 'd/m/Y H:i'),
                         'url' => route('personnel-request.show', $pr->id),
                         'action_label' => __('ดูรายละเอียด'),
                     ];
@@ -565,10 +565,10 @@ class HomeController extends Controller
                     $data['items'][] = [
                         'code' => $inv->invoice_prefix_id ?: ('INV-' . $inv->id),
                         'title' => $inv->customer_name ?: '-',
-                        'subtitle' => ($inv->invoice_date ? __('วันที่ออกเอกสาร') . ': ' . $inv->invoice_date->format('d/m/Y') : '-'),
+                        'subtitle' => ($inv->invoice_date ? __('วันที่ออกเอกสาร') . ': ' . btDate($inv->invoice_date, 'd/m/Y') : '-'),
                         'status_label' => InvoiceNew::$statuses[$st] ?? $st,
                         'status_tone' => $st === InvoiceNew::STATUS_COMPLETED ? 'success' : 'warning',
-                        'updated_at' => optional($inv->updated_at)->format('d/m/Y H:i'),
+                        'updated_at' => btDate($inv->updated_at, 'd/m/Y H:i'),
                         'url' => route('invoice-new.show', $inv->id),
                         'action_label' => __('ดูรายละเอียด'),
                     ];
@@ -615,10 +615,10 @@ class HomeController extends Controller
                     $data['items'][] = [
                         'code' => $req->requisition_no ?: ('REQ-' . $req->id),
                         'title' => $req->requester_name ?: '-',
-                        'subtitle' => ($req->purpose ?: '-') . ($req->requisition_date ? ' | ' . $req->requisition_date->format('d/m/Y') : ''),
+                        'subtitle' => ($req->purpose ?: '-') . ($req->requisition_date ? ' | ' . btDate($req->requisition_date, 'd/m/Y') : ''),
                         'status_label' => StockRequisition::$statuses[$st] ?? $st,
                         'status_tone' => $stTone,
-                        'updated_at' => optional($req->updated_at)->format('d/m/Y H:i'),
+                        'updated_at' => btDate($req->updated_at, 'd/m/Y H:i'),
                         'url' => route('stock-requisition.show', $req->id),
                         'action_label' => __('เปิดใบเบิก'),
                     ];
@@ -647,7 +647,7 @@ class HomeController extends Controller
                         'subtitle' => __('ใบเสนอราคา') . ' | ' . number_format((float) $qt->grand_total, 2) . ' ' . __('บาท'),
                         'status_label' => __('รอ CEO อนุมัติ'),
                         'status_tone' => 'danger',
-                        'updated_at' => optional($qt->updated_at)->format('d/m/Y H:i'),
+                        'updated_at' => btDate($qt->updated_at, 'd/m/Y H:i'),
                         'url' => route('marketing.v24.quotation.show', $qt->id),
                         'action_label' => __('พิจารณาอนุมัติ'),
                     ];
@@ -659,7 +659,7 @@ class HomeController extends Controller
                         'subtitle' => __('สัญญาจ้าง รปภ.') . ' | ' . number_format((float) $ct->total_amount, 2) . ' ' . __('บาท'),
                         'status_label' => __('รอ CEO อนุมัติ'),
                         'status_tone' => 'danger',
-                        'updated_at' => optional($ct->updated_at)->format('d/m/Y H:i'),
+                        'updated_at' => btDate($ct->updated_at, 'd/m/Y H:i'),
                         'url' => route('marketing.v24.contract.show', $ct->id),
                         'action_label' => __('พิจารณาอนุมัติ'),
                     ];

@@ -69,7 +69,7 @@
                                 @forelse ($assessments as $assessment)
                                     <tr>
                                         <td>{{ $assessment->customer_name_display }}</td>
-                                        <td>{{ $assessment->assessment_date?->format('d/m/Y') }}</td>
+                                        <td>{{ btDate($assessment->assessment_date, 'd/m/Y') }}</td>
                                         <td>{{ $assessment->form?->name }}</td>
                                         <td>{{ $assessment->total_score }}</td>
                                         <td>{{ $assessment->satisfaction_rate ? number_format($assessment->satisfaction_rate, 1) . '%' : '-' }}</td>

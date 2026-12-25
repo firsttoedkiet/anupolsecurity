@@ -298,7 +298,7 @@
                                         <tr>
                                             <td>{{ dateFormat($sig->inspection_date ?? $sig->date_from) }}</td>
                                             <td>{{ $sig->original_filename ?? $sig->signed_attachment }}</td>
-                                            <td>{{ $sig->created_at ? $sig->created_at->format('d/m/Y H:i') : '-' }}</td>
+                                            <td>{{ $sig->created_at ? btDate($sig->created_at, 'd/m/Y H:i') : '-' }}</td>
                                             <td class="text-end">
                                                 <a href="{{ Storage::url('upload/attendance-report/' . $sig->signed_attachment) }}"
                                                     target="_blank" class="btn btn-sm btn-link">

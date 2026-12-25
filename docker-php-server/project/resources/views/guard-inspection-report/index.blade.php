@@ -42,7 +42,7 @@
                             <tbody>
                                 @forelse ($reports as $report)
                                     <tr>
-                                        <td>{{ $report->inspection_date?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($report->inspection_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>{{ $report->operationsOfficerName() ?: '-' }}</td>
                                         <td>{{ $report->areaDisplay() ?: '-' }}</td>
                                         <td>

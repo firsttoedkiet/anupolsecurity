@@ -100,7 +100,7 @@
                                     <tr>
                                         <td>{{ $entries->firstItem() + $loop->index }}</td>
                                         <td>{{ $row->displaySourceLabel() }}</td>
-                                        <td>{{ $row->date_joined?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($row->date_joined, 'd/m/Y') ?? '-' }}</td>
                                         <td>{{ $row->employee_code }}</td>
                                         <td>{{ \Illuminate\Support\Str::limit($row->full_name, 40) }}</td>
                                         <td>{{ $row->work_unit ? \Illuminate\Support\Str::limit($row->work_unit, 28) : '-' }}</td>

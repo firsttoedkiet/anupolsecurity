@@ -47,7 +47,7 @@
         <div class="card-body">
             <div class="row g-3">
                 <div class="col-md-4"><strong>{{ __('สัญญาอ้างอิง') }}:</strong> {{ optional($addendum->contract)->contract_no ?? '-' }}</div>
-                <div class="col-md-4"><strong>{{ __('วันที่มีผล') }}:</strong> {{ optional($addendum->effective_date)->format('d/m/Y') }}</div>
+                <div class="col-md-4"><strong>{{ __('วันที่มีผล') }}:</strong> {{ btDate($addendum->effective_date, 'd/m/Y') }}</div>
                 <div class="col-md-4"><strong>{{ __('ใบวางบิลที่เชื่อม') }}:</strong> {{ optional($addendum->invoiceNew)->invoice_prefix_id ?? '-' }}</div>
                 <div class="col-md-4"><strong>{{ __('กำลังพลเดิม -> ใหม่') }}:</strong> {{ $addendum->old_headcount }} &rarr; {{ $addendum->new_headcount }} ({{ $addendum->headcount_delta >= 0 ? '+' . $addendum->headcount_delta : $addendum->headcount_delta }})</div>
                 <div class="col-md-4"><strong>{{ __('ส่วนต่าง/เดือน') }}:</strong> {{ number_format((float) $addendum->monthly_rate_delta, 2) }} บาท</div>

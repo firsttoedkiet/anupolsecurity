@@ -35,7 +35,7 @@
                     <div class="row g-2 mb-3 small">
                         <div class="col-md-4"><strong>{{ __('pdp_field_year') }}:</strong> {{ $plan->plan_year ?: '—' }}</div>
                         <div class="col-md-4"><strong>{{ __('pdp_field_revision_no') }}:</strong> {{ $plan->revision_no ?: '—' }}</div>
-                        <div class="col-md-4"><strong>{{ __('pdp_field_revision_date') }}:</strong> {{ $plan->revision_date?->format('d/m/Y') ?? '—' }}</div>
+                        <div class="col-md-4"><strong>{{ __('pdp_field_revision_date') }}:</strong> {{ btDate($plan->revision_date, 'd/m/Y') ?? '—' }}</div>
                     </div>
                     <div class="table-responsive">
                         <table class="table table-bordered table-sm align-middle">
@@ -78,8 +78,8 @@
                     </div>
                     <div class="row g-2 mt-3 small">
                         <div class="col-12"><strong>{{ __('pdp_section_signatures') }}</strong></div>
-                        <div class="col-md-6"><strong>{{ __('pdp_hr_section') }}</strong> — {{ $plan->hr_approver_name ?: '—' }} / {{ $plan->hr_approval_date?->format('d/m/Y') ?? '—' }}</div>
-                        <div class="col-md-6"><strong>{{ __('pdp_md_section') }}</strong> — {{ $plan->md_approver_name ?: '—' }} / {{ $plan->md_approval_date?->format('d/m/Y') ?? '—' }}</div>
+                        <div class="col-md-6"><strong>{{ __('pdp_hr_section') }}</strong> — {{ $plan->hr_approver_name ?: '—' }} / {{ btDate($plan->hr_approval_date, 'd/m/Y') ?? '—' }}</div>
+                        <div class="col-md-6"><strong>{{ __('pdp_md_section') }}</strong> — {{ $plan->md_approver_name ?: '—' }} / {{ btDate($plan->md_approval_date, 'd/m/Y') ?? '—' }}</div>
                     </div>
                 </div>
             </div>

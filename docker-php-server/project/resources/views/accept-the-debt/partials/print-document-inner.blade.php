@@ -30,7 +30,7 @@
         </div>
         <div>&nbsp;{{ __('วันเริ่มงาน') }}&nbsp;</div>
         <div class="text-center" style="border-bottom: 1px dotted #000; width: 140px;">
-            {{ $record->start_date ? $record->start_date->format('d/m/Y') : '' }}
+            {{ $record->start_date ? btDate($record->start_date, 'd/m/Y') : '' }}
         </div>
     </div>
     <div class="d-flex align-items-end mb-2">
@@ -57,7 +57,7 @@
     <div class="d-flex align-items-end mb-2">
         <div>{{ __('เหตุเกิดเมื่อวันที่') }}&nbsp;</div>
         <div class="flex-grow-1 text-center" style="border-bottom: 1px dotted #000;">
-            {{ $record->incident_date ? $record->incident_date->format('d/m/Y') : '' }}
+            {{ $record->incident_date ? btDate($record->incident_date, 'd/m/Y') : '' }}
         </div>
         <div>&nbsp;{{ __('ค่าเสียหายที่ต้องรับผิดชอบเป็นเงิน') }}&nbsp;</div>
         <div class="text-center" style="border-bottom: 1px dotted #000; width: 150px;">
@@ -89,7 +89,7 @@
             @foreach ($record->installments as $idx => $item)
             <tr>
                 <td class="text-center">{{ $idx + 1 }}</td>
-                <td class="text-center">{{ $item->installment_date?->format('d/m/Y') ?? '-' }}</td>
+                <td class="text-center">{{ btDate($item->installment_date, 'd/m/Y') ?? '-' }}</td>
                 <td class="text-end">{{ number_format($item->amount ?? 0, 2) }}</td>
             </tr>
             @endforeach

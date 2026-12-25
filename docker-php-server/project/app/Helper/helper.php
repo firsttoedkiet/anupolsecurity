@@ -3193,3 +3193,33 @@ if (! function_exists('nextNumericSequenceValue')) {
         }, 3);
     }
 }
+
+if (!function_exists('btDate')) {
+    /**
+     * แสดงวันที่แบบ พ.ศ. (TOR SYS-20) — รับ string|DateTime|null แปลงปี +543 แล้ว format
+     * ใช้ใน view แทน ->format('d/m/Y') เพื่อให้จอ list/report ตรงกันทั้งระบบ
+     */
+    function btDate($date = null, string $format = 'd/m/Y'): string
+    {
+        if ($date === null || $date === '') {
+            return '';
+        }
+
+        try {
+            $carbon = $date instanceof DateTimeInterface ? Carbon::instance($date) : Carbon::parse($date);
+
+            return $carbon->copy()->addYears(543)->format($format);
+        } catch (\Throwable $e) {
+            if ($date instanceof DateTimeInterface) {
+                return $date->format($format);
+            }
+
+            // object ที่ไม่ใช่日期 (เช่น Optional wrapper จาก optional()) — คืนค่าว่างเหมือนพฤติกรรมเดิม
+            if (is_object($date)) {
+                return method_exists($date, '__toString') ? (string) $date : '';
+            }
+
+            return (string) $date;
+        }
+    }
+}

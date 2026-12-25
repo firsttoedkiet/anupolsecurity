@@ -60,7 +60,7 @@
                                         <td>{{ \Illuminate\Support\Str::limit($row->company_name, 40) }}</td>
                                         <td>{{ $row->phone }}</td>
                                         <td>{{ \Illuminate\Support\Str::limit($row->place_type, 36) }}</td>
-                                        <td>{{ $row->created_at?->format('d/m/Y H:i') ?? '-' }}</td>
+                                        <td>{{ btDate($row->created_at, 'd/m/Y H:i') ?? '-' }}</td>
                                         <td>
                                             @can('show website quote request')
                                                 <a href="{{ route('website-quote-request.show', $row->id) }}"

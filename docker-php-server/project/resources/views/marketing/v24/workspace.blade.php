@@ -213,7 +213,7 @@
                                             <td class="fw-semibold">{{ \Illuminate\Support\Str::limit($row['title'], 36) }}</td>
                                             <td class="small text-muted mkt-col-desc">{{ \Illuminate\Support\Str::limit($row['subtitle'], 48) }}</td>
                                             <td><span class="mkt-pill {{ $stPill }}">{{ $stLabel }}</span></td>
-                                            <td class="small text-muted text-nowrap">{{ $row['updated_at']?->format('d/m/Y H:i') ?: '-' }}</td>
+                                            <td class="small text-muted text-nowrap">{{ btDate($row['updated_at'], 'd/m/Y H:i') ?: '-' }}</td>
                                             <td class="text-end text-nowrap">
                                                 <a href="{{ $row['url'] }}" class="btn btn-sm btn-outline-primary">
                                                     <i class="ti ti-arrow-up-right me-1"></i> {{ __('เปิดจัดการ') }}

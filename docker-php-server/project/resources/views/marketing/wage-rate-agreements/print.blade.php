@@ -40,7 +40,7 @@
         </tr>
         <tr>
             <th style="text-align:left; border:1px solid #333; padding:6px;">วันที่มีผลบังคับใช้</th>
-            <td style="border:1px solid #333; padding:6px;">{{ optional($agreement->effective_date)->format('d/m/Y') ?? '-' }}</td>
+            <td style="border:1px solid #333; padding:6px;">{{ btDate($agreement->effective_date, 'd/m/Y') ?? '-' }}</td>
         </tr>
         <tr>
             <th style="text-align:left; border:1px solid #333; padding:6px;">หมายเหตุ</th>
@@ -51,7 +51,7 @@
     <div style="margin-top: 40px; text-align:right;">
         <p>สถานะเอกสาร: {{ $agreement->status }}</p>
         @if ($agreement->approver)
-            <p>ผู้อนุมัติ: {{ $agreement->approver->name }} ({{ optional($agreement->approved_at)->format('d/m/Y H:i') }})</p>
+            <p>ผู้อนุมัติ: {{ $agreement->approver->name }} ({{ btDate($agreement->approved_at, 'd/m/Y H:i') }})</p>
         @endif
     </div>
 </body>

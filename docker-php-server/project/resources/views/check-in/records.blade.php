@@ -78,7 +78,7 @@
                                 <tbody>
                                     @foreach ($records as $rec)
                                         <tr>
-                                            <td>{{ $rec->check_in_date ? $rec->check_in_date->format('d/m/Y') : '-' }}</td>
+                                            <td>{{ $rec->check_in_date ? btDate($rec->check_in_date, 'd/m/Y') : '-' }}</td>
                                             <td>{{ $rec->check_in_time ? \Carbon\Carbon::parse($rec->check_in_time)->format('H:i') : '-' }}</td>
                                             <td>{{ $rec->checkInLocation->name ?? '-' }}</td>
                                             <td>{{ $rec->user->name ?? '-' }}</td>

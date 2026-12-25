@@ -99,7 +99,7 @@
                                                 <span class="mkt-badge mkt-badge-slate">{{ __('ปิดใช้งาน') }}</span>
                                             @endif
                                         </td>
-                                        <td class="mkt-num">{{ $template->updated_at ? $template->updated_at->format('d/m/Y H:i') : '-' }}</td>
+                                        <td class="mkt-num">{{ $template->updated_at ? btDate($template->updated_at, 'd/m/Y H:i') : '-' }}</td>
                                         <td class="text-end">
                                             <div class="mkt-actions">
                                                 <a class="btn btn-sm btn-outline-primary mkt-action-btn" data-bs-toggle="tooltip"

@@ -32,7 +32,7 @@
                         <dt class="col-sm-3">{{ __('event participant list course name') }}</dt>
                         <dd class="col-sm-9">{{ $eventParticipantList->course_name }}</dd>
                         <dt class="col-sm-3">{{ __('event participant list event date') }}</dt>
-                        <dd class="col-sm-9">{{ $eventParticipantList->event_date?->format('d/m/Y') ?? '—' }}</dd>
+                        <dd class="col-sm-9">{{ btDate($eventParticipantList->event_date, 'd/m/Y') ?? '—' }}</dd>
                         <dt class="col-sm-3">{{ __('event participant list event time') }}</dt>
                         <dd class="col-sm-9">{{ $eventParticipantList->event_time ?: '—' }}</dd>
                         <dt class="col-sm-3">{{ __('event participant list location') }}</dt>

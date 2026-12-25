@@ -49,7 +49,7 @@
                         <span class="mkt-timeline-dot {{ $dotTone((string) $log->action) }}"></span>
                         <div class="d-flex justify-content-between align-items-baseline gap-2">
                             <strong class="small text-dark">{{ $actionLabels[$log->action] ?? $log->action }}</strong>
-                            <small class="text-muted text-nowrap" style="font-size:0.75rem;">{{ $log->created_at?->format('d/m/Y H:i') }}</small>
+                            <small class="text-muted text-nowrap" style="font-size:0.75rem;">{{ btDate($log->created_at, 'd/m/Y H:i') }}</small>
                         </div>
                         @if ($log->actor_name)
                             <div class="small text-muted" style="font-size:0.78rem;">

@@ -54,7 +54,7 @@
                             <tbody>
                                 @forelse ($records as $record)
                                     <tr>
-                                        <td>{{ $record->record_date?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($record->record_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>{{ $record->title ?? '-' }}</td>
                                         <td>{{ $record->entries_count ?? 0 }}</td>
                                         <td>

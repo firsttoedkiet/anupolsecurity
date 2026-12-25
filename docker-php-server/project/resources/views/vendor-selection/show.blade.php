@@ -101,7 +101,7 @@
                         <dt class="col-sm-3">{{ __('vendor_selection_field_informant') }}</dt>
                         <dd class="col-sm-9">{{ $record->informant_name }}</dd>
                         <dt class="col-sm-3">{{ __('vendor_selection_field_informant_date') }}</dt>
-                        <dd class="col-sm-9">{{ $record->informant_date?->format('d/m/Y') }}</dd>
+                        <dd class="col-sm-9">{{ btDate($record->informant_date, 'd/m/Y') }}</dd>
                     </dl>
 
                     <h6 class="mt-3">{{ __('vendor_selection_section_evaluation') }}</h6>

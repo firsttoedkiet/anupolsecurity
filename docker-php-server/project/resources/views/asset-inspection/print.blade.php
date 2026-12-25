@@ -161,7 +161,7 @@
                                     <span>({{ $ins->inspector?->name ?? '-' }})</span>
                                 </div>
                                 <div class="small" style="text-align: center; color: #000;">{{ __('ผู้ตรวจสอบ') }}</div>
-                                <div class="small mt-1" style="text-align: center;">{{ __('วันที่') }} {{ $inspectedAt->format('d/m/Y') }}</div>
+                                <div class="small mt-1" style="text-align: center;">{{ __('วันที่') }} {{ btDate($inspectedAt, 'd/m/Y') }}</div>
                             </td>
                             <td>
                                 <div class="paper-row mb-1" style="justify-content: center; flex-wrap: wrap;">

@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('page-title')
-    {{ __('แบบฟอร์มการวัดระดับความเสี่ยง') }} - {{ $record->survey_date?->format('d/m/Y') }}
+    {{ __('แบบฟอร์มการวัดระดับความเสี่ยง') }} - {{ btDate($record->survey_date, 'd/m/Y') }}
 @endsection
 
 @section('breadcrumb')
@@ -108,7 +108,7 @@
                     <div class="d-flex justify-content-center mb-2" style="font-size: 12px; position: relative;">
                         <div style="background: #fff; z-index: 2; padding: 0 10px; display: inline-block;">
                             <span class="fw-bold">{{ __('ชื่อหน่วยงาน') }}</span> <span style="display:inline-block; border-bottom: 1px dotted #000; min-width: 220px; text-align: center;">{{ $record->organization_name ?? '' }}</span>
-                            <span class="fw-bold ms-2">{{ __('สำรวจวันที่') }}</span> <span style="display:inline-block; border-bottom: 1px dotted #000; min-width: 120px; text-align: center;">{{ $record->survey_date?->format('d/m/Y') ?? '' }}</span>
+                            <span class="fw-bold ms-2">{{ __('สำรวจวันที่') }}</span> <span style="display:inline-block; border-bottom: 1px dotted #000; min-width: 120px; text-align: center;">{{ btDate($record->survey_date, 'd/m/Y') ?? '' }}</span>
                         </div>
                     </div>
 

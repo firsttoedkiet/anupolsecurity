@@ -152,7 +152,7 @@
                             </div>
                             <div class="d-flex align-items-end leave-section-sm">
                                 <span style="width: 65px;">วันที่</span>
-                                <span class="leave-paper-dots text-center" style="min-width: 110px;">{{ $leave->received_at?->format('d/m/Y') ?? '' }}</span>
+                                <span class="leave-paper-dots text-center" style="min-width: 110px;">{{ btDate($leave->received_at, 'd/m/Y') ?? '' }}</span>
                             </div>
                         </div>
                         <div class="text-center leave-form-title" style="padding-top: 52px; font-size: 18px;">
@@ -202,9 +202,9 @@
 
                     <div class="d-flex align-items-end leave-section flex-wrap">
                         <span class="me-2">มีความประสงค์ขอลาตั้งแต่วันที่</span>
-                        <span class="leave-paper-dots text-center" style="width: 90px; flex-grow: 0;">{{ !$isHourly && $leave->start_date ? \Carbon\Carbon::parse($leave->start_date)->format('d/m/Y') : '' }}</span>
+                        <span class="leave-paper-dots text-center" style="width: 90px; flex-grow: 0;">{{ !$isHourly && $leave->start_date ? btDate(\Carbon\Carbon::parse($leave->start_date), 'd/m/Y') : '' }}</span>
                         <span class="mx-2">ถึง</span>
-                        <span class="leave-paper-dots text-center" style="width: 90px; flex-grow: 0;">{{ !$isHourly && $leave->end_date ? \Carbon\Carbon::parse($leave->end_date)->format('d/m/Y') : '' }}</span>
+                        <span class="leave-paper-dots text-center" style="width: 90px; flex-grow: 0;">{{ !$isHourly && $leave->end_date ? btDate(\Carbon\Carbon::parse($leave->end_date), 'd/m/Y') : '' }}</span>
                         <span class="mx-2">จำนวน</span>
                         <span class="leave-paper-dots text-center" style="width: 50px; flex-grow: 0;">{{ $isHourly ? '0' : ($leave->total_days ?? '') }}</span>
                         <span class="ms-2">วัน</span>
@@ -212,7 +212,7 @@
 
                     <div class="d-flex align-items-end leave-section flex-wrap">
                         <span class="me-2">ลาชั่วโมงวันที่</span>
-                        <span class="leave-paper-dots text-center" style="width: 100px; flex-grow: 0;">{{ $leave->hourly_leave_date ? \Carbon\Carbon::parse($leave->hourly_leave_date)->format('d/m/Y') : '' }}</span>
+                        <span class="leave-paper-dots text-center" style="width: 100px; flex-grow: 0;">{{ $leave->hourly_leave_date ? btDate(\Carbon\Carbon::parse($leave->hourly_leave_date), 'd/m/Y') : '' }}</span>
                         <span class="mx-2">ตั้งแต่เวลา</span>
                         <span class="leave-paper-dots text-center" style="width: 70px; flex-grow: 0;">{{ $fromTime }}</span>
                         <span class="mx-2">ถึง</span>
@@ -224,7 +224,7 @@
 
                     <div class="d-flex align-items-end leave-section">
                         <span class="me-2">เมื่อครบกำหนดการลาข้าพเจ้าจะกลับเข้าปฏิบัติหน้าที่ตามปกติ วันที่</span>
-                        <span class="leave-paper-dots text-center">{{ $leave->return_to_work_date?->format('d/m/Y') ?? '' }}</span>
+                        <span class="leave-paper-dots text-center">{{ btDate($leave->return_to_work_date, 'd/m/Y') ?? '' }}</span>
                     </div>
 
                     <div class="d-flex align-items-end leave-section ms-5">

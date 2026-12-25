@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('page-title')
-    {{ __('ใบรายงานการตรวจ') }} - {{ $report->inspection_date?->format('d/m/Y') }}
+    {{ __('ใบรายงานการตรวจ') }} - {{ btDate($report->inspection_date, 'd/m/Y') }}
 @endsection
 
 @section('breadcrumb')

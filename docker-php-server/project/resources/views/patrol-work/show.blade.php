@@ -20,7 +20,7 @@
 @section('content')
     @php
         $tz = config('app.timezone');
-        $dateFormatted = \Carbon\Carbon::parse($visitDate)->timezone($tz)->format('d/m/Y');
+        $dateFormatted = btDate(\Carbon\Carbon::parse($visitDate)->timezone($tz), 'd/m/Y');
     @endphp
     <div class="row">
         <div class="col-md-12 col-lg-12">
@@ -106,7 +106,7 @@
                                 <div class="detail-group">
                                     <h5 class="card-title mt-2">{{ __('Check-in at') }}</h5>
                                     <p class="card-subtitle mb-2 text-muted">
-                                        {{ $visit->check_in_at?->timezone($tz)->format('d/m/Y H:i') ?? '—' }}
+                                        {{ ($visit->check_in_at ? btDate($visit->check_in_at->timezone($tz), 'd/m/Y H:i') : '—') }}
                                     </p>
                                 </div>
                             </div>
@@ -114,7 +114,7 @@
                                 <div class="detail-group">
                                     <h5 class="card-title mt-2">{{ __('Check-out at') }}</h5>
                                     <p class="card-subtitle mb-2 text-muted">
-                                        {{ $visit->check_out_at?->timezone($tz)->format('d/m/Y H:i') ?? '—' }}
+                                        {{ ($visit->check_out_at ? btDate($visit->check_out_at->timezone($tz), 'd/m/Y H:i') : '—') }}
                                     </p>
                                 </div>
                             </div>

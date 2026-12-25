@@ -32,9 +32,9 @@
                     <p class="small text-muted">{{ __('vendor_eval_document_title') }}</p>
                     <dl class="row mb-3">
                         <dt class="col-sm-3">{{ __('vendor_eval_period_from') }}</dt>
-                        <dd class="col-sm-9">{{ $record->period_from?->format('d/m/Y') }}</dd>
+                        <dd class="col-sm-9">{{ btDate($record->period_from, 'd/m/Y') }}</dd>
                         <dt class="col-sm-3">{{ __('vendor_eval_period_to') }}</dt>
-                        <dd class="col-sm-9">{{ $record->period_to?->format('d/m/Y') }}</dd>
+                        <dd class="col-sm-9">{{ btDate($record->period_to, 'd/m/Y') }}</dd>
                         <dt class="col-sm-3">{{ __('vendor_eval_report_year') }}</dt>
                         <dd class="col-sm-9">{{ $record->report_year_label ?: '—' }}</dd>
                     </dl>

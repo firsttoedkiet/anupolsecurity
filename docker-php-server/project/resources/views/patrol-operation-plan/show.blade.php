@@ -56,7 +56,7 @@
                         <dt class="col-sm-3">{{ __('patrol operation plan prepared by name') }}</dt>
                         <dd class="col-sm-9">{{ $plan->prepared_by_name ?: '—' }}</dd>
                         <dt class="col-sm-3">{{ __('patrol operation plan prepared at') }}</dt>
-                        <dd class="col-sm-9">{{ $plan->prepared_at?->format('d/m/Y') ?? '—' }}</dd>
+                        <dd class="col-sm-9">{{ btDate($plan->prepared_at, 'd/m/Y') ?? '—' }}</dd>
                         <dt class="col-sm-3">{{ __('patrol operation plan signature') }} — {{ __('patrol operation plan preparer role') }}</dt>
                         <dd class="col-sm-9">
                             @if ($plan->prepared_signature)
@@ -68,7 +68,7 @@
                         <dt class="col-sm-3">{{ __('patrol operation plan approved by name') }}</dt>
                         <dd class="col-sm-9">{{ $plan->approved_by_name ?: '—' }}</dd>
                         <dt class="col-sm-3">{{ __('patrol operation plan approved at') }}</dt>
-                        <dd class="col-sm-9">{{ $plan->approved_at?->format('d/m/Y') ?? '—' }}</dd>
+                        <dd class="col-sm-9">{{ btDate($plan->approved_at, 'd/m/Y') ?? '—' }}</dd>
                         <dt class="col-sm-3">{{ __('patrol operation plan signature') }} — {{ __('patrol operation plan approver role') }}</dt>
                         <dd class="col-sm-9">
                             @if ($plan->approved_signature)

@@ -91,12 +91,12 @@
                         @forelse ($rows as $row)
                             <tr>
                                 <td class="c-car">{{ $row->car_no }}</td>
-                                <td class="c-date">{{ $row->car_issue_date?->format('d/m/Y') ?? '' }}</td>
+                                <td class="c-date">{{ btDate($row->car_issue_date, 'd/m/Y') ?? '' }}</td>
                                 <td>{{ $row->car_issuer }}</td>
                                 <td>{!! nl2br(e($row->details)) !!}</td>
                                 <td>{{ $row->car_recipient ?? '' }}</td>
                                 <td>{{ $row->department ?? '' }}</td>
-                                <td class="c-date">{{ $row->car_target_closure_date?->format('d/m/Y') ?? '' }}</td>
+                                <td class="c-date">{{ btDate($row->car_target_closure_date, 'd/m/Y') ?? '' }}</td>
                                 <td class="c-status">{{ $row->is_closed ? __('car corrective request log status closed') : __('car corrective request log status open') }}</td>
                                 <td>{!! $row->remarks ? nl2br(e($row->remarks)) : '' !!}</td>
                             </tr>

@@ -128,7 +128,7 @@
                                                 @endif
                                             </td>
                                         @endif
-                                        <td>{{ $record->reserve_date?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($record->reserve_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>{{ $record->requesterDisplayName() }}</td>
                                         <td>{{ \App\Models\ReserveMoney::$typeLabels[$record->type] ?? $record->type }}</td>
                                         <td>

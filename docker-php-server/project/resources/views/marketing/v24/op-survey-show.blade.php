@@ -157,9 +157,9 @@
                             <div class="col-md-6">
                                 <div class="mkt-kv-label">{{ __('วันเวลานัด / ส่งผลสำรวจ') }}</div>
                                 <div class="mkt-kv-value">
-                                    {{ __('นัด') }}: {{ $survey->appointment_at?->format('d/m/Y H:i') ?: '-' }}
+                                    {{ __('นัด') }}: {{ btDate($survey->appointment_at, 'd/m/Y H:i') ?: '-' }}
                                     <span class="text-muted mx-1">|</span>
-                                    {{ __('ส่งผล') }}: {{ $survey->patrol_submitted_at?->format('d/m/Y H:i') ?: '-' }}
+                                    {{ __('ส่งผล') }}: {{ btDate($survey->patrol_submitted_at, 'd/m/Y H:i') ?: '-' }}
                                 </div>
                             </div>
                         </div>
@@ -208,7 +208,7 @@
                                 <div class="small fw-bold text-dark mb-1"><i class="ti ti-user-check me-1 text-primary"></i> {{ __('มอบหมายสายตรวจเรียบร้อยแล้ว') }}</div>
                                 <div class="small text-muted">{{ __('ผู้รับผิดชอบ') }}: <strong>{{ $survey->patrolUser->name ?? '-' }}</strong></div>
                                 @if ($survey->appointment_at)
-                                    <div class="small text-muted">{{ __('เวลานัด') }}: {{ $survey->appointment_at->format('d/m/Y H:i') }}</div>
+                                    <div class="small text-muted">{{ __('เวลานัด') }}: {{ btDate($survey->appointment_at, 'd/m/Y H:i') }}</div>
                                 @endif
                             </div>
                             <details class="small mt-2">

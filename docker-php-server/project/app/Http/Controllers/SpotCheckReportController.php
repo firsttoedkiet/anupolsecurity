@@ -186,7 +186,7 @@ class SpotCheckReportController extends Controller
         } else {
             $summaryRow = $this->spotCheckReportService->getMergedSiteDaySummaryForSiteDay($filters);
         }
-        $dateDisplay = Carbon::parse($date)->format('d/m/Y');
+        $dateDisplay = btDate(Carbon::parse($date), 'd/m/Y');
 
         return view('spot_check.site_day', compact('location', 'date', 'dateDisplay', 'timeline', 'summaryRow', 'filters', 'roundByCheckId', 'dutyTimeId'));
     }

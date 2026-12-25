@@ -51,7 +51,7 @@ class PermanentEmployeeRegisterRowExport implements FromArray, WithHeadings, Wit
             $e->resolvePrintHeadingForRecord(),
             $e->displaySourceLabel(),
             1,
-            $e->date_joined?->format('d/m/Y') ?? '',
+            btDate($e->date_joined, 'd/m/Y') ?? '',
             $e->employee_code,
             $e->full_name,
             $e->domicile ?? '',
@@ -59,7 +59,7 @@ class PermanentEmployeeRegisterRowExport implements FromArray, WithHeadings, Wit
             $e->position_department ?? '',
             $e->work_unit ?? '',
             $e->phone ?? '',
-            $e->date_left?->format('d/m/Y') ?? '',
+            btDate($e->date_left, 'd/m/Y') ?? '',
         ]];
     }
 }

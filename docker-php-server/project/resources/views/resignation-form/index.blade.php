@@ -53,8 +53,8 @@
                                     <tr>
                                         <td>{{ $f->form_no }}</td>
                                         <td>{{ $f->full_name }}</td>
-                                        <td>{{ $f->form_date?->format('d/m/Y') ?? '-' }}</td>
-                                        <td>{{ $f->resign_effective_date?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($f->form_date, 'd/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($f->resign_effective_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>
                                             <a href="{{ route('resignation-form.show', encrypt($f->id)) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('View') }}"><i data-feather="eye"></i></a>
                                             <a href="{{ route('resignation-form.print', encrypt($f->id)) }}" target="_blank" class="avtar avtar-xs btn-link-secondary" title="{{ __('Print') }}"><i data-feather="printer"></i></a>

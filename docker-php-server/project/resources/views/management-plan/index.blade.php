@@ -52,7 +52,7 @@
                                         <td>{{ $records->firstItem() + $loop->index }}</td>
                                         <td>{{ Str::limit($row->objective ?? '', 56) ?: '—' }}</td>
                                         <td>{{ Str::limit($row->department_unit ?? '', 40) ?: '—' }}</td>
-                                        <td>{{ $row->updated_at?->format('d/m/Y H:i') ?? '—' }}</td>
+                                        <td>{{ btDate($row->updated_at, 'd/m/Y H:i') ?? '—' }}</td>
                                         <td>
                                             @if (Gate::check('manage management plan document'))
                                                 <a href="{{ route('management-plan.show', $row->id) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('View') }}"><i data-feather="eye"></i></a>

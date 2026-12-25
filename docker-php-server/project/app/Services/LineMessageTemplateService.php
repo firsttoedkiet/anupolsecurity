@@ -47,7 +47,7 @@ class LineMessageTemplateService
      */
     public function getNewJobApplicationMessage(JobApplication $application): array
     {
-        $date = Carbon::parse($application->application_date)->format('d/m/Y');
+        $date = btDate(Carbon::parse($application->application_date), 'd/m/Y');
         $positionLabel = $this->getPositionLabel($application);
         $path = route('job-application.show', ['job_application' => $application->id], false);
         $baseUrl = rtrim('http://43.229.150.213:8001', '/');
@@ -165,7 +165,7 @@ class LineMessageTemplateService
      */
     public function getAttendanceReminderMessage(Attendance $attendance): array
     {
-        $date = Carbon::parse($attendance->date)->format('d/m/Y');
+        $date = btDate(Carbon::parse($attendance->date), 'd/m/Y');
         $startTime = $attendance->start_time ? Carbon::parse($attendance->start_time)->format('H:i') : '-';
         $locationName = $this->getLocationNameFromRelation($attendance->locationes);
 
@@ -185,7 +185,7 @@ class LineMessageTemplateService
      */
     public function getSchedulingReminderMessage(Scheduling $scheduling, string $fromTime, string $toTime): array
     {
-        $date = Carbon::now('Asia/Bangkok')->format('d/m/Y');
+        $date = btDate(Carbon::now('Asia/Bangkok'), 'd/m/Y');
         $locationName = $this->getLocationNameFromRelation($scheduling->locationes);
         $accentColor = $this->getThemeAccentColor();
         $altText = '⏰ แจ้งเตือนการลงเวลา - ' . $date . ' ' . $fromTime . ' ที่ ' . $locationName;
@@ -254,14 +254,14 @@ class LineMessageTemplateService
 
         $isHourly = ($leave->leave_unit ?? 'day') === 'hour';
         if ($isHourly && $leave->hourly_leave_date) {
-            $dateStr = Carbon::parse($leave->hourly_leave_date)->format('d/m/Y');
+            $dateStr = btDate(Carbon::parse($leave->hourly_leave_date), 'd/m/Y');
             $fromTime = $leave->hourly_from_time ? substr((string) $leave->hourly_from_time, 0, 5) : '';
             $toTime = $leave->hourly_to_time ? substr((string) $leave->hourly_to_time, 0, 5) : '';
             $hours = $leave->hourly_hours ? number_format((float) $leave->hourly_hours, 1) : '';
             $durationText = $dateStr . ($fromTime && $toTime ? ' ' . $fromTime . '-' . $toTime : '') . ($hours !== '' ? ' (' . $hours . ' ชม.)' : '');
         } else {
-            $startDate = Carbon::parse($leave->start_date)->format('d/m/Y');
-            $endDate = Carbon::parse($leave->end_date)->format('d/m/Y');
+            $startDate = btDate(Carbon::parse($leave->start_date), 'd/m/Y');
+            $endDate = btDate(Carbon::parse($leave->end_date), 'd/m/Y');
             $days = Carbon::parse($leave->start_date)->diffInDays(Carbon::parse($leave->end_date)) + 1;
             $durationText = $startDate . ' - ' . $endDate . ' (' . $days . ' วัน)';
         }
@@ -334,13 +334,13 @@ class LineMessageTemplateService
 
         if ($isSingle && $entry->off_date) {
             $periodLabel = 'วันเดียว';
-            $rangeText = Carbon::parse($entry->off_date)->format('d/m/Y');
+            $rangeText = btDate(Carbon::parse($entry->off_date), 'd/m/Y');
             $days = 1;
         } elseif (! $isSingle && $entry->range_start && $entry->range_end) {
             $periodLabel = 'ช่วงวัน';
             $start = Carbon::parse($entry->range_start);
             $end = Carbon::parse($entry->range_end);
-            $rangeText = $start->format('d/m/Y') . ' - ' . $end->format('d/m/Y');
+            $rangeText = btDate($start, 'd/m/Y') . ' - ' . btDate($end, 'd/m/Y');
             $days = $start->diffInDays($end) + 1;
         } else {
             $periodLabel = '-';
@@ -432,13 +432,13 @@ class LineMessageTemplateService
         $siteLabel = $worksite['site_name'];
         $isHourly = ($leave->leave_unit ?? 'day') === 'hour';
         if ($isHourly && $leave->hourly_leave_date) {
-            $dateStr = Carbon::parse($leave->hourly_leave_date)->format('d/m/Y');
+            $dateStr = btDate(Carbon::parse($leave->hourly_leave_date), 'd/m/Y');
             $fromTime = $leave->hourly_from_time ? substr((string) $leave->hourly_from_time, 0, 5) : '';
             $toTime = $leave->hourly_to_time ? substr((string) $leave->hourly_to_time, 0, 5) : '';
             $durationText = $dateStr . ($fromTime && $toTime ? ' ' . $fromTime . '-' . $toTime : '');
         } else {
-            $startDate = Carbon::parse($leave->start_date)->format('d/m/Y');
-            $endDate = Carbon::parse($leave->end_date)->format('d/m/Y');
+            $startDate = btDate(Carbon::parse($leave->start_date), 'd/m/Y');
+            $endDate = btDate(Carbon::parse($leave->end_date), 'd/m/Y');
             $durationText = $startDate . ' - ' . $endDate;
         }
 
@@ -511,7 +511,7 @@ class LineMessageTemplateService
         $severityLabel = $severityMap[$sv] ?? $sv;
         $headerColor = $severityColorMap[$sv] ?? '#c62828';
 
-        $dateTime = $incident->date_time ? Carbon::parse($incident->date_time)->format('d/m/Y H:i') : '-';
+        $dateTime = $incident->date_time ? btDate(Carbon::parse($incident->date_time), 'd/m/Y H:i') : '-';
 
         $locationText = '-';
         $locData = json_decode($incident->incident_location, true);
@@ -647,7 +647,7 @@ class LineMessageTemplateService
                 'layout' => 'vertical',
                 'contents' => [
                     ['type' => 'text', 'text' => 'วันที่', 'size' => 'xs', 'color' => self::THEME_MUTED],
-                    ['type' => 'text', 'text' => $date ?: Carbon::now('Asia/Bangkok')->format('d/m/Y'), 'size' => 'sm', 'weight' => 'bold', 'color' => self::THEME_HEADING, 'margin' => '2px'],
+                    ['type' => 'text', 'text' => $date ?: btDate(Carbon::now('Asia/Bangkok'), 'd/m/Y'), 'size' => 'sm', 'weight' => 'bold', 'color' => self::THEME_HEADING, 'margin' => '2px'],
                 ],
                 'margin' => '4px',
             ],
@@ -754,7 +754,7 @@ class LineMessageTemplateService
                 'layout' => 'vertical',
                 'contents' => [
                     ['type' => 'text', 'text' => 'วันที่', 'size' => 'xs', 'color' => self::THEME_MUTED],
-                    ['type' => 'text', 'text' => $date ?: Carbon::now('Asia/Bangkok')->format('d/m/Y'), 'size' => 'sm', 'weight' => 'bold', 'color' => self::THEME_HEADING, 'margin' => '2px'],
+                    ['type' => 'text', 'text' => $date ?: btDate(Carbon::now('Asia/Bangkok'), 'd/m/Y'), 'size' => 'sm', 'weight' => 'bold', 'color' => self::THEME_HEADING, 'margin' => '2px'],
                 ],
                 'margin' => '4px',
             ],
@@ -826,7 +826,7 @@ class LineMessageTemplateService
      */
     public function getReplacementAssignmentMessage(Scheduling $scheduling, string $fromTime, string $toTime, ?string $date = null): array
     {
-        $date = $date ?? Carbon::now(config('app.timezone'))->format('d/m/Y');
+        $date = $date ?? btDate(Carbon::now(config('app.timezone')), 'd/m/Y');
         $locationName = $this->getLocationNameFromRelation($scheduling->locationes);
         $accentColor = $this->getThemeAccentColor();
         $altText = 'มอบหมายงานแทน - ' . $date . ' ' . $fromTime . ' ที่ ' . $locationName;

@@ -49,7 +49,7 @@
                                         <td>{{ $records->firstItem() + $loop->index }}</td>
                                         <td>{{ $row->review_number ?: '—' }}</td>
                                         <td>{{ $row->year ?: '—' }}</td>
-                                        <td>{{ $row->updated_at?->format('d/m/Y H:i') ?? '—' }}</td>
+                                        <td>{{ btDate($row->updated_at, 'd/m/Y H:i') ?? '—' }}</td>
                                         <td>
                                             <a href="{{ route('register-of-knowledge.show', $row->id) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('View') }}"><i data-feather="eye"></i></a>
                                             <a href="{{ route('register-of-knowledge.print', ['knowledge_register' => $row->id]) }}" target="_blank" class="avtar avtar-xs btn-link-secondary" title="{{ __('Print') }}"><i data-feather="printer"></i></a>

@@ -78,7 +78,7 @@
                                 <td>{{ __('pdp_field_revision_no') }}</td>
                                 <td>{{ $plan->revision_no ?: '……' }}</td>
                                 <td>{{ __('pdp_field_revision_date') }}</td>
-                                <td>{{ $plan->revision_date?->format('d/m/Y') ?: '…………' }}</td>
+                                <td>{{ btDate($plan->revision_date, 'd/m/Y') ?: '…………' }}</td>
                             </tr>
                         </tbody>
                     </table>
@@ -138,11 +138,11 @@
                                 <tr>
                                     <td>
                                         {{ __('Name') }}: {{ $plan->hr_approver_name ?: '……………………………' }}<br>
-                                        {{ __('Date') }}: {{ $plan->hr_approval_date?->format('d/m/Y') ?: '………………' }}
+                                        {{ __('Date') }}: {{ btDate($plan->hr_approval_date, 'd/m/Y') ?: '………………' }}
                                     </td>
                                     <td>
                                         {{ __('Name') }}: {{ $plan->md_approver_name ?: '……………………………' }}<br>
-                                        {{ __('Date') }}: {{ $plan->md_approval_date?->format('d/m/Y') ?: '………………' }}
+                                        {{ __('Date') }}: {{ btDate($plan->md_approval_date, 'd/m/Y') ?: '………………' }}
                                     </td>
                                 </tr>
                             </tbody>

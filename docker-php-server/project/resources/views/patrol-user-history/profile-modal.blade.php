@@ -4,7 +4,7 @@
     $attachments = $display['attachments'] ?? ($profile ? $profile->attachmentList() : []);
     $totalVisits = (int) ($stats?->visit_count ?? 0);
     $lastCheckIn = ! empty($stats?->last_check_in_at)
-        ? \Carbon\Carbon::parse($stats->last_check_in_at)->timezone($tz)->format('d/m/Y H:i')
+        ? btDate(\Carbon\Carbon::parse($stats->last_check_in_at)->timezone($tz), 'd/m/Y H:i')
         : '—';
     $roleLabel = $user->roles->pluck('name')->implode(', ') ?: '—';
     $readOnly = empty($canEdit);
@@ -93,9 +93,9 @@
                     <dt class="col-sm-4">{{ __('Phone Number') }}</dt>
                     <dd class="col-sm-8">{{ $user->phone_number ?? '—' }}</dd>
                     <dt class="col-sm-4">{{ __('Date of Birth') }}</dt>
-                    <dd class="col-sm-8">{{ !empty($displayDob) ? $displayDob->format('d/m/Y') : '—' }}</dd>
+                    <dd class="col-sm-8">{{ !empty($displayDob) ? btDate($displayDob, 'd/m/Y') : '—' }}</dd>
                     <dt class="col-sm-4">{{ __('Join Date') }}</dt>
-                    <dd class="col-sm-8">{{ !empty($displayJoin) ? $displayJoin->format('d/m/Y') : '—' }}</dd>
+                    <dd class="col-sm-8">{{ !empty($displayJoin) ? btDate($displayJoin, 'd/m/Y') : '—' }}</dd>
                     <dt class="col-sm-4">{{ __('Address') }}</dt>
                     <dd class="col-sm-8" style="white-space: pre-line;">{{ $displayAddress ?: '—' }}</dd>
                     <dt class="col-sm-4">{{ __('Personal history') }}</dt>

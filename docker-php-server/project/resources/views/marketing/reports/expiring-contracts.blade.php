@@ -85,7 +85,7 @@
                         {{ __('Reset') }}
                     </a>
                     <span class="mkt-badge mkt-badge-slate ms-1">
-                        <i class="ti ti-calendar"></i>{{ $today->format('d/m/Y') }} – {{ $until->format('d/m/Y') }}
+                        <i class="ti ti-calendar"></i>{{ btDate($today, 'd/m/Y') }} – {{ btDate($until, 'd/m/Y') }}
                     </span>
                 </div>
                 <div class="col-md-5 d-flex gap-2 justify-content-md-end flex-wrap">

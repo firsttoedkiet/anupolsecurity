@@ -189,7 +189,7 @@
                                             @if ($isScheduled)
                                                 <span class="mkt-badge mkt-badge-green">{{ __('จัดเวรแล้ว') }}</span>
                                                 @if ($loc->op_scheduled_at)
-                                                    <div><small class="text-muted">{{ $loc->op_scheduled_at->format('d/m/Y H:i') }}</small></div>
+                                                    <div><small class="text-muted">{{ btDate($loc->op_scheduled_at, 'd/m/Y H:i') }}</small></div>
                                                 @endif
                                             @else
                                                 <span class="mkt-badge mkt-badge-amber">{{ __('รอจัดเวร') }}</span>
@@ -266,7 +266,7 @@
                                             <span class="badge {{ $svBadge }}">{{ $svStatus }}</span>
                                         </td>
                                         <td>
-                                            {{ $sv->appointment_at ? $sv->appointment_at->format('d/m/Y H:i') : '-' }}
+                                            {{ $sv->appointment_at ? btDate($sv->appointment_at, 'd/m/Y H:i') : '-' }}
                                         </td>
                                         <td>
                                             <div>{{ $sv->guard_headcount !== null ? $sv->guard_headcount : '-' }}</div>

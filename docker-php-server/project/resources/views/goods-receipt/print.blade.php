@@ -75,7 +75,7 @@
                         <span class="paper-label">{{ __('เลขที่') }}</span>
                         <div class="paper-input" style="max-width: 200px;">{{ $gr->reference_no }}</div>
                         <span class="paper-label ms-3">{{ __('วันที่รับของ') }}</span>
-                        <div class="paper-input" style="max-width: 120px;">{{ $gr->receipt_date?->format('d/m/Y') }}</div>
+                        <div class="paper-input" style="max-width: 120px;">{{ btDate($gr->receipt_date, 'd/m/Y') }}</div>
                         <span class="paper-label ms-3">{{ __('ผู้รับของ') }}</span>
                         <div class="paper-input" style="max-width: 150px;">{{ $gr->receivedByUser?->name ?? '-' }}</div>
                     </div>
@@ -153,7 +153,7 @@
                         <div class="col-6">
                             <div class="d-flex align-items-end mb-3">
                                 <span class="paper-label">{{ __('วันที่') }}</span>
-                                <span class="paper-input" style="min-width: 100px;">{{ $gr->receipt_date?->format('d/m/Y') ?? '' }}</span>
+                                <span class="paper-input" style="min-width: 100px;">{{ btDate($gr->receipt_date, 'd/m/Y') ?? '' }}</span>
                             </div>
                         </div>
                     </div>

@@ -1,7 +1,7 @@
 {{-- cspell:ignore endsection --}}
 @extends('layouts.app')
 @section('page-title')
-    {{ __('แบบฟอร์มการวัดระดับความเสี่ยง') }} - {{ $record->survey_date?->format('d/m/Y') }}
+    {{ __('แบบฟอร์มการวัดระดับความเสี่ยง') }} - {{ btDate($record->survey_date, 'd/m/Y') }}
 @endsection
 @section('breadcrumb')
     <ul class="breadcrumb mb-0">
@@ -74,7 +74,7 @@
                             <p><strong>{{ __('ชื่อหน่วยงาน') }}:</strong> {{ $record->organization_name ?? '-' }}</p>
                         </div>
                         <div class="col-md-6">
-                            <p><strong>{{ __('สำรวจวันที่') }}:</strong> {{ $record->survey_date?->format('d/m/Y') ?? '-' }}</p>
+                            <p><strong>{{ __('สำรวจวันที่') }}:</strong> {{ btDate($record->survey_date, 'd/m/Y') ?? '-' }}</p>
                         </div>
                     </div>
 

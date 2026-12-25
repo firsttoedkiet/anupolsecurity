@@ -86,7 +86,7 @@
                                             -
                                         @endif
                                     </td>
-                                    <td>{{ $report->updated_at ? $report->updated_at->format('d/m/Y H:i') : '-' }}</td>
+                                    <td>{{ $report->updated_at ? btDate($report->updated_at, 'd/m/Y H:i') : '-' }}</td>
                                     <td class="text-end">
                                         <button type="button" class="btn btn-sm btn-outline-secondary"
                                             data-bs-toggle="modal" data-bs-target="#viewDataModal"

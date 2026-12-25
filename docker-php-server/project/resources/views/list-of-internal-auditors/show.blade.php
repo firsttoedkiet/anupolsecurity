@@ -34,7 +34,7 @@
                         <dt class="col-sm-3">{{ __('internal auditor list approved by') }}</dt>
                         <dd class="col-sm-9">{{ $internalAuditorList->approved_by ?: '—' }}</dd>
                         <dt class="col-sm-3">{{ __('internal auditor list document date') }}</dt>
-                        <dd class="col-sm-9">{{ $internalAuditorList->document_date?->format('d/m/Y') ?? '—' }}</dd>
+                        <dd class="col-sm-9">{{ btDate($internalAuditorList->document_date, 'd/m/Y') ?? '—' }}</dd>
                     </dl>
 
                     @php $line = 1; @endphp
@@ -58,7 +58,7 @@
                                             $certShow = '';
                                             if ($certRaw !== '') {
                                                 try {
-                                                    $certShow = \Carbon\Carbon::parse($certRaw)->format('d/m/Y');
+                                                    $certShow = btDate(\Carbon\Carbon::parse($certRaw), 'd/m/Y');
                                                 } catch (\Throwable $e) {
                                                     $certShow = (string) $certRaw;
                                                 }

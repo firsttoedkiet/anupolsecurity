@@ -72,7 +72,7 @@
                                         $stat = $statsByUserId->get($user->id);
                                         $tz = config('app.timezone');
                                         $lastIn = ! empty($stat?->last_check_in_at)
-                                            ? \Carbon\Carbon::parse($stat->last_check_in_at)->timezone($tz)->format('d/m/Y H:i')
+                                            ? btDate(\Carbon\Carbon::parse($stat->last_check_in_at)->timezone($tz), 'd/m/Y H:i')
                                             : '—';
                                         $roleLabel = $user->roles->pluck('name')->implode(', ') ?: '—';
                                     @endphp

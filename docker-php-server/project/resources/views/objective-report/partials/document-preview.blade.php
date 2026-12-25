@@ -157,8 +157,8 @@
                         <td class="obj-left">{{ $arow->root_cause_analysis ?: '—' }}</td>
                         <td class="obj-left">{{ $arow->corrective_action ?: '—' }}</td>
                         <td class="obj-left">{{ $arow->responsible_person ?: '—' }}</td>
-                        <td class="text-center">{{ $arow->target_completion_date?->format('d/m/Y') ?: '—' }}</td>
-                        <td class="text-center">{{ $arow->actual_completion_date?->format('d/m/Y') ?: '—' }}</td>
+                        <td class="text-center">{{ btDate($arow->target_completion_date, 'd/m/Y') ?: '—' }}</td>
+                        <td class="text-center">{{ btDate($arow->actual_completion_date, 'd/m/Y') ?: '—' }}</td>
                     </tr>
                 @endforeach
             </tbody>

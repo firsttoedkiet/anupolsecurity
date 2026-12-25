@@ -46,7 +46,7 @@
                             <tbody>
                                 @forelse ($reports as $report)
                                     <tr>
-                                        <td>{{ $report->report_date?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($report->report_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>{{ $report->unit_name ?? '-' }}</td>
                                         <td>{{ $report->reporter_name ?? '-' }}</td>
                                         @if (Gate::check('manage daily incident report'))

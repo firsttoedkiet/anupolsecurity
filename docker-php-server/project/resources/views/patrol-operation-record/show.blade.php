@@ -54,7 +54,7 @@
                         <dt class="col-sm-3">{{ __('patrol operation record prepared by name') }}</dt>
                         <dd class="col-sm-9">{{ $record->prepared_by_name ?: '—' }}</dd>
                         <dt class="col-sm-3">{{ __('patrol operation record prepared at') }}</dt>
-                        <dd class="col-sm-9">{{ $record->prepared_at?->format('d/m/Y') ?? '—' }}</dd>
+                        <dd class="col-sm-9">{{ btDate($record->prepared_at, 'd/m/Y') ?? '—' }}</dd>
                         <dt class="col-sm-3">{{ __('patrol operation record signature') }} — {{ __('patrol operation record preparer role') }}</dt>
                         <dd class="col-sm-9">
                             @if ($record->prepared_signature)
@@ -66,7 +66,7 @@
                         <dt class="col-sm-3">{{ __('patrol operation record approved by name') }}</dt>
                         <dd class="col-sm-9">{{ $record->approved_by_name ?: '—' }}</dd>
                         <dt class="col-sm-3">{{ __('patrol operation record approved at') }}</dt>
-                        <dd class="col-sm-9">{{ $record->approved_at?->format('d/m/Y') ?? '—' }}</dd>
+                        <dd class="col-sm-9">{{ btDate($record->approved_at, 'd/m/Y') ?? '—' }}</dd>
                         <dt class="col-sm-3">{{ __('patrol operation record signature') }} — {{ __('patrol operation record approver role') }}</dt>
                         <dd class="col-sm-9">
                             @if ($record->approved_signature)

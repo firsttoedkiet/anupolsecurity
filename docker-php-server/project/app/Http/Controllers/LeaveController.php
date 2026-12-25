@@ -637,7 +637,7 @@ class LeaveController extends Controller
         try {
             $lineService = app(LineMessagingService::class);
             $templateService = app(LineMessageTemplateService::class);
-            $dateFormatted = \Carbon\Carbon::parse($date, config('app.timezone') ?: 'Asia/Bangkok')->format('d/m/Y');
+            $dateFormatted = btDate(\Carbon\Carbon::parse($date, config('app.timezone') ?: 'Asia/Bangkok'), 'd/m/Y');
             $message = $templateService->getReplacementAssignmentMessage($scheduling, $fromTime, $toTime, $dateFormatted);
             $lineService->pushForSecurityGuard($guard->line_user_id, $message);
         } catch (\Exception $e) {

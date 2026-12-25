@@ -442,7 +442,7 @@ class AttendanceController extends Controller
             try {
                 $lineService = app(LineMessagingService::class);
                 $templateService = app(LineMessageTemplateService::class);
-                $dateFormatted = Carbon::parse($date, config('app.timezone'))->format('d/m/Y');
+                $dateFormatted = btDate(Carbon::parse($date, config('app.timezone')), 'd/m/Y');
                 $message = $templateService->getReplacementAssignmentMessage($scheduling, $fromTime, $toTime, $dateFormatted);
                 $lineService->pushForSecurityGuard($guard->line_user_id, $message);
             } catch (\Exception $e) {

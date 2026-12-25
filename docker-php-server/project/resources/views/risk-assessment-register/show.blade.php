@@ -32,7 +32,7 @@
                         <dt class="col-sm-3">{{ __('risk assessment register org unit') }}</dt>
                         <dd class="col-sm-9">{{ $riskAssessmentRegister->organization_unit ?: '—' }}</dd>
                         <dt class="col-sm-3">{{ __('risk assessment register prepared date') }}</dt>
-                        <dd class="col-sm-9">{{ $riskAssessmentRegister->prepared_reviewed_date?->format('d/m/Y') ?? '—' }}</dd>
+                        <dd class="col-sm-9">{{ btDate($riskAssessmentRegister->prepared_reviewed_date, 'd/m/Y') ?? '—' }}</dd>
                         <dt class="col-sm-3">{{ __('risk assessment register revision no') }}</dt>
                         <dd class="col-sm-9">{{ $riskAssessmentRegister->revision_no ?: '—' }}</dd>
                         <dt class="col-sm-3">{{ __('risk assessment register year be') }}</dt>

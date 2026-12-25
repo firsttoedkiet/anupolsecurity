@@ -45,7 +45,7 @@
                             <tbody>
                                 @forelse ($assessments as $assessment)
                                     <tr>
-                                        <td>{{ $assessment->assessment_date->format('d/m/Y') }}</td>
+                                        <td>{{ btDate($assessment->assessment_date, 'd/m/Y') }}</td>
                                         <td>{{ $assessment->appraisee->name ?? '-' }}</td>
                                         <td>{{ $assessment->appraiser->name ?? '-' }}</td>
                                         <td>{{ $assessment->assessmentForm->name ?? '-' }}</td>

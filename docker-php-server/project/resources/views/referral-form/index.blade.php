@@ -59,7 +59,7 @@
                                                 —
                                             @endif
                                         </td>
-                                        <td>{{ $f->document_date?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($f->document_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>
                                             <div class="cart-action">
                                                 <a href="{{ route('referral-form.show', encrypt($f->id)) }}"

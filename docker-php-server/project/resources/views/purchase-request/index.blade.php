@@ -59,7 +59,7 @@
                                         <td>{{ $pr->document_no }}</td>
                                         <td>{{ $pr->department }}</td>
                                         <td>{{ $pr->requester_name ?? $pr->requester?->name }}</td>
-                                        <td>{{ $pr->request_date?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($pr->request_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>{{ $pr->items->count() }}</td>
                                         <td>{{ priceFormat(formatDecimalDisplay($pr->grand_total)) }}</td>
                                         <td>

@@ -61,7 +61,7 @@ class UserTimeAttendanceExportService
             return '-';
         }
 
-        return $value->timezone($tz)->format('d/m/Y H:i');
+        return btDate($value->timezone($tz), 'd/m/Y H:i');
     }
 
     private function formatLocation(UserTimeAttendance $record): string

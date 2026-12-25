@@ -61,7 +61,7 @@
                                     <tr>
                                         <td>{{ $gr->reference_no }}</td>
                                         <td>{{ $gr->purchaseOrder?->reference_no ?? $gr->purchaseOrder?->document_no ?? '-' }}</td>
-                                        <td>{{ $gr->receipt_date?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($gr->receipt_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>{{ $gr->receivedByUser?->name ?? '-' }}</td>
                                         <td>{{ $gr->items->count() }}</td>
                                         <td>

@@ -78,7 +78,7 @@
                     <div class="row mb-4">
                         <div class="col-md-6">
                             <p><strong>{{ __('ชื่อผู้ขอเบิก') }}:</strong> {{ $record->requesterDisplayName() }}</p>
-                            <p><strong>{{ __('วันที่') }}:</strong> {{ $record->reserve_date?->format('d/m/Y') ?? '-' }}</p>
+                            <p><strong>{{ __('วันที่') }}:</strong> {{ btDate($record->reserve_date, 'd/m/Y') ?? '-' }}</p>
                         </div>
                         <div class="col-md-6">
                             <p><strong>{{ __('โอนเงินเข้าบัญชี') }}:</strong> {{ $record->transfer_account ?? '-' }}</p>
@@ -102,7 +102,7 @@
                                 @foreach ($record->items as $idx => $item)
                                 <tr>
                                     <td>{{ $idx + 1 }}</td>
-                                    <td>{{ $item->item_date?->format('d/m/Y') ?? '-' }}</td>
+                                    <td>{{ btDate($item->item_date, 'd/m/Y') ?? '-' }}</td>
                                     <td>{{ $item->item_name ?? '-' }}</td>
                                     <td class="text-end">{{ number_format($item->amount ?? 0, 2) }}</td>
                                     <td>{{ $item->notes ?? '-' }}</td>

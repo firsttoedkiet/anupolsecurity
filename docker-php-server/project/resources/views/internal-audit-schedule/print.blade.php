@@ -169,7 +169,7 @@
                                 $dCell = '';
                                 if ($dRaw !== '') {
                                     try {
-                                        $dCell = \Carbon\Carbon::parse($dRaw)->format('d/m/Y');
+                                        $dCell = btDate(\Carbon\Carbon::parse($dRaw), 'd/m/Y');
                                     } catch (\Throwable $e) {
                                         $dCell = (string) $dRaw;
                                     }
@@ -197,7 +197,7 @@
                     </div>
                     <div class="cell">
                         <span class="lbl">{{ __('internal audit schedule footer date prepared') }}</span>
-                        <div class="val">{{ $prepared_date instanceof \Carbon\CarbonInterface ? $prepared_date->format('d/m/Y') : ($prepared_date ? (string) $prepared_date : '') }}</div>
+                        <div class="val">{{ $prepared_date instanceof \Carbon\CarbonInterface ? btDate($prepared_date, 'd/m/Y') : ($prepared_date ? (string) $prepared_date : '') }}</div>
                     </div>
                     <div class="cell">
                         <span class="lbl">{{ __('internal auditor list approved by') }}</span>
@@ -205,7 +205,7 @@
                     </div>
                     <div class="cell">
                         <span class="lbl">{{ __('internal audit schedule footer date approved') }}</span>
-                        <div class="val">{{ $approval_date instanceof \Carbon\CarbonInterface ? $approval_date->format('d/m/Y') : ($approval_date ? (string) $approval_date : '') }}</div>
+                        <div class="val">{{ $approval_date instanceof \Carbon\CarbonInterface ? btDate($approval_date, 'd/m/Y') : ($approval_date ? (string) $approval_date : '') }}</div>
                     </div>
                 </div>
             </div>

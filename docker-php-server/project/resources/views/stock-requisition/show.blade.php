@@ -91,7 +91,7 @@
                         <div class="col-md-6"><strong>{{ __('คลัง') }}:</strong> {{ $req->warehouse?->name ?? '-' }}</div>
                     </div>
                     <div class="row mb-3">
-                        <div class="col-md-6"><strong>{{ __('วันเบิก') }}:</strong> {{ ($req->requisition_date ?? $req->created_at)->format('d/m/Y') }}</div>
+                        <div class="col-md-6"><strong>{{ __('วันเบิก') }}:</strong> {{ btDate($req->requisition_date ?? $req->created_at, 'd/m/Y') }}</div>
                         <div class="col-md-6"><strong>{{ __('หักค่าชุดพนักงาน') }}:</strong>
                             @if ($req->is_payroll_deductible ?? ($req->purpose !== 'new_unit'))
                                 <span class="badge bg-info">{{ __('หักเงินเดือน') }}</span>
@@ -175,12 +175,12 @@
                     <div class="row mt-4 small">
                         <div class="col-md-6">
                             @if ($req->disbursed_at)
-                                <p><strong>{{ __('ผู้อนุมัติจ่าย') }}:</strong> {{ $req->disburser?->name }} ({{ $req->disbursed_at->format('d/m/Y H:i') }})</p>
+                                <p><strong>{{ __('ผู้อนุมัติจ่าย') }}:</strong> {{ $req->disburser?->name }} ({{ btDate($req->disbursed_at, 'd/m/Y H:i') }})</p>
                             @endif
                         </div>
                         <div class="col-md-6">
                             @if ($req->received_at)
-                                <p><strong>{{ __('ผู้รับวัสดุ') }}:</strong> {{ $req->receiver?->name }} ({{ $req->received_at->format('d/m/Y H:i') }})</p>
+                                <p><strong>{{ __('ผู้รับวัสดุ') }}:</strong> {{ $req->receiver?->name }} ({{ btDate($req->received_at, 'd/m/Y H:i') }})</p>
                             @endif
                         </div>
                     </div>

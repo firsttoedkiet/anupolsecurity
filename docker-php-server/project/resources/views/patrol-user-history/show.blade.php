@@ -4,7 +4,7 @@
     $tz = config('app.timezone');
     $totalVisits = (int) ($stats?->visit_count ?? 0);
     $lastCheckIn = ! empty($stats?->last_check_in_at)
-        ? \Carbon\Carbon::parse($stats->last_check_in_at)->timezone($tz)->format('d/m/Y H:i')
+        ? btDate(\Carbon\Carbon::parse($stats->last_check_in_at)->timezone($tz), 'd/m/Y H:i')
         : '—';
     $roleLabel = $user->roles->pluck('name')->implode(', ') ?: '—';
 @endphp
@@ -115,12 +115,12 @@
                             <tbody>
                                 @forelse ($daySummaries as $row)
                                     @php
-                                        $dayLabel = \Carbon\Carbon::parse($row->visit_day)->timezone($tz)->format('d/m/Y');
+                                        $dayLabel = btDate(\Carbon\Carbon::parse($row->visit_day)->timezone($tz), 'd/m/Y');
                                         $firstIn = $row->first_check_in_at
-                                            ? \Carbon\Carbon::parse($row->first_check_in_at)->timezone($tz)->format('d/m/Y H:i')
+                                            ? btDate(\Carbon\Carbon::parse($row->first_check_in_at)->timezone($tz), 'd/m/Y H:i')
                                             : '—';
                                         $lastIn = $row->last_check_in_at
-                                            ? \Carbon\Carbon::parse($row->last_check_in_at)->timezone($tz)->format('d/m/Y H:i')
+                                            ? btDate(\Carbon\Carbon::parse($row->last_check_in_at)->timezone($tz), 'd/m/Y H:i')
                                             : '—';
                                     @endphp
                                     <tr>

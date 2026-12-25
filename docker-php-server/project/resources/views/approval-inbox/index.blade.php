@@ -84,7 +84,7 @@
                                         <td class="text-end">
                                             {{ $item['amount'] !== null ? number_format((float) $item['amount'], 2) : '—' }}
                                         </td>
-                                        <td>{{ $item['created_at'] ? $item['created_at']->format('d/m/Y H:i') : '—' }}</td>
+                                        <td>{{ $item['created_at'] ? btDate($item['created_at'], 'd/m/Y H:i') : '—' }}</td>
                                         <td>
                                             <form method="POST"
                                                   action="{{ route('approval-inbox.decide', ['module' => $item['module'], 'id' => encrypt($item['record_id'])]) }}"

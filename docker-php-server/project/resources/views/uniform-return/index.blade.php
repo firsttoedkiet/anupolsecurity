@@ -39,7 +39,7 @@
                                 @forelse ($returns as $ret)
                                     <tr>
                                         <td><span class="fw-semibold">{{ $ret->return_no }}</span></td>
-                                        <td>{{ $ret->returned_at?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($ret->returned_at, 'd/m/Y') ?? '-' }}</td>
                                         <td>{{ $ret->guardUser?->name ?? '-' }}</td>
                                         <td>{{ $ret->stockItem?->name ?? '-' }}</td>
                                         <td class="text-center wh-num">{{ $ret->quantity }}</td>

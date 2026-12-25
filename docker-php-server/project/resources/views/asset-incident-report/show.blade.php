@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('page-title')
-    {{ __('รายงานแจ้งเหตุทรัพย์สิน') }} - {{ $report->report_date?->format('d/m/Y') }}
+    {{ __('รายงานแจ้งเหตุทรัพย์สิน') }} - {{ btDate($report->report_date, 'd/m/Y') }}
 @endsection
 @section('breadcrumb')
     <ul class="breadcrumb mb-0">
@@ -119,14 +119,14 @@
                     </div>
                     <div class="paper-row">
                         <span class="paper-label">วันที่เกิดเหตุ</span>
-                        <span class="paper-input" style="text-align: center;">{{ $report->incident_date?->format('d/m/Y') }}</span>
+                        <span class="paper-input" style="text-align: center;">{{ btDate($report->incident_date, 'd/m/Y') }}</span>
                         <span class="paper-label" style="margin-left: 15px;">เวลา</span>
                         <span class="paper-input fixed-sm" style="min-width: 150px;">{{ $report->incident_time }}</span>
                         <span class="paper-label">น.</span>
                     </div>
                     <div class="paper-row">
                         <span class="paper-label">วันที่รับแจ้งเหตุ</span>
-                        <span class="paper-input" style="text-align: center;">{{ $report->notification_received_date?->format('d/m/Y') }}</span>
+                        <span class="paper-input" style="text-align: center;">{{ btDate($report->notification_received_date, 'd/m/Y') }}</span>
                         <span class="paper-label" style="margin-left: 15px;">เวลา</span>
                         <span class="paper-input fixed-sm" style="min-width: 150px;">{{ $report->notification_received_time }}</span>
                         <span class="paper-label">น.</span>

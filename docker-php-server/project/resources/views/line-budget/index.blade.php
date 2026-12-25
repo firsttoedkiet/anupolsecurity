@@ -100,7 +100,7 @@
                             <tbody>
                                 @foreach ($blockedRecent as $log)
                                     <tr>
-                                        <td class="small">{{ $log->created_at?->format('d/m/Y H:i') }}</td>
+                                        <td class="small">{{ btDate($log->created_at, 'd/m/Y H:i') }}</td>
                                         <td>{{ $log->channel === 'main_oa' ? 'Main OA' : 'Guard Bot' }}</td>
                                         <td>{{ $log->source ?? '—' }}</td>
                                         <td class="text-end">{{ $log->recipients }}</td>

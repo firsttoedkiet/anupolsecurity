@@ -42,7 +42,7 @@
                             <tbody>
                                 @forelse ($reports as $report)
                                     <tr>
-                                        <td>{{ $report->meeting_date?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($report->meeting_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>{{ $report->department ?? '-' }}</td>
                                         <td>{{ $report->meeting_time ?? '-' }}</td>
                                         <td>

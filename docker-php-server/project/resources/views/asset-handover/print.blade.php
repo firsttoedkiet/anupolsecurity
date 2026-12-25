@@ -119,7 +119,7 @@
 
                 <div class="print-row">
                     <div class="print-label">วันที่ยกเลิกสัญญา</div>
-                    <div class="print-dot" style="flex-grow: 2;">{{ $assetHandover->cancellation_date?->format('d/m/Y') }}</div>
+                    <div class="print-dot" style="flex-grow: 2;">{{ btDate($assetHandover->cancellation_date, 'd/m/Y') }}</div>
                     <div class="print-label">เวลา</div>
                     <div class="print-dot">{{ $ctDisp }}</div>
                 </div>
@@ -185,7 +185,7 @@
                         </div>
                         <div class="print-row">
                             <div class="print-label">วันที่</div>
-                            <div class="print-dot">{{ $assetHandover->employer_rep_date?->format('d/m/Y') }}</div>
+                            <div class="print-dot">{{ btDate($assetHandover->employer_rep_date, 'd/m/Y') }}</div>
                         </div>
                     </div>
                     <div class="ah-sign-col">
@@ -207,7 +207,7 @@
                         </div>
                         <div class="print-row">
                             <div class="print-label">วันที่</div>
-                            <div class="print-dot">{{ $assetHandover->contractor_rep_date?->format('d/m/Y') }}</div>
+                            <div class="print-dot">{{ btDate($assetHandover->contractor_rep_date, 'd/m/Y') }}</div>
                         </div>
                     </div>
                 </div>

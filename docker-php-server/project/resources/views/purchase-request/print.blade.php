@@ -89,7 +89,7 @@
                         <span class="paper-label">{{ __('เลขที่') }}</span>
                         <div class="paper-input fixed-medium">{{ $pr->reference_no ?? $pr->document_no }}</div>
                         <span class="paper-label ms-2">{{ __('วันที่ขอซื้อ') }}</span>
-                        <div class="paper-input fixed-medium">{{ $pr->request_date?->format('d/m/Y') }}</div>
+                        <div class="paper-input fixed-medium">{{ btDate($pr->request_date, 'd/m/Y') }}</div>
                     </div>
                     <div class="paper-row">
                         <span class="paper-label">{{ __('ภาษีมูลค่าเพิ่ม (VAT)') }}</span>
@@ -117,7 +117,7 @@
                                     <td class="text-center">{{ number_format($i->quantity) }}</td>
                                     <td class="text-center">{{ number_format($i->unit_price, 2) }}</td>
                                     <td class="text-center">{{ number_format($i->quantity * $i->unit_price, 2) }}</td>
-                                    <td>{{ $i->required_date?->format('d/m/Y') ?? '-' }}</td>
+                                    <td>{{ btDate($i->required_date, 'd/m/Y') ?? '-' }}</td>
                                 </tr>
                             @endforeach
                         </tbody>

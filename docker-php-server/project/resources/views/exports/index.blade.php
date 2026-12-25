@@ -76,12 +76,12 @@
                                     <td>{{ \App\Services\Export\ExportRegistry::get($record->module)['label'] ?? $record->module }}</td>
                                     <td>{{ $record->user->name ?? $record->user_id }}</td>
                                     <td><span class="badge {{ $badge }}">{{ $statusLabel }}</span></td>
-                                    <td>{{ optional($record->created_at)->format('d/m/Y H:i') }}</td>
+                                    <td>{{ btDate($record->created_at, 'd/m/Y H:i') }}</td>
                                     <td>
                                         @if ($record->status === \App\Models\ExportJob::STATUS_FAILED && $record->error)
                                             <span class="text-danger" title="{{ $record->error }}">{{ Str::limit($record->error, 60) }}</span>
                                         @else
-                                            {{ optional($record->finished_at)->format('d/m/Y H:i') }}
+                                            {{ btDate($record->finished_at, 'd/m/Y H:i') }}
                                         @endif
                                     </td>
                                     <td class="text-end">
@@ -90,7 +90,7 @@
                                                 <i class="ti ti-download align-text-bottom"></i> {{ $record->file_name }}
                                             </a>
                                             @if ($record->expires_at)
-                                                <div class="text-muted f-12">{{ __('หมดอายุ') }} {{ $record->expires_at->format('d/m/Y') }}</div>
+                                                <div class="text-muted f-12">{{ __('หมดอายุ') }} {{ btDate($record->expires_at, 'd/m/Y') }}</div>
                                             @endif
                                         @else
                                             <span class="text-muted">—</span>

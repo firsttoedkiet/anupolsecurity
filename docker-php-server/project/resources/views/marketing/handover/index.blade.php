@@ -108,7 +108,7 @@
                                                     <span class="text-muted">{{ __('ยังไม่ระบุตำแหน่ง') }}</span>
                                                 @endif
                                             </td>
-                                            <td class="mkt-num">{{ isset($row->created_at) ? \Illuminate\Support\Carbon::parse($row->created_at)->format('d/m/Y H:i') : '-' }}</td>
+                                            <td class="mkt-num">{{ isset($row->created_at) ? btDate(\Illuminate\Support\Carbon::parse($row->created_at), 'd/m/Y H:i') : '-' }}</td>
                                         </tr>
                                     @empty
                                         <tr>

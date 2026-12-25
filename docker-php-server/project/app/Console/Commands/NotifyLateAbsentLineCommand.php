@@ -361,7 +361,7 @@ class NotifyLateAbsentLineCommand extends Command
         }
 
         try {
-            $todayFormatted = Carbon::now('Asia/Bangkok')->format('d/m/Y');
+            $todayFormatted = btDate(Carbon::now('Asia/Bangkok'), 'd/m/Y');
             $message = $type === 'lineup'
                 ? $this->lineMessageTemplateService->getLineupNotifyMessage($shiftLabel, $guards, $todayFormatted)
                 : $this->lineMessageTemplateService->getLateAbsentNotifyMessage($type, $shiftLabel, $guards, $todayFormatted);

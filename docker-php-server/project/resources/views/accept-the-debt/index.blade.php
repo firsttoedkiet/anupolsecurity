@@ -47,7 +47,7 @@
                                 @forelse ($records as $record)
                                     <tr>
                                         <td>{{ $record->document_no ?? '-' }}</td>
-                                        <td>{{ $record->document_date?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($record->document_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>{{ $record->debtor_name ?? '-' }}</td>
                                         <td class="text-end">{{ number_format($record->amount ?? 0, 2) }}</td>
                                         <td>

@@ -84,8 +84,8 @@ use Collective\Html\FormFacade as Form;
                                     <tr>
                                         <td>{{ $row->contract_no }}</td>
                                         <td>{{ \Str::limit($row->employer_company_name, 40) }}</td>
-                                        <td>{{ $row->contract_date?->format('d/m/Y') }}</td>
-                                        <td>{{ $row->contract_end_date?->format('d/m/Y') }}</td>
+                                        <td>{{ btDate($row->contract_date, 'd/m/Y') }}</td>
+                                        <td>{{ btDate($row->contract_end_date, 'd/m/Y') }}</td>
                                         <td>
                                             <span class="badge bg-{{ $row->status === 'published' ? 'success' : 'secondary' }}">
                                                 {{ $row->status === 'published' ? __('เผยแพร่') : __('ร่าง') }}

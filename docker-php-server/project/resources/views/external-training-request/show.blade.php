@@ -48,7 +48,7 @@
                         <dt class="col-sm-3">{{ __('external training field requester name') }}</dt>
                         <dd class="col-sm-9">{{ $record->requester_name }}</dd>
                         <dt class="col-sm-3">{{ __('external training field request date') }}</dt>
-                        <dd class="col-sm-9">{{ $record->request_date?->format('d/m/Y') }}</dd>
+                        <dd class="col-sm-9">{{ btDate($record->request_date, 'd/m/Y') }}</dd>
                         <dt class="col-sm-3">{{ __('external training field course name') }}</dt>
                         <dd class="col-sm-9">{{ $record->course_name }}</dd>
                         <dt class="col-sm-3">{{ __('external training field organizing agency') }}</dt>

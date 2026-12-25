@@ -108,7 +108,7 @@
                             </div>
                             <div class="doc-meta-line">
                                 <span>{{ __('risk assessment register prepared date') }}:</span>
-                                <span>{{ $riskAssessmentRegister->prepared_reviewed_date?->format('d/m/Y') ?: '………………' }}</span>
+                                <span>{{ btDate($riskAssessmentRegister->prepared_reviewed_date, 'd/m/Y') ?: '………………' }}</span>
                                 <span class="ms-2">{{ __('risk assessment register revision no') }}:</span>
                                 <span>{{ $riskAssessmentRegister->revision_no ?: '……' }}</span>
                                 <span class="ms-2">{{ __('risk assessment register year be') }}:</span>

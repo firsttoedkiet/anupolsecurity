@@ -48,8 +48,8 @@
                                             @endif
                                         </td>
                                         <td class="small">
-                                            {{ $delegate->starts_at ? $delegate->starts_at->format('d/m/Y H:i') : __('ทันที') }}
-                                            — {{ $delegate->ends_at ? $delegate->ends_at->format('d/m/Y H:i') : '—' }}
+                                            {{ $delegate->starts_at ? btDate($delegate->starts_at, 'd/m/Y H:i') : __('ทันที') }}
+                                            — {{ $delegate->ends_at ? btDate($delegate->ends_at, 'd/m/Y H:i') : '—' }}
                                             @if ($delegate->ends_at && $delegate->ends_at->isPast())
                                                 <span class="badge bg-danger">{{ __('หมดอายุ') }}</span>
                                             @endif
@@ -98,8 +98,8 @@
                                             @endif
                                         </td>
                                         <td class="small">
-                                            {{ $delegate->starts_at ? $delegate->starts_at->format('d/m/Y H:i') : __('ทันที') }}
-                                            — {{ $delegate->ends_at ? $delegate->ends_at->format('d/m/Y H:i') : '—' }}
+                                            {{ $delegate->starts_at ? btDate($delegate->starts_at, 'd/m/Y H:i') : __('ทันที') }}
+                                            — {{ $delegate->ends_at ? btDate($delegate->ends_at, 'd/m/Y H:i') : '—' }}
                                         </td>
                                     </tr>
                                 @empty

@@ -36,9 +36,9 @@
                         <dt class="col-sm-4">{{ __('document registration field revision no') }}</dt>
                         <dd class="col-sm-8">{{ $documentRegistration->revision_no ?: '-' }}</dd>
                         <dt class="col-sm-4">{{ __('document registration field revision date') }}</dt>
-                        <dd class="col-sm-8">{{ $documentRegistration->revision_date?->format('d/m/Y') ?? '-' }}</dd>
+                        <dd class="col-sm-8">{{ btDate($documentRegistration->revision_date, 'd/m/Y') ?? '-' }}</dd>
                         <dt class="col-sm-4">{{ __('document registration field effective date') }}</dt>
-                        <dd class="col-sm-8">{{ $documentRegistration->effective_date?->format('d/m/Y') ?? '-' }}</dd>
+                        <dd class="col-sm-8">{{ btDate($documentRegistration->effective_date, 'd/m/Y') ?? '-' }}</dd>
                     </dl>
                 </div>
             </div>

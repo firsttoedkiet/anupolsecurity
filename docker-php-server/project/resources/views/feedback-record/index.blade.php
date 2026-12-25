@@ -50,9 +50,9 @@
                                 @forelse ($records as $row)
                                     <tr>
                                         <td>{{ $records->firstItem() + $loop->index }}</td>
-                                        <td>{{ $row->received_date?->format('d/m/Y') ?? '—' }}</td>
+                                        <td>{{ btDate($row->received_date, 'd/m/Y') ?? '—' }}</td>
                                         <td>{{ Str::limit($row->reporter_name ?? '', 48) ?: '—' }}</td>
-                                        <td>{{ $row->updated_at?->format('d/m/Y H:i') ?? '—' }}</td>
+                                        <td>{{ btDate($row->updated_at, 'd/m/Y H:i') ?? '—' }}</td>
                                         <td>
                                             @if (Gate::check('manage feedback record'))
                                                 <a href="{{ route('feedback-record.show', $row->id) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('View') }}"><i data-feather="eye"></i></a>

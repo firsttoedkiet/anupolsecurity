@@ -41,7 +41,7 @@
                             <tbody>
                                 @forelse ($reports as $report)
                                     <tr>
-                                        <td>{{ $report->report_date?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($report->report_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>{{ \Illuminate\Support\Str::limit($report->incidentLocationDisplay() ?: '-', 80) }}</td>
                                         <td>
                                             <a href="{{ route('asset-incident-report.show', encrypt($report->id)) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('View') }}"><i data-feather="eye"></i></a>

@@ -44,9 +44,9 @@
                                     @php $encId = encrypt($row->id); @endphp
                                     <tr>
                                         <td>{{ $records->firstItem() + $idx }}</td>
-                                        <td>{{ $row->letter_issued_date?->format('d/m/Y') }}</td>
+                                        <td>{{ btDate($row->letter_issued_date, 'd/m/Y') }}</td>
                                         <td>{{ $row->agency_name }}</td>
-                                        <td>{{ $row->work_start_date?->format('d/m/Y') }}</td>
+                                        <td>{{ btDate($row->work_start_date, 'd/m/Y') }}</td>
                                         <td class="text-end">
                                             @if (Gate::check('manage employment confirmation'))
                                                 <a href="{{ route('employment-confirmation.show', $encId) }}"

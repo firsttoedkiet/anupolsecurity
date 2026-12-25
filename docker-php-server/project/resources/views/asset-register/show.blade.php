@@ -42,7 +42,7 @@
                         <dt class="col-sm-3">{{ __('unit asset register field unit') }}</dt>
                         <dd class="col-sm-9">{{ $register->unit_name }}</dd>
                         <dt class="col-sm-3">{{ __('unit asset register field check date') }}</dt>
-                        <dd class="col-sm-9">{{ $register->check_date?->format('d/m/Y') ?? '—' }}</dd>
+                        <dd class="col-sm-9">{{ btDate($register->check_date, 'd/m/Y') ?? '—' }}</dd>
                         <dt class="col-sm-3">{{ __('unit asset register field inspector') }}</dt>
                         <dd class="col-sm-9">{{ $register->inspector_name ?: '—' }}</dd>
                     </dl>

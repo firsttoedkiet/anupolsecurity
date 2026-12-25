@@ -63,7 +63,7 @@
                                     <tr>
                                         <td>{{ $records->firstItem() + $idx }}</td>
                                         <td>{{ $row->audited_unit }}</td>
-                                        <td>{{ $row->audit_date?->format('d/m/Y') }}</td>
+                                        <td>{{ btDate($row->audit_date, 'd/m/Y') }}</td>
                                         <td>{{ $row->question_unit_scope ?: '—' }}</td>
                                         <td>{{ $row->page_no ?: '—' }}</td>
                                         <td class="text-end">

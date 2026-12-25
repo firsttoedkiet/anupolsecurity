@@ -143,7 +143,7 @@
                     </div>
                     <div class="doc-meta-line">
                         <span class="lbl">{{ __('event participant list event date') }}</span>
-                        <span class="val">{{ $event_date instanceof \Carbon\CarbonInterface ? $event_date->format('d/m/Y') : $event_date }}</span>
+                        <span class="val">{{ $event_date instanceof \Carbon\CarbonInterface ? btDate($event_date, 'd/m/Y') : $event_date }}</span>
                     </div>
                     <div class="doc-meta-line">
                         <span class="lbl">{{ __('event participant list event time') }}</span>

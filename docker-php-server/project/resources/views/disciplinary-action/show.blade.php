@@ -122,7 +122,7 @@
                             เป็นพนักงานของบริษัท
                         </div>
                         <div>
-                            ซึ่งได้ฝ่าฝืนระเบียบว่าด้วยวินัยและการลงโทษ เมื่อวันที่ <span class="dotted-line" style="width: 150px;">{{ $record->incident_at?->format('d/m/Y') }}</span>
+                            ซึ่งได้ฝ่าฝืนระเบียบว่าด้วยวินัยและการลงโทษ เมื่อวันที่ <span class="dotted-line" style="width: 150px;">{{ btDate($record->incident_at, 'd/m/Y') }}</span>
                             เวลา <span class="dotted-line" style="width: 120px;">{{ $record->incident_at?->format('H:i') }}</span>
                         </div>
                         <div>

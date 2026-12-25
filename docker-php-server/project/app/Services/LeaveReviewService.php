@@ -1,0 +1,118 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Leave;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class LeaveReviewService
+{
+    public function stages(User $employee): array
+    {
+        return in_array($employee->type, ['security guard', 'security_guard', 'guard'], true)
+            ? ['หัวหน้าชุด / สายตรวจ', 'OP', 'HR']
+            : ['หัวหน้าแผนก', 'HR', 'ผู้บริหาร'];
+    }
+
+    public function eligibleReviewer(User $user): bool
+    {
+        return $user->can('leave approve') || in_array(strtolower(trim($user->type)), [
+            'team leader','หัวหน้าชุด','patrol','operations','hr','hr manager','manager','ceo',
+        ], true);
+    }
+
+    public function assign(User $employee, array $ids, int $tenant): void
+    {
+        $ids = array_values(array_map('intval', $ids));
+        $reviewers = User::whereIn('id', $ids)->where('is_active', 1)
+            ->where(fn ($q) => $q->where('parent_id', $tenant)->orWhere('id', $tenant))->get();
+        if ($reviewers->count() !== 3 || in_array((int) $employee->id, $ids, true)
+            || $reviewers->contains(fn ($u) => !$this->eligibleReviewer($u))) {
+            throw ValidationException::withMessages(['reviewers' => 'เลือกผู้อนุมัติที่มีสิทธิ์ 3 คน ไม่ซ้ำกันและไม่ใช่ผู้ลา']);
+        }
+        $reviewers = $reviewers->keyBy('id');
+        $stages = $this->stages($employee);
+        foreach ($stages as $i => $stage) {
+            if (!$this->matchesStage($reviewers[$ids[$i]], $stage)) {
+                throw ValidationException::withMessages(['reviewers' => 'บทบาทผู้อนุมัติไม่ตรงกับขั้น '.$stage]);
+            }
+        }
+        $employee->leave_reviewers = json_encode(array_combine($stages, $ids));
+        $employee->save();
+    }
+
+    public function matchesStage(User $user, string $stage): bool
+    {
+        $types = match ($stage) {
+            'หัวหน้าชุด / สายตรวจ' => ['team leader','team_leader','หัวหน้าชุด','patrol','สายตรวจ'],
+            'OP' => ['operations','op','ฝ่ายปฏิบัติการ'],
+            'HR' => ['hr','hr manager','hr(golf)','hr(tip)','it(hr)','ฝ่ายบุคคล'],
+            'หัวหน้าแผนก' => ['manager','department head','หัวหน้าแผนก','marketing manager','hr manager'],
+            'ผู้บริหาร' => ['ceo','owner','ผู้บริหาร'],
+            default => [],
+        };
+        return in_array(strtolower(trim($user->type)), $types, true) && $this->eligibleReviewer($user);
+    }
+
+    public function decide(User $actor, int $id, bool $approve, ?string $reason): Leave
+    {
+        $reason = trim($reason ?? '');
+        if (!$approve && ($reason === '' || mb_strlen($reason) > 1000)) {
+            throw ValidationException::withMessages(['rejection_reason' => 'ระบุเหตุผลไม่อนุมัติ 1–1000 ตัวอักษร']);
+        }
+        $result = DB::transaction(function () use ($actor, $id, $approve, $reason) {
+            $leave = Leave::where('parent_id', parentId())->lockForUpdate()->findOrFail($id);
+            abort_unless($actor->is_active && $this->eligibleReviewer($actor) && $actor->id != $leave->guard_id, 403);
+            abort_unless($leave->status === 'Pending', 409, 'รายการนี้สิ้นสุดแล้ว');
+            $employee = User::where('parent_id', parentId())->findOrFail($leave->guard_id);
+            $chain = json_decode($leave->review_chain ?? $employee->leave_reviewers ?? '[]', true);
+            $log = json_decode($leave->review_log ?? '[]', true);
+            abort_unless(array_keys($chain) === $this->stages($employee), 409, 'กรุณาตั้งสายอนุมัติใบลา');
+            $stage = array_keys($chain)[count($log)] ?? null;
+            abort_unless($stage && $this->matchesStage($actor, $stage) && $chain[$stage] === (int) $actor->id, 403, 'ไม่ใช่ลำดับอนุมัติของคุณ');
+            $log[] = ['stage' => $stage, 'actor' => $actor->id, 'approved' => $approve, 'at' => now()->toIso8601String()];
+            $leave->review_chain = json_encode($chain);
+            $leave->review_log = json_encode($log);
+            $leave->rejection_reason = $approve ? null : $reason;
+            $leave->status = !$approve ? 'Reject' : (count($log) === count($chain) ? 'Approved' : 'Pending');
+            $leave->save();
+            return $leave;
+        });
+        $this->notify($result);
+        return $result;
+    }
+
+    public function notify(Leave $leave): void
+    {
+        try {
+            $employee = User::where('parent_id', $leave->parent_id)->find($leave->guard_id);
+            if (!$employee) {
+                return;
+            }
+            $line = app(LineMessagingService::class);
+            $templates = app(LineMessageTemplateService::class);
+            if ($leave->status === 'Pending') {
+                $chain = json_decode($leave->review_chain ?? $employee->leave_reviewers ?? '[]', true);
+                $step = count(json_decode($leave->review_log ?? '[]', true));
+                $nextId = array_values($chain)[$step] ?? null;
+                $reviewer = User::where('is_active', 1)
+                    ->where(fn ($q) => $q->where('parent_id', $leave->parent_id)->orWhere('id', $leave->parent_id))
+                    ->find($nextId);
+                if ($reviewer?->line_user_id && $this->eligibleReviewer($reviewer)) {
+                    $line->multicast([$reviewer->line_user_id], $templates->getLeaveRequestMessage($leave, $employee->name));
+                }
+            } elseif ($employee->line_user_id) {
+                $message = $templates->getLeaveStatusUpdateMessage($leave, $employee->name);
+                if (app(LeaveApplicantService::class)->isSecurityGuardType($employee->type)) {
+                    $line->pushForSecurityGuard($employee->line_user_id, $message);
+                } else {
+                    $line->multicast([$employee->line_user_id], $message);
+                }
+            }
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
+    }
+}

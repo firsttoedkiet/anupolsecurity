@@ -52,7 +52,7 @@
                                         <td>{{ $row->employee_code ?: '—' }}</td>
                                         <td>
                                             @if ($row->criteria_total_score !== null)
-                                                {{ $row->criteria_total_score }} / {{ $row->criteria_grade ?: '—' }}
+                                                {{ $row->evaluation_data['weighted_percent'] ?? $row->criteria_total_score * 2.5 }} / 100 · {{ $row->criteria_grade ?: '—' }}
                                             @else
                                                 —
                                             @endif

@@ -142,7 +142,7 @@ class PatrolWorkService
     public function patrolRoleIdsForParent(int $parentId): Collection
     {
         return Role::query()
-            ->where('name', $this->patrolRoleName())
+            ->whereIn('name', array_merge([$this->patrolRoleName()], config('patrol.additional_roles', [])))
             ->where('parent_id', $parentId)
             ->pluck('id');
     }

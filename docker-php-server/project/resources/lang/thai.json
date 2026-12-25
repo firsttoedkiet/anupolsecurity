@@ -6688,5 +6688,18 @@
     "audit.deleted": "ลบถาวร",
     "audit.restored": "กู้คืน",
     "Sort": "เรียงลำดับ",
-    "Name, email or phone number": "ชื่อ, อีเมล หรือหมายเลขโทรศัพท์"
+    "Name, email or phone number": "ชื่อ, อีเมล หรือหมายเลขโทรศัพท์",
+    "Document Center": "ศูนย์รวมเอกสาร",
+    "All modules": "ทุกโมดูล",
+    "Search by document no or record id": "ค้นหาเลขเอกสาร หรือรหัสรายการ",
+    "Record": "รายการ",
+    "File": "ไฟล์",
+    "File missing": "ไฟล์สูญหาย",
+    "Document center shows the latest 50 records per module you have access to.": "ศูนย์รวมเอกสารแสดงรายการล่าสุดไม่เกิน 50 รายการต่อโมดูลที่คุณมีสิทธิ์",
+    "Leave attachment": "ไฟล์แนบใบลา",
+    "Signed report": "รายงานลงนาม",
+    "Draft contract PDF": "ร่างสัญญา (PDF)",
+    "Signed contract PDF": "สัญญาลงนามแล้ว (PDF)",
+    "Withdraw Money": "รายการเบิกเงิน",
+    "Security Employment Contract": "สัญญาจ้าง รปภ."
 }

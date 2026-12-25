@@ -6351,5 +6351,18 @@
     "audit.deleted": "deleted",
     "audit.restored": "restored",
     "Sort": "Sort",
-    "Name, email or phone number": "Name, email or phone number"
+    "Name, email or phone number": "Name, email or phone number",
+    "Document Center": "Document Center",
+    "All modules": "All modules",
+    "Search by document no or record id": "Search by document no or record id",
+    "Record": "Record",
+    "File": "File",
+    "File missing": "File missing",
+    "Document center shows the latest 50 records per module you have access to.": "Document center shows the latest 50 records per module you have access to.",
+    "Leave attachment": "Leave attachment",
+    "Signed report": "Signed report",
+    "Draft contract PDF": "Draft contract PDF",
+    "Signed contract PDF": "Signed contract PDF",
+    "Withdraw Money": "Withdraw Money",
+    "Security Employment Contract": "Security Employment Contract"
 }

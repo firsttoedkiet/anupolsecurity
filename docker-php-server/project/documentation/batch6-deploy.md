@@ -21,6 +21,13 @@
 - **วันหยุด**: catalog + จอตั้งค่าแล้ว แต่ logic ผู้ใช้ (ใครได้หยุดจริง — ออฟฟิต/รปภ.)
   รอ owner decision ตามที่ flag ไว้ใน HelpRegistry/code comment
 
+### 6.13 — SYS-12: ศูนย์รวมเอกสาร (Document Center v1)
+- โมดูลใหม่: `documents` (route documents.index / documents.download — download เป็น signed URL)
+- Registry: `app/Support/DocumentCenterRegistry.php` — v1 ครอบคลุม leave, withdraw_money,
+  security_employment_contract (เพิ่มโมดูลอื่นได้โดยเติม entry: model/perm/files/dir)
+- ขอบเขต: แสดงไม่เกิน 50 รายการล่าสุด/โมดูล, เฉพาะที่ user มีสิทธิ์ + parent_id เดียวกัน
+- ปุ่มเมนูอยู่ใต้ Logged History (เห็นเมื่อมีสิทธิ์ใดใดใน 3 โมดูล)
+
 ### 6.12 — SYS-06 ต่อ: server-side search/sort ตารางหลัก
 - helper ใหม่ `applyListSearchSort()` + partial `partials/sortable-th` + `partials/list-search-form`
 - ตารางที่ได้: users, guards (sort ใน GuardRepository ผ่าน filters), purchase-request,

@@ -136,6 +136,11 @@
                                         </li>
                                     @endif
                                 @endif
+                                @if (Gate::check('manage leave') || Gate::check('manage withdraw money') || Gate::check('manage security employment contract'))
+                                    <li class="pc-item  {{ in_array($routeName, ['documents.index']) ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('documents.index') }}">{{ __('Document Center') }}</a>
+                                    </li>
+                                @endif
                             </ul>
                         </li>
                     @endif

@@ -317,6 +317,7 @@
     "usage_history.desc.import": "Imported :module",
     "usage_history.desc.search": "Searched :module",
     "usage_history.desc.login": "Logged in",
+    "usage_history.desc.logout": "Logged out of :module",
     "usage_history.desc.create_form": "Opened create :module form",
     "usage_history.desc.edit_form": "Opened edit :module form",
     "usage_history.desc.other": "Used :module",
@@ -6335,5 +6336,18 @@
     "ดูทั้งหมด": "View All",
     "ไม่มีรายการค้างดำเนินการ": "No pending items",
     "รายการ / หน่วยงาน": "Item / Site",
-    "เปิดดู": "Open"
+    "เปิดดู": "Open",
+    "Data Change Audit": "Data Change Audit",
+    "Data Change Audit List": "Data Change Audit List",
+    "Record ID": "Record ID",
+    "View Diff": "View Diff",
+    "Field": "Field",
+    "Before": "Before",
+    "After": "After",
+    "Table": "Table",
+    "Event": "Event",
+    "audit.created": "created",
+    "audit.updated": "updated",
+    "audit.deleted": "deleted",
+    "audit.restored": "restored"
 }

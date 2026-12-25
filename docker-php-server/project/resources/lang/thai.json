@@ -366,6 +366,7 @@
     "usage_history.desc.import": "นำเข้า :module",
     "usage_history.desc.search": "ค้นหา :module",
     "usage_history.desc.login": "เข้าสู่ระบบ",
+    "usage_history.desc.logout": "ออกจากระบบ :module",
     "usage_history.desc.create_form": "เปิดฟอร์มสร้าง :module",
     "usage_history.desc.edit_form": "เปิดฟอร์มแก้ไข :module",
     "usage_history.desc.other": "ใช้งาน :module",
@@ -6672,5 +6673,18 @@
     "ดูทั้งหมด": "ดูทั้งหมด",
     "ไม่มีรายการค้างดำเนินการ": "ไม่มีรายการค้างดำเนินการ",
     "รายการ / หน่วยงาน": "รายการ / หน่วยงาน",
-    "เปิดดู": "เปิดดู"
+    "เปิดดู": "เปิดดู",
+    "Data Change Audit": "บันทึกการแก้ไขข้อมูล (before/after)",
+    "Data Change Audit List": "รายการบันทึกการแก้ไขข้อมูล",
+    "Record ID": "รหัสรายการ",
+    "View Diff": "ดูการเปลี่ยนแปลง",
+    "Field": "ฟิลด์",
+    "Before": "ก่อนแก้",
+    "After": "หลังแก้",
+    "Table": "ตารางข้อมูล",
+    "Event": "การกระทำ",
+    "audit.created": "เพิ่มใหม่",
+    "audit.updated": "แก้ไข",
+    "audit.deleted": "ลบถาวร",
+    "audit.restored": "กู้คืน"
 }

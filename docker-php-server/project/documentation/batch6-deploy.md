@@ -21,6 +21,15 @@
 - **วันหยุด**: catalog + จอตั้งค่าแล้ว แต่ logic ผู้ใช้ (ใครได้หยุดจริง — ออฟฟิต/รปภ.)
   รอ owner decision ตามที่ flag ไว้ใน HelpRegistry/code comment
 
+### 6.11 — SYS-07 ต่อ: API usage log + หน้าจอ diff (model_audits)
+- middleware `LogUsageHistory` เพิ่มใน group 'api' → ทุก call จากแอปมือถือถูก log
+  (route api ไร้ชื่อ → สังเคราะห์ชื่อจาก path, dedup หน้า view/search ขยายเป็น 300 วินาทีกัน spam poll)
+- โมเดล User, GeneralSetting, PayRoll, ApprovalMatrixRule, StockMovement, Vendor
+  ใช้ trait `AuditableChanges` (มีอยู่แล้วจาก batch 2) → ก่อน/หลังแก้ทุกฟิลด์เข้าตาราง model_audits
+- หน้าจอใหม่: `logged/model-audits` (route model-audits.index/show) permission เดียวกับ logged history
+  (super admin หรือ 'manage logged history') + ปุ่มลิงก์จากหน้า Usage History
+- **หมายเหตุ deploy**: ถ้าใช้งาน API มานานก่อน deploy นี้ — ประวัติ api เก่าจะไม่มี (log เริ่มตอนนี้)
+
 ### 6.10 — ฟอนต์ไทย PDF (SYS-06)
 - commit ฟอนต์ไว้ที่ `public/fonts/` ( Sarabun OFL ): `Sarabun-Regular.ttf/.ufm`, `Sarabun-Bold.ttf/.ufm`,
   `installed-fonts.json` — dompdf อ่านจาก `fontDir` ตาม `config/dompdf.php` ใหม่ (default_font = Sarabun)

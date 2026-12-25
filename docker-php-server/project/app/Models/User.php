@@ -10,8 +10,11 @@ use Lab404\Impersonate\Models\Impersonate;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
+use App\Models\Concerns\AuditableChanges;
+
 class User extends Authenticatable
 {
+    use AuditableChanges;
     use HasApiTokens, HasRoles;
     use Notifiable;
     use Impersonate;

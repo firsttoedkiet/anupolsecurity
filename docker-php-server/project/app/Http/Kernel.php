@@ -46,6 +46,7 @@ class Kernel extends HttpKernel
             'throttle:api',
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
             \App\Http\Middleware\EnsureUserIsActive::class,
+            \App\Http\Middleware\LogUsageHistory::class, // TOR SYS-07: log usage ฝั่ง mobile API ด้วย
         ],
     ];
 

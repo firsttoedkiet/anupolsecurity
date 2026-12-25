@@ -5,8 +5,11 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Schema;
 
+use App\Models\Concerns\AuditableChanges;
+
 class GeneralSetting extends Model
 {
+    use AuditableChanges;
     protected $table = 'general_settings';
 
     protected $fillable = [

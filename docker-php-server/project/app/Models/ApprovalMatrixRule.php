@@ -4,8 +4,11 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+use App\Models\Concerns\AuditableChanges;
+
 class ApprovalMatrixRule extends Model
 {
+    use AuditableChanges;
     protected $fillable = [
         'parent_id',
         'module',

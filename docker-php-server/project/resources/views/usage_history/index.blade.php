@@ -16,6 +16,11 @@
                         <div class="col">
                             <h5>{{ __('Usage History List') }}</h5>
                         </div>
+                        <div class="col-auto">
+                            <a href="{{ route('model-audits.index') }}" class="btn btn-sm btn-outline-primary">
+                                {{ __('Data Change Audit') }}
+                            </a>
+                        </div>
                     </div>
                 </div>
                 <div class="card-body pt-0">

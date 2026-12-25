@@ -140,6 +140,20 @@
                             {{ Form::label('delivery_location', __('สถานที่ส่งสินค้า'), ['class' => 'form-label']) }}
                             {{ Form::text('delivery_location', $po->delivery_location, ['class' => 'form-control']) }}
                         </div>
+                        @php
+                            $poPaymentTermType = old('payment_term_type', $po->payment_term_type ?? 'credit');
+                        @endphp
+                        <div class="form-group col-md-4">
+                            {{ Form::label('payment_term_type', __('ประเภทการชำระเงิน'), ['class' => 'form-label']) }}
+                            <select name="payment_term_type" id="po_payment_term_type" class="form-select wh-native-select">
+                                <option value="credit" @selected($poPaymentTermType === 'credit')>{{ __('เครดิต (วางบิล / AP)') }}</option>
+                                <option value="cod" @selected($poPaymentTermType === 'cod')>{{ __('ชำระเมื่อรับสินค้า (COD)') }}</option>
+                            </select>
+                        </div>
+                        <div class="form-group col-md-2 {{ $poPaymentTermType === 'credit' ? '' : 'd-none' }}" id="po-credit-days-wrap">
+                            {{ Form::label('credit_days', __('จำนวนวันเครดิต'), ['class' => 'form-label']) }}
+                            {{ Form::number('credit_days', old('credit_days', $po->credit_days ?? 30), ['class' => 'form-control', 'id' => 'po_credit_days', 'min' => 0, 'max' => 365, 'step' => 1]) }}
+                        </div>
                         <div class="form-group col-md-6">
                             {{ Form::label('payment_terms', __('เงื่อนไขในการชำระเงิน'), ['class' => 'form-label']) }}
                             {{ Form::text('payment_terms', $po->payment_terms, ['class' => 'form-control']) }}
@@ -229,6 +243,12 @@
                     .catch(function () {});
             }
             $('#po_is_vat').on('change', recalcPoTotals);
+            function togglePoCreditDays() {
+                var isCredit = $('#po_payment_term_type').val() === 'credit';
+                $('#po-credit-days-wrap').toggleClass('d-none', !isCredit);
+            }
+            $('#po_payment_term_type').on('change', togglePoCreditDays);
+            togglePoCreditDays();
             $('#po_vendor_id').on('change', function () {
                 $('.item-row').each(function () {
                     fetchVendorItemPrice($(this));

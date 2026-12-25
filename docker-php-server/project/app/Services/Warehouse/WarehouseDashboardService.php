@@ -1,0 +1,284 @@
+<?php
+
+namespace App\Services\Warehouse;
+
+use App\Models\GoodsReceipt;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseRequest;
+use App\Models\PurchaseRequestItem;
+use App\Models\StockCount;
+use App\Models\StockItem;
+use App\Models\StockLowAlert;
+use App\Models\StockRequisition;
+use App\Models\UniformReturn;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use InvalidArgumentException;
+
+class WarehouseDashboardService
+{
+    public function getDashboardData(User $user, int $parentId): array
+    {
+        $flow01Statuses = ['draft', 'pending', 'submitted', 'approved', 'partially_disbursed', 'disbursed'];
+
+        $flow01Query = StockRequisition::with(['requester', 'items', 'warehouse'])
+            ->where('parent_id', $parentId)
+            ->where(function ($q) use ($flow01Statuses) {
+                $q->whereIn('status', $flow01Statuses);
+                if (Schema::hasColumn('stock_requisitions', 'discrepancy_status')) {
+                    $q->orWhere('discrepancy_status', 'open');
+                }
+            });
+
+        $pendingRequisitionsCount = (clone $flow01Query)->count();
+        $flow01Queues = (clone $flow01Query)
+            ->orderByDesc('created_at')
+            ->limit(10)
+            ->get();
+
+        $pendingPrsQuery = PurchaseRequest::with(['items', 'requester'])
+            ->where('parent_id', $parentId)
+            ->whereIn('status', ['draft', 'pending']);
+
+        $activePosQuery = PurchaseOrder::with(['items', 'purchaseRequest'])
+            ->where('parent_id', $parentId)
+            ->whereIn('status', ['draft', 'pending', 'emergency_pending_approval', 'submitted']);
+
+        $has3WayCols = Schema::hasColumn('goods_receipts', 'three_way_match_status')
+            && Schema::hasColumn('goods_receipts', 'payment_status');
+
+        $grs3WayQuery = GoodsReceipt::with(['purchaseOrder', 'items.purchaseOrderItem', 'verifier'])
+            ->where('parent_id', $parentId)
+            ->where('status', 'received')
+            ->when($has3WayCols, function ($q) {
+                $q->where(function ($sub) {
+                    $sub->whereIn('three_way_match_status', ['pending', 'on_hold'])
+                        ->orWhereNull('three_way_match_status')
+                        ->orWhere('payment_status', '!=', 'paid')
+                        ->orWhereNull('payment_status');
+                });
+            });
+
+        $pendingProcurementCount = (clone $pendingPrsQuery)->count() + (clone $activePosQuery)->count();
+        $pending3WayMatchCount = (clone $grs3WayQuery)->count();
+
+        $flow02Queues = [
+            'prs' => (clone $pendingPrsQuery)->orderByDesc('created_at')->limit(10)->get(),
+            'pos' => (clone $activePosQuery)->orderByDesc('created_at')->limit(10)->get(),
+            'grs_3way' => (clone $grs3WayQuery)->orderByDesc('created_at')->limit(10)->get(),
+        ];
+
+        $pendingUniformReturnsCount = 0;
+        $flow03Queues = collect();
+        if (Schema::hasTable('uniform_returns')) {
+            $uniformQuery = UniformReturn::with(['guardUser', 'stockItem'])
+                ->where('parent_id', $parentId)
+                ->where('accounting_status', 'pending_accounting');
+            $pendingUniformReturnsCount = (clone $uniformQuery)->count();
+            $flow03Queues = (clone $uniformQuery)->orderByDesc('created_at')->limit(10)->get();
+        }
+
+        $pendingStockCountsCount = 0;
+        $flow04Queues = collect();
+        if (Schema::hasTable('stock_counts')) {
+            $countQuery = StockCount::with(['warehouse', 'items'])
+                ->where('parent_id', $parentId)
+                ->whereIn('status', ['draft', 'counted', 'rejected']);
+            $pendingStockCountsCount = (clone $countQuery)->count();
+            $flow04Queues = (clone $countQuery)->orderByDesc('created_at')->limit(10)->get();
+        }
+
+        $openLowStockCount = 0;
+        $lowStockAlerts = collect();
+        if (Schema::hasTable('stock_low_alerts')) {
+            $openAlerts = StockLowAlert::with(['stockItem', 'warehouse', 'purchaseRequest', 'reviewer'])
+                ->where('parent_id', $parentId)
+                ->where('status', StockLowAlert::STATUS_OPEN)
+                ->orderBy('current_qty')
+                ->orderByDesc('created_at')
+                ->get();
+
+            $openLowStockCount = $openAlerts->count();
+
+            $recentResolved = StockLowAlert::with(['stockItem', 'warehouse', 'purchaseRequest', 'reviewer'])
+                ->where('parent_id', $parentId)
+                ->whereIn('status', [StockLowAlert::STATUS_PR_CREATED, StockLowAlert::STATUS_REVIEWED_NO_ORDER])
+                ->orderByDesc('reviewed_at')
+                ->orderByDesc('updated_at')
+                ->limit(10)
+                ->get();
+
+            $lowStockAlerts = $openAlerts->concat($recentResolved)->values();
+        }
+
+        $roleFlags = [
+            'can_approve' => $user->can('approve purchase order')
+                || $user->can('approve emergency purchase order')
+                || $user->can('verify stock count')
+                || $user->can('edit purchase request'),
+            'is_warehouse' => $user->can('manage warehouse')
+                || $user->can('manage stock')
+                || $user->can('manage goods receipt')
+                || $user->can('disburse stock requisition'),
+            'is_finance' => $user->can('manage expense')
+                || $user->can('manage purchase tax report')
+                || $user->can('manage goods receipt')
+                || $user->can('manage purchase order'),
+            'is_purchasing' => $user->can('manage purchase order')
+                || $user->can('create purchase order')
+                || $user->can('manage purchase request')
+                || $user->can('create purchase request'),
+            'is_requester' => $user->can('create stock requisition')
+                || $user->can('manage stock requisition'),
+        ];
+
+        return [
+            'kpis' => [
+                'pending_requisitions' => $pendingRequisitionsCount,
+                'pending_procurement' => $pendingProcurementCount,
+                'pending_uniform_returns' => $pendingUniformReturnsCount,
+                'pending_stock_counts' => $pendingStockCountsCount,
+                'open_low_stock_alerts' => $openLowStockCount,
+                'pending_3way_match' => $pending3WayMatchCount,
+            ],
+            'flow01_queues' => $flow01Queues,
+            'flow02_queues' => $flow02Queues,
+            'flow03_queues' => $flow03Queues,
+            'flow04_queues' => $flow04Queues,
+            'low_stock_alerts' => $lowStockAlerts,
+            'role_flags' => $roleFlags,
+        ];
+    }
+
+    /**
+     * Scan StockItem rows where min_stock > 0 and quantity <= min_stock,
+     * upserting open alerts in stock_low_alerts.
+     *
+     * @return array{checked: int, created: int, updated: int}
+     */
+    public function scanLowStockItems(int $parentId): array
+    {
+        $items = StockItem::where('parent_id', $parentId)
+            ->where('min_stock', '>', 0)
+            ->whereColumn('quantity', '<=', 'min_stock')
+            ->get();
+
+        $checked = $items->count();
+        $created = 0;
+        $updated = 0;
+        $now = now();
+
+        foreach ($items as $item) {
+            $existing = StockLowAlert::where('parent_id', $parentId)
+                ->where('stock_item_id', $item->id)
+                ->where('status', StockLowAlert::STATUS_OPEN)
+                ->first();
+
+            if ($existing) {
+                $existing->warehouse_id = $item->warehouse_id;
+                $existing->current_qty = (int) $item->quantity;
+                $existing->min_stock = (int) $item->min_stock;
+                $existing->last_checked_at = $now;
+                $existing->save();
+                $updated++;
+            } else {
+                StockLowAlert::create([
+                    'parent_id' => $parentId,
+                    'stock_item_id' => $item->id,
+                    'warehouse_id' => $item->warehouse_id,
+                    'current_qty' => (int) $item->quantity,
+                    'min_stock' => (int) $item->min_stock,
+                    'status' => StockLowAlert::STATUS_OPEN,
+                    'last_checked_at' => $now,
+                ]);
+                $created++;
+            }
+        }
+
+        return [
+            'checked' => $checked,
+            'created' => $created,
+            'updated' => $updated,
+        ];
+    }
+
+    /**
+     * Create a draft PurchaseRequest + PurchaseRequestItem for a low-stock alert
+     * and transition the alert to pr_created.
+     */
+    public function createPrFromAlert(StockLowAlert $alert, int $qty, ?string $notes, int $userId): PurchaseRequest
+    {
+        if ($qty <= 0) {
+            throw new InvalidArgumentException(__('จำนวนที่ขอสั่งซื้อต้องมากกว่า 0'));
+        }
+
+        return DB::transaction(function () use ($alert, $qty, $notes, $userId) {
+            $lockedAlert = StockLowAlert::lockForUpdate()->findOrFail($alert->id);
+            if ($lockedAlert->status !== StockLowAlert::STATUS_OPEN) {
+                throw new InvalidArgumentException(__('รายการแจ้งเตือนนี้ถูกดำเนินการไปแล้ว'));
+            }
+
+            $stockItem = StockItem::findOrFail($lockedAlert->stock_item_id);
+            $user = User::find($userId);
+
+            $pr = new PurchaseRequest();
+            $pr->document_no = PurchaseRequest::generateDocumentNo((int) $lockedAlert->parent_id);
+            $pr->reference_no = PurchaseRequest::generateReferenceNo((int) $lockedAlert->parent_id);
+            $pr->department = __('คลังสินค้า');
+            $pr->requester_id = $userId;
+            $pr->requester_name = $user?->name ?? 'System';
+            $pr->request_date = now()->toDateString();
+            $pr->is_vat_applicable = false;
+            $pr->status = 'draft';
+            $pr->parent_id = (int) $lockedAlert->parent_id;
+            $pr->created_by = $userId;
+            $pr->save();
+
+            $prItem = new PurchaseRequestItem();
+            $prItem->purchase_request_id = $pr->id;
+            $prItem->stock_item_id = $stockItem->id;
+            $prItem->item_name = $stockItem->name;
+            $prItem->unit = 'ชิ้น';
+            $prItem->quantity = $qty;
+            $prItem->unit_price = (float) $stockItem->unit_price;
+            $prItem->required_date = now()->addDays(7)->toDateString();
+            $prItem->save();
+
+            $lockedAlert->status = StockLowAlert::STATUS_PR_CREATED;
+            $lockedAlert->purchase_request_id = $pr->id;
+            $lockedAlert->reviewed_by = $userId;
+            $lockedAlert->reviewed_at = now();
+            $lockedAlert->review_notes = $notes;
+            $lockedAlert->save();
+
+            return $pr->load('items');
+        });
+    }
+
+    /**
+     * Mark an open low-stock alert as reviewed without ordering.
+     */
+    public function markAlertReviewed(StockLowAlert $alert, string $notes, int $userId): StockLowAlert
+    {
+        $cleanNotes = trim($notes);
+        if ($cleanNotes === '') {
+            throw new InvalidArgumentException(__('กรุณาระบุหมายเหตุผลการตรวจสอบ'));
+        }
+
+        return DB::transaction(function () use ($alert, $cleanNotes, $userId) {
+            $lockedAlert = StockLowAlert::lockForUpdate()->findOrFail($alert->id);
+            if ($lockedAlert->status !== StockLowAlert::STATUS_OPEN) {
+                throw new InvalidArgumentException(__('รายการแจ้งเตือนนี้ถูกดำเนินการไปแล้ว'));
+            }
+
+            $lockedAlert->status = StockLowAlert::STATUS_REVIEWED_NO_ORDER;
+            $lockedAlert->reviewed_by = $userId;
+            $lockedAlert->reviewed_at = now();
+            $lockedAlert->review_notes = $cleanNotes;
+            $lockedAlert->save();
+
+            return $lockedAlert->fresh();
+        });
+    }
+}

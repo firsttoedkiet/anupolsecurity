@@ -11,6 +11,7 @@ use App\Models\Warehouse;
 use App\Services\GoodsReceiptService;
 use App\Services\GoodsReceiptSignatureImageService;
 use App\Services\StockMovementService;
+use App\Services\Warehouse\FinanceThreeWayMatchService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -172,6 +173,9 @@ class GoodsReceiptController extends Controller
         if (Schema::hasColumn('goods_receipts', 'is_claim_required')) {
             $gr->setAttribute('is_claim_required', $request->boolean('is_claim_required'));
         }
+        if (Schema::hasColumn('goods_receipts', 'payment_term_type')) {
+            $gr->setAttribute('payment_term_type', $po->payment_term_type ?? 'credit');
+        }
         $gr->save();
 
         $hasOrderedQtyCol = Schema::hasColumn('goods_receipt_items', 'ordered_qty');
@@ -229,12 +233,19 @@ class GoodsReceiptController extends Controller
     public function show($id)
     {
         if (\Auth::user()->can('manage goods receipt')) {
-            $id = decrypt($id);
-            $gr = GoodsReceipt::with(['items', 'purchaseOrder', 'warehouse', 'receivedByUser'])
+            $id = is_numeric($id) ? (int) $id : (int) decrypt($id);
+            $gr = GoodsReceipt::with(['items.purchaseOrderItem', 'purchaseOrder.items', 'warehouse', 'receivedByUser', 'verifier'])
                 ->where('parent_id', parentId())
                 ->findOrFail($id);
 
-            return view('goods-receipt.show', compact('gr'));
+            $threeWayService = app(FinanceThreeWayMatchService::class);
+            if (Schema::hasColumn('goods_receipts', 'payment_term_type') && empty($gr->payment_term_type)) {
+                $gr->payment_term_type = $threeWayService->resolvePaymentTermType($gr);
+            }
+            $acceptedAmount = $threeWayService->calculateAcceptedAmount($gr);
+            $goodsReceipt = $gr;
+
+            return view('goods-receipt.show', compact('gr', 'goodsReceipt', 'acceptedAmount'));
         }
 
         return redirect()->back()->with('error', __('Permission Denied.'));
@@ -359,6 +370,9 @@ class GoodsReceiptController extends Controller
         }
         if (Schema::hasColumn('goods_receipts', 'is_claim_required')) {
             $gr->setAttribute('is_claim_required', $request->boolean('is_claim_required'));
+        }
+        if (Schema::hasColumn('goods_receipts', 'payment_term_type')) {
+            $gr->setAttribute('payment_term_type', $po->payment_term_type ?? 'credit');
         }
         $gr->save();
 

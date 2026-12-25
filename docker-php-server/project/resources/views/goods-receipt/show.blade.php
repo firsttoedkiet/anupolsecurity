@@ -120,8 +120,328 @@
                             <tr><th colspan="8" class="text-end">{{ __('รวมจำนวนเงิน') }}</th><th class="text-end">{{ priceFormat($gr->total_received) }}</th></tr>
                         </tfoot>
                     </table>
+
+                    {{-- Flow 02: Finance 3-Way Match & Payment Settlement --}}
+                    @php
+                        $paymentTermType = $gr->payment_term_type ?? $gr->purchaseOrder?->payment_term_type ?? 'credit';
+                        $creditDays = $gr->purchaseOrder?->credit_days;
+                        $matchStatus = $gr->three_way_match_status ?? 'pending';
+                        $paymentStatus = $gr->payment_status ?? 'unpaid';
+                        $acceptedAmountVal = isset($acceptedAmount) ? (float) $acceptedAmount : (float) ($gr->total_received ?? 0);
+                        $poTotalVal = $gr->purchaseOrder
+                            ? (float) ($gr->purchaseOrder->is_vat_applicable
+                                ? ($gr->purchaseOrder->net_amount ?? $gr->purchaseOrder->sub_total ?? 0)
+                                : ($gr->purchaseOrder->sub_total ?? 0))
+                            : 0.0;
+                        $invoiceAmountVal = $gr->invoice_amount !== null ? (float) $gr->invoice_amount : null;
+                        $invoiceVariance = $invoiceAmountVal !== null ? round($invoiceAmountVal - $acceptedAmountVal, 2) : null;
+                        $paymentProofUrl = $gr->payment_proof && \Illuminate\Support\Facades\Storage::disk('public')->exists($gr->payment_proof)
+                            ? asset('storage/' . ltrim($gr->payment_proof, '/'))
+                            : null;
+
+                        $step1Class = $matchStatus === 'pending' ? 'is-active' : 'is-done';
+                        $step2Class = $matchStatus === 'on_hold' ? 'is-hold' : ($matchStatus === 'matched' ? 'is-done' : '');
+                        $step3Class = $paymentStatus === 'paid'
+                            ? 'is-done'
+                            : ($paymentStatus === 'ap_recorded'
+                                ? 'is-done'
+                                : ($matchStatus === 'matched' && $paymentTermType === 'credit' ? 'is-active' : ''));
+                        $step4Class = $paymentStatus === 'paid'
+                            ? 'is-done'
+                            : (($paymentStatus === 'ap_recorded') || ($matchStatus === 'matched' && $paymentTermType === 'cod') ? 'is-active' : '');
+                    @endphp
+
+                    <div class="wh-3way-card">
+                        <div class="wh-3way-header">
+                            <h5 class="wh-3way-title">
+                                <i class="ti ti-file-check text-primary"></i>
+                                {{ __('การตรวจสอบ 3-Way Match และการชำระเงิน (การเงิน)') }}
+                            </h5>
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                @if ($paymentTermType === 'cod')
+                                    <span class="badge bg-warning text-dark">{{ __('ชำระเมื่อรับสินค้า (COD)') }}</span>
+                                @else
+                                    <span class="badge bg-info text-dark">
+                                        {{ __('เครดิต (วางบิล / AP)') }}
+                                        @if (!empty($creditDays))
+                                            ({{ $creditDays }} {{ __('วัน') }})
+                                        @endif
+                                    </span>
+                                @endif
+
+                                @if ($paymentStatus === 'paid')
+                                    <span class="badge bg-success">{{ __('ชำระเงินแล้ว') }}</span>
+                                @elseif ($paymentStatus === 'ap_recorded')
+                                    <span class="badge bg-primary">{{ __('บันทึกเจ้าหนี้ (AP) แล้ว') }}</span>
+                                @elseif ($matchStatus === 'matched')
+                                    <span class="badge bg-success">{{ __('3-Way Match ตรงกันแล้ว') }}</span>
+                                @elseif ($matchStatus === 'on_hold')
+                                    <span class="badge bg-danger">{{ __('พักการจ่าย (On Hold)') }}</span>
+                                @else
+                                    <span class="badge bg-secondary">{{ __('รอตรวจ 3-Way Match') }}</span>
+                                @endif
+                            </div>
+                        </div>
+
+                        <div class="wh-3way-body">
+                            {{-- 4-Step Settlement Sequence --}}
+                            <div class="wh-3way-stepper">
+                                <div class="wh-3way-step {{ $step1Class }}">
+                                    <span class="wh-3way-step-num">1</span>
+                                    <span class="wh-3way-step-label">{{ __('รอตรวจ 3-Way Match') }}</span>
+                                </div>
+                                <div class="wh-3way-step {{ $step2Class }}">
+                                    <span class="wh-3way-step-num">2</span>
+                                    <span class="wh-3way-step-label">
+                                        {{ $matchStatus === 'on_hold' ? __('พักการจ่าย / รอแก้ไขใบแจ้งหนี้') : __('เอกสารตรงกัน (Matched)') }}
+                                    </span>
+                                </div>
+                                <div class="wh-3way-step {{ $step3Class }}">
+                                    <span class="wh-3way-step-num">3</span>
+                                    <span class="wh-3way-step-label">
+                                        {{ $paymentTermType === 'cod' ? __('พร้อมชำระเงินทันที (COD)') : __('บันทึกเจ้าหนี้ (AP)') }}
+                                    </span>
+                                </div>
+                                <div class="wh-3way-step {{ $step4Class }}">
+                                    <span class="wh-3way-step-num">4</span>
+                                    <span class="wh-3way-step-label">{{ __('ชำระเงินเรียบร้อย') }}</span>
+                                </div>
+                            </div>
+
+                            {{-- Side-by-Side Comparison Bar --}}
+                            <div class="wh-3way-compare">
+                                <div class="wh-3way-compare-col">
+                                    <div class="wh-3way-compare-label">{{ __('ยอดรวมใบสั่งซื้อ (PO Total)') }}</div>
+                                    <div class="wh-3way-compare-amount">{{ priceFormat($poTotalVal) }}</div>
+                                    <div class="wh-3way-compare-meta">
+                                        {{ $gr->purchaseOrder?->reference_no ?? $gr->purchaseOrder?->document_no ?? '-' }}
+                                    </div>
+                                </div>
+                                <div class="wh-3way-compare-col">
+                                    <div class="wh-3way-compare-label">{{ __('มูลค่าสินค้าที่ตรวจรับจริง (GR Accepted)') }}</div>
+                                    <div class="wh-3way-compare-amount">{{ priceFormat($acceptedAmountVal) }}</div>
+                                    <div class="wh-3way-compare-meta">{{ $gr->reference_no }}</div>
+                                </div>
+                                <div class="wh-3way-compare-col">
+                                    <div class="wh-3way-compare-label">{{ __('ใบแจ้งหนี้ผู้ขาย (Vendor Invoice)') }}</div>
+                                    <div class="wh-3way-compare-amount">
+                                        {{ $invoiceAmountVal !== null ? priceFormat($invoiceAmountVal) : '-' }}
+                                    </div>
+                                    <div class="wh-3way-compare-meta">
+                                        {{ __('เลขที่ใบแจ้งหนี้') }}: <strong>{{ $gr->invoice_no ?? '-' }}</strong>
+                                        @if ($invoiceVariance !== null && abs($invoiceVariance) > 0.009)
+                                            <span class="text-danger ms-1 wh-num">
+                                                ({{ __('ส่วนต่าง') }} {{ $invoiceVariance > 0 ? '+' : '' }}{{ number_format($invoiceVariance, 2) }})
+                                            </span>
+                                        @elseif ($invoiceVariance !== null)
+                                            <span class="text-success ms-1">{{ __('ตรงกับยอดตรวจรับ') }}</span>
+                                        @endif
+                                    </div>
+                                </div>
+                            </div>
+
+                            {{-- Progressive-Disclosure State Forms --}}
+                            @if ($matchStatus === 'pending')
+                                <div class="wh-3way-form-box">
+                                    <h6 class="fw-bold mb-3">{{ __('บันทึกผลการตรวจสอบ 3-Way Match') }}</h6>
+                                    <form method="POST" action="{{ route('goods-receipt.3way-match', $gr->id) }}" id="gr-3way-match-form">
+                                        @csrf
+                                        <div class="row g-3">
+                                            <div class="col-md-4">
+                                                <label for="gr_invoice_no" class="form-label">{{ __('เลขที่ใบแจ้งหนี้ผู้ขาย') }} <span class="text-danger">*</span></label>
+                                                <input type="text" class="form-control" id="gr_invoice_no" name="invoice_no" value="{{ old('invoice_no', $gr->invoice_no) }}" required placeholder="{{ __('เช่น INV-2026-001') }}">
+                                            </div>
+                                            <div class="col-md-4">
+                                                <label for="gr_invoice_amount" class="form-label">{{ __('ยอดเงินตามใบแจ้งหนี้') }} <span class="text-danger">*</span></label>
+                                                <input type="number" class="form-control wh-num" id="gr_invoice_amount" name="invoice_amount" step="0.01" min="0" value="{{ old('invoice_amount', $gr->invoice_amount ?? number_format($acceptedAmountVal, 2, '.', '')) }}" required>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <label for="gr_finance_notes" class="form-label">{{ __('หมายเหตุการเงิน') }}</label>
+                                                <input type="text" class="form-control" id="gr_finance_notes" name="finance_notes" value="{{ old('finance_notes', $gr->finance_notes) }}" placeholder="{{ __('ระบุรายละเอียดเพิ่มเติม (ถ้ามี)') }}">
+                                            </div>
+                                            <div class="col-12 d-none" id="gr-hold-reason-wrap">
+                                                <label for="gr_hold_reason" class="form-label">{{ __('เหตุผลการพักการจ่าย (แจ้งจัดซื้อตรวจสอบ)') }} <span class="text-danger">*</span></label>
+                                                <textarea class="form-control" id="gr_hold_reason" name="hold_reason" rows="2" placeholder="{{ __('ระบุความคลาดเคลื่อน เช่น ยอดใบแจ้งหนี้ไม่ตรงกับยอดตรวจรับ') }}">{{ old('hold_reason', $gr->hold_reason) }}</textarea>
+                                            </div>
+                                        </div>
+                                        <div class="d-flex flex-wrap gap-2 mt-3">
+                                            <button type="submit" name="action" value="match" class="btn btn-success btn-sm" id="btn-3way-confirm">
+                                                <i class="ti ti-check me-1"></i>{{ __('ยืนยัน 3-Way Match') }}
+                                            </button>
+                                            <button type="button" class="btn btn-outline-danger btn-sm" id="btn-3way-toggle-hold">
+                                                <i class="ti ti-hand-stop me-1"></i>{{ __('พักการจ่ายและแจ้งจัดซื้อ') }}
+                                            </button>
+                                            <button type="submit" name="action" value="hold" class="btn btn-danger btn-sm d-none" id="btn-3way-submit-hold">
+                                                <i class="ti ti-alert-circle me-1"></i>{{ __('ยืนยันพักการจ่าย (On Hold)') }}
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            @elseif ($matchStatus === 'on_hold')
+                                <div class="alert alert-danger mb-3">
+                                    <div class="fw-bold mb-1">
+                                        <i class="ti ti-alert-triangle me-1"></i>{{ __('เอกสารอยู่ระหว่างพักการจ่าย (On Hold)') }}
+                                    </div>
+                                    <div><strong>{{ __('เหตุผลจากฝ่ายการเงิน') }}:</strong> {{ $gr->hold_reason ?? '-' }}</div>
+                                </div>
+                                <div class="wh-3way-form-box">
+                                    <h6 class="fw-bold mb-3">{{ __('ส่งใบแจ้งหนี้ฉบับแก้ไข (ฝ่ายจัดซื้อ)') }}</h6>
+                                    <form method="POST" action="{{ route('goods-receipt.3way-resubmit', $gr->id) }}">
+                                        @csrf
+                                        <div class="row g-3">
+                                            <div class="col-md-4">
+                                                <label for="resubmit_invoice_no" class="form-label">{{ __('เลขที่ใบแจ้งหนี้ฉบับแก้ไข') }} <span class="text-danger">*</span></label>
+                                                <input type="text" class="form-control" id="resubmit_invoice_no" name="invoice_no" value="{{ old('invoice_no', $gr->invoice_no) }}" required>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <label for="resubmit_invoice_amount" class="form-label">{{ __('ยอดเงินตามใบแจ้งหนี้ฉบับแก้ไข') }} <span class="text-danger">*</span></label>
+                                                <input type="number" class="form-control wh-num" id="resubmit_invoice_amount" name="invoice_amount" step="0.01" min="0" value="{{ old('invoice_amount', number_format($acceptedAmountVal, 2, '.', '')) }}" required>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <label for="resubmit_finance_notes" class="form-label">{{ __('หมายเหตุการแก้ไข') }}</label>
+                                                <input type="text" class="form-control" id="resubmit_finance_notes" name="finance_notes" value="{{ old('finance_notes') }}" placeholder="{{ __('เช่น ได้รับใบลดหนี้จากผู้ขายแล้ว') }}">
+                                            </div>
+                                        </div>
+                                        <div class="mt-3">
+                                            <button type="submit" class="btn btn-primary btn-sm">
+                                                <i class="ti ti-send me-1"></i>{{ __('ส่งใบแจ้งหนี้ฉบับแก้ไขให้การเงินตรวจใหม่') }}
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            @elseif ($matchStatus === 'matched' && $paymentStatus === 'unpaid')
+                                @if ($paymentTermType === 'credit')
+                                    <div class="wh-3way-form-box">
+                                        <h6 class="fw-bold mb-3">{{ __('บันทึกเจ้าหนี้การค้า (Accounts Payable)') }}</h6>
+                                        <form method="POST" action="{{ route('goods-receipt.record-ap', $gr->id) }}">
+                                            @csrf
+                                            <div class="row g-3">
+                                                <div class="col-md-4">
+                                                    <label for="ap_due_date" class="form-label">{{ __('วันครบกำหนดชำระ (AP Due Date)') }} <span class="text-danger">*</span></label>
+                                                    <input type="date" class="form-control" id="ap_due_date" name="ap_due_date" value="{{ old('ap_due_date', now()->addDays((int) ($creditDays ?? 30))->format('Y-m-d')) }}" required>
+                                                </div>
+                                                <div class="col-md-8">
+                                                    <label for="ap_finance_notes" class="form-label">{{ __('หมายเหตุบันทึก AP') }}</label>
+                                                    <input type="text" class="form-control" id="ap_finance_notes" name="finance_notes" value="{{ old('finance_notes', $gr->finance_notes) }}" placeholder="{{ __('ระบุเลขที่ใบสำคัญตั้งหนี้หรือหมายเหตุ (ถ้ามี)') }}">
+                                                </div>
+                                            </div>
+                                            <div class="mt-3">
+                                                <button type="submit" class="btn btn-primary btn-sm">
+                                                    <i class="ti ti-calendar-check me-1"></i>{{ __('บันทึกเจ้าหนี้ (AP)') }}
+                                                </button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                @else
+                                    <div class="wh-3way-form-box">
+                                        <h6 class="fw-bold mb-3">{{ __('ชำระเงินตามยอดตรวจรับและแนบหลักฐาน (COD)') }}</h6>
+                                        <form method="POST" action="{{ route('goods-receipt.confirm-payment', $gr->id) }}" enctype="multipart/form-data">
+                                            @csrf
+                                            <div class="row g-3">
+                                                <div class="col-md-6">
+                                                    <label for="cod_payment_proof" class="form-label">{{ __('แนบหลักฐานการโอน / ใบเสร็จรับเงิน') }}</label>
+                                                    <input type="file" class="form-control" id="cod_payment_proof" name="payment_proof" accept=".jpg,.jpeg,.png,.pdf">
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <label for="cod_finance_notes" class="form-label">{{ __('หมายเหตุการชำระเงิน') }}</label>
+                                                    <input type="text" class="form-control" id="cod_finance_notes" name="finance_notes" value="{{ old('finance_notes', $gr->finance_notes) }}" placeholder="{{ __('ระบุรายละเอียดการชำระเงิน') }}">
+                                                </div>
+                                            </div>
+                                            <div class="mt-3">
+                                                <button type="submit" class="btn btn-success btn-sm">
+                                                    <i class="ti ti-cash me-1"></i>{{ __('ยืนยันการชำระเงินและแนบหลักฐาน') }}
+                                                </button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                @endif
+                            @elseif ($paymentStatus === 'ap_recorded')
+                                <div class="alert alert-info mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                    <div>
+                                        <i class="ti ti-calendar-event me-1"></i>
+                                        <strong>{{ __('บันทึกเจ้าหนี้ (AP) แล้ว') }}</strong> —
+                                        {{ __('วันครบกำหนดชำระ') }}: <strong class="wh-num">{{ $gr->ap_due_date ? \Carbon\Carbon::parse($gr->ap_due_date)->format('d/m/Y') : '-' }}</strong>
+                                    </div>
+                                </div>
+                                <div class="wh-3way-form-box">
+                                    <h6 class="fw-bold mb-3">{{ __('แนบหลักฐานการชำระเงินและปิดยอด AP') }}</h6>
+                                    <form method="POST" action="{{ route('goods-receipt.confirm-payment', $gr->id) }}" enctype="multipart/form-data">
+                                        @csrf
+                                        <div class="row g-3">
+                                            <div class="col-md-6">
+                                                <label for="ap_payment_proof" class="form-label">{{ __('แนบหลักฐานการโอน / ใบเสร็จรับเงิน') }}</label>
+                                                <input type="file" class="form-control" id="ap_payment_proof" name="payment_proof" accept=".jpg,.jpeg,.png,.pdf">
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label for="ap_close_notes" class="form-label">{{ __('หมายเหตุปิดยอดชำระ') }}</label>
+                                                <input type="text" class="form-control" id="ap_close_notes" name="finance_notes" value="{{ old('finance_notes', $gr->finance_notes) }}" placeholder="{{ __('ระบุเลขที่อ้างอิงการโอน (ถ้ามี)') }}">
+                                            </div>
+                                        </div>
+                                        <div class="mt-3">
+                                            <button type="submit" class="btn btn-success btn-sm">
+                                                <i class="ti ti-circle-check me-1"></i>{{ __('ยืนยันการชำระเงินและปิดยอด AP') }}
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            @elseif ($paymentStatus === 'paid')
+                                <div class="wh-3way-settled-box">
+                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                        <div>
+                                            <div class="fw-bold text-success mb-1">
+                                                <i class="ti ti-circle-check me-1"></i>{{ __('ชำระเงินและปิดรายการเรียบร้อยแล้ว') }}
+                                            </div>
+                                            <div class="small text-dark">
+                                                <span>{{ __('วันที่ชำระเงิน') }}: <strong class="wh-num">{{ $gr->paid_at ? \Carbon\Carbon::parse($gr->paid_at)->format('d/m/Y H:i') : '-' }}</strong></span>
+                                                @if ($gr->verifier)
+                                                    <span class="ms-3">{{ __('ผู้ตรวจสอบ') }}: <strong>{{ $gr->verifier->name }}</strong></span>
+                                                @endif
+                                                @if (!empty($gr->finance_notes))
+                                                    <div class="mt-1 text-muted">{{ __('หมายเหตุการเงิน') }}: {{ $gr->finance_notes }}</div>
+                                                @endif
+                                            </div>
+                                        </div>
+                                        @if ($paymentProofUrl)
+                                            <a href="{{ $paymentProofUrl }}" target="_blank" class="btn btn-outline-success btn-sm">
+                                                <i class="ti ti-download me-1"></i>{{ __('ดูหลักฐานการชำระเงิน') }}
+                                            </a>
+                                        @endif
+                                    </div>
+                                </div>
+                            @endif
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
+
+    @push('script-page')
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var toggleHoldBtn = document.getElementById('btn-3way-toggle-hold');
+            var submitHoldBtn = document.getElementById('btn-3way-submit-hold');
+            var holdWrap = document.getElementById('gr-hold-reason-wrap');
+            var holdInput = document.getElementById('gr_hold_reason');
+            var confirmBtn = document.getElementById('btn-3way-confirm');
+
+            if (toggleHoldBtn && holdWrap && submitHoldBtn) {
+                toggleHoldBtn.addEventListener('click', function () {
+                    holdWrap.classList.remove('d-none');
+                    submitHoldBtn.classList.remove('d-none');
+                    toggleHoldBtn.classList.add('d-none');
+                    if (holdInput) {
+                        holdInput.setAttribute('required', 'required');
+                        holdInput.focus();
+                    }
+                });
+            }
+            if (confirmBtn && holdInput) {
+                confirmBtn.addEventListener('click', function () {
+                    holdInput.removeAttribute('required');
+                });
+            }
+        });
+    </script>
+    @endpush
 @endsection

@@ -13,19 +13,32 @@ import {
   TableRow,
   Button,
   IconButton,
+  Alert,
+  AlertTitle,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  RadioGroup,
+  FormControlLabel,
+  Radio,
+  TextField,
   useTheme,
 } from "@mui/material";
-import { AttachFile, CameraAlt, InsertDriveFile, Close, CheckCircle } from "@mui/icons-material";
+import { AttachFile, CameraAlt, InsertDriveFile, Close, CheckCircle, ReportProblem } from "@mui/icons-material";
 import { useNavigate, useParams } from "react-router-dom";
 import { HttpContext, MainContext } from "@/context/Context";
 import AppLayout from "@/_layout/Applayout";
 
 const statusConfig: Record<string, { label: string; color: string; bg: string }> = {
   draft: { label: "แบบร่าง", color: "#757575", bg: "#e0e0e0" },
+  pending: { label: "รออนุมัติ", color: "#ed6c02", bg: "#fff3e0" },
   submitted: { label: "รอเอกสารแนบ", color: "#e65100", bg: "#fff3e0" },
   approved: { label: "อนุมัติแล้ว", color: "#1565c0", bg: "#e3f2fd" },
+  partially_disbursed: { label: "จ่ายบางส่วน", color: "#0288d1", bg: "#e1f5fe" },
   disbursed: { label: "จ่ายแล้ว", color: "#7b1fa2", bg: "#f3e5f5" },
   completed: { label: "รับแล้ว", color: "#2e7d32", bg: "#e8f5e9" },
+  rejected: { label: "ปฏิเสธ", color: "#c62828", bg: "#ffebee" },
 };
 
 const StockRequisitionDetail = () => {
@@ -41,6 +54,12 @@ const StockRequisitionDetail = () => {
   const [uploading, setUploading] = useState(false);
   const [receiving, setReceiving] = useState(false);
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [confirmReceiptOpen, setConfirmReceiptOpen] = useState(false);
+  const [confirmingReceipt, setConfirmingReceipt] = useState(false);
+  const [discrepancyOpen, setDiscrepancyOpen] = useState(false);
+  const [discrepancyType, setDiscrepancyType] = useState<"shortage" | "wrong_item">("shortage");
+  const [discrepancyNotes, setDiscrepancyNotes] = useState("");
+  const [reportingDiscrepancy, setReportingDiscrepancy] = useState(false);
 
   const loadDetail = async () => {
     if (!id) return;
@@ -119,8 +138,68 @@ const StockRequisitionDetail = () => {
     }
   };
 
+  const handleConfirmReceipt = async () => {
+    if (!id) return;
+    try {
+      setConfirmingReceipt(true);
+      const res = await Post(`stock-requisition/${id}/confirm-receipt`, {});
+      if (res.data.success) {
+        AddAlert("ยืนยันได้รับสินค้าครบถ้วนเรียบร้อย", "success");
+        setDetail(res.data.data);
+        setConfirmReceiptOpen(false);
+        await loadDetail();
+      } else {
+        AddAlert(res.data.message || "ไม่สามารถยืนยันการรับสินค้าได้", "error");
+      }
+    } catch (error: any) {
+      AddAlert(error?.response?.data?.message || "เกิดข้อผิดพลาดในการยืนยันรับสินค้า", "error");
+    } finally {
+      setConfirmingReceipt(false);
+    }
+  };
+
+  const handleReportDiscrepancy = async () => {
+    if (!id) return;
+    const trimmedNotes = discrepancyNotes.trim();
+    if (!trimmedNotes) {
+      AddAlert("กรุณาระบุรายละเอียดสินค้าที่ไม่ครบหรือผิดรายการ", "error");
+      return;
+    }
+    try {
+      setReportingDiscrepancy(true);
+      const res = await Post(`stock-requisition/${id}/report-discrepancy`, {
+        discrepancy_type: discrepancyType,
+        discrepancy_notes: trimmedNotes,
+      });
+      if (res.data.success) {
+        AddAlert("ส่งรายงานปัญหาการรับสินค้าเรียบร้อย", "success");
+        setDetail(res.data.data);
+        setDiscrepancyOpen(false);
+        setDiscrepancyNotes("");
+        setDiscrepancyType("shortage");
+        await loadDetail();
+      } else {
+        AddAlert(res.data.message || "ไม่สามารถส่งรายงานปัญหาได้", "error");
+      }
+    } catch (error: any) {
+      AddAlert(error?.response?.data?.message || "เกิดข้อผิดพลาดในการแจ้งปัญหา", "error");
+    } finally {
+      setReportingDiscrepancy(false);
+    }
+  };
+
   const canUploadReceipt = detail?.status === "disbursed" && !detail?.received_attachment_url;
   const canConfirmReceive = detail?.status === "disbursed" && detail?.received_attachment_url;
+  const canConfirmReceiptAction =
+    typeof detail?.can_confirm_receipt === "boolean"
+      ? detail.can_confirm_receipt
+      : ["disbursed", "partially_disbursed"].includes(detail?.status) &&
+        !detail?.is_receipt_confirmed &&
+        detail?.discrepancy_status !== "open";
+  const canReportDiscrepancyAction =
+    typeof detail?.can_report_discrepancy === "boolean"
+      ? detail.can_report_discrepancy
+      : canConfirmReceiptAction;
 
   const getStatusConfig = (status: string) =>
     statusConfig[status] || { label: status, color: "#757575", bg: "#e0e0e0" };
@@ -207,6 +286,11 @@ const StockRequisitionDetail = () => {
             <Typography sx={{ fontSize: 14, color: secondaryColor }}>
               <strong>คลัง:</strong> {detail.warehouse_name}
             </Typography>
+            {detail.delivery_method_label && (
+              <Typography sx={{ fontSize: 14, color: secondaryColor }}>
+                <strong>วิธีรับสินค้า:</strong> {detail.delivery_method_label}
+              </Typography>
+            )}
             <Typography sx={{ fontSize: 14, color: secondaryColor }}>
               <strong>วันเบิก:</strong> {detail.requisition_date ?? detail.created_at}
             </Typography>
@@ -214,6 +298,106 @@ const StockRequisitionDetail = () => {
               <strong>สร้างเมื่อ:</strong> {detail.created_at}
             </Typography>
           </Box>
+
+          {(detail.status === "rejected" || detail.rejection_reason) && (
+            <Alert severity="error" sx={{ mt: 2, borderRadius: "12px" }}>
+              <AlertTitle sx={{ fontWeight: 700, fontSize: 14 }}>คำขอเบิกถูกปฏิเสธ</AlertTitle>
+              <Typography sx={{ fontSize: 13 }}>
+                {detail.rejection_reason || "ไม่ได้ระบุเหตุผล"}
+              </Typography>
+              {detail.rejected_at && (
+                <Typography sx={{ fontSize: 12, mt: 0.5, opacity: 0.8 }}>
+                  เมื่อ: {detail.rejected_at}
+                </Typography>
+              )}
+            </Alert>
+          )}
+
+          {(detail.is_receipt_confirmed || detail.status === "completed") && (
+            <Alert severity="success" sx={{ mt: 2, borderRadius: "12px" }}>
+              <AlertTitle sx={{ fontWeight: 700, fontSize: 14 }}>ยืนยันได้รับสินค้าครบถ้วนแล้ว</AlertTitle>
+              {(detail.receipt_confirmed_at || detail.received_at) && (
+                <Typography sx={{ fontSize: 12 }}>
+                  ยืนยันเมื่อ: {detail.receipt_confirmed_at || detail.received_at}
+                </Typography>
+              )}
+            </Alert>
+          )}
+
+          {(detail.discrepancy_status || detail.discrepancy_type) && (
+            <Alert
+              severity={detail.discrepancy_status === "resolved" ? "info" : "warning"}
+              sx={{ mt: 2, borderRadius: "12px" }}
+            >
+              <AlertTitle sx={{ fontWeight: 700, fontSize: 14 }}>
+                {detail.discrepancy_status === "resolved"
+                  ? "แก้ไขปัญหาการรับสินค้าแล้ว"
+                  : "แจ้งปัญหาการรับสินค้า (รอคลังตรวจสอบ)"}
+              </AlertTitle>
+              <Typography sx={{ fontSize: 13, fontWeight: 600 }}>
+                ประเภท:{" "}
+                {detail.discrepancy_type_label ||
+                  (detail.discrepancy_type === "wrong_item"
+                    ? "ได้รับสินค้าผิดรายการ"
+                    : "ได้รับสินค้าไม่ครบตามใบเบิก")}
+              </Typography>
+              {detail.discrepancy_notes && (
+                <Typography sx={{ fontSize: 13, mt: 0.5 }}>
+                  รายละเอียด: {detail.discrepancy_notes}
+                </Typography>
+              )}
+              {detail.discrepancy_reported_at && (
+                <Typography sx={{ fontSize: 12, mt: 0.5, opacity: 0.8 }}>
+                  แจ้งเมื่อ: {detail.discrepancy_reported_at}
+                  {detail.discrepancy_resolved_at ? ` • แก้ไขเมื่อ: ${detail.discrepancy_resolved_at}` : ""}
+                </Typography>
+              )}
+            </Alert>
+          )}
+
+          {(canConfirmReceiptAction || canReportDiscrepancyAction) && (
+            <Box sx={{ mt: 2, display: "flex", flexDirection: "column", gap: 1.25 }}>
+              {canConfirmReceiptAction && (
+                <Button
+                  variant="contained"
+                  fullWidth
+                  startIcon={<CheckCircle />}
+                  onClick={() => setConfirmReceiptOpen(true)}
+                  disabled={confirmingReceipt || reportingDiscrepancy}
+                  sx={{
+                    py: 1.4,
+                    borderRadius: "14px",
+                    fontSize: 15,
+                    fontWeight: 700,
+                    bgcolor: "#2ca58d",
+                    "&:hover": { bgcolor: "#248f7a" },
+                  }}
+                >
+                  ยืนยันได้รับสินค้าครบถ้วน
+                </Button>
+              )}
+              {canReportDiscrepancyAction && (
+                <Button
+                  variant="outlined"
+                  fullWidth
+                  color="error"
+                  startIcon={<ReportProblem />}
+                  onClick={() => setDiscrepancyOpen(true)}
+                  disabled={confirmingReceipt || reportingDiscrepancy}
+                  sx={{
+                    py: 1.25,
+                    borderRadius: "14px",
+                    fontSize: 14,
+                    fontWeight: 700,
+                    borderWidth: 1.5,
+                    "&:hover": { borderWidth: 1.5 },
+                  }}
+                >
+                  แจ้งได้รับสินค้าไม่ครบ / ผิดรายการ
+                </Button>
+              )}
+            </Box>
+          )}
 
           {detail.signed_attachment_url && (
             <Box sx={{ mt: 2, p: 1.5, bgcolor: "rgba(44,165,141,0.12)", borderRadius: "12px", border: "1px solid", borderColor: "rgba(44,165,141,0.2)" }}>
@@ -413,6 +597,119 @@ const StockRequisitionDetail = () => {
           </Paper>
         )}
       </Box>
+
+      {/* Confirm Receipt Dialog */}
+      <Dialog
+        open={confirmReceiptOpen}
+        onClose={() => !confirmingReceipt && setConfirmReceiptOpen(false)}
+        maxWidth="xs"
+        fullWidth
+        PaperProps={{
+          sx: {
+            borderRadius: "16px",
+            bgcolor: isDark ? "#0d253f" : "#ffffff",
+          },
+        }}
+      >
+        <DialogTitle sx={{ fontWeight: 700, color: labelColor }}>
+          ยืนยันได้รับสินค้าครบถ้วน
+        </DialogTitle>
+        <DialogContent>
+          <Typography sx={{ fontSize: 14, color: secondaryColor }}>
+            คุณตรวจสอบรายการและจำนวนสินค้าตามใบเบิก <strong>{detail.requisition_no}</strong>{" "}
+            ครบถ้วนถูกต้องแล้วใช่หรือไม่?
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2.5, gap: 1 }}>
+          <Button
+            variant="outlined"
+            onClick={() => setConfirmReceiptOpen(false)}
+            disabled={confirmingReceipt}
+            sx={{ borderRadius: "10px", color: secondaryColor, borderColor: "divider" }}
+          >
+            ยกเลิก
+          </Button>
+          <Button
+            variant="contained"
+            startIcon={confirmingReceipt ? <CircularProgress size={16} color="inherit" /> : <CheckCircle />}
+            onClick={handleConfirmReceipt}
+            disabled={confirmingReceipt}
+            sx={{ borderRadius: "10px", bgcolor: "#2ca58d", "&:hover": { bgcolor: "#248f7a" } }}
+          >
+            ยืนยันรับสินค้า
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Report Discrepancy Dialog */}
+      <Dialog
+        open={discrepancyOpen}
+        onClose={() => !reportingDiscrepancy && setDiscrepancyOpen(false)}
+        maxWidth="xs"
+        fullWidth
+        PaperProps={{
+          sx: {
+            borderRadius: "16px",
+            bgcolor: isDark ? "#0d253f" : "#ffffff",
+          },
+        }}
+      >
+        <DialogTitle sx={{ fontWeight: 700, color: labelColor }}>
+          แจ้งได้รับสินค้าไม่ครบ / ผิดรายการ
+        </DialogTitle>
+        <DialogContent>
+          <Typography sx={{ fontSize: 13, color: secondaryColor, mb: 1.5 }}>
+            เลือกประเภทปัญหาที่พบและระบุรายละเอียดเพื่อให้ฝ่ายคลังตรวจสอบแก้ไข
+          </Typography>
+          <RadioGroup
+            value={discrepancyType}
+            onChange={(e) => setDiscrepancyType(e.target.value as "shortage" | "wrong_item")}
+            sx={{ mb: 1.5 }}
+          >
+            <FormControlLabel
+              value="shortage"
+              control={<Radio size="small" color="error" />}
+              label={<Typography sx={{ fontSize: 14, color: labelColor }}>ได้รับสินค้าไม่ครบตามใบเบิก</Typography>}
+            />
+            <FormControlLabel
+              value="wrong_item"
+              control={<Radio size="small" color="error" />}
+              label={<Typography sx={{ fontSize: 14, color: labelColor }}>ได้รับสินค้าผิดรายการ</Typography>}
+            />
+          </RadioGroup>
+          <TextField
+            label="รายละเอียดปัญหาที่พบ"
+            placeholder="ระบุชื่อรายการ จำนวนที่ขาด หรือรายการที่ได้รับผิด"
+            value={discrepancyNotes}
+            onChange={(e) => setDiscrepancyNotes(e.target.value)}
+            multiline
+            rows={3}
+            fullWidth
+            required
+            size="small"
+          />
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2.5, gap: 1 }}>
+          <Button
+            variant="outlined"
+            onClick={() => setDiscrepancyOpen(false)}
+            disabled={reportingDiscrepancy}
+            sx={{ borderRadius: "10px", color: secondaryColor, borderColor: "divider" }}
+          >
+            ยกเลิก
+          </Button>
+          <Button
+            variant="contained"
+            color="error"
+            startIcon={reportingDiscrepancy ? <CircularProgress size={16} color="inherit" /> : <ReportProblem />}
+            onClick={handleReportDiscrepancy}
+            disabled={reportingDiscrepancy || !discrepancyNotes.trim()}
+            sx={{ borderRadius: "10px" }}
+          >
+            ส่งแจ้งปัญหา
+          </Button>
+        </DialogActions>
+      </Dialog>
     </AppLayout>
   );
 };

@@ -1,0 +1,94 @@
+<?php
+
+namespace App\Services\Warehouse;
+
+use App\Models\StockRequisition;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+
+class StockRequisitionE2eService
+{
+    public const DISCREPANCY_SHORTAGE = 'shortage';
+    public const DISCREPANCY_WRONG_ITEM = 'wrong_item';
+
+    public static array $discrepancyTypeLabels = [
+        self::DISCREPANCY_SHORTAGE => 'ได้รับสินค้าไม่ครบตามใบเบิก',
+        self::DISCREPANCY_WRONG_ITEM => 'ได้รับสินค้าผิดรายการ',
+    ];
+
+    /**
+     * Confirm that the requester received the dispatched items completely.
+     *
+     * @throws InvalidArgumentException
+     */
+    public function confirmReceipt(StockRequisition $requisition, int $userId): StockRequisition
+    {
+        return DB::transaction(function () use ($requisition, $userId) {
+            $locked = StockRequisition::lockForUpdate()->findOrFail($requisition->id);
+
+            if ($locked->status === 'completed') {
+                throw new InvalidArgumentException(__('ใบเบิกนี้ได้รับการยืนยันรับสินค้าเรียบร้อยแล้ว'));
+            }
+
+            if (!in_array($locked->status, ['disbursed', 'partially_disbursed'], true)) {
+                throw new InvalidArgumentException(__('สามารถยืนยันรับสินค้าได้เฉพาะใบเบิกที่จ่ายสินค้าแล้วเท่านั้น'));
+            }
+
+            if ($locked->discrepancy_status === 'open') {
+                throw new InvalidArgumentException(__('ใบเบิกนี้มีรายการแจ้งปัญหาสินค้าค้างอยู่ กรุณารอคลังสินค้าดำเนินการแก้ไขก่อนยืนยันรับ'));
+            }
+
+            $now = now();
+            $locked->status = 'completed';
+            $locked->received_by = $userId;
+            $locked->received_at = $now;
+            $locked->recorded_by = $userId;
+            $locked->recorded_at = $now;
+            $locked->save();
+
+            return $locked->fresh(['warehouse', 'items.stockItem', 'disburser', 'receiver']);
+        });
+    }
+
+    /**
+     * Report a discrepancy (shortage or wrong_item) on a dispatched requisition.
+     *
+     * @throws InvalidArgumentException
+     */
+    public function reportDiscrepancy(
+        StockRequisition $requisition,
+        string $discrepancyType,
+        string $discrepancyNotes,
+        int $userId
+    ): StockRequisition {
+        if (!in_array($discrepancyType, [self::DISCREPANCY_SHORTAGE, self::DISCREPANCY_WRONG_ITEM], true)) {
+            throw new InvalidArgumentException(__('ประเภทปัญหาไม่ถูกต้อง (ต้องเป็น shortage หรือ wrong_item)'));
+        }
+
+        $notes = trim($discrepancyNotes);
+        if ($notes === '') {
+            throw new InvalidArgumentException(__('กรุณาระบุรายละเอียดปัญหาที่พบ'));
+        }
+
+        return DB::transaction(function () use ($requisition, $discrepancyType, $notes, $userId) {
+            $locked = StockRequisition::lockForUpdate()->findOrFail($requisition->id);
+
+            if (!in_array($locked->status, ['disbursed', 'partially_disbursed'], true)) {
+                throw new InvalidArgumentException(__('สามารถแจ้งปัญหาได้เฉพาะใบเบิกที่จ่ายสินค้าแล้วเท่านั้น'));
+            }
+
+            if ($locked->discrepancy_status === 'open') {
+                throw new InvalidArgumentException(__('ใบเบิกนี้มีการแจ้งปัญหาค้างดำเนินการอยู่แล้ว'));
+            }
+
+            $locked->discrepancy_status = 'open';
+            $locked->discrepancy_type = $discrepancyType;
+            $locked->discrepancy_notes = $notes;
+            $locked->discrepancy_reported_by = $userId;
+            $locked->discrepancy_reported_at = now();
+            $locked->save();
+
+            return $locked->fresh(['warehouse', 'items.stockItem', 'disburser', 'receiver']);
+        });
+    }
+}

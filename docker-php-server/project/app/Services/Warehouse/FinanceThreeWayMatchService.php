@@ -1,0 +1,218 @@
+<?php
+
+namespace App\Services\Warehouse;
+
+use App\Models\GoodsReceipt;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+
+class FinanceThreeWayMatchService
+{
+    /**
+     * Compute accepted value: sum of qty_accepted * po_item.unit_price
+     * (falling back to GR item unit_price when PO item is not linked).
+     */
+    public function calculateAcceptedAmount(GoodsReceipt $gr): float
+    {
+        $gr->loadMissing(['items.purchaseOrderItem']);
+
+        $total = 0.0;
+        foreach ($gr->items as $item) {
+            $receivedQty = (float) $item->received_quantity;
+            $claimQty = (float) ($item->claim_qty ?? 0);
+            $qtyAccepted = isset($item->qty_accepted)
+                ? (float) $item->qty_accepted
+                : max(0.0, $receivedQty - $claimQty);
+
+            $unitPrice = $item->purchaseOrderItem
+                ? (float) $item->purchaseOrderItem->unit_price
+                : (float) $item->unit_price;
+
+            $total += $qtyAccepted * $unitPrice;
+        }
+
+        return round($total, 2);
+    }
+
+    /**
+     * Resolve payment term type from GR or its parent PurchaseOrder (defaults to 'credit').
+     */
+    public function resolvePaymentTermType(GoodsReceipt $gr): string
+    {
+        $gr->loadMissing('purchaseOrder');
+
+        $term = $gr->payment_term_type ?: ($gr->purchaseOrder?->payment_term_type ?: 'credit');
+
+        return in_array($term, ['credit', 'cod'], true) ? $term : 'credit';
+    }
+
+    /**
+     * Perform 3-Way Match verification (PO vs GR Accepted Amount vs Vendor Invoice).
+     *
+     * @param  array{invoice_no: string, invoice_amount: float|int|string, action?: string, hold_reason?: ?string, finance_notes?: ?string}  $data
+     */
+    public function verifyMatch(GoodsReceipt $gr, array $data, int $userId): GoodsReceipt
+    {
+        return DB::transaction(function () use ($gr, $data, $userId) {
+            $lockedGr = GoodsReceipt::with(['items.purchaseOrderItem', 'purchaseOrder'])
+                ->lockForUpdate()
+                ->findOrFail($gr->id);
+
+            if ($lockedGr->status !== 'received') {
+                throw new InvalidArgumentException(__('ต้องยืนยันการรับของก่อนทำ 3-Way Match'));
+            }
+
+            if ($lockedGr->three_way_match_status === 'matched') {
+                throw new InvalidArgumentException(__('ใบรับของนี้ผ่านการตรวจสอบ 3-Way Match แล้ว'));
+            }
+
+            $invoiceNo = trim((string) ($data['invoice_no'] ?? ''));
+            if ($invoiceNo === '') {
+                throw new InvalidArgumentException(__('กรุณาระบุเลขที่ใบแจ้งหนี้/ใบส่งของ'));
+            }
+
+            if (!isset($data['invoice_amount']) || !is_numeric($data['invoice_amount']) || (float) $data['invoice_amount'] < 0) {
+                throw new InvalidArgumentException(__('กรุณาระบุยอดเงินตามใบแจ้งหนี้ให้ถูกต้อง'));
+            }
+
+            $invoiceAmount = round((float) $data['invoice_amount'], 2);
+            $acceptedAmount = $this->calculateAcceptedAmount($lockedGr);
+            $action = (string) ($data['action'] ?? 'match');
+            $isMismatch = abs($invoiceAmount - $acceptedAmount) > 0.01;
+
+            $lockedGr->payment_term_type = $this->resolvePaymentTermType($lockedGr);
+            $lockedGr->invoice_no = $invoiceNo;
+            $lockedGr->invoice_amount = $invoiceAmount;
+            $lockedGr->finance_notes = $data['finance_notes'] ?? $lockedGr->finance_notes;
+            $lockedGr->verified_by = $userId;
+            $lockedGr->verified_at = now();
+
+            if ($action === 'hold' || $isMismatch) {
+                $reason = trim((string) ($data['hold_reason'] ?? ''));
+                if ($reason === '') {
+                    $reason = __('ยอดใบแจ้งหนี้ (:invoice) ไม่ตรงกับยอดรับสินค้าจริง (:accepted)', [
+                        'invoice' => number_format($invoiceAmount, 2),
+                        'accepted' => number_format($acceptedAmount, 2),
+                    ]);
+                }
+                $lockedGr->three_way_match_status = 'on_hold';
+                $lockedGr->hold_reason = $reason;
+            } else {
+                $lockedGr->three_way_match_status = 'matched';
+                $lockedGr->hold_reason = null;
+            }
+
+            $lockedGr->save();
+
+            return $lockedGr->fresh(['purchaseOrder', 'items.purchaseOrderItem', 'verifier']);
+        });
+    }
+
+    /**
+     * Purchasing resubmits a revised invoice for an On-Hold GR so Finance can re-verify.
+     *
+     * @param  array{invoice_no: string, invoice_amount: float|int|string, finance_notes?: ?string}  $data
+     */
+    public function resubmitInvoice(GoodsReceipt $gr, array $data, int $userId): GoodsReceipt
+    {
+        return DB::transaction(function () use ($gr, $data) {
+            $lockedGr = GoodsReceipt::lockForUpdate()->findOrFail($gr->id);
+
+            if ($lockedGr->three_way_match_status !== 'on_hold') {
+                throw new InvalidArgumentException(__('สามารถส่งใบแจ้งหนี้แก้ไขได้เฉพาะรายการที่ถูกระงับจ่าย (On Hold) เท่านั้น'));
+            }
+
+            $invoiceNo = trim((string) ($data['invoice_no'] ?? ''));
+            if ($invoiceNo === '') {
+                throw new InvalidArgumentException(__('กรุณาระบุเลขที่ใบแจ้งหนี้ฉบับแก้ไข'));
+            }
+
+            if (!isset($data['invoice_amount']) || !is_numeric($data['invoice_amount']) || (float) $data['invoice_amount'] < 0) {
+                throw new InvalidArgumentException(__('กรุณาระบุยอดเงินตามใบแจ้งหนี้ฉบับแก้ไขให้ถูกต้อง'));
+            }
+
+            $lockedGr->invoice_no = $invoiceNo;
+            $lockedGr->invoice_amount = round((float) $data['invoice_amount'], 2);
+            $lockedGr->three_way_match_status = 'pending';
+            $lockedGr->hold_reason = null;
+            if (array_key_exists('finance_notes', $data) && $data['finance_notes'] !== null && trim((string) $data['finance_notes']) !== '') {
+                $lockedGr->finance_notes = $data['finance_notes'];
+            }
+            $lockedGr->save();
+
+            return $lockedGr->fresh(['purchaseOrder', 'items.purchaseOrderItem', 'verifier']);
+        });
+    }
+
+    /**
+     * Record Accounts Payable (AP) for a matched Credit GR.
+     */
+    public function recordAp(GoodsReceipt $gr, string $apDueDate, ?string $notes, int $userId): GoodsReceipt
+    {
+        return DB::transaction(function () use ($gr, $apDueDate, $notes) {
+            $lockedGr = GoodsReceipt::with('purchaseOrder')
+                ->lockForUpdate()
+                ->findOrFail($gr->id);
+
+            if ($lockedGr->three_way_match_status !== 'matched') {
+                throw new InvalidArgumentException(__('ต้องผ่านการตรวจสอบ 3-Way Match ก่อนบันทึกตั้งเจ้าหนี้ (AP)'));
+            }
+
+            $termType = $this->resolvePaymentTermType($lockedGr);
+            if ($termType !== 'credit') {
+                throw new InvalidArgumentException(__('การบันทึกตั้งเจ้าหนี้ (AP) ใช้สำหรับเงื่อนไขการชำระเงินแบบเครดิตเท่านั้น'));
+            }
+
+            if ($lockedGr->payment_status === 'paid') {
+                throw new InvalidArgumentException(__('ใบรับของนี้ชำระเงินเรียบร้อยแล้ว'));
+            }
+
+            $lockedGr->payment_term_type = 'credit';
+            $lockedGr->ap_due_date = $apDueDate;
+            $lockedGr->payment_status = 'ap_recorded';
+            if ($notes !== null && trim($notes) !== '') {
+                $lockedGr->finance_notes = $notes;
+            }
+            $lockedGr->save();
+
+            return $lockedGr->fresh(['purchaseOrder', 'items.purchaseOrderItem', 'verifier']);
+        });
+    }
+
+    /**
+     * Confirm payment (for Credit AP or COD direct pay) and optionally store payment proof.
+     */
+    public function confirmPayment(GoodsReceipt $gr, ?UploadedFile $proof, ?string $notes, int $userId): GoodsReceipt
+    {
+        return DB::transaction(function () use ($gr, $proof, $notes) {
+            $lockedGr = GoodsReceipt::with('purchaseOrder')
+                ->lockForUpdate()
+                ->findOrFail($gr->id);
+
+            if ($lockedGr->three_way_match_status !== 'matched') {
+                throw new InvalidArgumentException(__('ต้องผ่านการตรวจสอบ 3-Way Match ก่อนยืนยันการชำระเงิน'));
+            }
+
+            if ($lockedGr->payment_status === 'paid') {
+                throw new InvalidArgumentException(__('ใบรับของนี้ชำระเงินเรียบร้อยแล้ว'));
+            }
+
+            $lockedGr->payment_term_type = $this->resolvePaymentTermType($lockedGr);
+
+            if ($proof instanceof UploadedFile) {
+                $path = $proof->store('warehouse/payment_proofs', 'public');
+                $lockedGr->payment_proof = $path;
+            }
+
+            $lockedGr->payment_status = 'paid';
+            $lockedGr->paid_at = now();
+            if ($notes !== null && trim($notes) !== '') {
+                $lockedGr->finance_notes = $notes;
+            }
+            $lockedGr->save();
+
+            return $lockedGr->fresh(['purchaseOrder', 'items.purchaseOrderItem', 'verifier']);
+        });
+    }
+}

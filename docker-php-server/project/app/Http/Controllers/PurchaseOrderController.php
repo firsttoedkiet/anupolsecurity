@@ -93,6 +93,8 @@ class PurchaseOrderController extends Controller
                 'delivery_date' => 'nullable|date',
                 'delivery_location' => 'nullable|string|max:500',
                 'payment_terms' => 'nullable|string|max:500',
+                'payment_term_type' => 'nullable|in:credit,cod',
+                'credit_days' => 'nullable|integer|min:0|max:365',
                 'notes' => 'nullable|string|max:1000',
                 'proposer' => 'nullable|string|max:255',
                 'store_address' => 'nullable|string|max:500',
@@ -118,6 +120,21 @@ class PurchaseOrderController extends Controller
             $po->delivery_date = $request->delivery_date;
             $po->delivery_location = $request->delivery_location;
             $po->payment_terms = $request->payment_terms;
+            $paymentTermType = $request->input('payment_term_type', 'credit');
+            if (!in_array($paymentTermType, ['credit', 'cod'], true)) {
+                $paymentTermType = 'credit';
+            }
+            if (Schema::hasColumn('purchase_orders', 'payment_term_type')) {
+                $po->setAttribute('payment_term_type', $paymentTermType);
+            }
+            if (Schema::hasColumn('purchase_orders', 'credit_days')) {
+                $po->setAttribute(
+                    'credit_days',
+                    $paymentTermType === 'credit'
+                        ? ($request->filled('credit_days') ? (int) $request->input('credit_days') : 30)
+                        : null
+                );
+            }
             $po->notes = $request->notes;
             $po->proposer = $request->proposer;
             $po->store_address = $request->store_address;
@@ -275,6 +292,8 @@ class PurchaseOrderController extends Controller
                 'delivery_date' => 'nullable|date',
                 'delivery_location' => 'nullable|string|max:500',
                 'payment_terms' => 'nullable|string|max:500',
+                'payment_term_type' => 'nullable|in:credit,cod',
+                'credit_days' => 'nullable|integer|min:0|max:365',
                 'notes' => 'nullable|string|max:1000',
                 'proposer' => 'nullable|string|max:255',
                 'items' => 'required|array|min:1',
@@ -295,6 +314,23 @@ class PurchaseOrderController extends Controller
             $po->delivery_date = $request->delivery_date;
             $po->delivery_location = $request->delivery_location;
             $po->payment_terms = $request->payment_terms;
+            if (Schema::hasColumn('purchase_orders', 'payment_term_type') && $request->has('payment_term_type')) {
+                $paymentTermType = $request->input('payment_term_type', 'credit');
+                if (!in_array($paymentTermType, ['credit', 'cod'], true)) {
+                    $paymentTermType = 'credit';
+                }
+                $po->setAttribute('payment_term_type', $paymentTermType);
+                if (Schema::hasColumn('purchase_orders', 'credit_days')) {
+                    $po->setAttribute(
+                        'credit_days',
+                        $paymentTermType === 'credit'
+                            ? ($request->filled('credit_days') ? (int) $request->input('credit_days') : 30)
+                            : null
+                    );
+                }
+            } elseif (Schema::hasColumn('purchase_orders', 'credit_days') && $request->filled('credit_days')) {
+                $po->setAttribute('credit_days', (int) $request->input('credit_days'));
+            }
             $po->notes = $request->notes;
             $po->proposer = $request->proposer;
             $po->store_address = $request->store_address;

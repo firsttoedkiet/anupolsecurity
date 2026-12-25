@@ -18,6 +18,8 @@ class PurchaseOrder extends Model
         'delivery_date',
         'delivery_location',
         'payment_terms',
+        'payment_term_type',
+        'credit_days',
         'notes',
         'proposer',
         'status',
@@ -33,6 +35,12 @@ class PurchaseOrder extends Model
         'order_date' => 'date',
         'delivery_date' => 'date',
         'is_vat_applicable' => 'boolean',
+        'credit_days' => 'integer',
+    ];
+
+    public static $paymentTermTypes = [
+        'credit' => 'เครดิต (วางบิล / AP)',
+        'cod' => 'ชำระเมื่อรับสินค้า (COD)',
     ];
 
     public static $statuses = [

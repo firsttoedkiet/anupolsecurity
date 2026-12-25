@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\PatrolWorkService;
 use App\Services\StockMovementService;
+use App\Services\Warehouse\StockRequisitionE2eService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -19,7 +20,8 @@ class StockRequisitionController extends Controller
 {
     public function __construct(
         protected StockMovementService $stockMovementService,
-        protected PatrolWorkService $patrolWorkService
+        protected PatrolWorkService $patrolWorkService,
+        protected StockRequisitionE2eService $requisitionE2eService
     ) {
     }
 
@@ -353,6 +355,105 @@ class StockRequisitionController extends Controller
     }
 
     /**
+     * Flow 01: ยืนยันได้รับสินค้าครบถ้วน (Mobile API — Guard/Patrol/Employee requester or Manager/Owner)
+     */
+    public function confirmReceipt(Request $request, $id)
+    {
+        $user = $request->user();
+        $req = StockRequisition::find($id);
+
+        if (!$req) {
+            return response()->json(['success' => false, 'message' => 'ไม่พบใบเบิกสินค้า'], 404);
+        }
+
+        if (!$this->canActOnRequisitionReceipt($user, $req)) {
+            return response()->json(['success' => false, 'message' => 'คุณไม่มีสิทธิ์ดำเนินการกับใบเบิกนี้'], 403);
+        }
+
+        try {
+            $updated = $this->requisitionE2eService->confirmReceipt($req, (int) $user->id);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'ยืนยันได้รับสินค้าครบถ้วนเรียบร้อยแล้ว',
+                'data' => $this->formatRequisitionDetail($updated),
+            ]);
+        } catch (InvalidArgumentException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+    }
+
+    /**
+     * Flow 01: แจ้งได้รับสินค้าไม่ครบ / ผิดรายการ (Mobile API — Guard/Patrol/Employee requester or Manager/Owner)
+     */
+    public function reportDiscrepancy(Request $request, $id)
+    {
+        $user = $request->user();
+        $req = StockRequisition::find($id);
+
+        if (!$req) {
+            return response()->json(['success' => false, 'message' => 'ไม่พบใบเบิกสินค้า'], 404);
+        }
+
+        if (!$this->canActOnRequisitionReceipt($user, $req)) {
+            return response()->json(['success' => false, 'message' => 'คุณไม่มีสิทธิ์ดำเนินการกับใบเบิกนี้'], 403);
+        }
+
+        $validator = \Validator::make($request->all(), [
+            'discrepancy_type' => 'required|in:shortage,wrong_item',
+            'discrepancy_notes' => 'required|string|max:2000',
+        ], [
+            'discrepancy_type.required' => 'กรุณาเลือกประเภทปัญหาที่พบ',
+            'discrepancy_type.in' => 'ประเภทปัญหาไม่ถูกต้อง (ต้องเป็น shortage หรือ wrong_item)',
+            'discrepancy_notes.required' => 'กรุณาระบุรายละเอียดปัญหาที่พบ',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first(),
+            ], 422);
+        }
+
+        try {
+            $updated = $this->requisitionE2eService->reportDiscrepancy(
+                $req,
+                (string) $request->input('discrepancy_type'),
+                (string) $request->input('discrepancy_notes'),
+                (int) $user->id
+            );
+
+            return response()->json([
+                'success' => true,
+                'message' => 'บันทึกการแจ้งปัญหาสินค้าเรียบร้อยแล้ว',
+                'data' => $this->formatRequisitionDetail($updated),
+            ]);
+        } catch (InvalidArgumentException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+    }
+
+    protected function canActOnRequisitionReceipt(User $user, StockRequisition $req): bool
+    {
+        if ((int) $req->requester_id === (int) $user->id) {
+            return true;
+        }
+
+        if (in_array($user->type, ['owner', 'manager'], true)) {
+            $pid = $user->type === 'owner' ? (int) $user->id : (int) ($user->parent_id ?? $user->id);
+            return (int) $req->parent_id === $pid;
+        }
+
+        return false;
+    }
+
+    /**
      * รายการใบเบิกทั้งหมด (สำหรับ owner/manager)
      */
     public function managerList(Request $request)
@@ -591,9 +692,16 @@ class StockRequisitionController extends Controller
             'purpose' => $req->purpose,
             'purpose_label' => StockRequisition::$purposes[$req->purpose] ?? $req->purpose,
             'purpose_other' => $req->purpose_other,
+            'delivery_method' => $req->delivery_method,
+            'delivery_method_label' => $req->delivery_method
+                ? (StockRequisition::$deliveryMethods[$req->delivery_method] ?? $req->delivery_method)
+                : null,
+            'allow_partial_issue' => (bool) $req->allow_partial_issue,
             'warehouse_name' => $req->warehouse?->name ?? '-',
             'status' => $req->status,
             'status_label' => StockRequisition::$statuses[$req->status] ?? $req->status,
+            'rejection_reason' => $req->rejection_reason,
+            'rejected_at' => $req->rejected_at?->format('d/m/Y H:i'),
             'requisition_date' => ($req->requisition_date ?? $req->created_at)->format('d/m/Y'),
             'signed_attachment_url' => $req->signed_attachment
                 ? asset('storage/upload/stock-requisition/' . $req->signed_attachment)
@@ -606,7 +714,21 @@ class StockRequisitionController extends Controller
             'disbursed_at' => $req->disbursed_at?->format('d/m/Y H:i'),
             'disburser_name' => $req->disburser?->name,
             'received_at' => $req->received_at?->format('d/m/Y H:i'),
+            'receipt_confirmed_at' => $req->received_at?->format('d/m/Y H:i'),
+            'is_receipt_confirmed' => $req->status === 'completed' && $req->received_at !== null,
             'receiver_name' => $req->receiver?->name,
+            'discrepancy_status' => $req->discrepancy_status,
+            'discrepancy_type' => $req->discrepancy_type,
+            'discrepancy_type_label' => $req->discrepancy_type
+                ? (StockRequisitionE2eService::$discrepancyTypeLabels[$req->discrepancy_type] ?? $req->discrepancy_type)
+                : null,
+            'discrepancy_notes' => $req->discrepancy_notes,
+            'discrepancy_reported_at' => $req->discrepancy_reported_at?->format('d/m/Y H:i'),
+            'discrepancy_resolved_at' => $req->discrepancy_resolved_at?->format('d/m/Y H:i'),
+            'can_confirm_receipt' => in_array($req->status, ['disbursed', 'partially_disbursed'], true)
+                && $req->discrepancy_status !== 'open',
+            'can_report_discrepancy' => in_array($req->status, ['disbursed', 'partially_disbursed'], true)
+                && $req->discrepancy_status !== 'open',
             'created_at' => $req->created_at->format('d/m/Y'),
         ];
     }

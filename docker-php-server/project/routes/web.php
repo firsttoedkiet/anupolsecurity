@@ -398,6 +398,10 @@ Route::group(
         Route::post('stock/quick-store', [StockController::class, 'quickStore'])->name('stock.quick-store');
         Route::resource('stock', StockController::class);
         Route::resource('stock-category', \App\Http\Controllers\StockCategoryController::class);
+        Route::get('warehouse/dashboard', [\App\Http\Controllers\WarehouseDashboardController::class, 'index'])->name('warehouse.dashboard');
+        Route::post('warehouse/dashboard/check-low-stock', [\App\Http\Controllers\WarehouseDashboardController::class, 'checkLowStock'])->name('warehouse.dashboard.check-low-stock');
+        Route::post('warehouse/dashboard/low-stock/{id}/create-pr', [\App\Http\Controllers\WarehouseDashboardController::class, 'createPrFromAlert'])->name('warehouse.dashboard.low-stock.create-pr');
+        Route::post('warehouse/dashboard/low-stock/{id}/mark-reviewed', [\App\Http\Controllers\WarehouseDashboardController::class, 'markAlertReviewed'])->name('warehouse.dashboard.low-stock.mark-reviewed');
         Route::resource('warehouse', \App\Http\Controllers\WarehouseController::class);
         Route::get('stock-movement', [\App\Http\Controllers\StockMovementController::class, 'index'])->name('stock-movement.index');
         Route::get('stock-movement/create', [\App\Http\Controllers\StockMovementController::class, 'create'])->name('stock-movement.create');
@@ -441,6 +445,10 @@ Route::group(
 
         Route::get('goods-receipt/create-from-po', [\App\Http\Controllers\GoodsReceiptController::class, 'createFromPo'])->name('goods-receipt.create-from-po');
         Route::post('goods-receipt/{id}/confirm', [\App\Http\Controllers\GoodsReceiptController::class, 'confirm'])->name('goods-receipt.confirm');
+        Route::post('goods-receipt/{id}/3way-match', [\App\Http\Controllers\WarehouseE2eController::class, 'verifyThreeWayMatch'])->name('goods-receipt.3way-match');
+        Route::post('goods-receipt/{id}/3way-resubmit', [\App\Http\Controllers\WarehouseE2eController::class, 'resubmitThreeWayInvoice'])->name('goods-receipt.3way-resubmit');
+        Route::post('goods-receipt/{id}/record-ap', [\App\Http\Controllers\WarehouseE2eController::class, 'recordAp'])->name('goods-receipt.record-ap');
+        Route::post('goods-receipt/{id}/confirm-payment', [\App\Http\Controllers\WarehouseE2eController::class, 'confirmPayment'])->name('goods-receipt.confirm-payment');
         Route::get('goods-receipt/{id}/print', [\App\Http\Controllers\GoodsReceiptController::class, 'print'])->name('goods-receipt.print');
         Route::resource('goods-receipt', \App\Http\Controllers\GoodsReceiptController::class);
 

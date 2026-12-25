@@ -69,6 +69,20 @@ class GeneralSettingsController extends Controller
             }
         }
 
+        // TOR SYS-05: ตัวนับเพดานเบิก/วันเตือน — clamp ช่วงกันค่ามั่ว (NULL = ใช้ default ระบบ)
+        $countBounds = [
+            'withdraw_office_monthly_max' => [0, 31],
+            'withdraw_new_weekly_max' => [0, 7],
+            'withdraw_new_phase_max' => [0, 7],
+            'expiry_warn_days' => [0, 180],
+        ];
+        foreach ($countBounds as $key => [$lo, $hi]) {
+            if (array_key_exists($key, $data)) {
+                $raw = (string) $data[$key];
+                $data[$key] = ($raw === '' || !is_numeric($raw)) ? null : max($lo, min($hi, (int) $raw));
+            }
+        }
+
         GeneralSetting::updateOrCreate(
             ['parent_id' => $parentId],
             $data

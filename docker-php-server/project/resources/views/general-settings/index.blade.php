@@ -58,6 +58,43 @@
         <div class="col-sm-12">
             <div class="card">
                 <div class="card-header">
+                    <h5>{{ __('เพดานการเบิกเงินและการเตือน (TOR SYS-05)') }}</h5>
+                    <small class="text-muted">{{ __('เว้นว่างหรือใส่ 0 = ใช้ค่าเริ่มต้นของระบบ (4/7/7/7)') }}</small>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                {{ Form::label('withdraw_office_monthly_max', __('จำนวนครั้งเบิกพนักงานออฟฟิต/เดือน'), ['class' => 'form-label']) }}
+                                {{ Form::number('withdraw_office_monthly_max', $settings['withdraw_office_monthly_max'] ?? 4, ['class' => 'form-control', 'min' => '0', 'max' => '31', 'step' => '1']) }}
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                {{ Form::label('withdraw_new_weekly_max', __('ครั้งเบิก รปภ. ใหม่/สัปดาห์'), ['class' => 'form-label']) }}
+                                {{ Form::number('withdraw_new_weekly_max', $settings['withdraw_new_weekly_max'] ?? 7, ['class' => 'form-control', 'min' => '0', 'max' => '7', 'step' => '1']) }}
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                {{ Form::label('withdraw_new_phase_max', __('ครั้งเบิกช่วง 7 วันแรกก่อนย้ายระดับ'), ['class' => 'form-label']) }}
+                                {{ Form::number('withdraw_new_phase_max', $settings['withdraw_new_phase_max'] ?? 7, ['class' => 'form-control', 'min' => '0', 'max' => '7', 'step' => '1']) }}
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                {{ Form::label('expiry_warn_days', __('วันเตือนก่อนหมดอายุ (training)'), ['class' => 'form-label']) }}
+                                {{ Form::number('expiry_warn_days', $settings['expiry_warn_days'] ?? 7, ['class' => 'form-control', 'min' => '0', 'max' => '180', 'step' => '1']) }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-12">
+            <div class="card">
+                <div class="card-header">
                     <h5>{{ __('การตั้งค่าเวลาในการแจ้งเตือน') }}</h5>
                     <small class="text-muted">{{ __('ตั้งค่าต่อผลัดงาน ถ้าไม่มีผลัดให้ไปสร้างที่ Duty Time ก่อน') }}</small>
                 </div>

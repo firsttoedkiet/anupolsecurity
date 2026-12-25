@@ -24,6 +24,8 @@ class InvoiceNew extends Model
         'parent_id',
         'client_id',
         'client_location_id',
+        'security_employment_contract_id',
+        'confirmed_headcount',
         'customer_name',
         'customer_address',
         'customer_tax_id',
@@ -48,6 +50,7 @@ class InvoiceNew extends Model
         'vat_included' => 'boolean',
         'period_start_date' => 'date',
         'period_end_date' => 'date',
+        'confirmed_headcount' => 'integer',
     ];
 
     public function client()
@@ -58,6 +61,11 @@ class InvoiceNew extends Model
     public function clientLocation()
     {
         return $this->belongsTo(ClientLocation::class, 'client_location_id');
+    }
+
+    public function contract()
+    {
+        return $this->belongsTo(SecurityEmploymentContract::class, 'security_employment_contract_id');
     }
 
     public function items()

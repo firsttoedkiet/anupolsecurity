@@ -1,0 +1,8 @@
+[
+  {
+    "role": "guard",
+    "path": "leave",
+    "status": 200,
+    "actual": "/leave"
+  }
+]

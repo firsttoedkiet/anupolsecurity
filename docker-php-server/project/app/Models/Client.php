@@ -13,6 +13,13 @@ class Client extends Model
         'client_id',
         'address',
         'tax_id',
+        'contact_person',
+        'contact_phone',
+        'authorized_signatory_name',
+        'authorized_signatory_title',
+        'billing_day',
+        'billing_cycle',
+        'billing_condition',
         'latitude',
         'longitude',
         'contract_start_date',
@@ -21,6 +28,10 @@ class Client extends Model
         'contract_notes',
         'parent_id',
         'parameter_zone_id',
+    ];
+
+    protected $casts = [
+        'billing_day' => 'integer',
     ];
 
     public static $contract_status = [
@@ -38,8 +49,28 @@ class Client extends Model
         return $this->hasOne('App\Models\User','id','user_id');
     }
 
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
     public function parameterZone()
     {
         return $this->belongsTo(ParameterZone::class, 'parameter_zone_id');
+    }
+
+    public function securityEmploymentContracts()
+    {
+        return $this->hasMany(SecurityEmploymentContract::class, 'client_id', 'id');
+    }
+
+    public function personnelRequests()
+    {
+        return $this->hasMany(PersonnelRequest::class, 'client_id', 'id');
+    }
+
+    public function siteSurveyInfos()
+    {
+        return $this->hasMany(SiteSurveyInfo::class, 'client_id', 'id');
     }
 }

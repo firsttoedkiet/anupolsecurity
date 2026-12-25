@@ -32,15 +32,30 @@
                         </div>
                         <div class="form-group col-md-4">
                             {{ Form::label('received_by', __('ผู้รับของ'), ['class' => 'form-label']) }}
-                            {{ Form::select('received_by', $users ?? [], null, ['class' => 'form-control form-select']) }}
+                            {{ Form::select('received_by', $users ?? [], null, ['class' => 'form-control form-select basic-select']) }}
                         </div>
                         <div class="form-group col-md-4">
                             {{ Form::label('warehouse_id', __('คลัง'), ['class' => 'form-label']) }}
-                            {{ Form::select('warehouse_id', ['' => __('-- เลือก --')] + ($warehouses ?? []), null, ['class' => 'form-control form-select']) }}
+                            {{ Form::select('warehouse_id', ['' => __('-- เลือก --')] + ($warehouses ?? []), null, ['class' => 'form-control form-select basic-select']) }}
                         </div>
                         <div class="form-group col-md-12">
                             {{ Form::label('notes', __('หมายเหตุ'), ['class' => 'form-label']) }}
                             {{ Form::textarea('notes', null, ['class' => 'form-control', 'rows' => 2]) }}
+                        </div>
+                        <div class="form-group col-md-6">
+                            {{ Form::label('discrepancy_reason', __('เหตุผลรับของไม่ครบ/ผิดรายการ'), ['class' => 'form-label']) }}
+                            {{ Form::textarea('discrepancy_reason', old('discrepancy_reason'), ['class' => 'form-control', 'rows' => 2, 'placeholder' => __('ระบุหากจำนวนรับจริงไม่ตรงกับยอดสั่ง')]) }}
+                        </div>
+                        <div class="form-group col-md-6">
+                            {{ Form::label('claim_note', __('บันทึกแจ้งเคลม'), ['class' => 'form-label']) }}
+                            {{ Form::textarea('claim_note', old('claim_note'), ['class' => 'form-control', 'rows' => 2, 'placeholder' => __('ระบุรายละเอียดการเคลม (ถ้ามี)')]) }}
+                        </div>
+                        <div class="form-group col-md-12">
+                            <input type="hidden" name="is_claim_required" value="0">
+                            <div class="form-check form-switch">
+                                <input type="checkbox" class="form-check-input" id="is_claim_required" name="is_claim_required" value="1" @checked(old('is_claim_required'))>
+                                <label class="form-check-label" for="is_claim_required">{{ __('ต้องแจ้งเคลมสินค้า') }}</label>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -69,6 +84,7 @@
                                     <th class="text-primary">{{ __('คงเหลือ') }}</th>
                                     @endif
                                     <th>{{ __('จำนวนที่รับ') }}</th>
+                                    <th>{{ __('เคลม') }}</th>
                                     <th>{{ __('ราคา/หน่วย') }}</th>
                                     <th>{{ __('จำนวนเงิน') }}</th>
                                     <th width="40"></th>
@@ -94,6 +110,7 @@
                                             <td class="text-center align-middle text-primary fw-bold">{{ number_format($remaining, 2) }}</td>
                                             @endif
                                             <td><input type="number" name="items[{{ $idx }}][received_quantity]" class="form-control qty-input" min="0" step="0.01" max="{{ $remaining }}" value="{{ $remaining }}" required style="width:90px" data-max="{{ $remaining }}"></td>
+                                            <td><input type="number" name="items[{{ $idx }}][claim_qty]" class="form-control" min="0" step="1" value="0" style="width:75px"></td>
                                             <td><input type="number" name="items[{{ $idx }}][unit_price]" class="form-control price-input" min="0" step="0.01" value="{{ $item->unit_price }}" style="width:100px"></td>
                                             <td class="row-total">{{ number_format($remaining * $item->unit_price, 2) }}</td>
                                             <td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td>
@@ -106,6 +123,7 @@
                                         <td><input type="text" name="items[0][unit]" class="form-control" value="ชิ้น" style="width:80px" required></td>
                                         <td><input type="number" name="items[0][order_quantity]" class="form-control" min="0" step="0.01" value="0" style="width:90px"></td>
                                         <td><input type="number" name="items[0][received_quantity]" class="form-control qty-input" min="0" step="0.01" value="1" required style="width:90px"></td>
+                                        <td><input type="number" name="items[0][claim_qty]" class="form-control" min="0" step="1" value="0" style="width:75px"></td>
                                         <td><input type="number" name="items[0][unit_price]" class="form-control price-input" min="0" step="0.01" value="0" style="width:100px"></td>
                                         <td class="row-total">0.00</td>
                                         <td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td>

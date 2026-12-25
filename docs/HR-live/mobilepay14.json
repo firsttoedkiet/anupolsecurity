@@ -1,0 +1,50 @@
+[
+  {
+    "role": "guard",
+    "path": "mobile/",
+    "status": 200,
+    "actual": "/mobile/"
+  },
+  {
+    "role": "guard",
+    "path": "history",
+    "status": 200,
+    "paid": false
+  },
+  {
+    "role": "guard",
+    "path": "9092",
+    "status": 404,
+    "paid": true
+  },
+  {
+    "role": "guard",
+    "path": "9093",
+    "status": 200,
+    "paid": false
+  },
+  {
+    "role": "office",
+    "path": "mobile/",
+    "status": 200,
+    "actual": "/mobile/"
+  },
+  {
+    "role": "office",
+    "path": "history",
+    "status": 403,
+    "paid": false
+  },
+  {
+    "role": "office",
+    "path": "9092",
+    "status": 403,
+    "paid": false
+  },
+  {
+    "role": "office",
+    "path": "9093",
+    "status": 403,
+    "paid": false
+  }
+]

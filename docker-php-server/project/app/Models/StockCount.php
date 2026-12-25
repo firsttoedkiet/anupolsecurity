@@ -1,0 +1,83 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class StockCount extends Model
+{
+    protected $fillable = [
+        'parent_id',
+        'count_no',
+        'warehouse_id',
+        'count_date',
+        'status',
+        'warehouse_keeper_id',
+        'counted_by',
+        'verified_by',
+        'counted_at',
+        'verified_at',
+        'reject_reason',
+        'created_by',
+    ];
+
+    protected $casts = [
+        'parent_id' => 'integer',
+        'warehouse_id' => 'integer',
+        'count_date' => 'date',
+        'warehouse_keeper_id' => 'integer',
+        'counted_by' => 'integer',
+        'verified_by' => 'integer',
+        'counted_at' => 'datetime',
+        'verified_at' => 'datetime',
+        'created_by' => 'integer',
+    ];
+
+    public static $statuses = [
+        'draft' => 'รอนับสต็อก',
+        'counted' => 'นับแล้ว (รอตรวจสอบระดับ 2)',
+        'verified' => 'ยืนยันและปรับยอดแล้ว',
+        'rejected' => 'ปฏิเสธ/ให้นับใหม่',
+    ];
+
+    public function warehouse()
+    {
+        return $this->belongsTo(Warehouse::class);
+    }
+
+    public function items()
+    {
+        return $this->hasMany(StockCountItem::class);
+    }
+
+    public function warehouseKeeper()
+    {
+        return $this->belongsTo(User::class, 'warehouse_keeper_id');
+    }
+
+    public function counter()
+    {
+        return $this->belongsTo(User::class, 'counted_by');
+    }
+
+    public function verifier()
+    {
+        return $this->belongsTo(User::class, 'verified_by');
+    }
+
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public static function generateCountNo(int $parentId): string
+    {
+        $month = date('m');
+        $count = static::where('parent_id', $parentId)
+            ->whereMonth('created_at', (int) $month)
+            ->whereYear('created_at', date('Y'))
+            ->count();
+
+        return 'CNT-' . $month . '-' . str_pad((string) ($count + 1), 4, '0', STR_PAD_LEFT);
+    }
+}

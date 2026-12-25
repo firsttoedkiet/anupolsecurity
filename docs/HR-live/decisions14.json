@@ -1,0 +1,79 @@
+[
+  {
+    "role": "patrol",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "patrol",
+    "id": 789,
+    "status": 200
+  },
+  {
+    "role": "patrol",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "patrol",
+    "id": 788,
+    "status": 200
+  },
+  {
+    "role": "head",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "head",
+    "id": 790,
+    "status": 200
+  },
+  {
+    "role": "op",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "op",
+    "id": 788,
+    "status": 200
+  },
+  {
+    "role": "hr",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "hr",
+    "id": 788,
+    "status": 200
+  },
+  {
+    "role": "hr",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "hr",
+    "id": 790,
+    "status": 200
+  },
+  {
+    "role": "ceo",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "ceo",
+    "id": 790,
+    "status": 200
+  }
+]

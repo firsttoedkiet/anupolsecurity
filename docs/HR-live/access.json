@@ -1,0 +1,74 @@
+[
+  {
+    "role": "patrol",
+    "path": "mobile/",
+    "status": 200,
+    "actual": "/mobile/"
+  },
+  {
+    "role": "hr",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "hr",
+    "path": "job-application",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "hr",
+    "path": "employee-performance-form",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "hr",
+    "path": "leave",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "hr",
+    "path": "payroll",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "hr",
+    "path": "disciplinary-action",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "hr",
+    "path": "resignation-form",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "finance",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "finance",
+    "path": "payroll",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "ceo",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "ceo",
+    "path": "leave",
+    "status": 200,
+    "actual": "/hr"
+  }
+]

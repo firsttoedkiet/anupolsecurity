@@ -17,12 +17,16 @@ class StockRequisitionSignatureImageService
     private const MAX_BYTES = 524288;
 
     /** @var array<string, string> */
-    private const ROLE_COLUMNS = [
+    public const ROLE_COLUMNS = [
         'requester' => 'requester_signature',
-        'approver_issue' => 'approver_issue_signature',
-        'approver_disburse' => 'approver_disburse_signature',
-        'material_receiver' => 'material_receiver_signature',
         'recorder' => 'recorder_signature',
+        'approver_disburse' => 'approver_disburse_signature',
+    ];
+
+    /** @var array<int, string> */
+    private const LEGACY_COLUMNS = [
+        'approver_issue_signature',
+        'material_receiver_signature',
     ];
 
     public function hasAllSignatures(StockRequisition $requisition): bool
@@ -82,6 +86,9 @@ class StockRequisitionSignatureImageService
     public function deleteSignatureFiles(StockRequisition $requisition): void
     {
         foreach (self::ROLE_COLUMNS as $column) {
+            $this->deleteStoredFileIfExists($requisition->{$column});
+        }
+        foreach (self::LEGACY_COLUMNS as $column) {
             $this->deleteStoredFileIfExists($requisition->{$column});
         }
         if ($requisition->signed_attachment) {

@@ -12,6 +12,7 @@ return [
     |
     */
     'role_name' => env('PATROL_ROLE_NAME', 'Patrol'),
+    'additional_roles' => array_filter(array_map('trim', explode(',', (string) env('PATROL_ADDITIONAL_ROLES', '')))),
 
     /*
     |--------------------------------------------------------------------------

@@ -63,6 +63,8 @@
 
     @stack('css-page')
     <link href="{{ asset('css/custom.css') }}?v={{ file_exists(public_path('css/custom.css')) ? filemtime(public_path('css/custom.css')) : time() }}" rel="stylesheet">
+    <link href="{{ asset('css/warehouse-ui.css') }}?v={{ file_exists(public_path('css/warehouse-ui.css')) ? filemtime(public_path('css/warehouse-ui.css')) : time() }}" rel="stylesheet">
+    <link href="{{ asset('css/marketing-ui.css') }}?v={{ file_exists(public_path('css/marketing-ui.css')) ? filemtime(public_path('css/marketing-ui.css')) : time() }}" rel="stylesheet">
     <style id="backend-sarabun-font">
         :root {
             --bs-body-font-family: 'Sarabun', 'TH Sarabun New', sans-serif !important;

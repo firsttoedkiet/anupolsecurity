@@ -10,6 +10,34 @@ class JobApplication extends Model
 {
     use HasFactory;
 
+    public function nextScreeningStage(): ?string
+    {
+        if ($this->status !== 'pending') {
+            return null;
+        }
+        $position = strtolower(trim((string) $this->position));
+        if (!ctype_digit($position) && !in_array($position, ['guard','security guard','security_guard','รปภ.','รปภ'], true)) {
+            return null;
+        }
+        $steps = ['หัวหน้าชุด', 'HR', 'Owner'];
+        return $steps[count(json_decode($this->screening_log ?? '[]', true))] ?? null;
+    }
+
+    public function mayReview(User $user): bool
+    {
+        if ($this->status !== 'pending' || !$user->is_active || !$user->can('manage job application')) {
+            return false;
+        }
+        $type = User::normalizedUserTypeForJobApplicationApproval($user->type);
+        return match ($this->nextScreeningStage()) {
+            'หัวหน้าชุด' => in_array($type, ['teamleader','team_leader','หัวหน้าชุด'], true),
+            'HR' => in_array($type, ['hr','hr(golf)','hr(tip)','it(hr)'], true),
+            'Owner' => $type === 'owner',
+            default => $user->canApproveJobApplication(),
+        };
+    }
+
+
     protected $fillable = [
         'application_number',
         'applicant_name',

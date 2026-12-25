@@ -51,39 +51,39 @@
                 <div class="card-header">
                     <div class="row align-items-center g-2">
                         <div class="col">
-                            <h5>{{ __('ใบเบิกเครื่องแบบและอุปกรณ์รักษาความปลอดภัย') }}</h5>
+                            <h5 class="mb-0">{{ __('ใบเบิกเครื่องแบบและอุปกรณ์รักษาความปลอดภัย') }}</h5>
                         </div>
-                        <div class="col-auto">
-                            {{ \Collective\Html\FormFacade::open(['method' => 'GET', 'url' => route('stock-requisition.index'), 'class' => 'd-inline-flex flex-wrap align-items-center gap-2 js-sr-index-filter-form']) }}
-                            {{ \Collective\Html\FormFacade::select('client_id', ['' => __('หน่วยงาน (ทั้งหมด)')] + ($clientFilterOptions ?? collect())->toArray(), request('client_id'), ['class' => 'form-control form-select form-select-sm', 'id' => 'sr_filter_client_id', 'style' => 'min-width: 11rem;', 'aria-label' => __('หน่วยงาน')]) }}
-                            {{ \Collective\Html\FormFacade::select('status', ['' => __('ทั้งหมด')] + \App\Models\StockRequisition::$statuses, request('status'), ['class' => 'form-control form-select form-select-sm', 'id' => 'sr_filter_status', 'style' => 'min-width: 7rem;', 'aria-label' => __('สถานะ')]) }}
-                            <button type="submit" class="btn btn-sm btn-outline-secondary">{{ __('Filter') }}</button>
-                            {{ \Collective\Html\FormFacade::close() }}
+                        <div class="col-12 col-xl-auto">
+                            <div class="wh-toolbar">
+                                {{ \Collective\Html\FormFacade::open(['method' => 'GET', 'url' => route('stock-requisition.index'), 'class' => 'wh-filter-form js-sr-index-filter-form']) }}
+                                <div class="wh-select-wrap" style="--wh-select-w: 210px;">
+                                    {{ \Collective\Html\FormFacade::select('client_id', ['' => __('หน่วยงาน (ทั้งหมด)')] + ($clientFilterOptions ?? collect())->toArray(), request('client_id'), ['class' => 'form-control form-select form-select-sm basic-select', 'id' => 'sr_filter_client_id', 'aria-label' => __('หน่วยงาน')]) }}
+                                </div>
+                                <div class="wh-select-wrap" style="--wh-select-w: 150px;">
+                                    {{ \Collective\Html\FormFacade::select('status', ['' => __('ทั้งหมด')] + \App\Models\StockRequisition::$statuses, request('status'), ['class' => 'form-control form-select form-select-sm basic-select', 'id' => 'sr_filter_status', 'aria-label' => __('สถานะ')]) }}
+                                </div>
+                                <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap">{{ __('Filter') }}</button>
+                                {{ \Collective\Html\FormFacade::close() }}
+                                @if (Gate::check('manage stock requisition') || Gate::check('manage purchase request') || Gate::check('manage purchase order'))
+                                    <button type="button" class="btn btn-sm btn-outline-primary text-nowrap" data-bs-toggle="modal"
+                                        data-bs-target="#equipmentPurchaseReportModal">
+                                        <i class="ti ti-report-money align-text-bottom"></i>
+                                        {{ __('รายงานการซื้ออุปกรณ์') }}
+                                    </button>
+                                @endif
+                                @if (Gate::check('create stock requisition'))
+                                    <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" data-bs-toggle="modal"
+                                        data-bs-target="#stockRequisitionImportModal">
+                                        <i class="ti ti-file-import align-text-bottom"></i>
+                                        {{ __('stock requisition import excel btn') }}
+                                    </button>
+                                    <a class="btn btn-sm btn-secondary text-nowrap" href="{{ route('stock-requisition.create') }}">
+                                        <i class="ti ti-circle-plus align-text-bottom"></i>
+                                        {{ __('สร้างใบเบิก') }}
+                                    </a>
+                                @endif
+                            </div>
                         </div>
-                        @if (Gate::check('manage stock requisition') || Gate::check('manage purchase request') || Gate::check('manage purchase order'))
-                            <div class="col-auto">
-                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal"
-                                    data-bs-target="#equipmentPurchaseReportModal">
-                                    <i class="ti ti-report-money align-text-bottom"></i>
-                                    {{ __('รายงานการซื้ออุปกรณ์') }}
-                                </button>
-                            </div>
-                        @endif
-                        @if (Gate::check('create stock requisition'))
-                            <div class="col-auto">
-                                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal"
-                                    data-bs-target="#stockRequisitionImportModal">
-                                    <i class="ti ti-file-import align-text-bottom"></i>
-                                    {{ __('stock requisition import excel btn') }}
-                                </button>
-                            </div>
-                            <div class="col-auto">
-                                <a class="btn btn-secondary" href="{{ route('stock-requisition.create') }}">
-                                    <i class="ti ti-circle-plus align-text-bottom"></i>
-                                    {{ __('สร้างใบเบิก') }}
-                                </a>
-                            </div>
-                        @endif
                     </div>
                 </div>
                 <div class="card-body pt-0">
@@ -336,7 +336,7 @@
                             <p class="small text-muted mb-3">{{ __('โหมดแบ่งงวด: หักยอดเท่าๆ กันรายเดือน นับจากเดือนที่มีวันจ่ายของ จนครบจำนวนงวดที่กำหนด') }}</p>
                             <div class="mb-3">
                                 <label class="form-label">{{ __('รูปแบบการหัก') }}</label>
-                                <select name="payroll_deduction_mode" class="form-select" id="payrollDeductionMode">
+                                <select name="payroll_deduction_mode" class="form-select basic-select" id="payrollDeductionMode">
                                     <option value="full">{{ __('หักเต็มจำนวน (งวดที่จ่ายของ)') }}</option>
                                     <option value="installment">{{ __('หักแบ่งงวด (ตามเดือนงวดเงินเดือน)') }}</option>
                                 </select>

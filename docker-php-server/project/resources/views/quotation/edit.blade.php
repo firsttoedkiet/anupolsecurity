@@ -97,6 +97,18 @@
     function renumberEquipment() {
         $('.equipment-row').each(function(i) { $(this).find('.equipment-no').text(i + 1); });
     }
+    $(document).on('change', '#quotation_client_id', function() {
+        var $opt = $(this).find('option:selected');
+        var clientId = $opt.data('client-id');
+        if (!clientId) return;
+        $.getJSON('{{ url('marketing/clients') }}/' + clientId + '/summary-json', function(data) {
+            if (data.name) $('input[name="customer_name"]').val(data.name);
+            if (data.address) $('textarea[name="office_address"]').val(data.address);
+            if (data.email) $('input[name="email"]').val(data.email);
+            if (data.tax_id) $('input[name="tax_id"]').val(data.tax_id);
+            if (data.contact_person) $('input[name="contact_person"]').val(data.contact_person);
+        });
+    });
 </script>
 @endpush
 @section('content')
@@ -114,6 +126,15 @@
                             <div class="mb-4">
                                 <label class="form-label">{{ __('Quotation No.') }}</label>
                                 <input type="text" class="form-control" readonly value="{{ $quotation->quotation_prefix_id }}" name="quotation_prefix_id">
+                            </div>
+                            <div class="mb-4">
+                                <label class="form-label">{{ __('เลือกลูกค้าในระบบ (Auto-link)') }}</label>
+                                <select name="client_id" id="quotation_client_id" class="form-control basic-select" data-placeholder="{{ __('Select client') }}">
+                                    <option value="0">{{ __('-- ลูกค้าใหม่ / ยังไม่ผูก --') }}</option>
+                                    @foreach(($clients ?? []) as $c)
+                                        <option value="{{ $c->user_id }}" data-client-id="{{ $c->client_id }}" @selected((string) old('client_id', $quotation->client_id) === (string) $c->user_id)>{{ $c->name }}</option>
+                                    @endforeach
+                                </select>
                             </div>
                             <div class="mb-4">
                                 <label class="form-label">{{ __('Customer Name') }}</label>

@@ -24,7 +24,16 @@
                                 <input type="text" class="form-control" value="{{ Auth::user()->name }}" readonly>
                                 <input type="hidden" name="requester_id" id="requester-id" value="{{ Auth::id() }}">
                             @else
-                                {{ Form::select('requester_id', $users, null, ['class' => 'form-control form-select', 'required' => true, 'id' => 'requester-id']) }}
+                                @php
+                                    $usersClean = collect($users ?? [])->reject(fn ($label, $key) => $key === '' || $key === null)->toArray();
+                                @endphp
+                                @include('partials.employee-select', [
+                                    'name' => 'requester_id',
+                                    'id' => 'requester-id',
+                                    'users' => $usersClean,
+                                    'selected' => old('requester_id'),
+                                    'required' => true,
+                                ])
                             @endif
                         </div>
                         <div class="form-group col-md-4">
@@ -51,11 +60,18 @@
                         </div>
                         <div class="form-group col-md-6">
                             {{ Form::label('warehouse_id', __('คลังที่เบิก'), ['class' => 'form-label']) }}
-                            {{ Form::select('warehouse_id', ['' => __('Select')] + $warehouses, null, ['class' => 'form-control form-select', 'required' => true, 'id' => 'warehouse-id']) }}
+                            {{ Form::select('warehouse_id', ['' => __('Select')] + $warehouses, null, ['class' => 'form-control form-select basic-select', 'required' => true, 'id' => 'warehouse-id']) }}
                         </div>
                         <div class="form-group col-md-6">
                             {{ Form::label('requisition_date', __('วันเบิก'), ['class' => 'form-label']) }}
                             {{ Form::date('requisition_date', old('requisition_date', now()->format('Y-m-d')), ['class' => 'form-control', 'required' => true]) }}
+                        </div>
+                        <div class="form-group col-md-12 mt-2">
+                            <input type="hidden" name="is_payroll_deductible" value="0">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="is_payroll_deductible" id="is-payroll-deductible" value="1" {{ old('is_payroll_deductible', '1') == '1' ? 'checked' : '' }}>
+                                <label class="form-check-label" for="is-payroll-deductible">{{ __('หักค่าชุดพนักงาน (Payroll Deduction)') }}</label>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -78,7 +94,9 @@
                                     <th>{{ __('ลำดับ') }}</th>
                                     <th>{{ __('รหัสวัสดุ') }}</th>
                                     <th>{{ __('รายการ') }}</th>
-                                    <th class="text-center">{{ __('จำนวนที่มี') }}</th>
+                                    @if ($canManageStock ?? false)
+                                        <th class="text-center">{{ __('จำนวนที่มี') }}</th>
+                                    @endif
                                     <th>{{ __('จำนวน') }}</th>
                                     <th>{{ __('หน่วย') }}</th>
                                     <th>{{ __('ราคาขาย') }}</th>
@@ -91,15 +109,17 @@
                                 <tr class="item-row">
                                     <td class="row-num">1</td>
                                     <td>
-                                        <select name="items[0][stock_item_id]" class="form-control form-select item-select" required>
+                                        <select name="items[0][stock_item_id]" class="form-control form-select item-select basic-select" required>
                                             <option value="">{{ __('Select') }}</option>
                                             @foreach ($stockItems as $si)
-                                                <option value="{{ $si->id }}" data-warehouse="{{ $si->warehouse_id }}" data-name="{{ $si->name }}" data-code="{{ $si->equipment_code }}" data-selling-price="{{ $si->selling_price ?? 0 }}" data-quantity="{{ $si->quantity }}">{{ $si->equipment_code }} - {{ $si->name }}@if($si->size) ({{ $si->size }})@endif</option>
+                                                <option value="{{ $si->id }}" data-warehouse="{{ $si->warehouse_id }}" data-name="{{ $si->name }}" data-code="{{ $si->equipment_code }}" data-selling-price="{{ $si->effectiveGuardDeductPrice() }}" @if($canManageStock ?? false) data-quantity="{{ $si->quantity }}" @endif>{{ $si->equipment_code }} - {{ $si->name }}@if($si->size) ({{ $si->size }})@endif</option>
                                             @endforeach
                                         </select>
                                     </td>
                                     <td class="item-name">-</td>
-                                    <td class="text-center stock-qty">-</td>
+                                    @if ($canManageStock ?? false)
+                                        <td class="text-center stock-qty">-</td>
+                                    @endif
                                     <td><input type="number" name="items[0][quantity]" class="form-control qty-input" min="1" value="1" required></td>
                                     <td><input type="text" name="items[0][unit]" class="form-control" value="ชิ้น" style="width:70px"></td>
                                     <td class="selling-price">0</td>
@@ -126,6 +146,7 @@
         var stockItems = {!! $stockItemsJson !!};
         var userDetails = {!! $userDetailsJson ?? '{}' !!};
         var isSecurityGuard = {{ !empty($isSecurityGuard) ? 'true' : 'false' }};
+        var canManageStock = {{ !empty($canManageStock) ? 'true' : 'false' }};
         function initSrWarehouseRequesterSelect2() {
             if (typeof jQuery === 'undefined' || !jQuery.fn.select2) {
                 return;
@@ -152,7 +173,6 @@
             }
 
             bindSelect2($('#warehouse-id'));
-            bindSelect2($('#requester-id'));
         }
         function initSrItemSelect2($sel) {
             if (typeof jQuery === 'undefined' || !jQuery.fn.select2) {
@@ -201,7 +221,9 @@
                 var sellPrice = parseFloat($opt.data('selling-price')) || 0;
                 var stockQty = parseInt($opt.data('quantity')) || 0;
                 $row.find('.item-name').text($opt.data('name') || '-');
-                $row.find('.stock-qty').text($opt.val() ? stockQty : '-');
+                if (canManageStock) {
+                    $row.find('.stock-qty').text($opt.val() ? stockQty : '-');
+                }
                 $row.find('.selling-price').text(sellPrice.toFixed(2));
                 $row.find('.row-total').text((qty * sellPrice).toFixed(2));
             }
@@ -242,9 +264,9 @@
             $('#add-item-row').on('click', function(){
                 var selPh = @json(__('Select'));
                 var html = '<tr class="item-row"><td class="row-num">' + (rowIdx+1) + '</td>';
-                html += '<td><select name="items['+rowIdx+'][stock_item_id]" class="form-control form-select item-select" required><option value="">' + selPh + '</option>';
-                stockItems.forEach(function(s){ html += '<option value="'+s.id+'" data-warehouse="'+s.warehouse_id+'" data-name="'+s.name+'" data-code="'+s.code+'" data-selling-price="'+(s.selling_price||0)+'" data-quantity="'+(s.quantity||0)+'">'+s.code+' - '+s.name+'</option>'; });
-                html += '</select></td><td class="item-name">-</td><td class="text-center stock-qty">-</td>';
+                html += '<td><select name="items['+rowIdx+'][stock_item_id]" class="form-control form-select item-select basic-select" required><option value="">' + selPh + '</option>';
+                stockItems.forEach(function(s){ html += '<option value="'+s.id+'" data-warehouse="'+s.warehouse_id+'" data-name="'+s.name+'" data-code="'+s.code+'" data-selling-price="'+(s.selling_price||0)+'"'+(canManageStock ? ' data-quantity="'+(s.quantity||0)+'"' : '')+'>'+s.code+' - '+s.name+'</option>'; });
+                html += '</select></td><td class="item-name">-</td>' + (canManageStock ? '<td class="text-center stock-qty">-</td>' : '');
                 html += '<td><input type="number" name="items['+rowIdx+'][quantity]" class="form-control qty-input" min="1" value="1" required></td>';
                 html += '<td><input type="text" name="items['+rowIdx+'][unit]" class="form-control" value="ชิ้น" style="width:70px"></td>';
                 html += '<td class="selling-price">0</td><td class="row-total">0</td>';

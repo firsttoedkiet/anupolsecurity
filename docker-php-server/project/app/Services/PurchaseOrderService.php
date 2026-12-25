@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\Models\GoodsReceipt;
 use App\Models\PurchaseOrder;
+use App\Models\VendorItemPrice;
 use App\Repositories\ExpenseRepository;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 
 class PurchaseOrderService
@@ -23,6 +25,10 @@ class PurchaseOrderService
      */
     public function recordExpenseOnApproval(PurchaseOrder $po): void
     {
+        if ($po->status === 'emergency_pending_approval') {
+            return;
+        }
+
         $date = $po->order_date ? Carbon::parse($po->order_date)->format('Y-m-d') : null;
         if (!$date || !$po->parent_id) {
             return;
@@ -38,6 +44,44 @@ class PurchaseOrderService
             $date,
             $amount
         );
+    }
+
+    /**
+     * Auto-record VendorItemPrice history when a PO with vendor_id is approved.
+     */
+    public function recordVendorItemPrices(PurchaseOrder $po): void
+    {
+        if (!Schema::hasTable('vendor_item_prices') || !Schema::hasColumn('purchase_orders', 'vendor_id')) {
+            return;
+        }
+
+        $vendorId = $po->getAttribute('vendor_id');
+        if (!$vendorId) {
+            return;
+        }
+
+        $po->loadMissing('items');
+        $effectiveDate = $po->order_date ? Carbon::parse($po->order_date)->format('Y-m-d') : now()->toDateString();
+
+        foreach ($po->items as $item) {
+            if (!$item->stock_item_id) {
+                continue;
+            }
+
+            VendorItemPrice::firstOrCreate(
+                [
+                    'parent_id' => (int) $po->parent_id,
+                    'vendor_id' => (int) $vendorId,
+                    'stock_item_id' => (int) $item->stock_item_id,
+                    'purchase_order_id' => (int) $po->id,
+                ],
+                [
+                    'unit_price' => (float) $item->unit_price,
+                    'effective_date' => $effectiveDate,
+                    'note' => 'Auto-recorded from PO ' . ($po->reference_no ?? $po->document_no),
+                ]
+            );
+        }
     }
 
     /**

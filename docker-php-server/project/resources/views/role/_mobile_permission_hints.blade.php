@@ -1,8 +1,17 @@
-<div class="alert alert-info mb-3" role="alert">
-    <strong>{{ __('Note:') }}</strong> {{ __('Updating role permissions here affects the Mobile app menu and feature access for users with this role (users may need to log out/in or refresh user data in the app).') }}
-    <div class="mt-2">
+<details class="wh-perm-hint-drawer mb-3">
+    <summary>
+        <span>
+            <i class="ti ti-info-circle me-1"></i>
+            <strong>{{ __('หมายเหตุ:') }}</strong>
+            {{ __('การแก้ไขสิทธิ์ของบทบาทนี้มีผลต่อแอป Mobile') }}
+            <span class="text-muted small ms-1">({{ __('คลิกเพื่อดูรายการสิทธิ์ Mobile') }})</span>
+        </span>
+        <i class="ti ti-chevron-down wh-drawer-chevron"></i>
+    </summary>
+    <div class="mt-2 pt-2 border-top border-info-subtle small">
+        <div class="mb-2">{{ __('Updating role permissions here affects the Mobile app menu and feature access for users with this role (users may need to log out/in or refresh user data in the app).') }}</div>
         <div class="fw-semibold">{{ __('Mobile menu permissions (need at least 1 permission in each group):') }}</div>
-        <ul class="mb-0 mt-1 ps-3 small">
+        <ul class="mb-0 mt-1 ps-3">
             <li>
                 <strong>{{ __('Job Application') }}</strong>:
                 <code>manage job application</code> <span class="text-muted">({{ __('manage job application') }})</span>,
@@ -63,6 +72,12 @@
                 <code>edit patrol work</code> <span class="text-muted">({{ __('edit patrol work') }})</span>
             </li>
             <li>
+                <strong>{{ __('Site Survey (Mobile menu)') }}</strong>:
+                <code>manage patrol site survey</code> <span class="text-muted">({{ __('manage patrol site survey') }})</span>,
+                <code>manage patrol work</code> <span class="text-muted">({{ __('manage patrol work') }})</span>,
+                <code>manage site survey info</code> <span class="text-muted">({{ __('manage site survey info') }})</span>
+            </li>
+            <li>
                 <strong>{{ __('Stock Requisition (Mobile menu)') }}</strong>:
                 <code>manage stock requisition</code> <span class="text-muted">({{ __('manage stock requisition') }})</span>,
                 <code>create stock requisition</code> <span class="text-muted">({{ __('create stock requisition') }})</span>,
@@ -90,4 +105,4 @@
             </li>
         </ul>
     </div>
-</div>
+</details>

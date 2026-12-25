@@ -4,12 +4,16 @@ namespace App\Services;
 
 use App\Models\SiteSurveyInfo;
 use App\Repositories\SiteSurveyInfoRepository;
+use App\Services\Marketing\DocumentSequenceService;
+use App\Services\Marketing\UserNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use Illuminate\Support\Facades\Validator;
 
 class SiteSurveyInfoService
 {
@@ -26,10 +30,165 @@ class SiteSurveyInfoService
         $payload = $this->validateAndNormalize($request);
         $mapPath = $this->storeLocationMap($request->file('location_map'), null);
 
-        return $this->repository->create(array_merge($payload, [
+        $extra = [
             'parent_id' => $parentId,
             'location_map_path' => $mapPath,
-        ]));
+        ];
+
+        if (Schema::hasColumn('site_survey_infos', 'status') && empty($payload['status'])) {
+            $extra['status'] = SiteSurveyInfo::STATUS_REQUESTED;
+        }
+        if (Schema::hasColumn('site_survey_infos', 'requested_by') && auth()->check()) {
+            $extra['requested_by'] = (int) auth()->id();
+        }
+        if (Schema::hasColumn('site_survey_infos', 'survey_no') && empty($payload['survey_no'])) {
+            $extra['survey_no'] = $this->generateSurveyNo($parentId);
+        }
+
+        return $this->repository->create(array_merge($payload, $extra));
+    }
+
+    /**
+     * MK-12: Operations accepts and schedules a site survey (requested -> scheduled)
+     * and notifies Role Marketing with deep-link action_url.
+     */
+    public function acceptAndSchedule(SiteSurveyInfo $model, Request $request, ?int $actorId = null): SiteSurveyInfo
+    {
+        $validator = Validator::make($request->all(), [
+            'appointment_at' => ['required', 'date'],
+            'assigned_to' => ['nullable', 'integer'],
+            'surveyor_name' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        if ($validator->fails()) {
+            throw new ValidationException($validator);
+        }
+
+        /** @var array<string, mixed> $v */
+        $v = $validator->validated();
+
+        $updates = [
+            'status' => SiteSurveyInfo::STATUS_SCHEDULED,
+            'appointment_at' => $v['appointment_at'],
+            'assigned_to' => $v['assigned_to'] ?? $actorId,
+        ];
+        if (array_key_exists('surveyor_name', $v) && $v['surveyor_name'] !== null && trim((string) $v['surveyor_name']) !== '') {
+            $updates['surveyor_name'] = $this->nullableSanitized((string) $v['surveyor_name'], 255);
+        }
+
+        $this->repository->update($model, $updates);
+        $fresh = $model->fresh();
+
+        $this->notifyMarketing(
+            $fresh,
+            'site_survey_scheduled',
+            __('Site survey scheduled'),
+            __('Site survey :no has been scheduled for :name.', [
+                'no' => $fresh->survey_no ?: ('#' . $fresh->id),
+                'name' => $fresh->establishment_name ?: '-',
+            ])
+        );
+
+        return $fresh;
+    }
+
+    /**
+     * MK-12: Operations submits survey results (scheduled -> returned)
+     * and notifies Role Marketing with deep-link action_url.
+     */
+    public function submitResult(SiteSurveyInfo $model, Request $request): SiteSurveyInfo
+    {
+        $validator = Validator::make($request->all(), [
+            'survey_result_notes' => ['nullable', 'string', 'max:5000'],
+            'guard_headcount' => ['nullable', 'integer', 'min:0'],
+            'shift_info' => ['nullable', 'string', 'max:255'],
+            'equipment_notes' => ['nullable', 'string', 'max:5000'],
+            'survey_date' => ['nullable', 'date'],
+            'surveyor_name' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        if ($validator->fails()) {
+            throw new ValidationException($validator);
+        }
+
+        /** @var array<string, mixed> $v */
+        $v = $validator->validated();
+
+        $updates = [
+            'status' => SiteSurveyInfo::STATUS_RETURNED,
+            'surveyed_at' => now(),
+        ];
+
+        if (array_key_exists('survey_result_notes', $v)) {
+            $updates['survey_result_notes'] = $this->nullableSanitized($v['survey_result_notes'], 5000);
+        }
+        if (array_key_exists('guard_headcount', $v)) {
+            $updates['guard_headcount'] = $v['guard_headcount'] !== null ? (int) $v['guard_headcount'] : null;
+        }
+        if (array_key_exists('shift_info', $v)) {
+            $updates['shift_info'] = $this->nullableSanitized($v['shift_info'], 255);
+        }
+        if (array_key_exists('equipment_notes', $v)) {
+            $updates['equipment_notes'] = $this->nullableSanitized($v['equipment_notes'], 5000);
+        }
+        if (array_key_exists('survey_date', $v) && $v['survey_date']) {
+            $updates['survey_date'] = $v['survey_date'];
+        }
+        if (array_key_exists('surveyor_name', $v) && $v['surveyor_name'] !== null && trim((string) $v['surveyor_name']) !== '') {
+            $updates['surveyor_name'] = $this->nullableSanitized((string) $v['surveyor_name'], 255);
+        }
+
+        $this->repository->update($model, $updates);
+        $fresh = $model->fresh();
+
+        $this->notifyMarketing(
+            $fresh,
+            'site_survey_returned',
+            __('Site survey results returned'),
+            __('Survey results for :no (:name) have been submitted and returned to Marketing.', [
+                'no' => $fresh->survey_no ?: ('#' . $fresh->id),
+                'name' => $fresh->establishment_name ?: '-',
+            ])
+        );
+
+        return $fresh;
+    }
+
+    private function generateSurveyNo(int $parentId): string
+    {
+        if (class_exists(DocumentSequenceService::class) && Schema::hasTable('document_sequences')) {
+            return app(DocumentSequenceService::class)
+                ->nextNumber($parentId, 'site_survey_info', 'SV', date('Ym'));
+        }
+
+        return 'SV-' . date('Ym') . '-' . str_pad((string) random_int(1, 9999), 4, '0', STR_PAD_LEFT);
+    }
+
+    private function notifyMarketing(SiteSurveyInfo $model, string $type, string $title, string $body): void
+    {
+        if (!class_exists(UserNotificationService::class) || !Schema::hasTable('user_notifications')) {
+            return;
+        }
+
+        try {
+            $actionUrl = route('site-survey-info.show', $model->id);
+            app(UserNotificationService::class)->sendToRole(
+                (int) $model->parent_id,
+                'Marketing',
+                $type,
+                $title,
+                $body,
+                $actionUrl,
+                SiteSurveyInfo::class,
+                (int) $model->id
+            );
+        } catch (\Throwable $e) {
+            Log::warning('Failed to notify Marketing for site survey update', [
+                'site_survey_info_id' => $model->id,
+                'type' => $type,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     public function updateForParent(SiteSurveyInfo $model, Request $request): SiteSurveyInfo
@@ -66,6 +225,16 @@ class SiteSurveyInfoService
     protected function validateAndNormalize(Request $request): array
     {
         $baseRules = [
+            'client_id' => ['nullable', 'integer'],
+            'client_location_id' => ['nullable', 'integer'],
+            'website_quote_request_id' => ['nullable', 'integer'],
+            'quotation_id' => ['nullable', 'integer'],
+            'appointment_at' => ['nullable', 'date'],
+            'assigned_to' => ['nullable', 'integer'],
+            'guard_headcount' => ['nullable', 'integer', 'min:0'],
+            'shift_info' => ['nullable', 'string', 'max:255'],
+            'equipment_notes' => ['nullable', 'string', 'max:5000'],
+            'survey_result_notes' => ['nullable', 'string', 'max:5000'],
             'establishment_name' => ['nullable', 'string', 'max:255'],
             'survey_date' => ['nullable', 'date'],
             'location' => ['nullable', 'string', 'max:5000'],
@@ -112,7 +281,7 @@ class SiteSurveyInfoService
         /** @var array<string, mixed> $v */
         $v = $validator->validated();
 
-        return [
+        $data = [
             'establishment_name' => $this->nullableSanitized($v['establishment_name'] ?? null, 255),
             'survey_date' => $v['survey_date'] ?? null,
             'location' => $this->nullableSanitized($v['location'] ?? null, 5000),
@@ -146,6 +315,27 @@ class SiteSurveyInfoService
             'vulnerable_points' => $this->nullableSanitized($v['vulnerable_points'] ?? null, 5000),
             'surveyor_name' => $this->nullableSanitized($v['surveyor_name'] ?? null, 255),
         ];
+
+        $optionalCols = [
+            'client_id' => fn ($val) => $val !== null ? (int) $val : null,
+            'client_location_id' => fn ($val) => $val !== null ? (int) $val : null,
+            'website_quote_request_id' => fn ($val) => $val !== null ? (int) $val : null,
+            'quotation_id' => fn ($val) => $val !== null ? (int) $val : null,
+            'assigned_to' => fn ($val) => $val !== null ? (int) $val : null,
+            'appointment_at' => fn ($val) => $val ?: null,
+            'guard_headcount' => fn ($val) => $val !== null ? (int) $val : null,
+            'shift_info' => fn ($val) => $this->nullableSanitized($val, 255),
+            'equipment_notes' => fn ($val) => $this->nullableSanitized($val, 5000),
+            'survey_result_notes' => fn ($val) => $this->nullableSanitized($val, 5000),
+        ];
+
+        foreach ($optionalCols as $col => $transform) {
+            if (array_key_exists($col, $v) && Schema::hasColumn('site_survey_infos', $col)) {
+                $data[$col] = $transform($v[$col]);
+            }
+        }
+
+        return $data;
     }
 
     protected function nullableSanitized(?string $value, int $max): ?string

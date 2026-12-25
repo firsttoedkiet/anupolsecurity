@@ -322,19 +322,15 @@
 
                 <table class="sr-signature-table">
                     <colgroup>
-                        <col style="width:20%">
-                        <col style="width:20%">
-                        <col style="width:20%">
-                        <col style="width:20%">
-                        <col style="width:20%">
+                        <col style="width:33.33%">
+                        <col style="width:33.33%">
+                        <col style="width:33.34%">
                     </colgroup>
                     <thead>
                         <tr>
-                            <th>{{ __('ผู้ขอเบิก') }}</th>
-                            <th>{{ __('ผู้อนุมัติเบิก') }}</th>
+                            <th>{{ __('ผู้เบิก') }}</th>
+                            <th>{{ __('ผู้บันทึก') }}</th>
                             <th>{{ __('ผู้อนุมัติจ่าย') }}</th>
-                            <th>{{ __('ผู้รับพัสดุ') }}</th>
-                            <th>{{ __('ผู้ลงบันทึก') }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -345,7 +341,7 @@
                                 @endif
                             </td>
                             <td class="sr-signature-cell">
-                                @if ($src = $sigSrc($req->approver_issue_signature))
+                                @if ($src = $sigSrc($req->recorder_signature))
                                     <img src="{{ $src }}" alt="" class="sr-signature-img">
                                 @endif
                             </td>
@@ -354,27 +350,13 @@
                                     <img src="{{ $src }}" alt="" class="sr-signature-img">
                                 @endif
                             </td>
-                            <td class="sr-signature-cell">
-                                @if ($src = $sigSrc($req->material_receiver_signature))
-                                    <img src="{{ $src }}" alt="" class="sr-signature-img">
-                                @endif
-                            </td>
-                            <td class="sr-signature-cell">
-                                @if ($src = $sigSrc($req->recorder_signature))
-                                    <img src="{{ $src }}" alt="" class="sr-signature-img">
-                                @endif
-                            </td>
                         </tr>
                         <tr>
                             <td class="sr-name-cell">{{ $req->requester_name ?? $req->requester?->name ?? '' }}</td>
                             <td class="sr-name-cell">&nbsp;</td>
                             <td class="sr-name-cell">&nbsp;</td>
-                            <td class="sr-name-cell">&nbsp;</td>
-                            <td class="sr-name-cell">&nbsp;</td>
                         </tr>
                         <tr>
-                            <td class="sr-date-cell">วันที่....................</td>
-                            <td class="sr-date-cell">วันที่....................</td>
                             <td class="sr-date-cell">วันที่....................</td>
                             <td class="sr-date-cell">วันที่....................</td>
                             <td class="sr-date-cell">วันที่....................</td>

@@ -869,7 +869,10 @@ const HomeGuard = () => {
   }, [auth?.status, auth?.user, Get, ErrorResponse]);
 
   useEffect(() => {
-    if (!auth?.status) return;
+    if (!auth?.status || !auth.user || isPatrolRoleUser) {
+      setSpotCheckSummary(null);
+      return;
+    }
     const fetchSpotCheck = async () => {
       try {
         const [spotsRes, checksRes] = await Promise.all([
@@ -900,10 +903,13 @@ const HomeGuard = () => {
       }
     };
     fetchSpotCheck();
-  }, [auth?.status, Get]);
+  }, [auth?.status, auth?.user, isPatrolRoleUser, Get]);
 
   useEffect(() => {
-    if (!auth?.status) return;
+    if (!auth?.status || !auth.user || isPatrolRoleUser) {
+      setCheckInLocationsCount(0);
+      return;
+    }
     const fetchCheckInAccess = async () => {
       try {
         const [locRes, totalsRes] = await Promise.all([
@@ -920,7 +926,7 @@ const HomeGuard = () => {
       }
     };
     fetchCheckInAccess();
-  }, [auth?.status, Get]);
+  }, [auth?.status, auth?.user, isPatrolRoleUser, Get]);
 
   useEffect(() => {
     if (!auth?.status || !auth?.user) return;
@@ -1764,13 +1770,27 @@ const HomeGuard = () => {
         permissions: ["check-in at location", "manage check-in location"],
         requireCheckInLocations: true,
       },
+      ...(isPatrolRoleUser
+        ? [
+            {
+              label: "สำรวจหน้างาน",
+              subLabel: "รับงานและส่งผลสำรวจ",
+              icon: <Description sx={{ fontSize: 28 }} />,
+              iconBg: "#0f766e",
+              iconColor: "#fff",
+              path: "/patrol-surveys",
+              permissions: [] as string[],
+            },
+          ]
+        : []),
     ];
 
     return quickActionConfig.filter((item) => {
       if (usePermissionBasedMenu) {
         const perms = item.permissions ?? [];
         const stockRequisitionForPatrol =
-          isPatrolRoleUser && item.path === "/driver/stock-requisition/history";
+          isPatrolRoleUser &&
+          (item.path === "/driver/stock-requisition/history" || item.path === "/patrol-surveys");
         if (!hasAnyPermission(perms) && !stockRequisitionForPatrol) {
           return false;
         }

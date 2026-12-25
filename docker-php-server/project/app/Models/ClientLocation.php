@@ -11,6 +11,7 @@ class ClientLocation extends Model
     use HasFactory;
 
     protected $fillable = [
+        'parent_id',
         'client_id',
         'site_name',
         'location',
@@ -19,10 +20,14 @@ class ClientLocation extends Model
         'longitude',
         'radius',
         'sub_sites',
+        'handoff_status',
+        'op_scheduled_at',
+        'op_scheduled_by',
     ];
 
     protected $casts = [
         'sub_sites' => 'array',
+        'op_scheduled_at' => 'datetime',
     ];
 
     public function client(): BelongsTo

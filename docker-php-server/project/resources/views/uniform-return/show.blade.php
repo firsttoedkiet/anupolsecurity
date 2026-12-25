@@ -1,0 +1,89 @@
+@extends('layouts.app')
+@section('page-title')
+    {{ __('รายละเอียดรับคืนชุดมือสอง') }}
+@endsection
+@section('breadcrumb')
+    <ul class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">{{ __('Dashboard') }}</a></li>
+        <li class="breadcrumb-item"><a href="{{ route('uniform-return.index') }}">{{ __('รับคืนชุดมือสอง') }}</a></li>
+        <li class="breadcrumb-item active">{{ $uniformReturn->return_no }}</li>
+    </ul>
+@endsection
+
+@section('content')
+    <div class="row justify-content-center">
+        <div class="col-12 col-xl-9">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <h5 class="mb-0">
+                        {{ $uniformReturn->return_no }}
+                        <span class="badge bg-{{ $uniformReturn->accounting_status === 'settled' ? 'success' : 'warning' }} ms-1">
+                            {{ \App\Models\UniformReturn::$accountingStatuses[$uniformReturn->accounting_status] ?? $uniformReturn->accounting_status }}
+                        </span>
+                    </h5>
+                    <div class="d-flex gap-2">
+                        @if ($uniformReturn->accounting_status !== 'settled')
+                            <form method="POST" action="{{ route('uniform-return.settle', $uniformReturn->id) }}" class="d-inline">
+                                @csrf
+                                <button type="submit" class="btn btn-success btn-sm">{{ __('ทำเครื่องหมายส่งบัญชีแล้ว') }}</button>
+                            </form>
+                        @endif
+                        <a href="{{ route('uniform-return.index') }}" class="btn btn-outline-secondary btn-sm">{{ __('กลับ') }}</a>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="wh-kv-grid mb-3">
+                        <div class="wh-kv-item">
+                            <div class="wh-kv-label">{{ __('พนักงาน') }}</div>
+                            <div class="wh-kv-value">{{ $uniformReturn->guardUser?->name ?? '-' }}</div>
+                        </div>
+                        <div class="wh-kv-item">
+                            <div class="wh-kv-label">{{ __('วันที่รับคืน') }}</div>
+                            <div class="wh-kv-value wh-num">{{ $uniformReturn->returned_at?->format('d/m/Y') ?? '-' }}</div>
+                        </div>
+                        <div class="wh-kv-item">
+                            <div class="wh-kv-label">{{ __('สินค้าต้นทาง') }}</div>
+                            <div class="wh-kv-value">{{ $uniformReturn->stockItem?->equipment_code }} - {{ $uniformReturn->stockItem?->name }}</div>
+                        </div>
+                        <div class="wh-kv-item">
+                            <div class="wh-kv-label">{{ __('รหัสสต็อกมือสอง (-2ND)') }}</div>
+                            <div class="wh-kv-value">{{ $uniformReturn->secondHandStockItem?->equipment_code ?? '-' }}</div>
+                        </div>
+                        <div class="wh-kv-item">
+                            <div class="wh-kv-label">{{ __('จำนวนที่คืน') }}</div>
+                            <div class="wh-kv-value wh-num">{{ $uniformReturn->quantity }}</div>
+                        </div>
+                        <div class="wh-kv-item">
+                            <div class="wh-kv-label">{{ __('อายุงาน') }}</div>
+                            <div class="wh-kv-value wh-num">{{ $uniformReturn->months_worked }} {{ __('เดือน') }}</div>
+                        </div>
+                        <div class="wh-kv-item">
+                            <div class="wh-kv-label">{{ __('อัตราคืนเงิน') }}</div>
+                            <div class="wh-kv-value wh-num">{{ number_format((float) $uniformReturn->refund_rate * 100, 0) }}%</div>
+                        </div>
+                    </div>
+                    <div class="wh-summary-strip">
+                        <div class="wh-kv-item">
+                            <div class="wh-kv-label">{{ __('ราคาเต็มตั้งต้น') }}</div>
+                            <div class="wh-kv-value wh-num">{{ number_format((float) $uniformReturn->original_price, 2) }}</div>
+                        </div>
+                        <div class="wh-kv-item">
+                            <div class="wh-kv-label">{{ __('ยอดคืนเงินพนักงาน') }}</div>
+                            <div class="wh-kv-value wh-num fs-5 text-primary">{{ number_format((float) $uniformReturn->refund_amount, 2) }}</div>
+                        </div>
+                        <div class="wh-kv-item">
+                            <div class="wh-kv-label">{{ __('ราคาขายมือสอง') }}</div>
+                            <div class="wh-kv-value wh-num">{{ number_format((float) $uniformReturn->resale_price, 2) }}</div>
+                        </div>
+                    </div>
+                    @if ($uniformReturn->notes)
+                        <div class="mt-3 pt-3 border-top">
+                            <div class="wh-kv-label">{{ __('หมายเหตุ') }}</div>
+                            <div class="fw-medium">{{ $uniformReturn->notes }}</div>
+                        </div>
+                    @endif
+                </div>
+            </div>
+        </div>
+    </div>
+@endsection

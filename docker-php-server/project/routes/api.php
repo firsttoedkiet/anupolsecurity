@@ -27,6 +27,7 @@ use App\Http\Controllers\Api\ComplainantController as ApiComplainantController;
 use App\Http\Controllers\Api\LeaveController as ApiLeaveController;
 use App\Http\Controllers\Api\ResignationFormController as ApiResignationFormController;
 use App\Http\Controllers\Api\StockRequisitionController as ApiStockRequisitionController;
+use App\Http\Controllers\Api\StockBarcodeController as ApiStockBarcodeController;
 use App\Http\Controllers\Api\PayRollController as ApiPayRollController;
 use App\Http\Controllers\Api\SpotCheckController;
 use App\Http\Controllers\Api\CheckInController as ApiCheckInController;
@@ -115,6 +116,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/patrol-work/mobile/check-in', [PatrolWorkMobileController::class, 'checkIn']);
     Route::post('/patrol-work/mobile/check-out', [PatrolWorkMobileController::class, 'checkOut']);
 
+    // Patrol Site Survey (v24 Cross-Department Workflow — Mobile)
+    Route::get('/patrol-surveys', [\App\Http\Controllers\Api\PatrolSiteSurveyMobileController::class, 'index']);
+    Route::get('/patrol-surveys/{id}', [\App\Http\Controllers\Api\PatrolSiteSurveyMobileController::class, 'show'])->whereNumber('id');
+    Route::post('/patrol-surveys/{id}/accept', [\App\Http\Controllers\Api\PatrolSiteSurveyMobileController::class, 'accept'])->whereNumber('id');
+    Route::post('/patrol-surveys/{id}/submit', [\App\Http\Controllers\Api\PatrolSiteSurveyMobileController::class, 'submit'])->whereNumber('id');
+
     Route::get('/notes', [NoticeBoardController::class, 'index']);
     Route::get('/notes/{id}', [NoticeBoardController::class, 'show']);
     Route::post('/notes', [NoticeBoardController::class, 'store']);
@@ -147,6 +154,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/stock-requisition/manager/{id}', [ApiStockRequisitionController::class, 'managerShow']);
     Route::post('/stock-requisition/manager/{id}/upload-signed', [ApiStockRequisitionController::class, 'managerUploadSigned']);
     Route::post('/stock-requisition/manager/{id}/disburse', [ApiStockRequisitionController::class, 'managerDisburse']);
+
+    Route::get('/stock-barcode/lookup', [ApiStockBarcodeController::class, 'lookup']);
+    Route::post('/stock-barcode/action', [ApiStockBarcodeController::class, 'scanAction']);
 
     Route::get('/payroll/history', [ApiPayRollController::class, 'history']);
     Route::get('/payroll/{id}', [ApiPayRollController::class, 'show']);
@@ -248,4 +258,5 @@ Route::prefix('internal')->group(function () {
     Route::match(['get', 'post'], '/attendance-reminder', [InternalController::class, 'attendanceReminder']);
     Route::match(['get', 'post'], '/late-absent-notify', [InternalController::class, 'lateAbsentNotify']);
     Route::match(['get', 'post'], '/database-backup', [InternalController::class, 'databaseBackup']);
+    Route::match(['get', 'post'], '/marketing-followup-alerts', [InternalController::class, 'marketingFollowupAlerts']);
 });

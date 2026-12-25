@@ -1,0 +1,26 @@
+[
+  {
+    "role": "patrol",
+    "path": "mobile/",
+    "status": 200,
+    "actual": "/mobile/"
+  },
+  {
+    "role": "hr",
+    "path": "leave",
+    "status": 200,
+    "actual": "/leave"
+  },
+  {
+    "role": "hr",
+    "path": "job-application",
+    "status": 200,
+    "actual": "/job-application"
+  },
+  {
+    "role": "hr",
+    "path": "disciplinary-action",
+    "status": 200,
+    "actual": "/disciplinary-action"
+  }
+]

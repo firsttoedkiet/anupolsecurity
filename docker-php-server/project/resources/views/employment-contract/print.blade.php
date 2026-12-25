@@ -27,5 +27,6 @@
 @endpush
 
 @section('content')
+    @include('marketing.partials.print-style')
     @include('employment-contract.partials.print-document-inner')
 @endsection

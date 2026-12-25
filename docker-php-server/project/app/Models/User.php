@@ -42,6 +42,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'leave_reviewers',
     ];
 
 
@@ -151,6 +152,7 @@ class User extends Authenticatable
         'day off',
         'expense',
         'stock',
+        'stock count',
         'stock category',
         'warehouse',
         'stock movement',
@@ -158,7 +160,13 @@ class User extends Authenticatable
         'purchase request',
         'purchase order',
         'goods receipt',
+        'vendor selection',
+        'vendor evaluation record',
+        'unit asset register',
         'asset inspection',
+        'asset handover',
+        'asset incident report',
+        'safect stock report',
         'job description',
         'resignation form',
         'referral form',
@@ -170,7 +178,6 @@ class User extends Authenticatable
         'contract',
         'security employment contract',
         'employment confirmation',
-        'asset handover',
         'audit checklist',
         'audit checklist question',
         'objective report',
@@ -196,10 +203,8 @@ class User extends Authenticatable
         'performance assessment',
         'employer meeting report',
         'guard inspection report',
-        'safect stock report',
         'patrol operation plan',
         'patrol operation record',
-        'asset incident report',
         'daily incident report',
         'third party record',
         'accept the debt',
@@ -237,10 +242,10 @@ class User extends Authenticatable
         'disciplinary action',
         'external training request',
         'central vehicle request',
-        'vendor evaluation record',
-        'vendor selection',
-        'unit asset register',
         'profit loss',
+        'marketing dashboard',
+        'marketing document',
+        'contract addendum',
     ];
 
     public function thirdPartyRecords()

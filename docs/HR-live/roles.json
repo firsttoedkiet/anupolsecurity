@@ -1,0 +1,50 @@
+[
+  {
+    "role": "hr",
+    "path": "personnel-request",
+    "status": 200,
+    "actual": "/personnel-request"
+  },
+  {
+    "role": "mk",
+    "path": "marketing/workspace",
+    "status": 200,
+    "actual": "/marketing/workspace"
+  },
+  {
+    "role": "op",
+    "path": "operations/surveys",
+    "status": 200,
+    "actual": "/operations/surveys"
+  },
+  {
+    "role": "patrol",
+    "path": "marketing/patrol-inbox",
+    "status": 200,
+    "actual": "/marketing/patrol-inbox"
+  },
+  {
+    "role": "ceo",
+    "path": "marketing/workspace",
+    "status": 200,
+    "actual": "/marketing/workspace"
+  },
+  {
+    "role": "finance",
+    "path": "invoice-new/batch-create",
+    "status": 200,
+    "actual": "/invoice-new/batch-create"
+  },
+  {
+    "role": "wh",
+    "path": "stock-requisition",
+    "status": 200,
+    "actual": "/stock-requisition"
+  },
+  {
+    "role": "patrol",
+    "path": "mobile/",
+    "status": 200,
+    "actual": "/mobile/"
+  }
+]

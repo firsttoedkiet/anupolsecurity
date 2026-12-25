@@ -1,0 +1,63 @@
+@extends('layouts.app')
+@section('page-title')
+    {{ __('กรอกผลตรวจนับแบบ Blind Count') }}
+@endsection
+@section('breadcrumb')
+    <ul class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">{{ __('Dashboard') }}</a></li>
+        <li class="breadcrumb-item"><a href="{{ route('stock-count.index') }}">{{ __('ตรวจนับสินค้า') }}</a></li>
+        <li class="breadcrumb-item active">{{ $stockCount->count_no }}</li>
+    </ul>
+@endsection
+
+@section('content')
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">{{ __('บันทึกผลการตรวจนับสินค้า (Blind Count) — ') . $stockCount->count_no }}</h5>
+                    <small class="text-muted">{{ __('ซ่อนยอดคงเหลือในระบบเพื่อความเที่ยงตรงของการตรวจนับจริง') }}</small>
+                </div>
+                <form method="POST" action="{{ route('stock-count.count', $stockCount->id) }}">
+                    @csrf
+                    <div class="card-body pt-0">
+                        <div class="table-responsive">
+                            <table class="table table-bordered align-middle">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 60px;">#</th>
+                                        <th>{{ __('รหัสสินค้า') }}</th>
+                                        <th>{{ __('ชื่อสินค้า') }}</th>
+                                        <th>{{ __('ขนาด') }}</th>
+                                        <th style="width: 150px;">{{ __('จำนวนที่นับได้จริง') }}</th>
+                                        <th>{{ __('หมายเหตุ/เหตุผล') }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($stockCount->items as $idx => $item)
+                                        <tr>
+                                            <td>{{ $idx + 1 }}</td>
+                                            <td>{{ $item->stockItem?->equipment_code ?? '-' }}</td>
+                                            <td>{{ $item->stockItem?->name ?? '-' }}</td>
+                                            <td>{{ $item->stockItem?->size ?? '-' }}</td>
+                                            <td>
+                                                <input type="number" min="0" name="items[{{ $item->id }}][counted_qty]" class="form-control" value="{{ old("items.{$item->id}.counted_qty", $item->counted_qty) }}" required>
+                                            </td>
+                                            <td>
+                                                <input type="text" name="items[{{ $item->id }}][adjustment_reason]" class="form-control" value="{{ old("items.{$item->id}.adjustment_reason", $item->adjustment_reason) }}" placeholder="{{ __('ระบุเหตุผลหากมี') }}">
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="card-footer d-flex justify-content-end gap-2">
+                        <a href="{{ route('stock-count.show', $stockCount->id) }}" class="btn btn-outline-secondary">{{ __('ยกเลิก') }}</a>
+                        <button type="submit" class="btn btn-primary">{{ __('บันทึกผลตรวจนับ') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+@endsection

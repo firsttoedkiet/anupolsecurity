@@ -4,7 +4,7 @@ namespace App\Support;
 
 use App\Models\Leave;
 use App\Models\SecurityEmploymentContract;
-use App\Models\WithdrawMoney;
+use App\Models\WithdrawMoneyReportSignature;
 
 /**
  * TOR SYS-12: ทะเบียนไฟล์แนบกลาง (document center) — รวมรายการไฟล์ของโมดูลสำคัญ
@@ -33,10 +33,11 @@ class DocumentCenterRegistry
                 ],
             ],
             'withdraw_money' => [
-                'model' => WithdrawMoney::class,
+                // ไฟล์ signed จริงอยู่ใน withdraw_money_report_signatures (ตาราง withdraw_money ไม่มีคอลัมน์นี้)
+                'model' => WithdrawMoneyReportSignature::class,
                 'perm' => 'manage withdraw money',
                 'label' => __('Withdraw Money'),
-                'search' => [],
+                'search' => ['status', 'tier'],
                 'files' => [
                     'signed_attachment' => ['dir' => 'upload/withdraw-money-report', 'title' => __('Signed report')],
                 ],
@@ -90,7 +91,12 @@ class DocumentCenterRegistry
             case 'leave':
                 return (string) ($record->document_number ?: $record->employee_code ?: ('#'.$record->id));
             case 'withdraw_money':
-                return 'WD-'.($record->id ?? '').($record->withdraw_date ? ' · '.$record->withdraw_date : '');
+                // แถวคือ withdraw_money_report_signatures — แสดงรอบรายงาน (start→end) แทนวันที่ที่ย้ายตาราง
+                $period = $record->start_date?->format('d/m/Y');
+                $end = $record->end_date?->format('d/m/Y');
+                $range = $period ? 'WD-'.$record->id.' · '.$period.($end ? '–'.$end : '') : 'WD-'.$record->id;
+
+                return $range.($record->tier ? ' · '.$record->tier : '');
             case 'security_employment_contract':
                 return (string) ($record->contract_no ?: ('#'.$record->id));
             default:

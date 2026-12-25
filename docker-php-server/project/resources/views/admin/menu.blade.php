@@ -47,6 +47,13 @@
                         <span class="pc-mtext">{{ __('Dashboard') }}</span>
                     </a>
                 </li>
+                @php
+                    // ค่าตั้งต้น: ใช้ร่วมกันนอก branch (super admin ไม่ได้เข้า @else ด้านล่าง)
+                    $isPatrolOnlyMenu = false;
+                    $navPendingOpSurveys = 0;
+                    $navPendingPatrolSurveys = 0;
+                    $navPendingMkWorkspace = 0;
+                @endphp
                 @if (\Auth::user()->type == 'super admin')
                     @if (Gate::check('manage user'))
                         <li class="pc-item {{ in_array($routeName, ['users.index', 'users.show']) ? 'active' : '' }}">

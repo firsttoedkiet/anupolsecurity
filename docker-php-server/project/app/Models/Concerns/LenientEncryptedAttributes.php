@@ -11,12 +11,12 @@ use Illuminate\Contracts\Encryption\DecryptException;
  */
 trait LenientEncryptedAttributes
 {
-    /** @var array<int, string> */
-    protected array $lenientEncrypted = [];
-
+    // หมายเหตุ: PHP >= 8.3 ห้าม trait และ class ใช้ property ชื่อกันคนละค่า —
+    // class ที่ใช้ trait นี้ต้องประกาศ protected array $lenientEncrypted = [...] เอง
     public function getAttributeValue($key)
     {
-        if (! in_array($key, $this->lenientEncrypted, true)) {
+        $lenient = property_exists($this, 'lenientEncrypted') ? $this->lenientEncrypted : [];
+        if (! in_array($key, $lenient, true)) {
             return parent::getAttributeValue($key);
         }
 

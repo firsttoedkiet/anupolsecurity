@@ -21,6 +21,26 @@
 - **วันหยุด**: catalog + จอตั้งค่าแล้ว แต่ logic ผู้ใช้ (ใครได้หยุดจริง — ออฟฟิต/รปภ.)
   รอ owner decision ตามที่ flag ไว้ใน HelpRegistry/code comment
 
+### 6.15 — QA fixes หลัง 6.14 (php 8.3 + seeder + front controller)
+- **`public/index.php` + `public/.htaccess` เข้า git แล้ว** (เดิมหายเพราะราก .gitignoreบล็อก
+  `docker-php-server/project/public/` ทั้งโฟลเดอร์ — force-add เฉพาะไฟล์จำเป็นแบบ fonts)
+  fresh clone ก่อนหน้านี้ boot ไม่ขึ้นเลย — **หลัง deploy ตรวจว่า 2 ไฟล์นี้อยู่จริง**
+- **LenientEncryptedAttributes**: ตัด property `$lenientEncrypted` ออกจาก trait —
+  PHP ≥ 8.3 fatal ถ้า trait/class ประกาศชื่อกันคนละค่า (5 โมเดลประกาศเองครบแล้ว)
+- **Document Center (SYS-12)**: withdraw_money ผูก model ผิดตาราง (signed จริงอยู่ที่
+  `withdraw_money_report_signatures` — ตาราง withdraw_money ไม่มีคอลัมน์นี้) → แก้เป็น
+  `WithdrawMoneyReportSignature` + recordLabel แสดงรอบรายงาน start–end + tier
+- **DefaultDataUsersTableSeeder**: แก้ typo `gaurd_name` → `guard_name` ('edit notification',
+  'manage FAQ') + fallback `guard_name ?? 'web'` + firstOrCreate permission ไล่ชื่อ
+  ก่อน givePermissionTo (Spatie throw PermissionDoesNotExist เมื่อชื่อไม่มีในตาราง)
+  — QA จริง: `migrate:fresh --seed` ผ่านบน php83/mariadb, super admin 96 / owner 483 /
+  manager 380 permissions, guard 'web' 509 รายการไม่มี typo
+- **menu.blade**: ตั้งค่าเริ่มต้น `$isPatrolOnlyMenu`/`$navPending*` ก่อน branch —
+  super admin ไม่เข้า `@else` แต่โค้ด chung ใต้ @endif ใช้ตัวแปร (undefined variable บน PHP 8)
+- ⚠️ known side-effect: render PDF บางจอ (CSS `"Sarabun", "Angsana New"`) ทำให้ dompdf
+  เขียน junk font family `sarabun", "angsana new` + metrics เข้า `public/fonts/` (ignored ทั้งหมดยกเว้น
+  `installed-fonts.json` ที่ track อยู่) — ถ้า `git diff` โผล่หลังรัน suite ให้ `git checkout --` ทิ้ง
+
 ### 6.14 — dompdf v3 + suite เขียวเต็มครั้งแรก (commit 52f3a34)
 - `barryvdh/laravel-dompdf` ^2.0 → **^3.1** (dompdf 3.1.6) + `config/dompdf.php` regenerate จาก
   vendor default ของ v3 (คง font_dir/font_cache = public/fonts, default_font = Sarabun) —

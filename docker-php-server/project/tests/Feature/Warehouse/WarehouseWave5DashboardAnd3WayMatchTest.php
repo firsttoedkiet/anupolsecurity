@@ -373,4 +373,63 @@ class WarehouseWave5DashboardAnd3WayMatchTest extends TestCase
             DB::rollBack();
         }
     }
+
+    public function test_swimlane_rbac_and_sod_strict_enforcement(): void
+    {
+        DB::beginTransaction();
+        try {
+            $controller = app(\App\Http\Controllers\WarehouseE2eController::class);
+            $canVerify = new \ReflectionMethod($controller, 'canVerifyFinance');
+            $canVerify->setAccessible(true);
+            $canResubmit = new \ReflectionMethod($controller, 'canResubmitInvoice');
+            $canResubmit->setAccessible(true);
+
+            $whRole = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'e2e_test_wh_only', 'guard_name' => 'web']);
+            $whRole->syncPermissions(['manage goods receipt', 'edit goods receipt', 'manage stock']);
+            $whUser = User::create([
+                'name' => 'Test WH Only',
+                'email' => 'e2e_wh_' . uniqid() . '@test.local',
+                'password' => bcrypt('Password@123'),
+                'parent_id' => 1,
+                'type' => 'e2e_test_wh_only',
+            ]);
+            $whUser->assignRole($whRole);
+
+            $finRole = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'e2e_test_fin_only', 'guard_name' => 'web']);
+            $finRole->syncPermissions(['verify 3way match', 'manage expense']);
+            $finUser = User::create([
+                'name' => 'Test Fin Only',
+                'email' => 'e2e_fin_' . uniqid() . '@test.local',
+                'password' => bcrypt('Password@123'),
+                'parent_id' => 1,
+                'type' => 'e2e_test_fin_only',
+            ]);
+            $finUser->assignRole($finRole);
+
+            $purRole = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'e2e_test_pur_only', 'guard_name' => 'web']);
+            $purRole->syncPermissions(['manage purchase order', 'edit purchase order']);
+            $purUser = User::create([
+                'name' => 'Test Pur Only',
+                'email' => 'e2e_pur_' . uniqid() . '@test.local',
+                'password' => bcrypt('Password@123'),
+                'parent_id' => 1,
+                'type' => 'e2e_test_pur_only',
+            ]);
+            $purUser->assignRole($purRole);
+
+            // Warehouse cannot verify Finance 3-Way Match or resubmit Purchasing invoice
+            $this->assertFalse($canVerify->invoke($controller, $whUser));
+            $this->assertFalse($canResubmit->invoke($controller, $whUser));
+
+            // Finance can verify 3-Way Match, cannot resubmit Purchasing invoice
+            $this->assertTrue($canVerify->invoke($controller, $finUser));
+            $this->assertFalse($canResubmit->invoke($controller, $finUser));
+
+            // Purchasing can resubmit revised invoice, cannot verify Finance 3-Way Match
+            $this->assertFalse($canVerify->invoke($controller, $purUser));
+            $this->assertTrue($canResubmit->invoke($controller, $purUser));
+        } finally {
+            DB::rollBack();
+        }
+    }
 }

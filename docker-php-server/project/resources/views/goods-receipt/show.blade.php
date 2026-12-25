@@ -240,8 +240,14 @@
                                 </div>
                             </div>
 
-                            {{-- Progressive-Disclosure State Forms --}}
+                            {{-- Progressive-Disclosure State Forms (Strict Draw.io Finance vs Purchasing Swimlanes) --}}
+                            @php
+                                $grUser = Auth::user();
+                                $canVerifyFinance = $grUser && ($grUser->can('verify 3way match') || $grUser->can('manage expense') || $grUser->can('manage purchase tax report'));
+                                $canResubmitInvoice = $grUser && ($grUser->can('manage purchase order') || $grUser->can('edit purchase order') || $grUser->can('create purchase order'));
+                            @endphp
                             @if ($matchStatus === 'pending')
+                                @if ($canVerifyFinance)
                                 <div class="wh-3way-form-box">
                                     <h6 class="fw-bold mb-3">{{ __('บันทึกผลการตรวจสอบ 3-Way Match') }}</h6>
                                     <form method="POST" action="{{ route('goods-receipt.3way-match', $gr->id) }}" id="gr-3way-match-form">
@@ -277,6 +283,11 @@
                                         </div>
                                     </form>
                                 </div>
+                                @else
+                                    <div class="alert alert-light border mb-0 text-muted small">
+                                        <i class="ti ti-lock me-1"></i>{{ __('รอฝ่ายการเงินดำเนินการตรวจสอบ 3-Way Match') }}
+                                    </div>
+                                @endif
                             @elseif ($matchStatus === 'on_hold')
                                 <div class="alert alert-danger mb-3">
                                     <div class="fw-bold mb-1">
@@ -284,6 +295,7 @@
                                     </div>
                                     <div><strong>{{ __('เหตุผลจากฝ่ายการเงิน') }}:</strong> {{ $gr->hold_reason ?? '-' }}</div>
                                 </div>
+                                @if ($canResubmitInvoice)
                                 <div class="wh-3way-form-box">
                                     <h6 class="fw-bold mb-3">{{ __('ส่งใบแจ้งหนี้ฉบับแก้ไข (ฝ่ายจัดซื้อ)') }}</h6>
                                     <form method="POST" action="{{ route('goods-receipt.3way-resubmit', $gr->id) }}">
@@ -309,8 +321,17 @@
                                         </div>
                                     </form>
                                 </div>
+                                @else
+                                    <div class="alert alert-light border mb-0 text-muted small">
+                                        <i class="ti ti-lock me-1"></i>{{ __('รอฝ่ายจัดซื้อประสานผู้ขายและส่งใบแจ้งหนี้ฉบับแก้ไข') }}
+                                    </div>
+                                @endif
                             @elseif ($matchStatus === 'matched' && $paymentStatus === 'unpaid')
-                                @if ($paymentTermType === 'credit')
+                                @if (!$canVerifyFinance)
+                                    <div class="alert alert-light border mb-0 text-muted small">
+                                        <i class="ti ti-lock me-1"></i>{{ __('รอฝ่ายการเงินดำเนินการบันทึกเจ้าหนี้ / ชำระเงิน') }}
+                                    </div>
+                                @elseif ($paymentTermType === 'credit')
                                     <div class="wh-3way-form-box">
                                         <h6 class="fw-bold mb-3">{{ __('บันทึกเจ้าหนี้การค้า (Accounts Payable)') }}</h6>
                                         <form method="POST" action="{{ route('goods-receipt.record-ap', $gr->id) }}">
@@ -363,6 +384,7 @@
                                         {{ __('วันครบกำหนดชำระ') }}: <strong class="wh-num">{{ $gr->ap_due_date ? \Carbon\Carbon::parse($gr->ap_due_date)->format('d/m/Y') : '-' }}</strong>
                                     </div>
                                 </div>
+                                @if ($canVerifyFinance)
                                 <div class="wh-3way-form-box">
                                     <h6 class="fw-bold mb-3">{{ __('แนบหลักฐานการชำระเงินและปิดยอด AP') }}</h6>
                                     <form method="POST" action="{{ route('goods-receipt.confirm-payment', $gr->id) }}" enctype="multipart/form-data">
@@ -384,6 +406,11 @@
                                         </div>
                                     </form>
                                 </div>
+                                @else
+                                    <div class="alert alert-light border mb-0 text-muted small">
+                                        <i class="ti ti-lock me-1"></i>{{ __('รอฝ่ายการเงินดำเนินการชำระเงินและปิดยอด AP') }}
+                                    </div>
+                                @endif
                             @elseif ($paymentStatus === 'paid')
                                 <div class="wh-3way-settled-box">
                                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">

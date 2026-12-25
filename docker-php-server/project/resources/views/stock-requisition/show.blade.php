@@ -208,40 +208,45 @@
                         </div>
                     </div>
 
-                    {{-- Wave 4 E2E Action Dock (Primary next step left, exceptions/secondary right) --}}
+                    {{-- Wave 4 E2E Action Dock (Strict Draw.io Swimlane RBAC + SoD) --}}
                     @php
-                        $hasPrimaryActions = (in_array($req->status, ['approved', 'partially_disbursed'], true) && Auth::user()->can('manage stock'))
-                            || ($req->discrepancy_status === 'reported' && Auth::user()->can('manage stock'))
-                            || (in_array($req->status, ['disbursed', 'completed'], true) && !$req->payroll_notified_at && Auth::user()->can('manage stock'));
-                        $hasSecondaryActions = (in_array($req->status, ['draft', 'submitted'], true) && Auth::user()->can('manage stock'))
-                            || (in_array($req->status, ['draft', 'submitted', 'approved', 'partially_disbursed'], true) && Auth::user()->can('manage stock'))
+                        $currentUser = Auth::user();
+                        $isReqMaker = ((int) $req->created_by === (int) Auth::id()) || ((int) $req->user_id === (int) Auth::id());
+                        $canApproveReq = $currentUser->can('approve stock requisition') && !$isReqMaker;
+                        $canDisburseReq = $currentUser->can('disburse stock requisition') || $currentUser->can('manage stock');
+                        $canFinancePayroll = $currentUser->can('verify 3way match') || $currentUser->can('manage expense') || $currentUser->can('manage purchase tax report');
+                        $hasPrimaryActions = (in_array($req->status, ['approved', 'partially_disbursed'], true) && $canDisburseReq)
+                            || ($req->discrepancy_status === 'reported' && $canDisburseReq)
+                            || (in_array($req->status, ['disbursed', 'completed'], true) && !$req->payroll_notified_at && $canFinancePayroll);
+                        $hasSecondaryActions = (in_array($req->status, ['draft', 'submitted'], true) && $canApproveReq)
+                            || (in_array($req->status, ['draft', 'submitted', 'approved', 'partially_disbursed'], true) && $canDisburseReq)
                             || (in_array($req->status, ['disbursed', 'partially_disbursed'], true) && $req->discrepancy_status !== 'reported');
                     @endphp
                     @if ($hasPrimaryActions || $hasSecondaryActions)
                     <div class="wh-action-dock">
                         <div class="wh-action-dock-group">
-                            @if (in_array($req->status, ['approved', 'partially_disbursed'], true) && Auth::user()->can('manage stock'))
+                            @if (in_array($req->status, ['approved', 'partially_disbursed'], true) && $canDisburseReq)
                                 <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#partialDisburseModal">{{ __('บันทึกจ่ายสินค้าและวิธีจัดส่ง') }}</button>
                             @endif
-                            @if ($req->discrepancy_status === 'reported' && Auth::user()->can('manage stock'))
+                            @if ($req->discrepancy_status === 'reported' && $canDisburseReq)
                                 <form method="POST" action="{{ route('stock-requisition.resolve-discrepancy', $req->id) }}" class="d-inline">
                                     @csrf
                                     <input type="hidden" name="resolution_action" value="resolved">
                                     <button type="submit" class="btn btn-success btn-sm">{{ __('ปิดรายการแจ้งของไม่ครบ/ผิด') }}</button>
                                 </form>
                             @endif
-                            @if (in_array($req->status, ['disbursed', 'completed'], true) && !$req->payroll_notified_at && Auth::user()->can('manage stock'))
+                            @if (in_array($req->status, ['disbursed', 'completed'], true) && !$req->payroll_notified_at && $canFinancePayroll)
                                 <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#confirmPayrollModal">{{ __('ยืนยันหักเงินเดือนและแจ้งผู้เบิก') }}</button>
                             @endif
                         </div>
                         <div class="wh-action-dock-group">
-                            @if (in_array($req->status, ['draft', 'submitted', 'approved', 'partially_disbursed'], true) && Auth::user()->can('manage stock'))
+                            @if (in_array($req->status, ['draft', 'submitted', 'approved', 'partially_disbursed'], true) && $canDisburseReq)
                                 <form method="POST" action="{{ route('stock-requisition.shortage-pr', $req->id) }}" class="d-inline" onsubmit="return confirm('{{ __('สร้างใบขอซื้อเฉพาะรายการที่สต็อกไม่พอจากใบเบิกนี้?') }}');">
                                     @csrf
                                     <button type="submit" class="btn btn-outline-warning btn-sm">{{ __('เปิดใบขอซื้อเฉพาะส่วนขาด') }}</button>
                                 </form>
                             @endif
-                            @if (in_array($req->status, ['draft', 'submitted'], true) && Auth::user()->can('manage stock'))
+                            @if (in_array($req->status, ['draft', 'submitted'], true) && $canApproveReq)
                                 <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectReqModal">{{ __('ไม่อนุมัติ / ส่งกลับแก้ไข') }}</button>
                             @endif
                             @if (in_array($req->status, ['disbursed', 'partially_disbursed'], true) && $req->discrepancy_status !== 'reported')
@@ -255,7 +260,7 @@
         </div>
     </div>
 
-    @if (in_array($req->status, ['draft', 'submitted'], true) && Auth::user()->can('manage stock'))
+    @if (in_array($req->status, ['draft', 'submitted'], true) && $canApproveReq)
     <div class="modal fade" id="rejectReqModal" tabindex="-1">
         <div class="modal-dialog">
             <div class="modal-content">
@@ -333,7 +338,7 @@
     </div>
     @endif
 
-    @if (in_array($req->status, ['disbursed', 'completed'], true) && !$req->payroll_notified_at && Auth::user()->can('manage stock'))
+    @if (in_array($req->status, ['disbursed', 'completed'], true) && !$req->payroll_notified_at && $canFinancePayroll)
     <div class="modal fade" id="confirmPayrollModal" tabindex="-1">
         <div class="modal-dialog">
             <div class="modal-content">

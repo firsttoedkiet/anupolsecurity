@@ -2682,6 +2682,8 @@ if (!function_exists('NewPermission')) {
             ['name' => 'delete purchase order', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'approve purchase order', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'approve emergency purchase order', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
+            ['name' => 'verify 3way match', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
+            ['name' => 'approve uniform buyback', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
 
             // Goods Receipt Permissions
             ['name' => 'manage goods receipt', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],

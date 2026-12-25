@@ -21,6 +21,8 @@ class WarehousePermissionSeeder extends Seeder
             'approve purchase request',
             'approve purchase order',
             'approve emergency purchase order',
+            'verify 3way match',
+            'approve uniform buyback',
             'count stock',
             'verify stock count',
             'allow negative stock',

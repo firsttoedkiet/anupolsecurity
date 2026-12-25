@@ -34,11 +34,15 @@ class WarehouseE2eController extends Controller
 
     public function rejectRequisition(Request $request, int $id)
     {
-        if (!Auth::user()->can('manage stock')) {
+        if (!Auth::user()->can('approve stock requisition')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
         $validated = $request->validate(['rejection_reason' => 'required|string|max:2000']);
         $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
+
+        if ((int) $req->created_by === (int) Auth::id() || (int) $req->user_id === (int) Auth::id()) {
+            return redirect()->back()->with('error', __('ผู้ขอเบิกไม่สามารถอนุมัติหรือปฏิเสธคำขอเบิกของตนเองได้'));
+        }
 
         try {
             $this->reqE2e->reject($req, (int) Auth::id(), $validated['rejection_reason']);
@@ -50,7 +54,7 @@ class WarehouseE2eController extends Controller
 
     public function disburseRequisition(Request $request, int $id)
     {
-        if (!Auth::user()->can('manage stock')) {
+        if (!Auth::user()->can('disburse stock requisition') && !Auth::user()->can('manage stock')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
         $validated = $request->validate([
@@ -133,7 +137,7 @@ class WarehouseE2eController extends Controller
 
     public function confirmPayrollDeduction(Request $request, int $id)
     {
-        if (!Auth::user()->can('manage stock')) {
+        if (!$this->canVerifyFinance(Auth::user())) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
         $validated = $request->validate(['payroll_period' => 'required|string|max:50']);
@@ -236,7 +240,7 @@ class WarehouseE2eController extends Controller
 
     public function approveBuyback(Request $request, int $id)
     {
-        if (!Auth::user()->can('manage stock')) {
+        if (!Auth::user()->can('approve uniform buyback')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
         $validated = $request->validate([
@@ -245,6 +249,10 @@ class WarehouseE2eController extends Controller
             'repair_cost' => 'nullable|numeric|min:0',
         ]);
         $return = UniformReturn::where('parent_id', parentId())->findOrFail($id);
+
+        if ((int) $return->created_by === (int) Auth::id()) {
+            return redirect()->back()->with('error', __('ผู้จัดทำรายการไม่สามารถอนุมัติหรือปฏิเสธการรับซื้อคืนของตนเองได้'));
+        }
 
         try {
             $this->uniformReturnService->approveBuyback(
@@ -262,11 +270,15 @@ class WarehouseE2eController extends Controller
 
     public function rejectBuyback(Request $request, int $id)
     {
-        if (!Auth::user()->can('manage stock')) {
+        if (!Auth::user()->can('approve uniform buyback')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
         $validated = $request->validate(['rejection_reason' => 'required|string|max:2000']);
         $return = UniformReturn::where('parent_id', parentId())->findOrFail($id);
+
+        if ((int) $return->created_by === (int) Auth::id()) {
+            return redirect()->back()->with('error', __('ผู้จัดทำรายการไม่สามารถอนุมัติหรือปฏิเสธการรับซื้อคืนของตนเองได้'));
+        }
 
         try {
             $this->uniformReturnService->rejectBuyback($return, (int) Auth::id(), $validated['rejection_reason']);
@@ -558,9 +570,8 @@ class WarehouseE2eController extends Controller
             return false;
         }
 
-        return $user->can('manage goods receipt')
-            || $user->can('edit goods receipt')
-            || $user->can('manage purchase order')
+        // Strict Draw.io Finance Swimlane: only Finance/Accounting permissions
+        return $user->can('verify 3way match')
             || $user->can('manage expense')
             || $user->can('manage purchase tax report');
     }
@@ -571,7 +582,8 @@ class WarehouseE2eController extends Controller
             return false;
         }
 
-        return $this->canVerifyFinance($user)
+        // Strict Draw.io Purchasing Swimlane: only Purchasing permissions
+        return $user->can('manage purchase order')
             || $user->can('edit purchase order')
             || $user->can('create purchase order');
     }

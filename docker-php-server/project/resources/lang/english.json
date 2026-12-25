@@ -6631,5 +6631,13 @@
     "รายงานการพบผู้ว่าจ้าง": "Client Visit Report",
     "รายงานเหตุการณ์": "Incident Report",
     "วางบิล / แจ้งหนี้": "Billing / Invoice",
-    "Credit note / Tax invoice": "Credit note / Tax invoice"
+    "Credit note / Tax invoice": "Credit note / Tax invoice",
+    "verify 3way match": "Verify 3-Way Match & Payment (Finance)",
+    "approve uniform buyback": "Approve Uniform Buyback Credit",
+    "ผู้ขอเบิกไม่สามารถอนุมัติหรือปฏิเสธคำขอเบิกของตนเองได้": "Requesters cannot approve or reject their own requisition.",
+    "ผู้จัดทำรายการไม่สามารถอนุมัติหรือปฏิเสธการรับซื้อคืนของตนเองได้": "Makers cannot approve or reject their own uniform buyback request.",
+    "รอฝ่ายการเงินดำเนินการตรวจสอบ 3-Way Match": "Awaiting Finance to perform 3-Way Match verification.",
+    "รอฝ่ายจัดซื้อประสานผู้ขายและส่งใบแจ้งหนี้ฉบับแก้ไข": "Awaiting Purchasing to coordinate with vendor and resubmit revised invoice.",
+    "รอฝ่ายการเงินดำเนินการบันทึกเจ้าหนี้ / ชำระเงิน": "Awaiting Finance to record Accounts Payable / confirm payment.",
+    "รอฝ่ายการเงินดำเนินการชำระเงินและปิดยอด AP": "Awaiting Finance to confirm payment and close AP."
 }

@@ -145,7 +145,7 @@
                         @endphp
                         <div class="form-group col-md-4">
                             {{ Form::label('payment_term_type', __('ประเภทการชำระเงิน'), ['class' => 'form-label']) }}
-                            <select name="payment_term_type" id="po_payment_term_type" class="form-select wh-native-select">
+                            <select name="payment_term_type" id="po_payment_term_type" class="form-control basic-select">
                                 <option value="credit" @selected($poPaymentTermType === 'credit')>{{ __('เครดิต (วางบิล / AP)') }}</option>
                                 <option value="cod" @selected($poPaymentTermType === 'cod')>{{ __('ชำระเมื่อรับสินค้า (COD)') }}</option>
                             </select>

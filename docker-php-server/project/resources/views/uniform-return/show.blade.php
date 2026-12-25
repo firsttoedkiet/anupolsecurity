@@ -22,7 +22,10 @@
                         </span>
                     </h5>
                     <div class="d-flex gap-2">
-                        @if ($uniformReturn->approval_status === 'pending' && $uniformReturn->condition_status === 'usable')
+                        @php
+                            $canApproveBuyback = Auth::user()->can('approve uniform buyback') && (int) $uniformReturn->created_by !== (int) Auth::id();
+                        @endphp
+                        @if ($uniformReturn->approval_status === 'pending' && $uniformReturn->condition_status === 'usable' && $canApproveBuyback)
                             <form method="POST" action="{{ route('uniform-return.approve-buyback', $uniformReturn->id) }}" class="d-inline" onsubmit="return confirm('{{ __('อนุมัติเครดิตซื้อคืนและรับเข้าสต็อกมือสอง (-2ND)?') }}');">
                                 @csrf
                                 <button type="submit" class="btn btn-primary btn-sm">{{ __('อนุมัติเครดิตซื้อคืน') }}</button>
@@ -104,7 +107,7 @@
             </div>
         </div>
     </div>
-    @if ($uniformReturn->approval_status === 'pending')
+    @if ($uniformReturn->approval_status === 'pending' && $canApproveBuyback)
     <div class="modal fade" id="rejectBuybackModal" tabindex="-1">
         <div class="modal-dialog">
             <div class="modal-content">

@@ -55,9 +55,11 @@
                             };
                         @endphp
                         <span class="badge bg-{{ $approvalBadge[0] }}">{{ $approvalBadge[1] }}</span>
-                        <span class="badge bg-{{ $uniformReturn->accounting_status === 'settled' ? 'success' : 'light text-dark border' }}">
-                            {{ \App\Models\UniformReturn::$accountingStatuses[$uniformReturn->accounting_status] ?? $uniformReturn->accounting_status }}
-                        </span>
+                        @if (!in_array($approvalStatus, ['cancelled', 'rejected'], true))
+                            <span class="badge bg-{{ $uniformReturn->accounting_status === 'settled' ? 'success' : 'light text-dark border' }}">
+                                {{ \App\Models\UniformReturn::$accountingStatuses[$uniformReturn->accounting_status] ?? $uniformReturn->accounting_status }}
+                            </span>
+                        @endif
                     </div>
                     <div class="d-flex flex-wrap gap-2">
                         @if ($approvalStatus === 'approved' && !$uniformReturn->credit_applied_to_payroll && (float) $uniformReturn->credit_amount > 0 && $canFinance)

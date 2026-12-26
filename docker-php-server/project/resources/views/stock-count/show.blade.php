@@ -123,7 +123,7 @@
                             @endif
                         </div>
                     @endif
-                    @if ($stockCount->status === 'rejected' && $stockCount->reject_reason)
+                    @if (in_array($stockCount->status, ['rejected', 'recount'], true) && $stockCount->reject_reason)
                         <div class="alert alert-danger mb-3">
                             <strong>{{ __('เหตุผลที่ส่งกลับ') }}:</strong> {{ $stockCount->reject_reason }}
                         </div>

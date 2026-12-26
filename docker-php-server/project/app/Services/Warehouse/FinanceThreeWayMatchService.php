@@ -19,11 +19,17 @@ class FinanceThreeWayMatchService
 
         $total = 0.0;
         foreach ($gr->items as $item) {
+            $orderQty = (float) ($item->order_quantity ?? 0);
             $receivedQty = (float) $item->received_quantity;
             $claimQty = (float) ($item->claim_qty ?? 0);
-            $qtyAccepted = isset($item->qty_accepted)
-                ? (float) $item->qty_accepted
-                : max(0.0, $receivedQty - $claimQty);
+            if ($item->qty_accepted !== null) {
+                $qtyAccepted = (float) $item->qty_accepted;
+            } elseif ($orderQty > 0 && $claimQty > 0 && ($receivedQty + $claimQty) <= $orderQty) {
+                // received_quantity already excludes claimed/rejected units
+                $qtyAccepted = $receivedQty;
+            } else {
+                $qtyAccepted = max(0.0, $receivedQty - $claimQty);
+            }
 
             $unitPrice = $item->purchaseOrderItem
                 ? (float) $item->purchaseOrderItem->unit_price

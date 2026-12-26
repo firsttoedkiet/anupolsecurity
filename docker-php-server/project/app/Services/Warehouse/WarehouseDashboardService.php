@@ -20,7 +20,7 @@ class WarehouseDashboardService
 {
     public function getDashboardData(User $user, int $parentId): array
     {
-        $flow01Statuses = ['draft', 'pending', 'submitted', 'approved', 'partially_disbursed', 'disbursed'];
+        $flow01Statuses = ['draft', 'pending', 'submitted', 'pending_executive_approval', 'approved', 'partially_disbursed', 'disbursed'];
 
         $flow01Query = StockRequisition::with(['requester', 'items', 'warehouse'])
             ->where('parent_id', $parentId)
@@ -43,7 +43,7 @@ class WarehouseDashboardService
 
         $activePosQuery = PurchaseOrder::with(['items', 'purchaseRequest'])
             ->where('parent_id', $parentId)
-            ->whereIn('status', ['draft', 'pending', 'emergency_pending_approval', 'submitted']);
+            ->whereIn('status', ['draft', 'pending', 'pending_executive_approval', 'emergency_pending_approval', 'submitted']);
 
         $has3WayCols = Schema::hasColumn('goods_receipts', 'three_way_match_status')
             && Schema::hasColumn('goods_receipts', 'payment_status');
@@ -84,7 +84,7 @@ class WarehouseDashboardService
         if (Schema::hasTable('stock_counts')) {
             $countQuery = StockCount::with(['warehouse', 'items'])
                 ->where('parent_id', $parentId)
-                ->whereIn('status', ['draft', 'counted', 'rejected']);
+                ->whereIn('status', ['draft', 'recount', 'counted', 'verified_pending_approval', 'on_hold', 'rejected']);
             $pendingStockCountsCount = (clone $countQuery)->count();
             $flow04Queues = (clone $countQuery)->orderByDesc('created_at')->limit(10)->get();
         }

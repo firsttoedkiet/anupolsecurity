@@ -37,7 +37,18 @@
                             <h5>{{ __('แบบฟอร์มใบเบิกเครื่องแบบและอุปกรณ์รักษาความปลอดภัย') }} - {{ $req->requisition_no }}</h5>
                         </div>
                         <div class="col-auto">
-                            <span class="badge bg-{{ $req->status === 'completed' ? 'success' : ($req->status === 'draft' ? 'secondary' : 'primary') }}">
+                            @php
+                                $reqStatusBadge = match($req->status) {
+                                    'completed' => 'success',
+                                    'approved' => 'primary',
+                                    'pending_executive_approval' => 'info',
+                                    'partially_disbursed', 'disbursed' => 'primary',
+                                    'rejected' => 'danger',
+                                    'draft' => 'secondary',
+                                    default => 'warning',
+                                };
+                            @endphp
+                            <span class="badge bg-{{ $reqStatusBadge }}">
                                 {{ \App\Models\StockRequisition::$statuses[$req->status] ?? $req->status }}
                             </span>
                         </div>
@@ -81,6 +92,79 @@
                     </div>
                 </div>
                 <div class="card-body">
+                    {{-- Flow 01: 2-Tier Approval Stepper & Status Strip --}}
+                    @php
+                        $reqBillingType = $req->billing_type ?? (($req->is_payroll_deductible ?? ($req->purpose !== 'new_unit')) ? 'chargeable' : 'no_charge');
+                        $reqPayrollStatus = $req->payroll_deduction_status ?? ($req->payroll_notified_at ? 'deducted' : 'none');
+                        $reqNeedsExec = (bool) ($req->requires_executive_approval ?? false) || $req->status === 'pending_executive_approval' || !empty($req->executive_approved_at);
+                        $reqStage = match ($req->status) {
+                            'draft' => 0,
+                            'pending', 'submitted' => 1,
+                            'pending_executive_approval' => 2,
+                            'approved' => 3,
+                            'partially_disbursed', 'disbursed' => 4,
+                            'completed' => 5,
+                            'rejected' => -1,
+                            default => 1,
+                        };
+                    @endphp
+                    <div class="wh-stepper mb-3">
+                        <div class="wh-step {{ $reqStage >= 1 ? 'is-done' : ($reqStage === 0 ? 'is-active' : 'is-alert') }}">
+                            <span class="wh-step-dot">1</span>{{ __('ส่งคำขอ') }}
+                        </div>
+                        <span class="wh-step-sep"></span>
+                        <div class="wh-step {{ $reqStage >= 2 || ($reqStage >= 3 && !$reqNeedsExec) ? 'is-done' : ($reqStage === 1 ? 'is-active' : ($reqStage === -1 ? 'is-alert' : '')) }}">
+                            <span class="wh-step-dot">2</span>{{ __('หัวหน้าคลังอนุมัติ') }}
+                        </div>
+                        @if ($reqNeedsExec)
+                            <span class="wh-step-sep"></span>
+                            <div class="wh-step {{ $reqStage >= 3 ? 'is-done' : ($reqStage === 2 ? 'is-active' : '') }}">
+                                <span class="wh-step-dot">3</span>{{ __('ผู้บริหารอนุมัติ (เกินวงเงิน)') }}
+                            </div>
+                        @endif
+                        <span class="wh-step-sep"></span>
+                        <div class="wh-step {{ $reqStage >= 4 ? 'is-done' : ($reqStage === 3 ? 'is-active' : '') }}">
+                            <span class="wh-step-dot">{{ $reqNeedsExec ? 4 : 3 }}</span>{{ __('จัดส่งสินค้า') }}
+                        </div>
+                        <span class="wh-step-sep"></span>
+                        <div class="wh-step {{ $reqStage >= 5 ? 'is-done' : ($reqStage === 4 ? 'is-active' : '') }}">
+                            <span class="wh-step-dot">{{ $reqNeedsExec ? 5 : 4 }}</span>{{ __('ยืนยันรับสำเร็จ') }}
+                        </div>
+                    </div>
+
+                    <div class="wh-summary-strip mb-3">
+                        <div class="wh-kv-item">
+                            <div class="wh-kv-label">{{ __('ประเภทใบเบิก') }}</div>
+                            <div class="wh-kv-value">
+                                @if ($reqBillingType === 'no_charge')
+                                    <span class="badge bg-secondary">{{ __('ไม่หักค่าใช้จ่าย (No Charge)') }}</span>
+                                @else
+                                    <span class="badge bg-info text-dark">{{ __('คิดค่าใช้จ่าย / หักเงินเดือน') }}</span>
+                                @endif
+                            </div>
+                        </div>
+                        <div class="wh-kv-item">
+                            <div class="wh-kv-label">{{ __('สถานะหักเงินเดือน') }}</div>
+                            <div class="wh-kv-value">
+                                @if ($reqPayrollStatus === 'deducted')
+                                    <span class="badge bg-success">{{ __('หักเงินเดือนแล้ว') }}</span>
+                                @elseif ($reqPayrollStatus === 'pending_deduction')
+                                    <span class="badge bg-warning text-dark">{{ __('รอหักเงินเดือน') }}</span>
+                                @else
+                                    <span class="badge bg-light text-dark border">{{ __('ไม่หักเงินเดือน') }}</span>
+                                @endif
+                            </div>
+                        </div>
+                        <div class="wh-kv-item">
+                            <div class="wh-kv-label">{{ __('สถานะใบเบิก') }}</div>
+                            <div class="wh-kv-value">
+                                <span class="badge bg-{{ $reqStatusBadge }}">
+                                    {{ \App\Models\StockRequisition::$statuses[$req->status] ?? $req->status }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="row mb-3">
                         <div class="col-md-4"><strong>{{ __('ชื่อผู้เบิก') }}:</strong> {{ $req->requester_name ?? $req->requester?->name }}</div>
                         <div class="col-md-4"><strong>{{ __('ตำแหน่ง') }}:</strong> {{ $req->requester_position ?? '-' }}</div>
@@ -208,27 +292,57 @@
                         </div>
                     </div>
 
-                    {{-- Wave 4 E2E Action Dock (Strict Draw.io Swimlane RBAC + SoD) --}}
+                    {{-- Wave 4 & 6 E2E Action Dock (Strict Draw.io Swimlane RBAC + SoD) --}}
                     @php
                         $currentUser = Auth::user();
                         $isReqMaker = ((int) $req->created_by === (int) Auth::id()) || ((int) $req->user_id === (int) Auth::id());
                         $canApproveReq = $currentUser->can('approve stock requisition') && !$isReqMaker;
+                        $canExecutiveApproveReq = $currentUser->can('executive approve stock requisition') && !$isReqMaker;
                         $canDisburseReq = $currentUser->can('disburse stock requisition') || $currentUser->can('manage stock');
                         $canFinancePayroll = $currentUser->can('verify 3way match') || $currentUser->can('manage expense') || $currentUser->can('manage purchase tax report');
-                        $hasPrimaryActions = (in_array($req->status, ['approved', 'partially_disbursed'], true) && $canDisburseReq)
-                            || ($req->discrepancy_status === 'reported' && $canDisburseReq)
+                        $canConfirmReceiptWeb = in_array($req->status, ['disbursed', 'partially_disbursed'], true)
+                            && !in_array($req->discrepancy_status, ['reported', 'open'], true);
+                        $hasPrimaryActions = ($req->status === 'submitted' && $canApproveReq)
+                            || ($req->status === 'pending_executive_approval' && $canExecutiveApproveReq)
+                            || (in_array($req->status, ['approved', 'partially_disbursed'], true) && $canDisburseReq)
+                            || $canConfirmReceiptWeb
+                            || (in_array($req->discrepancy_status, ['reported', 'open'], true) && $canDisburseReq)
                             || (in_array($req->status, ['disbursed', 'completed'], true) && !$req->payroll_notified_at && $canFinancePayroll);
-                        $hasSecondaryActions = (in_array($req->status, ['draft', 'submitted'], true) && $canApproveReq)
+                        $hasSecondaryActions = (in_array($req->status, ['draft', 'submitted', 'pending_executive_approval'], true) && ($canApproveReq || $canExecutiveApproveReq))
                             || (in_array($req->status, ['draft', 'submitted', 'approved', 'partially_disbursed'], true) && $canDisburseReq)
-                            || (in_array($req->status, ['disbursed', 'partially_disbursed'], true) && $req->discrepancy_status !== 'reported');
+                            || (in_array($req->status, ['disbursed', 'partially_disbursed'], true) && !in_array($req->discrepancy_status, ['reported', 'open'], true));
                     @endphp
                     @if ($hasPrimaryActions || $hasSecondaryActions)
                     <div class="wh-action-dock">
                         <div class="wh-action-dock-group">
+                            @if ($req->status === 'submitted' && $canApproveReq)
+                                <form method="POST" action="{{ route('stock-requisition.head-approve', $req->id) }}" class="d-inline" onsubmit="return confirm('{{ __('ยืนยันการอนุมัติใบเบิกโดยหัวหน้าคลัง?') }}');">
+                                    @csrf
+                                    <button type="submit" class="btn btn-primary btn-sm">
+                                        <i class="ti ti-check me-1"></i>{{ __('หัวหน้าคลังอนุมัติ') }}
+                                    </button>
+                                </form>
+                            @endif
+                            @if ($req->status === 'pending_executive_approval' && $canExecutiveApproveReq)
+                                <form method="POST" action="{{ route('stock-requisition.executive-approve', $req->id) }}" class="d-inline" onsubmit="return confirm('{{ __('ยืนยันการอนุมัติใบเบิกเกินวงเงินโดยผู้บริหาร?') }}');">
+                                    @csrf
+                                    <button type="submit" class="btn btn-primary btn-sm">
+                                        <i class="ti ti-shield-check me-1"></i>{{ __('ผู้บริหารอนุมัติ') }}
+                                    </button>
+                                </form>
+                            @endif
                             @if (in_array($req->status, ['approved', 'partially_disbursed'], true) && $canDisburseReq)
                                 <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#partialDisburseModal">{{ __('บันทึกจ่ายสินค้าและวิธีจัดส่ง') }}</button>
                             @endif
-                            @if ($req->discrepancy_status === 'reported' && $canDisburseReq)
+                            @if ($canConfirmReceiptWeb)
+                                <form method="POST" action="{{ route('stock-requisition.confirm-receipt', $req->id) }}" class="d-inline" onsubmit="return confirm('{{ __('ยืนยันว่าได้รับสินค้าครบถ้วนถูกต้องแล้ว?') }}');">
+                                    @csrf
+                                    <button type="submit" class="btn btn-success btn-sm">
+                                        <i class="ti ti-circle-check me-1"></i>{{ __('ยืนยันได้รับสินค้าครบถ้วน') }}
+                                    </button>
+                                </form>
+                            @endif
+                            @if (in_array($req->discrepancy_status, ['reported', 'open'], true) && $canDisburseReq)
                                 <form method="POST" action="{{ route('stock-requisition.resolve-discrepancy', $req->id) }}" class="d-inline">
                                     @csrf
                                     <input type="hidden" name="resolution_action" value="resolved">
@@ -246,10 +360,10 @@
                                     <button type="submit" class="btn btn-outline-warning btn-sm">{{ __('เปิดใบขอซื้อเฉพาะส่วนขาด') }}</button>
                                 </form>
                             @endif
-                            @if (in_array($req->status, ['draft', 'submitted'], true) && $canApproveReq)
+                            @if ((in_array($req->status, ['draft', 'submitted'], true) && $canApproveReq) || ($req->status === 'pending_executive_approval' && $canExecutiveApproveReq))
                                 <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectReqModal">{{ __('ไม่อนุมัติ / ส่งกลับแก้ไข') }}</button>
                             @endif
-                            @if (in_array($req->status, ['disbursed', 'partially_disbursed'], true) && $req->discrepancy_status !== 'reported')
+                            @if (in_array($req->status, ['disbursed', 'partially_disbursed'], true) && !in_array($req->discrepancy_status, ['reported', 'open'], true))
                                 <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#reportDiscrepancyModal">{{ __('แจ้งรับของไม่ครบ/ผิดรายการ') }}</button>
                             @endif
                         </div>
@@ -260,8 +374,8 @@
         </div>
     </div>
 
-    @if (in_array($req->status, ['draft', 'submitted'], true) && $canApproveReq)
-    <div class="modal fade" id="rejectReqModal" tabindex="-1">
+    @if ((in_array($req->status, ['draft', 'submitted'], true) && $canApproveReq) || ($req->status === 'pending_executive_approval' && $canExecutiveApproveReq))
+    <div class="modal fade wh-modal-safe" id="rejectReqModal" tabindex="-1">
         <div class="modal-dialog">
             <div class="modal-content">
                 <form method="POST" action="{{ route('stock-requisition.reject', $req->id) }}">
@@ -384,6 +498,10 @@
                         <div class="mb-3">
                             <label class="form-label">{{ __('รายละเอียดรายการที่ขาด/ผิด') }}</label>
                             <textarea name="discrepancy_notes" rows="3" class="form-control" required></textarea>
+                        </div>
+                        <div class="mb-0">
+                            <label class="form-label">{{ __('รายการที่ได้รับจริง (กรณีได้รับผิดรายการ/ผิดไซส์)') }}</label>
+                            <textarea name="discrepancy_received_items" rows="2" class="form-control" placeholder="{{ __('ระบุชื่อสินค้า ไซส์ และจำนวนที่ได้รับจริง (ถ้ามี)') }}"></textarea>
                         </div>
                     </div>
                     <div class="modal-footer">

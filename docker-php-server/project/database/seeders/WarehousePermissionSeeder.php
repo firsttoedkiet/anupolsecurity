@@ -18,8 +18,11 @@ class WarehousePermissionSeeder extends Seeder
 
         $permissions = [
             'view stock cost price',
+            'approve stock requisition',
+            'executive approve stock requisition',
             'approve purchase request',
             'approve purchase order',
+            'executive approve purchase order',
             'approve emergency purchase order',
             'verify 3way match',
             'approve uniform buyback',
@@ -42,8 +45,41 @@ class WarehousePermissionSeeder extends Seeder
             }
         }
 
+        // Ensure Draw.io Swimlane role "Warehouse Head" (หัวหน้าคลังสินค้า — Tier-1 Approver) exists
+        $ownerRole = Role::where('name', 'owner')->first();
+        $companyParentId = $ownerRole ? (int) $ownerRole->id : 2;
+        $whHeadRole = Role::firstOrCreate(
+            ['name' => 'Warehouse Head', 'guard_name' => 'web'],
+            ['parent_id' => $companyParentId]
+        );
+        $whHeadPerms = [
+            'manage warehouse',
+            'manage stock',
+            'create stock',
+            'edit stock',
+            'manage stock movement',
+            'create stock movement',
+            'manage stock requisition',
+            'approve stock requisition',
+            'disburse stock requisition',
+            'manage purchase request',
+            'approve purchase request',
+            'manage purchase order',
+            'approve purchase order',
+            'manage goods receipt',
+            'manage unit asset register',
+            'count stock',
+            'verify stock count',
+            'view stock cost price',
+            'allow negative stock',
+        ];
+        $existingPerms = Permission::whereIn('name', $whHeadPerms)->pluck('name')->all();
+        if (!empty($existingPerms)) {
+            $whHeadRole->givePermissionTo($existingPerms);
+        }
+
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        $this->command?->info('Warehouse permissions seeded and assigned successfully.');
+        $this->command?->info('Warehouse permissions and Warehouse Head role seeded successfully.');
     }
 }

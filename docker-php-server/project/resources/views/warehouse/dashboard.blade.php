@@ -197,6 +197,7 @@
                                                 $reqBadge = match($req->status) {
                                                     'disputed' => 'danger',
                                                     'dispatched' => 'info',
+                                                    'pending_executive_approval' => 'info',
                                                     'approved' => 'primary',
                                                     default => 'warning',
                                                 };
@@ -369,7 +370,7 @@
                                                     <td class="fw-semibold wh-num">{{ $po->reference_no ?? $po->document_no }}</td>
                                                     <td>{{ $po->vendor?->name ?? $po->to ?? '-' }}</td>
                                                     <td>
-                                                        <span class="badge bg-{{ $po->status === 'emergency_pending_approval' ? 'danger' : ($po->status === 'submitted' ? 'primary' : 'warning') }}">
+                                                        <span class="badge bg-{{ $po->status === 'emergency_pending_approval' ? 'danger' : ($po->status === 'pending_executive_approval' ? 'info' : ($po->status === 'submitted' ? 'primary' : 'warning')) }}">
                                                             {{ \App\Models\PurchaseOrder::$statuses[$po->status] ?? $po->status }}
                                                         </span>
                                                     </td>
@@ -463,6 +464,8 @@
                                                 $scBadge = match($sc->status) {
                                                     'verified' => 'success',
                                                     'counted' => 'warning',
+                                                    'verified_pending_approval' => 'info',
+                                                    'on_hold' => 'danger',
                                                     'rejected' => 'danger',
                                                     default => 'secondary',
                                                 };

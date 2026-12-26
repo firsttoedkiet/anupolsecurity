@@ -24,6 +24,16 @@ class StockRequisition extends Model
         'status',
         'approved_by',
         'approved_at',
+        'head_approved_by',
+        'head_approved_at',
+        'head_signature',
+        'requires_executive_approval',
+        'executive_threshold_amount',
+        'executive_approved_by',
+        'executive_approved_at',
+        'executive_signature',
+        'billing_type',
+        'payroll_deduction_status',
         'disbursed_by',
         'disbursed_at',
         'received_by',
@@ -36,6 +46,8 @@ class StockRequisition extends Model
         'discrepancy_status',
         'discrepancy_type',
         'discrepancy_notes',
+        'discrepancy_received_items',
+        'discrepancy_notified_at',
         'discrepancy_reported_by',
         'discrepancy_reported_at',
         'discrepancy_resolved_by',
@@ -60,6 +72,12 @@ class StockRequisition extends Model
     protected $casts = [
         'requisition_date' => 'date',
         'approved_at' => 'datetime',
+        'head_approved_at' => 'datetime',
+        'executive_approved_at' => 'datetime',
+        'requires_executive_approval' => 'boolean',
+        'executive_threshold_amount' => 'decimal:2',
+        'discrepancy_received_items' => 'array',
+        'discrepancy_notified_at' => 'datetime',
         'disbursed_at' => 'datetime',
         'received_at' => 'datetime',
         'recorded_at' => 'datetime',
@@ -89,11 +107,23 @@ class StockRequisition extends Model
         'draft' => 'แบบร่าง',
         'pending' => 'รอดำเนินการ',
         'submitted' => 'รอเอกสารแนบ',
+        'pending_executive_approval' => 'รอผู้บริหารอนุมัติ',
         'approved' => 'อนุมัติแล้ว',
         'partially_disbursed' => 'จ่ายบางส่วนแล้ว',
         'disbursed' => 'จ่ายแล้ว',
         'completed' => 'รับแล้ว',
         'rejected' => 'ไม่อนุมัติ/ส่งกลับแก้ไข',
+    ];
+
+    public static $billingTypes = [
+        'chargeable' => 'หักเงินเดือน / คิดค่าใช้จ่าย',
+        'no_charge' => 'ไม่คิดค่าใช้จ่าย (สวัสดิการ/หน้างาน)',
+    ];
+
+    public static $payrollDeductionStatuses = [
+        'none' => 'ไม่มีการหักเงินเดือน',
+        'pending_deduction' => 'รอหักเงินเดือน',
+        'deducted' => 'หักเงินเดือนแล้ว',
     ];
 
     /** @return list<string> */

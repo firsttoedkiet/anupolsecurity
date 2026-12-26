@@ -423,7 +423,8 @@ class StockRequisitionController extends Controller
                 $req,
                 (string) $request->input('discrepancy_type'),
                 (string) $request->input('discrepancy_notes'),
-                (int) $user->id
+                (int) $user->id,
+                $request->input('discrepancy_received_items')
             );
 
             return response()->json([
@@ -700,6 +701,9 @@ class StockRequisitionController extends Controller
             'warehouse_name' => $req->warehouse?->name ?? '-',
             'status' => $req->status,
             'status_label' => StockRequisition::$statuses[$req->status] ?? $req->status,
+            'billing_type' => $req->billing_type ?? 'chargeable',
+            'payroll_deduction_status' => $req->payroll_deduction_status ?? 'none',
+            'requires_executive_approval' => (bool) ($req->requires_executive_approval ?? false),
             'rejection_reason' => $req->rejection_reason,
             'rejected_at' => $req->rejected_at?->format('d/m/Y H:i'),
             'requisition_date' => ($req->requisition_date ?? $req->created_at)->format('d/m/Y'),

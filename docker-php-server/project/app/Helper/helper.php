@@ -2666,6 +2666,7 @@ if (!function_exists('NewPermission')) {
             ['name' => 'edit stock requisition', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'delete stock requisition', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'approve stock requisition', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
+            ['name' => 'executive approve stock requisition', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'disburse stock requisition', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
 
             // Purchase Request Permissions
@@ -2681,6 +2682,7 @@ if (!function_exists('NewPermission')) {
             ['name' => 'edit purchase order', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'delete purchase order', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'approve purchase order', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
+            ['name' => 'executive approve purchase order', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'approve emergency purchase order', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'verify 3way match', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'approve uniform buyback', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],

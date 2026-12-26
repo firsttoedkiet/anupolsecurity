@@ -21,6 +21,10 @@ class StockCount extends Model
         'approved_at',
         'reject_reason',
         'recount_count',
+        'freeze_stock_movements',
+        'hold_reason',
+        'held_by',
+        'held_at',
         'created_by',
     ];
 
@@ -36,6 +40,9 @@ class StockCount extends Model
         'verified_at' => 'datetime',
         'approved_at' => 'datetime',
         'recount_count' => 'integer',
+        'freeze_stock_movements' => 'boolean',
+        'held_by' => 'integer',
+        'held_at' => 'datetime',
         'created_by' => 'integer',
     ];
 
@@ -44,6 +51,7 @@ class StockCount extends Model
         'recount' => 'ส่งกลับให้นับซ้ำ',
         'counted' => 'นับแล้ว (รอผู้ตรวจสอบคนที่ 2)',
         'verified_pending_approval' => 'ทวนสอบแล้ว (รออนุมัติปรับยอด)',
+        'on_hold' => 'พักรายการ (รอตรวจสอบ)',
         'verified' => 'ยืนยันและปรับยอดแล้ว',
         'rejected' => 'ปฏิเสธ/ให้นับใหม่',
     ];

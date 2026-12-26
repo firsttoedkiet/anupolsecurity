@@ -28,6 +28,172 @@ class StockRequisitionE2eService
     }
 
     /**
+     * Flow 01 Wave 6: Tier 1 Head Approval with configurable executive threshold (default 5,000 THB).
+     */
+    public function headApprove(
+        StockRequisition $requisition,
+        int $userId,
+        ?string $signature = null,
+        ?float $overrideThreshold = null
+    ): StockRequisition {
+        return DB::transaction(function () use ($requisition, $userId, $signature, $overrideThreshold) {
+            $locked = StockRequisition::with('items')->lockForUpdate()->findOrFail($requisition->id);
+
+            if (!in_array($locked->status, ['draft', 'pending', 'submitted'], true)) {
+                throw new InvalidArgumentException('ใบเบิกต้องอยู่ในสถานะรออนุมัติก่อนให้หัวหน้าคลังอนุมัติ');
+            }
+
+            if ((int) $locked->created_by === $userId || (int) $locked->requester_id === $userId) {
+                throw new InvalidArgumentException('ผู้ขอเบิกไม่สามารถอนุมัติคำขอเบิกของตนเองได้ (Maker ≠ Approver)');
+            }
+
+            $threshold = $overrideThreshold;
+            if ($threshold === null) {
+                $appSettings = function_exists('settings') ? settings() : [];
+                $threshold = (float) ($appSettings['warehouse_requisition_executive_threshold'] ?? 5000);
+            }
+
+            $totalAmount = (float) $locked->items->sum(fn ($i) => (float) $i->quantity * (float) $i->unit_price);
+            $requiresExec = $totalAmount > $threshold;
+
+            if (Schema::hasColumn('stock_requisitions', 'head_approved_by')) {
+                $locked->head_approved_by = $userId;
+            }
+            if (Schema::hasColumn('stock_requisitions', 'head_approved_at')) {
+                $locked->head_approved_at = now();
+            }
+            if ($signature !== null && Schema::hasColumn('stock_requisitions', 'head_signature')) {
+                $locked->head_signature = $signature;
+            }
+            if (Schema::hasColumn('stock_requisitions', 'requires_executive_approval')) {
+                $locked->requires_executive_approval = $requiresExec;
+            }
+            if (Schema::hasColumn('stock_requisitions', 'executive_threshold_amount')) {
+                $locked->executive_threshold_amount = round($threshold, 2);
+            }
+
+            if ($requiresExec) {
+                $locked->status = 'pending_executive_approval';
+            } else {
+                $locked->status = 'approved';
+                $locked->approved_by = $userId;
+                $locked->approved_at = now();
+            }
+
+            $locked->save();
+
+            return $locked->fresh('items.stockItem');
+        }, 3);
+    }
+
+    /**
+     * Flow 01 Wave 6: Tier 2 Executive Approval when requisition exceeds threshold.
+     */
+    public function executiveApprove(
+        StockRequisition $requisition,
+        int $userId,
+        ?string $signature = null
+    ): StockRequisition {
+        return DB::transaction(function () use ($requisition, $userId, $signature) {
+            $locked = StockRequisition::lockForUpdate()->findOrFail($requisition->id);
+
+            if ($locked->status !== 'pending_executive_approval') {
+                throw new InvalidArgumentException('ใบเบิกต้องอยู่ในสถานะรอผู้บริหารอนุมัติเท่านั้น');
+            }
+
+            if ((int) $locked->created_by === $userId || (int) $locked->requester_id === $userId) {
+                throw new InvalidArgumentException('ผู้ขอเบิกไม่สามารถอนุมัติคำขอเบิกของตนเองได้ (Maker ≠ Approver)');
+            }
+
+            if (Schema::hasColumn('stock_requisitions', 'executive_approved_by')) {
+                $locked->executive_approved_by = $userId;
+            }
+            if (Schema::hasColumn('stock_requisitions', 'executive_approved_at')) {
+                $locked->executive_approved_at = now();
+            }
+            if ($signature !== null && Schema::hasColumn('stock_requisitions', 'executive_signature')) {
+                $locked->executive_signature = $signature;
+            }
+
+            $locked->status = 'approved';
+            $locked->approved_by = $userId;
+            $locked->approved_at = now();
+            $locked->save();
+
+            return $locked->fresh('items.stockItem');
+        }, 3);
+    }
+
+    /**
+     * Flow 01 Wave 6: Confirm Receipt + trigger Payroll Deduction & Profit Calculation when chargeable.
+     */
+    public function confirmReceipt(StockRequisition $requisition, int $userId): StockRequisition
+    {
+        return DB::transaction(function () use ($requisition, $userId) {
+            $locked = StockRequisition::with('items.stockItem')->lockForUpdate()->findOrFail($requisition->id);
+
+            if ($locked->status === 'completed') {
+                throw new InvalidArgumentException('ใบเบิกนี้ได้รับการยืนยันรับสินค้าเรียบร้อยแล้ว');
+            }
+
+            if (!in_array($locked->status, ['disbursed', 'partially_disbursed'], true)) {
+                throw new InvalidArgumentException('สามารถยืนยันรับสินค้าได้เฉพาะใบเบิกที่จ่ายสินค้าแล้วเท่านั้น');
+            }
+
+            if (in_array($locked->discrepancy_status, ['open', 'reported'], true)) {
+                throw new InvalidArgumentException('ใบเบิกนี้มีรายการแจ้งปัญหาสินค้าค้างอยู่ กรุณารอคลังสินค้าดำเนินการแก้ไขก่อนยืนยันรับ');
+            }
+
+            $totalRevenue = 0.0;
+            $totalCost = 0.0;
+            foreach ($locked->items as $item) {
+                $qty = (int) ($item->disbursed_qty ?: $item->quantity);
+                $cost = (float) ($item->unit_cost_snapshot ?: ($item->stockItem->unit_price ?? 0));
+                $totalRevenue += $qty * (float) $item->unit_price;
+                $totalCost += $qty * $cost;
+            }
+
+            $now = now();
+            $locked->status = 'completed';
+            $locked->received_by = $userId;
+            $locked->received_at = $now;
+            $locked->recorded_by = $userId;
+            $locked->recorded_at = $now;
+
+            $billingType = Schema::hasColumn('stock_requisitions', 'billing_type')
+                ? ($locked->billing_type ?: 'chargeable')
+                : 'chargeable';
+
+            if (Schema::hasColumn('stock_requisitions', 'total_cost_amount')) {
+                $locked->total_cost_amount = round($totalCost, 2);
+            }
+
+            if ($billingType !== 'no_charge') {
+                if (Schema::hasColumn('stock_requisitions', 'payroll_deduction_status')) {
+                    $locked->payroll_deduction_status = 'deducted';
+                }
+                if (Schema::hasColumn('stock_requisitions', 'payroll_notified_at')) {
+                    $locked->payroll_notified_at = $now;
+                }
+                if (Schema::hasColumn('stock_requisitions', 'total_profit_amount')) {
+                    $locked->total_profit_amount = round($totalRevenue - $totalCost, 2);
+                }
+            } else {
+                if (Schema::hasColumn('stock_requisitions', 'payroll_deduction_status')) {
+                    $locked->payroll_deduction_status = 'none';
+                }
+                if (Schema::hasColumn('stock_requisitions', 'total_profit_amount')) {
+                    $locked->total_profit_amount = 0.0;
+                }
+            }
+
+            $locked->save();
+
+            return $locked->fresh('items.stockItem');
+        }, 3);
+    }
+
+    /**
      * Reject a requisition with reason so requester can edit & resubmit (X loop).
      */
     public function reject(StockRequisition $requisition, int $userId, string $reason): StockRequisition
@@ -151,6 +317,12 @@ class StockRequisitionE2eService
                 $isBillable = ($locked->payroll_deduction_mode ?? 'none') !== 'none' || $totalRevenue > 0;
                 $locked->total_profit_amount = $isBillable ? round($totalRevenue - $totalCost, 2) : 0.0;
             }
+            if (Schema::hasColumn('stock_requisitions', 'payroll_deduction_status')) {
+                $billingType = Schema::hasColumn('stock_requisitions', 'billing_type')
+                    ? ($locked->billing_type ?: 'chargeable')
+                    : 'chargeable';
+                $locked->payroll_deduction_status = $billingType === 'no_charge' ? 'none' : 'pending_deduction';
+            }
             $locked->save();
 
             return $locked->fresh('items.stockItem');
@@ -167,9 +339,10 @@ class StockRequisitionE2eService
         int $userId,
         string $discrepancyType,
         array $receivedQtyByItemId,
-        string $notes
+        string $notes,
+        $discrepancyReceivedItems = null
     ): StockRequisition {
-        if (!in_array($discrepancyType, ['short', 'wrong_item', 'both'], true)) {
+        if (!in_array($discrepancyType, ['short', 'shortage', 'wrong_item', 'both'], true)) {
             throw new InvalidArgumentException('ประเภทความไม่ถูกต้องไม่ถูกต้อง');
         }
         $trimmed = trim($notes);
@@ -177,7 +350,7 @@ class StockRequisitionE2eService
             throw new InvalidArgumentException('กรุณาระบุรายละเอียดรายการที่ได้รับไม่ครบหรือไม่ตรง');
         }
 
-        return DB::transaction(function () use ($requisition, $userId, $discrepancyType, $receivedQtyByItemId, $trimmed) {
+        return DB::transaction(function () use ($requisition, $userId, $discrepancyType, $receivedQtyByItemId, $trimmed, $discrepancyReceivedItems) {
             $locked = StockRequisition::with('items')->lockForUpdate()->findOrFail($requisition->id);
 
             if (!in_array($locked->status, ['disbursed', 'partially_disbursed', 'completed'], true)) {
@@ -199,6 +372,14 @@ class StockRequisitionE2eService
             $locked->discrepancy_notes = $trimmed;
             $locked->discrepancy_reported_by = $userId;
             $locked->discrepancy_reported_at = now();
+            if ($discrepancyReceivedItems !== null && Schema::hasColumn('stock_requisitions', 'discrepancy_received_items')) {
+                $locked->discrepancy_received_items = is_array($discrepancyReceivedItems)
+                    ? $discrepancyReceivedItems
+                    : ['summary' => trim((string) $discrepancyReceivedItems)];
+            }
+            if (Schema::hasColumn('stock_requisitions', 'discrepancy_notified_at')) {
+                $locked->discrepancy_notified_at = now();
+            }
             $locked->save();
 
             $this->notifyUser(

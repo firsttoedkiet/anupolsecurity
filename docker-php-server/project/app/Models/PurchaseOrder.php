@@ -25,6 +25,12 @@ class PurchaseOrder extends Model
         'status',
         'signed_attachment',
         'order_approver_signature',
+        'head_approved_by',
+        'head_approved_at',
+        'head_approver_signature',
+        'executive_approved_by',
+        'executive_approved_at',
+        'executive_approver_signature',
         'reject_reason',
         'cancel_reason',
         'cancelled_by',
@@ -39,6 +45,8 @@ class PurchaseOrder extends Model
         'delivery_date' => 'date',
         'is_vat_applicable' => 'boolean',
         'cancelled_at' => 'datetime',
+        'head_approved_at' => 'datetime',
+        'executive_approved_at' => 'datetime',
         'credit_days' => 'integer',
     ];
 
@@ -50,6 +58,7 @@ class PurchaseOrder extends Model
     public static $statuses = [
         'draft' => 'แบบร่าง',
         'pending' => 'รอเอกสารที่เซ็นแล้ว',
+        'pending_executive_approval' => 'รอผู้บริหารอนุมัติ',
         'submitted' => 'ส่งแล้ว',
         'rejected' => 'ปฏิเสธ',
         'cancelled' => 'ยกเลิก',

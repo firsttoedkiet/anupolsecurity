@@ -1458,3 +1458,12 @@ select.form-select.wh-native-select {
     padding: 0.9rem 1.125rem;
     background: #f0fdf4;
 }
+
+/* Wave 6 Vendor Replacement Panel Accent */
+.wh-repl-card {
+    border-left: 4px solid #d97706;
+}
+.wh-repl-card .wh-3way-header {
+    background: #fffbeb;
+    border-bottom-color: #fde68a;
+}

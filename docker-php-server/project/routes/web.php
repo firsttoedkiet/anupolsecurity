@@ -406,7 +406,11 @@ Route::group(
         Route::post('stock-count/{id}/verify-step2', [\App\Http\Controllers\WarehouseE2eController::class, 'verifyStockCountStep2'])->name('stock-count.verify-step2');
         Route::post('stock-count/{id}/approve-adjustment', [\App\Http\Controllers\WarehouseE2eController::class, 'approveStockCountAdjustment'])->name('stock-count.approve-adjustment');
         Route::post('stock-count/{id}/recount', [\App\Http\Controllers\WarehouseE2eController::class, 'requestStockCountRecount'])->name('stock-count.recount');
-        // Warehouse Wave 4 E2E Flow Routes (Flow 01-04)
+        Route::post('stock-count/{id}/hold-adjustment', [\App\Http\Controllers\WarehouseE2eController::class, 'holdStockCountAdjustment'])->name('stock-count.hold-adjustment');
+        // Warehouse Wave 4 & Wave 6 E2E Flow Routes (Flow 01-04)
+        Route::post('stock-requisition/{id}/head-approve', [\App\Http\Controllers\WarehouseE2eController::class, 'headApproveRequisition'])->name('stock-requisition.head-approve');
+        Route::post('stock-requisition/{id}/executive-approve', [\App\Http\Controllers\WarehouseE2eController::class, 'executiveApproveRequisition'])->name('stock-requisition.executive-approve');
+        Route::post('stock-requisition/{id}/confirm-receipt', [\App\Http\Controllers\WarehouseE2eController::class, 'confirmReceiptRequisition'])->name('stock-requisition.confirm-receipt');
         Route::post('stock-requisition/{id}/reject', [\App\Http\Controllers\WarehouseE2eController::class, 'rejectRequisition'])->name('stock-requisition.reject');
         Route::post('stock-requisition/{id}/disburse-partial', [\App\Http\Controllers\WarehouseE2eController::class, 'disburseRequisition'])->name('stock-requisition.disburse-partial');
         Route::post('stock-requisition/{id}/report-discrepancy', [\App\Http\Controllers\WarehouseE2eController::class, 'reportDiscrepancy'])->name('stock-requisition.report-discrepancy');
@@ -417,8 +421,15 @@ Route::group(
         Route::post('purchase-request/{id}/cancel', [\App\Http\Controllers\WarehouseE2eController::class, 'cancelPurchaseRequest'])->name('purchase-request.cancel');
         Route::post('purchase-order/{id}/revise', [\App\Http\Controllers\WarehouseE2eController::class, 'revisePurchaseOrder'])->name('purchase-order.revise');
         Route::post('purchase-order/{id}/cancel', [\App\Http\Controllers\WarehouseE2eController::class, 'cancelPurchaseOrder'])->name('purchase-order.cancel');
+        Route::post('purchase-order/{id}/head-approve', [\App\Http\Controllers\WarehouseE2eController::class, 'headApprovePurchaseOrder'])->name('purchase-order.head-approve');
+        Route::post('purchase-order/{id}/executive-approve', [\App\Http\Controllers\WarehouseE2eController::class, 'executiveApprovePurchaseOrder'])->name('purchase-order.executive-approve');
         Route::get('uniform-return/employee-history/{guardUserId}', [\App\Http\Controllers\WarehouseE2eController::class, 'employeeUniformHistory'])->name('uniform-return.employee-history');
         Route::post('uniform-return/submit-buyback', [\App\Http\Controllers\WarehouseE2eController::class, 'submitBuyback'])->name('uniform-return.submit-buyback');
+        Route::post('uniform-return/{id}/employee-agreement', [\App\Http\Controllers\WarehouseE2eController::class, 'employeeAgreementBuyback'])->name('uniform-return.employee-agreement');
+        Route::post('uniform-return/{id}/send-back', [\App\Http\Controllers\WarehouseE2eController::class, 'sendBackBuyback'])->name('uniform-return.send-back');
+        Route::post('uniform-return/{id}/resubmit', [\App\Http\Controllers\WarehouseE2eController::class, 'resubmitBuyback'])->name('uniform-return.resubmit');
+        Route::post('uniform-return/{id}/warehouse-intake', [\App\Http\Controllers\WarehouseE2eController::class, 'warehouseIntakeBuyback'])->name('uniform-return.warehouse-intake');
+        Route::post('uniform-return/{id}/finance-payout', [\App\Http\Controllers\WarehouseE2eController::class, 'financePayoutBuyback'])->name('uniform-return.finance-payout');
         Route::post('uniform-return/{id}/approve-buyback', [\App\Http\Controllers\WarehouseE2eController::class, 'approveBuyback'])->name('uniform-return.approve-buyback');
         Route::post('uniform-return/{id}/reject-buyback', [\App\Http\Controllers\WarehouseE2eController::class, 'rejectBuyback'])->name('uniform-return.reject-buyback');
         Route::post('uniform-return/{id}/apply-credit', [\App\Http\Controllers\WarehouseE2eController::class, 'applyBuybackCredit'])->name('uniform-return.apply-credit');
@@ -483,6 +494,7 @@ Route::group(
         Route::post('goods-receipt/{id}/3way-resubmit', [\App\Http\Controllers\WarehouseE2eController::class, 'resubmitThreeWayInvoice'])->name('goods-receipt.3way-resubmit');
         Route::post('goods-receipt/{id}/record-ap', [\App\Http\Controllers\WarehouseE2eController::class, 'recordAp'])->name('goods-receipt.record-ap');
         Route::post('goods-receipt/{id}/confirm-payment', [\App\Http\Controllers\WarehouseE2eController::class, 'confirmPayment'])->name('goods-receipt.confirm-payment');
+        Route::post('goods-receipt/{id}/vendor-replacement', [\App\Http\Controllers\WarehouseE2eController::class, 'vendorReplacementGoodsReceipt'])->name('goods-receipt.vendor-replacement');
         Route::get('goods-receipt/{id}/print', [\App\Http\Controllers\GoodsReceiptController::class, 'print'])->name('goods-receipt.print');
         Route::resource('goods-receipt', \App\Http\Controllers\GoodsReceiptController::class);
 

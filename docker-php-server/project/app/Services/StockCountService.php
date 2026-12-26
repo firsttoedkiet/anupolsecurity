@@ -6,6 +6,7 @@ use App\Models\StockCount;
 use App\Models\StockCountItem;
 use App\Models\StockItem;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 
 class StockCountService
@@ -18,10 +19,10 @@ class StockCountService
     /**
      * Create a new StockCount snapshot for all items in the warehouse.
      */
-    public function createCount(int $warehouseId, ?string $countDate, ?int $warehouseKeeperId, int $parentId, int $createdBy): StockCount
+    public function createCount(int $warehouseId, ?string $countDate, ?int $warehouseKeeperId, int $parentId, int $createdBy, bool $freezeStockMovements = false): StockCount
     {
-        return DB::transaction(function () use ($warehouseId, $countDate, $warehouseKeeperId, $parentId, $createdBy) {
-            $count = StockCount::create([
+        return DB::transaction(function () use ($warehouseId, $countDate, $warehouseKeeperId, $parentId, $createdBy, $freezeStockMovements) {
+            $attrs = [
                 'parent_id' => $parentId,
                 'count_no' => StockCount::generateCountNo($parentId),
                 'warehouse_id' => $warehouseId,
@@ -29,7 +30,11 @@ class StockCountService
                 'status' => 'draft',
                 'warehouse_keeper_id' => $warehouseKeeperId,
                 'created_by' => $createdBy,
-            ]);
+            ];
+            if (Schema::hasColumn('stock_counts', 'freeze_stock_movements')) {
+                $attrs['freeze_stock_movements'] = $freezeStockMovements;
+            }
+            $count = StockCount::create($attrs);
 
             $items = StockItem::where('parent_id', $parentId)
                 ->where('warehouse_id', $warehouseId)
@@ -286,6 +291,32 @@ class StockCountService
             $locked->save();
 
             return $locked;
+        }, 3);
+    }
+
+    /**
+     * Flow 04 Wave 6: Put a stock count on hold (pending investigation) without adjusting stock.
+     */
+    public function holdAdjustment(StockCount $count, int $userId, string $reason): StockCount
+    {
+        $trimmed = trim($reason);
+        if ($trimmed === '') {
+            throw new InvalidArgumentException('กรุณาระบุเหตุผลการพักรายการตรวจนับ');
+        }
+
+        return DB::transaction(function () use ($count, $userId, $trimmed) {
+            $locked = StockCount::lockForUpdate()->findOrFail($count->id);
+            if (!in_array($locked->status, ['counted', 'verified_pending_approval'], true)) {
+                throw new InvalidArgumentException('สามารถพักรายการได้เฉพาะใบตรวจนับที่นับแล้วหรือรออนุมัติปรับยอดเท่านั้น');
+            }
+
+            $locked->status = 'on_hold';
+            $locked->hold_reason = $trimmed;
+            $locked->held_by = $userId;
+            $locked->held_at = now();
+            $locked->save();
+
+            return $locked->fresh('items.stockItem');
         }, 3);
     }
 }

@@ -28,6 +28,10 @@ class GoodsReceipt extends Model
         'verified_by',
         'verified_at',
         'finance_notes',
+        'vendor_replacement_status',
+        'vendor_replacement_notes',
+        'vendor_reshipped_at',
+        'parent_gr_id',
         'parent_id',
         'created_by',
     ];
@@ -39,6 +43,8 @@ class GoodsReceipt extends Model
         'paid_at' => 'datetime',
         'verified_at' => 'datetime',
         'verified_by' => 'integer',
+        'vendor_reshipped_at' => 'datetime',
+        'parent_gr_id' => 'integer',
     ];
 
     public static $statuses = [
@@ -86,6 +92,11 @@ class GoodsReceipt extends Model
     public function verifier()
     {
         return $this->belongsTo(User::class, 'verified_by');
+    }
+
+    public function parentReceipt()
+    {
+        return $this->belongsTo(self::class, 'parent_gr_id');
     }
 
     public function getTotalReceivedAttribute(): float

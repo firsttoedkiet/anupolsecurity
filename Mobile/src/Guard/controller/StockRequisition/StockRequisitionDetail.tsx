@@ -34,6 +34,7 @@ const statusConfig: Record<string, { label: string; color: string; bg: string }>
   draft: { label: "แบบร่าง", color: "#757575", bg: "#e0e0e0" },
   pending: { label: "รออนุมัติ", color: "#ed6c02", bg: "#fff3e0" },
   submitted: { label: "รอเอกสารแนบ", color: "#e65100", bg: "#fff3e0" },
+  pending_executive_approval: { label: "รอผู้บริหารอนุมัติ", color: "#0277bd", bg: "#e1f5fe" },
   approved: { label: "อนุมัติแล้ว", color: "#1565c0", bg: "#e3f2fd" },
   partially_disbursed: { label: "จ่ายบางส่วน", color: "#0288d1", bg: "#e1f5fe" },
   disbursed: { label: "จ่ายแล้ว", color: "#7b1fa2", bg: "#f3e5f5" },
@@ -289,6 +290,24 @@ const StockRequisitionDetail = () => {
             {detail.delivery_method_label && (
               <Typography sx={{ fontSize: 14, color: secondaryColor }}>
                 <strong>วิธีรับสินค้า:</strong> {detail.delivery_method_label}
+              </Typography>
+            )}
+            {detail.billing_type && (
+              <Typography sx={{ fontSize: 14, color: secondaryColor }}>
+                <strong>ประเภทใบเบิก:</strong>{" "}
+                {detail.billing_type === "no_charge"
+                  ? "ไม่หักค่าใช้จ่าย (No Charge)"
+                  : "คิดค่าใช้จ่าย / หักเงินเดือน"}
+              </Typography>
+            )}
+            {detail.payroll_deduction_status && (
+              <Typography sx={{ fontSize: 14, color: secondaryColor }}>
+                <strong>สถานะหักเงินเดือน:</strong>{" "}
+                {detail.payroll_deduction_status === "deducted"
+                  ? "หักเงินเดือนแล้ว"
+                  : detail.payroll_deduction_status === "pending_deduction"
+                    ? "รอหักเงินเดือน"
+                    : "ไม่หักเงินเดือน"}
               </Typography>
             )}
             <Typography sx={{ fontSize: 14, color: secondaryColor }}>

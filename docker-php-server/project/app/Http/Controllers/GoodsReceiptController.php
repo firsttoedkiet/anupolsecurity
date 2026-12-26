@@ -61,16 +61,27 @@ class GoodsReceiptController extends Controller
             $warehouses = Warehouse::forDropdown();
             $users = User::where('parent_id', parentId())->orWhere('id', parentId())->orderBy('name')->get()->pluck('name', 'id')->prepend(__('-- เลือก --'), '')->toArray();
             $receivedByPoItem = $po ? GoodsReceiptItem::getReceivedByPoItem($po->id) : [];
+            $parentGrId = $request->filled('parent_gr_id') ? (int) $request->input('parent_gr_id') : null;
 
-            return view('goods-receipt.create', compact('po', 'warehouses', 'users', 'receivedByPoItem'));
+            return view('goods-receipt.create', compact('po', 'warehouses', 'users', 'receivedByPoItem', 'parentGrId'));
         }
 
         return redirect()->back()->with('error', __('Permission Denied.'));
     }
 
-    public function createFromPo()
+    public function createFromPo(Request $request)
     {
         if (\Auth::user()->can('create goods receipt')) {
+            $parentGrId = $request->filled('parent_gr_id') ? (int) $request->input('parent_gr_id') : null;
+            if ($request->filled('po_id')) {
+                $poId = is_numeric($request->po_id) ? (int) $request->po_id : (int) decrypt($request->po_id);
+                $params = ['from_po' => encrypt($poId)];
+                if ($parentGrId) {
+                    $params['parent_gr_id'] = $parentGrId;
+                }
+                return redirect()->route('goods-receipt.create', $params);
+            }
+
             $fullyReceivedIds = PurchaseOrder::with('items')
                 ->where('parent_id', parentId())
                 ->where('status', 'submitted')
@@ -86,7 +97,7 @@ class GoodsReceiptController extends Controller
                 ->orderBy('created_at', 'desc')
                 ->paginate(20);
 
-            return view('goods-receipt.create-from-po', compact('purchaseOrders'));
+            return view('goods-receipt.create-from-po', compact('purchaseOrders', 'parentGrId'));
         }
 
         return redirect()->back()->with('error', __('Permission Denied.'));
@@ -175,6 +186,9 @@ class GoodsReceiptController extends Controller
         }
         if (Schema::hasColumn('goods_receipts', 'payment_term_type')) {
             $gr->setAttribute('payment_term_type', $po->payment_term_type ?? 'credit');
+        }
+        if (Schema::hasColumn('goods_receipts', 'parent_gr_id') && $request->filled('parent_gr_id')) {
+            $gr->setAttribute('parent_gr_id', (int) $request->input('parent_gr_id'));
         }
         $gr->save();
 
@@ -382,6 +396,9 @@ class GoodsReceiptController extends Controller
         }
         if (Schema::hasColumn('goods_receipts', 'payment_term_type')) {
             $gr->setAttribute('payment_term_type', $po->payment_term_type ?? 'credit');
+        }
+        if (Schema::hasColumn('goods_receipts', 'parent_gr_id') && $request->filled('parent_gr_id')) {
+            $gr->setAttribute('parent_gr_id', (int) $request->input('parent_gr_id'));
         }
         $gr->save();
 

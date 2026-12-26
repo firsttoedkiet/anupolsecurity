@@ -66,6 +66,7 @@ class StockCountController extends Controller
             'warehouse_id' => 'required|exists:warehouses,id',
             'count_date' => 'required|date',
             'warehouse_keeper_id' => 'nullable|exists:users,id',
+            'freeze_stock_movements' => 'sometimes|boolean',
         ]);
 
         $count = $this->stockCountService->createCount(
@@ -73,7 +74,8 @@ class StockCountController extends Controller
             $validated['count_date'],
             isset($validated['warehouse_keeper_id']) ? (int) $validated['warehouse_keeper_id'] : null,
             (int) parentId(),
-            (int) Auth::id()
+            (int) Auth::id(),
+            $request->boolean('freeze_stock_movements')
         );
 
         return redirect()->route('stock-count.show', $count->id)->with('success', __('สร้างใบตรวจนับสต็อกเรียบร้อยแล้ว'));

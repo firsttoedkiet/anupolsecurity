@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Models\StockItem;
+use App\Models\StockMovement;
 use App\Models\UniformReturn;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
@@ -245,9 +247,10 @@ class UniformReturnService
         int $approverId,
         ?float $overrideRate = null,
         ?float $resalePrice = null,
-        ?float $repairCost = null
+        ?float $repairCost = null,
+        ?string $approvalSignature = null
     ): UniformReturn {
-        return DB::transaction(function () use ($return, $approverId, $overrideRate, $resalePrice, $repairCost) {
+        return DB::transaction(function () use ($return, $approverId, $overrideRate, $resalePrice, $repairCost, $approvalSignature) {
             $locked = UniformReturn::lockForUpdate()->findOrFail($return->id);
 
             if ($locked->approval_status !== 'pending' || $locked->condition_status !== 'usable') {
@@ -280,6 +283,9 @@ class UniformReturnService
             $locked->approval_status = 'approved';
             $locked->approved_by = $approverId;
             $locked->approved_at = now();
+            if ($approvalSignature !== null && Schema::hasColumn('uniform_returns', 'approval_signature')) {
+                $locked->approval_signature = $approvalSignature;
+            }
             $locked->save();
 
             $movement = $this->stockMovementService->receive(
@@ -297,6 +303,196 @@ class UniformReturnService
                 $movement->setAttribute('reference_id', $locked->id);
                 $movement->save();
             }
+
+            return $locked->fresh(['guardUser', 'stockItem', 'secondHandStockItem']);
+        }, 3);
+    }
+
+    /**
+     * Flow 03 Wave 6 Stage 2: Employee agrees or declines the buyback valuation.
+     */
+    public function recordEmployeeAgreement(UniformReturn $return, bool $agreed, ?string $notes = null): UniformReturn
+    {
+        return DB::transaction(function () use ($return, $agreed, $notes) {
+            $locked = UniformReturn::lockForUpdate()->findOrFail($return->id);
+
+            if ($locked->condition_status !== 'usable') {
+                throw new InvalidArgumentException('รายการที่ไม่ผ่านเกณฑ์สภาพชุดไม่สามารถบันทึกการตกลงได้');
+            }
+
+            $locked->employee_agreed = $agreed;
+            $locked->employee_agreed_at = now();
+            if ($agreed) {
+                $locked->approval_status = 'pending';
+            } else {
+                $locked->approval_status = 'cancelled';
+                if (Schema::hasColumn('uniform_returns', 'warehouse_intake_status')) {
+                    $locked->warehouse_intake_status = 'returned_to_employee';
+                }
+            }
+            if ($notes !== null && trim($notes) !== '') {
+                $locked->notes = trim(($locked->notes ? $locked->notes . "\n" : '') . trim($notes));
+            }
+            $locked->save();
+
+            return $locked->fresh(['guardUser', 'stockItem', 'secondHandStockItem']);
+        }, 3);
+    }
+
+    /**
+     * Flow 03 Wave 6 Stage 3: Approver sends buyback back to Warehouse for revision (SoD).
+     */
+    public function sendBackBuyback(UniformReturn $return, int $approverId, string $reason): UniformReturn
+    {
+        $trimmed = trim($reason);
+        if ($trimmed === '') {
+            throw new InvalidArgumentException('กรุณาระบุเหตุผลการส่งกลับแก้ไข');
+        }
+
+        return DB::transaction(function () use ($return, $approverId, $trimmed) {
+            $locked = UniformReturn::lockForUpdate()->findOrFail($return->id);
+
+            if ($locked->approval_status !== 'pending') {
+                throw new InvalidArgumentException('สามารถส่งกลับแก้ไขได้เฉพาะรายการที่รออนุมัติเท่านั้น');
+            }
+
+            if (
+                ($locked->proposed_by !== null && (int) $locked->proposed_by === $approverId)
+                || ($locked->created_by !== null && (int) $locked->created_by === $approverId)
+            ) {
+                throw new InvalidArgumentException('ผู้จัดทำรายการไม่สามารถส่งกลับหรืออนุมัติรายการของตนเองได้ (Maker ≠ Approver)');
+            }
+
+            $locked->approval_status = 'sent_back';
+            $locked->sendback_reason = $trimmed;
+            $locked->save();
+
+            return $locked->fresh(['guardUser', 'stockItem', 'secondHandStockItem']);
+        }, 3);
+    }
+
+    /**
+     * Flow 03 Wave 6 Stage 3b: Warehouse updates valuation and resubmits a sent_back buyback.
+     */
+    public function resubmitBuyback(UniformReturn $return, array $data): UniformReturn
+    {
+        return DB::transaction(function () use ($return, $data) {
+            $locked = UniformReturn::lockForUpdate()->findOrFail($return->id);
+
+            if ($locked->approval_status !== 'sent_back') {
+                throw new InvalidArgumentException('สามารถส่งอนุมัติใหม่ได้เฉพาะรายการที่ถูกส่งกลับแก้ไขเท่านั้น');
+            }
+
+            if (isset($data['refund_rate']) && $data['refund_rate'] !== '' && $data['refund_rate'] !== null) {
+                $locked->refund_rate = (float) $data['refund_rate'];
+                $locked->refund_amount = round((float) $locked->original_price * (int) $locked->quantity * (float) $locked->refund_rate, 2);
+            }
+            if (isset($data['resale_price']) && $data['resale_price'] !== '' && $data['resale_price'] !== null) {
+                $locked->resale_price = (float) $data['resale_price'];
+            }
+            if (array_key_exists('notes', $data) && $data['notes'] !== null) {
+                $locked->notes = trim((string) $data['notes']);
+            }
+
+            $locked->approval_status = 'pending';
+            $locked->sendback_reason = null;
+            $locked->save();
+
+            return $locked->fresh(['guardUser', 'stockItem', 'secondHandStockItem']);
+        }, 3);
+    }
+
+    /**
+     * Flow 03 Wave 6 Stage 4: Warehouse verifies & receives approved uniform into -2ND stock (duplicate-guarded).
+     */
+    public function warehouseIntake(UniformReturn $return, int $userId): UniformReturn
+    {
+        return DB::transaction(function () use ($return, $userId) {
+            $locked = UniformReturn::lockForUpdate()->findOrFail($return->id);
+
+            if ($locked->approval_status !== 'approved') {
+                throw new InvalidArgumentException('รายการต้องได้รับการอนุมัติเครดิตซื้อคืนก่อนรับเข้าสต็อกมือสอง');
+            }
+
+            if ($locked->warehouse_intake_status === 'received') {
+                throw new InvalidArgumentException('รายการนี้รับเข้าสต็อกมือสองเรียบร้อยแล้ว (ป้องกันการรับซ้ำ)');
+            }
+
+            $alreadyReceivedMovement = Schema::hasColumn('stock_movements', 'reference_type')
+                && StockMovement::where('reference_type', 'uniform_return')
+                    ->where('reference_id', $locked->id)
+                    ->exists();
+
+            if (!$alreadyReceivedMovement) {
+                $sourceItem = StockItem::where('parent_id', $locked->parent_id)->lockForUpdate()->findOrFail($locked->stock_item_id);
+                $secondHandItem = $this->findOrCreateSecondHandItem($sourceItem, (float) $locked->resale_price, (int) $locked->parent_id);
+                $locked->second_hand_stock_item_id = $secondHandItem->id;
+
+                $movement = $this->stockMovementService->receive(
+                    $secondHandItem->id,
+                    (int) $locked->quantity,
+                    'คลังรับเข้าชุดมือสอง (ตรวจนับตรงตามอนุมัติ) ' . $locked->return_no,
+                    (int) $locked->parent_id,
+                    $userId,
+                    null,
+                    'URN ' . $locked->return_no
+                );
+
+                if (Schema::hasColumn('stock_movements', 'reference_type')) {
+                    $movement->setAttribute('reference_type', 'uniform_return');
+                    $movement->setAttribute('reference_id', $locked->id);
+                    $movement->save();
+                }
+            }
+
+            $locked->warehouse_intake_status = 'received';
+            $locked->warehouse_verified_by = $userId;
+            $locked->warehouse_verified_at = now();
+            $locked->save();
+
+            return $locked->fresh(['guardUser', 'stockItem', 'secondHandStockItem']);
+        }, 3);
+    }
+
+    /**
+     * Flow 03 Wave 6 Stage 5: Finance review & payout settlement (duplicate-guarded when paid).
+     */
+    public function processFinancePayout(
+        UniformReturn $return,
+        string $action,
+        ?string $paymentInfo,
+        ?UploadedFile $proof,
+        int $userId
+    ): UniformReturn {
+        if (!in_array($action, ['fix_required', 'payment_pending', 'paid'], true)) {
+            throw new InvalidArgumentException('สถานะการจ่ายเงินไม่ถูกต้อง');
+        }
+
+        return DB::transaction(function () use ($return, $action, $paymentInfo, $proof, $userId) {
+            $locked = UniformReturn::lockForUpdate()->findOrFail($return->id);
+
+            if ($locked->approval_status !== 'approved') {
+                throw new InvalidArgumentException('รายการต้องได้รับการอนุมัติก่อนดำเนินการจ่ายเงิน');
+            }
+
+            if ($locked->finance_review_status === 'paid') {
+                throw new InvalidArgumentException('รายการนี้บันทึกการจ่ายเงินเรียบร้อยแล้ว (ป้องกันการจ่ายซ้ำ)');
+            }
+
+            $locked->finance_review_status = $action;
+            if ($paymentInfo !== null && trim($paymentInfo) !== '') {
+                $locked->finance_payment_info = trim($paymentInfo);
+            }
+            if ($proof instanceof UploadedFile) {
+                $locked->finance_payment_proof = $proof->store('warehouse/uniform_payouts', 'public');
+            }
+            if ($action === 'paid') {
+                $locked->finance_paid_at = now();
+                $locked->finance_paid_by = $userId;
+                $locked->accounting_status = 'settled';
+            }
+
+            $locked->save();
 
             return $locked->fresh(['guardUser', 'stockItem', 'secondHandStockItem']);
         }, 3);

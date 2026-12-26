@@ -44,6 +44,16 @@
                                     'required' => false,
                                 ])
                             </div>
+                            <div class="col-12">
+                                <input type="hidden" name="freeze_stock_movements" value="0">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="freeze_stock_movements" name="freeze_stock_movements" value="1" @checked(old('freeze_stock_movements'))>
+                                    <label class="form-check-label fw-medium" for="freeze_stock_movements">
+                                        {{ __('ควบคุม/ระงับการรับ–จ่ายสินค้าระหว่างตรวจนับ') }}
+                                    </label>
+                                </div>
+                                <small class="text-muted">{{ __('เปิดใช้งานเพื่อล็อกความเคลื่อนไหวสต็อกชั่วคราวจนกว่าจะตรวจนับเสร็จสิ้น') }}</small>
+                            </div>
                         </div>
                     </div>
                     <div class="card-footer d-flex justify-content-end gap-2">

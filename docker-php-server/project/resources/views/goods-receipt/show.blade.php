@@ -121,6 +121,95 @@
                         </tfoot>
                     </table>
 
+                    {{-- Flow 02: Vendor Return / Replacement Tracking --}}
+                    @php
+                        $grUserForRepl = Auth::user();
+                        $canPurchasingRepl = $grUserForRepl && ($grUserForRepl->can('manage purchase order') || $grUserForRepl->can('edit purchase order') || $grUserForRepl->can('create purchase order'));
+                        $totalClaimQty = $gr->items->sum(fn ($it) => (float) ($it->claim_qty ?? 0));
+                        $vendorReplStatus = $gr->vendor_replacement_status ?? 'none';
+                        $showVendorReplPanel = !empty($gr->is_claim_required) || $totalClaimQty > 0 || $vendorReplStatus !== 'none' || !empty($gr->parent_gr_id);
+                        $vendorReplBadge = match ($vendorReplStatus) {
+                            'purchasing_contacted' => ['warning text-dark', __('จัดซื้อประสานผู้ขายแล้ว')],
+                            'vendor_reshipped' => ['info text-dark', __('ผู้ขายจัดส่งสินค้าทดแทนแล้ว')],
+                            'resolved' => ['success', __('รับสินค้าทดแทนครบถ้วนแล้ว')],
+                            default => ['secondary', __('รอจัดซื้อประสานผู้ขาย')],
+                        };
+                    @endphp
+                    @if ($showVendorReplPanel)
+                        <div class="wh-3way-card wh-repl-card mb-3">
+                            <div class="wh-3way-header">
+                                <h5 class="wh-3way-title">
+                                    <i class="ti ti-truck-return text-warning"></i>
+                                    {{ __('ติดตามการส่งคืนและรับสินค้าทดแทนจากผู้ขาย') }}
+                                </h5>
+                                <span class="badge bg-{{ $vendorReplBadge[0] }}">{{ $vendorReplBadge[1] }}</span>
+                            </div>
+                            <div class="wh-3way-body">
+                                <div class="wh-summary-strip mb-3">
+                                    <div class="wh-kv-item">
+                                        <div class="wh-kv-label">{{ __('จำนวนที่แจ้งเคลม / ส่งคืน') }}</div>
+                                        <div class="wh-kv-value wh-num">{{ number_format($totalClaimQty, 0) }}</div>
+                                    </div>
+                                    <div class="wh-kv-item">
+                                        <div class="wh-kv-label">{{ __('วันที่ผู้ขายส่งทดแทน') }}</div>
+                                        <div class="wh-kv-value wh-num">
+                                            {{ $gr->vendor_reshipped_at ? \Carbon\Carbon::parse($gr->vendor_reshipped_at)->format('d/m/Y H:i') : '-' }}
+                                        </div>
+                                    </div>
+                                    <div class="wh-kv-item">
+                                        <div class="wh-kv-label">{{ __('บันทึกการประสานงาน') }}</div>
+                                        <div class="wh-kv-value">{{ $gr->vendor_replacement_notes ?? '-' }}</div>
+                                    </div>
+                                    @if (!empty($gr->parent_gr_id))
+                                        <div class="wh-kv-item">
+                                            <div class="wh-kv-label">{{ __('อ้างอิงใบรับของเดิม') }}</div>
+                                            <div class="wh-kv-value">
+                                                <a href="{{ route('goods-receipt.show', encrypt($gr->parent_gr_id)) }}">
+                                                    {{ $gr->parentReceipt?->reference_no ?? ('GR #' . $gr->parent_gr_id) }}
+                                                </a>
+                                            </div>
+                                        </div>
+                                    @endif
+                                </div>
+
+                                @if ($canPurchasingRepl && $vendorReplStatus !== 'resolved')
+                                    <div class="wh-3way-form-box">
+                                        <form method="POST" action="{{ route('goods-receipt.vendor-replacement', $gr->id) }}">
+                                            @csrf
+                                            <div class="row g-3 align-items-end">
+                                                <div class="col-md-12">
+                                                    <label for="vendor_replacement_notes" class="form-label">{{ __('บันทึกการติดตามผู้ขาย / เลขพัสดุส่งทดแทน') }}</label>
+                                                    <input type="text" class="form-control" id="vendor_replacement_notes" name="vendor_replacement_notes" value="{{ old('vendor_replacement_notes', $gr->vendor_replacement_notes) }}" placeholder="{{ __('ระบุรายละเอียดการติดต่อผู้ขายหรือกำหนดส่งสินค้าทดแทน') }}">
+                                                </div>
+                                            </div>
+                                            <div class="d-flex flex-wrap gap-2 mt-3">
+                                                @if ($vendorReplStatus === 'none')
+                                                    <button type="submit" name="action" value="contact_vendor" class="btn btn-warning btn-sm text-dark">
+                                                        <i class="ti ti-phone-call me-1"></i>{{ __('ประสานผู้ขายส่งคืน/เปลี่ยนสินค้า') }}
+                                                    </button>
+                                                @endif
+                                                @if (in_array($vendorReplStatus, ['none', 'purchasing_contacted'], true))
+                                                    <button type="submit" name="action" value="mark_reshipped" class="btn btn-primary btn-sm">
+                                                        <i class="ti ti-truck-delivery me-1"></i>{{ __('ผู้ขายจัดส่งสินค้าทดแทนแล้ว') }}
+                                                    </button>
+                                                @endif
+                                                @if ($gr->purchase_order_id)
+                                                    <a href="{{ route('goods-receipt.create-from-po', ['po_id' => $gr->purchase_order_id, 'parent_gr_id' => $gr->id]) }}" class="btn btn-outline-success btn-sm">
+                                                        <i class="ti ti-package-import me-1"></i>{{ __('เปิดใบรับของทดแทน (GR ใหม่)') }}
+                                                    </a>
+                                                @endif
+                                            </div>
+                                        </form>
+                                    </div>
+                                @elseif (!$canPurchasingRepl && $vendorReplStatus !== 'resolved')
+                                    <div class="alert alert-light border mb-0 text-muted small">
+                                        <i class="ti ti-lock me-1"></i>{{ __('รอฝ่ายจัดซื้อประสานผู้ขายเพื่อส่งสินค้าทดแทน') }}
+                                    </div>
+                                @endif
+                            </div>
+                        </div>
+                    @endif
+
                     {{-- Flow 02: Finance 3-Way Match & Payment Settlement --}}
                     @php
                         $paymentTermType = $gr->payment_term_type ?? $gr->purchaseOrder?->payment_term_type ?? 'credit';

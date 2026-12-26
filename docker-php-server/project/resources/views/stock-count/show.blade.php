@@ -21,11 +21,19 @@
                             $badge = match($stockCount->status) {
                                 'verified' => 'success',
                                 'counted' => 'warning',
+                                'verified_pending_approval' => 'info',
+                                'on_hold' => 'danger',
                                 'rejected' => 'danger',
                                 default => 'secondary',
                             };
+                            $canHoldCount = Auth::user()->can('verify stock count') || Auth::user()->can('approve stock count');
                         @endphp
                         <span class="badge bg-{{ $badge }} ms-1">{{ \App\Models\StockCount::$statuses[$stockCount->status] ?? $stockCount->status }}</span>
+                        @if (!empty($stockCount->freeze_stock_movements))
+                            <span class="badge bg-dark ms-1">
+                                <i class="ti ti-snowflake me-1"></i>{{ __('ระงับการรับ–จ่ายระหว่างนับ') }}
+                            </span>
+                        @endif
                     </h5>
                     <div class="d-flex gap-2">
                         @if (in_array($stockCount->status, ['draft', 'recount', 'rejected'], true) && Auth::user()->can('count stock'))
@@ -48,6 +56,11 @@
                                 <button type="submit" class="btn btn-success btn-sm">{{ __('อนุมัติปรับยอด (ขั้นที่ 3)') }}</button>
                             </form>
                             <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectCountModal">{{ __('ส่งกลับให้นับซ้ำ') }}</button>
+                        @endif
+                        @if (in_array($stockCount->status, ['counted', 'verified_pending_approval'], true) && $canHoldCount)
+                            <button type="button" class="btn btn-outline-warning btn-sm text-dark" data-bs-toggle="modal" data-bs-target="#holdCountModal">
+                                {{ __('ไม่อนุมัติ / พักรายการ (รอตรวจสอบ)') }}
+                            </button>
                         @endif
                         <a href="{{ route('stock-count.index') }}" class="btn btn-outline-secondary btn-sm">{{ __('กลับ') }}</a>
                     </div>
@@ -101,6 +114,15 @@
                         </div>
                     </div>
 
+                    @if ($stockCount->status === 'on_hold')
+                        <div class="alert alert-warning mb-3">
+                            <strong><i class="ti ti-hand-stop me-1"></i>{{ __('พักรายการปรับยอด (รอตรวจสอบเพิ่มเติม)') }}:</strong>
+                            {{ $stockCount->hold_reason ?? '-' }}
+                            @if ($stockCount->held_at)
+                                <span class="text-muted small ms-2 wh-num">({{ \Carbon\Carbon::parse($stockCount->held_at)->format('d/m/Y H:i') }})</span>
+                            @endif
+                        </div>
+                    @endif
                     @if ($stockCount->status === 'rejected' && $stockCount->reject_reason)
                         <div class="alert alert-danger mb-3">
                             <strong>{{ __('เหตุผลที่ส่งกลับ') }}:</strong> {{ $stockCount->reject_reason }}
@@ -114,7 +136,7 @@
                                     <th>#</th>
                                     <th>{{ __('รหัสสินค้า') }}</th>
                                     <th>{{ __('ชื่อสินค้า') }}</th>
-                                    @if (in_array($stockCount->status, ['counted', 'verified'], true))
+                                    @if (in_array($stockCount->status, ['counted', 'verified_pending_approval', 'on_hold', 'verified'], true))
                                         <th class="text-center">{{ __('ยอดระบบ') }}</th>
                                         <th class="text-center">{{ __('ยอดนับจริง') }}</th>
                                         <th class="text-center">{{ __('ผลต่าง') }}</th>
@@ -128,7 +150,7 @@
                                         <td>{{ $idx + 1 }}</td>
                                         <td>{{ $item->stockItem?->equipment_code ?? '-' }}</td>
                                         <td>{{ $item->stockItem?->name ?? '-' }}</td>
-                                        @if (in_array($stockCount->status, ['counted', 'verified'], true))
+                                        @if (in_array($stockCount->status, ['counted', 'verified_pending_approval', 'on_hold', 'verified'], true))
                                             <td class="text-center wh-num">{{ $item->system_qty }}</td>
                                             <td class="text-center wh-num">{{ $item->counted_qty ?? '-' }}</td>
                                             <td class="text-center wh-num fw-bold {{ $item->diff_qty < 0 ? 'text-danger' : ($item->diff_qty > 0 ? 'text-success' : '') }}">
@@ -163,6 +185,29 @@
                         <div class="modal-footer">
                             <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
                             <button type="submit" class="btn btn-danger">{{ __('ยืนยันส่งกลับ') }}</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    @endif
+    @if (in_array($stockCount->status, ['counted', 'verified_pending_approval'], true) && $canHoldCount)
+        <div class="modal fade wh-modal-safe" id="holdCountModal" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form method="POST" action="{{ route('stock-count.hold-adjustment', $stockCount->id) }}">
+                        @csrf
+                        <div class="modal-header">
+                            <h5 class="modal-title">{{ __('ไม่อนุมัติ / พักรายการ (รอตรวจสอบ)') }}</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <label for="hold_reason" class="form-label">{{ __('เหตุผลการพักรายการ') }} <span class="text-danger">*</span></label>
+                            <textarea name="hold_reason" id="hold_reason" rows="3" class="form-control" required placeholder="{{ __('ระบุเหตุผลที่ต้องพักรายการเพื่อตรวจสอบเพิ่มเติม') }}"></textarea>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+                            <button type="submit" class="btn btn-warning text-dark">{{ __('ยืนยันพักรายการ') }}</button>
                         </div>
                     </form>
                 </div>

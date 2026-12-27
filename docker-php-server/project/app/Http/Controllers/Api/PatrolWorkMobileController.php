@@ -58,7 +58,7 @@ class PatrolWorkMobileController extends Controller
 
             return [
                 'visit_day' => $day,
-                'visit_day_display' => $day ? Carbon::parse($day)->timezone($tz)->format('d/m/Y') : null,
+                'visit_day_display' => $day ? btDate(Carbon::parse($day)->timezone($tz)) : null,
                 'visits_count' => (int) ($row->visits_count ?? 0),
                 'sites_count' => (int) ($row->sites_count ?? 0),
                 'first_check_in_display' => $firstIn ? $firstIn->format('H:i') : null,
@@ -105,8 +105,8 @@ class PatrolWorkMobileController extends Controller
                 'id' => $visit->id,
                 'site_label' => $loc ? $loc->mainSiteShortLabel() : '—',
                 'client_name' => $loc?->client?->users?->name ?? '—',
-                'check_in_display' => $visit->check_in_at?->timezone($tz)->format('d/m/Y H:i'),
-                'check_out_display' => $visit->check_out_at?->timezone($tz)->format('d/m/Y H:i'),
+                'check_in_display' => $visit->check_in_at ? btDate($visit->check_in_at->timezone($tz), 'd/m/Y H:i') : null,
+                'check_out_display' => $visit->check_out_at ? btDate($visit->check_out_at->timezone($tz), 'd/m/Y H:i') : null,
                 'duration_text' => $durationText,
                 'check_in_photo_url' => $visit->check_in_photo
                     ? asset('storage/patrol-work-visits/'.$visit->check_in_photo)
@@ -123,7 +123,7 @@ class PatrolWorkMobileController extends Controller
             'status' => 'success',
             'data' => [
                 'visit_day' => $date,
-                'visit_day_display' => Carbon::parse($date)->timezone($tz)->format('d/m/Y'),
+                'visit_day_display' => btDate(Carbon::parse($date)->timezone($tz)),
                 'visits' => $items,
             ],
         ]);

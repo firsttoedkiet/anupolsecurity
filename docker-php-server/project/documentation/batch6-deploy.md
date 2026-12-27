@@ -16,8 +16,11 @@
   ตรวจว่าไม่มีใครอัปไฟล์ >25MB จริง (validators ใหม่ผูก `config/uploads.php` แก้ด้วย env `UPLOAD_MAX_*_KB`)
 - **signed download URLs (15 นาที)**: ลิงก์ในหน้า exports / quotation / contract / template
   ต้องเปิดหน้าใหม่ก่อนกด — ลิงก์เก่าที่คัดลอกไว้จะ 403 (ตั้งใจตาม TOR)
-- **SYS-20 พ.ศ.**: ฝั่ง web/PDF/LINE ใช้ `btDate()` ครบแล้ว — **ยังไม่ได้แก้ API JSON**
-  (Api/*Controller ~130 จุด) เพราะเป็น contract กับแอปมือถือ ต้องตกลงทีม mobile ก่อน
+- **SYS-20 พ.ศ.**: ฝั่ง web/PDF/LINE ใช้ `btDate()` ครบแล้ว และ **batch 7.2 แปลง API JSON ต่อ**
+  — เฉพาะ field display (`d/m/Y`, `d/m/Y H:i` ~72 จุด ใน Api/*Controller 12 ไฟล์) เป็น พ.ศ.
+  โดยคงรูป string เดิม (แอป display ตรง ๆ ไม่ต้องแก้แอป) — **field machine-readable**
+  (`Y-m-d`, `_ymd`, `today`, ISO ใน raw model) **คง ค.ศ. ตาม contract เดิม** เพราะแอปอาจ
+  parse/sendกลับ หรือคำนวณต่อ — ถ้าทีม mobile จะให้อันใดเป็น พ.ศ. เพิ่ม แจ้งมาเป็นราย field
 - **วันหยุด**: catalog + จอตั้งค่าแล้ว แต่ logic ผู้ใช้ (ใครได้หยุดจริง — ออฟฟิต/รปภ.)
   รอ owner decision ตามที่ flag ไว้ใน HelpRegistry/code comment
 

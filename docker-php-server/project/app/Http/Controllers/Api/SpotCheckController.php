@@ -124,7 +124,7 @@ class SpotCheckController extends Controller
                         [$lat, $lng] = $this->resolveSpotCheckCoordinates($pc);
                         $rounds[] = [
                             'checked_at' => $pc->checked_at?->toIso8601String(),
-                            'checked_at_display' => $pc->checked_at?->format('d/m/Y H:i'),
+                            'checked_at_display' => btDate($pc->checked_at, 'd/m/Y H:i'),
                             'status' => $pc->status ?? SpotCheck::STATUS_NORMAL,
                             'notes' => $pc->notes,
                             'photo_url' => $pc->photo ? asset('storage/upload/spot-check/' . $pc->photo) : null,
@@ -140,7 +140,7 @@ class SpotCheckController extends Controller
                     $base['spot_check'] = [
                         'id' => $sc->id,
                         'checked_at' => $sc->checked_at?->toIso8601String(),
-                        'checked_at_display' => $sc->checked_at?->format('d/m/Y H:i'),
+                        'checked_at_display' => btDate($sc->checked_at, 'd/m/Y H:i'),
                         'status' => $sc->status ?? SpotCheck::STATUS_NORMAL,
                         'notes' => $sc->notes,
                         'photo_url' => $sc->photo ? asset('storage/upload/spot-check/' . $sc->photo) : null,
@@ -238,7 +238,7 @@ class SpotCheckController extends Controller
             $summary = [
                 'client_location_id' => $clientLocationId,
                 'date' => $date,
-                'date_display' => Carbon::parse($date)->format('d/m/Y'),
+                'date_display' => btDate($date),
                 'site_name' => $location->site_name ?? '-',
                 'client_name' => $clientName !== '' ? $clientName : '-',
                 'total_points_on_site' => count($subSites),
@@ -687,7 +687,7 @@ class SpotCheckController extends Controller
             $shiftText = null;
             if ($c->attendance) {
                 $att = $c->attendance;
-                $d = $att->date ? \Carbon\Carbon::parse($att->date)->format('d/m/Y') : '';
+                $d = $att->date ? btDate($att->date) : '';
                 $s = $att->start_time ? \Carbon\Carbon::parse($att->start_time)->format('H:i') : '';
                 $e = $att->end_time ? \Carbon\Carbon::parse($att->end_time)->format('H:i') : '';
                 $shiftText = trim($d . ($s ? ' ' . $s : '') . ($e ? ' - ' . $e : ''));

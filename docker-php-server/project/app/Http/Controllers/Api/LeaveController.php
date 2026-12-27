@@ -481,12 +481,12 @@ class LeaveController extends Controller
             return array_merge($base, [
                 'leave_id'   => $item->id,
                 'type'       => $base['type_label'],
-                'start_date' => $start->format('d/m/Y'),
-                'end_date'   => $end->format('d/m/Y'),
+                'start_date' => btDate($start),
+                'end_date'   => btDate($end),
                 'duration'   => ($item->leave_unit ?? 'day') === 'hour'
                     ? ($item->hourly_hours ? round((float) $item->hourly_hours, 1) . ' ชม.' : '-')
                     : ($days . ' วัน'),
-                'created_at' => $item->created_at->format('d/m/Y H:i'),
+                'created_at' => btDate($item->created_at, 'd/m/Y H:i'),
             ]);
         });
 

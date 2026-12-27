@@ -721,11 +721,11 @@ class WithdrawMoneyController extends Controller
                 'withdrawal_type_label' => $label,
                 'amount' => $row->amount,
                 'withdraw_date' => $dateStr,
-                'withdraw_date_display' => $dateStr ? Carbon::parse($dateStr)->format('d/m/Y') : '-',
+                'withdraw_date_display' => $dateStr ? btDate($dateStr) : '-',
                 'status' => $row->status,
                 'status_label' => $this->getStatusLabel($row->status),
                 'notes' => null,
-                'created_at' => $record?->created_at?->format('d/m/Y H:i') ?? '',
+                'created_at' => btDate($record?->created_at, 'd/m/Y H:i') ?? '',
                 'reserve_type' => $record?->type,
                 'item_count' => $record?->items?->count() ?? 0,
             ];
@@ -772,11 +772,11 @@ class WithdrawMoneyController extends Controller
             'withdrawal_type_label' => WithdrawMoney::withdrawalTypeLabel($item->withdrawal_type),
             'amount' => (float) $item->amount,
             'withdraw_date' => $item->withdraw_date?->format('Y-m-d'),
-            'withdraw_date_display' => $item->withdraw_date?->format('d/m/Y'),
+            'withdraw_date_display' => btDate($item->withdraw_date),
             'status' => $item->status,
             'status_label' => $this->getStatusLabel($item->status),
             'notes' => $item->notes,
-            'created_at' => $item->created_at?->format('d/m/Y H:i'),
+            'created_at' => btDate($item->created_at, 'd/m/Y H:i'),
         ];
 
         if ($includeGuard) {

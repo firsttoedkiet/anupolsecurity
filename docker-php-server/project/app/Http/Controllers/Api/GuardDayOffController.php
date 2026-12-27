@@ -63,8 +63,8 @@ class GuardDayOffController extends Controller
                 'range_end' => $row->range_end?->format('Y-m-d'),
                 'note' => $row->note,
                 'label' => $isSingle
-                    ? ($row->off_date?->format('Y-m-d') ?? '')
-                    : trim(($row->range_start?->format('Y-m-d') ?? '').' — '.($row->range_end?->format('Y-m-d') ?? '')),
+                    ? btDate($row->off_date)
+                    : trim(btDate($row->range_start).' — '.btDate($row->range_end)),
             ];
         })->values()->all();
 
@@ -108,8 +108,8 @@ class GuardDayOffController extends Controller
                 'range_end' => $row->range_end?->format('Y-m-d'),
                 'note' => $row->note ?? '',
                 'label' => $isSingle
-                    ? ($row->off_date?->format('Y-m-d') ?? '')
-                    : trim(($row->range_start?->format('Y-m-d') ?? '').' — '.($row->range_end?->format('Y-m-d') ?? '')),
+                    ? btDate($row->off_date)
+                    : trim(btDate($row->range_start).' — '.btDate($row->range_end)),
             ],
         ]);
     }

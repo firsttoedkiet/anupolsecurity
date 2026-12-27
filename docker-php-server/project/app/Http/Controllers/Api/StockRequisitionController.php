@@ -218,8 +218,8 @@ class StockRequisitionController extends Controller
                 'total_amount' => $totalAmount,
                 'status' => $item->status,
                 'status_label' => StockRequisition::$statuses[$item->status] ?? $item->status,
-                'requisition_date' => ($item->requisition_date ?? $item->created_at)->format('d/m/Y'),
-                'created_at' => $item->created_at->format('d/m/Y'),
+                'requisition_date' => btDate(($item->requisition_date ?? $item->created_at)),
+                'created_at' => btDate($item->created_at),
             ];
         });
 
@@ -395,8 +395,8 @@ class StockRequisitionController extends Controller
                 'total_amount' => $totalAmount,
                 'status' => $item->status,
                 'status_label' => StockRequisition::$statuses[$item->status] ?? $item->status,
-                'requisition_date' => ($item->requisition_date ?? $item->created_at)->format('d/m/Y'),
-                'created_at' => $item->created_at->format('d/m/Y'),
+                'requisition_date' => btDate(($item->requisition_date ?? $item->created_at)),
+                'created_at' => btDate($item->created_at),
             ];
         });
 
@@ -616,7 +616,7 @@ class StockRequisitionController extends Controller
             'warehouse_name' => $req->warehouse?->name ?? '-',
             'status' => $req->status,
             'status_label' => StockRequisition::$statuses[$req->status] ?? $req->status,
-            'requisition_date' => ($req->requisition_date ?? $req->created_at)->format('d/m/Y'),
+            'requisition_date' => btDate(($req->requisition_date ?? $req->created_at)),
             'signed_attachment_url' => $req->signed_attachment
                 ? asset('storage/upload/stock-requisition/' . $req->signed_attachment)
                 : null,
@@ -625,11 +625,11 @@ class StockRequisitionController extends Controller
                 : null,
             'items' => $items,
             'total_amount' => $totalAmount,
-            'disbursed_at' => $req->disbursed_at?->format('d/m/Y H:i'),
+            'disbursed_at' => btDate($req->disbursed_at, 'd/m/Y H:i'),
             'disburser_name' => $req->disburser?->name,
-            'received_at' => $req->received_at?->format('d/m/Y H:i'),
+            'received_at' => btDate($req->received_at, 'd/m/Y H:i'),
             'receiver_name' => $req->receiver?->name,
-            'created_at' => $req->created_at->format('d/m/Y'),
+            'created_at' => btDate($req->created_at),
         ];
     }
 

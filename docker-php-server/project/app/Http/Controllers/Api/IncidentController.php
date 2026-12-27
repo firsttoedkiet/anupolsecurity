@@ -370,7 +370,7 @@ class IncidentController extends Controller
                 'client_name' => $item->clients ? $item->clients->name : '-',
                 'incident_location' => $item->incident_location,
                 'severity' => $item->severity ?? 'general',
-                'date_time' => $item->date_time ? Carbon::parse($item->date_time)->format('d/m/Y H:i') : '-',
+                'date_time' => $item->date_time ? btDate($item->date_time, 'd/m/Y H:i') : '-',
             ];
         })->values()->all();
 

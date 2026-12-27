@@ -50,12 +50,12 @@ class AcceptTheDebtController extends Controller
             return [
                 'id' => $item->id,
                 'document_no' => $item->document_no,
-                'document_date' => $item->document_date?->format('d/m/Y'),
+                'document_date' => btDate($item->document_date),
                 'debtor_name' => $item->debtor_name,
                 'amount' => (float) $item->amount,
                 'status' => $item->status,
                 'status_label' => $item->status === AcceptTheDebt::STATUS_COMPLETED ? 'เสร็จสิ้น' : 'รอดำเนินการ',
-                'created_at' => $item->created_at?->format('d/m/Y H:i'),
+                'created_at' => btDate($item->created_at, 'd/m/Y H:i'),
             ];
         });
 
@@ -97,7 +97,7 @@ class AcceptTheDebtController extends Controller
 
         $installments = $record->installments->map(function ($i) {
             return [
-                'installment_date' => $i->installment_date?->format('d/m/Y'),
+                'installment_date' => btDate($i->installment_date),
                 'amount' => (float) $i->amount,
             ];
         })->values()->all();
@@ -107,15 +107,15 @@ class AcceptTheDebtController extends Controller
             'data' => [
                 'id' => $record->id,
                 'document_no' => $record->document_no,
-                'document_date' => $record->document_date?->format('d/m/Y'),
+                'document_date' => btDate($record->document_date),
                 'debtor_name' => $record->debtor_name,
                 'employee_code' => $record->employee_code,
-                'start_date' => $record->start_date?->format('d/m/Y'),
+                'start_date' => btDate($record->start_date),
                 'department' => $record->department,
                 'company_name' => $record->company_name,
                 'amount' => (float) $record->amount,
                 'description' => $record->description,
-                'incident_date' => $record->incident_date?->format('d/m/Y'),
+                'incident_date' => btDate($record->incident_date),
                 'status' => $record->status,
                 'status_label' => $record->status === AcceptTheDebt::STATUS_COMPLETED ? 'เสร็จสิ้น' : 'รอดำเนินการ',
                 'attachment' => $record->attachment,
@@ -123,7 +123,7 @@ class AcceptTheDebtController extends Controller
                     ? url('storage/upload/accept-the-debt/' . $record->attachment)
                     : null,
                 'installments' => $installments,
-                'created_at' => $record->created_at?->format('d/m/Y H:i'),
+                'created_at' => btDate($record->created_at, 'd/m/Y H:i'),
             ],
         ]);
     }
@@ -163,13 +163,13 @@ class AcceptTheDebtController extends Controller
             return [
                 'id' => $item->id,
                 'document_no' => $item->document_no,
-                'document_date' => $item->document_date?->format('d/m/Y'),
+                'document_date' => btDate($item->document_date),
                 'debtor_name' => $item->debtor_name,
                 'guard_name' => $guardName ?? '-',
                 'amount' => (float) $item->amount,
                 'status' => $item->status,
                 'status_label' => $item->status === AcceptTheDebt::STATUS_COMPLETED ? 'เสร็จสิ้น' : 'รอดำเนินการ',
-                'created_at' => $item->created_at?->format('d/m/Y H:i'),
+                'created_at' => btDate($item->created_at, 'd/m/Y H:i'),
             ];
         });
 
@@ -212,7 +212,7 @@ class AcceptTheDebtController extends Controller
 
         $installments = $record->installments->map(function ($i) {
             return [
-                'installment_date' => $i->installment_date?->format('d/m/Y'),
+                'installment_date' => btDate($i->installment_date),
                 'installment_date_ymd' => $i->installment_date?->format('Y-m-d'),
                 'amount' => (float) $i->amount,
             ];
@@ -224,17 +224,17 @@ class AcceptTheDebtController extends Controller
                 'id' => $record->id,
                 'guard_id' => $record->guard_id,
                 'document_no' => $record->document_no,
-                'document_date' => $record->document_date?->format('d/m/Y'),
+                'document_date' => btDate($record->document_date),
                 'document_date_ymd' => $record->document_date?->format('Y-m-d'),
                 'debtor_name' => $record->debtor_name,
                 'employee_code' => $record->employee_code,
-                'start_date' => $record->start_date?->format('d/m/Y'),
+                'start_date' => btDate($record->start_date),
                 'start_date_ymd' => $record->start_date?->format('Y-m-d'),
                 'department' => $record->department,
                 'company_name' => $record->company_name,
                 'amount' => (float) $record->amount,
                 'description' => $record->description,
-                'incident_date' => $record->incident_date?->format('d/m/Y'),
+                'incident_date' => btDate($record->incident_date),
                 'incident_date_ymd' => $record->incident_date?->format('Y-m-d'),
                 'status' => $record->status,
                 'status_label' => $record->status === AcceptTheDebt::STATUS_COMPLETED ? 'เสร็จสิ้น' : 'รอดำเนินการ',
@@ -243,7 +243,7 @@ class AcceptTheDebtController extends Controller
                     ? url('storage/upload/accept-the-debt/' . $record->attachment)
                     : null,
                 'installments' => $installments,
-                'created_at' => $record->created_at?->format('d/m/Y H:i'),
+                'created_at' => btDate($record->created_at, 'd/m/Y H:i'),
             ],
         ]);
     }

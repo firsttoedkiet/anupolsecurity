@@ -86,6 +86,7 @@ class AuditReferenceIntegrity extends Command
         $findings = [
             'probe' => $this->probeTargets($sample),
             'dup' => $this->duplicateCodes(),
+            'collide' => $this->codeCollisions(),
             'orphan' => $this->orphanCodes(),
         ];
 
@@ -96,7 +97,8 @@ class AuditReferenceIntegrity extends Command
             [
                 ['คอลัมน์อ้างอิงที่เป้าหมายไม่ชัด (probe ≠100%)', count($findings['probe']['ambiguous'])],
                 ['คอลัมน์อ้างอิงที่ไม่ match เป้าหมายหลัก (ต้องดู ORPHAN)', count($findings['probe']['unmatched'])],
-                ['code ซ้ำภายใน tenant เดียว (ไม่รวมทะเบียนพนักงาน)', count($findings['dup']['within'])],
+                ['code ซ้ำในฟอร์ม (อาจเป็นคนเดิม — ดู COLLIDE ประกอบ)', count($findings['dup']['within'])],
+                ['COLLIDE: code เดียวใช้โดยหลายคน/หลายบัญชี (อันตรายจริง)', $findings['collide']['n']],
                 ['ทะเบียนพนักงาน (registers) มี code ซ้ำ — บล็อก unique', $findings['dup']['registry']],
                 ['code ใช้จริงแต่ไม่มีในทะเบียน', count($findings['orphan'])],
             ]
@@ -106,6 +108,9 @@ class AuditReferenceIntegrity extends Command
             $this->line('ตัวอย่างรายละเอียด (สูงสุด 10 รายการ/หมวด):');
             foreach ($findings['dup']['rows'] as $r) {
                 $this->line('  DUP  ' . $r);
+            }
+            foreach ($findings['collide']['rows'] as $r) {
+                $this->line('  COLLIDE  ' . $r);
             }
             foreach (array_slice($findings['orphan'], 0, 10) as $t) {
                 $this->line('  MISSING  ' . $t);
@@ -231,6 +236,62 @@ class AuditReferenceIntegrity extends Command
         }
 
         return ['registry' => count($registryDup), 'within' => $within, 'rows' => $rowsOut];
+    }
+
+    /**
+     * COLLIDE — employee_code เดียวแต่ใช้โดยหลายคน (ต่าง guard_id/employee_user_id กัน)
+     * ต่างจาก DUP ธรรมดา: คนเดียวลา 19 ครั้ง = ปกติ, code เดียวคนละคน = SYS-01 จริง
+     */
+    private function codeCollisions(): array
+    {
+        $this->newLine();
+        $this->info('--- 2b) COLLIDE: code เดียว → หลายคน ---');
+
+        $rows = [];
+        $total = 0;
+        foreach (self::CODE_COLUMNS as [$table, $col]) {
+            if (! $this->tableHas($table, $col)) {
+                continue;
+            }
+            $anchor = null;
+            foreach (['guard_id', 'employee_user_id', 'user_id'] as $cand) {
+                if ($this->tableHas($table, $cand)) {
+                    $anchor = $cand;
+
+                    break;
+                }
+            }
+            if (! $anchor) {
+                $this->line(sprintf('%-32s ไม่มีคอลัมน์ระบุตัวตน — ข้าม collision', $table));
+
+                continue;
+            }
+            $parentCol = $this->tableHas($table, 'parent_id') ? 'parent_id' : null;
+            $q = DB::table($table)->whereNotNull($col)->where($col, '!=', '')
+                ->whereRaw("TRIM(`$col`) NOT REGEXP '^-+$'");
+            $sel = "`$col`, COUNT(DISTINCT $anchor) people, COUNT(*) rows_n" . ($parentCol ? ", $parentCol" : '');
+            $groups = $parentCol ? [$col, $parentCol] : [$col];
+            $hits = $q->selectRaw($sel)->groupBy($groups)->having('people', '>', 1)->orderByDesc('people')->get();
+            $total += count($hits);
+            $this->line(sprintf('%-32s (%s): %d code ใช้โดย ≥2 คน', $table, $anchor, count($hits)));
+            foreach ($hits->take(3) as $h) {
+                $rows[] = "$table.$col={$h->$col} → {$h->people} คน / {$h->rows_n} แถว";
+                $this->line('    e.g. code=' . $h->$col . ' → ' . $h->people . ' accounts (' . $h->rows_n . ' แถว)');
+            }
+
+            // กลับด้าน: คนเดิมแต่ code เปลี่ยน — ประวัติคนเดียวกันแตกเป็นหลายสาย
+            $q2 = DB::table($table)->whereNotNull($anchor)->whereNotNull($col)->where($col, '!=', '');
+            $sel2 = "$anchor, COUNT(DISTINCT `$col`) codes" . ($parentCol ? ", $parentCol" : '');
+            $groups2 = $parentCol ? [$anchor, $parentCol] : [$anchor];
+            $drift = $q2->selectRaw($sel2)->groupBy($groups2)->having('codes', '>', 1)->orderByDesc('codes')->get();
+            $this->line(sprintf('%-32s : %d คนที่มี >1 code ในตารางนี้ (code drift)', $table, count($drift)));
+            if (count($drift) > 0) {
+                $top = $drift->first();
+                $rows[] = "$table anchor={$top->$anchor} มี {$top->codes} code (drift)";
+            }
+        }
+
+        return ['n' => $total, 'rows' => $rows];
     }
 
     private function orphanCodes(): array

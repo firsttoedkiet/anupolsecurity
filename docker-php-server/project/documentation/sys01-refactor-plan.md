@@ -39,6 +39,24 @@
 3. `Leave.php:93` relation `user()` ชี้ไป Guard ทั้งที่ `guard_id` เป็น users.id — ตั้งชื่อกลับด้าน (unused แต่เป็นกับดัก)
 4. `InvoicePayment.user_id` ไม่เคยถูกเขียนแต่ `ClientController.php:446` ใช้บล็อกการลบ → check ไม่เคยทำงานจริง
 
+### 1.4 ผลสแกน DB dev จริง (27 ธ.ค. 2569 — dump `anupol_dev`, users 993 / guards 874 / 211 ตาราง)
+
+**ต้นตอใหญ่สุดไม่ใช่ registry แต่คือ `guards.guard_id` เองที่ซ้ำ:**
+- guards 874 แถว แต่ distinct `guard_id` มีเพียง **373** → **65 กลุ่มซ้ำ ครอบคลุม 566 แถว** (สูงสุด ×14,
+  เกิดจาก import สร้างทีละหลายแถวในวินาทีเดียว — race แบบ max+1 ที่ TOR ชี้ เกิดจริงในข้อมูลแล้ว)
+- registry ใช้ prefix `#ANP-` จาก `settings.guard_number_prefix` เดียวกับเลข guard → inherit ความซ้ำ:
+  **26 กลุ่มซ้ำ (205 แถว) โดย 23 กลุ่ม map กลับ guard_id ที่ซ้ำ — 183 แถวเป็นคนละคนจริง (ชื่อ/NID ต่างกัน)**
+
+**guard_id orphan ใน 6 ตาราง transaction (4,233 แถว — ซ่อมอัตโนมัติได้ 4,147):**
+- 4,020 แถว = เก็บ `guards.id` ผิด namespace (แก้ได้ 100% ผ่าน `guards.user_id`)
+- 127 แถว = เก็บเลข running (`371/372/266`) ผิดแบบ (แต่ละค่าชี้ guard เดียว — resolve ได้)
+- 86 แถว = user ถูกลบจริง (ต้อง archive/จับคู่มือ)
+- แยกอีกชั้น: 431 แถวที่ guard_id เป็น user จริงแต่ **ไม่ใช่ guard** (withdraw_money 238) — ต้องเช็คเจตนา
+
+**COLLIDE (code เดียว → หลายคน):** `resignation_forms` 15/102 code (14.7%) เช่น `#ANP-037` → 7 บัญชี
+| `leaves` ไม่ collision เพราะ 98.6% เป็น numeric (users.id) — แต่ 42/757 resolve ไม่เจอ + drift 12 คน
+(คนเดิมแต่ code เปลี่ยน) — **ตาราง transaction ห้ามใช้ code เป็น join key เด็ดขาด ใช้ id**
+
 ## 2. เครื่องมือขั้น 0 (เสร็จแล้ว — 80716df เป็นต้นไป)
 `php artisan sys:audit-references [--sample=N] [--details]` — อ่านอย่างเดียว 3 หมวด:
 - **PROBE**: ทุกคอลัมน์ client_id/guard_id/employee_user_id — สุ่มค่าจริงแล้ว join กับทุกเป้าหมายที่เป็นไปได้
@@ -49,13 +67,19 @@ Test: `tests/Feature/AuditReferenceIntegrityTest.php` (read-only guarantee + ท
 
 ## 3. แผนขั้น 1–3 (แก้จริง)
 
-### ขั้น 1 — ทะเบียนพนักงานเป็นแหล่งเดียว (ไม่แตะ API mobile)
-1. รัน probe บนสำเนา DB production → รายการ code ซ้ำ/orphan จริง
-2. เคลียร์ข้อมูล: owner ยืนยันการ merge code ที่ซ้ำ (ทะเบียนกลาง `#GRD-` vs รูปแบบอื่น)
-3. แก้จุดเขียนทั้ง 4 ให้เรียก helper เดียว `EmployeeCode::forGuard(User $guard)` → รูปแบบ canonical
-4. ฟอร์มเก่ายังเก็บ snapshot ข้อความเดิม (ไม่ backfill เนื้อหา — เก็บ `employee_code` เดิมไว้เป็นหลักฐานวันที่ยื่น) แต่ผูก
-   `employee_user_id` เพิ่ม (nullable → backfill → enforce)
-5. ใส่ unique `(parent_id, employee_code)` บนทะเบียนกลาง **เมื่อ DUP = 0**
+### ขั้น 1 — อุดต้นตอตัวเลขก่อน (เรียงใหม่จากผล dev DB 27 ธ.ค.)
+1. **ซ่อม `guards.guard_id` ก่อนสิ่งอื่น** (root cause): ออกเลขใหม่ให้ 566 แถวที่ซ้ำ (รักษาแถวเก่าที่อ้างถึงอยู่
+   — renumber ตัวที่ไม่มีใคร reference) → ใส่ `unique(parent_id, guard_id)`; สลับสร้างเลขเป็น atomic
+   ผ่าน `document_sequences` ที่มีอยู่แล้ว (ร่วมกันกับ MK-06) ไม่ใช่ max+1
+2. Backfill `guard_id` ผิด namespace 4,020 แถวใน 6 ตาราง transaction → users.id (ผ่าน guards.user_id,
+   dry-run แสดงผลก่อน commit) — แยก commit ต่อตาราง
+3. registry: split 183 แถวคนละคนในกลุ่ม code เดียว (owner ยืนยันชื่อต่อกลุ่ม) + แก้ #ANP-023 ×2 (คนเดิม) →
+   ใส่ `unique(parent_id, employee_code)`
+4. ตั้ง prefix แยก `employee_code_prefix` (เช่น `#EMP-`) ใน settings ต่อ tenant แทนการแชร์ namespace กับเลข guard
+5. แก้จุดเขียน 4 รูปแบบให้เรียก helper เดียว `EmployeeCode::forGuard()`; ฟอร์มเก่าเก็บ snapshot ข้อความเดิม
+   (ไม่ backfill เนื้อหา — เป็นหลักฐานวันที่ยื่น) แต่ผูก `employee_user_id` เพิ่ม (nullable → backfill → enforce)
+6. ตาราง transaction ทุกตัว: query/join ใช้ `guard_id` (users.id) เท่านั้น — ห้ามเทียบ employee_code
+   (เพิ่ม guard ใน code review checklist; COLLIDE check ใน `sys:audit-references` ใช้เฝ้าต่อ)
 
 ### ขั้น 2 — แยก client anchor ให้ชัด (ต้องคุยทีม mobile 1 ครั้ง)
 1. เปลี่ยนชื่อคอลัมน์ที่กำกวมผ่าน migration ที่ rename + คง view/alias เดิม: กลุ่ม A → `client_user_id`,

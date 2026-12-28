@@ -6,7 +6,7 @@
 
 ### 2026-12-29 — คลัง: ปรับให้ตรง Draw.io ทุกกล่องก่อนส่งมอบ
 
-- **สถานะ** โค้ดเสร็จและผ่านเทสต์แล้ว ไม่มี migration และไม่ต้อง build แอปมือถือ ยังไม่ขึ้น Production
+- **สถานะ** ขึ้น Dev แล้วเมื่อ 2026-12-29 ไม่มี migration และไม่ต้อง build แอปมือถือ ยังไม่ขึ้น Production ของเดิมบน Dev อยู่ที่ `/root/backups/dev-pre-05d8d2cb`
 - **เหตุผล** ตรวจ Flow 01–05 ของ Draw.io ทีละกล่อง พบการแจ้งเตือนขาดเกือบทุกขั้น คิวงานบนภาพรวมไม่ครบ และกฎบางข้อไม่ตรงภาพ
 - **แจ้งเตือน** ทุกขั้นที่ภาพเขียนว่าแจ้งส่งเข้ากระดิ่งของผู้ที่ต้องทำต่อ `sendToPermissions()` ใน [WarehouseNotifier](../../docker-php-server/project/app/Services/Warehouse/WarehouseNotifier.php) หาผู้รับจากสิทธิ์และไม่ส่งให้ผู้กดเอง ใบขอซื้อและใบสั่งซื้อรวมไว้ที่ [ProcurementNotifier](../../docker-php-server/project/app/Services/Warehouse/ProcurementNotifier.php)
 - **ใบขอซื้อ** หัวหน้าคลังลงลายเซ็นคนเดียวก็อนุมัติ ช่องผู้จัดทำและผู้ตรวจสอบไม่บังคับ ไม่อนุมัติใบขอซื้อหรือใบสั่งซื้อต้องมีเหตุผล นำใบขอซื้อกลับไปแก้จะล้างลายเซ็นเดิม และอนุมัติเอกสารแบบร่างไม่ได้
@@ -15,9 +15,10 @@
 - **รับซื้อคืน** พนักงานส่งคำขอเองที่ `uniform-return/request` สถานะ `approval_status = requested` คลังตรวจสภาพต่อด้วย `submitBuybackRequest` บนใบเดิม และตรวจชุดของตัวเองไม่ได้ ดู [UniformReturnService](../../docker-php-server/project/app/Services/UniformReturnService.php) พนักงานที่ใช้แต่แอปยังต้องให้คลังทำแทน
 - **ตรวจนับ** สร้างใบจากหน้าเว็บแล้วระงับรับ–จ่ายของคลังนั้นเสมอ
 - **ภาพรวม** [WarehouseDashboardService](../../docker-php-server/project/app/Services/Warehouse/WarehouseDashboardService.php) เพิ่มใบขอซื้อที่รอออกใบสั่งซื้อ เอกสารที่ถูกส่งกลับ และใบนับที่รอการเงินบันทึกบัญชี
-- **ปิดไว้เพราะไม่มีใน Draw.io** PO ฉุกเฉิน (`WAREHOUSE_EMERGENCY_PO_ENABLED`) และการคืนหรือย้ายอุปกรณ์ (`WAREHOUSE_ASSET_TRANSFER_ENABLED`) ใน [config/warehouse.php](../../docker-php-server/project/config/warehouse.php) ค่าเริ่มต้นคือปิด รายการที่ค้างอยู่ทำต่อจนจบได้ phpunit.xml เปิดทั้งสองค่าเพื่อคงเทสต์เดิม
+- **งานที่ไม่มีใน Draw.io แต่ต้องมีตามเกณฑ์ตรวจรับ** PO ฉุกเฉิน (WH-01.2) และการคืนหรือย้ายอุปกรณ์ (WH-07.2) เปิดใช้เป็นค่าเริ่มต้น ปิดได้ด้วย `WAREHOUSE_EMERGENCY_PO_ENABLED` และ `WAREHOUSE_ASSET_TRANSFER_ENABLED` ใน [config/warehouse.php](../../docker-php-server/project/config/warehouse.php) รายการที่ค้างอยู่ทำต่อจนจบได้ ฟอร์มใบสั่งซื้อที่เปิดโดยไม่มีใบขอซื้อเป็น PO ฉุกเฉินเสมอ
 - **งานตามเวลา** เตือนของใกล้หมดใช้ `warehouse:check-low-stock` ทุกวัน 07:30 เซิร์ฟเวอร์ต้องมีตัวรัน `php artisan schedule:run` ทุกนาที และสินค้าต้องตั้งยอดขั้นต่ำมากกว่า 0
-- **การตรวจสอบ** เทสต์คลังผ่าน 115/115 ชุดอื่นใช้ยืนยันงานนี้ไม่ได้ เพราะ `tests/Feature/Auth` หยุดที่ความเข้ากันของ Doctrine DBAL และล้าง `anupol_test` ก่อนหยุด ให้สร้างฐานใหม่ด้วย [create-test-database.php](../../docker-php-server/project/tests/create-test-database.php) หลังรันชุดนั้น
+- **งานตามเวลาบน Dev** เพิ่ม service `warehouse-scheduler-dev` ใน `docker-compose.yml` ของ Dev รันเฉพาะ `warehouse:check-low-stock` ไม่เปิดงานอื่น
+- **การตรวจสอบ** เทสต์คลังผ่าน 115/115 และกดผ่าน Chrome บน Dev ด้วย 6 บทบาทครบ Flow 01–04 การแจ้งเตือนถึงผู้รับทุกขั้น ชุดอื่นใช้ยืนยันงานนี้ไม่ได้ เพราะ `tests/Feature/Auth` หยุดที่ความเข้ากันของ Doctrine DBAL และล้าง `anupol_test` ก่อนหยุด ให้สร้างฐานใหม่ด้วย [create-test-database.php](../../docker-php-server/project/tests/create-test-database.php) หลังรันชุดนั้น
 - **ทำต่อ** ทีมคลังกำหนดยอดขั้นต่ำของสินค้า และผู้ดูแล Production ตั้งตัวรันงานตามเวลา
 
 ### 2026-12-29 — คลัง: ไม่อนุมัติ PO ฉุกเฉินย้อนหลังได้

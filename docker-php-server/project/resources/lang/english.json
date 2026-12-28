@@ -8166,5 +8166,6 @@
     "การเงินส่งกลับตรวจ": "Returned by finance",
     "รอรับเข้าคลัง": "Waiting for warehouse intake",
     "รอจ่ายเงิน": "Waiting for payment",
-    "รอหัวหน้าคลังอนุมัติ": "Waiting for warehouse head approval"
+    "รอหัวหน้าคลังอนุมัติ": "Waiting for warehouse head approval",
+    "ใบสั่งซื้อฉุกเฉินโดยไม่มี PR ต้องระบุเหตุผลและให้ผู้บริหารอนุมัติย้อนหลัง": "Emergency purchase order without a purchase request. Give a reason and get executive approval afterwards."
 }

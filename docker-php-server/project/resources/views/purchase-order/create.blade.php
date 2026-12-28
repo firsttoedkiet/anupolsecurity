@@ -37,20 +37,15 @@
                             {{ Form::label('order_date', __('วันที่'), ['class' => 'form-label']) }}
                             {{ Form::date('order_date', $pr->request_date ?? date('Y-m-d'), ['class' => 'form-control', 'required' => true]) }}
                         </div>
-                        @if (config('warehouse.emergency_po_enabled'))
-                        <div class="form-group col-md-6">
-                            <label class="form-label d-block">{{ __('ใบสั่งซื้อฉุกเฉิน') }}</label>
-                            <input type="hidden" name="is_emergency" value="0">
-                            <div class="form-check form-switch">
-                                <input type="checkbox" class="form-check-input" id="po_is_emergency" name="is_emergency" value="1" @checked(old('is_emergency'))>
-                                <label class="form-check-label" for="po_is_emergency">{{ __('ออก PO ฉุกเฉินโดยไม่มี PR (ต้องอนุมัติย้อนหลัง)') }}</label>
-                            </div>
-                        </div>
-                        <div class="form-group col-md-12 {{ old('is_emergency') ? '' : 'd-none' }}" id="po-emergency-reason-wrap">
+                        @unless ($pr)
+                        {{-- เปิดฟอร์มโดยไม่มี PR ได้เฉพาะ PO ฉุกเฉิน --}}
+                        <div class="form-group col-md-12" id="po-emergency-reason-wrap">
+                            <input type="hidden" name="is_emergency" value="1">
+                            <div class="alert alert-warning mb-2">{{ __('ใบสั่งซื้อฉุกเฉินโดยไม่มี PR ต้องระบุเหตุผลและให้ผู้บริหารอนุมัติย้อนหลัง') }}</div>
                             {{ Form::label('emergency_reason', __('เหตุผลฉุกเฉิน'), ['class' => 'form-label']) }} <span class="text-danger">*</span>
-                            {{ Form::textarea('emergency_reason', old('emergency_reason'), ['class' => 'form-control', 'rows' => 2, 'id' => 'po_emergency_reason', 'placeholder' => __('ระบุเหตุผลความจำเป็นเร่งด่วน')]) }}
+                            {{ Form::textarea('emergency_reason', old('emergency_reason'), ['class' => 'form-control', 'rows' => 2, 'required' => 'required', 'id' => 'po_emergency_reason', 'placeholder' => __('ระบุเหตุผลความจำเป็นเร่งด่วน')]) }}
                         </div>
-                        @endif
+                        @endunless
                         <div class="form-group col-md-6">
                             <label class="form-label d-block">{{ __('ภาษีมูลค่าเพิ่ม (VAT)') }}</label>
                             <input type="hidden" name="is_vat_applicable" value="0">
@@ -257,11 +252,6 @@
                 $('#po-vat-row').toggleClass('d-none', !vatOn);
             }
             $('#po_is_vat').on('change', recalcPoTotals);
-            $('#po_is_emergency').on('change', function () {
-                var on = $(this).is(':checked');
-                $('#po-emergency-reason-wrap').toggleClass('d-none', !on);
-                $('#po_emergency_reason').prop('required', on);
-            });
             function togglePoCreditDays() {
                 var isCredit = $('#po_payment_term_type').val() === 'credit';
                 $('#po-credit-days-wrap').toggleClass('d-none', !isCredit);

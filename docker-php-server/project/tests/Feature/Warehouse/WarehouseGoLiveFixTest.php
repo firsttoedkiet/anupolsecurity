@@ -1130,8 +1130,16 @@ class WarehouseGoLiveFixTest extends TestCase
         $this->assertSame(1, PurchaseOrder::where('purchase_request_id', $pr->id)->count());
 
         $this->actingAs($buyer)->get(route('purchase-order.create'))->assertRedirect(route('purchase-order.create-from-pr'));
-        $this->actingAs($buyer)->get(route('purchase-order.create', ['from_pr' => encrypt($pr->id)]))->assertOk()->assertDontSee('po_is_emergency"', false);
+        $this->actingAs($buyer)->get(route('purchase-order.create', ['from_pr' => encrypt($pr->id)]))->assertOk()->assertDontSee('name="is_emergency"', false);
         $this->actingAs($buyer)->post(route('unit-asset-register.transfer-request', 1), ['destination_type' => 'warehouse'])->assertSessionHas('error');
+
+        // เกณฑ์ตรวจรับ WH-01.2: เปิดฟอร์มโดยไม่มี PR ได้เฉพาะ PO ฉุกเฉินที่ระบุเหตุผล
+        config(['warehouse.emergency_po_enabled' => true]);
+        $this->actingAs($buyer)->get(route('purchase-order.create'))->assertOk()->assertSee('name="is_emergency" value="1"', false);
+        $post([])->assertSessionHas('error');
+        $post(['is_emergency' => 1])->assertSessionHas('error');
+        $post(['is_emergency' => 1, 'emergency_reason' => 'ด่วน'])->assertSessionHas('success');
+        $this->assertSame('emergency_pending_approval', PurchaseOrder::latest('id')->first()->status);
     }
 
     public function test_r8_cost_includes_replacement_units(): void

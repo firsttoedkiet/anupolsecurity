@@ -61,6 +61,8 @@ class StockRequisitionE2eService
                 throw new InvalidArgumentException(__('ผู้ขอเบิกไม่สามารถอนุมัติคำขอเบิกของตนเองได้'));
             }
 
+            $this->assertEnoughStockToApprove($locked);
+
             $threshold = $overrideThreshold;
             if ($threshold === null) {
                 $appSettings = function_exists('settings') ? settings() : [];
@@ -855,5 +857,26 @@ class StockRequisitionE2eService
             'stock_requisition',
             $requisitionId
         );
+    }
+
+    /**
+     * Flow 01 (A/B): ของไม่พอต้องไปจัดซื้อก่อน แล้วค่อยกลับมาอนุมัติ ยกเว้นใบที่ขอให้จ่ายบางส่วนได้
+     */
+    private function assertEnoughStockToApprove(StockRequisition $requisition): void
+    {
+        if ($requisition->allow_partial_issue) {
+            return;
+        }
+
+        $requisition->loadMissing('items.stockItem');
+        $short = $requisition->items
+            ->filter(fn ($item) => $item->stockItem !== null)
+            ->groupBy('stock_item_id')
+            ->filter(fn ($rows) => (int) $rows->sum('quantity') > (int) $rows->first()->stockItem->quantity)
+            ->map(fn ($rows) => sprintf('%s (มี %d / ขอเบิก %d)', $rows->first()->stockItem->name, (int) $rows->first()->stockItem->quantity, (int) $rows->sum('quantity')));
+
+        if ($short->isNotEmpty()) {
+            throw new InvalidArgumentException(__('ของในคลังไม่พอ ยังอนุมัติไม่ได้: :items กรุณาขอซื้อของที่ขาดก่อน แล้วอนุมัติเมื่อของเข้าคลัง', ['items' => $short->implode(', ')]));
+        }
     }
 }

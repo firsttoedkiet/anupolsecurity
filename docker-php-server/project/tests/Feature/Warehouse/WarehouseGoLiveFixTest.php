@@ -531,6 +531,24 @@ class WarehouseGoLiveFixTest extends TestCase
         $this->assertSame('approved', $req->fresh()->status);
     }
 
+    public function test_flow01_short_stock_goes_to_purchasing_before_approval(): void
+    {
+        $item = $this->item(2);
+        $req = $this->requisition($item, 3, ['status' => 'submitted']);
+        $head = $this->user(['approve stock requisition']);
+        $approve = fn (StockRequisition $r) => $this->actingAs($head)->post(route('stock-requisition.head-approve', $r->id), ['signature_head' => $this->png()]);
+
+        $approve($req)->assertSessionHas('error');
+        $this->assertSame('submitted', $req->fresh()->status);
+
+        $item->update(['quantity' => 3]);
+        $approve($req)->assertSessionHas('success');
+        $this->assertSame('approved', $req->fresh()->status);
+
+        $partial = $this->requisition($item, 5, ['status' => 'submitted', 'allow_partial_issue' => 1]);
+        $approve($partial)->assertSessionHas('success');
+    }
+
     public function test_h8_executive_signature_is_separate_from_the_head_signature(): void
     {
         $po = $this->purchaseOrder($this->item(), 1, ['status' => 'pending']);
@@ -944,6 +962,7 @@ class WarehouseGoLiveFixTest extends TestCase
         $this->assertNotifies($buyer, fn () => $this->actingAs($op)->post(route('stock-requisition.submit', encrypt($short->id))), 'ของไม่พอ');
         $this->actingAs($buyer)->get(route('stock-requisition.show', encrypt($short->id)))->assertOk()->assertSee(route('stock-requisition.shortage-pr', $short->id));
 
+        $item->update(['quantity' => 30]);
         $large = $mine(30, 'submitted');
         $this->assertNotifies($exec, fn () => $this->actingAs($head)->post(route('stock-requisition.head-approve', $large->id), ['signature_head' => $this->png()]), 'เกินวงเงิน');
 

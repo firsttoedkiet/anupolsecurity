@@ -416,7 +416,7 @@ class WarehouseE2eController extends Controller
 
         $msg = $action === 'contact_vendor'
             ? __('บันทึกการประสานผู้ขายเพื่อส่งคืน/เปลี่ยนสินค้าแล้ว')
-            : __('บันทึกผู้ขายจัดส่งสินค้าทดแทนแล้ว พร้อมสร้างใบรับของทดแทน');
+            : __('บันทึกผู้ขายจัดส่งสินค้าทดแทนแล้ว รอคลังตรวจรับของทดแทน');
 
         return redirect()->route('goods-receipt.show', encrypt($gr->id))->with('success', $msg);
     }

@@ -198,6 +198,78 @@ class MarketingSignatureListAndPreviewTest extends TestCase
             ->assertDontSee('name="signature_contractor"', false);
     }
 
+    public function test_quotation_pdf_downloads_with_signatures_and_a_slash_in_its_number(): void
+    {
+        $this->saveProfileSignature($this->manager);
+        $this->saveProfileSignature($this->ceo);
+        $quotation = $this->quotation(['quotation_prefix_id' => '2569/' . random_int(10000, 99999)]);
+        $this->actingAs($this->mk)->post(route('marketing.workflow.quotation.submit-mk-manager', $quotation->id));
+        $this->actingAs($this->manager)->post(route('marketing.workflow.quotation.mk-manager-review', $quotation->id), ['decision' => 'approve']);
+        $this->actingAs($this->ceo)->post(route('marketing.workflow.quotation.executive-review', $quotation->id), ['decision' => 'approve']);
+        $quotation->refresh();
+
+        $response = $this->actingAs($this->mk)->get(route('quotation.pdf', encrypt($quotation->id)))->assertOk();
+        $this->assertStringStartsWith('%PDF', $response->getContent());
+        $this->assertStringContainsString('quotation-2569-', $response->headers->get('content-disposition'));
+        $this->assertStringContainsString('AngsanaNew', str_replace([' ', '#20'], '', $response->getContent()));
+
+        // โค้ด Blade ต้องไม่หลุดออกมาในเอกสาร และต้องฝังลายเซ็นทั้งสองช่อง
+        $html = view('quotation.document-pdf', ['quotation' => $quotation, 'settings' => settings(), 'isPdf' => true])->render();
+        $this->assertStringNotContainsString('$stamped', $html);
+        $this->assertStringNotContainsString('@endif', $html);
+        $signature = base64_encode(Storage::disk('public')->get($quotation->sign_proposer));
+        $this->assertStringContainsString('(' . e($this->manager->name) . ')', $html);
+        $this->assertSame(2, substr_count($html, 'class="signature-image"'));
+        $this->assertStringContainsString($signature, $html);
+    }
+
+    public function test_contract_pdf_follows_signatures_and_never_replaces_an_uploaded_file(): void
+    {
+        $this->saveProfileSignature($this->manager);
+        $this->saveProfileSignature($this->ceo);
+        $contract = $this->contract();
+
+        $this->actingAs($this->manager)->post(route('marketing.workflow.contract.mk-manager-review', $contract->id), ['decision' => 'approve']);
+        $first = $contract->fresh()->signed_attachment;
+        Storage::disk('public')->assertExists($first);
+
+        $this->actingAs($this->ceo)->post(route('marketing.workflow.contract.executive-review', $contract->id), ['decision' => 'approve']);
+        $second = $contract->fresh()->signed_attachment;
+        $this->assertNotSame($first, $second);
+        Storage::disk('public')->assertMissing($first);
+        $this->assertStringStartsWith('%PDF', Storage::disk('public')->get($second));
+        $this->actingAs($this->mk)->get(route('security-employment-contract.attachments.download', [$contract->id, 'signed']))->assertOk();
+
+        // ลูกค้าขอแก้ไข ลายเซ็นถูกล้าง PDF เดิมต้องหายไปด้วย
+        $this->post(route('marketing.workflow.contract.customer-sign', $contract->id), ['decision' => 'revision_requested', 'customer_revision_note' => 'แก้ที่อยู่']);
+        $this->assertNull($contract->fresh()->signed_attachment);
+        Storage::disk('public')->assertMissing($second);
+
+        $uploaded = 'contracts/signed/customer.pdf';
+        Storage::disk('public')->put($uploaded, 'signed by customer');
+        $kept = $this->contract(['signed_attachment' => $uploaded]);
+        $this->actingAs($this->manager)->post(route('marketing.workflow.contract.mk-manager-review', $kept->id), ['decision' => 'approve']);
+        $this->assertSame($uploaded, $kept->fresh()->signed_attachment);
+        Storage::disk('public')->assertExists($uploaded);
+    }
+
+    public function test_thai_pdf_text_gets_break_points_and_raised_tone_marks_outside_tags_only(): void
+    {
+        $service = app(\App\Services\ThaiPdfService::class);
+        $html = $service->prepareText('<p title="ที่นี่">ผู้รับจ้างอยู่ที่นี่</p>');
+
+        $this->assertStringStartsWith('<p title="ที่นี่">', $html);
+        $this->assertStringContainsString("\u{200B}", $html);
+        $this->assertStringContainsString("ที\u{F70A}", $html);
+        $this->assertStringContainsString("ต\u{F70A}ำ", $service->prepareText('ต่ำ'));
+        $this->assertStringContainsString('ผู้', $html);
+
+        // เซิร์ฟเวอร์ที่ไม่มี intl
+        $fallback = new \ReflectionMethod($service, 'segmentBySyllable');
+        $fallback->setAccessible(true);
+        $this->assertSame("รักษาความปลอดภัย|เป็นระยะเวลา", str_replace("\u{200B}", '|', $fallback->invoke($service, 'รักษาความปลอดภัยเป็นระยะเวลา')));
+    }
+
     public function test_unapproved_contract_cannot_be_sent_or_signed(): void
     {
         $contract = $this->contract(['executive_approval_status' => 'draft']);
@@ -206,6 +278,69 @@ class MarketingSignatureListAndPreviewTest extends TestCase
         $this->post(route('marketing.workflow.contract.customer-sign', $contract->id), ['decision' => 'signed'])->assertSessionHas('error');
         $this->assertSame('draft', $contract->fresh()->status);
         $this->assertSame('pending', $contract->fresh()->customer_sign_status);
+    }
+
+    public function test_contract_form_cannot_publish_before_approval_and_signature(): void
+    {
+        $this->actingAs($this->mk);
+        $before = SecurityEmploymentContract::count();
+        $this->post(route('security-employment-contract.store'), ['status' => 'published'])->assertSessionHas('error');
+        $this->assertSame($before, SecurityEmploymentContract::count());
+        $this->get(route('security-employment-contract.create'))->assertOk()->assertDontSee('value="published"', false);
+
+        $draft = $this->contract(['executive_approval_status' => 'draft']);
+        $editUrl = route('security-employment-contract.edit', encrypt($draft->id));
+        $this->get($editUrl)->assertOk()->assertDontSee('value="published"', false);
+        $this->put(route('security-employment-contract.update', encrypt($draft->id)), ['status' => 'published'])
+            ->assertSessionHas('error', __('เผยแพร่สัญญาได้เมื่อผู้บริหารอนุมัติและลูกค้าลงนามแล้ว กรุณาบันทึกเป็นร่างแล้วส่งอนุมัติ'));
+        $this->assertSame('draft', $draft->fresh()->status);
+
+        // สัญญาเดิมที่เผยแพร่ไว้แล้วยังแก้ไขโดยคงสถานะได้
+        $draft->forceFill(['status' => 'published'])->save();
+        $this->get($editUrl)->assertOk()->assertSee('value="published"', false);
+    }
+
+    public function test_document_prices_are_hidden_from_roles_that_do_not_need_them(): void
+    {
+        $quotation = $this->quotation();
+        QuotationItem::where('quotation_id', $quotation->id)->update(['price_per_month' => 73456.78]);
+        $contract = $this->contract(['quotation_id' => $quotation->id]);
+        $contract->forceFill(['subtotal_amount' => 73456.78, 'total_amount' => 73456.78])->save();
+        $urls = [
+            route('marketing.v24.quotation.show', $quotation->id),
+            route('marketing.v24.contract.show', $contract->id),
+        ];
+
+        foreach (['hr' => false, 'wh' => false, 'patrol' => false, 'finance' => true, 'mk' => true, 'op' => true, 'ceo' => true] as $name => $visible) {
+            $this->actingAs(User::where('email', "test.{$name}@anupol.local")->firstOrFail());
+            foreach ($urls as $url) {
+                $response = $this->get($url)->assertOk();
+                $visible ? $response->assertSee('73,456.78') : $response->assertDontSee('73,456.78')->assertDontSee('2,000.00');
+            }
+        }
+    }
+
+    public function test_client_accounts_cannot_use_internal_marketing_routes(): void
+    {
+        $client = User::where('type', 'client')->where('parent_id', $this->mk->parent_id)->firstOrFail();
+        $quotation = $this->quotation();
+        $contract = $this->contract(['quotation_id' => $quotation->id]);
+
+        $this->actingAs($client);
+        $this->get(route('marketing.v24.quotation.show', $quotation->id))->assertForbidden();
+        $this->get(route('marketing.v24.contract.show', $contract->id))->assertForbidden();
+        $this->post(route('marketing.workflow.contract.customer-sign', $contract->id), ['decision' => 'signed'])->assertForbidden();
+        $this->get(route('marketing.notifications.index'))->assertOk();
+
+        // route ใหม่ในกลุ่มนี้ต้องกันบัญชีลูกค้าด้วย ยกเว้นการแจ้งเตือนที่ใช้ร่วมกัน
+        $open = collect(app('router')->getRoutes()->getRoutes())
+            ->filter(fn ($route) => preg_match('#^(marketing|operations)/#', $route->uri()))
+            ->reject(fn ($route) => str_starts_with($route->uri(), 'marketing/notifications'))
+            ->reject(fn ($route) => in_array('staff', $route->gatherMiddleware(), true))
+            ->map(fn ($route) => $route->uri())
+            ->values()
+            ->all();
+        $this->assertSame([], $open);
     }
 
     public function test_quotation_list_tabs_search_and_dates(): void

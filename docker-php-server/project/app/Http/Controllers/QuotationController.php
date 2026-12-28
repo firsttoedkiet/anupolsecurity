@@ -10,7 +10,7 @@ use App\Models\User;
 use App\Models\MarketingWorkflowLog;
 use App\Services\Marketing\ApproverSignatureService;
 use App\Services\QuotationSignatureImageService;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Services\ThaiPdfService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Schema;
@@ -349,10 +349,9 @@ class QuotationController extends Controller
         $quotation = Quotation::with('items')->findOrFail($id);
         $settings = settings();
 
-        $pdf = Pdf::loadView('quotation.document-pdf', compact('quotation', 'settings'));
-        $filename = 'quotation-' . $quotation->quotation_prefix_id . '.pdf';
-
-        return $pdf->download($filename);
+        return app(ThaiPdfService::class)
+            ->fromView('quotation.document-pdf', compact('quotation', 'settings'))
+            ->download(ThaiPdfService::fileName('quotation-' . $quotation->quotation_prefix_id));
     }
 
     public function deleteImage($id, $filename)

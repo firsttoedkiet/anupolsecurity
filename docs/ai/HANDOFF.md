@@ -4,6 +4,76 @@
 
 ## รายการล่าสุด
 
+### 2026-12-28 — เก็บงานละเอียด 5 จุด (เลขที่สัญญา, Modal ใบวางบิลชุด, PDF ใบวางบิล, ฟอร์มลูกค้า, ป้ายสถานะมือถือ)
+
+- **สถานะ** แก้ครบ 5 จุดแล้วและขึ้น Dev (`http://45.136.237.141:8080`) ไม่มี migration ยังไม่ขึ้น Production
+- **เลขที่สัญญา (`document_sequences`)** [SecurityEmploymentContract::generateContractNo](../../docker-php-server/project/app/Models/SecurityEmploymentContract.php) ตรวจเลขลำดับสูงสุดที่มีอยู่จริงในปี พ.ศ. นั้นก่อนออกเลขถัดไป และปรับ `document_sequences.last_number` ให้ทันเสมอเพื่อไม่ให้ชนเลขเดิมหรือตกไปออกเลขสุ่ม พร้อม sync ตัวนับบน Dev แล้ว
+- **ยืนยันก่อนออกใบวางบิลชุด** [batch-create](../../docker-php-server/project/resources/views/invoice-new/batch-create.blade.php) เพิ่ม [confirm-submit-modal](../../docker-php-server/project/resources/views/marketing/partials/confirm-submit-modal.blade.php) แสดงจำนวนสัญญาและยอดรวมสุทธิก่อนกดสร้างใบวางบิล
+- **PDF ใบวางบิลบรรทัดเดี่ยว** [billing-pdf](../../docker-php-server/project/resources/views/layouts/billing-pdf.blade.php) แสดงจำนวน ราคาต่อหน่วย และจำนวนเงินสำหรับรายการที่ไม่มีรายการย่อย (`children->isEmpty()`)
+- **ฟอร์มลูกค้า 2 ภาษา** [clients/create](../../docker-php-server/project/resources/views/clients/create.blade.php) และ [clients/edit](../../docker-php-server/project/resources/views/clients/edit.blade.php) แปลตัวเลือก `Pending` / `Runing` / `Completed` เป็นไทย/อังกฤษตามภาษาที่ใช้งานโดยคงค่า DB เดิม
+- **ป้ายสถานะมือถือสายตรวจ** [PatrolSurveyList](../../Mobile/src/Employee/controller/PatrolSurvey/PatrolSurveyList.tsx) และ [PatrolSurveyDetail](../../Mobile/src/Employee/controller/PatrolSurvey/PatrolSurveyDetail.tsx) เพิ่ม `flexWrap: "wrap"` และ `maxWidth: "100%"` ให้ `Chip` สถานะตัดบรรทัดได้ไม่ล้นขอบจอ
+
+### 2026-12-28 — ปุ่มยืนยันที่มองไม่เห็น ตารางอุปกรณ์สายตรวจ เทสต์สัญญาที่ถูกตีกลับ และคู่มือการตลาด v25.1
+
+- **สถานะ** แก้หน้าจอขึ้น Dev แล้วที่โค้ด `3ebcbda3` ไม่มี migration ยังไม่ขึ้น Production
+- **ปุ่ม** ปุ่มส่งตรวจและอนุมัติเป็นตัวอักษรขาวบนพื้นขาว เพราะ CSS ของธีมจับแอตทริบิวต์ `data-action` แก้ด้วยกฎ `.mkt-page .btn[data-action]` ใน `marketing-ui.css` ปุ่มใหม่ที่ใช้ `data-action` ต้องอยู่ใน `.mkt-page`
+- **ตารางอุปกรณ์** ช่องจำนวนใน [ฟอร์มสำรวจของสายตรวจ](../../docker-php-server/project/resources/views/marketing/v24/patrol-survey-form.blade.php) เคยถูกบัง ตอนนี้เห็นครบ
+- **เทสต์** [MarketingWorkflowRoleGuardTest](../../docker-php-server/project/tests/Feature/MarketingWorkflowRoleGuardTest.php) เพิ่มกรณีผู้บริหารส่งสัญญากลับ การตลาดแก้ และต้องผ่านหัวหน้าการตลาดอีกครั้ง (CMK-21, 22) ชุด Marketing, SiteSurvey, PatrolSiteSurvey และ ThaiPdf ผ่านในเครื่อง 89 เทสต์
+- **คู่มือ** คู่มือผู้ใช้ เอกสาร E2E และ UAT v25 ปรับตาม CMK-01 ถึง CMK-25 พร้อมภาพใหม่จาก Dev 96 ภาพ และ PDF อยู่ในโฟลเดอร์เอกสารการตลาดนอก repo ชุดเดิมอยู่ใน `_archive` ของโฟลเดอร์นั้น
+- **ข้อมูลตัวอย่างบน Dev** เหลือเอกสารตัวอย่าง 2 ชุดของ "บริษัท ตัวอย่างคู่มือ จำกัด" และลายเซ็นตัวอย่างของบัญชีทดสอบหัวหน้าการตลาดกับผู้บริหาร
+- **พบแต่ยังไม่ได้แก้** เลขที่สัญญาบน Dev ออกเป็นเลขสุ่มเพราะตัวนับใน `document_sequences` ตามหลังเลขที่มีอยู่ ให้ตรวจตัวนับก่อนขึ้น Production หน้าออกใบวางบิลหลายรายการไม่มีหน้าต่างยืนยัน PDF ใบวางบิลไม่แสดงจำนวนและราคาในบรรทัดที่ไม่มีรายการย่อย ฟอร์มลูกค้ายังมีคำอังกฤษ เช่น `Pending` และหน้างานสายตรวจบนมือถือมีป้ายสถานะล้นขอบ
+
+### 2026-12-28 — PDF ภาษาไทยทุกใบใช้ตัวสร้างเดียวกัน และเพิ่ม intl ใน Docker image
+
+- **สถานะ** ขึ้น Dev แล้วที่โค้ด `2d0fd87a` ไม่มี migration ยังไม่ขึ้น Production ไฟล์เดิมบน Dev อยู่ที่ `/root/backups/dev-pre-ef30f007`
+- **ผลบน Dev** ดาวน์โหลด PDF ใบเสนอราคา ใบวางบิล ใบเสร็จ รายงาน 2 ฉบับ และใบตกลงอัตราค่าจ้างได้ 200 ทุกใบ แก้ข้อความล้นขอบใน PDF สัญญาจ้างพนักงานที่พบระหว่างตรวจแล้ว
+- **ตัวสร้าง PDF** รายงานสัญญากับการวางบิล สัญญาใกล้หมดอายุ ใบตกลงอัตราค่าจ้าง ใบวางบิล ใบเสร็จ สัญญาจ้างพนักงาน และใบกำหนดหน้าที่งาน เปลี่ยนมาใช้ `ThaiPdfService::fromView()` ใน [ThaiPdfService](../../docker-php-server/project/app/Services/ThaiPdfService.php) ไม่มีโค้ดใน `app` ที่เรียก `Pdf::loadView` ตรงแล้ว
+- **ใบวางบิลและใบเสร็จ** เดิม PDF ใช้หน้าพิมพ์ที่มีเมนูและสคริปต์ของเว็บติดมาด้วย ตอนนี้ใช้ `document-pdf` ของแต่ละโมดูลที่ต่อจาก [billing-pdf](../../docker-php-server/project/resources/views/layouts/billing-pdf.blade.php) หน้าพิมพ์บนเว็บไม่เปลี่ยน ถ้าแก้รูปแบบเอกสารต้องแก้ทั้งหน้าพิมพ์และ PDF เลขที่ที่มี `/` เปลี่ยนเป็น `-` ในชื่อไฟล์
+- **ฟอนต์** [print-style](../../docker-php-server/project/resources/views/marketing/partials/print-style.blade.php) เลือก `Anupol Thai` เมื่อเป็น PDF และรับ `landscape` สำหรับรายงานแนวนอน โฟลเดอร์ฟอนต์สำรองใช้ได้แม้ `storage/fonts` เดิมเขียนไม่ได้แต่มีรายการฟอนต์ค้างอยู่
+- **Docker** เพิ่ม `libicu-dev` และ `intl` ใน [Dockerfile หลัก](../../docker-php-server/Dockerfile) และ [docker-php](../../docker-php/Dockerfile) build ชุดหลักในเครื่องผ่านและตัดคำไทยได้ถูกต้อง ชุด `docker-php` ยังไม่ได้ build
+- **ต้อง rebuild image บน Dev และ Production เมื่อ deploy รอบถัดไป** ด้วย `docker compose build` แล้ว `up -d` ในโฟลเดอร์ของเครื่องนั้น การอัปโหลดไฟล์อย่างเดียวไม่ได้ `intl` ระหว่างนี้ PDF ใช้การตัดบรรทัดแบบสำรอง โฟลเดอร์ compose ชื่อเดียวกันจะได้ชื่อ image เดียวกัน ให้ตรวจชื่อ project และ image ก่อน build เพื่อไม่ให้ทับของอีกเครื่อง
+- **การตรวจสอบ** ชุด Marketing, SiteSurvey, PatrolSiteSurvey และ [ThaiPdfDocumentsTest](../../docker-php-server/project/tests/Feature/ThaiPdfDocumentsTest.php) ผ่าน 88 เทสต์ เทสต์ใหม่สร้าง PDF ทุกใบโดยเริ่มจากไม่มี `storage/fonts` และล้มถ้ามีโค้ดเรียก dompdf ตรง เปิดดู PDF ที่ได้แล้ว
+- **ข้อจำกัด** PDF สัญญาจ้างพนักงานและใบกำหนดหน้าที่งานที่สร้างไว้ก่อนหน้ายังเป็นไฟล์เดิมจนกว่าจะบันทึกใหม่ `ContractUserAutoSignedPdfService` ยังลบไฟล์ที่คนอัปโหลดเองเมื่อสร้าง PDF ใหม่ ต่างจากสัญญาว่าจ้างที่กันไว้แล้ว
+
+### 2026-12-28 — จำนวนคนในบันทึกแนบท้าย PDF ใบเสนอราคาและสัญญาภาษาไทย และคำแปลส่วนการตลาด
+
+- **สถานะ** ขึ้น Dev แล้วที่โค้ด `e48037fd` ยังไม่ขึ้น Production ไม่มี migration
+- **ก่อนขึ้นเครื่องอื่น** ต้องติดตั้งไลบรารีตาม `composer.lock` ด้วย Dev เคยไม่มี `barryvdh/laravel-dompdf` ใน `vendor` ดาวน์โหลด PDF จึงได้ 500 ตอนนี้ติดตั้งแล้ว ของเดิมทั้งโค้ด ฐานข้อมูล และ `vendor` อยู่ที่ `/root/backups/dev-pre-e48037fd` บน Dev ให้ตรวจ Production เรื่องเดียวกันก่อนขึ้น
+- **จำนวนคน** ฟอร์มแก้ไขสัญญาเก็บจำนวนคนใน `items` และตั้ง `head_count`/`guard_count` เป็น 0 [ContractAddendumController](../../docker-php-server/project/app/Http/Controllers/Marketing/ContractAddendumController.php) จึงใช้ `contractedHeadcount()` แทน บันทึกแนบท้ายเดิมที่เก็บเป็น 0 ไว้แล้วไม่ได้แก้ย้อนหลัง
+- **PDF เดิมใช้งานไม่ได้** ภาษาไทยเป็นกล่องเพราะฟอนต์ไม่มีตัวไทย ข้อความยาวล้นขอบ และ `@php(...)` ที่อยู่ไฟล์เดียวกับ `@endphp` ทำให้โค้ด Blade หลุดออกมาในช่องลายเซ็น
+- **ตัวสร้าง PDF** ใช้ `ThaiPdfService::fromView()` ใน [ThaiPdfService](../../docker-php-server/project/app/Services/ThaiPdfService.php) กับเอกสารไทยทุกใบ คู่กับ `font-family: "Anupol Thai"` คลาสนี้ลงทะเบียน `public/fonts/angsa.ttf` แทรกจุดตัดคำ ยกวรรณยุกต์ที่ซ้อนสระบน และสร้าง `storage/fonts` เองเมื่อไม่มี ถ้าเขียนไม่ได้จะใช้โฟลเดอร์ชั่วคราวของเครื่อง
+- **ลายเซ็นใน PDF สัญญา** [MarketingWorkflowController](../../docker-php-server/project/app/Http/Controllers/Marketing/MarketingWorkflowController.php) สร้าง PDF ใหม่ทุกครั้งที่ประทับหรือล้างลายเซ็น เดิมสร้างเฉพาะตอนบันทึกฟอร์ม และระบบไม่เขียนทับไฟล์ที่คนอัปโหลดเอง (ชื่อไม่ขึ้นต้นด้วย `auto-sec-`)
+- **คำแปล** เติมคีย์ที่ขาดใน `thai.json` และ `english.json` ของส่วนการตลาด `clients/index` และ `invoice-new/batch-create` จาก 66 เหลือ 0 รวมชื่อสถานะ บทบาท และช่องทางที่แปลจากค่าในระบบ เนื้อสัญญาแสดงภาษาไทยเสมอแม้ผู้ใช้เลือกภาษาอังกฤษ
+- **การตรวจสอบ** ชุด Marketing, SiteSurvey และ PatrolSiteSurvey ผ่านในเครื่อง 82 เทสต์ เทสต์ใหม่ใน [MarketingWageAddendumAndRevisionTest](../../docker-php-server/project/tests/Feature/MarketingWageAddendumAndRevisionTest.php) ล้มเมื่อใช้โค้ดเดิม เปิดดู PDF ใบเสนอราคาและสัญญาที่มีลายเซ็นครบทุกหน้าแล้ว และเทสต์ PDF ผ่านเมื่อไม่มี `storage/fonts`
+- **ข้อจำกัด** คัดลอกหรือค้นข้อความใน PDF แล้ววรรณยุกต์บนสระบนจะหายไป หัวข้อไม่เป็นตัวหนาเพราะมีไฟล์ฟอนต์น้ำหนักเดียว บันทึกแนบท้ายฉบับถัดไปยังไม่นับจำนวนจากฉบับก่อนที่อนุมัติแล้ว
+- **ผลบน Dev** อนุมัติเอกสารทดสอบผ่านเว็บด้วยบัญชีหัวหน้าการตลาดและผู้บริหาร แล้วดาวน์โหลดใบเสนอราคาและสัญญาได้ 200 เปิดดูครบทุกหน้า ภาษาไทยและลายเซ็นขึ้นถูกต้อง ลบเอกสารทดสอบแล้ว PHP บน Dev ไม่มีส่วนเสริม `intl` จึงตัดบรรทัดหน้าสระนำแทนการตัดตามคำ บางบรรทัดสั้นหรือตัดกลางวลี
+- **งานต่อ** PDF สัญญาที่สร้างไว้ก่อนหน้าจะยังเป็นไฟล์เดิมจนกว่าจะบันทึกหรืออนุมัติใหม่
+
+### 2026-12-28 — กันบทบาทและสถานะทุกคำสั่งในขั้นตอนการตลาด ผูกใบสำรวจใหม่กับใบเสนอราคาเดิม และหน้าต่างยืนยัน
+
+- **เหตุผล** ตรวจเทียบแผนผังงานแล้วพบว่าหลายคำสั่งรับได้ทุกบทบาท เช่น สายตรวจอนุมัติผลสำรวจของตัวเอง และส่งมอบงานได้ตั้งแต่สัญญายังเป็นร่าง
+- **บทบาท** `isMarketingStaff()` และ `isOperationsStaff()` ใน [MarketingWorkflowLogService](../../docker-php-server/project/app/Services/Marketing/MarketingWorkflowLogService.php) เป็นจุดเดียวที่ตัดสินว่าใครทำได้ ทั้งในหน้าจอและ [MarketingWorkflowController](../../docker-php-server/project/app/Http/Controllers/Marketing/MarketingWorkflowController.php) บทบาทผิดได้ 403 `manager` นับเป็นฝ่ายปฏิบัติการ เจ้าของระบบทำได้ทุกคำสั่ง การส่งตรวจ บันทึกผลลูกค้า สร้างสัญญาจากใบเสนอราคา และบันทึกการลงนามเป็นของฝ่ายการตลาดเท่านั้น
+- **สถานะ** ตรวจผลสำรวจได้หลังสายตรวจส่งผล เปลี่ยนผลตอบรับลูกค้าไม่ได้เมื่อมีสัญญาที่ยังใช้งาน วางบิล ขอกำลังพล และเบิกอุปกรณ์ได้หลังลูกค้าลงนาม กฎนี้ใช้กับ `site-survey-info.accept-schedule`, `submit-result` และใบขอกำลังพลที่ผูกสัญญาด้วย
+- **สำรวจใหม่** ฟอร์มสำรวจรับ `quotation_id` เฉพาะใบเสนอราคาที่ `needs_resurvey` เมื่อฝ่ายปฏิบัติการอนุมัติผล ใบเสนอราคาเดิมจะเปลี่ยนไปอ้างอิงใบสำรวจใหม่ ถ้ายังแก้ไขได้และไม่มีสัญญา
+- **หน้าต่างยืนยัน** include [confirm-submit-modal](../../docker-php-server/project/resources/views/marketing/partials/confirm-submit-modal.blade.php) แล้วใส่ `data-confirm-title`, `-desc`, `-label`, `-class` ที่แท็ก form
+- **การตรวจสอบ** [MarketingWorkflowRoleGuardTest](../../docker-php-server/project/tests/Feature/MarketingWorkflowRoleGuardTest.php) ยิงทุกคำสั่งข้างต้นด้วย 8 บทบาท ชุด Marketing, SiteSurvey และ PatrolSiteSurvey ผ่านในเครื่อง และลองหน้าต่างยืนยันบนเบราว์เซอร์แล้วที่หน้ามอบหมายสายตรวจและใบเบิกอุปกรณ์ ไม่มี migration
+- **งานต่อ** ขึ้น Production ตามรอบถัดไปเมื่อได้รับอนุมัติ
+
+### 2026-12-28 — กันบัญชีลูกค้าออกจากหน้าภายในของฝ่ายการตลาดและฝ่ายปฏิบัติการ
+
+- **เหตุผล** บัญชีลูกค้าใช้ `parent_id` เดียวกับบริษัท จึงเปิดเอกสารของลูกค้ารายอื่น ข้อตกลงค่าแรง บันทึกแนบท้าย และรายชื่อลูกค้าได้จากลิงก์
+- **สิ่งที่เปลี่ยน** middleware `staff` ([StaffOnly](../../docker-php-server/project/app/Http/Middleware/StaffOnly.php)) ตอบ 403 ให้บัญชีลูกค้าใน route กลุ่ม `marketing/*` และ `operations/*` ยกเว้น `marketing/notifications` route ใหม่ในกลุ่มนี้ต้องใส่ `staff` ด้วย เทสต์จะล้มถ้าลืม
+- **การตรวจสอบ** ไล่เปิดทุกหน้า GET ในกลุ่มด้วยบัญชีลูกค้าในเครื่อง และชุด Marketing, SiteSurvey, PatrolSiteSurvey ผ่าน ไม่มี migration
+- **งานต่อ** ขึ้น Production ตามรอบถัดไปเมื่อได้รับอนุมัติ
+
+### 2026-12-28 — ปิดการเผยแพร่สัญญาจากฟอร์ม และซ่อนราคาจากฝ่ายที่ไม่เกี่ยวข้อง
+
+- **สถานะ** ทดสอบในเครื่องแล้ว ไม่มี migration
+- **การเผยแพร่** ผู้ใช้ตัดสินให้เผยแพร่ได้หลังผู้บริหารอนุมัติและลูกค้าลงนามเท่านั้น [SecurityEmploymentContractController](../../docker-php-server/project/app/Http/Controllers/SecurityEmploymentContractController.php) ปฏิเสธสถานะเผยแพร่จากฟอร์มสร้างและแก้ไขตาม `canBePublished()` สัญญาใหม่จึงเป็นร่างเสมอและไม่สร้างใบวางบิลอัตโนมัติ การเงินออกใบจากหน้าออกใบวางบิล สัญญาเดิมที่เผยแพร่แล้วแก้ไขได้ตามปกติ
+- **ราคา** `canViewDocumentPrices()` ใน [User](../../docker-php-server/project/app/Models/User.php) กำหนดผู้เห็นราคาในหน้าใบเสนอราคาและสัญญาของการตลาด HR คลัง และสายตรวจเห็นข้อมูลอื่นแต่ไม่เห็นราคา การเงินยังเห็นเพื่อวางบิล ฝ่ายปฏิบัติการยังเห็นเพราะมีสิทธิ์ดูสัญญา
+- **การตรวจสอบ** ชุด Marketing, SiteSurvey และ PatrolSiteSurvey ผ่านในเครื่อง รวมกรณีใหม่ใน [MarketingSignatureListAndPreviewTest](../../docker-php-server/project/tests/Feature/MarketingSignatureListAndPreviewTest.php)
+- **งานต่อ** ทำต่อแล้วในรายการด้านบน
+
 ### 2026-12-28 — ลายเซ็นผู้อนุมัติ รายการใบเสนอราคา ตัวอย่างเอกสารอ้างอิง (CMK-10, 11, 13) และปิดช่องว่างการเผยแพร่สัญญา
 
 - **สถานะ** เสร็จ ขึ้น Dev แล้วที่ commit `5de0519a` ยังไม่ขึ้น Production
@@ -13,7 +83,7 @@
 - **รายการใบเสนอราคา** [quotation/index](../../docker-php-server/project/resources/views/quotation/index.blade.php) ค้นหา กรองวันที่ และแบ่งหน้าที่เซิร์ฟเวอร์ กลุ่มสถานะใช้ `listStatusKey()` ใน [Quotation](../../docker-php-server/project/app/Models/Quotation.php) ใบเก่าไม่มีผู้สร้าง จึงแสดงผู้ส่งตรวจคนแรกหรือ `-`
 - **ตัวอย่างเอกสาร** ใส่ `data-ref-preview` ที่ลิงก์และ include [reference-preview-modal](../../docker-php-server/project/resources/views/marketing/partials/reference-preview-modal.blade.php) ข้อมูลมาจาก [ReferencePreviewController](../../docker-php-server/project/app/Http/Controllers/Marketing/ReferencePreviewController.php)
 - **การตรวจสอบ** ชุด Marketing, SiteSurvey และ PatrolSiteSurvey ผ่านในเครื่อง รวม [MarketingSignatureListAndPreviewTest](../../docker-php-server/project/tests/Feature/MarketingSignatureListAndPreviewTest.php) เปิดหน้าหลักครบ 8 บทบาท และดูรายการ ตัวอย่างเอกสาร กับหน้าลายเซ็นบนเบราว์เซอร์ภาษาไทยแล้ว บน Dev เปิดหน้าที่แก้ด้วยบัญชีทดสอบ 8 บทบาทได้ผลตามสิทธิ์และไม่มี error ใหม่ใน log ยังไม่ได้ดูหน้าจอภาษาอังกฤษและ PDF ที่ประทับลายเซ็น
-- **งานต่อ** ฟอร์มสัญญายังเลือกสถานะเผยแพร่ได้โดยไม่ผ่านการอนุมัติและสร้างใบวางบิลอัตโนมัติ รอผู้ใช้ตัดสิน หน้าเต็มของใบเสนอราคาและสัญญาเปิดได้ทุกบทบาทภายใน ขณะที่หน้าต่างตัวอย่างตรวจสิทธิ์ดูเอกสาร
+- **งานต่อ** ทำต่อแล้วในรายการด้านบน
 
 ### 2026-12-28 — ปิดช่องว่างกฎอนุมัติการตลาด (CMK-07, 18, 19, 20) และล็อกสัญญาที่อนุมัติแล้ว
 
@@ -35,7 +105,7 @@
 - **ผลกระทบ** การเงินยังเป็นผู้กดออกใบเอง ไม่มี migration แจ้งเตือนเก่ายังเป็นลิงก์แบบเดิม
 - **การตรวจสอบ** เทสต์ใหม่ 5 กรณีใน [MarketingAccountingControlsAndAutofillTest](../../docker-php-server/project/tests/Feature/MarketingAccountingControlsAndAutofillTest.php) ผ่าน และตรวจหน้าออกใบบนเบราว์เซอร์ในเครื่องแล้ว
 - **ใบขอกำลังพล** ผู้ใช้ตัดสินให้ใช้จำนวนตามสัญญาแทนใบสำรวจ ทั้งฟอร์มที่เติมอัตโนมัติใน [PersonnelRequestController](../../docker-php-server/project/app/Http/Controllers/PersonnelRequestController.php) และ `handoffPrToHr` ใช้ `requiredHeadcount()` กับ `requiredShiftInfo()` กะสรุปจากสัญญาเมื่อจำนวนไม่ตรงใบสำรวจ และแยกตำแหน่งไว้ในวัตถุประสงค์ ใบที่สร้างไปแล้วไม่ถูกแก้ย้อนหลัง
-- **งานต่อ** ตรวจ `old_headcount` ใน ContractAddendumController ซึ่งเป็น 0 เมื่อสัญญาถูกบันทึกผ่านฟอร์มแก้ไข
+- **งานต่อ** ทำต่อแล้วในรายการด้านบน
 
 ### 2026-12-28 — แก้ไข UX/UI ระบบการตลาดและหน้าเชื่อมโยง (UX-01 ถึง UX-20)
 

@@ -89,6 +89,10 @@ class SecurityEmploymentContractController extends Controller
 
         app(ApproverSignatureService::class)->authorizeRequest($request, SecurityEmploymentContract::class, null);
 
+        if ($request->input('status') === SecurityEmploymentContract::STATUS_PUBLISHED) {
+            return redirect()->back()->with('error', $this->publishBlockedMessage())->withInput();
+        }
+
         $validator = $this->securityEmploymentContractService->validatePayload($request->all(), parentId());
         if ($validator->fails()) {
             return redirect()->back()->with('error', $validator->errors()->first())->withInput();
@@ -115,43 +119,8 @@ class SecurityEmploymentContractController extends Controller
             ]);
         }
 
-        $successMsg = __('บันทึกสัญญาเรียบร้อย');
-        $warningMsg = null;
-
-        if (\Auth::user()->can('create invoice-new') && $contract->status === SecurityEmploymentContract::STATUS_PUBLISHED) {
-            try {
-                $employerClientId = $this->securityEmploymentContractService->resolveEmployerClientIdFromContract(
-                    $contract,
-                    parentId()
-                );
-                $invoice = $this->invoiceNewService->createFromSecurityEmploymentContract(
-                    $contract,
-                    parentId(),
-                    $employerClientId
-                );
-                $contract->invoice_new_id = $invoice->id;
-                $contract->save();
-                $successMsg .= ' — ' . __('สร้างใบวางบิล / แจ้งหนี้อัตโนมัติเรียบร้อย (เลขที่อ้างอิง: :ref)', [
-                    'ref' => $invoice->ref_no ?? (string) $invoice->id,
-                ]);
-            } catch (\Throwable $e) {
-                Log::error('Auto invoice from security employment contract failed', [
-                    'contract_id' => $contract->id,
-                    'message' => $e->getMessage(),
-                    'trace' => $e->getTraceAsString(),
-                ]);
-                $warningMsg = __('บันทึกสัญญาแล้ว แต่ไม่สามารถสร้างใบวางบิลอัตโนมัติได้ กรุณาสร้างจากเมนูใบวางบิล');
-            }
-        }
-
-        $redirect = redirect()->route('security-employment-contract.show', encrypt($contract->id))
-            ->with('success', $successMsg);
-
-        if ($warningMsg !== null) {
-            $redirect->with('warning', $warningMsg);
-        }
-
-        return $redirect;
+        return redirect()->route('security-employment-contract.show', encrypt($contract->id))
+            ->with('success', __('บันทึกสัญญาเรียบร้อย'));
     }
 
     public function show(string $security_employment_contract)
@@ -213,6 +182,10 @@ class SecurityEmploymentContractController extends Controller
         }
 
         app(ApproverSignatureService::class)->authorizeRequest($request, SecurityEmploymentContract::class, $contract);
+
+        if ($request->input('status') === SecurityEmploymentContract::STATUS_PUBLISHED && !$contract->canBePublished()) {
+            return redirect()->back()->with('error', $this->publishBlockedMessage())->withInput();
+        }
 
         $validator = $this->securityEmploymentContractService->validatePayload($request->all(), parentId(), $contract->id);
         if ($validator->fails()) {
@@ -757,6 +730,11 @@ class SecurityEmploymentContractController extends Controller
         }
 
         return $this->findContract($idOrEncrypted);
+    }
+
+    private function publishBlockedMessage(): string
+    {
+        return __('เผยแพร่สัญญาได้เมื่อผู้บริหารอนุมัติและลูกค้าลงนามแล้ว กรุณาบันทึกเป็นร่างแล้วส่งอนุมัติ');
     }
 
     private function isExecutiveOnly(?\App\Models\User $user): bool

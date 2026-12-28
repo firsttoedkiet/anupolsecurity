@@ -10,7 +10,7 @@ use App\Models\SecurityEmploymentContract;
 use App\Models\SiteSurveyInfo;
 use App\Models\WageRateAgreement;
 use App\Services\Marketing\DocumentSequenceService;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Services\ThaiPdfService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -171,8 +171,7 @@ class WageRateAgreementController extends Controller
 
         $settings = function_exists('settings') ? settings() : [];
 
-        $pdf = Pdf::loadView('marketing.wage-rate-agreements.print', compact('agreement', 'settings'))
-            ->setPaper('a4', 'portrait');
+        $pdf = app(ThaiPdfService::class)->fromView('marketing.wage-rate-agreements.print', compact('agreement', 'settings'));
 
         $safeNo = preg_replace('/[^A-Za-z0-9\-_]/', '_', (string) $agreement->agreement_no);
 

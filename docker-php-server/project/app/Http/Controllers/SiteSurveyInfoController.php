@@ -37,13 +37,46 @@ class SiteSurveyInfoController extends Controller
         ]);
     }
 
-    public function create(): View|RedirectResponse
+    public function create(Request $request): View|RedirectResponse
     {
         if (! \Auth::user()->can('create site survey info')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
-        return view('site-survey-info.create');
+        $quotationId = (int) $request->old('quotation_id', $request->query('quotation_id', 0));
+        $quotation = $quotationId > 0
+            ? \App\Models\Quotation::query()->where('parent_id', parentId())->with('siteSurvey')->find($quotationId)
+            : null;
+
+        if ($quotation && ($pending = $quotation->pendingResurvey())) {
+            return redirect()->route('marketing.v24.survey.show', $pending->id)
+                ->with('info', __('ใบเสนอราคานี้มีใบสำรวจหน้างานใหม่อยู่แล้ว'));
+        }
+        if (!$quotation?->needs_resurvey) {
+            $quotation = null;
+        }
+
+        $record = null;
+        if ($quotation) {
+            $previous = $quotation->siteSurvey;
+            // quotations.client_id เก็บ users.id แต่ใบสำรวจเก็บ clients.id
+            $record = new \App\Models\SiteSurveyInfo([
+                'client_id' => $previous?->client_id
+                    ?? \App\Models\Client::where('user_id', (int) $quotation->client_id)->value('id'),
+                'establishment_name' => $previous?->establishment_name ?: $quotation->customer_name,
+                'establishment_type' => $previous?->establishment_type,
+                'location' => $previous?->location ?: $quotation->work_location,
+                'latitude' => $previous?->latitude,
+                'longitude' => $previous?->longitude,
+                'employer_representative' => $previous?->employer_representative ?: $quotation->contact_person,
+                'contact_phone' => $previous?->contact_phone,
+            ]);
+        }
+
+        return view('site-survey-info.create', [
+            'resurveyQuotation' => $quotation,
+            'record' => $record,
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -328,6 +361,13 @@ class SiteSurveyInfoController extends Controller
         ]);
     }
 
+    private function rejectSurveyStatus(Request $request, string $message): RedirectResponse|JsonResponse
+    {
+        return $request->expectsJson()
+            ? response()->json(['message' => $message], 422)
+            : redirect()->back()->with('error', $message);
+    }
+
     /**
      * MK-12: Operations accepts and schedules a site survey request (requested -> scheduled).
      */
@@ -342,6 +382,15 @@ class SiteSurveyInfoController extends Controller
         }
 
         $record = $this->siteSurveyInfoRepository->findForParentOrFail($site_survey_info, parentId());
+
+        abort_unless(
+            \App\Services\Marketing\MarketingWorkflowLogService::isOperationsStaff(\Auth::user()),
+            403,
+            __('เฉพาะฝ่ายปฏิบัติการเท่านั้นที่ทำขั้นตอนนี้ได้')
+        );
+        if (! in_array($record->status, ['requested', 'scheduled'], true)) {
+            return $this->rejectSurveyStatus($request, __('นัดสำรวจได้เฉพาะคำขอที่ยังไม่ได้มอบหมายสายตรวจ'));
+        }
 
         try {
             $updated = $this->siteSurveyInfoService->acceptAndSchedule($record, $request, (int) \Auth::id());
@@ -378,9 +427,17 @@ class SiteSurveyInfoController extends Controller
 
         $record = $this->siteSurveyInfoRepository->findForParentOrFail($site_survey_info, parentId());
 
-        // เมื่อมอบหมายสายตรวจแล้ว ผลสำรวจต้องมาจากสายตรวจคนนั้นเท่านั้น
-        if ((int) $record->patrol_user_id > 0 && (int) $record->patrol_user_id !== (int) \Auth::id()) {
-            abort(403, __('เฉพาะสายตรวจที่ได้รับมอบหมายงานนี้เท่านั้นที่สามารถรับงานและบันทึกผลสำรวจได้'));
+        // เมื่อมอบหมายสายตรวจแล้ว ผลต้องส่งจากฟอร์มสายตรวจและผ่านการตรวจของฝ่ายปฏิบัติการ
+        if ((int) $record->patrol_user_id > 0) {
+            abort(403, __('ใบสำรวจนี้มอบหมายสายตรวจแล้ว ต้องส่งผลจากฟอร์มสำรวจของสายตรวจ'));
+        }
+        abort_unless(
+            \App\Services\Marketing\MarketingWorkflowLogService::isOperationsStaff(\Auth::user()),
+            403,
+            __('เฉพาะฝ่ายปฏิบัติการเท่านั้นที่ทำขั้นตอนนี้ได้')
+        );
+        if ($record->status !== 'scheduled') {
+            return $this->rejectSurveyStatus($request, __('บันทึกผลได้เฉพาะใบสำรวจที่นัดหมายแล้ว'));
         }
 
         try {

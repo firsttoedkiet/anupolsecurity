@@ -533,6 +533,7 @@ class MarketingV24PagesController extends Controller
         return view('marketing.v24.quotation-show', [
             'quotation' => $quotation,
             'linkedContract' => $linkedContract,
+            'pendingResurvey' => $quotation->needs_resurvey ? $quotation->pendingResurvey() : null,
         ]);
     }
 
@@ -607,7 +608,7 @@ class MarketingV24PagesController extends Controller
         return redirect()->route('personnel-request.create', ['contract_id' => $id]);
     }
 
-    public function contractWorkEquipment(int $id): View
+    public function contractWorkEquipment(int $id): View|RedirectResponse
     {
         $parentId = (int) parentId();
         $contract = SecurityEmploymentContract::query()
@@ -622,6 +623,14 @@ class MarketingV24PagesController extends Controller
             ->where('security_employment_contract_id', $contract->id)
             ->with(['items.stockItem', 'warehouse'])
             ->first();
+
+        if (!$linkedEqu) {
+            abort_unless(\App\Services\Marketing\MarketingWorkflowLogService::isOperationsStaff(Auth::user()), 403, __('เฉพาะฝ่ายปฏิบัติการเท่านั้นที่ทำขั้นตอนนี้ได้'));
+            if ($contract->customer_sign_status !== 'signed') {
+                return redirect()->route('marketing.v24.contract.show', $contract->id)
+                    ->with('error', __('ส่งมอบงานได้หลังลูกค้าลงนามสัญญาแล้วเท่านั้น'));
+            }
+        }
 
         $warehouses = Warehouse::forDropdown();
         $stockItems = StockItem::with(['category', 'warehouse'])

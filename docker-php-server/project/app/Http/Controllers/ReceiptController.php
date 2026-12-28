@@ -8,7 +8,7 @@ use App\Models\Receipt;
 use App\Models\User;
 use App\Services\ReceiptService;
 use App\Services\ReceiptSignatureImageService;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Services\ThaiPdfService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Validation\ValidationException;
@@ -164,8 +164,8 @@ class ReceiptController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
-        $pdf = Pdf::loadView('receipt.print', compact('receipt'));
-        $filename = 'receipt-' . ($receipt->ref_no ?? 'R' . $receipt->receipt_prefix_id) . '.pdf';
+        $pdf = app(ThaiPdfService::class)->fromView('receipt.document-pdf', compact('receipt'));
+        $filename = ThaiPdfService::fileName('receipt-' . ($receipt->ref_no ?? 'R' . $receipt->receipt_prefix_id));
 
         return $pdf->download($filename);
     }

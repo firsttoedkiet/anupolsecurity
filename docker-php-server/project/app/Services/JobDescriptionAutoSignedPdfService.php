@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\JobDescription;
 use App\Models\JobDescriptionSignature;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -28,8 +27,7 @@ class JobDescriptionAutoSignedPdfService
 
         $this->removeAutoSnapshots($jobDescription->id);
 
-        $pdf = Pdf::loadView('job-description.document-pdf', ['jobDescription' => $jobDescription]);
-        $pdf->setPaper('a4', 'portrait');
+        $pdf = app(ThaiPdfService::class)->fromView('job-description.document-pdf', ['jobDescription' => $jobDescription]);
 
         $storedName = 'auto-jd-' . $jobDescription->id . '-' . date('YmdHis') . '-' . Str::random(4) . '.pdf';
         $originalName = self::AUTO_ORIGINAL_PREFIX . $jobDescription->id . '-' . date('YmdHis') . '.pdf';

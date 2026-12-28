@@ -28,6 +28,7 @@
             || (method_exists($u, 'hasAnyRole') && $u->hasAnyRole(['CEO', 'Test - CEO']))
             || $isExec
         );
+        $canMarketing = \App\Services\Marketing\MarketingWorkflowLogService::isMarketingStaff($u);
         $isMkMgrOnly = !$isAdmin && $isMkMgr
             && $uType !== 'marketing'
             && !(method_exists($u, 'hasAnyRole') && $u->hasAnyRole(['Marketing', 'Test - Marketing (MK)']));
@@ -181,8 +182,9 @@
                         </div>
                     </div>
 
+                    @php $showPrices = auth()->user()->canViewDocumentPrices(); @endphp
                     <div class="mkt-doc-section">
-                        <div class="mkt-doc-heading"><i class="ti ti-list-details"></i> {{ __('รายการอัตราค่าบริการ') }}</div>
+                        <div class="mkt-doc-heading"><i class="ti ti-list-details"></i> {{ $showPrices ? __('รายการอัตราค่าบริการ') : __('ตำแหน่งและจำนวนกำลังพล') }}</div>
                         <div class="table-responsive">
                             <table class="table table-bordered align-middle mb-0 mkt-table-compact">
                                 <thead class="table-light">
@@ -191,8 +193,10 @@
                                         <th class="text-center">{{ __('กะกลางวัน') }}</th>
                                         <th class="text-center">{{ __('กะกลางคืน') }}</th>
                                         <th class="text-center">{{ __('รวม (นาย)') }}</th>
+                                        @if ($showPrices)
                                         <th class="text-end">{{ __('ราคา/คน') }}</th>
                                         <th class="text-end">{{ __('รวมต่อเดือน') }}</th>
+                                        @endif
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -202,11 +206,14 @@
                                             <td class="text-center">{{ $it->day_shift_count }}</td>
                                             <td class="text-center">{{ $it->night_shift_count }}</td>
                                             <td class="text-center fw-bold">{{ $it->total_count }}</td>
+                                            @if ($showPrices)
                                             <td class="text-end">{{ number_format((float) $it->price_per_person, 2) }}</td>
                                             <td class="text-end fw-bold">{{ number_format((float) $it->price_per_month, 2) }}</td>
+                                            @endif
                                         </tr>
                                     @endforeach
                                 </tbody>
+                                @if ($showPrices)
                                 <tfoot class="table-light">
                                     <tr>
                                         <td colspan="5" class="text-end text-muted">{{ __('รวมก่อนภาษีมูลค่าเพิ่ม') }}</td>
@@ -223,6 +230,7 @@
                                         <td class="text-end text-primary fs-6">{{ number_format((float) $quotation->grand_total, 2) }} {{ __('บาท') }}</td>
                                     </tr>
                                 </tfoot>
+                                @endif
                             </table>
                         </div>
                     </div>
@@ -242,7 +250,19 @@
                     <div class="card-body d-grid gap-2">
                         {{-- CMK-18: Customer Rejected -> MK Revise & Resubmit --}}
                         @if ($custStatus === 'rejected')
-                            @if (!$isCeoOnly)
+                            @if ($canMarketing)
+                                @if ($quotation->needs_resurvey)
+                                    @if ($pendingResurvey)
+                                        <div class="alert alert-info py-2 small mb-0">
+                                            {{ __('อยู่ระหว่างสำรวจหน้างานใหม่') }}:
+                                            <a href="{{ route('marketing.v24.survey.show', $pendingResurvey->id) }}">{{ $pendingResurvey->survey_no ?: ('SUR-' . $pendingResurvey->id) }}</a>
+                                        </div>
+                                    @else
+                                        <a href="{{ route('site-survey-info.create', ['quotation_id' => $quotation->id]) }}" class="btn btn-primary w-100">
+                                            <i class="ti ti-map-pin me-1"></i> {{ __('จัดทำใบสำรวจหน้างานใหม่') }}
+                                        </a>
+                                    @endif
+                                @endif
                                 <p class="small text-muted mb-1">{{ __('ลูกค้าไม่ยอมรับข้อเสนอฉบับนี้ สามารถเปิดฉบับแก้ไขเพื่อปรับปรุงราคาหรือเงื่อนไขและส่งอนุมัติใหม่ได้') }}</p>
                                 <button type="button"
                                     class="btn btn-warning w-100"
@@ -267,7 +287,7 @@
 
                         {{-- State 1: Draft or Returned -> MK Submit to Marketing Manager (NEVER skip H-MK after rejection; NEVER show to CEO or H-MK-only after rejection) --}}
                         @elseif (in_array($appStatus, ['draft', 'mk_manager_rejected', 'executive_rejected', 'rejected', 'revision_requested'], true))
-                            @if ($isCeoOnly)
+                            @if (!$canMarketing)
                                 <div class="alert alert-info py-2 small mb-0">
                                     {{ $isReturnedStatus
                                         ? __('เอกสารถูกส่งกลับให้ฝ่ายการตลาดแก้ไข รอฝ่ายการตลาดแก้ไขและส่งผ่านหัวหน้าฝ่ายการตลาดใหม่')
@@ -407,7 +427,7 @@
                                 </a>
                             @endif
 
-                            @if (!$isCeoOnly)
+                            @if ($canMarketing && ($custStatus === 'accepted' || !$linkedContract))
                                 @if ($custStatus !== 'accepted')
                                     <button type="button"
                                         class="btn btn-outline-success w-100"

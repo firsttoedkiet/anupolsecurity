@@ -126,7 +126,7 @@
                                 <strong class="d-block text-dark">{{ __('ขั้นตอนที่ 1: กดรับงานก่อนเริ่มสำรวจพื้นที่') }}</strong>
                                 <span class="text-muted">{{ __('เมื่อกดรับงานแล้วสามารถกรอกรายละเอียดและส่งผลด้านล่างได้ทันที') }}</span>
                             </div>
-                            <form method="POST" action="{{ route('marketing.workflow.survey.patrol-accept', $survey->id) }}">
+                            <form method="POST" action="{{ route('marketing.workflow.survey.patrol-accept', $survey->id) }}" data-confirm-title="{{ __('ยืนยันรับงานสำรวจ') }}" data-confirm-desc="{{ __('ระบบจะบันทึกเวลารับงานและเปลี่ยนสถานะเป็นกำลังลงพื้นที่') }}" data-confirm-label="{{ __('ยืนยันรับงาน') }}" data-confirm-class="btn-warning">
                                 @csrf
                                 <button type="submit" class="btn btn-warning">
                                     <i class="ti ti-player-play me-1"></i> {{ __('รับงานและเริ่มลงพื้นที่') }}
@@ -138,7 +138,7 @@
             </div>
 
             {{-- CMK-08: Complete Field Survey Form (All SiteSurveyInfo Questions + Manpower + Shifts + GPS + Equipment Picker) --}}
-            <form method="POST" action="{{ route('marketing.workflow.survey.patrol-submit', $survey->id) }}" id="patrolSurveyForm">
+            <form method="POST" action="{{ route('marketing.workflow.survey.patrol-submit', $survey->id) }}" id="patrolSurveyForm" data-confirm-title="{{ __('ยืนยันส่งผลสำรวจ') }}" data-confirm-desc="{{ __('เมื่อส่งแล้วจะแก้ไขไม่ได้จนกว่าฝ่ายปฏิบัติการจะส่งกลับให้แก้') }}" data-confirm-label="{{ __('ยืนยันส่งผลสำรวจ') }}" data-confirm-class="btn-success">
                 @csrf
                 <fieldset @disabled($isPatrolSubmitted)>
 
@@ -200,14 +200,18 @@
                     </div>
                     <div class="card-body">
                         <div class="table-responsive mb-2">
+                            <style>
+                                #patrolEquipTable th, #patrolEquipTable td, #patrolEquipTable .badge { white-space: normal; padding: .5rem; }
+                                #patrolEquipTable .badge { padding: .25rem .4rem; line-height: 1.4; }
+                            </style>
                             <table class="table table-bordered table-sm align-middle mb-0" id="patrolEquipTable">
                                 <thead class="table-light">
                                     <tr>
-                                        <th>{{ __('รหัส / ชื่ออุปกรณ์') }}</th>
-                                        <th style="width: 110px;" class="text-center">{{ __('คงเหลือในคลัง') }}</th>
-                                        <th style="width: 100px;" class="text-center">{{ __('จำนวน') }}</th>
-                                        <th style="width: 90px;" class="text-center">{{ __('หน่วย') }}</th>
-                                        <th style="width: 210px;" class="text-center">{{ __('สถานะสต็อก') }}</th>
+                                        <th style="min-width: 180px;">{{ __('รหัส / ชื่ออุปกรณ์') }}</th>
+                                        <th style="min-width: 90px; width: 90px;" class="text-center">{{ __('คงเหลือในคลัง') }}</th>
+                                        <th style="min-width: 100px; width: 100px;" class="text-center">{{ __('จำนวน') }}</th>
+                                        <th style="min-width: 90px; width: 90px;" class="text-center">{{ __('หน่วย') }}</th>
+                                        <th style="min-width: 150px; width: 170px;" class="text-center">{{ __('สถานะสต็อก') }}</th>
                                         <th style="width: 48px;"></th>
                                     </tr>
                                 </thead>
@@ -407,6 +411,7 @@
             'stockItemsJson' => $stockItemsJson ?? [],
         ])
     @endif
+    @include('marketing.partials.confirm-submit-modal')
 @endsection
 @push('script-page')
 <script>

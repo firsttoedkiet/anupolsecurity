@@ -5,20 +5,20 @@
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <title>{{ __('ใบกำหนดหน้าที่งาน') }}</title>
     <style>
-        body { font-family: "DejaVu Sans", sans-serif; font-size: 11px; color: #000; line-height: 1.5; margin: 12px; }
+        body { font-family: "Anupol Thai", "DejaVu Sans", sans-serif; font-size: 14pt; color: #000; line-height: 0.9; margin: 12px; }
         .row { display: table; width: 100%; table-layout: fixed; }
         .row > [class*="col-"] { display: table-cell; vertical-align: top; padding: 4px; }
         .paper-form ol { padding-left: 18px; margin-bottom: 0.6rem; }
         .paper-form li { margin-bottom: 4px; }
-        .signature-table { width: 100%; border-collapse: collapse; font-size: 10px; margin-top: 12px; }
+        .signature-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13pt; margin-top: 12px; page-break-inside: avoid; }
         .signature-table th, .signature-table td { border: 1px solid #000; padding: 6px; }
         .signature-table th { border-bottom: 1px solid #000; text-align: center; }
         .signature-cell-name { min-height: 70px; vertical-align: middle; text-align: center; }
-        .signature-cell { min-height: 28px; vertical-align: bottom; text-align: center; font-size: 10px; }
+        .signature-cell { min-height: 28px; vertical-align: bottom; text-align: center; font-size: 13pt; }
         .signature-inline-img { max-height: 64px; max-width: 100%; }
-        h3.doc-title { text-align: center; font-size: 14px; margin: 8px 0 4px; text-decoration: underline; }
-        h5.doc-sub { text-align: center; font-size: 11px; margin: 0 0 12px; }
-        h6.section { font-size: 11px; font-weight: bold; margin: 10px 0 6px; }
+        h3.doc-title { text-align: center; font-size: 18pt; margin: 8px 0 4px; text-decoration: underline; }
+        h5.doc-sub { text-align: center; font-size: 14pt; margin: 0 0 12px; }
+        h6.section { font-size: 15pt; font-weight: bold; margin: 10px 0 6px; }
     </style>
 </head>
 <body>

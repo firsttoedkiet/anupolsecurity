@@ -116,7 +116,14 @@
                         </div>
                     @endif
 
-                    @include('site-survey-info.partials.form-fields', ['record' => null])
+                    @if (!empty($resurveyQuotation))
+                        <input type="hidden" name="quotation_id" value="{{ $resurveyQuotation->id }}">
+                        <div class="alert alert-info" role="alert">
+                            {{ __('สำรวจหน้างานใหม่สำหรับใบเสนอราคา :no เมื่อผลผ่านการตรวจ ระบบจะผูกกับใบเสนอราคาเดิมให้', ['no' => $resurveyQuotation->quotation_prefix_id]) }}
+                        </div>
+                    @endif
+
+                    @include('site-survey-info.partials.form-fields', ['record' => $record ?? null])
                 </div>
                 <div class="card-footer d-flex flex-wrap gap-2 justify-content-between align-items-center">
                     <a href="{{ route('site-survey-info.index') }}" class="btn btn-outline-secondary">

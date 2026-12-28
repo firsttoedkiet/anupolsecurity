@@ -28,6 +28,7 @@
             || (method_exists($u, 'hasAnyRole') && $u->hasAnyRole(['CEO', 'Test - CEO']))
             || $isExec
         );
+        $canMarketing = \App\Services\Marketing\MarketingWorkflowLogService::isMarketingStaff($u);
         $isMkMgrOnly = !$isAdmin && $isMkMgr
             && $uType !== 'marketing'
             && !(method_exists($u, 'hasAnyRole') && $u->hasAnyRole(['Marketing', 'Test - Marketing (MK)']));
@@ -199,6 +200,7 @@
                         </div>
                     </div>
 
+                    @if (auth()->user()->canViewDocumentPrices())
                     <div class="mkt-doc-section">
                         <div class="mkt-doc-heading"><i class="ti ti-receipt-2"></i> {{ __('สรุปอัตราค่าบริการตามสัญญา') }}</div>
                         <div class="border rounded p-3 bg-light bg-opacity-50">
@@ -216,6 +218,7 @@
                             </div>
                         </div>
                     </div>
+                    @endif
                 </div>
             </div>
 
@@ -225,8 +228,7 @@
                 $billingSent = !empty($billingHandoffDone);
                 $billingInvoice = $billingInvoice ?? null;
                 $billingInvoiceNo = $billingInvoice ? ($billingInvoice->ref_no ?: invoiceNewPrefix() . $billingInvoice->invoice_prefix_id) : null;
-                $uType = strtolower(trim((string) (auth()->user()->type ?? '')));
-                $isOpOrAdmin = in_array($uType, ['operations', 'manager', 'owner', 'super admin'], true);
+                $isOpOrAdmin = \App\Services\Marketing\MarketingWorkflowLogService::isOperationsStaff($u);
             @endphp
             <div class="card mkt-card border-success mb-3">
                 <div class="card-header bg-light d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -273,8 +275,10 @@
                                                 <i class="ti ti-file-invoice me-1"></i> {{ __('ออกใบวางบิลสัญญานี้') }}
                                             </a>
                                         @endcan
+                                    @elseif (!$canMarketing)
+                                        <span class="mkt-pill mkt-pill-muted justify-content-center py-2 mt-auto w-100">{{ __('รอฝ่ายการตลาดส่งข้อมูล') }}</span>
                                     @else
-                                        <form method="POST" action="{{ route('marketing.workflow.contract.handoff-billing', $contract->id) }}" class="mt-auto">
+                                        <form method="POST" action="{{ route('marketing.workflow.contract.handoff-billing', $contract->id) }}" class="mt-auto" data-confirm-title="{{ __('ยืนยันส่งข้อมูลให้ฝ่ายการเงิน') }}" data-confirm-desc="{{ __('ระบบจะแจ้งฝ่ายการเงินให้จัดทำใบวางบิลของสัญญานี้') }}" data-confirm-label="{{ __('ยืนยันส่งข้อมูล') }}" data-confirm-class="btn-primary">
                                             @csrf
                                             <button type="submit" class="btn btn-sm btn-primary w-100">
                                                 <i class="ti ti-send me-1"></i> {{ __('ส่งข้อมูลสัญญาให้ฝ่ายการเงิน') }}
@@ -383,7 +387,7 @@
                                             <summary class="text-primary fw-medium" style="cursor:pointer;">
                                                 <i class="ti ti-checkup-list me-1"></i> {{ __('กรณีใช้กำลังพลสำรองที่มีอยู่แล้ว (ไม่ต้องขอรับเพิ่ม)') }}
                                             </summary>
-                                            <form method="POST" action="{{ route('marketing.workflow.contract.manpower-internal-ready', $contract->id) }}" class="mt-2 pt-2 border-top d-flex flex-wrap gap-2">
+                                            <form method="POST" action="{{ route('marketing.workflow.contract.manpower-internal-ready', $contract->id) }}" class="mt-2 pt-2 border-top d-flex flex-wrap gap-2" data-confirm-title="{{ __('ยืนยันใช้กำลังพลที่มีอยู่แล้ว') }}" data-confirm-desc="{{ __('ระบบจะบันทึกว่ากำลังพลพร้อมแล้ว โดยไม่สร้างใบขอกำลังพลให้ฝ่ายบุคคล') }}" data-confirm-label="{{ __('ยืนยันใช้กำลังพลเดิม') }}" data-confirm-class="btn-success">
                                                 @csrf
                                                 <input type="text" name="manpower_note" class="form-control form-control-sm flex-grow-1" style="min-width:220px;" placeholder="{{ __('ระบุแหล่งจัดสรรกำลังพล เช่น โยกจากสายตรวจสำรองเขตบางพลี (ไม่บังคับ)') }}">
                                                 <button type="submit" class="btn btn-sm btn-outline-success">
@@ -414,7 +418,7 @@
                     <div class="card-body d-grid gap-2">
                         {{-- Step 1: Draft or Returned (NEVER skip H-MK after rejection; NEVER show submit button to CEO or H-MK-only after rejection) --}}
                         @if (in_array($execStatus, ['draft', 'mk_manager_rejected', 'executive_rejected', 'rejected'], true) && $signStatus !== 'signed')
-                            @if ($isCeoOnly)
+                            @if (!$canMarketing)
                                 <div class="alert alert-info py-2 small mb-0">
                                     {{ $isReturnedStatus
                                         ? __('เอกสารถูกส่งกลับให้ฝ่ายการตลาดแก้ไข รอฝ่ายการตลาดแก้ไขและส่งผ่านหัวหน้าฝ่ายการตลาดใหม่')
@@ -546,7 +550,7 @@
 
                         {{-- Step 4 & 5: Approved -> Send to Client, then Confirm Signed (MK ONLY, NEVER CEO) --}}
                         @if ($execStatus === 'approved' && $signStatus !== 'signed')
-                            @if (!$isCeoOnly)
+                            @if ($canMarketing)
                                 @if ($signStatus === 'pending')
                                     <button type="button"
                                         class="btn btn-primary w-100"
@@ -715,4 +719,5 @@
     </script>
     @endpush
     @include('marketing.partials.reference-preview-modal')
+    @include('marketing.partials.confirm-submit-modal')
 @endsection

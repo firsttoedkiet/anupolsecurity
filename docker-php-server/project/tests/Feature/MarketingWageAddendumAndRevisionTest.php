@@ -79,6 +79,76 @@ class MarketingWageAddendumAndRevisionTest extends TestCase
         ]);
     }
 
+    private function createAddendum(SecurityEmploymentContract $contract, int $delta): ContractAddendum
+    {
+        $this->post(route('marketing.addendums.store'), [
+            'security_employment_contract_id' => $contract->id,
+            'effective_date' => '2026-06-01',
+            'headcount_delta' => $delta,
+            'monthly_rate_delta' => 30000,
+            'reason' => 'เพิ่มกำลังพล',
+        ])->assertSessionHasNoErrors()->assertSessionHas('success');
+
+        return ContractAddendum::where('security_employment_contract_id', $contract->id)->latest('id')->firstOrFail();
+    }
+
+    public function test_addendum_uses_contract_headcount_after_contract_is_saved_through_the_edit_form(): void
+    {
+        $owner = $this->createUser('owner');
+        [, $client] = $this->createClientFixture($owner);
+        $contract = $this->createContractFixture($owner, $client);
+        $contract->forceFill(['status' => SecurityEmploymentContract::STATUS_DRAFT, 'executive_approval_status' => 'draft'])->save();
+        $this->actingAs($owner);
+        \Illuminate\Support\Facades\Gate::before(fn () => true);
+
+        $this->put(route('security-employment-contract.update', encrypt($contract->id)), [
+            'client_id' => $client->id,
+            'contract_no' => $contract->contract_no,
+            'contract_date' => '2026-04-01',
+            'contractor_company_name' => $contract->contractor_company_name,
+            'contractor_address' => $contract->contractor_address,
+            'contractor_rep_name' => $contract->contractor_rep_name,
+            'employer_company_name' => $contract->employer_company_name,
+            'employer_address' => $contract->employer_address,
+            'employer_rep_name' => $contract->employer_rep_name,
+            'site_location_detail' => $contract->site_location_detail,
+            'contract_start_date' => '2026-04-01',
+            'contract_end_date' => '2027-03-31',
+            'renewal_period_months' => 12,
+            'position' => ['หัวหน้าชุด', 'รปภ.'],
+            'working_hours' => ['', ''],
+            'day_shift_count' => [1, 3],
+            'night_shift_count' => [0, 2],
+            'price_per_person' => [20000, 18000],
+            'vat_rate' => 7,
+            'status' => 'draft',
+        ])->assertSessionHasNoErrors()->assertSessionMissing('error');
+
+        // ฟอร์มเก็บจำนวนคนไว้ในรายการ และตั้งสองช่องเดิมเป็น 0
+        $contract->refresh();
+        $this->assertSame(0, (int) $contract->head_count + (int) $contract->guard_count);
+        $this->assertSame(6, $contract->contractedHeadcount());
+
+        $addendum = $this->createAddendum($contract, 2);
+        $this->assertSame(6, (int) $addendum->old_headcount);
+        $this->assertSame(8, (int) $addendum->new_headcount);
+
+        $reduced = $this->createAddendum($contract, -1);
+        $this->assertSame(5, (int) $reduced->new_headcount);
+    }
+
+    public function test_addendum_falls_back_to_legacy_headcount_when_contract_has_no_items(): void
+    {
+        $owner = $this->createUser('owner');
+        [, $client] = $this->createClientFixture($owner);
+        $contract = $this->createContractFixture($owner, $client);
+        $this->actingAs($owner);
+
+        $addendum = $this->createAddendum($contract, 2);
+        $this->assertSame(5, (int) $addendum->old_headcount);
+        $this->assertSame(7, (int) $addendum->new_headcount);
+    }
+
     public function test_wage_rate_agreement_create_and_approve(): void
     {
         $owner = $this->createUser('owner');

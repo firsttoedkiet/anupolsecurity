@@ -46,6 +46,7 @@
     // Business Management caption visibility = exact OR of rendered children
     $canShowBusinessManagement = Gate::check('manage guard')
         || Gate::check('manage client')
+        || Gate::check('manage website quote request')
         || Gate::check('manage contract')
         || Gate::check('manage incident')
         || Gate::check('manage duty time')
@@ -181,14 +182,16 @@
                             </a>
                         </li>
                     @endif
-                    @if (Gate::check('manage client'))
+                    @if (Gate::check('manage client') || Gate::check('manage website quote request'))
                         <li
-                            class="pc-item {{ in_array($routeName, ['client.index', 'client.create', 'client.edit', 'client.show']) ? 'active' : '' }}">
+                            class="pc-item {{ in_array($routeName, ['client.index', 'client.create', 'client.edit', 'client.show', 'marketing.pipeline.index', 'marketing.pipeline.show']) ? 'active' : '' }}">
                             <a href="{{ route('client.index') }}" class="pc-link">
                                 <span class="pc-micon"><i class="ti ti-user-plus"></i></span>
-                                <span class="pc-mtext">{{ __('Client') }}</span>
+                                <span class="pc-mtext">{{ __('ข้อมูลลูกค้า') }}</span>
                             </a>
                         </li>
+                    @endif
+                    @if (Gate::check('manage client'))
                         @if (Gate::check('manage parameter zone'))
                             <li
                                 class="pc-item {{ in_array($routeName, ['parameter-zone.browse', 'parameter-zone.show']) ? 'active' : '' }}">
@@ -975,11 +978,6 @@
                                 @if ($canShowMkDashboard)
                                     <li class="pc-item {{ ($routeName ?? '') === 'marketing.dashboard' ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('marketing.dashboard') }}">{{ __('ภาพรวมงานการตลาดประจำวัน') }}</a>
-                                    </li>
-                                @endif
-                                @if ($canShowMkPipeline)
-                                    <li class="pc-item {{ ($routeName ?? '') === 'marketing.pipeline.index' ? 'active' : '' }}">
-                                        <a class="pc-link" href="{{ route('marketing.pipeline.index') }}">{{ __('ติดตามลูกค้าเป้าหมาย') }}</a>
                                     </li>
                                 @endif
                                 @if ($canShowMkHandoff)

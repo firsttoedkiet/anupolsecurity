@@ -173,6 +173,14 @@ class SecurityEmploymentContract extends Model
         return in_array($this->executive_approval_status, ['pending_mk_manager', 'pending_executive'], true);
     }
 
+    /**
+     * สัญญาที่เผยแพร่ไว้แล้วคงสถานะเดิมได้ ส่วนฉบับร่างต้องอนุมัติและลงนามครบก่อน
+     */
+    public function canBePublished(): bool
+    {
+        return $this->status === self::STATUS_PUBLISHED || $this->canOpenSite();
+    }
+
     public function canOpenSite(): bool
     {
         return $this->executive_approval_status === 'approved' && $this->customer_sign_status === 'signed';
@@ -280,8 +288,50 @@ class SecurityEmploymentContract extends Model
     public static function generateContractNo(int $parentId): string
     {
         $beYear = (int) date('Y') + 543;
+        $prefixPattern = sprintf('A.N.P. %d / ', $beYear);
+
+        // หาเลขลำดับสูงสุดที่มีอยู่จริงในปี พ.ศ. นี้ เพื่อกันตัวนับ document_sequences ล้าหลังแล้วชนเลขเดิม
+        $maxExisting = 0;
+        $existingNos = self::where('parent_id', $parentId)
+            ->where('contract_no', 'like', $prefixPattern . '%')
+            ->pluck('contract_no');
+        foreach ($existingNos as $no) {
+            if (preg_match('/\/\s*(\d+)$/', trim((string) $no), $m)) {
+                $num = (int) $m[1];
+                if ($num > $maxExisting) {
+                    $maxExisting = $num;
+                }
+            }
+        }
 
         if (\Illuminate\Support\Facades\Schema::hasTable('document_sequences')) {
+            if ($maxExisting > 0) {
+                $existingSeq = \Illuminate\Support\Facades\DB::table('document_sequences')
+                    ->where('parent_id', $parentId)
+                    ->where('doc_type', 'security_employment_contract')
+                    ->where('period', (string) $beYear)
+                    ->first();
+
+                if ($existingSeq && (int) $existingSeq->last_number < $maxExisting) {
+                    \Illuminate\Support\Facades\DB::table('document_sequences')
+                        ->where('id', $existingSeq->id)
+                        ->update([
+                            'last_number' => $maxExisting,
+                            'updated_at' => now(),
+                        ]);
+                } elseif (!$existingSeq) {
+                    \Illuminate\Support\Facades\DB::table('document_sequences')->insert([
+                        'parent_id' => $parentId,
+                        'doc_type' => 'security_employment_contract',
+                        'prefix' => 'ANP',
+                        'period' => (string) $beYear,
+                        'last_number' => $maxExisting,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+            }
+
             $seq = app(\App\Services\Marketing\DocumentSequenceService::class)
                 ->nextNumber($parentId, 'security_employment_contract', 'ANP', (string) $beYear, 5);
             if (preg_match('/-(\d+)$/', $seq, $m)) {
@@ -293,6 +343,6 @@ class SecurityEmploymentContract extends Model
             ->whereYear('created_at', (int) date('Y'))
             ->count();
 
-        return sprintf('A.N.P. %d / %05d', $beYear, $count + 1);
+        return sprintf('A.N.P. %d / %05d', $beYear, max($maxExisting, $count) + 1);
     }
 }

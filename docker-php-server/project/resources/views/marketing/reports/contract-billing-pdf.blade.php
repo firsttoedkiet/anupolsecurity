@@ -4,14 +4,15 @@
     <meta charset="UTF-8">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <title>{{ __('Contract vs Billed vs Received Report') }}</title>
-    @include('marketing.partials.print-style')
+    @include('marketing.partials.print-style', ['landscape' => true])
+    <style>.print-doc { font-size: 13pt; } .print-table { table-layout: fixed; } .print-table td, .print-table th { padding: 2px 5px 4px; }</style>
 </head>
 <body class="print-doc">
     <h2 style="text-align: center; margin: 0 0 8px;">{{ __('Contract vs Billed vs Received Report') }}</h2>
     <p style="text-align: center; margin: 0 0 12px; font-size: 13pt;">
         {{ __('Generated At') }}: {{ $generatedAt->format('Y-m-d H:i') }}
         @if (! empty($statusFilter))
-            | {{ __('Contract Status') }}: {{ $statusFilter }}
+            | {{ __('Contract Status') }}: {{ __(ucfirst($statusFilter)) }}
         @endif
     </p>
 
@@ -40,14 +41,14 @@
         <thead>
             <tr>
                 <th>{{ __('Contract No.') }}</th>
-                <th>{{ __('Client') }}</th>
-                <th>{{ __('Billing Day') }}</th>
+                <th style="width: 22%;">{{ __('Client') }}</th>
+                <th style="width: 6%;">{{ __('Billing Day') }}</th>
                 <th>{{ __('Contract Value') }}</th>
                 <th>{{ __('Billed Amount') }}</th>
                 <th>{{ __('Received Amount') }}</th>
                 <th>{{ __('Outstanding') }}</th>
-                <th>{{ __('Invoices') }}</th>
-                <th>{{ __('Receipts') }}</th>
+                <th style="width: 6%;">{{ __('Invoices') }}</th>
+                <th style="width: 8%;">{{ __('Receipts') }}</th>
                 <th>{{ __('Match Type') }}</th>
             </tr>
         </thead>

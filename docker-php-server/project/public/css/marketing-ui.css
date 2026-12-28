@@ -830,3 +830,20 @@
     padding: 0.75rem 1rem;
     font-size: 0.925rem;
 }
+
+/* The theme styles every [data-action] element with no background or border,
+   which leaves the workflow modal buttons as white text on white. */
+.mkt-page .btn[data-action] {
+    display: inline-block;
+    margin: 0;
+    font-size: var(--bs-btn-font-size);
+    min-width: 0;
+    background-color: var(--bs-btn-bg);
+    border: var(--bs-btn-border-width) solid var(--bs-btn-border-color);
+}
+
+.mkt-page .btn[data-action]:hover,
+.mkt-page .btn[data-action]:focus-visible {
+    background-color: var(--bs-btn-hover-bg);
+    border-color: var(--bs-btn-hover-border-color);
+}

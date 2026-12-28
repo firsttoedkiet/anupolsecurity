@@ -100,6 +100,13 @@ class MarketingV24WorkflowTest extends TestCase
         $this->assertSame('rejected', $survey->op_review_status);
         $this->assertTrue(UserNotification::where('type', 'survey_op_returned')->where('related_id', $survey->id)->exists());
 
+        // ส่งกลับแล้วต้องให้สายตรวจส่งผลใหม่ก่อนจึงอนุมัติได้
+        $this->post(route('marketing.workflow.survey.op-review', $survey->id), ['decision' => 'approve'])->assertSessionHas('error');
+        $this->assertSame(SiteSurveyInfo::STATUS_PATROL_RETURNED, $survey->fresh()->status);
+        $this->actingAs($patrol);
+        $this->post(route('marketing.workflow.survey.patrol-submit', $survey->id), ['guard_headcount' => 6, 'shift_info' => 'กลางวัน 3 / กลางคืน 3'])->assertRedirect();
+        $this->actingAs($owner);
+
         // 4. OP approves (complete) -> sends to Marketing
         $this->post(route('marketing.workflow.survey.op-review', $survey->id), [
             'decision' => 'approve',

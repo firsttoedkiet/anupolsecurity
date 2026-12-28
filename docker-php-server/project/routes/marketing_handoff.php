@@ -6,7 +6,7 @@ use App\Http\Controllers\SecurityEmploymentContractController;
 use App\Http\Controllers\SiteSurveyInfoController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth', 'XSS'])->group(function () {
+Route::middleware(['auth', 'XSS', 'staff'])->group(function () {
     Route::get('marketing/handoff', [NewSiteHandoffController::class, 'index'])
         ->name('marketing.handoff.index');
 

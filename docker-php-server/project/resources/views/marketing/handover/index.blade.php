@@ -152,7 +152,7 @@
                     submitBtn.disabled = selectedCount === 0;
                 }
                 if (submitLabel) {
-                    submitLabel.textContent = 'โยกย้าย ' + selectedCount + ' รายการ';
+                    submitLabel.textContent = @json(__('โยกย้าย :count รายการ')).replace(':count', selectedCount);
                 }
                 if (checkAll) {
                     checkAll.checked = rowChecks.length > 0 && selectedCount === rowChecks.length;

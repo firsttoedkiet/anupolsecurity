@@ -12,7 +12,7 @@ Route::prefix('marketing/notifications')->name('marketing.notifications.')->grou
 });
 
 // Marketing Wave 0: Role-based Handover
-Route::prefix('marketing/handover')->name('marketing.handover.')->group(function (): void {
+Route::middleware('staff')->prefix('marketing/handover')->name('marketing.handover.')->group(function (): void {
     Route::get('/', [RoleHandoverController::class, 'index'])->name('index');
     Route::post('reassign', [RoleHandoverController::class, 'reassign'])->name('reassign');
 });

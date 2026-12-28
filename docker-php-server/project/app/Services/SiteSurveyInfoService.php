@@ -32,6 +32,7 @@ class SiteSurveyInfoService
         $isDraft = $submitAction === 'draft';
 
         $payload = $this->validateAndNormalize($request, $isDraft);
+        $this->assertResurveyQuotation($parentId, $payload['quotation_id'] ?? null);
         $mapPath = $this->storeLocationMap($request->file('location_map'), null);
 
         $extra = [
@@ -168,6 +169,20 @@ class SiteSurveyInfoService
         return $fresh;
     }
 
+    private function assertResurveyQuotation(int $parentId, ?int $quotationId): void
+    {
+        if (!$quotationId) {
+            return;
+        }
+
+        $quotation = \App\Models\Quotation::query()->where('parent_id', $parentId)->find($quotationId);
+        if (!$quotation || !$quotation->needs_resurvey || $quotation->pendingResurvey()) {
+            throw ValidationException::withMessages([
+                'quotation_id' => __('ใบเสนอราคานี้ไม่ได้รอสำรวจหน้างานใหม่ หรือมีใบสำรวจใหม่อยู่แล้ว'),
+            ]);
+        }
+    }
+
     private function generateSurveyNo(int $parentId): string
     {
         if (class_exists(DocumentSequenceService::class) && Schema::hasTable('document_sequences')) {
@@ -212,6 +227,8 @@ class SiteSurveyInfoService
         $isDraft = $submitAction === 'draft' || ($submitAction === '' && $wasDraft);
 
         $payload = $this->validateAndNormalize($request, $isDraft);
+        // การผูกกับใบเสนอราคากำหนดตอนสร้างเท่านั้น
+        unset($payload['quotation_id']);
 
         $mapPath = $model->location_map_path;
         if ($request->boolean('remove_location_map')) {

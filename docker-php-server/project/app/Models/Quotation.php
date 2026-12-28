@@ -64,6 +64,18 @@ class Quotation extends Model
         'revision_no' => 'integer',
     ];
 
+    /** ใบสำรวจที่ขอใหม่หลังลูกค้าไม่ยอมรับราคา และฝ่ายปฏิบัติการยังไม่ส่งผลกลับ */
+    public function pendingResurvey(): ?SiteSurveyInfo
+    {
+        return SiteSurveyInfo::query()
+            ->where('parent_id', $this->parent_id)
+            ->where('quotation_id', $this->id)
+            ->where('id', '!=', (int) $this->site_survey_info_id)
+            ->where('status', '!=', SiteSurveyInfo::STATUS_RETURNED)
+            ->latest('id')
+            ->first();
+    }
+
     public function siteSurvey()
     {
         return $this->belongsTo(SiteSurveyInfo::class, 'site_survey_info_id');

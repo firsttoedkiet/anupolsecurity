@@ -17,6 +17,7 @@ RUN apt-get update && apt-get install -y \
     gnupg \
     ca-certificates \
     libonig-dev \
+    libicu-dev \
     libxml2-dev \
     libzip-dev \
     libmagickwand-dev \
@@ -46,7 +47,7 @@ RUN apt-get update && apt-get install -y \
 
 # Install PHP extensions
 RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd zip \
+    && docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd zip intl \
     && pecl install imagick \
     && docker-php-ext-enable imagick
 

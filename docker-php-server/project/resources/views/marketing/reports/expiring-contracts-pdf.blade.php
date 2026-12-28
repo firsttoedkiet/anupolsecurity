@@ -4,7 +4,8 @@
     <meta charset="UTF-8">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <title>{{ __('Expiring Contracts Report') }}</title>
-    @include('marketing.partials.print-style')
+    @include('marketing.partials.print-style', ['landscape' => true])
+    <style>.print-doc { font-size: 13pt; } .print-table { table-layout: fixed; } .print-table td, .print-table th { padding: 2px 5px 4px; }</style>
 </head>
 <body class="print-doc">
     <h2 style="text-align: center; margin: 0 0 8px;">{{ __('Expiring Contracts Report') }}</h2>
@@ -18,7 +19,7 @@
         <thead>
             <tr>
                 <th>{{ __('Contract No.') }}</th>
-                <th>{{ __('Client') }}</th>
+                <th style="width: 24%;">{{ __('Client') }}</th>
                 <th>{{ __('Contact Person') }}</th>
                 <th>{{ __('Start Date') }}</th>
                 <th>{{ __('End Date') }}</th>
@@ -37,7 +38,7 @@
                     <td>{{ $contract->contract_end_date ?? '-' }}</td>
                     <td class="num-right">{{ $contract->days_remaining }}</td>
                     <td class="num-right">{{ number_format((float) ($contract->total_amount ?? 0), 2) }}</td>
-                    <td>{{ $contract->status ?? '-' }}</td>
+                    <td>{{ $contract->status ? __(ucfirst($contract->status)) : '-' }}</td>
                 </tr>
             @endforeach
         </tbody>

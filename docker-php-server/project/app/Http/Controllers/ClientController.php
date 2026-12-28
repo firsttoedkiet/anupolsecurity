@@ -42,17 +42,173 @@ class ClientController extends Controller
 
     public function index(ClientIndexRequest $request)
     {
-        if (\Auth::user()->can('manage client')) {
-            $parentId = parentId();
-            $filters = $request->validated();
-            $clients = $this->clientListService->getPaginatedForIndex($parentId, $filters);
-            $parameterZones = ParameterZone::where('parent_id', $parentId)->orderBy('name')->get(['id', 'name']);
-            $contractStatuses = Client::$contract_status;
+        $user = \Auth::user();
+        $canManageClient = $user->can('manage client');
+        $canManageLeads = $user->can('manage website quote request');
 
-            return view('clients.index', compact('clients', 'parameterZones', 'contractStatuses'));
-        } else {
+        if (!$canManageClient && !$canManageLeads) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
+
+        $parentId = parentId();
+        $filters = $request->validated();
+
+        $requestedTab = (string) ($filters['tab'] ?? '');
+        if ($canManageClient && $canManageLeads) {
+            $activeTab = in_array($requestedTab, ['all', 'leads', 'current'], true) ? $requestedTab : 'all';
+        } elseif ($canManageClient) {
+            $activeTab = 'current';
+        } else {
+            $activeTab = 'leads';
+        }
+
+        $clients = null;
+        $totalClientsCount = 0;
+        $parameterZones = collect();
+        $contractStatuses = Client::$contract_status;
+
+        if ($canManageClient) {
+            $clients = $this->clientListService->getPaginatedForIndex($parentId, $filters);
+            $totalClientsCount = User::where('parent_id', $parentId)->where('type', 'client')->count();
+            $parameterZones = ParameterZone::where('parent_id', $parentId)->orderBy('name')->get(['id', 'name']);
+        }
+
+        $pipelineData = [
+            'leads' => collect(),
+            'statusFilter' => '',
+            'channelFilter' => '',
+            'leadSearch' => '',
+            'statusOptions' => [],
+            'stageOptions' => [],
+            'channelOptions' => [],
+            'statusCounts' => [],
+            'totalLeads' => 0,
+            'openCount' => 0,
+            'wonCount' => 0,
+            'lostCount' => 0,
+            'winRate' => 0.0,
+            'staleDays' => marketingStaleDealDays(),
+            'staleCount' => 0,
+            'billingByLeadId' => [],
+        ];
+
+        if ($canManageLeads) {
+            $pipelineData = app(\App\Http\Controllers\Marketing\MarketingPipelineController::class)
+                ->buildPipelineIndexData($request);
+        }
+
+        // CMK-24: รวมรายการลูกค้าทั้งหมด (ลูกค้าปัจจุบัน + ลูกค้าเป้าหมาย) สำหรับแท็บ "ลูกค้าทั้งหมด"
+        $allSearch = trim((string) $request->query('all_search', ''));
+        $allType = trim((string) $request->query('all_type', ''));
+        $unifiedCustomers = collect();
+
+        if ($canManageClient && $canManageLeads) {
+            $contractStatusLabels = [
+                'Pending' => __('รอดำเนินการ'),
+                'Runing' => __('กำลังดำเนินการ'),
+                'Running' => __('กำลังดำเนินการ'),
+                'Completed' => __('สิ้นสุดสัญญา'),
+            ];
+
+            if ($allType === '' || $allType === 'current') {
+                $clientUsers = User::where('parent_id', $parentId)
+                    ->where('type', 'client')
+                    ->with(['clients.parameterZone'])
+                    ->when($allSearch !== '', function ($q) use ($allSearch): void {
+                        $q->where(function ($sub) use ($allSearch): void {
+                            $sub->where('name', 'like', '%' . $allSearch . '%')
+                                ->orWhere('email', 'like', '%' . $allSearch . '%')
+                                ->orWhere('phone_number', 'like', '%' . $allSearch . '%');
+                        });
+                    })
+                    ->orderByDesc('id')
+                    ->limit(300)
+                    ->get();
+
+                foreach ($clientUsers as $cu) {
+                    $cStatus = $cu->clients?->contract_status ?? '-';
+                    $cBadge = match ($cStatus) {
+                        'Runing', 'Running' => 'success',
+                        'Pending' => 'info',
+                        'Completed' => 'danger',
+                        default => 'secondary',
+                    };
+                    $unifiedCustomers->push([
+                        'customer_type' => 'current',
+                        'name' => (string) ($cu->name ?? '-'),
+                        'code' => !empty($cu->clients) ? clientPrefix() . $cu->clients->client_id : ('#' . $cu->id),
+                        'contact' => (string) ($cu->clients?->contact_person ?: ($cu->email ?: '-')),
+                        'phone' => (string) ($cu->phone_number ?: ($cu->clients?->contact_phone ?: '-')),
+                        'channel_or_zone' => (string) ($cu->clients?->parameterZone?->name ?? '-'),
+                        'status_label' => $contractStatusLabels[$cStatus] ?? $cStatus,
+                        'status_badge' => $cBadge,
+                        'created_at' => $cu->created_at,
+                        'view_url' => route('client.show', Crypt::encrypt($cu->id)),
+                        'edit_url' => $user->can('edit client') ? route('client.edit', Crypt::encrypt($cu->id)) : null,
+                    ]);
+                }
+            }
+
+            if ($allType === '' || $allType === 'lead') {
+                $leadQuery = \App\Models\WebsiteQuoteRequest::query()->orderByDesc('id')->limit(300);
+                if ($allSearch !== '') {
+                    $leadQuery->where(function ($q) use ($allSearch): void {
+                        $q->where('company_name', 'like', '%' . $allSearch . '%')
+                            ->orWhere('name', 'like', '%' . $allSearch . '%')
+                            ->orWhere('phone', 'like', '%' . $allSearch . '%')
+                            ->orWhere('subject', 'like', '%' . $allSearch . '%');
+                    });
+                }
+                foreach ($leadQuery->get() as $lead) {
+                    $stVal = $lead->status ?? 'new';
+                    $stBadge = match ($stVal) {
+                        'won' => 'success',
+                        'lost' => 'danger',
+                        'negotiating' => 'warning',
+                        'quoted' => 'info',
+                        'contacted' => 'primary',
+                        default => 'secondary',
+                    };
+                    $chKey = $lead->lead_channel ?? 'website';
+                    $unifiedCustomers->push([
+                        'customer_type' => 'lead',
+                        'name' => (string) ($lead->company_name ?: $lead->name ?: '-'),
+                        'code' => 'LD-' . str_pad((string) $lead->id, 4, '0', STR_PAD_LEFT),
+                        'contact' => (string) ($lead->name ?: '-'),
+                        'phone' => (string) ($lead->phone ?: '-'),
+                        'channel_or_zone' => (string) __($pipelineData['channelOptions'][$chKey] ?? $chKey),
+                        'status_label' => (string) __($pipelineData['statusOptions'][$stVal] ?? $stVal),
+                        'status_badge' => $stBadge,
+                        'created_at' => $lead->created_at,
+                        'view_url' => route('marketing.pipeline.show', $lead->id),
+                        'edit_url' => null,
+                    ]);
+                }
+            }
+
+            $unifiedCustomers = $unifiedCustomers->sortByDesc(function (array $row): int {
+                return $row['created_at'] ? $row['created_at']->getTimestamp() : 0;
+            })->values();
+        }
+
+        $totalAllCount = $totalClientsCount + (int) ($pipelineData['totalLeads'] ?? 0);
+
+        return view('clients.index', array_merge(
+            compact(
+                'clients',
+                'parameterZones',
+                'contractStatuses',
+                'canManageClient',
+                'canManageLeads',
+                'activeTab',
+                'totalClientsCount',
+                'totalAllCount',
+                'unifiedCustomers',
+                'allSearch',
+                'allType'
+            ),
+            $pipelineData
+        ));
     }
 
     /**

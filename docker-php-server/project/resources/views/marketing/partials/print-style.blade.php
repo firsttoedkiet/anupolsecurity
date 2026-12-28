@@ -1,39 +1,37 @@
 @php
-    $angsanaPath = public_path('fonts/angsa.ttf');
-    $isPdfRender = !empty($isPdf) || str_contains((string) request()->path(), 'pdf');
-    $angsanaSrc = $isPdfRender
-        ? ('file://' . str_replace('\\', '/', $angsanaPath))
-        : asset('fonts/angsa.ttf');
+    // PDF สร้างผ่าน ThaiPdfService ซึ่งลงทะเบียนฟอนต์ "Anupol Thai" ให้แล้ว ส่วนหน้าเว็บโหลดฟอนต์เอง
+    $isPdf = !empty($isPdf);
+    $printFont = ($isPdf ? '"Anupol Thai"' : '"Angsana New", "AngsanaUPC", "Sarabun"') . ', "DejaVu Sans", sans-serif';
 @endphp
 <style>
-    @if (file_exists($angsanaPath))
+    @if (!$isPdf && file_exists(public_path('fonts/angsa.ttf')))
     @font-face {
         font-family: "Sarabun", "Angsana New";
         font-style: normal;
         font-weight: 400;
-        src: url("{{ $angsanaSrc }}") format("truetype");
+        src: url("{{ asset('fonts/angsa.ttf') }}") format("truetype");
     }
 
     @font-face {
         font-family: "Sarabun", "Angsana New";
         font-style: normal;
         font-weight: 700;
-        src: url("{{ $angsanaSrc }}") format("truetype");
+        src: url("{{ asset('fonts/angsa.ttf') }}") format("truetype");
     }
     @endif
 
     @page {
-        size: A4;
+        size: A4{{ empty($landscape) ? '' : ' landscape' }};
         margin: 14mm;
     }
 
     body,
     .paper-form,
     .print-doc {
-        font-family: "Sarabun", "Angsana New", "AngsanaUPC", "DejaVu Sans", sans-serif;
+        font-family: {!! $printFont !!};
         font-size: 16pt;
         color: #000;
-        line-height: 1.35;
+        line-height: {{ $isPdf ? 0.9 : 1.35 }};
     }
 
     .print-table,
@@ -74,7 +72,7 @@
     @media print {
         html,
         body {
-            font-family: "Sarabun", "Angsana New", "AngsanaUPC", "DejaVu Sans", sans-serif;
+            font-family: {!! $printFont !!};
             font-size: 16pt;
             color: #000;
             background: #fff !important;

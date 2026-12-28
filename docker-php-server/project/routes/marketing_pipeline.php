@@ -4,7 +4,7 @@ use App\Http\Controllers\Marketing\MarketingPipelineController;
 use Illuminate\Support\Facades\Route;
 
 // Marketing Wave 1: Lead Tracking / CRM Pipeline (MK-07)
-Route::middleware(['auth', 'XSS'])
+Route::middleware(['auth', 'XSS', 'staff'])
     ->prefix('marketing/pipeline')
     ->name('marketing.pipeline.')
     ->group(function (): void {

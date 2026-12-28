@@ -8,7 +8,7 @@ use App\Http\Controllers\SiteSurveyInfoController;
 use Illuminate\Support\Facades\Route;
 
 // Dedicated Demo v24 Workflow Pages (styled in existing Mantis/Anupol theme)
-Route::middleware(['auth', 'XSS'])->prefix('marketing')->name('marketing.v24.')->group(function () {
+Route::middleware(['auth', 'XSS', 'staff'])->prefix('marketing')->name('marketing.v24.')->group(function () {
     Route::get('reference-preview/{type}/{id}', [ReferencePreviewController::class, 'show'])
         ->whereIn('type', ['survey', 'quotation', 'contract'])
         ->whereNumber('id')
@@ -40,14 +40,14 @@ Route::middleware(['auth', 'XSS'])->prefix('profile/signature')->name('profile.s
 });
 
 // Dedicated Operations (OP) Survey Dispatch & Post-Signing Pages (separate from Marketing)
-Route::middleware(['auth', 'XSS'])->prefix('operations')->name('operations.v24.')->group(function () {
+Route::middleware(['auth', 'XSS', 'staff'])->prefix('operations')->name('operations.v24.')->group(function () {
     Route::get('surveys', [MarketingV24PagesController::class, 'opSurveyIndex'])->name('surveys.index');
     Route::get('surveys/{id}', [MarketingV24PagesController::class, 'opSurveyShow'])->name('surveys.show');
     Route::get('contracts/{id}/work/manpower', [MarketingV24PagesController::class, 'contractWorkManpower'])->name('contract.work.manpower');
     Route::get('contracts/{id}/work/equipment', [MarketingV24PagesController::class, 'contractWorkEquipment'])->name('contract.work.equipment');
 });
 
-Route::middleware(['auth', 'XSS'])->prefix('marketing/workflow')->name('marketing.workflow.')->group(function () {
+Route::middleware(['auth', 'XSS', 'staff'])->prefix('marketing/workflow')->name('marketing.workflow.')->group(function () {
     // Phase 1: Site Survey (MK <-> OP <-> Patrol)
     Route::get('patrol/inbox', [MarketingWorkflowController::class, 'patrolInbox'])
         ->name('patrol.inbox');

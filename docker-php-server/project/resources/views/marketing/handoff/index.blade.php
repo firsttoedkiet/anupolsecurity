@@ -433,9 +433,10 @@
 
             if (infoEl) {
                 if (total === 0) {
-                    infoEl.textContent = 'ไม่พบรายการที่ตรงเงื่อนไข';
+                    infoEl.textContent = @json(__('ไม่พบรายการที่ตรงเงื่อนไข'));
                 } else {
-                    infoEl.textContent = 'แสดง ' + (startIdx + 1) + '–' + endIdx + ' จากทั้งหมด ' + total + ' รายการ';
+                    infoEl.textContent = @json(__('แสดง :from–:to จากทั้งหมด :total รายการ'))
+                        .replace(':from', startIdx + 1).replace(':to', endIdx).replace(':total', total);
                 }
             }
             if (pageEl) {

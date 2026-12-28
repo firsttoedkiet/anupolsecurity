@@ -15,11 +15,13 @@ use App\Models\User;
 use App\Services\Marketing\DocumentSequenceService;
 use App\Services\Marketing\ApproverSignatureService;
 use App\Services\Marketing\MarketingWorkflowLogService;
+use App\Services\SecurityEmploymentContractAutoSignedPdfService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
@@ -27,8 +29,19 @@ class MarketingWorkflowController extends Controller
 {
     public function __construct(
         protected MarketingWorkflowLogService $workflowLog,
-        protected ApproverSignatureService $signatures
+        protected ApproverSignatureService $signatures,
+        protected SecurityEmploymentContractAutoSignedPdfService $contractPdf
     ) {}
+
+    /** สร้าง PDF สัญญาใหม่ให้ตรงกับลายเซ็นล่าสุด ถ้าสร้างไม่ได้ต้องไม่ขวางการอนุมัติ */
+    private function refreshSignedPdf(SecurityEmploymentContract $contract): void
+    {
+        try {
+            $this->contractPdf->generateAndAttachSignedPdf($contract->fresh());
+        } catch (\Throwable $e) {
+            Log::error('Contract PDF refresh failed', ['contract_id' => $contract->id, 'message' => $e->getMessage()]);
+        }
+    }
 
     private function approvedMessage(string $message, ?string $signatureWarning): string
     {
@@ -950,6 +963,7 @@ class MarketingWorkflowController extends Controller
             $contract->executive_approval_status = 'pending_executive';
             $contract->save();
             $signatureWarning = $this->signatures->stamp($contract, 'contractor_witness', Auth::user());
+            $this->refreshSignedPdf($contract);
 
             $this->workflowLog->record(
                 $parentId,
@@ -1030,6 +1044,7 @@ class MarketingWorkflowController extends Controller
             $contract->executive_approval_status = 'pending_executive';
             $contract->save();
             $signatureWarning = $this->signatures->stamp($contract, 'contractor_witness', Auth::user());
+            $this->refreshSignedPdf($contract);
 
             $this->workflowLog->record(
                 $parentId,
@@ -1056,6 +1071,7 @@ class MarketingWorkflowController extends Controller
         }
 
         $this->signatures->clearApprovals($contract);
+        $this->refreshSignedPdf($contract);
         $contract->executive_approval_status = 'mk_manager_rejected';
         $contract->revision_no = ((int) ($contract->revision_no ?: 1)) + 1;
         $contract->save();
@@ -1103,6 +1119,7 @@ class MarketingWorkflowController extends Controller
         $contract->mk_manager_reviewed_at = Carbon::now();
         $contract->save();
         $this->signatures->stamp($contract, 'contractor_witness', Auth::user());
+        $this->refreshSignedPdf($contract);
 
         $this->workflowLog->record(
             $parentId,
@@ -1155,6 +1172,7 @@ class MarketingWorkflowController extends Controller
             $contract->executive_approval_status = 'approved';
             $contract->save();
             $signatureWarning = $this->signatures->stamp($contract, 'contractor', Auth::user());
+            $this->refreshSignedPdf($contract);
 
             $this->workflowLog->record(
                 $parentId,
@@ -1181,6 +1199,7 @@ class MarketingWorkflowController extends Controller
         }
 
         $this->signatures->clearApprovals($contract);
+        $this->refreshSignedPdf($contract);
         $contract->executive_approval_status = 'executive_rejected';
         $contract->revision_no = ((int) ($contract->revision_no ?: 1)) + 1;
         $contract->save();
@@ -1273,6 +1292,7 @@ class MarketingWorkflowController extends Controller
 
         if ($data['decision'] === 'revision_requested') {
             $this->signatures->clearApprovals($contract);
+            $this->refreshSignedPdf($contract);
             $contract->customer_sign_status = 'revision_requested';
             $contract->customer_revision_note = $data['customer_revision_note'];
             $contract->executive_approval_status = 'draft';

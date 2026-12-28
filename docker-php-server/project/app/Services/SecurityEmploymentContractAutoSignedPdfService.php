@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\SecurityEmploymentContract;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -15,6 +14,11 @@ class SecurityEmploymentContractAutoSignedPdfService
     {
         $contract->refresh();
 
+        // ไฟล์ที่คนอัปโหลดเอง (เช่น ฉบับที่ลูกค้าเซ็นจริง) ห้ามเขียนทับ
+        if ($contract->signed_attachment && !str_starts_with(basename($contract->signed_attachment), 'auto-sec-')) {
+            return false;
+        }
+
         if (!$this->hasAnyInlineSignature($contract)) {
             $this->removeAutoSignedAttachmentIfPresent($contract);
 
@@ -23,10 +27,9 @@ class SecurityEmploymentContractAutoSignedPdfService
 
         $contract->load(['items', 'employerClientLocation']);
 
-        $pdf = Pdf::loadView('employment-contract.document-pdf', [
+        $pdf = app(ThaiPdfService::class)->fromView('employment-contract.document-pdf', [
             'contract' => $contract,
         ]);
-        $pdf->setPaper('a4', 'portrait');
 
         $fileName = 'auto-sec-' . $contract->id . '-' . date('YmdHis') . '-' . Str::random(4) . '.pdf';
         $relativePath = 'upload/security_employment_signed/' . $fileName;

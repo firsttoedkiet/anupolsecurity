@@ -198,6 +198,73 @@ class MarketingSignatureListAndPreviewTest extends TestCase
             ->assertDontSee('name="signature_contractor"', false);
     }
 
+    public function test_quotation_pdf_downloads_with_signatures_and_a_slash_in_its_number(): void
+    {
+        $this->saveProfileSignature($this->manager);
+        $this->saveProfileSignature($this->ceo);
+        $quotation = $this->quotation(['quotation_prefix_id' => '2569/' . random_int(10000, 99999)]);
+        $this->actingAs($this->mk)->post(route('marketing.workflow.quotation.submit-mk-manager', $quotation->id));
+        $this->actingAs($this->manager)->post(route('marketing.workflow.quotation.mk-manager-review', $quotation->id), ['decision' => 'approve']);
+        $this->actingAs($this->ceo)->post(route('marketing.workflow.quotation.executive-review', $quotation->id), ['decision' => 'approve']);
+        $quotation->refresh();
+
+        $response = $this->actingAs($this->mk)->get(route('quotation.pdf', encrypt($quotation->id)))->assertOk();
+        $this->assertStringStartsWith('%PDF', $response->getContent());
+        $this->assertStringContainsString('quotation-2569-', $response->headers->get('content-disposition'));
+        $this->assertStringContainsString('AngsanaNew', str_replace([' ', '#20'], '', $response->getContent()));
+
+        // โค้ด Blade ต้องไม่หลุดออกมาในเอกสาร และต้องฝังลายเซ็นทั้งสองช่อง
+        $html = view('quotation.document-pdf', ['quotation' => $quotation, 'settings' => settings(), 'isPdf' => true])->render();
+        $this->assertStringNotContainsString('$stamped', $html);
+        $this->assertStringNotContainsString('@endif', $html);
+        $signature = base64_encode(Storage::disk('public')->get($quotation->sign_proposer));
+        $this->assertStringContainsString('(' . e($this->manager->name) . ')', $html);
+        $this->assertSame(2, substr_count($html, 'class="signature-image"'));
+        $this->assertStringContainsString($signature, $html);
+    }
+
+    public function test_contract_pdf_follows_signatures_and_never_replaces_an_uploaded_file(): void
+    {
+        $this->saveProfileSignature($this->manager);
+        $this->saveProfileSignature($this->ceo);
+        $contract = $this->contract();
+
+        $this->actingAs($this->manager)->post(route('marketing.workflow.contract.mk-manager-review', $contract->id), ['decision' => 'approve']);
+        $first = $contract->fresh()->signed_attachment;
+        Storage::disk('public')->assertExists($first);
+
+        $this->actingAs($this->ceo)->post(route('marketing.workflow.contract.executive-review', $contract->id), ['decision' => 'approve']);
+        $second = $contract->fresh()->signed_attachment;
+        $this->assertNotSame($first, $second);
+        Storage::disk('public')->assertMissing($first);
+        $this->assertStringStartsWith('%PDF', Storage::disk('public')->get($second));
+        $this->actingAs($this->mk)->get(route('security-employment-contract.attachments.download', [$contract->id, 'signed']))->assertOk();
+
+        // ลูกค้าขอแก้ไข ลายเซ็นถูกล้าง PDF เดิมต้องหายไปด้วย
+        $this->post(route('marketing.workflow.contract.customer-sign', $contract->id), ['decision' => 'revision_requested', 'customer_revision_note' => 'แก้ที่อยู่']);
+        $this->assertNull($contract->fresh()->signed_attachment);
+        Storage::disk('public')->assertMissing($second);
+
+        $uploaded = 'contracts/signed/customer.pdf';
+        Storage::disk('public')->put($uploaded, 'signed by customer');
+        $kept = $this->contract(['signed_attachment' => $uploaded]);
+        $this->actingAs($this->manager)->post(route('marketing.workflow.contract.mk-manager-review', $kept->id), ['decision' => 'approve']);
+        $this->assertSame($uploaded, $kept->fresh()->signed_attachment);
+        Storage::disk('public')->assertExists($uploaded);
+    }
+
+    public function test_thai_pdf_text_gets_break_points_and_raised_tone_marks_outside_tags_only(): void
+    {
+        $service = app(\App\Services\ThaiPdfService::class);
+        $html = $service->prepareText('<p title="ที่นี่">ผู้รับจ้างอยู่ที่นี่</p>');
+
+        $this->assertStringStartsWith('<p title="ที่นี่">', $html);
+        $this->assertStringContainsString("\u{200B}", $html);
+        $this->assertStringContainsString("ที\u{F70A}", $html);
+        $this->assertStringContainsString("ต\u{F70A}ำ", $service->prepareText('ต่ำ'));
+        $this->assertStringContainsString('ผู้', $html);
+    }
+
     public function test_unapproved_contract_cannot_be_sent_or_signed(): void
     {
         $contract = $this->contract(['executive_approval_status' => 'draft']);

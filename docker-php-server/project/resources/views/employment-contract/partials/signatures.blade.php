@@ -17,16 +17,46 @@
 @endphp
 <div class="mt-5 mb-5" style="page-break-inside: avoid;">
     <div class="mb-5 c-para">
-        {{ __('สัญญานี้ทำขึ้นเป็นสองฉบับมีข้อความถูกต้องตรงกันทุกประการ คู่สัญญาทั้งสองฝ่ายได้อ่านและเข้าใจข้อความในสัญญานี้โดยตลอดแล้วจึงได้ลงลายมือชื่อไว้เป็นหลักฐานต่อหน้าพยานพร้อมประทับตราบริษัทฯ และต่างฝ่ายได้ยึดถือไว้ฝ่ายละฉบับ') }}
+        {{ __('สัญญานี้ทำขึ้นเป็นสองฉบับมีข้อความถูกต้องตรงกันทุกประการ คู่สัญญาทั้งสองฝ่ายได้อ่านและเข้าใจข้อความในสัญญานี้โดยตลอดแล้วจึงได้ลงลายมือชื่อไว้เป็นหลักฐานต่อหน้าพยานพร้อมประทับตราบริษัทฯ และต่างฝ่ายได้ยึดถือไว้ฝ่ายละฉบับ', [], 'thai') }}
     </div>
 
-    <p class="mb-3 text-center"><strong>{{ __('พยาน (ฝ่ายละหนึ่งคน)') }}</strong></p>
+    <p class="mb-3 text-center"><strong>{{ __('พยาน (ฝ่ายละหนึ่งคน)', [], 'thai') }}</strong></p>
+    @if ($pdfMode)
+        @php
+            $signatories = [
+                [
+                    [$c->employer_signature, __('ผู้ว่าจ้าง', [], 'thai'), $c->employer_rep_name, $c->employer_name_with_site],
+                    [$c->contractor_signature, __('ผู้รับจ้าง', [], 'thai'), $c->contractor_rep_name, $c->contractor_company_name],
+                ],
+                [
+                    [$c->employer_witness_signature, __('พยาน (ฝ่ายผู้ว่าจ้าง)', [], 'thai'), $c->employer_witness_name, $c->employer_name_with_site],
+                    [$c->contractor_witness_signature, __('พยาน (ฝ่ายผู้รับจ้าง)', [], 'thai'), $c->contractor_witness_name, $c->contractor_company_name],
+                ],
+            ];
+        @endphp
+        <table class="ec-sig-table">
+            @foreach ($signatories as $pair)
+                <tr>
+                    @foreach ($pair as [$path, $role, $name, $company])
+                        <td>
+                            @if ($src = $sigSrc($path))
+                                <div><img src="{{ $src }}" alt="" class="ec-sig-img"/></div>
+                            @endif
+                            <div>{{ __('ลงชื่อ', [], 'thai') }}........................................{{ $role }}</div>
+                            <div>( {{ $name ?: '........................................' }} )</div>
+                            <div>{{ $company }}</div>
+                        </td>
+                    @endforeach
+                </tr>
+            @endforeach
+        </table>
+    @else
     <div class="row text-center mw-100 mt-2 pt-3">
         <div class="col-6 mb-5 pb-3">
             @if ($src = $sigSrc($c->employer_signature))
                 <div class="mb-2"><img src="{{ $src }}" alt="" class="ec-sig-img"/></div>
             @endif
-            <div>{{ __('ลงชื่อ') }}....................................................{{ __('ผู้ว่าจ้าง') }}</div>
+            <div>{{ __('ลงชื่อ', [], 'thai') }}....................................................{{ __('ผู้ว่าจ้าง', [], 'thai') }}</div>
             <div class="mt-2 text-center" style="display:inline-block; min-width: 250px;">( {{ $c->employer_rep_name }} )</div>
             <div class="mt-1">{{ $c->employer_name_with_site }}</div>
         </div>
@@ -34,7 +64,7 @@
             @if ($src = $sigSrc($c->contractor_signature))
                 <div class="mb-2"><img src="{{ $src }}" alt="" class="ec-sig-img"/></div>
             @endif
-            <div>{{ __('ลงชื่อ') }}....................................................{{ __('ผู้รับจ้าง') }}</div>
+            <div>{{ __('ลงชื่อ', [], 'thai') }}....................................................{{ __('ผู้รับจ้าง', [], 'thai') }}</div>
             <div class="mt-2 text-center" style="display:inline-block; min-width: 250px;">( {{ $c->contractor_rep_name }} )</div>
             <div class="mt-1">{{ $c->contractor_company_name }}</div>
         </div>
@@ -42,7 +72,7 @@
             @if ($src = $sigSrc($c->employer_witness_signature))
                 <div class="mb-2"><img src="{{ $src }}" alt="" class="ec-sig-img"/></div>
             @endif
-            <div>{{ __('ลงชื่อ') }}.....................................................{{ __('พยาน (ฝ่ายผู้ว่าจ้าง)') }}</div>
+            <div>{{ __('ลงชื่อ', [], 'thai') }}.....................................................{{ __('พยาน (ฝ่ายผู้ว่าจ้าง)', [], 'thai') }}</div>
             <div class="mt-2 text-center" style="display:inline-block; min-width: 250px;">( {{ $c->employer_witness_name ?: '                                        ' }} )</div>
             <div class="mt-1">{{ $c->employer_name_with_site }}</div>
         </div>
@@ -50,9 +80,10 @@
             @if ($src = $sigSrc($c->contractor_witness_signature))
                 <div class="mb-2"><img src="{{ $src }}" alt="" class="ec-sig-img"/></div>
             @endif
-            <div>{{ __('ลงชื่อ') }}.....................................................{{ __('พยาน (ฝ่ายผู้รับจ้าง)') }}</div>
+            <div>{{ __('ลงชื่อ', [], 'thai') }}.....................................................{{ __('พยาน (ฝ่ายผู้รับจ้าง)', [], 'thai') }}</div>
             <div class="mt-2 text-center" style="display:inline-block; min-width: 250px;">( {{ $c->contractor_witness_name ?: '                                        ' }} )</div>
             <div class="mt-1">{{ $c->contractor_company_name }}</div>
         </div>
     </div>
+    @endif
 </div>

@@ -4,6 +4,18 @@
 
 ## รายการล่าสุด
 
+### 2026-12-28 — จำนวนคนในบันทึกแนบท้าย PDF ใบเสนอราคาและสัญญาภาษาไทย และคำแปลส่วนการตลาด
+
+- **สถานะ** เสร็จและทดสอบในเครื่องแล้ว ยังไม่ขึ้น Dev และ Production ไม่มี migration
+- **จำนวนคน** ฟอร์มแก้ไขสัญญาเก็บจำนวนคนใน `items` และตั้ง `head_count`/`guard_count` เป็น 0 [ContractAddendumController](../../docker-php-server/project/app/Http/Controllers/Marketing/ContractAddendumController.php) จึงใช้ `contractedHeadcount()` แทน บันทึกแนบท้ายเดิมที่เก็บเป็น 0 ไว้แล้วไม่ได้แก้ย้อนหลัง
+- **PDF เดิมใช้งานไม่ได้** ภาษาไทยเป็นกล่องเพราะฟอนต์ไม่มีตัวไทย ข้อความยาวล้นขอบ และ `@php(...)` ที่อยู่ไฟล์เดียวกับ `@endphp` ทำให้โค้ด Blade หลุดออกมาในช่องลายเซ็น
+- **ตัวสร้าง PDF** ใช้ `ThaiPdfService::fromView()` ใน [ThaiPdfService](../../docker-php-server/project/app/Services/ThaiPdfService.php) กับเอกสารไทยทุกใบ คู่กับ `font-family: "Anupol Thai"` คลาสนี้ลงทะเบียน `public/fonts/angsa.ttf` แทรกจุดตัดคำ ยกวรรณยุกต์ที่ซ้อนสระบน และสร้าง `storage/fonts` เองเมื่อไม่มี ถ้าเขียนไม่ได้จะใช้โฟลเดอร์ชั่วคราวของเครื่อง
+- **ลายเซ็นใน PDF สัญญา** [MarketingWorkflowController](../../docker-php-server/project/app/Http/Controllers/Marketing/MarketingWorkflowController.php) สร้าง PDF ใหม่ทุกครั้งที่ประทับหรือล้างลายเซ็น เดิมสร้างเฉพาะตอนบันทึกฟอร์ม และระบบไม่เขียนทับไฟล์ที่คนอัปโหลดเอง (ชื่อไม่ขึ้นต้นด้วย `auto-sec-`)
+- **คำแปล** เติมคีย์ที่ขาดใน `thai.json` และ `english.json` ของส่วนการตลาด `clients/index` และ `invoice-new/batch-create` จาก 66 เหลือ 0 รวมชื่อสถานะ บทบาท และช่องทางที่แปลจากค่าในระบบ เนื้อสัญญาแสดงภาษาไทยเสมอแม้ผู้ใช้เลือกภาษาอังกฤษ
+- **การตรวจสอบ** ชุด Marketing, SiteSurvey และ PatrolSiteSurvey ผ่านในเครื่อง 82 เทสต์ เทสต์ใหม่ใน [MarketingWageAddendumAndRevisionTest](../../docker-php-server/project/tests/Feature/MarketingWageAddendumAndRevisionTest.php) ล้มเมื่อใช้โค้ดเดิม เปิดดู PDF ใบเสนอราคาและสัญญาที่มีลายเซ็นครบทุกหน้าแล้ว และเทสต์ PDF ผ่านเมื่อไม่มี `storage/fonts`
+- **ข้อจำกัด** คัดลอกหรือค้นข้อความใน PDF แล้ววรรณยุกต์บนสระบนจะหายไป หัวข้อไม่เป็นตัวหนาเพราะมีไฟล์ฟอนต์น้ำหนักเดียว บันทึกแนบท้ายฉบับถัดไปยังไม่นับจำนวนจากฉบับก่อนที่อนุมัติแล้ว
+- **งานต่อ** ขึ้น Dev แล้วลองดาวน์โหลด PDF จริง PDF สัญญาที่สร้างไว้ก่อนหน้าจะยังเป็นไฟล์เดิมจนกว่าจะบันทึกหรืออนุมัติใหม่ PDF อื่นที่เรียก `Pdf::loadView` ตรง เช่น ใบวางบิล ยังไม่ได้ตรวจ
+
 ### 2026-12-28 — กันบทบาทและสถานะทุกคำสั่งในขั้นตอนการตลาด ผูกใบสำรวจใหม่กับใบเสนอราคาเดิม และหน้าต่างยืนยัน
 
 - **เหตุผล** ตรวจเทียบแผนผังงานแล้วพบว่าหลายคำสั่งรับได้ทุกบทบาท เช่น สายตรวจอนุมัติผลสำรวจของตัวเอง และส่งมอบงานได้ตั้งแต่สัญญายังเป็นร่าง
@@ -60,7 +72,7 @@
 - **ผลกระทบ** การเงินยังเป็นผู้กดออกใบเอง ไม่มี migration แจ้งเตือนเก่ายังเป็นลิงก์แบบเดิม
 - **การตรวจสอบ** เทสต์ใหม่ 5 กรณีใน [MarketingAccountingControlsAndAutofillTest](../../docker-php-server/project/tests/Feature/MarketingAccountingControlsAndAutofillTest.php) ผ่าน และตรวจหน้าออกใบบนเบราว์เซอร์ในเครื่องแล้ว
 - **ใบขอกำลังพล** ผู้ใช้ตัดสินให้ใช้จำนวนตามสัญญาแทนใบสำรวจ ทั้งฟอร์มที่เติมอัตโนมัติใน [PersonnelRequestController](../../docker-php-server/project/app/Http/Controllers/PersonnelRequestController.php) และ `handoffPrToHr` ใช้ `requiredHeadcount()` กับ `requiredShiftInfo()` กะสรุปจากสัญญาเมื่อจำนวนไม่ตรงใบสำรวจ และแยกตำแหน่งไว้ในวัตถุประสงค์ ใบที่สร้างไปแล้วไม่ถูกแก้ย้อนหลัง
-- **งานต่อ** ตรวจ `old_headcount` ใน ContractAddendumController ซึ่งเป็น 0 เมื่อสัญญาถูกบันทึกผ่านฟอร์มแก้ไข
+- **งานต่อ** ทำต่อแล้วในรายการด้านบน
 
 ### 2026-12-28 — แก้ไข UX/UI ระบบการตลาดและหน้าเชื่อมโยง (UX-01 ถึง UX-20)
 

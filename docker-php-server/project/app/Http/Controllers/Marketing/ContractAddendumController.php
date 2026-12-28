@@ -71,7 +71,7 @@ class ContractAddendumController extends Controller
             ? app(DocumentSequenceService::class)->nextNumber($parentId, 'contract_addendum', 'ADD', (string) $beYear, 4)
             : sprintf('ADD-%d-%04d', $beYear, random_int(1, 9999));
 
-        $oldHeadcount = (int) ($contract->head_count ?? 0) + (int) ($contract->guard_count ?? 0);
+        $oldHeadcount = $contract->contractedHeadcount();
         $headcountDelta = (int) $validated['headcount_delta'];
         $newHeadcount = max(0, $oldHeadcount + $headcountDelta);
 

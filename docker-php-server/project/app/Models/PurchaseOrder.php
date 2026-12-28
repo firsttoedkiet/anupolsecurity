@@ -69,6 +69,7 @@ class PurchaseOrder extends Model
         'draft' => 'แบบร่าง',
         'pending' => 'รอเอกสารที่เซ็นแล้ว',
         'pending_executive_approval' => 'รอผู้บริหารอนุมัติ',
+        'emergency_pending_approval' => 'รอการอนุมัติย้อนหลัง',
         'submitted' => 'ส่งแล้ว',
         'closed' => 'ปิดใบสั่งซื้อ',
         'rejected' => 'ปฏิเสธ',

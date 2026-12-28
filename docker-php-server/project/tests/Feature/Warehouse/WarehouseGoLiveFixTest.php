@@ -390,6 +390,53 @@ class WarehouseGoLiveFixTest extends TestCase
         $this->assertSame('paid', $finance->confirmPayment($matched->fresh(), $proof, null, 1)->payment_status);
     }
 
+    public function test_emergency_order_can_be_rejected_edited_and_resubmitted(): void
+    {
+        $maker = $this->user(['edit purchase order', 'approve emergency purchase order']);
+        $po = $this->purchaseOrder($this->item(0), 4, ['status' => 'emergency_pending_approval', 'created_by' => $maker->id]);
+        $po->forceFill(['is_emergency' => true])->save();
+        $url = route('purchase-order.reject', encrypt($po->id));
+
+        $this->actingAs($this->user(['edit purchase order']))->post($url, ['reject_reason' => 'x'])->assertSessionHas('error');
+        $this->actingAs($maker)->post($url, ['reject_reason' => 'x'])->assertSessionHas('error');
+        $approver = $this->user(['approve emergency purchase order']);
+        $this->actingAs($approver)->post($url)->assertSessionHas('error');
+        $this->assertSame('emergency_pending_approval', $po->fresh()->status);
+
+        $this->actingAs($approver)->post($url, ['reject_reason' => 'ราคาสูง'])->assertSessionHas('success');
+        $this->assertSame('rejected', $po->fresh()->status);
+        $this->assertSame('ราคาสูง', $po->fresh()->reject_reason);
+        $this->assertSame((int) $po->id, UserNotification::where('user_id', $maker->id)->where('type', 'warehouse')->sole()->related_id);
+        $this->actingAs($approver)->post(route('purchase-order.approve-emergency', encrypt($po->id)))->assertSessionHas('error');
+        $this->assertBlocked(fn () => app(GoodsReceiptService::class)->confirmFromPurchaseOrder($po, 1));
+
+        $this->actingAs($maker)->post(route('purchase-order.revise', $po->id))->assertSessionHas('success');
+        $this->assertSame('draft', $po->fresh()->status);
+        $this->actingAs($maker)->post(route('purchase-order.submit', encrypt($po->id)))->assertSessionHas('success');
+        $this->assertSame('emergency_pending_approval', $po->fresh()->status);
+    }
+
+    public function test_rejected_emergency_order_with_receipt_stays_unpaid_and_unedited_until_approved(): void
+    {
+        $po = $this->purchaseOrder($this->item(0), 4, ['status' => 'emergency_pending_approval']);
+        $po->forceFill(['is_emergency' => true])->save();
+        $gr = app(GoodsReceiptService::class)->confirmReceipt($this->receipt($po, [['received_quantity' => 4]]), 1);
+        $finance = app(FinanceThreeWayMatchService::class);
+        $matched = $finance->verifyMatch($gr, ['invoice_no' => 'INV-REJ', 'invoice_amount' => $finance->calculateAcceptedAmount($gr)], 1);
+        $proof = UploadedFile::fake()->create('slip.pdf', 10);
+
+        $approver = $this->user(['approve emergency purchase order']);
+        $this->actingAs($approver)->post(route('purchase-order.reject', encrypt($po->id)), ['reject_reason' => 'x'])->assertSessionHas('success');
+        $this->assertBlocked(fn () => $finance->confirmPayment($matched, $proof, null, 1));
+
+        $this->actingAs($this->user(['edit purchase order']))->post(route('purchase-order.revise', $po->id))->assertSessionHas('success');
+        $this->assertSame('emergency_pending_approval', $po->fresh()->status);
+
+        $this->actingAs($approver)->post(route('purchase-order.approve-emergency', encrypt($po->id)))->assertSessionHas('success');
+        $this->assertSame('closed', $po->fresh()->status);
+        $this->assertSame('paid', $finance->confirmPayment($matched->fresh(), $proof, null, 1)->payment_status);
+    }
+
     public function test_m15_reused_invoice_number_of_the_same_vendor_is_reported(): void
     {
         $finance = app(FinanceThreeWayMatchService::class);

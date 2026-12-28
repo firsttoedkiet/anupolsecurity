@@ -8125,5 +8125,10 @@
     "เลขอ้างอิงบัญชี": "Accounting reference",
     "บันทึกบัญชีส่วนต่าง": "Record difference",
     "รอฝ่ายการเงินบันทึกบัญชีส่วนต่าง": "Waiting for finance to record the difference",
-    "Access denied.": "Access denied."
+    "Access denied.": "Access denied.",
+    "ส่งขออนุมัติย้อนหลังอีกครั้งแล้ว": "Resubmitted for retroactive approval",
+    "กรุณาระบุเหตุผลที่ไม่อนุมัติ": "Please enter the reason for not approving",
+    "ไม่อนุมัติใบสั่งซื้อฉุกเฉินแล้ว": "Emergency PO was not approved",
+    "ส่งขออนุมัติย้อนหลังอีกครั้ง": "Resubmit for retroactive approval",
+    "PO นี้มีใบรับของแล้ว ของที่รับเข้าคลังจะยังอยู่ในสต็อก และจ่ายเงินให้ผู้ขายไม่ได้จนกว่าจะอนุมัติ": "This PO already has a goods receipt. Received goods stay in stock, and the vendor cannot be paid until the PO is approved."
 }

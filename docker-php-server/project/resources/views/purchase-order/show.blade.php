@@ -44,9 +44,12 @@
                                 $isHeadApprover = $po->head_approved_by !== null && (int) $po->head_approved_by === (int) Auth::id();
                                 $canHeadApprovePo = Gate::check('approve purchase order') && !$isPoMaker;
                                 $canExecApprovePo = Gate::check('executive approve purchase order') && !$isPoMaker && !$isHeadApprover;
+                                $canApproveEmergencyPo = Gate::check('approve emergency purchase order') && !$isPoMaker;
                                 $canRejectPo = ($po->status === 'draft' && Gate::check('edit purchase order'))
                                     || ($po->status === 'pending' && ($canHeadApprovePo || Gate::check('edit purchase order')))
-                                    || ($po->status === 'pending_executive_approval' && $canExecApprovePo);
+                                    || ($po->status === 'pending_executive_approval' && $canExecApprovePo)
+                                    || ($po->status === 'emergency_pending_approval' && $canApproveEmergencyPo);
+                                $poHasReceipt = $po->is_emergency && \App\Models\GoodsReceipt::where('purchase_order_id', $po->id)->exists();
                             @endphp
                             <span class="badge bg-{{ $poBadgeClass }}">
                                 {{ $poStatusLabel }}
@@ -76,10 +79,11 @@
                             @if ($po->status === 'pending' && ($canHeadApprovePo || Gate::check('edit purchase order')))
                                 <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectModal">{{ __('ปฏิเสธ') }}</button>
                             @endif
-                            @if ($po->status === 'emergency_pending_approval' && Gate::check('approve emergency purchase order'))
+                            @if ($po->status === 'emergency_pending_approval' && $canApproveEmergencyPo)
                                 {!! \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['purchase-order.approve-emergency', encrypt($po->id)], 'class' => 'd-inline']) !!}
                                 <button type="submit" class="btn btn-success btn-sm">{{ __('อนุมัติย้อนหลัง (ฉุกเฉิน)') }}</button>
                                 {!! \Collective\Html\FormFacade::close() !!}
+                                <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectModal">{{ __('ไม่อนุมัติ') }}</button>
                             @endif
                             @if (in_array($po->status, ['submitted', 'emergency_pending_approval'], true) && (Gate::check('edit goods receipt') || Gate::check('edit purchase order')))
                                 <a href="{{ route('goods-receipt.create', ['from_po' => encrypt($po->id)]) }}" class="btn btn-primary btn-sm">{{ __('ตรวจและรับของ') }}</a>
@@ -277,12 +281,14 @@
                             @if ($po->status === 'rejected')
                                 <form method="POST" action="{{ route('purchase-order.revise', $po->id) }}" class="d-inline">
                                     @csrf
-                                    <button type="submit" class="btn btn-warning btn-sm">{{ __('นำกลับไปแก้ไขใบสั่งซื้อ') }}</button>
+                                    <button type="submit" class="btn btn-warning btn-sm">{{ $poHasReceipt ? __('ส่งขออนุมัติย้อนหลังอีกครั้ง') : __('นำกลับไปแก้ไขใบสั่งซื้อ') }}</button>
                                 </form>
                             @endif
                         </div>
                         <div class="wh-action-dock-group">
+                            @unless ($poHasReceipt)
                             <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#cancelPoModal">{{ __('ยกเลิกใบสั่งซื้อ') }}</button>
+                            @endunless
                         </div>
                     </div>
                     @endif
@@ -301,8 +307,11 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
+                    @if ($poHasReceipt)
+                    <div class="alert alert-warning small">{{ __('PO นี้มีใบรับของแล้ว ของที่รับเข้าคลังจะยังอยู่ในสต็อก และจ่ายเงินให้ผู้ขายไม่ได้จนกว่าจะอนุมัติ') }}</div>
+                    @endif
                     {{ \Collective\Html\FormFacade::label('reject_reason', __('เหตุผลการปฏิเสธ'), ['class' => 'form-label']) }}
-                    {{ \Collective\Html\FormFacade::textarea('reject_reason', null, ['class' => 'form-control', 'rows' => 3, 'placeholder' => __('ระบุเหตุผล (ถ้ามี)')]) }}
+                    {{ \Collective\Html\FormFacade::textarea('reject_reason', null, ['class' => 'form-control', 'rows' => 3, 'maxlength' => 2000] + ($po->status === 'emergency_pending_approval' ? ['required' => 'required', 'placeholder' => __('กรุณาระบุเหตุผลที่ไม่อนุมัติ')] : ['placeholder' => __('ระบุเหตุผล (ถ้ามี)')])) }}
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>

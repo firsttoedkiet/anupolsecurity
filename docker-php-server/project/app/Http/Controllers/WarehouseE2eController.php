@@ -283,6 +283,13 @@ class WarehouseE2eController extends Controller
         if ($po->status !== 'rejected') {
             return redirect()->back()->with('error', __('สามารถส่งแก้ไขได้เฉพาะใบสั่งซื้อที่ถูกปฏิเสธเท่านั้น'));
         }
+        // มีใบรับของแล้วแก้รายการไม่ได้ เพราะใบรับของผูกกับรายการเดิม
+        if ($po->is_emergency && GoodsReceipt::where('purchase_order_id', $po->id)->exists()) {
+            $po->status = 'emergency_pending_approval';
+            $po->save();
+
+            return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ส่งขออนุมัติย้อนหลังอีกครั้งแล้ว'));
+        }
         $po->status = 'draft';
         $po->save();
         return redirect()->route('purchase-order.edit', encrypt($po->id))->with('success', __('เปิดใบสั่งซื้อกลับเป็นแบบร่างเพื่อแก้ไขแล้ว'));

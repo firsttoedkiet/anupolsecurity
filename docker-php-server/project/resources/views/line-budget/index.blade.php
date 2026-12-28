@@ -56,7 +56,7 @@
 
             <div class="card mb-3">
                 <div class="card-header"><h5 class="mb-0">{{ __('ย้อนหลัง 3 เดือน') }}</h5></div>
-                <div class="card-body p-0">
+                <div class="card-body p-0 table-responsive">
                     <table class="table mb-0">
                         <thead>
                             <tr>
@@ -87,7 +87,7 @@
             @if ($blockedRecent->isNotEmpty())
                 <div class="card">
                     <div class="card-header"><h5 class="mb-0">{{ __('รายการที่ถูกหยุดส่งล่าสุด') }}</h5></div>
-                    <div class="card-body p-0">
+                    <div class="card-body p-0 table-responsive">
                         <table class="table mb-0">
                             <thead>
                                 <tr>

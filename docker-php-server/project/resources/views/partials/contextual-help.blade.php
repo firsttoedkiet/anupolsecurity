@@ -5,7 +5,8 @@
 @if($helpEntry)
     <div class="card mb-3 d-print-none" style="border-left:4px solid #17a2b8;">
         <div class="card-body py-2 px-3">
-            <button class="btn btn-sm p-0 border-0 text-start d-flex align-items-center gap-2 text-info fw-semibold" type="button"
+            <button class="btn btn-sm px-0 py-2 border-0 text-start d-flex align-items-center gap-2 text-info fw-semibold" type="button"
+                style="min-height:40px;"
                 data-bs-toggle="collapse" data-bs-target="#contextual-help-body" aria-expanded="false" aria-controls="contextual-help-body">
                 <i class="ti ti-help-circle"></i> {{ __('วิธีใช้หน้านี้:') }} {{ $helpEntry['title'] }}
                 <i class="ti ti-chevron-down f-14"></i>

@@ -6,7 +6,8 @@
 
 ### 2026-12-28 — วงเงินรับผิดใน PDF สัญญา ล็อกสัญญาหลังอนุมัติรอบใหม่ สิทธิ์พิมพ์ของสายตรวจ เมนู HR และคำแปลที่ค้าง
 
-- **ที่มา** ทดสอบทั้งสายงานบน Dev ด้วย 8 บทบาทแล้วพบ 4 จุด ไม่มี migration ยังไม่ขึ้น Production
+- **สถานะ** ขึ้น Dev แล้วที่โค้ด `48d3a325` และทดสอบซ้ำบนเว็บผ่านทั้ง 4 จุด ไม่มี migration ยังไม่ขึ้น Production ไฟล์เดิมบน Dev อยู่ที่ `/root/backups/dev-pre-48d3a325`
+- **ที่มา** ทดสอบทั้งสายงานบน Dev ด้วย 8 บทบาทแล้วพบ 4 จุด
 - **วงเงินรับผิดข้อ 3.7** เดิมพิมพ์ 50,000 บาทตายตัว ตอนนี้ใช้ค่าที่บันทึกในสัญญาผ่าน `liabilityCapText()` ใน [SecurityEmploymentContract](../../docker-php-server/project/app/Models/SecurityEmploymentContract.php) ค่า 0 ใช้ 50,000 ตามแบบมาตรฐาน **ก่อนขึ้น Production** ให้ตรวจสัญญาที่ `liability_cap_amount` ไม่ใช่ 50,000 เพราะหน้าพิมพ์จะแสดงตามค่านั้น ไฟล์ PDF ที่สร้างไว้แล้วไม่เปลี่ยนจนกว่าจะบันทึกหรืออนุมัติใหม่
 - **ลูกค้าขอแก้ไขสัญญา** เมื่อส่งตรวจใหม่ `customer_sign_status` กลับเป็น `pending` ใน [MarketingWorkflowController](../../docker-php-server/project/app/Http/Controllers/Marketing/MarketingWorkflowController.php) และ `isApprovalLocked()` ล็อกทุกสัญญาที่ผู้บริหารอนุมัติแล้ว สัญญาเดิมที่ค้าง `approved` กับ `revision_requested` จะล็อกด้วย ถ้าต้องแก้ให้บันทึกว่าลูกค้าขอแก้ไขอีกครั้ง
 - **สิทธิ์** สายตรวจพิมพ์ใบสำรวจที่มอบหมายให้ตัวเองได้ ใบอื่นยังต้องมี `manage site survey info` เมนูตารางงานแสดงเฉพาะผู้มี `manage scheduling` ตรงกับสิทธิ์ของหน้า HR จึงไม่เห็นเมนูนี้

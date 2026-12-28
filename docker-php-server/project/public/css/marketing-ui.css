@@ -791,6 +791,10 @@
     font-size: 0.9rem;
 }
 
+.mkt-table-wrap-head.mkt-table-compact thead th {
+    white-space: normal !important;
+}
+
 .mkt-page .mkt-col-desc {
     max-width: 220px;
     white-space: normal;

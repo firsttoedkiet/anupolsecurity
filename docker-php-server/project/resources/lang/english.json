@@ -7889,5 +7889,10 @@
     "หน้าสุดท้าย": "Last",
     "ส่งออก CSV": "Export CSV",
     "นโยบายความเป็นส่วนตัว": "Privacy Policy",
-    "ข้อกำหนดและเงื่อนไข": "Terms and Conditions"
+    "ข้อกำหนดและเงื่อนไข": "Terms and Conditions",
+    "ฝ่ายการตลาดเปิดฉบับแก้ไขใบเสนอราคา": "Marketing opened a revised quotation",
+    "เปลี่ยนไปใช้ผลสำรวจหน้างานใหม่": "Switched to the new site survey result",
+    "ฝ่ายการตลาดบันทึกแบบร่างคำขอสำรวจ": "Marketing saved a survey request draft",
+    "ฝ่ายการตลาดส่งคำขอสำรวจให้ฝ่ายปฏิบัติการ": "Marketing sent the survey request to Operations",
+    "ฝ่ายการตลาดสร้างใบเสนอราคา": "Marketing created the quotation"
 }

@@ -4,6 +4,16 @@
 
 ## รายการล่าสุด
 
+### 2026-12-28 — แจ้งเตือนไม่ซ้ำ ใบเสนอราคาจบหน้าเดียว ชื่อขั้นตอนในประวัติ และขึ้นแอปมือถือบน Dev
+
+- **สถานะ** ไม่มี migration ยังไม่ขึ้น Production
+- **แจ้งเตือน** ขั้นตอนการตลาดส่งตามชื่อบทบาทจริงเท่านั้น บัญชีทดสอบได้รับผ่าน `users.type` จึงไม่ต้องส่งชื่อ `Test - …` ซ้ำอีก ถ้าผู้สร้างเอกสารอยู่ในบทบาทที่ได้รับแล้ว ให้ส่งบทบาทนั้นเป็นอาร์กิวเมนต์สุดท้ายของ `notifyUser()` ใน [MarketingWorkflowLogService](../../docker-php-server/project/app/Services/Marketing/MarketingWorkflowLogService.php) เพื่อไม่ให้ได้สองรายการ
+- **PDF ใบเสนอราคา** [document-pdf](../../docker-php-server/project/resources/views/quotation/document-pdf.blade.php) ลดระยะขอบและช่องว่าง 1–2 รายการพร้อมหมายเหตุ 5 บรรทัดจบในหน้าเดียว ถ้ายาวกว่านั้นหมายเหตุท้ายเอกสารจะย้ายไปหน้าใหม่ทั้งชุด
+- **ประวัติการดำเนินงาน** [workflow-timeline](../../docker-php-server/project/resources/views/marketing/partials/workflow-timeline.blade.php) มีชื่อครบทุกขั้นตอน เทสต์จะล้มเมื่อเพิ่มขั้นตอนใหม่โดยไม่ใส่ชื่อ
+- **หน้าจอ** ตารางลูกค้าเป้าหมายพอดีจอ 1440px หน้าเข้าสู่ระบบไม่เรียก `backend-font.js` เมื่อไม่มีไฟล์
+- **แอปมือถือ** การแก้ป้ายสถานะใน `11028adc` ยังไม่เคยขึ้น Dev เพราะต้อง build image ใหม่ด้วย `docker compose up -d --no-deps --build mobile-dev` ใน `/root/anupolsecurity-dev` การอัปโหลดไฟล์อย่างเดียวไม่มีผล Production ต้อง build แอปมือถือเช่นกัน
+- **การตรวจสอบ** ชุด Marketing, SiteSurvey, PatrolSiteSurvey และ ThaiPdf ผ่านในเครื่อง 96 เทสต์
+
 ### 2026-12-28 — วงเงินรับผิดใน PDF สัญญา ล็อกสัญญาหลังอนุมัติรอบใหม่ สิทธิ์พิมพ์ของสายตรวจ เมนู HR และคำแปลที่ค้าง
 
 - **สถานะ** ขึ้น Dev แล้วที่โค้ด `48d3a325` และทดสอบซ้ำบนเว็บผ่านทั้ง 4 จุด ไม่มี migration ยังไม่ขึ้น Production ไฟล์เดิมบน Dev อยู่ที่ `/root/backups/dev-pre-48d3a325`

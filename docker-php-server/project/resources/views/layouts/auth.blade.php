@@ -177,7 +177,9 @@
     <script src="{{ asset('assets/js/plugins/feather.min.js') }}"></script>
 
     @stack('script-page')
-    <script src="{{ asset('js/backend-font.js') }}?v={{ file_exists(public_path('js/backend-font.js')) ? filemtime(public_path('js/backend-font.js')) : time() }}"></script>
+    @if (file_exists(public_path('js/backend-font.js')))
+        <script src="{{ asset('js/backend-font.js') }}?v={{ filemtime(public_path('js/backend-font.js')) }}"></script>
+    @endif
 </body>
 
 </html>

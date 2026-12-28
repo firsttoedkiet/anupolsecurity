@@ -267,6 +267,46 @@ class MarketingWorkflowRoleGuardTest extends TestCase
         $this->assertStringNotContainsString('นโยบายความเป็นส่วนตัว', $html);
     }
 
+    public function test_each_workflow_step_notifies_a_person_once(): void
+    {
+        $contract = $this->contract(['executive_approval_status' => 'pending_mk_manager', 'created_by' => $this->users['mk']->id]);
+        $received = fn (string $role, string $type) => app(UserNotificationService::class)->unreadForUser($this->users[$role], 100)
+            ->filter(fn ($n) => $n->type === $type && (int) $n->related_id === (int) $contract->id)->count();
+
+        $this->actingAs($this->users['mk_manager'])->post(route('marketing.workflow.contract.mk-manager-review', $contract->id), ['decision' => 'approve']);
+        $this->assertSame(1, $received('ceo', 'contract_pending_executive'));
+
+        $this->actingAs($this->users['ceo'])->post(route('marketing.workflow.contract.executive-review', $contract->id), ['decision' => 'reject', 'executive_note' => 'แก้ไข']);
+        $this->assertSame(1, $received('mk', 'contract_executive_rejected'));
+        $this->assertSame(1, $received('mk_manager', 'contract_executive_rejected'));
+
+        // ผู้สร้างที่ไม่ได้อยู่ฝ่ายการตลาดยังได้รับแจ้งเป็นรายบุคคล
+        $contract->fresh()->forceFill(['executive_approval_status' => 'pending_executive', 'created_by' => $this->users['op']->id])->save();
+        $this->post(route('marketing.workflow.contract.executive-review', $contract->id), ['decision' => 'reject', 'executive_note' => 'แก้ไข']);
+        $this->assertSame(1, $received('op', 'contract_executive_rejected'));
+    }
+
+    public function test_timeline_names_every_step_the_marketing_flow_records(): void
+    {
+        $labels = file_get_contents(resource_path('views/marketing/partials/workflow-timeline.blade.php'));
+        $source = '';
+        foreach (['Http/Controllers/Marketing/MarketingWorkflowController.php', 'Http/Controllers/Marketing/MarketingV24PagesController.php', 'Http/Controllers/Api/PatrolSiteSurveyMobileController.php', 'Http/Controllers/PersonnelRequestController.php', 'Services/SiteSurveyInfoService.php'] as $file) {
+            $source .= str_replace("\r\n", "\n", file_get_contents(app_path($file)));
+        }
+        preg_match_all("/'(?:quotation|contract|site_survey)',\s*\(int\) [^,]+,\s*([^\n]+),\n/", $source, $matches);
+        preg_match_all("/'([a-z_]+)'/", implode(' ', $matches[1]), $actions);
+        $this->assertGreaterThan(20, count(array_unique($actions[1])));
+        foreach (array_unique($actions[1]) as $action) {
+            $this->assertStringContainsString("'{$action}' =>", $labels, $action);
+        }
+    }
+
+    public function test_login_page_requests_only_scripts_that_exist(): void
+    {
+        $html = $this->get(route('login'))->assertOk()->getContent();
+        $this->assertSame(file_exists(public_path('js/backend-font.js')), str_contains($html, 'js/backend-font.js'));
+    }
+
     public function test_customer_response_is_locked_once_a_contract_exists(): void
     {
         $quotation = $this->quotation(['approval_status' => 'approved', 'customer_status' => 'accepted']);

@@ -454,7 +454,7 @@ class MarketingWorkflowController extends Controller
 
             $this->workflowLog->notifyRoles(
                 $parentId,
-                ['CEO', 'Test - CEO', 'owner'],
+                ['CEO', 'owner'],
                 'quotation_pending_executive',
                 __('ใบเสนอราคารอผู้บริหารอนุมัติ') . ': ' . $quotation->quotation_prefix_id,
                 ($quotation->customer_name ?: '-') . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $quotation->grand_total, 2)]),
@@ -482,7 +482,7 @@ class MarketingWorkflowController extends Controller
 
         $this->workflowLog->notifyRoles(
             $parentId,
-            ['Marketing Manager', 'Test - Marketing Manager', 'owner'],
+            ['Marketing Manager', 'owner'],
             'quotation_pending_mk_manager',
             __('ใบเสนอราคารอหัวหน้าฝ่ายการตลาดตรวจสอบ') . ': ' . $quotation->quotation_prefix_id,
             ($quotation->customer_name ?: '-') . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $quotation->grand_total, 2)]),
@@ -534,7 +534,7 @@ class MarketingWorkflowController extends Controller
 
             $this->workflowLog->notifyRoles(
                 $parentId,
-                ['CEO', 'Test - CEO', 'owner'],
+                ['CEO', 'owner'],
                 'quotation_pending_executive',
                 __('ใบเสนอราคารอผู้บริหารอนุมัติ') . ': ' . $quotation->quotation_prefix_id,
                 ($quotation->customer_name ?: '-') . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $quotation->grand_total, 2)]),
@@ -563,7 +563,7 @@ class MarketingWorkflowController extends Controller
 
         $this->workflowLog->notifyRoles(
             $parentId,
-            ['Marketing', 'Test - Marketing (MK)'],
+            ['Marketing'],
             'quotation_mk_manager_rejected',
             __('หัวหน้าฝ่ายการตลาดส่งกลับใบเสนอราคาให้แก้ไข') . ': ' . $quotation->quotation_prefix_id,
             (string) $data['mk_manager_note'],
@@ -688,7 +688,7 @@ class MarketingWorkflowController extends Controller
 
         $this->workflowLog->notifyRoles(
             $parentId,
-            ['Marketing', 'Test - Marketing (MK)', 'Marketing Manager', 'Test - Marketing Manager'],
+            ['Marketing', 'Marketing Manager'],
             'quotation_executive_rejected',
             __('ผู้บริหารส่งกลับใบเสนอราคาให้แก้ไข') . ': ' . $quotation->quotation_prefix_id,
             (string) $data['executive_note'],
@@ -982,7 +982,7 @@ class MarketingWorkflowController extends Controller
 
             $this->workflowLog->notifyRoles(
                 $parentId,
-                ['CEO', 'Test - CEO', 'owner'],
+                ['CEO', 'owner'],
                 'contract_pending_executive',
                 __('สัญญาจ้างรอผู้บริหารอนุมัติ') . ': ' . $contract->contract_no,
                 ($contract->employer_company_name ?: '-') . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $contract->total_amount, 2)]),
@@ -1010,7 +1010,7 @@ class MarketingWorkflowController extends Controller
 
         $this->workflowLog->notifyRoles(
             $parentId,
-            ['Marketing Manager', 'Test - Marketing Manager', 'owner'],
+            ['Marketing Manager', 'owner'],
             'contract_pending_mk_manager',
             __('สัญญาจ้างรอหัวหน้าฝ่ายการตลาดตรวจสอบ') . ': ' . $contract->contract_no,
             ($contract->employer_company_name ?: '-') . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $contract->total_amount, 2)]),
@@ -1063,7 +1063,7 @@ class MarketingWorkflowController extends Controller
 
             $this->workflowLog->notifyRoles(
                 $parentId,
-                ['CEO', 'Test - CEO', 'owner'],
+                ['CEO', 'owner'],
                 'contract_pending_executive',
                 __('สัญญาจ้างรอผู้บริหารอนุมัติ') . ': ' . $contract->contract_no,
                 ($contract->employer_company_name ?: '-') . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $contract->total_amount, 2)]),
@@ -1093,7 +1093,7 @@ class MarketingWorkflowController extends Controller
 
         $this->workflowLog->notifyRoles(
             $parentId,
-            ['Marketing', 'Test - Marketing (MK)'],
+            ['Marketing'],
             'contract_mk_manager_rejected',
             __('หัวหน้าฝ่ายการตลาดส่งกลับสัญญาให้แก้ไข') . ': ' . $contract->contract_no,
             (string) $data['mk_manager_note'],
@@ -1232,13 +1232,14 @@ class MarketingWorkflowController extends Controller
                 (string) $data['executive_note'],
                 route('marketing.v24.contract.show', $contract->id),
                 'security_employment_contracts',
-                (int) $contract->id
+                (int) $contract->id,
+                ['Marketing', 'Marketing Manager']
             );
         }
 
         $this->workflowLog->notifyRoles(
             $parentId,
-            ['Marketing', 'Test - Marketing (MK)', 'Marketing Manager', 'Test - Marketing Manager'],
+            ['Marketing', 'Marketing Manager'],
             'contract_executive_rejected',
             __('ผู้บริหารส่งกลับสัญญาให้แก้ไข') . ': ' . $contract->contract_no,
             (string) $data['executive_note'],

@@ -1,6 +1,8 @@
 @php
     $wfLogs = app(\App\Services\Marketing\MarketingWorkflowLogService::class)->history($subjectType, (int) $subjectId);
     $actionLabels = [
+        'save_survey_draft' => __('ฝ่ายการตลาดบันทึกแบบร่างคำขอสำรวจ'),
+        'submit_survey_request' => __('ฝ่ายการตลาดส่งคำขอสำรวจให้ฝ่ายปฏิบัติการ'),
         'assign_patrol' => __('ฝ่ายปฏิบัติการมอบหมายสายตรวจ'),
         'patrol_accept' => __('สายตรวจรับงานและเริ่มลงพื้นที่'),
         'patrol_accept_mobile' => __('สายตรวจรับงานและเริ่มลงพื้นที่ (ผ่านมือถือ)'),
@@ -8,6 +10,7 @@
         'patrol_submit_mobile' => __('สายตรวจส่งผลสำรวจ (ผ่านมือถือ)'),
         'op_approve' => __('ฝ่ายปฏิบัติการตรวจผ่านและส่งผลให้การตลาด'),
         'op_return' => __('ฝ่ายปฏิบัติการส่งกลับสายตรวจแก้ไข'),
+        'create_quotation' => __('ฝ่ายการตลาดสร้างใบเสนอราคา'),
         'submit_mk_manager' => __('ส่งหัวหน้าฝ่ายการตลาดตรวจสอบ'),
         'mk_manager_approve' => __('หัวหน้าฝ่ายการตลาดตรวจผ่าน ส่งต่อผู้บริหาร'),
         'mk_manager_reject' => __('หัวหน้าฝ่ายการตลาดส่งกลับแก้ไข'),
@@ -16,6 +19,8 @@
         'executive_reject' => __('ผู้บริหารส่งกลับแก้ไข'),
         'customer_accept' => __('ลูกค้ายอมรับข้อเสนอ'),
         'customer_reject' => __('ลูกค้าไม่ยอมรับข้อเสนอ'),
+        'customer_rejected_revise' => __('ฝ่ายการตลาดเปิดฉบับแก้ไขใบเสนอราคา'),
+        'resurvey_attached' => __('เปลี่ยนไปใช้ผลสำรวจหน้างานใหม่'),
         'create_from_quotation' => __('สร้างสัญญาจากใบเสนอราคา'),
         'send_to_client' => __('ส่งสัญญาให้ลูกค้าลงนาม'),
         'client_signed' => __('ลูกค้าลงนามสัญญาเรียบร้อย'),

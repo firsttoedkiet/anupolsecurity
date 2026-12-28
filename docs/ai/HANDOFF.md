@@ -8,6 +8,7 @@
 
 - **สถานะ** แก้ครบ 5 จุดแล้วและขึ้น Dev (`http://45.136.237.141:8080`) ไม่มี migration ยังไม่ขึ้น Production
 - **เลขที่สัญญา (`document_sequences`)** [SecurityEmploymentContract::generateContractNo](../../docker-php-server/project/app/Models/SecurityEmploymentContract.php) ตรวจเลขลำดับสูงสุดที่มีอยู่จริงในปี พ.ศ. นั้นก่อนออกเลขถัดไป และปรับ `document_sequences.last_number` ให้ทันเสมอเพื่อไม่ให้ชนเลขเดิมหรือตกไปออกเลขสุ่ม พร้อม sync ตัวนับบน Dev แล้ว
+- **แก้ตามหลัง** รอบแรก (`11028adc`) อ้างคอลัมน์ `period` ซึ่งไม่มีในตาราง คอลัมน์จริงชื่อ `period_key` ทำให้สร้างสัญญาได้ error 500 ทุกครั้งและเทสต์ล้ม 5 จาก 89 แก้ชื่อคอลัมน์แล้ว ชุด Marketing, SiteSurvey, PatrolSiteSurvey และ ThaiPdf ผ่าน 89 เทสต์ ให้รันชุดนี้ก่อนขึ้น Dev ทุกครั้งที่แตะการออกเลข
 - **ยืนยันก่อนออกใบวางบิลชุด** [batch-create](../../docker-php-server/project/resources/views/invoice-new/batch-create.blade.php) เพิ่ม [confirm-submit-modal](../../docker-php-server/project/resources/views/marketing/partials/confirm-submit-modal.blade.php) แสดงจำนวนสัญญาและยอดรวมสุทธิก่อนกดสร้างใบวางบิล
 - **PDF ใบวางบิลบรรทัดเดี่ยว** [billing-pdf](../../docker-php-server/project/resources/views/layouts/billing-pdf.blade.php) แสดงจำนวน ราคาต่อหน่วย และจำนวนเงินสำหรับรายการที่ไม่มีรายการย่อย (`children->isEmpty()`)
 - **ฟอร์มลูกค้า 2 ภาษา** [clients/create](../../docker-php-server/project/resources/views/clients/create.blade.php) และ [clients/edit](../../docker-php-server/project/resources/views/clients/edit.blade.php) แปลตัวเลือก `Pending` / `Runing` / `Completed` เป็นไทย/อังกฤษตามภาษาที่ใช้งานโดยคงค่า DB เดิม

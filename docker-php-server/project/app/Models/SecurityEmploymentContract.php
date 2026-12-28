@@ -305,7 +305,7 @@ class SecurityEmploymentContract extends Model
                 $existingSeq = \Illuminate\Support\Facades\DB::table('document_sequences')
                     ->where('parent_id', $parentId)
                     ->where('doc_type', 'security_employment_contract')
-                    ->where('period', (string) $beYear)
+                    ->where('period_key', (string) $beYear)
                     ->first();
 
                 if ($existingSeq && (int) $existingSeq->last_number < $maxExisting) {
@@ -320,7 +320,7 @@ class SecurityEmploymentContract extends Model
                         'parent_id' => $parentId,
                         'doc_type' => 'security_employment_contract',
                         'prefix' => 'ANP',
-                        'period' => (string) $beYear,
+                        'period_key' => (string) $beYear,
                         'last_number' => $maxExisting,
                         'created_at' => now(),
                         'updated_at' => now(),

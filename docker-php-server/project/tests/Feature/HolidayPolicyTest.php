@@ -124,4 +124,23 @@ class HolidayPolicyTest extends TestCase
             'ไม่มี catalog = ระบบต้องเหมือนเดิมเป๊ะ (rollout ปลอดภัย)'
         );
     }
+
+    /** batch 7.3e: ผู้ใช้พิมพ์ปี พ.ศ. ในช่องวันที่ — ต้องแปลงเป็น ค.ศ. แล้วเก็บได้ */
+    public function test_holiday_catalog_accepts_buddhist_era_year_input(): void
+    {
+        $rows = [
+            ['date' => '2569-12-31', 'name' => 'วันสิ้นปี'],   // พ.ศ.
+            ['date' => '2027-01-01', 'name' => 'ขึ้นปีใหม่'], // ค.ศ.
+            ['date' => '2570-01-01', 'name' => 'ซ้ำ ค.ศ. 2027'], // พ.ศ. ที่แปลงแล้วชนกับแถวแรก
+        ];
+        $clean = HolidayCatalog::normalizeRows($rows);
+
+        $this->assertCount(2, $clean);
+        $this->assertSame('2026-12-31', $clean[0]['date']);
+        $this->assertSame('2027-01-01', $clean[1]['date']);
+
+        $reasons = HolidayCatalog::droppedReasons($rows);
+        $this->assertSame(0, $reasons['no_date']);
+        $this->assertSame(1, $reasons['dup']);
+    }
 }

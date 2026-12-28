@@ -185,7 +185,7 @@ class GeneralSettingsController extends Controller
                 $parts[] = __('ลงวันที่ซ้ำ :n รายการ (หนึ่งวันตั้งได้ 1 ชื่อ — ระบบใช้ชื่อแรกของวัน)', ['n' => $holidayReasons['dup']]);
             }
             if (($holidayReasons['no_date'] ?? 0) > 0) {
-                $parts[] = __('ยังไม่มีวันที่ :n รายการ', ['n' => $holidayReasons['no_date']]);
+                $parts[] = __('วันที่ไม่ถูกต้องหรือยังว่าง :n รายการ (ต้องเลือกจากปฏิทิน)', ['n' => $holidayReasons['no_date']]);
             }
             if (($holidayReasons['no_name'] ?? 0) > 0) {
                 $parts[] = __('ยังไม่มีชื่อวันหยุด :n รายการ', ['n' => $holidayReasons['no_name']]);

@@ -133,12 +133,14 @@ class HolidayCatalog
             if (! is_array($row)) {
                 continue;
             }
-            $date = trim((string) ($row['date'] ?? ''));
+            $dateRaw = trim((string) ($row['date'] ?? ''));
             $name = trim((string) ($row['name'] ?? ''));
-            if ($date === '' && $name === '') {
+            if ($dateRaw === '' && $name === '') {
                 continue;
             }
-            if (! self::validDate($date) || $name === '' || mb_strlen($name) > 80) {
+            // batch 7.3d: รับปี พ.ศ. จากฟอร์ม (2400+ = แปลงเป็น ค.ศ. ก่อนเก็บ) — ผู้ใช้ไทยพิมพ์ 2569 เป็นธรรมชาติ
+            $date = self::canonDate($dateRaw);
+            if ($date === null || $name === '' || mb_strlen($name) > 80) {
                 continue;
             }
             if (isset($seen[$date])) {
@@ -172,12 +174,12 @@ class HolidayCatalog
             if (! is_array($row)) {
                 continue;
             }
-            $date = trim((string) ($row['date'] ?? ''));
+            $date = self::canonDate(trim((string) ($row['date'] ?? '')));
             $name = trim((string) ($row['name'] ?? ''));
-            if ($date === '' && $name === '') {
+            if (trim((string) ($row['date'] ?? '')) === '' && $name === '') {
                 continue;
             }
-            if (! self::validDate($date)) {
+            if ($date === null) {
                 $out['no_date']++;
                 continue;
             }
@@ -202,6 +204,27 @@ class HolidayCatalog
         }
 
         return $out;
+    }
+
+    /**
+     * batch 7.3e: แปลงวันที่จากฟอร์มก่อน validate — ปลีกปี พ.ศ. (2400–2800 → −543)
+     * ตามสูตรเดียวกับ BuddhistEraYearNormalizer (ผู้ใช้ไทยพิมพ์ 2569-12-31 ต้องผ่าน)
+     * คืน Y-m-d (ค.ศ.) หรือ null เมื่อใช้ไม่ได้
+     */
+    private static function canonDate(string $raw): ?string
+    {
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $raw) !== 1) {
+            return null;
+        }
+        [$y, $m, $d] = array_map('intval', explode('-', $raw));
+        if ($y >= 2400 && $y <= 2800) {
+            $y -= 543;
+        }
+        if ($y < 1990 || $y > 2200 || ! checkdate($m, $d, $y)) {
+            return null;
+        }
+
+        return sprintf('%04d-%02d-%02d', $y, $m, $d);
     }
 
     private static function validDate(string $date): bool

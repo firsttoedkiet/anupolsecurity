@@ -13,21 +13,38 @@ use App\Models\StockRequisition;
 use App\Models\UniformReturn;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 class WarehouseDashboardService
 {
     public function getDashboardData(User $user, int $parentId): array
     {
-        $flow01Statuses = ['draft', 'pending', 'submitted', 'pending_executive_approval', 'approved', 'partially_disbursed', 'disbursed'];
+        $flow01Statuses = ['draft', 'pending', 'submitted', 'pending_executive_approval', 'approved', 'partially_disbursed', 'disbursed', 'rejected'];
+
+        $isRequesterOnly = $user->can('create stock requisition')
+            && !$user->can('manage stock')
+            && !$user->can('manage warehouse')
+            && !$user->can('manage stock requisition')
+            && !$user->can('approve stock requisition')
+            && !$user->can('executive approve stock requisition')
+            && !$user->can('disburse stock requisition')
+            && !$user->can('verify 3way match')
+            && !$user->can('manage expense')
+            && !$user->can('manage purchase tax report')
+            && !in_array(strtolower(trim((string) ($user->type ?? ''))), ['super admin', 'owner'], true);
 
         $flow01Query = StockRequisition::with(['requester', 'items', 'warehouse'])
             ->where('parent_id', $parentId)
+            ->when($isRequesterOnly, function ($q) use ($user) {
+                $q->where('requester_id', (int) $user->id);
+            })
             ->where(function ($q) use ($flow01Statuses) {
                 $q->whereIn('status', $flow01Statuses);
                 if (Schema::hasColumn('stock_requisitions', 'discrepancy_status')) {
-                    $q->orWhere('discrepancy_status', 'open');
+                    $q->orWhereIn('discrepancy_status', ['open', 'reported']);
                 }
             });
 
@@ -121,10 +138,9 @@ class WarehouseDashboardService
                 || $user->can('manage stock')
                 || $user->can('manage goods receipt')
                 || $user->can('disburse stock requisition'),
-            'is_finance' => $user->can('manage expense')
-                || $user->can('manage purchase tax report')
-                || $user->can('manage goods receipt')
-                || $user->can('manage purchase order'),
+            'is_finance' => $user->can('verify 3way match')
+                || $user->can('manage expense')
+                || $user->can('manage purchase tax report'),
             'is_purchasing' => $user->can('manage purchase order')
                 || $user->can('create purchase order')
                 || $user->can('manage purchase request')
@@ -167,6 +183,7 @@ class WarehouseDashboardService
         $checked = $items->count();
         $created = 0;
         $updated = 0;
+        $newlyAlertedItems = [];
         $now = now();
 
         foreach ($items as $item) {
@@ -193,14 +210,109 @@ class WarehouseDashboardService
                     'last_checked_at' => $now,
                 ]);
                 $created++;
+                $newlyAlertedItems[] = $item;
             }
+        }
+
+        $notified = 0;
+        if ($newlyAlertedItems !== []) {
+            $notified = $this->notifyLowStockItems($parentId, $newlyAlertedItems);
         }
 
         return [
             'checked' => $checked,
             'created' => $created,
             'updated' => $updated,
+            'notified' => $notified,
         ];
+    }
+
+    /**
+     * Notify warehouse & purchasing staff when newly detected low-stock alerts are created.
+     *
+     * @param array<int, StockItem> $lowStockItems
+     */
+    protected function notifyLowStockItems(int $parentId, array $lowStockItems): int
+    {
+        if ($lowStockItems === []) {
+            return 0;
+        }
+
+        $summaryParts = array_map(
+            static fn (StockItem $item): string => sprintf(
+                '%s %s (คงเหลือ %d / ขั้นต่ำ %d)',
+                $item->equipment_code ?? ('#' . $item->id),
+                $item->name,
+                (int) $item->quantity,
+                (int) $item->min_stock
+            ),
+            array_slice($lowStockItems, 0, 5)
+        );
+        $extraCount = count($lowStockItems) - count($summaryParts);
+        $summary = implode(', ', $summaryParts) . ($extraCount > 0 ? " และอีก {$extraCount} รายการ" : '');
+
+        $title = sprintf('แจ้งเตือนสต็อกต่ำกว่าจุดสั่งซื้อ (%d รายการ)', count($lowStockItems));
+        $message = 'พบสินค้าคงเหลือต่ำกว่าจุดสั่งซื้อ: ' . $summary;
+
+        $recipients = User::query()
+            ->where(function ($q) use ($parentId) {
+                $q->where('parent_id', $parentId)->orWhere('id', $parentId);
+            })
+            ->get()
+            ->filter(static fn (User $u): bool => $u->can('manage stock') || $u->can('create purchase request'));
+
+        $useLaravelNotificationsTable = Schema::hasTable('notifications')
+            && Schema::hasColumn('notifications', 'notifiable_type')
+            && Schema::hasColumn('notifications', 'notifiable_id')
+            && Schema::hasColumn('notifications', 'data');
+
+        $notified = 0;
+        foreach ($recipients as $user) {
+            try {
+                if ($useLaravelNotificationsTable) {
+                    DB::table('notifications')->insert([
+                        'id' => (string) Str::uuid(),
+                        'type' => 'App\\Notifications\\WarehouseLowStockNotification',
+                        'notifiable_type' => User::class,
+                        'notifiable_id' => (int) $user->id,
+                        'data' => json_encode([
+                            'title' => $title,
+                            'message' => $message,
+                            'count' => count($lowStockItems),
+                            'stock_item_ids' => array_map(static fn (StockItem $i): int => (int) $i->id, $lowStockItems),
+                        ], JSON_UNESCAPED_UNICODE),
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                } else {
+                    Log::info('warehouse.low_stock_notification', [
+                        'parent_id' => $parentId,
+                        'user_id' => (int) $user->id,
+                        'title' => $title,
+                        'message' => $message,
+                        'count' => count($lowStockItems),
+                    ]);
+                }
+                $notified++;
+            } catch (\Throwable $e) {
+                Log::warning('warehouse.low_stock_notification.failed', [
+                    'parent_id' => $parentId,
+                    'user_id' => (int) $user->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        if ($notified === 0) {
+            Log::info('warehouse.low_stock_notification', [
+                'parent_id' => $parentId,
+                'title' => $title,
+                'message' => $message,
+                'count' => count($lowStockItems),
+            ]);
+        }
+
+        return $notified;
     }
 
     /**

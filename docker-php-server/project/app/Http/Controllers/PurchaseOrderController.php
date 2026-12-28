@@ -212,48 +212,114 @@ class PurchaseOrderController extends Controller
         return redirect()->back()->with('error', __('Permission Denied.'));
     }
 
+    /**
+     * Run post-approval hooks (Expense + VendorItemPrice) after a PO reaches 'submitted'.
+     * Reusable by WarehouseE2eController::executiveApprovePurchaseOrder() without duplicating logic.
+     */
+    public function finalizeApprovedPurchaseOrder(PurchaseOrder $po): void
+    {
+        $freshPo = $po->fresh(['items']);
+        if (!$freshPo) {
+            return;
+        }
+        $this->purchaseOrderService->recordExpenseOnApproval($freshPo);
+        $this->purchaseOrderService->recordVendorItemPrices($freshPo);
+    }
+
     public function saveSignatures(Request $request, $id)
     {
-        if (!\Auth::user()->can('edit purchase order')) {
-            return redirect()->back()->with('error', __('Permission Denied.'));
-        }
-
         $validator = \Validator::make($request->all(), PurchaseOrderSignatureImageService::inlineSignatureRules());
         if ($validator->fails()) {
             return redirect()->back()->with('error', $validator->getMessageBag()->first());
         }
 
-        $id = decrypt($id);
+        $id = is_numeric($id) ? (int) $id : (int) decrypt($id);
         $po = PurchaseOrder::with('items')->where('parent_id', parentId())->findOrFail($id);
-        if ($po->status !== 'pending') {
-            return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
+        $user = \Auth::user();
+        $userId = (int) \Auth::id();
+
+        // Enforce 2-tier approval flow (B4): never jump directly from 'pending' to 'submitted'.
+        if ($po->status === 'pending') {
+            if (!$user->can('approve purchase order')) {
+                return redirect()->back()->with('error', __('Permission Denied.'));
+            }
+            if ((int) $po->created_by === $userId) {
+                return redirect()->back()->with('error', __('ผู้สร้างใบสั่งซื้อไม่สามารถอนุมัติใบสั่งซื้อของตนเองได้'));
+            }
+
+            try {
+                $this->purchaseOrderSignatureImageService->syncInlineSignatures($po, $request);
+            } catch (ValidationException $e) {
+                return redirect()->back()->with('error', $e->validator->errors()->first('signature') ?? __('ข้อมูลลายเซ็นไม่ถูกต้อง'))->withInput();
+            }
+            $this->purchaseOrderSignatureImageService->discardSignedAttachmentFile($po->fresh());
+            $po->refresh();
+            if (!$this->purchaseOrderSignatureImageService->hasApproverSignature($po)) {
+                return redirect()->back()->with('error', __('กรุณาลงลายเซ็นผู้อนุมัติ'))->withInput();
+            }
+
+            if (Schema::hasColumn('purchase_orders', 'head_approved_by')) {
+                $po->head_approved_by = $userId;
+            }
+            if (Schema::hasColumn('purchase_orders', 'head_approved_at')) {
+                $po->head_approved_at = now();
+            }
+            if (Schema::hasColumn('purchase_orders', 'head_approver_signature') && !empty($po->order_approver_signature)) {
+                $po->head_approver_signature = $po->order_approver_signature;
+            }
+            $po->status = 'pending_executive_approval';
+            $po->save();
+
+            return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('หัวหน้าคลังลงนามอนุมัติแล้ว ส่งต่อรอผู้บริหารอนุมัติ'));
         }
 
-        try {
-            $this->approvalGuardService->assertCanSign($po, 'order_approver', (int) \Auth::id());
-        } catch (InvalidArgumentException $e) {
-            return redirect()->back()->with('error', $e->getMessage())->withInput();
+        if ($po->status === 'pending_executive_approval') {
+            if (!$user->can('executive approve purchase order')) {
+                return redirect()->back()->with('error', __('Permission Denied.'));
+            }
+            if ((int) $po->created_by === $userId) {
+                return redirect()->back()->with('error', __('ผู้สร้างใบสั่งซื้อไม่สามารถอนุมัติใบสั่งซื้อของตนเองได้'));
+            }
+            if ($po->head_approved_by !== null && (int) $po->head_approved_by === $userId) {
+                return redirect()->back()->with('error', __('ผู้อนุมัติระดับหัวหน้าคลังไม่สามารถอนุมัติในขั้นตอนผู้บริหารซ้ำได้'));
+            }
+
+            try {
+                $this->approvalGuardService->assertCanSign($po, 'order_approver', $userId);
+            } catch (InvalidArgumentException $e) {
+                return redirect()->back()->with('error', $e->getMessage())->withInput();
+            }
+
+            try {
+                $this->purchaseOrderSignatureImageService->syncInlineSignatures($po, $request);
+            } catch (ValidationException $e) {
+                return redirect()->back()->with('error', $e->validator->errors()->first('signature') ?? __('ข้อมูลลายเซ็นไม่ถูกต้อง'))->withInput();
+            }
+            $this->purchaseOrderSignatureImageService->discardSignedAttachmentFile($po->fresh());
+            $po->refresh();
+            if (!$this->purchaseOrderSignatureImageService->hasApproverSignature($po)) {
+                return redirect()->back()->with('error', __('กรุณาลงลายเซ็นผู้อนุมัติ'))->withInput();
+            }
+
+            $this->approvalGuardService->recordSigner($po, 'order_approver', $userId);
+            if (Schema::hasColumn('purchase_orders', 'executive_approved_by')) {
+                $po->executive_approved_by = $userId;
+            }
+            if (Schema::hasColumn('purchase_orders', 'executive_approved_at')) {
+                $po->executive_approved_at = now();
+            }
+            if (Schema::hasColumn('purchase_orders', 'executive_approver_signature') && !empty($po->order_approver_signature)) {
+                $po->executive_approver_signature = $po->order_approver_signature;
+            }
+            $po->status = 'submitted';
+            $po->save();
+
+            $this->finalizeApprovedPurchaseOrder($po);
+
+            return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ผู้บริหารอนุมัติใบสั่งซื้อเรียบร้อยแล้ว พร้อมส่งผู้ขาย'));
         }
 
-        try {
-            $this->purchaseOrderSignatureImageService->syncInlineSignatures($po, $request);
-        } catch (ValidationException $e) {
-            return redirect()->back()->with('error', $e->validator->errors()->first('signature') ?? __('ข้อมูลลายเซ็นไม่ถูกต้อง'))->withInput();
-        }
-        $this->purchaseOrderSignatureImageService->discardSignedAttachmentFile($po->fresh());
-        $po->refresh();
-        if (!$this->purchaseOrderSignatureImageService->hasApproverSignature($po)) {
-            return redirect()->back()->with('error', __('กรุณาลงลายเซ็นผู้อนุมัติ'))->withInput();
-        }
-        $this->approvalGuardService->recordSigner($po, 'order_approver', (int) \Auth::id());
-        $po->status = 'submitted';
-        $po->save();
-
-        $freshPo = $po->fresh();
-        $this->purchaseOrderService->recordExpenseOnApproval($freshPo);
-        $this->purchaseOrderService->recordVendorItemPrices($freshPo);
-
-        return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ส่งเอกสารเรียบร้อย'));
+        return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
     }
 
     public function edit($id)
@@ -376,18 +442,44 @@ class PurchaseOrderController extends Controller
 
     public function reject(Request $request, $id)
     {
-        if (\Auth::user()->can('edit purchase order')) {
-            $id = decrypt($id);
-            $po = PurchaseOrder::where('parent_id', parentId())->findOrFail($id);
-            if (!in_array($po->status, ['draft', 'pending'])) {
-                return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
-            }
-            $po->status = 'rejected';
-            $po->reject_reason = $request->reject_reason;
-            $po->save();
-            return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ปฏิเสธคำขอเรียบร้อย'));
+        $id = is_numeric($id) ? (int) $id : (int) decrypt($id);
+        $po = PurchaseOrder::where('parent_id', parentId())->findOrFail($id);
+        $user = \Auth::user();
+        $userId = (int) \Auth::id();
+
+        if (!in_array($po->status, ['draft', 'pending', 'pending_executive_approval'], true)) {
+            return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
         }
-        return redirect()->back()->with('error', __('Permission Denied.'));
+
+        if ($po->status === 'pending_executive_approval') {
+            if (!$user->can('executive approve purchase order')) {
+                return redirect()->back()->with('error', __('Permission Denied.'));
+            }
+            if ((int) $po->created_by === $userId) {
+                return redirect()->back()->with('error', __('ผู้สร้างใบสั่งซื้อไม่สามารถปฏิเสธหรืออนุมัติใบสั่งซื้อของตนเองได้'));
+            }
+            if ($po->head_approved_by !== null && (int) $po->head_approved_by === $userId) {
+                return redirect()->back()->with('error', __('ผู้อนุมัติระดับหัวหน้าคลังไม่สามารถดำเนินการในขั้นตอนผู้บริหารซ้ำได้'));
+            }
+        } elseif ($po->status === 'pending') {
+            if (!$user->can('approve purchase order') && !$user->can('edit purchase order')) {
+                return redirect()->back()->with('error', __('Permission Denied.'));
+            }
+            if ($user->can('approve purchase order') && !$user->can('edit purchase order') && (int) $po->created_by === $userId) {
+                return redirect()->back()->with('error', __('ผู้สร้างใบสั่งซื้อไม่สามารถปฏิเสธหรืออนุมัติใบสั่งซื้อของตนเองได้'));
+            }
+        } else {
+            // draft
+            if (!$user->can('edit purchase order')) {
+                return redirect()->back()->with('error', __('Permission Denied.'));
+            }
+        }
+
+        $po->status = 'rejected';
+        $po->reject_reason = $request->reject_reason;
+        $po->save();
+
+        return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ปฏิเสธคำขอเรียบร้อย'));
     }
 
     public function approveEmergency($id)
@@ -418,9 +510,7 @@ class PurchaseOrderController extends Controller
         $po->status = 'submitted';
         $po->save();
 
-        $freshPo = $po->fresh();
-        $this->purchaseOrderService->recordExpenseOnApproval($freshPo);
-        $this->purchaseOrderService->recordVendorItemPrices($freshPo);
+        $this->finalizeApprovedPurchaseOrder($po);
 
         return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('อนุมัติใบสั่งซื้อฉุกเฉินเรียบร้อย'));
     }

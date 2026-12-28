@@ -72,12 +72,14 @@
             </p>
         </div>
         <div class="wh-dash-actions">
-            <form method="POST" action="{{ route('warehouse.dashboard.check-low-stock') }}" class="d-inline">
-                @csrf
-                <button type="submit" class="btn btn-primary btn-sm">
-                    <i class="ti ti-refresh me-1"></i>{{ __('Check Low Stock Now') }}
-                </button>
-            </form>
+            @if (Auth::user()->can('manage stock') || Auth::user()->can('create purchase request'))
+                <form method="POST" action="{{ route('warehouse.dashboard.check-low-stock') }}" class="d-inline">
+                    @csrf
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        <i class="ti ti-refresh me-1"></i>{{ __('Check Low Stock Now') }}
+                    </button>
+                </form>
+            @endif
             @if (Gate::check('create stock requisition'))
                 <a href="{{ route('stock-requisition.create') }}" class="btn btn-outline-secondary btn-sm">
                     <i class="ti ti-file-plus me-1"></i>{{ __('เปิดใบเบิก') }}
@@ -195,12 +197,17 @@
                                         @foreach ($flow01Queues as $req)
                                             @php
                                                 $reqBadge = match($req->status) {
-                                                    'disputed' => 'danger',
-                                                    'dispatched' => 'info',
+                                                    'rejected' => 'danger',
+                                                    'partially_disbursed', 'disbursed' => 'primary',
                                                     'pending_executive_approval' => 'info',
                                                     'approved' => 'primary',
+                                                    'completed' => 'success',
+                                                    'draft' => 'secondary',
                                                     default => 'warning',
                                                 };
+                                                if (in_array($req->discrepancy_status, ['open', 'reported'], true)) {
+                                                    $reqBadge = 'danger';
+                                                }
                                             @endphp
                                             <tr>
                                                 <td class="fw-semibold wh-num">{{ $req->requisition_no ?? ('REQ-' . $req->id) }}</td>
@@ -513,12 +520,14 @@
                         <div class="wh-dash-empty mb-3">
                             <div class="wh-dash-empty-title">{{ __('ไม่มีสินค้าต่ำกว่าเกณฑ์ในขณะนี้') }}</div>
                             <div class="wh-dash-empty-sub">{{ __('ระบบจะตรวจเช็กอัตโนมัติทุกวัน หรือกดตรวจสอบสต็อกต่ำทันทีเพื่ออัปเดตล่าสุด') }}</div>
-                            <form method="POST" action="{{ route('warehouse.dashboard.check-low-stock') }}" class="d-inline">
-                                @csrf
-                                <button type="submit" class="btn btn-outline-primary btn-sm">
-                                    <i class="ti ti-refresh me-1"></i>{{ __('Check Low Stock Now') }}
-                                </button>
-                            </form>
+                            @if (Auth::user()->can('manage stock') || Auth::user()->can('create purchase request'))
+                                <form method="POST" action="{{ route('warehouse.dashboard.check-low-stock') }}" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-outline-primary btn-sm">
+                                        <i class="ti ti-refresh me-1"></i>{{ __('Check Low Stock Now') }}
+                                    </button>
+                                </form>
+                            @endif
                         </div>
                     @else
                         <div class="mb-3">
@@ -553,21 +562,23 @@
                                         <span>{{ __('จุดสั่งซื้อ (Min)') }}: <strong>{{ number_format($minStock) }}</strong></span>
                                         <span class="wh-dash-alert-shortfall">{{ __('ขาดอีก') }}: {{ number_format($shortfall) }}</span>
                                     </div>
-                                    <div class="wh-dash-alert-actions">
-                                        <button type="button"
-                                            class="btn btn-primary btn-sm btn-open-lowstock-pr"
-                                            data-action="{{ route('warehouse.dashboard.low-stock.create-pr', $alert->id) }}"
-                                            data-item-name="{{ $itemName }}"
-                                            data-suggested-qty="{{ $suggestedOrder }}">
-                                            <i class="ti ti-shopping-cart-plus me-1"></i>{{ __('เปิด PR เติมสต็อก') }}
-                                        </button>
-                                        <button type="button"
-                                            class="btn btn-outline-secondary btn-sm btn-open-lowstock-review"
-                                            data-action="{{ route('warehouse.dashboard.low-stock.mark-reviewed', $alert->id) }}"
-                                            data-item-name="{{ $itemName }}">
-                                            <i class="ti ti-note me-1"></i>{{ __('บันทึกผลตรวจสอบ (ยังไม่เติม)') }}
-                                        </button>
-                                    </div>
+                                    @if (Auth::user()->can('manage stock') || Auth::user()->can('create purchase request'))
+                                        <div class="wh-dash-alert-actions">
+                                            <button type="button"
+                                                class="btn btn-primary btn-sm btn-open-lowstock-pr"
+                                                data-action="{{ route('warehouse.dashboard.low-stock.create-pr', $alert->id) }}"
+                                                data-item-name="{{ $itemName }}"
+                                                data-suggested-qty="{{ $suggestedOrder }}">
+                                                <i class="ti ti-shopping-cart-plus me-1"></i>{{ __('เปิด PR เติมสต็อก') }}
+                                            </button>
+                                            <button type="button"
+                                                class="btn btn-outline-secondary btn-sm btn-open-lowstock-review"
+                                                data-action="{{ route('warehouse.dashboard.low-stock.mark-reviewed', $alert->id) }}"
+                                                data-item-name="{{ $itemName }}">
+                                                <i class="ti ti-note me-1"></i>{{ __('บันทึกผลตรวจสอบ (ยังไม่เติม)') }}
+                                            </button>
+                                        </div>
+                                    @endif
                                 </div>
                             @endforeach
                         </div>

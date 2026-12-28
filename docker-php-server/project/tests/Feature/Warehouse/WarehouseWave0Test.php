@@ -350,9 +350,12 @@ class WarehouseWave0Test extends TestCase
         $this->assertStringContainsString('bool $allowNegative = false', $stockService);
 
         $reqController = file_get_contents(app_path('Http/Controllers/StockRequisitionController.php'));
-        $this->assertStringContainsString("sortBy('stock_item_id')", $reqController);
-        $this->assertStringContainsString('DB::transaction(function () use ($id, $pid', $reqController);
-        $this->assertStringContainsString('lockForUpdate()', $reqController);
+        $this->assertStringContainsString('requisitionE2eService->disburse(', $reqController);
+
+        $reqService = file_get_contents(app_path('Services/StockRequisitionE2eService.php'));
+        $this->assertStringContainsString("sortBy('stock_item_id')", $reqService);
+        $this->assertStringContainsString('DB::transaction(', $reqService);
+        $this->assertStringContainsString('lockForUpdate()', $reqService);
 
         $grController = file_get_contents(app_path('Services/GoodsReceiptService.php'));
         $this->assertStringContainsString("sortBy('stock_item_id')", $grController);

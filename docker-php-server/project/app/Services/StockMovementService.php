@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\StockCount;
 use App\Models\StockItem;
 use App\Models\StockMovement;
 use Carbon\CarbonInterface;
@@ -59,6 +60,7 @@ class StockMovementService
         return DB::transaction(function () use ($stockItemId, $quantity, $note, $parentId, $createdBy, $goodsReceiptId, $reference, $occurredAt) {
             $item = $this->resolveStockItem($stockItemId, $parentId, true);
             $pid = $parentId ?? $item->parent_id;
+            $this->assertWarehouseNotFrozen((int) $item->warehouse_id, $pid);
 
             $item->quantity += $quantity;
             $item->save();
@@ -109,6 +111,7 @@ class StockMovementService
         return DB::transaction(function () use ($stockItemId, $quantity, $note, $parentId, $createdBy, $stockRequisitionId, $reference, $occurredAt, $allowNegative, $approvedBy, $reason) {
             $item = $this->resolveStockItem($stockItemId, $parentId, true);
             $pid = $parentId ?? $item->parent_id;
+            $this->assertWarehouseNotFrozen((int) $item->warehouse_id, $pid);
 
             $goingNegative = $item->quantity < $quantity;
             if ($goingNegative) {
@@ -184,6 +187,9 @@ class StockMovementService
 
             $item = $locked[(int) $sourceMeta->id];
             $toItem = $locked[(int) $toItemMeta->id];
+
+            $this->assertWarehouseNotFrozen((int) $item->warehouse_id, $pid);
+            $this->assertWarehouseNotFrozen((int) $toWarehouseId, $pid);
 
             $this->validateStockAvailable($item, $quantity);
 
@@ -268,6 +274,38 @@ class StockMovementService
     {
         if ($item->quantity < $quantity) {
             throw new InvalidArgumentException(__('จำนวนในคลังไม่เพียงพอ') . ' (' . $item->quantity . ')');
+        }
+    }
+
+    /**
+     * บล็อกความเคลื่อนไหวรับ/จ่าย/โอน หากคลังกำลังอยู่ในรอบตรวจนับที่เปิดระงับการรับ–จ่าย (freeze_stock_movements = true)
+     *
+     * @throws InvalidArgumentException
+     */
+    protected function assertWarehouseNotFrozen(int $warehouseId, ?int $parentId = null): void
+    {
+        if (!array_key_exists('stock_counts.freeze_stock_movements', $this->columnExistsCache)) {
+            $this->columnExistsCache['stock_counts.freeze_stock_movements'] =
+                Schema::hasTable('stock_counts') && Schema::hasColumn('stock_counts', 'freeze_stock_movements');
+        }
+
+        if (!$this->columnExistsCache['stock_counts.freeze_stock_movements']) {
+            return;
+        }
+
+        $query = StockCount::where('warehouse_id', $warehouseId)
+            ->where('freeze_stock_movements', true)
+            ->whereNotIn('status', ['verified']);
+
+        if ($parentId !== null) {
+            $query->where('parent_id', $parentId);
+        }
+
+        $activeCount = $query->first(['id', 'count_no', 'status']);
+        if ($activeCount) {
+            throw new InvalidArgumentException(
+                __('ไม่สามารถเคลื่อนไหวสต็อกได้ เนื่องจากคลังนี้กำลังอยู่ในรอบตรวจนับที่ระงับการรับ–จ่าย') . ' (' . $activeCount->count_no . ')'
+            );
         }
     }
 
@@ -378,7 +416,10 @@ class StockMovementService
 
     public function isManualEditable(StockMovement $movement): bool
     {
-        return $movement->goods_receipt_id === null && $movement->stock_requisition_id === null;
+        return $movement->goods_receipt_id === null
+            && $movement->stock_requisition_id === null
+            && $movement->type !== 'adjustment'
+            && $movement->reference_type !== 'stock_count';
     }
 
     /**

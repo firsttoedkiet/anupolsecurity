@@ -195,7 +195,13 @@ class UniformReturnService
             throw new InvalidArgumentException('สถานะสภาพชุดไม่ถูกต้อง');
         }
 
-        return DB::transaction(function () use ($data, $parentId, $proposedBy, $quantity, $conditionStatus) {
+        $minMonths = (int) config('warehouse.uniform_return_min_months', 0);
+        $monthsWorked = (int) ($data['months_worked'] ?? 0);
+        if ($conditionStatus === 'usable' && $monthsWorked < $minMonths) {
+            throw new InvalidArgumentException("อายุงานไม่ถึงเกณฑ์รับคืนชุด (ขั้นต่ำ {$minMonths} เดือน)");
+        }
+
+        return DB::transaction(function () use ($data, $parentId, $proposedBy, $quantity, $conditionStatus, $monthsWorked) {
             $sourceItem = StockItem::where('parent_id', $parentId)->findOrFail((int) $data['stock_item_id']);
             $originalPrice = isset($data['original_price']) && $data['original_price'] !== '' && $data['original_price'] !== null
                 ? (float) $data['original_price']
@@ -221,7 +227,7 @@ class UniformReturnService
                 'condition_status' => $conditionStatus,
                 'rejection_reason' => $conditionStatus === 'rejected' ? ($data['rejection_reason'] ?? null) : null,
                 'disposition_notes' => $data['disposition_notes'] ?? null,
-                'months_worked' => (int) ($data['months_worked'] ?? 0),
+                'months_worked' => $monthsWorked,
                 'original_price' => $originalPrice,
                 'refund_rate' => $refundRate,
                 'refund_amount' => $refundAmount,
@@ -239,8 +245,8 @@ class UniformReturnService
     }
 
     /**
-     * Flow 03: Approve buyback rate & credit (Maker != Approver), create employee credit,
-     * and receive usable items into -2ND stock with unit cost = credit per unit.
+     * Flow 03 Stage 3: Approve buyback rate & credit (Maker != Approver, approval/signing ONLY).
+     * Second-hand (-2ND) stock is received exclusively in Stage 4 warehouseIntake().
      */
     public function approveBuyback(
         UniformReturn $return,
@@ -257,52 +263,35 @@ class UniformReturnService
                 throw new InvalidArgumentException('รายการคืนชุดนี้ไม่ได้อยู่ในสถานะรออนุมัติรับซื้อคืน');
             }
 
-            if ($locked->proposed_by !== null && (int) $locked->proposed_by === $approverId) {
-                throw new InvalidArgumentException('ผู้เสนออัตราซื้อคืนไม่สามารถอนุมัติรายการของตนเองได้ (Maker ≠ Approver)');
+            if ($locked->employee_agreed !== true) {
+                throw new InvalidArgumentException('พนักงานต้องยืนยันตกลงขายคืนในขั้นที่ 2 ก่อนจึงจะพิจารณาอนุมัติได้');
             }
+
+            $this->assertApproverSeparationOfDuties($locked, $approverId);
 
             $rate = $overrideRate !== null ? $overrideRate : (float) $locked->refund_rate;
             $creditAmount = round((float) $locked->original_price * (int) $locked->quantity * $rate, 2);
-            $unitCreditCost = $locked->quantity > 0 ? round($creditAmount / (int) $locked->quantity, 2) : 0.0;
             $finalResale = $resalePrice !== null ? $resalePrice : (float) $locked->resale_price;
             $finalRepair = $repairCost !== null ? $repairCost : (float) ($locked->repair_cost ?? 0);
-
-            $sourceItem = StockItem::where('parent_id', $locked->parent_id)->lockForUpdate()->findOrFail($locked->stock_item_id);
-            $secondHandItem = $this->findOrCreateSecondHandItem($sourceItem, $finalResale, (int) $locked->parent_id);
-            // Set second-hand unit cost = credit per unit (+ repair cost per unit if any)
-            $secondHandItem->unit_price = round($unitCreditCost + ($locked->quantity > 0 ? $finalRepair / $locked->quantity : 0), 2);
-            $secondHandItem->selling_price = $finalResale;
-            $secondHandItem->save();
 
             $locked->refund_rate = $rate;
             $locked->refund_amount = $creditAmount;
             $locked->credit_amount = $creditAmount;
             $locked->resale_price = $finalResale;
             $locked->repair_cost = $finalRepair;
-            $locked->second_hand_stock_item_id = $secondHandItem->id;
             $locked->approval_status = 'approved';
             $locked->approved_by = $approverId;
             $locked->approved_at = now();
             if ($approvalSignature !== null && Schema::hasColumn('uniform_returns', 'approval_signature')) {
                 $locked->approval_signature = $approvalSignature;
             }
-            $locked->save();
-
-            $movement = $this->stockMovementService->receive(
-                $secondHandItem->id,
-                (int) $locked->quantity,
-                'รับซื้อคืนชุดมือสอง (อนุมัติเครดิต) ' . $locked->return_no,
-                (int) $locked->parent_id,
-                $approverId,
-                null,
-                'URN ' . $locked->return_no
-            );
-
-            if (Schema::hasColumn('stock_movements', 'reference_type')) {
-                $movement->setAttribute('reference_type', 'uniform_return');
-                $movement->setAttribute('reference_id', $locked->id);
-                $movement->save();
+            if (
+                Schema::hasColumn('uniform_returns', 'warehouse_intake_status')
+                && in_array($locked->warehouse_intake_status, [null, '', 'discrepancy'], true)
+            ) {
+                $locked->warehouse_intake_status = 'pending_intake';
             }
+            $locked->save();
 
             return $locked->fresh(['guardUser', 'stockItem', 'secondHandStockItem']);
         }, 3);
@@ -318,6 +307,10 @@ class UniformReturnService
 
             if ($locked->condition_status !== 'usable') {
                 throw new InvalidArgumentException('รายการที่ไม่ผ่านเกณฑ์สภาพชุดไม่สามารถบันทึกการตกลงได้');
+            }
+
+            if ($locked->employee_agreed !== null || $locked->approval_status !== 'pending') {
+                throw new InvalidArgumentException('ไม่สามารถเปลี่ยนแปลงผลตกลงของพนักงานได้ เนื่องจากได้บันทึกผลหรือดำเนินการในขั้นถัดไปแล้ว');
             }
 
             $locked->employee_agreed = $agreed;
@@ -356,12 +349,11 @@ class UniformReturnService
                 throw new InvalidArgumentException('สามารถส่งกลับแก้ไขได้เฉพาะรายการที่รออนุมัติเท่านั้น');
             }
 
-            if (
-                ($locked->proposed_by !== null && (int) $locked->proposed_by === $approverId)
-                || ($locked->created_by !== null && (int) $locked->created_by === $approverId)
-            ) {
-                throw new InvalidArgumentException('ผู้จัดทำรายการไม่สามารถส่งกลับหรืออนุมัติรายการของตนเองได้ (Maker ≠ Approver)');
+            if ($locked->employee_agreed !== true) {
+                throw new InvalidArgumentException('พนักงานต้องยืนยันตกลงขายคืนในขั้นที่ 2 ก่อนจึงจะพิจารณาอนุมัติหรือส่งกลับแก้ไขได้');
             }
+
+            $this->assertApproverSeparationOfDuties($locked, $approverId);
 
             $locked->approval_status = 'sent_back';
             $locked->sendback_reason = $trimmed;
@@ -383,15 +375,28 @@ class UniformReturnService
                 throw new InvalidArgumentException('สามารถส่งอนุมัติใหม่ได้เฉพาะรายการที่ถูกส่งกลับแก้ไขเท่านั้น');
             }
 
+            $originalRate = round((float) $locked->refund_rate, 4);
+            $originalRefundAmount = round((float) $locked->refund_amount, 2);
+
             if (isset($data['refund_rate']) && $data['refund_rate'] !== '' && $data['refund_rate'] !== null) {
                 $locked->refund_rate = (float) $data['refund_rate'];
                 $locked->refund_amount = round((float) $locked->original_price * (int) $locked->quantity * (float) $locked->refund_rate, 2);
+            }
+            if (isset($data['refund_amount']) && $data['refund_amount'] !== '' && $data['refund_amount'] !== null) {
+                $locked->refund_amount = round((float) $data['refund_amount'], 2);
             }
             if (isset($data['resale_price']) && $data['resale_price'] !== '' && $data['resale_price'] !== null) {
                 $locked->resale_price = (float) $data['resale_price'];
             }
             if (array_key_exists('notes', $data) && $data['notes'] !== null) {
                 $locked->notes = trim((string) $data['notes']);
+            }
+
+            $rateChanged = abs(round((float) $locked->refund_rate, 4) - $originalRate) > 0.00001;
+            $amountChanged = abs(round((float) $locked->refund_amount, 2) - $originalRefundAmount) > 0.009;
+            if ($rateChanged || $amountChanged) {
+                $locked->employee_agreed = null;
+                $locked->employee_agreed_at = null;
             }
 
             $locked->approval_status = 'pending';
@@ -402,8 +407,27 @@ class UniformReturnService
         }, 3);
     }
 
+    protected function getNetReceivedQty(int $uniformReturnId): int
+    {
+        if (!Schema::hasColumn('stock_movements', 'reference_type') || !Schema::hasColumn('stock_movements', 'reference_id')) {
+            return 0;
+        }
+
+        $received = (int) StockMovement::where('reference_type', 'uniform_return')
+            ->where('reference_id', $uniformReturnId)
+            ->where('type', 'receive')
+            ->sum('quantity');
+
+        $reversed = (int) StockMovement::where('reference_type', 'uniform_return')
+            ->where('reference_id', $uniformReturnId)
+            ->where('type', 'issue')
+            ->sum('quantity');
+
+        return max(0, $received - $reversed);
+    }
+
     /**
-     * Flow 03 Wave 6 Stage 4: Warehouse verifies & receives approved uniform into -2ND stock (duplicate-guarded).
+     * Flow 03 Wave 6 Stage 4: Warehouse verifies & receives approved uniform into -2ND stock (sole -2ND intake point, duplicate-guarded).
      */
     public function warehouseIntake(UniformReturn $return, int $userId): UniformReturn
     {
@@ -418,14 +442,20 @@ class UniformReturnService
                 throw new InvalidArgumentException('รายการนี้รับเข้าสต็อกมือสองเรียบร้อยแล้ว (ป้องกันการรับซ้ำ)');
             }
 
-            $alreadyReceivedMovement = Schema::hasColumn('stock_movements', 'reference_type')
-                && StockMovement::where('reference_type', 'uniform_return')
-                    ->where('reference_id', $locked->id)
-                    ->exists();
+            $netReceivedQty = $this->getNetReceivedQty((int) $locked->id);
 
-            if (!$alreadyReceivedMovement) {
+            if ($netReceivedQty <= 0) {
                 $sourceItem = StockItem::where('parent_id', $locked->parent_id)->lockForUpdate()->findOrFail($locked->stock_item_id);
-                $secondHandItem = $this->findOrCreateSecondHandItem($sourceItem, (float) $locked->resale_price, (int) $locked->parent_id);
+                $finalResale = (float) $locked->resale_price;
+                $secondHandItem = $this->findOrCreateSecondHandItem($sourceItem, $finalResale, (int) $locked->parent_id);
+
+                $creditAmount = (float) $locked->credit_amount;
+                $unitCreditCost = (int) $locked->quantity > 0 ? round($creditAmount / (int) $locked->quantity, 2) : 0.0;
+                $finalRepair = (float) ($locked->repair_cost ?? 0);
+                $secondHandItem->unit_price = round($unitCreditCost + ((int) $locked->quantity > 0 ? $finalRepair / (int) $locked->quantity : 0), 2);
+                $secondHandItem->selling_price = $finalResale;
+                $secondHandItem->save();
+
                 $locked->second_hand_stock_item_id = $secondHandItem->id;
 
                 $movement = $this->stockMovementService->receive(
@@ -448,6 +478,9 @@ class UniformReturnService
             $locked->warehouse_intake_status = 'received';
             $locked->warehouse_verified_by = $userId;
             $locked->warehouse_verified_at = now();
+            if ($locked->finance_review_status === 'fix_required') {
+                $locked->finance_review_status = 'pending';
+            }
             $locked->save();
 
             return $locked->fresh(['guardUser', 'stockItem', 'secondHandStockItem']);
@@ -455,28 +488,101 @@ class UniformReturnService
     }
 
     /**
-     * Flow 03 Wave 6 Stage 5: Finance review & payout settlement (duplicate-guarded when paid).
+     * Flow 03 Stage 4: Warehouse reports intake discrepancy (qty/condition mismatch).
+     * Reverses -2ND stock safely via stockMovementService->issue() if already received,
+     * sets warehouse_intake_status = 'discrepancy' and returns approval_status to 'sent_back'.
+     */
+    public function reportWarehouseIntakeDiscrepancy(
+        UniformReturn $return,
+        int $userId,
+        string $reason,
+        bool $returnToSentBack = true
+    ): UniformReturn {
+        $trimmed = trim($reason);
+        if ($trimmed === '') {
+            throw new InvalidArgumentException('กรุณาระบุเหตุผล/รายละเอียดความไม่ตรงของการตรวจนับ');
+        }
+
+        return DB::transaction(function () use ($return, $userId, $trimmed, $returnToSentBack) {
+            $locked = UniformReturn::lockForUpdate()->findOrFail($return->id);
+
+            if ($locked->approval_status !== 'approved') {
+                throw new InvalidArgumentException('สามารถแจ้งผลตรวจนับไม่ตรงได้เฉพาะรายการที่ผ่านการอนุมัติแล้วเท่านั้น');
+            }
+
+            if ($locked->finance_review_status === 'paid' || $locked->credit_applied_to_payroll) {
+                throw new InvalidArgumentException('ไม่สามารถแจ้งผลตรวจนับไม่ตรงได้ เนื่องจากรายการนี้จ่ายเงิน/หักกลบเครดิตเรียบร้อยแล้ว');
+            }
+
+            $netReceivedQty = $this->getNetReceivedQty((int) $locked->id);
+            if ($netReceivedQty > 0 && $locked->second_hand_stock_item_id) {
+                $reversal = $this->stockMovementService->issue(
+                    (int) $locked->second_hand_stock_item_id,
+                    $netReceivedQty,
+                    'กลับรายการรับเข้าชุดมือสอง (ตรวจนับไม่ตรง) ' . $locked->return_no . ': ' . $trimmed,
+                    (int) $locked->parent_id,
+                    $userId,
+                    null,
+                    'URN-REV ' . $locked->return_no
+                );
+
+                if (Schema::hasColumn('stock_movements', 'reference_type')) {
+                    $reversal->setAttribute('reference_type', 'uniform_return');
+                    $reversal->setAttribute('reference_id', $locked->id);
+                    $reversal->save();
+                }
+            }
+
+            if (Schema::hasColumn('uniform_returns', 'warehouse_intake_status')) {
+                $locked->warehouse_intake_status = 'discrepancy';
+            }
+            $locked->warehouse_verified_by = $userId;
+            $locked->warehouse_verified_at = now();
+
+            if ($returnToSentBack) {
+                $locked->approval_status = 'sent_back';
+                $locked->sendback_reason = '[คลังตรวจนับไม่ตรง] ' . $trimmed;
+            }
+
+            $locked->notes = trim(($locked->notes ? $locked->notes . "\n" : '') . '[คลังแจ้งตรวจนับไม่ตรง] ' . $trimmed);
+            $locked->save();
+
+            return $locked->fresh(['guardUser', 'stockItem', 'secondHandStockItem']);
+        }, 3);
+    }
+
+    /**
+     * Flow 03 Wave 6 Stage 5: Finance review & payout settlement (requires Stage 4 intake, mutually exclusive with payroll credit).
      */
     public function processFinancePayout(
         UniformReturn $return,
         string $action,
         ?string $paymentInfo,
         ?UploadedFile $proof,
-        int $userId
+        int $userId,
+        bool $returnToWarehouse = false
     ): UniformReturn {
         if (!in_array($action, ['fix_required', 'payment_pending', 'paid'], true)) {
             throw new InvalidArgumentException('สถานะการจ่ายเงินไม่ถูกต้อง');
         }
 
-        return DB::transaction(function () use ($return, $action, $paymentInfo, $proof, $userId) {
+        return DB::transaction(function () use ($return, $action, $paymentInfo, $proof, $userId, $returnToWarehouse) {
             $locked = UniformReturn::lockForUpdate()->findOrFail($return->id);
 
             if ($locked->approval_status !== 'approved') {
                 throw new InvalidArgumentException('รายการต้องได้รับการอนุมัติก่อนดำเนินการจ่ายเงิน');
             }
 
+            if ($locked->warehouse_intake_status !== 'received') {
+                throw new InvalidArgumentException('ฝ่ายคลังต้องตรวจนับและรับเข้าสต็อกมือสอง (-2ND) ก่อนจึงจะดำเนินการจ่ายเงินได้');
+            }
+
             if ($locked->finance_review_status === 'paid') {
                 throw new InvalidArgumentException('รายการนี้บันทึกการจ่ายเงินเรียบร้อยแล้ว (ป้องกันการจ่ายซ้ำ)');
+            }
+
+            if ($locked->credit_applied_to_payroll) {
+                throw new InvalidArgumentException('รายการนี้นำเครดิตไปหักกลบยอด/ส่งบัญชีแล้ว ไม่สามารถบันทึกจ่ายเงินซ้ำผ่านฝ่ายการเงินได้');
             }
 
             $locked->finance_review_status = $action;
@@ -485,6 +591,9 @@ class UniformReturnService
             }
             if ($proof instanceof UploadedFile) {
                 $locked->finance_payment_proof = $proof->store('warehouse/uniform_payouts', 'public');
+            }
+            if ($action === 'fix_required' && $returnToWarehouse && Schema::hasColumn('uniform_returns', 'warehouse_intake_status')) {
+                $locked->warehouse_intake_status = 'pending';
             }
             if ($action === 'paid') {
                 $locked->finance_paid_at = now();
@@ -511,6 +620,12 @@ class UniformReturnService
                 throw new InvalidArgumentException('รายการคืนชุดนี้ไม่ได้อยู่ในสถานะรออนุมัติ');
             }
 
+            if ($locked->employee_agreed !== true) {
+                throw new InvalidArgumentException('พนักงานต้องยืนยันตกลงขายคืนในขั้นที่ 2 ก่อนจึงจะพิจารณาอนุมัติหรือไม่อนุมัติได้');
+            }
+
+            $this->assertApproverSeparationOfDuties($locked, $approverId);
+
             $locked->approval_status = 'rejected';
             $locked->approved_by = $approverId;
             $locked->approved_at = now();
@@ -522,15 +637,48 @@ class UniformReturnService
         }, 3);
     }
 
+    /**
+     * Enforce Separation of Duties (SoD): maker, proposer, and the returning employee
+     * cannot approve, send back, or reject their own buyback request.
+     *
+     * @throws InvalidArgumentException
+     */
+    protected function assertApproverSeparationOfDuties(UniformReturn $locked, int $approverId): void
+    {
+        if (
+            ($locked->proposed_by !== null && (int) $locked->proposed_by === $approverId)
+            || ($locked->created_by !== null && (int) $locked->created_by === $approverId)
+        ) {
+            throw new InvalidArgumentException('ผู้จัดทำรายการไม่สามารถอนุมัติ ส่งกลับ หรือปฏิเสธรายการของตนเองได้ (Maker ≠ Approver)');
+        }
+
+        if ($locked->guard_user_id !== null && (int) $locked->guard_user_id === $approverId) {
+            throw new InvalidArgumentException('พนักงานเจ้าของรายการไม่สามารถอนุมัติ ส่งกลับ หรือปฏิเสธคำขอรับซื้อคืนของตนเองได้ (SoD)');
+        }
+    }
+
     public function applyCreditToPayroll(UniformReturn $return): UniformReturn
     {
-        if ($return->approval_status !== 'approved' || (float) $return->credit_amount <= 0) {
-            throw new InvalidArgumentException('รายการนี้ยังไม่มีเครดิตซื้อคืนที่อนุมัติแล้ว');
-        }
-        $return->credit_applied_to_payroll = true;
-        $return->accounting_status = 'settled';
-        $return->save();
+        return DB::transaction(function () use ($return) {
+            $locked = UniformReturn::lockForUpdate()->findOrFail($return->id);
 
-        return $return;
+            if ($locked->approval_status !== 'approved' || (float) $locked->credit_amount <= 0) {
+                throw new InvalidArgumentException('รายการนี้ยังไม่มีเครดิตซื้อคืนที่อนุมัติแล้ว');
+            }
+
+            if ($locked->finance_review_status === 'paid') {
+                throw new InvalidArgumentException('รายการนี้บันทึกการจ่ายเงินคืนผ่านฝ่ายการเงินแล้ว ไม่สามารถนำเครดิตไปหักกลบซ้ำได้');
+            }
+
+            if ($locked->credit_applied_to_payroll) {
+                throw new InvalidArgumentException('รายการนี้นำเครดิตไปหักกลบยอด/ส่งบัญชีเรียบร้อยแล้ว (ป้องกันการจ่ายซ้ำ)');
+            }
+
+            $locked->credit_applied_to_payroll = true;
+            $locked->accounting_status = 'settled';
+            $locked->save();
+
+            return $locked->fresh(['guardUser', 'stockItem', 'secondHandStockItem']);
+        }, 3);
     }
 }

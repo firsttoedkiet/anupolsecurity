@@ -407,6 +407,7 @@ Route::group(
         Route::post('stock-count/{id}/approve-adjustment', [\App\Http\Controllers\WarehouseE2eController::class, 'approveStockCountAdjustment'])->name('stock-count.approve-adjustment');
         Route::post('stock-count/{id}/recount', [\App\Http\Controllers\WarehouseE2eController::class, 'requestStockCountRecount'])->name('stock-count.recount');
         Route::post('stock-count/{id}/hold-adjustment', [\App\Http\Controllers\WarehouseE2eController::class, 'holdStockCountAdjustment'])->name('stock-count.hold-adjustment');
+        Route::post('stock-count/{id}/resume-hold', [\App\Http\Controllers\WarehouseE2eController::class, 'resumeStockCountFromHold'])->name('stock-count.resume-hold');
         // Warehouse Wave 4 & Wave 6 E2E Flow Routes (Flow 01-04)
         Route::post('stock-requisition/{id}/head-approve', [\App\Http\Controllers\WarehouseE2eController::class, 'headApproveRequisition'])->name('stock-requisition.head-approve');
         Route::post('stock-requisition/{id}/executive-approve', [\App\Http\Controllers\WarehouseE2eController::class, 'executiveApproveRequisition'])->name('stock-requisition.executive-approve');
@@ -429,6 +430,7 @@ Route::group(
         Route::post('uniform-return/{id}/send-back', [\App\Http\Controllers\WarehouseE2eController::class, 'sendBackBuyback'])->name('uniform-return.send-back');
         Route::post('uniform-return/{id}/resubmit', [\App\Http\Controllers\WarehouseE2eController::class, 'resubmitBuyback'])->name('uniform-return.resubmit');
         Route::post('uniform-return/{id}/warehouse-intake', [\App\Http\Controllers\WarehouseE2eController::class, 'warehouseIntakeBuyback'])->name('uniform-return.warehouse-intake');
+        Route::post('uniform-return/{id}/warehouse-discrepancy', [\App\Http\Controllers\WarehouseE2eController::class, 'warehouseIntakeDiscrepancyBuyback'])->name('uniform-return.warehouse-discrepancy');
         Route::post('uniform-return/{id}/finance-payout', [\App\Http\Controllers\WarehouseE2eController::class, 'financePayoutBuyback'])->name('uniform-return.finance-payout');
         Route::post('uniform-return/{id}/approve-buyback', [\App\Http\Controllers\WarehouseE2eController::class, 'approveBuyback'])->name('uniform-return.approve-buyback');
         Route::post('uniform-return/{id}/reject-buyback', [\App\Http\Controllers\WarehouseE2eController::class, 'rejectBuyback'])->name('uniform-return.reject-buyback');

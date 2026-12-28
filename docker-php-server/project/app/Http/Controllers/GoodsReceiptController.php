@@ -111,6 +111,7 @@ class GoodsReceiptController extends Controller
 
         $validator = \Validator::make($request->all(), array_merge([
             'purchase_order_id' => 'required|string',
+            'parent_gr_id' => 'nullable|integer|exists:goods_receipts,id',
             'receipt_date' => 'required|date',
             'received_by' => ['nullable', Rule::in(array_merge([parentId()], User::where('parent_id', parentId())->pluck('id')->toArray()))],
             'warehouse_id' => 'nullable|exists:warehouses,id',
@@ -124,6 +125,7 @@ class GoodsReceiptController extends Controller
             'items.*.order_quantity' => 'required|numeric|min:0',
             'items.*.received_quantity' => 'required|numeric|min:0',
             'items.*.claim_qty' => 'nullable|numeric|min:0',
+            'items.*.quarantine_qty' => 'nullable|numeric|min:0',
             'items.*.unit_price' => 'required|numeric|min:0',
         ], $this->inlineSignatureRules()), [
             'purchase_order_id.required' => __('ต้องอ้างอิงใบสั่งซื้อ (PO) ก่อนสร้างใบรับของ'),
@@ -188,7 +190,10 @@ class GoodsReceiptController extends Controller
             $gr->setAttribute('payment_term_type', $po->payment_term_type ?? 'credit');
         }
         if (Schema::hasColumn('goods_receipts', 'parent_gr_id') && $request->filled('parent_gr_id')) {
-            $gr->setAttribute('parent_gr_id', (int) $request->input('parent_gr_id'));
+            $parentGr = GoodsReceipt::where('parent_id', parentId())->find((int) $request->input('parent_gr_id'));
+            if ($parentGr) {
+                $gr->setAttribute('parent_gr_id', (int) $parentGr->id);
+            }
         }
         $gr->save();
 
@@ -257,7 +262,7 @@ class GoodsReceiptController extends Controller
     {
         if (\Auth::user()->can('manage goods receipt')) {
             $id = is_numeric($id) ? (int) $id : (int) decrypt($id);
-            $gr = GoodsReceipt::with(['items.purchaseOrderItem', 'purchaseOrder.items', 'warehouse', 'receivedByUser', 'verifier'])
+            $gr = GoodsReceipt::with(['items.purchaseOrderItem', 'purchaseOrder.items', 'warehouse', 'receivedByUser', 'verifier', 'parentReceipt'])
                 ->where('parent_id', parentId())
                 ->findOrFail($id);
 
@@ -265,10 +270,11 @@ class GoodsReceiptController extends Controller
             if (Schema::hasColumn('goods_receipts', 'payment_term_type') && empty($gr->payment_term_type)) {
                 $gr->payment_term_type = $threeWayService->resolvePaymentTermType($gr);
             }
-            $acceptedAmount = $threeWayService->calculateAcceptedAmount($gr);
+            $acceptedBreakdown = $threeWayService->calculateAcceptedBreakdown($gr);
+            $acceptedAmount = $acceptedBreakdown['grand_total'];
             $goodsReceipt = $gr;
 
-            return view('goods-receipt.show', compact('gr', 'goodsReceipt', 'acceptedAmount'));
+            return view('goods-receipt.show', compact('gr', 'goodsReceipt', 'acceptedAmount', 'acceptedBreakdown'));
         }
 
         return redirect()->back()->with('error', __('Permission Denied.'));
@@ -304,7 +310,7 @@ class GoodsReceiptController extends Controller
     {
         if (\Auth::user()->can('edit goods receipt')) {
             $id = decrypt($id);
-            $gr = GoodsReceipt::with('items')->where('parent_id', parentId())->findOrFail($id);
+            $gr = GoodsReceipt::with(['items', 'parentReceipt'])->where('parent_id', parentId())->findOrFail($id);
             if ($gr->status !== 'draft') {
                 return redirect()->route('goods-receipt.show', encrypt($gr->id))->with('error', __('ไม่สามารถแก้ไขได้'));
             }
@@ -330,6 +336,7 @@ class GoodsReceiptController extends Controller
         }
 
         $validator = \Validator::make($request->all(), array_merge([
+            'parent_gr_id' => 'nullable|integer|exists:goods_receipts,id',
             'receipt_date' => 'required|date',
             'received_by' => ['nullable', Rule::in(array_merge([parentId()], User::where('parent_id', parentId())->pluck('id')->toArray()))],
             'warehouse_id' => 'nullable|exists:warehouses,id',
@@ -343,6 +350,7 @@ class GoodsReceiptController extends Controller
             'items.*.order_quantity' => 'required|numeric|min:0',
             'items.*.received_quantity' => 'required|numeric|min:0',
             'items.*.claim_qty' => 'nullable|numeric|min:0',
+            'items.*.quarantine_qty' => 'nullable|numeric|min:0',
             'items.*.unit_price' => 'required|numeric|min:0',
         ], $this->inlineSignatureRules()));
         if ($validator->fails()) {
@@ -398,13 +406,18 @@ class GoodsReceiptController extends Controller
             $gr->setAttribute('payment_term_type', $po->payment_term_type ?? 'credit');
         }
         if (Schema::hasColumn('goods_receipts', 'parent_gr_id') && $request->filled('parent_gr_id')) {
-            $gr->setAttribute('parent_gr_id', (int) $request->input('parent_gr_id'));
+            $parentGr = GoodsReceipt::where('parent_id', parentId())->find((int) $request->input('parent_gr_id'));
+            if ($parentGr && (int) $parentGr->id !== (int) $gr->id) {
+                $gr->setAttribute('parent_gr_id', (int) $parentGr->id);
+            }
         }
         $gr->save();
 
         $hasOrderedQtyCol = Schema::hasColumn('goods_receipt_items', 'ordered_qty');
         $hasBackorderQtyCol = Schema::hasColumn('goods_receipt_items', 'backorder_qty');
         $hasClaimQtyCol = Schema::hasColumn('goods_receipt_items', 'claim_qty');
+        $hasQuarantineQtyCol = Schema::hasColumn('goods_receipt_items', 'quarantine_qty');
+        $hasInspectionStatusCol = Schema::hasColumn('goods_receipt_items', 'inspection_status');
 
         $gr->items()->delete();
         foreach ($request->items as $row) {
@@ -441,6 +454,13 @@ class GoodsReceiptController extends Controller
             }
             if ($hasClaimQtyCol) {
                 $item->setAttribute('claim_qty', (int) round((float) ($row['claim_qty'] ?? 0)));
+            }
+            if ($hasQuarantineQtyCol) {
+                $qQty = (int) round((float) ($row['quarantine_qty'] ?? 0));
+                $item->setAttribute('quarantine_qty', $qQty);
+                if ($hasInspectionStatusCol) {
+                    $item->setAttribute('inspection_status', $qQty > 0 ? ($receivedQty > 0 ? 'partial' : 'quarantined') : 'passed');
+                }
             }
             $item->save();
         }

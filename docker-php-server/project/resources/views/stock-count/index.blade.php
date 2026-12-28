@@ -50,6 +50,9 @@
                                                 $badge = match($count->status) {
                                                     'verified' => 'success',
                                                     'counted' => 'warning',
+                                                    'verified_pending_approval' => 'info',
+                                                    'recount' => 'warning',
+                                                    'on_hold' => 'danger',
                                                     'rejected' => 'danger',
                                                     default => 'secondary',
                                                 };
@@ -61,7 +64,7 @@
                                                 <a href="{{ route('stock-count.show', $count->id) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('View') }}">
                                                     <i data-feather="eye"></i>
                                                 </a>
-                                                @if (in_array($count->status, ['draft', 'rejected'], true) && Auth::user()->can('count stock'))
+                                                @if (in_array($count->status, ['draft', 'recount', 'rejected'], true) && Auth::user()->can('count stock'))
                                                     <a href="{{ route('stock-count.count-form', $count->id) }}" class="btn btn-sm btn-outline-primary text-nowrap">{{ __('กรอกผลนับ') }}</a>
                                                 @endif
                                             </div>

@@ -21,7 +21,26 @@ class UniformReturnController extends Controller
     {
         $user = Auth::user();
 
-        return $user && ($user->can('manage stock') || $user->can('manage stock requisition') || $user->can('create stock movement'));
+        return (bool) ($user && (
+            $user->can('manage stock')
+            || $user->can('manage stock requisition')
+            || $user->can('create stock movement')
+            || $user->can('approve uniform buyback')
+            || $user->can('verify 3way match')
+            || $user->can('manage expense')
+            || $user->can('manage purchase tax report')
+        ));
+    }
+
+    protected function canFinance(): bool
+    {
+        $user = Auth::user();
+
+        return (bool) ($user && (
+            $user->can('verify 3way match')
+            || $user->can('manage expense')
+            || $user->can('manage purchase tax report')
+        ));
     }
 
     public function index()
@@ -67,28 +86,16 @@ class UniformReturnController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
-        $validated = $request->validate([
-            'guard_user_id' => 'required|exists:users,id',
-            'stock_item_id' => 'required|exists:stock_items,id',
-            'quantity' => 'required|integer|min:1',
-            'months_worked' => 'required|integer|min:0',
-            'original_price' => 'nullable|numeric|min:0',
-            'returned_at' => 'required|date',
-            'notes' => 'nullable|string|max:2000',
-        ]);
-
-        try {
-            $return = $this->uniformReturnService->processReturn($validated, (int) parentId(), (int) Auth::id());
-
-            return redirect()->route('uniform-return.show', $return->id)->with('success', __('บันทึกรับคืนชุดมือสองเรียบร้อยแล้ว'));
-        } catch (InvalidArgumentException $e) {
-            return redirect()->back()->with('error', $e->getMessage())->withInput();
-        }
+        // Legacy direct-store route bypassed the 5-stage buyback approval & intake workflow.
+        return redirect()
+            ->route('uniform-return.create')
+            ->with('error', __('กรุณาใช้แบบฟอร์มรับซื้อคืนชุดตามขั้นตอน 5 ขั้นตอน (ไม่สามารถบันทึกรับเข้าสต็อกข้ามขั้นตอนอนุมัติได้)'));
     }
 
     public function show(UniformReturn $uniformReturn)
     {
-        if (!$this->canAccess()) {
+        $isOwnerGuard = Auth::check() && (int) $uniformReturn->guard_user_id === (int) Auth::id();
+        if (!$this->canAccess() && !$isOwnerGuard) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
@@ -103,11 +110,22 @@ class UniformReturnController extends Controller
 
     public function settle($id)
     {
-        if (!$this->canAccess()) {
+        if (!$this->canFinance()) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
         $return = UniformReturn::where('parent_id', parentId())->findOrFail($id);
+
+        if (
+            $return->approval_status !== 'approved'
+            || $return->warehouse_intake_status !== 'received'
+            || ($return->finance_review_status !== 'paid' && !$return->credit_applied_to_payroll)
+        ) {
+            return redirect()
+                ->route('uniform-return.show', $return->id)
+                ->with('error', __('ไม่สามารถปิดสถานะบัญชีข้ามขั้นตอนได้ กรุณาดำเนินการผ่านขั้นตอนอนุมัติ รับเข้าสต็อกมือสอง และการเงินให้ครบถ้วน'));
+        }
+
         $this->uniformReturnService->settle($return);
 
         return redirect()->route('uniform-return.show', $return->id)->with('success', __('อัปเดตสถานะส่งบัญชีเรียบร้อยแล้ว'));

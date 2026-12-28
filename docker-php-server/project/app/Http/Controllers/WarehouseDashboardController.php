@@ -143,6 +143,8 @@ class WarehouseDashboardController extends Controller
             'manage purchase order',
             'create purchase order',
             'manage goods receipt',
+            'verify 3way match',
+            'manage purchase tax report',
             'manage expense',
             'count stock',
             'verify stock count',

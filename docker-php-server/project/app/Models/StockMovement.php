@@ -28,6 +28,7 @@ class StockMovement extends Model
         'receive' => 'รับเข้า',
         'issue' => 'จ่ายออก',
         'transfer' => 'โอนระหว่างคลัง',
+        'adjustment' => 'ปรับยอดตรวจนับ',
     ];
 
     public function stockItem()
@@ -61,10 +62,21 @@ class StockMovement extends Model
     }
 
     /**
+     * ตรวจสอบว่ารายการเคลื่อนไหวสามารถแก้ไข/ลบด้วยมือได้หรือไม่
+     */
+    public function isManualEditable(): bool
+    {
+        return $this->goods_receipt_id === null
+            && $this->stock_requisition_id === null
+            && $this->type !== 'adjustment'
+            && $this->reference_type !== 'stock_count';
+    }
+
+    /**
      * รายการที่บันทึกจากหน้าระบบด้วยมือ (แก้ไข/ลบได้ ไม่ผูกใบรับหรือใบเบิก)
      */
     public function getIsStandaloneManualAttribute(): bool
     {
-        return $this->goods_receipt_id === null && $this->stock_requisition_id === null;
+        return $this->isManualEditable();
     }
 }

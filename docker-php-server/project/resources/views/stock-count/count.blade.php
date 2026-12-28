@@ -18,7 +18,7 @@
                     <h5 class="mb-0">{{ __('บันทึกผลการตรวจนับสินค้า (Blind Count) — ') . $stockCount->count_no }}</h5>
                     <small class="text-muted">{{ __('ซ่อนยอดคงเหลือในระบบเพื่อความเที่ยงตรงของการตรวจนับจริง') }}</small>
                 </div>
-                <form method="POST" action="{{ route('stock-count.count', $stockCount->id) }}">
+                <form method="POST" action="{{ route('stock-count.count', $stockCount->id) }}" enctype="multipart/form-data">
                     @csrf
                     <div class="card-body pt-0">
                         <div class="table-responsive">
@@ -58,6 +58,34 @@
                                     @endforeach
                                 </tbody>
                             </table>
+                        </div>
+                        <div class="mt-3">
+                            <label for="evidence_file" class="form-label fw-semibold">
+                                <i class="ti ti-paperclip me-1"></i>{{ __('แนบเอกสาร/รูปถ่ายหลักฐานการตรวจนับ (ถ้ามี)') }}
+                            </label>
+                            <input type="file"
+                                   id="evidence_file"
+                                   name="evidence_file"
+                                   class="form-control @error('evidence_file') is-invalid @enderror"
+                                   accept=".jpg,.jpeg,.png,.webp,.pdf">
+                            <div class="form-text">{{ __('รองรับไฟล์ JPG, PNG, WEBP, PDF ขนาดไม่เกิน 5 MB') }}</div>
+                            @error('evidence_file')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                            @if (!empty($stockCount->evidence_path))
+                                @php
+                                    $existingEvidencePath = ltrim($stockCount->evidence_path, '/');
+                                    $existingEvidenceUrl = \Illuminate\Support\Facades\Storage::disk('public')->exists($existingEvidencePath)
+                                        ? asset('storage/' . $existingEvidencePath)
+                                        : asset($existingEvidencePath);
+                                @endphp
+                                <div class="mt-2 small">
+                                    <span class="text-muted">{{ __('ไฟล์หลักฐานเดิม') }}:</span>
+                                    <a href="{{ $existingEvidenceUrl }}" target="_blank" rel="noopener" class="ms-1">
+                                        <i class="ti ti-external-link me-1"></i>{{ __('ดูหลักฐานการตรวจนับ') }}
+                                    </a>
+                                </div>
+                            @endif
                         </div>
                     </div>
                     <div class="card-footer d-flex justify-content-end gap-2">

@@ -81,7 +81,7 @@ class WarehouseWave4E2eFlowTest extends TestCase
 
             // 3. Recipient reports discrepancy (received 2 instead of 3)
             $reported = $svc->reportDiscrepancy($partial, 1, 'short', [$reqItem->id => 2], 'ได้รับเพียง 2 ตัว ขาด 1 ตัว');
-            $this->assertSame('reported', $reported->discrepancy_status);
+            $this->assertSame('open', $reported->discrepancy_status);
             $this->assertSame(1, (int) $reported->items->first()->shortage_qty);
 
             // 4. Create Shortage PR directly from requisition (Flow 01 -> Flow 02)
@@ -232,26 +232,35 @@ class WarehouseWave4E2eFlowTest extends TestCase
             ], 1, 10);
             $this->assertSame('pending', $pending->approval_status);
 
+            // Stage 2: Employee agrees before Stage 3 approval
+            $agreed = $svc->recordEmployeeAgreement($pending, true, 'Employee agreed');
+            $this->assertTrue((bool) $agreed->employee_agreed);
+
             // Same proposer cannot approve (Maker != Approver)
             $blocked = false;
             try {
-                $svc->approveBuyback($pending, 10);
+                $svc->approveBuyback($agreed, 10);
             } catch (InvalidArgumentException $e) {
                 $blocked = true;
             }
             $this->assertTrue($blocked);
 
-            // Different approver approves -> credit 500, -2ND stock +2 with unit cost = 250
-            $approved = $svc->approveBuyback($pending, 20);
+            // Stage 3: Different approver approves -> credit 500, NO -2ND stock intake yet (deferred to Stage 4)
+            $approved = $svc->approveBuyback($agreed, 20);
             $this->assertSame('approved', $approved->approval_status);
             $this->assertSame(500.0, (float) $approved->credit_amount);
-            $secondHand = StockItem::findOrFail($approved->second_hand_stock_item_id);
+            $this->assertNull($approved->second_hand_stock_item_id);
+
+            // Stage 4: Warehouse Intake creates -2ND stock (+2 with unit cost = 250)
+            $intaken = $svc->warehouseIntake($approved, 30);
+            $this->assertSame('received', $intaken->warehouse_intake_status);
+            $secondHand = StockItem::findOrFail($intaken->second_hand_stock_item_id);
             $this->assertSame(2, (int) $secondHand->quantity);
             $this->assertSame(250.0, (float) $secondHand->unit_price);
             $this->assertSame(300.0, (float) $secondHand->selling_price);
 
-            // Apply credit to payroll
-            $applied = $svc->applyCreditToPayroll($approved);
+            // Stage 5: Apply credit to payroll
+            $applied = $svc->applyCreditToPayroll($intaken);
             $this->assertTrue($applied->credit_applied_to_payroll);
             $this->assertSame('settled', $applied->accounting_status);
         } finally {

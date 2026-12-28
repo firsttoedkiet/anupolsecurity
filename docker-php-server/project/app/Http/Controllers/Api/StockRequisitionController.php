@@ -70,11 +70,15 @@ class StockRequisitionController extends Controller
             ->orderBy('name')
             ->get()
             ->map(function ($i) use ($canManageStock) {
+                $isSecondHand = in_array(strtolower((string) ($i->item_condition ?? '')), ['second_hand', 'secondhand', 'used'], true)
+                    || str_ends_with(strtoupper((string) ($i->equipment_code ?? '')), '-2ND');
                 $row = [
                     'id' => $i->id,
                     'warehouse_id' => $i->warehouse_id,
                     'equipment_code' => $i->equipment_code,
                     'name' => $i->name . ($i->size ? ' (' . $i->size . ')' : ''),
+                    'item_condition' => $isSecondHand ? 'second_hand' : 'new',
+                    'item_condition_label' => $isSecondHand ? __('มือสอง (-2ND)') : __('ใหม่'),
                     'unit_price' => $i->effectiveGuardDeductPrice(),
                     'selling_price' => $i->effectiveGuardDeductPrice(),
                 ];
@@ -131,10 +135,11 @@ class StockRequisitionController extends Controller
 
         $pid = $user->parent_id ?? $user->id;
         $items = is_string($request->items) ? json_decode($request->items, true) : $request->items;
-        $stockError = $this->validateStockAvailability($items, (int) $request->warehouse_id, $pid);
-        if ($stockError) {
-            return response()->json(['success' => false, 'message' => $stockError], 422);
+        $itemError = $this->validateWarehouseItemsExist($items, (int) $request->warehouse_id, (int) $pid);
+        if ($itemError) {
+            return response()->json(['success' => false, 'message' => $itemError], 422);
         }
+        $shortageItems = $this->collectStockShortageItems($items, (int) $request->warehouse_id, (int) $pid);
 
         $req = new StockRequisition();
         $req->requisition_no = StockRequisition::generateRequisitionNo($pid);
@@ -147,16 +152,24 @@ class StockRequisitionController extends Controller
         $req->warehouse_id = $request->input('warehouse_id');
         $req->requisition_date = $request->input('requisition_date') ?: now()->toDateString();
         $req->status = 'draft';
+        $isPayrollDeductible = $request->has('is_payroll_deductible')
+            ? $request->boolean('is_payroll_deductible')
+            : ($request->input('purpose') !== 'new_unit');
+        if ($request->filled('billing_type') && in_array($request->input('billing_type'), ['chargeable', 'no_charge'], true)) {
+            $billingType = (string) $request->input('billing_type');
+            $isPayrollDeductible = $billingType !== 'no_charge';
+        } else {
+            $billingType = $isPayrollDeductible ? 'chargeable' : 'no_charge';
+        }
         if (Schema::hasColumn('stock_requisitions', 'is_payroll_deductible')) {
-            $req->is_payroll_deductible = $request->has('is_payroll_deductible')
-                ? $request->boolean('is_payroll_deductible')
-                : ($request->input('purpose') !== 'new_unit');
+            $req->is_payroll_deductible = $isPayrollDeductible;
+        }
+        if (Schema::hasColumn('stock_requisitions', 'billing_type')) {
+            $req->billing_type = $billingType;
         }
         $req->parent_id = $pid;
         $req->created_by = $user->id;
         $req->save();
-
-        $items = is_string($request->items) ? json_decode($request->items, true) : $request->items;
 
         foreach ($items as $row) {
             $item = StockItem::find($row['stock_item_id']);
@@ -173,13 +186,19 @@ class StockRequisitionController extends Controller
         $req->status = 'submitted';
         $req->save();
 
+        $hasShortage = $shortageItems !== [];
+
         return response()->json([
             'success' => true,
-            'message' => 'ส่งใบเบิกเรียบร้อยแล้ว',
+            'message' => $hasShortage
+                ? 'ส่งใบเบิกเรียบร้อยแล้ว (มีสินค้าบางรายการสต็อกไม่เพียงพอ ระบบส่งต่อให้คลังตรวจสอบ/จัดซื้อ)'
+                : 'ส่งใบเบิกเรียบร้อยแล้ว',
             'data' => [
                 'id' => $req->id,
                 'requisition_no' => $req->requisition_no,
                 'status' => $req->status,
+                'has_shortage' => $hasShortage,
+                'shortage_items' => $shortageItems,
             ],
         ]);
     }
@@ -329,7 +348,11 @@ class StockRequisitionController extends Controller
 
         $req = StockRequisition::where('requester_id', $user->id)->findOrFail($id);
 
-        if ($req->status !== 'disbursed') {
+        if ($req->disbursed_by !== null && (int) $req->disbursed_by === (int) $user->id) {
+            return response()->json(['success' => false, 'message' => 'ผู้จ่ายสินค้าไม่สามารถยืนยันรับสินค้าแทนผู้รับได้'], 403);
+        }
+
+        if (!in_array($req->status, ['disbursed', 'partially_disbursed'], true)) {
             return response()->json(['success' => false, 'message' => 'สถานะไม่ถูกต้อง'], 400);
         }
 
@@ -337,21 +360,17 @@ class StockRequisitionController extends Controller
             return response()->json(['success' => false, 'message' => 'กรุณาแนบหลักฐานการรับสินค้าก่อนกดรับสินค้า'], 400);
         }
 
-        $req->status = 'completed';
-        $req->received_by = $user->id;
-        $req->received_at = now();
-        $req->recorded_by = $user->id;
-        $req->recorded_at = now();
-        $req->save();
+        try {
+            $updated = $this->requisitionE2eService->confirmReceipt($req, (int) $user->id);
 
-        $req = StockRequisition::with(['warehouse', 'items.stockItem', 'disburser', 'receiver'])
-            ->find($req->id);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'บันทึกการรับสินค้าเรียบร้อย',
-            'data' => $this->formatRequisitionDetail($req),
-        ]);
+            return response()->json([
+                'success' => true,
+                'message' => 'บันทึกการรับสินค้าเรียบร้อย',
+                'data' => $this->formatRequisitionDetail($updated),
+            ]);
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
     }
 
     /**
@@ -403,7 +422,7 @@ class StockRequisitionController extends Controller
         }
 
         $validator = \Validator::make($request->all(), [
-            'discrepancy_type' => 'required|in:shortage,wrong_item',
+            'discrepancy_type' => 'required|in:short,shortage,wrong_item,both',
             'discrepancy_notes' => 'required|string|max:2000',
         ], [
             'discrepancy_type.required' => 'กรุณาเลือกประเภทปัญหาที่พบ',
@@ -442,6 +461,10 @@ class StockRequisitionController extends Controller
 
     protected function canActOnRequisitionReceipt(User $user, StockRequisition $req): bool
     {
+        if ($req->disbursed_by !== null && (int) $req->disbursed_by === (int) $user->id) {
+            return false;
+        }
+
         if ((int) $req->requester_id === (int) $user->id) {
             return true;
         }
@@ -555,27 +578,33 @@ class StockRequisitionController extends Controller
         $pid = $user->type === 'owner' ? $user->id : ($user->parent_id ?? $user->id);
         $req = StockRequisition::where('parent_id', $pid)->findOrFail($id);
 
-        if ($req->status !== 'submitted') {
+        if (!in_array($req->status, ['submitted', 'pending'], true)) {
             return response()->json(['success' => false, 'message' => 'สถานะไม่ถูกต้อง'], 400);
         }
 
-        $file = $request->file('signed_attachment');
-        $name = \Str::uuid() . '.' . $file->getClientOriginalExtension();
-        $file->storeAs('upload/stock-requisition', $name, 'public');
-        $req->signed_attachment = $name;
-        $req->status = 'approved';
-        $req->approved_by = $user->id;
-        $req->approved_at = now();
-        $req->save();
+        try {
+            $updated = $this->requisitionE2eService->headApprove($req, (int) $user->id);
+            $file = $request->file('signed_attachment');
+            $name = \Str::uuid() . '.' . $file->getClientOriginalExtension();
+            $file->storeAs('upload/stock-requisition', $name, 'public');
+            $updated->signed_attachment = $name;
+            $updated->save();
 
-        $req = StockRequisition::with(['warehouse', 'items.stockItem', 'disburser', 'receiver'])
-            ->find($req->id);
+            $updated = StockRequisition::with(['warehouse', 'items.stockItem', 'disburser', 'receiver'])
+                ->find($updated->id);
 
-        return response()->json([
-            'success' => true,
-            'message' => 'แนบเอกสารเซ็นแล้วเรียบร้อย',
-            'data' => $this->formatRequisitionDetail($req),
-        ]);
+            $msg = $updated->status === 'pending_executive_approval'
+                ? 'แนบเอกสารและอนุมัติขั้นที่ 1 เรียบร้อย — ยอดเกินวงเงิน ส่งต่อรอผู้บริหารอนุมัติ'
+                : 'แนบเอกสารและอนุมัติใบเบิกเรียบร้อย';
+
+            return response()->json([
+                'success' => true,
+                'message' => $msg,
+                'data' => $this->formatRequisitionDetail($updated),
+            ]);
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
     }
 
     /**
@@ -591,56 +620,71 @@ class StockRequisitionController extends Controller
         $pid = $user->type === 'owner' ? $user->id : ($user->parent_id ?? $user->id);
         $req = StockRequisition::with('items.stockItem')->where('parent_id', $pid)->findOrFail($id);
 
-        if (!in_array($req->status, ['submitted', 'approved'])) {
-            return response()->json(['success' => false, 'message' => 'สถานะไม่ถูกต้อง'], 400);
+        if (!in_array($req->status, ['approved', 'partially_disbursed'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'ใบเบิกต้องผ่านการอนุมัติก่อนจึงจะสามารถจ่ายสินค้าได้',
+            ], 400);
         }
 
         try {
-            $missingItemMessage = DB::transaction(function () use ($req, $pid, $user) {
-                foreach ($req->items as $item) {
-                    $stockItem = StockItem::where('id', $item->stock_item_id)
-                        ->where('parent_id', $pid)
-                        ->where('warehouse_id', $req->warehouse_id)
-                        ->first();
-                    if (!$stockItem) {
-                        return 'ไม่พบอุปกรณ์ ' . ($item->stockItem?->name ?? '') . ' ในคลังที่เลือก';
-                    }
-                    $this->stockMovementService->issue(
-                        $stockItem->id,
-                        $item->quantity,
-                        null,
-                        $pid,
-                        $user->id,
-                        $req->id,
-                        'ใบเบิก ' . $req->requisition_no
-                    );
-                }
-                $req->status = 'disbursed';
-                $req->disbursed_by = $user->id;
-                $req->disbursed_at = now();
-                $req->save();
-
-                return null;
-            });
-
-            if ($missingItemMessage !== null) {
-                return response()->json([
-                    'success' => false,
-                    'message' => $missingItemMessage,
-                ], 400);
-            }
-
-            $req = StockRequisition::with(['warehouse', 'items.stockItem', 'disburser', 'receiver'])
-                ->find($req->id);
+            $updated = $this->requisitionE2eService->disburse(
+                $req,
+                (int) $user->id,
+                null,
+                $request->input('delivery_method') ?: $req->delivery_method
+            );
 
             return response()->json([
                 'success' => true,
                 'message' => 'จ่ายสินค้าเรียบร้อย',
-                'data' => $this->formatRequisitionDetail($req),
+                'data' => $this->formatRequisitionDetail($updated),
             ]);
         } catch (InvalidArgumentException $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 400);
         }
+    }
+
+    protected function validateWarehouseItemsExist(array $items, int $warehouseId, int $parentId): ?string
+    {
+        $stockItemIds = collect($items)->pluck('stock_item_id')->unique()->filter()->values();
+        foreach ($stockItemIds as $stockItemId) {
+            $exists = StockItem::where('id', $stockItemId)
+                ->where('parent_id', $parentId)
+                ->where('warehouse_id', $warehouseId)
+                ->exists();
+            if (!$exists) {
+                return __('ไม่พบอุปกรณ์ในคลังที่เลือก');
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Collect shortage items without blocking requisition submission (Flow 01 -> Flow 02 Shortage PR).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    protected function collectStockShortageItems(array $items, int $warehouseId, int $parentId): array
+    {
+        $shortages = [];
+        $grouped = collect($items)->groupBy('stock_item_id')->map(fn ($g) => $g->sum(fn ($r) => (int) ($r['quantity'] ?? 0)));
+        foreach ($grouped as $stockItemId => $totalQty) {
+            $stockItem = StockItem::where('id', $stockItemId)
+                ->where('parent_id', $parentId)
+                ->where('warehouse_id', $warehouseId)
+                ->first();
+            if ($stockItem && (int) $stockItem->quantity < $totalQty) {
+                $shortages[] = [
+                    'stock_item_id' => (int) $stockItem->id,
+                    'name' => $stockItem->name . ($stockItem->size ? ' (' . $stockItem->size . ')' : ''),
+                    'available_qty' => (int) $stockItem->quantity,
+                    'requested_qty' => (int) $totalQty,
+                    'shortage_qty' => (int) $totalQty - (int) $stockItem->quantity,
+                ];
+            }
+        }
+        return $shortages;
     }
 
     protected function validateStockAvailability(array $items, int $warehouseId, int $parentId): ?string
@@ -730,9 +774,9 @@ class StockRequisitionController extends Controller
             'discrepancy_reported_at' => $req->discrepancy_reported_at?->format('d/m/Y H:i'),
             'discrepancy_resolved_at' => $req->discrepancy_resolved_at?->format('d/m/Y H:i'),
             'can_confirm_receipt' => in_array($req->status, ['disbursed', 'partially_disbursed'], true)
-                && $req->discrepancy_status !== 'open',
+                && !in_array($req->discrepancy_status, ['open', 'reported'], true),
             'can_report_discrepancy' => in_array($req->status, ['disbursed', 'partially_disbursed'], true)
-                && $req->discrepancy_status !== 'open',
+                && !in_array($req->discrepancy_status, ['open', 'reported'], true),
             'created_at' => $req->created_at->format('d/m/Y'),
         ];
     }

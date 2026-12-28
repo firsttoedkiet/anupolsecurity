@@ -287,18 +287,27 @@ class PurchaseRequestController extends Controller
 
     public function reject(Request $request, $id)
     {
-        if (\Auth::user()->can('edit purchase request')) {
-            $id = decrypt($id);
-            $pr = PurchaseRequest::where('parent_id', parentId())->findOrFail($id);
-            if (!in_array($pr->status, ['draft', 'pending'])) {
-                return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
-            }
-            $pr->status = 'rejected';
-            $pr->reject_reason = $request->reject_reason;
-            $pr->save();
-            return redirect()->route('purchase-request.show', encrypt($pr->id))->with('success', __('ปฏิเสธคำขอเรียบร้อย'));
+        $id = is_numeric($id) ? (int) $id : (int) decrypt($id);
+        $pr = PurchaseRequest::where('parent_id', parentId())->findOrFail($id);
+        $user = \Auth::user();
+
+        if (!in_array($pr->status, ['draft', 'pending'], true)) {
+            return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
         }
-        return redirect()->back()->with('error', __('Permission Denied.'));
+
+        $allowed = $pr->status === 'draft'
+            ? $user->can('edit purchase request')
+            : ($user->can('approve purchase request') || $user->can('edit purchase request'));
+
+        if (!$allowed) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $pr->status = 'rejected';
+        $pr->reject_reason = $request->reject_reason;
+        $pr->save();
+
+        return redirect()->route('purchase-request.show', encrypt($pr->id))->with('success', __('ปฏิเสธคำขอเรียบร้อย'));
     }
 
     public function print($id)

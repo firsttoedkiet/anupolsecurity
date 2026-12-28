@@ -8,20 +8,34 @@ use App\Models\StockItem;
 use App\Models\StockRequisition;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
- * Flow 01 & Flow 02 E2E Service:
- * - Reject & return to requester for revision (X loop)
+ * Flow 01 & Flow 02 E2E Service (Unified Web & Mobile):
+ * - 2-Tier Approval (Head / Executive > threshold) with Maker != Approver SoD
+ * - Reject & return to requester for revision (X loop, including pending_executive_approval)
  * - Partial or full disbursement with delivery method & cost/profit snapshot
- * - Recipient discrepancy reporting (short / wrong item) & warehouse resolution (Z / A loop)
+ * - Recipient discrepancy reporting (standardized status = 'open') & warehouse resolution (Z / A loop)
  * - Direct Shortage PR creation from any requisition (Flow 01 -> Flow 02)
  * - Payroll deduction confirmation + requester notification + profit calculation
  */
 class StockRequisitionE2eService
 {
+    public const DISCREPANCY_SHORT = 'short';
+    public const DISCREPANCY_SHORTAGE = 'shortage';
+    public const DISCREPANCY_WRONG_ITEM = 'wrong_item';
+    public const DISCREPANCY_BOTH = 'both';
+
+    public static array $discrepancyTypeLabels = [
+        self::DISCREPANCY_SHORT => 'ได้รับสินค้าไม่ครบตามใบเบิก',
+        self::DISCREPANCY_SHORTAGE => 'ได้รับสินค้าไม่ครบตามใบเบิก',
+        self::DISCREPANCY_WRONG_ITEM => 'ได้รับสินค้าผิดรายการ',
+        self::DISCREPANCY_BOTH => 'ได้รับไม่ครบและไม่ตรงรายการ',
+    ];
+
     public function __construct(
         protected StockMovementService $stockMovementService
     ) {
@@ -160,9 +174,7 @@ class StockRequisitionE2eService
             $locked->recorded_by = $userId;
             $locked->recorded_at = $now;
 
-            $billingType = Schema::hasColumn('stock_requisitions', 'billing_type')
-                ? ($locked->billing_type ?: 'chargeable')
-                : 'chargeable';
+            $billingType = $this->resolveBillingType($locked);
 
             if (Schema::hasColumn('stock_requisitions', 'total_cost_amount')) {
                 $locked->total_cost_amount = round($totalCost, 2);
@@ -170,10 +182,10 @@ class StockRequisitionE2eService
 
             if ($billingType !== 'no_charge') {
                 if (Schema::hasColumn('stock_requisitions', 'payroll_deduction_status')) {
-                    $locked->payroll_deduction_status = 'deducted';
-                }
-                if (Schema::hasColumn('stock_requisitions', 'payroll_notified_at')) {
-                    $locked->payroll_notified_at = $now;
+                    // Keep pending_deduction until Finance explicitly confirms payroll deduction
+                    if ($locked->payroll_deduction_status !== 'deducted') {
+                        $locked->payroll_deduction_status = 'pending_deduction';
+                    }
                 }
                 if (Schema::hasColumn('stock_requisitions', 'total_profit_amount')) {
                     $locked->total_profit_amount = round($totalRevenue - $totalCost, 2);
@@ -189,7 +201,7 @@ class StockRequisitionE2eService
 
             $locked->save();
 
-            return $locked->fresh('items.stockItem');
+            return $locked->fresh(['warehouse', 'items.stockItem', 'disburser', 'receiver']);
         }, 3);
     }
 
@@ -205,8 +217,12 @@ class StockRequisitionE2eService
 
         return DB::transaction(function () use ($requisition, $userId, $trimmed) {
             $locked = StockRequisition::lockForUpdate()->findOrFail($requisition->id);
-            if (!in_array($locked->status, ['draft', 'submitted'], true)) {
+            if (!in_array($locked->status, ['draft', 'submitted', 'pending', 'pending_executive_approval'], true)) {
                 throw new InvalidArgumentException('สามารถปฏิเสธได้เฉพาะใบเบิกที่ยังไม่ได้อนุมัติหรือจ่ายสินค้า');
+            }
+
+            if ((int) $locked->created_by === $userId || (int) $locked->requester_id === $userId) {
+                throw new InvalidArgumentException('ผู้ขอเบิกไม่สามารถอนุมัติหรือปฏิเสธคำขอเบิกของตนเองได้');
             }
 
             $locked->status = 'rejected';
@@ -310,22 +326,19 @@ class StockRequisitionE2eService
             $locked->disbursed_by = $userId;
             $locked->disbursed_at = now();
 
+            $billingType = $this->resolveBillingType($locked);
             if (Schema::hasColumn('stock_requisitions', 'total_cost_amount')) {
                 $locked->total_cost_amount = round($totalCost, 2);
             }
             if (Schema::hasColumn('stock_requisitions', 'total_profit_amount')) {
-                $isBillable = ($locked->payroll_deduction_mode ?? 'none') !== 'none' || $totalRevenue > 0;
-                $locked->total_profit_amount = $isBillable ? round($totalRevenue - $totalCost, 2) : 0.0;
+                $locked->total_profit_amount = $billingType !== 'no_charge' ? round($totalRevenue - $totalCost, 2) : 0.0;
             }
             if (Schema::hasColumn('stock_requisitions', 'payroll_deduction_status')) {
-                $billingType = Schema::hasColumn('stock_requisitions', 'billing_type')
-                    ? ($locked->billing_type ?: 'chargeable')
-                    : 'chargeable';
                 $locked->payroll_deduction_status = $billingType === 'no_charge' ? 'none' : 'pending_deduction';
             }
             $locked->save();
 
-            return $locked->fresh('items.stockItem');
+            return $locked->fresh(['warehouse', 'items.stockItem', 'disburser', 'receiver']);
         }, 3);
     }
 
@@ -357,6 +370,10 @@ class StockRequisitionE2eService
                 throw new InvalidArgumentException('สามารถแจ้งรับของไม่ครบ/ไม่ถูกต้องได้เฉพาะใบเบิกที่จัดส่งแล้ว');
             }
 
+            if (in_array($locked->discrepancy_status, ['open', 'reported'], true)) {
+                throw new InvalidArgumentException('ใบเบิกนี้มีการแจ้งปัญหาค้างดำเนินการอยู่แล้ว');
+            }
+
             foreach ($locked->items as $item) {
                 $disbursed = (int) ($item->disbursed_qty ?: $item->quantity);
                 if (array_key_exists($item->id, $receivedQtyByItemId)) {
@@ -367,7 +384,7 @@ class StockRequisitionE2eService
                 }
             }
 
-            $locked->discrepancy_status = 'reported';
+            $locked->discrepancy_status = 'open';
             $locked->discrepancy_type = $discrepancyType;
             $locked->discrepancy_notes = $trimmed;
             $locked->discrepancy_reported_by = $userId;
@@ -389,12 +406,12 @@ class StockRequisitionE2eService
                 ['stock_requisition_id' => $locked->id]
             );
 
-            return $locked->fresh('items');
+            return $locked->fresh(['warehouse', 'items.stockItem', 'disburser', 'receiver']);
         }, 3);
     }
 
     /**
-     * Warehouse resolves a reported discrepancy (reissue from stock or open shortage PR).
+     * Warehouse resolves a reported/open discrepancy (reissue from stock or open shortage PR).
      */
     public function resolveDiscrepancy(
         StockRequisition $requisition,
@@ -404,7 +421,7 @@ class StockRequisitionE2eService
     ): StockRequisition {
         return DB::transaction(function () use ($requisition, $userId, $resolutionAction, $notes) {
             $locked = StockRequisition::with('items')->lockForUpdate()->findOrFail($requisition->id);
-            if ($locked->discrepancy_status !== 'reported') {
+            if (!in_array($locked->discrepancy_status, ['open', 'reported'], true)) {
                 throw new InvalidArgumentException('ไม่มีรายการแจ้งความไม่ถูกต้องที่รอตรวจสอบ');
             }
 
@@ -416,7 +433,14 @@ class StockRequisitionE2eService
             }
             $locked->save();
 
-            return $locked;
+            $this->notifyUser(
+                $locked->requester_id,
+                'แก้ไขปัญหาการรับสินค้าเรียบร้อยแล้ว',
+                'ใบเบิก ' . $locked->requisition_no . ' ฝ่ายคลังได้ดำเนินการแก้ไขปัญหาการรับสินค้าแล้ว (' . $resolutionAction . ')',
+                ['stock_requisition_id' => $locked->id, 'resolution_action' => $resolutionAction]
+            );
+
+            return $locked->fresh(['warehouse', 'items.stockItem', 'disburser', 'receiver']);
         }, 3);
     }
 
@@ -487,8 +511,22 @@ class StockRequisitionE2eService
         int $userId,
         string $payrollPeriod
     ): StockRequisition {
-        return DB::transaction(function () use ($requisition, $payrollPeriod) {
+        $trimmedPeriod = trim($payrollPeriod);
+        if ($trimmedPeriod === '') {
+            throw new InvalidArgumentException('กรุณาระบุรอบเงินเดือนที่หักค่าใช้จ่าย');
+        }
+
+        return DB::transaction(function () use ($requisition, $trimmedPeriod) {
             $locked = StockRequisition::with('items.stockItem')->lockForUpdate()->findOrFail($requisition->id);
+
+            if (!in_array($locked->status, ['disbursed', 'partially_disbursed', 'completed'], true)) {
+                throw new InvalidArgumentException('สามารถยืนยันหักเงินเดือนได้เฉพาะใบเบิกที่จ่ายสินค้าแล้วเท่านั้น');
+            }
+
+            $billingType = $this->resolveBillingType($locked);
+            if ($billingType === 'no_charge') {
+                throw new InvalidArgumentException('ใบเบิกประเภทไม่คิดค่าใช้จ่าย (No Charge) ไม่สามารถยืนยันหักเงินเดือนได้');
+            }
 
             $totalRevenue = 0.0;
             $totalCost = 0.0;
@@ -499,10 +537,17 @@ class StockRequisitionE2eService
                 $totalCost += $qty * $cost;
             }
 
-            $locked->payroll_period = trim($payrollPeriod);
+            $locked->payroll_period = $trimmedPeriod;
             $locked->payroll_notified_at = now();
-            $locked->total_cost_amount = round($totalCost, 2);
-            $locked->total_profit_amount = round($totalRevenue - $totalCost, 2);
+            if (Schema::hasColumn('stock_requisitions', 'payroll_deduction_status')) {
+                $locked->payroll_deduction_status = 'deducted';
+            }
+            if (Schema::hasColumn('stock_requisitions', 'total_cost_amount')) {
+                $locked->total_cost_amount = round($totalCost, 2);
+            }
+            if (Schema::hasColumn('stock_requisitions', 'total_profit_amount')) {
+                $locked->total_profit_amount = round($totalRevenue - $totalCost, 2);
+            }
             if ($locked->status === 'disbursed') {
                 $locked->status = 'completed';
             }
@@ -528,23 +573,55 @@ class StockRequisitionE2eService
         }, 3);
     }
 
+    public function resolveBillingType(StockRequisition $requisition): string
+    {
+        if (Schema::hasColumn('stock_requisitions', 'billing_type') && !empty($requisition->billing_type)) {
+            return (string) $requisition->billing_type;
+        }
+        if (Schema::hasColumn('stock_requisitions', 'is_payroll_deductible') && $requisition->is_payroll_deductible !== null) {
+            return $requisition->is_payroll_deductible ? 'chargeable' : 'no_charge';
+        }
+
+        return $requisition->purpose === 'new_unit' ? 'no_charge' : 'chargeable';
+    }
+
     protected function notifyUser(?int $userId, string $title, string $message, array $extra = []): void
     {
-        if (!$userId || !Schema::hasTable('notifications')) {
+        if (!$userId) {
             return;
         }
+
         try {
-            DB::table('notifications')->insert([
-                'id' => (string) Str::uuid(),
-                'type' => 'App\\Notifications\\WarehouseWorkflowNotification',
-                'notifiable_type' => User::class,
-                'notifiable_id' => $userId,
-                'data' => json_encode(array_merge(['title' => $title, 'message' => $message], $extra), JSON_UNESCAPED_UNICODE),
-                'created_at' => now(),
-                'updated_at' => now(),
+            if (
+                Schema::hasTable('notifications')
+                && Schema::hasColumn('notifications', 'notifiable_type')
+                && Schema::hasColumn('notifications', 'notifiable_id')
+                && Schema::hasColumn('notifications', 'data')
+            ) {
+                DB::table('notifications')->insert([
+                    'id' => (string) Str::uuid(),
+                    'type' => 'App\\Notifications\\WarehouseWorkflowNotification',
+                    'notifiable_type' => User::class,
+                    'notifiable_id' => $userId,
+                    'data' => json_encode(array_merge(['title' => $title, 'message' => $message], $extra), JSON_UNESCAPED_UNICODE),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                return;
+            }
+
+            Log::info('warehouse.notification', [
+                'user_id' => $userId,
+                'title' => $title,
+                'message' => $message,
+                'extra' => $extra,
             ]);
         } catch (\Throwable $e) {
-            // Non-blocking
+            Log::warning('warehouse.notification.failed', [
+                'user_id' => $userId,
+                'title' => $title,
+                'error' => $e->getMessage(),
+            ]);
         }
     }
 }

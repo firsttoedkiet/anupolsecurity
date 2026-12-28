@@ -97,12 +97,17 @@
                                 <th class="text-center">{{ __('จำนวนที่รับ') }}</th>
                                 <th class="text-center">{{ __('ค้างส่ง (Backorder)') }}</th>
                                 <th class="text-center">{{ __('เคลม') }}</th>
+                                <th class="text-center">{{ __('แยกกัก (ไม่ผ่าน)') }}</th>
                                 <th class="text-end">{{ __('ราคา/หน่วย') }}</th>
                                 <th class="text-end">{{ __('จำนวนเงิน') }}</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach ($gr->items as $idx => $i)
+                                @php
+                                    $itemQuarantineQty = (float) ($i->quarantine_qty ?? 0);
+                                    $itemInspStatus = $i->inspection_status ?? ($itemQuarantineQty > 0 ? ((float) $i->received_quantity > 0 ? 'partial' : 'quarantined') : 'passed');
+                                @endphp
                                 <tr>
                                     <td class="text-center">{{ $idx + 1 }}</td>
                                     <td>{{ $i->item_name }}</td>
@@ -111,13 +116,34 @@
                                     <td class="text-center">{{ number_format($i->received_quantity, 2) }}</td>
                                     <td class="text-center">{{ number_format((float) ($i->backorder_qty ?? 0), 0) }}</td>
                                     <td class="text-center">{{ number_format((float) ($i->claim_qty ?? 0), 0) }}</td>
+                                    <td class="text-center">
+                                        @if ($itemQuarantineQty > 0)
+                                            <span class="badge bg-warning text-dark">{{ number_format($itemQuarantineQty, 0) }}</span>
+                                            <div class="small text-muted">{{ $itemInspStatus === 'quarantined' ? __('กักกันทั้งหมด') : __('ผ่านบางส่วน') }}</div>
+                                        @else
+                                            0
+                                        @endif
+                                    </td>
                                     <td class="text-end">{{ priceFormat($i->unit_price) }}</td>
                                     <td class="text-end">{{ priceFormat($i->received_quantity * $i->unit_price) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
+                        @php
+                            $grIsVat = (bool) ($gr->purchaseOrder?->is_vat_applicable ?? false);
+                            $grVatRate = (float) config('vat.rate', 0.07);
+                            $grSubTotal = round((float) ($gr->total_received ?? 0), 2);
+                            $grVatAmount = $grIsVat ? round($grSubTotal * $grVatRate, 2) : 0.0;
+                            $grGrandTotal = round($grSubTotal + $grVatAmount, 2);
+                        @endphp
                         <tfoot>
-                            <tr><th colspan="8" class="text-end">{{ __('รวมจำนวนเงิน') }}</th><th class="text-end">{{ priceFormat($gr->total_received) }}</th></tr>
+                            @if ($grIsVat)
+                                <tr><th colspan="9" class="text-end">{{ __('รวมเงิน (ก่อน VAT)') }}</th><th class="text-end">{{ priceFormat($grSubTotal) }}</th></tr>
+                                <tr><th colspan="9" class="text-end">{{ __('ภาษีมูลค่าเพิ่ม') }} ({{ number_format($grVatRate * 100, 0) }}%)</th><th class="text-end">{{ priceFormat($grVatAmount) }}</th></tr>
+                                <tr><th colspan="9" class="text-end">{{ __('จำนวนเงินสุทธิ') }}</th><th class="text-end">{{ priceFormat($grGrandTotal) }}</th></tr>
+                            @else
+                                <tr><th colspan="9" class="text-end">{{ __('รวมจำนวนเงิน') }}</th><th class="text-end">{{ priceFormat($grSubTotal) }}</th></tr>
+                            @endif
                         </tfoot>
                     </table>
 
@@ -216,7 +242,11 @@
                         $creditDays = $gr->purchaseOrder?->credit_days;
                         $matchStatus = $gr->three_way_match_status ?? 'pending';
                         $paymentStatus = $gr->payment_status ?? 'unpaid';
-                        $acceptedAmountVal = isset($acceptedAmount) ? (float) $acceptedAmount : (float) ($gr->total_received ?? 0);
+                        $acceptedIsVat = isset($acceptedBreakdown) ? (bool) ($acceptedBreakdown['is_vat_applicable'] ?? false) : (bool) ($gr->purchaseOrder?->is_vat_applicable ?? false);
+                        $acceptedVatRate = isset($acceptedBreakdown) ? (float) ($acceptedBreakdown['vat_rate'] ?? config('vat.rate', 0.07)) : (float) config('vat.rate', 0.07);
+                        $acceptedSubtotalVal = isset($acceptedBreakdown) ? (float) ($acceptedBreakdown['subtotal'] ?? 0) : round((float) ($gr->total_received ?? 0), 2);
+                        $acceptedVatVal = isset($acceptedBreakdown) ? (float) ($acceptedBreakdown['vat_amount'] ?? 0) : ($acceptedIsVat ? round($acceptedSubtotalVal * $acceptedVatRate, 2) : 0.0);
+                        $acceptedAmountVal = isset($acceptedAmount) ? (float) $acceptedAmount : round($acceptedSubtotalVal + $acceptedVatVal, 2);
                         $poTotalVal = $gr->purchaseOrder
                             ? (float) ($gr->purchaseOrder->is_vat_applicable
                                 ? ($gr->purchaseOrder->net_amount ?? $gr->purchaseOrder->sub_total ?? 0)
@@ -240,6 +270,11 @@
                             : (($paymentStatus === 'ap_recorded') || ($matchStatus === 'matched' && $paymentTermType === 'cod') ? 'is-active' : '');
                     @endphp
 
+                    @if ($gr->status === 'draft')
+                        <div class="alert alert-info mb-0 mt-3">
+                            <i class="ti ti-info-circle me-1"></i>{{ __('กรุณายืนยันรับสินค้าเข้าคลังก่อนดำเนินการ 3-Way Match') }}
+                        </div>
+                    @else
                     <div class="wh-3way-card">
                         <div class="wh-3way-header">
                             <h5 class="wh-3way-title">
@@ -309,7 +344,14 @@
                                 <div class="wh-3way-compare-col">
                                     <div class="wh-3way-compare-label">{{ __('มูลค่าสินค้าที่ตรวจรับจริง (GR Accepted)') }}</div>
                                     <div class="wh-3way-compare-amount">{{ priceFormat($acceptedAmountVal) }}</div>
-                                    <div class="wh-3way-compare-meta">{{ $gr->reference_no }}</div>
+                                    <div class="wh-3way-compare-meta">
+                                        {{ $gr->reference_no }}
+                                        @if ($acceptedIsVat)
+                                            <div class="small text-muted">
+                                                {{ __('ก่อน VAT') }} {{ priceFormat($acceptedSubtotalVal) }} + VAT {{ number_format($acceptedVatRate * 100, 0) }}% {{ priceFormat($acceptedVatVal) }}
+                                            </div>
+                                        @endif
+                                    </div>
                                 </div>
                                 <div class="wh-3way-compare-col">
                                     <div class="wh-3way-compare-label">{{ __('ใบแจ้งหนี้ผู้ขาย (Vendor Invoice)') }}</div>
@@ -527,6 +569,7 @@
                             @endif
                         </div>
                     </div>
+                    @endif
                 </div>
             </div>
         </div>

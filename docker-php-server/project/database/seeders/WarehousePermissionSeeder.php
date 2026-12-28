@@ -28,6 +28,7 @@ class WarehousePermissionSeeder extends Seeder
             'approve uniform buyback',
             'count stock',
             'verify stock count',
+            'approve stock count',
             'allow negative stock',
         ];
 
@@ -43,6 +44,17 @@ class WarehousePermissionSeeder extends Seeder
             foreach ($roles as $role) {
                 $role->givePermissionTo($permissions);
             }
+        }
+
+        // Assign Step 3 final approval permission ('approve stock count') to Executive / Manager / Company roles
+        $stockCountApproverRoles = Role::whereIn('name', [
+            'Executive', 'executive',
+            'Manager', 'manager',
+            'Company', 'company',
+            'CEO', 'ceo',
+        ])->get();
+        foreach ($stockCountApproverRoles as $approverRole) {
+            $approverRole->givePermissionTo('approve stock count');
         }
 
         // Ensure Draw.io Swimlane role "Warehouse Head" (หัวหน้าคลังสินค้า — Tier-1 Approver) exists

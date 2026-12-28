@@ -2,20 +2,64 @@
 
 namespace App\Services\Warehouse;
 
+use App\Models\PurchaseRequest;
 use App\Models\StockRequisition;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
+use App\Services\StockRequisitionE2eService as CoreStockRequisitionE2eService;
 use InvalidArgumentException;
 
+/**
+ * Thin adapter over App\Services\StockRequisitionE2eService so Mobile API and Web
+ * execute the exact same Flow 01 E2E logic and standardized discrepancy_status ('open').
+ */
 class StockRequisitionE2eService
 {
-    public const DISCREPANCY_SHORTAGE = 'shortage';
-    public const DISCREPANCY_WRONG_ITEM = 'wrong_item';
+    public const DISCREPANCY_SHORT = CoreStockRequisitionE2eService::DISCREPANCY_SHORT;
+    public const DISCREPANCY_SHORTAGE = CoreStockRequisitionE2eService::DISCREPANCY_SHORTAGE;
+    public const DISCREPANCY_WRONG_ITEM = CoreStockRequisitionE2eService::DISCREPANCY_WRONG_ITEM;
+    public const DISCREPANCY_BOTH = CoreStockRequisitionE2eService::DISCREPANCY_BOTH;
 
     public static array $discrepancyTypeLabels = [
+        self::DISCREPANCY_SHORT => 'ได้รับสินค้าไม่ครบตามใบเบิก',
         self::DISCREPANCY_SHORTAGE => 'ได้รับสินค้าไม่ครบตามใบเบิก',
         self::DISCREPANCY_WRONG_ITEM => 'ได้รับสินค้าผิดรายการ',
+        self::DISCREPANCY_BOTH => 'ได้รับไม่ครบและไม่ตรงรายการ',
     ];
+
+    public function __construct(
+        protected CoreStockRequisitionE2eService $coreService
+    ) {
+    }
+
+    public function headApprove(
+        StockRequisition $requisition,
+        int $userId,
+        ?string $signature = null,
+        ?float $overrideThreshold = null
+    ): StockRequisition {
+        return $this->coreService->headApprove($requisition, $userId, $signature, $overrideThreshold);
+    }
+
+    public function executiveApprove(
+        StockRequisition $requisition,
+        int $userId,
+        ?string $signature = null
+    ): StockRequisition {
+        return $this->coreService->executiveApprove($requisition, $userId, $signature);
+    }
+
+    public function reject(StockRequisition $requisition, int $userId, string $reason): StockRequisition
+    {
+        return $this->coreService->reject($requisition, $userId, $reason);
+    }
+
+    public function disburse(
+        StockRequisition $requisition,
+        int $userId,
+        ?array $qtyByItemId = null,
+        ?string $deliveryMethod = null
+    ): StockRequisition {
+        return $this->coreService->disburse($requisition, $userId, $qtyByItemId, $deliveryMethod);
+    }
 
     /**
      * Confirm that the requester received the dispatched items completely.
@@ -24,72 +68,12 @@ class StockRequisitionE2eService
      */
     public function confirmReceipt(StockRequisition $requisition, int $userId): StockRequisition
     {
-        return DB::transaction(function () use ($requisition, $userId) {
-            $locked = StockRequisition::with('items.stockItem')->lockForUpdate()->findOrFail($requisition->id);
-
-            if ($locked->status === 'completed') {
-                throw new InvalidArgumentException(__('ใบเบิกนี้ได้รับการยืนยันรับสินค้าเรียบร้อยแล้ว'));
-            }
-
-            if (!in_array($locked->status, ['disbursed', 'partially_disbursed'], true)) {
-                throw new InvalidArgumentException(__('สามารถยืนยันรับสินค้าได้เฉพาะใบเบิกที่จ่ายสินค้าแล้วเท่านั้น'));
-            }
-
-            if (in_array($locked->discrepancy_status, ['open', 'reported'], true)) {
-                throw new InvalidArgumentException(__('ใบเบิกนี้มีรายการแจ้งปัญหาสินค้าค้างอยู่ กรุณารอคลังสินค้าดำเนินการแก้ไขก่อนยืนยันรับ'));
-            }
-
-            $totalRevenue = 0.0;
-            $totalCost = 0.0;
-            foreach ($locked->items as $item) {
-                $qty = (int) ($item->disbursed_qty ?: $item->quantity);
-                $cost = (float) ($item->unit_cost_snapshot ?: ($item->stockItem->unit_price ?? 0));
-                $totalRevenue += $qty * (float) $item->unit_price;
-                $totalCost += $qty * $cost;
-            }
-
-            $now = now();
-            $locked->status = 'completed';
-            $locked->received_by = $userId;
-            $locked->received_at = $now;
-            $locked->recorded_by = $userId;
-            $locked->recorded_at = $now;
-
-            $billingType = Schema::hasColumn('stock_requisitions', 'billing_type')
-                ? ($locked->billing_type ?: 'chargeable')
-                : 'chargeable';
-
-            if (Schema::hasColumn('stock_requisitions', 'total_cost_amount')) {
-                $locked->total_cost_amount = round($totalCost, 2);
-            }
-
-            if ($billingType !== 'no_charge') {
-                if (Schema::hasColumn('stock_requisitions', 'payroll_deduction_status')) {
-                    $locked->payroll_deduction_status = 'deducted';
-                }
-                if (Schema::hasColumn('stock_requisitions', 'payroll_notified_at')) {
-                    $locked->payroll_notified_at = $now;
-                }
-                if (Schema::hasColumn('stock_requisitions', 'total_profit_amount')) {
-                    $locked->total_profit_amount = round($totalRevenue - $totalCost, 2);
-                }
-            } else {
-                if (Schema::hasColumn('stock_requisitions', 'payroll_deduction_status')) {
-                    $locked->payroll_deduction_status = 'none';
-                }
-                if (Schema::hasColumn('stock_requisitions', 'total_profit_amount')) {
-                    $locked->total_profit_amount = 0.0;
-                }
-            }
-
-            $locked->save();
-
-            return $locked->fresh(['warehouse', 'items.stockItem', 'disburser', 'receiver']);
-        });
+        return $this->coreService->confirmReceipt($requisition, $userId);
     }
 
     /**
      * Report a discrepancy (shortage or wrong_item) on a dispatched requisition.
+     * Preserves legacy Mobile parameter order and delegates to the unified core service.
      *
      * @throws InvalidArgumentException
      */
@@ -100,42 +84,35 @@ class StockRequisitionE2eService
         int $userId,
         $discrepancyReceivedItems = null
     ): StockRequisition {
-        if (!in_array($discrepancyType, [self::DISCREPANCY_SHORTAGE, self::DISCREPANCY_WRONG_ITEM], true)) {
-            throw new InvalidArgumentException(__('ประเภทปัญหาไม่ถูกต้อง (ต้องเป็น shortage หรือ wrong_item)'));
-        }
+        return $this->coreService->reportDiscrepancy(
+            $requisition,
+            $userId,
+            $discrepancyType,
+            [],
+            $discrepancyNotes,
+            $discrepancyReceivedItems
+        );
+    }
 
-        $notes = trim($discrepancyNotes);
-        if ($notes === '') {
-            throw new InvalidArgumentException(__('กรุณาระบุรายละเอียดปัญหาที่พบ'));
-        }
+    public function resolveDiscrepancy(
+        StockRequisition $requisition,
+        int $userId,
+        string $resolutionAction,
+        ?string $notes = null
+    ): StockRequisition {
+        return $this->coreService->resolveDiscrepancy($requisition, $userId, $resolutionAction, $notes);
+    }
 
-        return DB::transaction(function () use ($requisition, $discrepancyType, $notes, $userId, $discrepancyReceivedItems) {
-            $locked = StockRequisition::lockForUpdate()->findOrFail($requisition->id);
+    public function createShortagePrFromRequisition(StockRequisition $requisition, int $userId): PurchaseRequest
+    {
+        return $this->coreService->createShortagePrFromRequisition($requisition, $userId);
+    }
 
-            if (!in_array($locked->status, ['disbursed', 'partially_disbursed'], true)) {
-                throw new InvalidArgumentException(__('สามารถแจ้งปัญหาได้เฉพาะใบเบิกที่จ่ายสินค้าแล้วเท่านั้น'));
-            }
-
-            if (in_array($locked->discrepancy_status, ['open', 'reported'], true)) {
-                throw new InvalidArgumentException(__('ใบเบิกนี้มีการแจ้งปัญหาค้างดำเนินการอยู่แล้ว'));
-            }
-
-            $locked->discrepancy_status = 'open';
-            $locked->discrepancy_type = $discrepancyType;
-            $locked->discrepancy_notes = $notes;
-            $locked->discrepancy_reported_by = $userId;
-            $locked->discrepancy_reported_at = now();
-            if ($discrepancyReceivedItems !== null && Schema::hasColumn('stock_requisitions', 'discrepancy_received_items')) {
-                $locked->discrepancy_received_items = is_array($discrepancyReceivedItems)
-                    ? $discrepancyReceivedItems
-                    : ['summary' => trim((string) $discrepancyReceivedItems)];
-            }
-            if (Schema::hasColumn('stock_requisitions', 'discrepancy_notified_at')) {
-                $locked->discrepancy_notified_at = now();
-            }
-            $locked->save();
-
-            return $locked->fresh(['warehouse', 'items.stockItem', 'disburser', 'receiver']);
-        });
+    public function confirmPayrollDeductionAndNotify(
+        StockRequisition $requisition,
+        int $userId,
+        string $payrollPeriod
+    ): StockRequisition {
+        return $this->coreService->confirmPayrollDeductionAndNotify($requisition, $userId, $payrollPeriod);
     }
 }

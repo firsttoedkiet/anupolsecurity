@@ -16,6 +16,7 @@
         $isMaker = (int) $uniformReturn->created_by === (int) Auth::id();
         $canApproveBuyback = $urUser && $urUser->can('approve uniform buyback') && !$isMaker;
         $canWarehouse = $urUser && $urUser->can('manage stock');
+        $canEmployeeAgree = $urUser && ((int) $uniformReturn->guard_user_id === (int) Auth::id() || $canWarehouse);
         $canFinance = $urUser && ($urUser->can('verify 3way match') || $urUser->can('manage expense') || $urUser->can('manage purchase tax report'));
 
         $empAgreed = $uniformReturn->employee_agreed;
@@ -62,7 +63,7 @@
                         @endif
                     </div>
                     <div class="d-flex flex-wrap gap-2">
-                        @if ($approvalStatus === 'approved' && !$uniformReturn->credit_applied_to_payroll && (float) $uniformReturn->credit_amount > 0 && $canFinance)
+                        @if ($approvalStatus === 'approved' && $intakeStatus === 'received' && !$uniformReturn->credit_applied_to_payroll && $financeStatus !== 'paid' && (float) $uniformReturn->credit_amount > 0 && $canFinance)
                             <form method="POST" action="{{ route('uniform-return.apply-credit', $uniformReturn->id) }}" class="d-inline">
                                 @csrf
                                 <button type="submit" class="btn btn-outline-success btn-sm">{{ __('หักกลบเครดิต/ส่งบัญชี') }}</button>
@@ -86,7 +87,7 @@
                             <span class="wh-step-dot">3</span>{{ __('ผู้อนุมัติ') }}
                         </div>
                         <span class="wh-step-sep"></span>
-                        <div class="wh-step {{ $intakeStatus === 'received' ? 'is-done' : ($stage === 4 ? 'is-active' : '') }}">
+                        <div class="wh-step {{ $intakeStatus === 'received' ? 'is-done' : ($intakeStatus === 'discrepancy' ? 'is-alert' : ($stage === 4 ? 'is-active' : '')) }}">
                             <span class="wh-step-dot">4</span>{{ __('คลังรับเข้ามือสอง') }}
                         </div>
                         <span class="wh-step-sep"></span>
@@ -155,26 +156,32 @@
                     @endif
 
                     {{-- Stage 2: Employee Agreement --}}
-                    @if ($empAgreed === null && ($uniformReturn->condition_status ?? 'usable') === 'usable')
-                        <div class="wh-3way-form-box mb-3">
-                            <h6 class="fw-bold mb-2">{{ __('การยินยอมขายคืนของพนักงาน') }}</h6>
-                            <p class="text-muted small mb-3">{{ __('ยืนยันว่าพนักงานยอมรับราคาประเมินรับซื้อคืนก่อนส่งต่อผู้อนุมัติ') }}</p>
-                            <form method="POST" action="{{ route('uniform-return.employee-agreement', $uniformReturn->id) }}">
-                                @csrf
-                                <div class="mb-3">
-                                    <label for="agreement_notes" class="form-label">{{ __('หมายเหตุการตกลง (ถ้ามี)') }}</label>
-                                    <input type="text" class="form-control" id="agreement_notes" name="notes" placeholder="{{ __('ระบุหมายเหตุเพิ่มเติม') }}">
-                                </div>
-                                <div class="d-flex flex-wrap gap-2">
-                                    <button type="submit" name="agreed" value="1" class="btn btn-primary btn-sm">
-                                        <i class="ti ti-check me-1"></i>{{ __('ตกลงขายคืน') }}
-                                    </button>
-                                    <button type="submit" name="agreed" value="0" class="btn btn-outline-danger btn-sm">
-                                        <i class="ti ti-x me-1"></i>{{ __('ไม่ตกลงขายคืน') }}
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
+                    @if ($empAgreed === null && $approvalStatus === 'pending' && ($uniformReturn->condition_status ?? 'usable') === 'usable')
+                        @if ($canEmployeeAgree)
+                            <div class="wh-3way-form-box mb-3">
+                                <h6 class="fw-bold mb-2">{{ __('การยินยอมขายคืนของพนักงาน') }}</h6>
+                                <p class="text-muted small mb-3">{{ __('ยืนยันว่าพนักงานยอมรับราคาประเมินรับซื้อคืนก่อนส่งต่อผู้อนุมัติ') }}</p>
+                                <form method="POST" action="{{ route('uniform-return.employee-agreement', $uniformReturn->id) }}">
+                                    @csrf
+                                    <div class="mb-3">
+                                        <label for="agreement_notes" class="form-label">{{ __('หมายเหตุการตกลง (ถ้ามี)') }}</label>
+                                        <input type="text" class="form-control" id="agreement_notes" name="notes" placeholder="{{ __('ระบุหมายเหตุเพิ่มเติม') }}">
+                                    </div>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <button type="submit" name="agreed" value="1" class="btn btn-primary btn-sm">
+                                            <i class="ti ti-check me-1"></i>{{ __('ตกลงขายคืน') }}
+                                        </button>
+                                        <button type="submit" name="agreed" value="0" class="btn btn-outline-danger btn-sm">
+                                            <i class="ti ti-x me-1"></i>{{ __('ไม่ตกลงขายคืน') }}
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        @else
+                            <div class="alert alert-light border mb-3 text-muted small">
+                                <i class="ti ti-lock me-1"></i>{{ __('รอพนักงานหรือฝ่ายคลังบันทึกการยินยอมขายคืนก่อนส่งต่อผู้อนุมัติ') }}
+                            </div>
+                        @endif
                     @elseif ($empAgreed === false)
                         <div class="alert alert-secondary mb-3">
                             <strong>{{ __('พนักงานไม่ตกลงขายคืน') }}</strong> — {{ __('ส่งคืนชุดให้พนักงานเรียบร้อยแล้ว') }}
@@ -246,16 +253,27 @@
 
                     {{-- Stage 4: Warehouse Intake into Second-Hand (-2ND) Stock --}}
                     @if ($approvalStatus === 'approved' && $intakeStatus !== 'received')
+                        @if ($financeStatus === 'fix_required')
+                            <div class="alert alert-warning mb-3">
+                                <strong><i class="ti ti-alert-triangle me-1"></i>{{ __('การเงินพักจ่ายและส่งกลับฝ่ายคลังตรวจสอบ') }}:</strong>
+                                {{ $uniformReturn->finance_payment_info ?? '-' }}
+                            </div>
+                        @endif
                         @if ($canWarehouse)
                             <div class="wh-3way-form-box mb-3">
                                 <h6 class="fw-bold mb-2">{{ __('คลังตรวจนับและรับเข้าสต็อกมือสอง (-2ND)') }}</h6>
-                                <p class="text-muted small mb-3">{{ __('ตรวจสอบจำนวนและสภาพชุดให้ตรงตามรายการที่อนุมัติ แล้วกดรับเข้าสต็อกมือสอง') }}</p>
-                                <form method="POST" action="{{ route('uniform-return.warehouse-intake', $uniformReturn->id) }}">
-                                    @csrf
-                                    <button type="submit" class="btn btn-primary btn-sm">
-                                        <i class="ti ti-package-import me-1"></i>{{ __('ตรวจนับตรงตามอนุมัติ & รับเข้าสต็อกมือสอง (-2ND)') }}
+                                <p class="text-muted small mb-3">{{ __('ตรวจสอบจำนวนและสภาพชุดให้ตรงตามรายการที่อนุมัติ แล้วกดรับเข้าสต็อกมือสอง หรือแจ้งตรวจนับไม่ตรงเพื่อส่งกลับแก้ไข') }}</p>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <form method="POST" action="{{ route('uniform-return.warehouse-intake', $uniformReturn->id) }}" class="d-inline">
+                                        @csrf
+                                        <button type="submit" class="btn btn-primary btn-sm">
+                                            <i class="ti ti-package-import me-1"></i>{{ __('ตรวจนับตรงตามอนุมัติ & รับเข้าสต็อกมือสอง (-2ND)') }}
+                                        </button>
+                                    </form>
+                                    <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#warehouseDiscrepancyModal">
+                                        <i class="ti ti-alert-triangle me-1"></i>{{ __('ตรวจนับไม่ตรง / ส่งกลับแก้ไข') }}
                                     </button>
-                                </form>
+                                </div>
                             </div>
                         @else
                             <div class="alert alert-light border mb-3 text-muted small">
@@ -263,12 +281,24 @@
                             </div>
                         @endif
                     @elseif ($intakeStatus === 'received')
-                        <div class="alert alert-success mb-3 py-2">
-                            <i class="ti ti-check me-1"></i>
-                            <strong>{{ __('คลังรับเข้าสต็อกมือสอง (-2ND) แล้ว') }}</strong>
-                            @if ($uniformReturn->warehouse_verified_at)
-                                <span class="ms-2 small wh-num">({{ \Carbon\Carbon::parse($uniformReturn->warehouse_verified_at)->format('d/m/Y H:i') }})</span>
+                        <div class="alert alert-success mb-3 py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                            <div>
+                                <i class="ti ti-check me-1"></i>
+                                <strong>{{ __('คลังรับเข้าสต็อกมือสอง (-2ND) แล้ว') }}</strong>
+                                @if ($uniformReturn->warehouse_verified_at)
+                                    <span class="ms-2 small wh-num">({{ \Carbon\Carbon::parse($uniformReturn->warehouse_verified_at)->format('d/m/Y H:i') }})</span>
+                                @endif
+                            </div>
+                            @if ($approvalStatus === 'approved' && $financeStatus === 'fix_required' && $canWarehouse && !$uniformReturn->credit_applied_to_payroll)
+                                <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#warehouseDiscrepancyModal">
+                                    <i class="ti ti-arrow-back-up me-1"></i>{{ __('แจ้งตรวจนับไม่ตรง / กลับรายการสต็อก -2ND') }}
+                                </button>
                             @endif
+                        </div>
+                    @elseif ($intakeStatus === 'discrepancy')
+                        <div class="alert alert-danger mb-3 py-2">
+                            <i class="ti ti-alert-triangle me-1"></i>
+                            <strong>{{ __('คลังแจ้งตรวจนับไม่ตรงและส่งกลับแก้ไขแล้ว') }}</strong>
                         </div>
                     @endif
 
@@ -312,6 +342,20 @@
                                             @endif
                                         </div>
                                     </div>
+                                @elseif ($uniformReturn->credit_applied_to_payroll)
+                                    <div class="wh-3way-settled-box">
+                                        <div class="fw-bold text-success mb-1">
+                                            <i class="ti ti-circle-check me-1"></i>{{ __('นำเครดิตไปหักกลบยอด/ส่งบัญชีเรียบร้อยแล้ว') }}
+                                        </div>
+                                        <div class="small text-muted">{{ __('ไม่สามารถบันทึกจ่ายเงินซ้ำผ่านฝ่ายการเงินได้') }}</div>
+                                    </div>
+                                @elseif ($intakeStatus !== 'received')
+                                    <div class="alert alert-light border mb-0 text-muted small">
+                                        <i class="ti ti-clock me-1"></i>{{ __('รอฝ่ายคลังตรวจนับและรับเข้าสต็อกมือสอง (-2ND) ให้เรียบร้อยก่อน จึงจะดำเนินการจ่ายเงินได้') }}
+                                        @if ($financeStatus === 'fix_required' && $uniformReturn->finance_payment_info)
+                                            <div class="mt-1 text-danger">{{ __('หมายเหตุแจ้งแก้ไขจากการเงิน') }}: {{ $uniformReturn->finance_payment_info }}</div>
+                                        @endif
+                                    </div>
                                 @elseif ($canFinance)
                                     @if ($financeStatus === 'fix_required' && $uniformReturn->finance_payment_info)
                                         <div class="alert alert-danger mb-3">
@@ -327,7 +371,15 @@
                                             </div>
                                             <div class="col-md-6">
                                                 <label for="finance_payment_proof" class="form-label">{{ __('แนบหลักฐานการโอนเงิน (ถ้ามี)') }}</label>
-                                                <input type="file" class="form-control" id="finance_payment_proof" name="finance_payment_proof" accept=".jpg,.jpeg,.png,.pdf">
+                                                <input type="file" class="form-control" id="finance_payment_proof" name="finance_payment_proof" accept=".jpg,.jpeg,.png,.pdf,.webp">
+                                            </div>
+                                            <div class="col-12">
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="checkbox" value="1" id="return_to_warehouse" name="return_to_warehouse">
+                                                    <label class="form-check-label small" for="return_to_warehouse">
+                                                        {{ __('พักจ่ายและส่งกลับฝ่ายคลังตรวจสอบ/แก้ไข (ใช้ร่วมกับปุ่มส่งกลับแก้ไขข้อมูล)') }}
+                                                    </label>
+                                                </div>
                                             </div>
                                         </div>
                                         <div class="d-flex flex-wrap gap-2 mt-3">
@@ -397,6 +449,31 @@
                         <div class="modal-footer">
                             <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
                             <button type="submit" class="btn btn-danger">{{ __('ยืนยันไม่อนุมัติ') }}</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    @if ($approvalStatus === 'approved' && $canWarehouse && $financeStatus !== 'paid' && !$uniformReturn->credit_applied_to_payroll)
+        <div class="modal fade wh-modal-safe" id="warehouseDiscrepancyModal" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form method="POST" action="{{ \Illuminate\Support\Facades\Route::has('uniform-return.warehouse-discrepancy') ? route('uniform-return.warehouse-discrepancy', $uniformReturn->id) : url('uniform-return/' . $uniformReturn->id . '/warehouse-discrepancy') }}">
+                        @csrf
+                        <div class="modal-header">
+                            <h5 class="modal-title">{{ __('แจ้งผลตรวจนับไม่ตรง / ส่งกลับแก้ไข') }}</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p class="small text-muted mb-2">{{ __('หากรับเข้าสต็อกมือสอง (-2ND) ไปแล้ว ระบบจะกลับรายการสต็อกให้อัตโนมัติ และส่งรายการกลับเพื่อแก้ไข/รออนุมัติใหม่') }}</p>
+                            <label for="discrepancy_reason" class="form-label">{{ __('รายละเอียดความไม่ตรงของการตรวจนับ') }} <span class="text-danger">*</span></label>
+                            <textarea name="discrepancy_reason" id="discrepancy_reason" rows="3" class="form-control" required placeholder="{{ __('ระบุเหตุผล เช่น จำนวนจริงไม่ตรงกับที่อนุมัติ หรือสภาพชุดชำรุด') }}"></textarea>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+                            <button type="submit" class="btn btn-danger">{{ __('ยืนยันแจ้งตรวจนับไม่ตรง') }}</button>
                         </div>
                     </form>
                 </div>

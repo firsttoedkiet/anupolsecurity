@@ -25,6 +25,7 @@ class StockCount extends Model
         'hold_reason',
         'held_by',
         'held_at',
+        'evidence_path',
         'created_by',
     ];
 
@@ -81,6 +82,16 @@ class StockCount extends Model
         return $this->belongsTo(User::class, 'verified_by');
     }
 
+    public function approver()
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function holder()
+    {
+        return $this->belongsTo(User::class, 'held_by');
+    }
+
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
@@ -89,11 +100,20 @@ class StockCount extends Model
     public static function generateCountNo(int $parentId): string
     {
         $month = date('m');
-        $count = static::where('parent_id', $parentId)
-            ->whereMonth('created_at', (int) $month)
-            ->whereYear('created_at', date('Y'))
-            ->count();
+        $prefix = 'CNT-' . $month . '-';
 
-        return 'CNT-' . $month . '-' . str_pad((string) ($count + 1), 4, '0', STR_PAD_LEFT);
+        $latest = static::where('parent_id', $parentId)
+            ->whereYear('created_at', date('Y'))
+            ->where('count_no', 'like', $prefix . '%')
+            ->orderByDesc('id')
+            ->lockForUpdate()
+            ->value('count_no');
+
+        $nextSeq = 1;
+        if (is_string($latest) && preg_match('/-(\d+)$/', $latest, $matches)) {
+            $nextSeq = ((int) $matches[1]) + 1;
+        }
+
+        return $prefix . str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT);
     }
 }

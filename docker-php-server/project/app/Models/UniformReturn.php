@@ -100,11 +100,29 @@ class UniformReturn extends Model
     public static function generateReturnNo(int $parentId): string
     {
         $month = date('m');
-        $count = static::where('parent_id', $parentId)
-            ->whereMonth('created_at', (int) $month)
-            ->whereYear('created_at', date('Y'))
-            ->count();
+        $year = date('Y');
+        $prefix = 'URN-' . $month . '-';
 
-        return 'URN-' . $month . '-' . str_pad((string) ($count + 1), 4, '0', STR_PAD_LEFT);
+        $existingNos = static::where('parent_id', $parentId)
+            ->whereYear('created_at', $year)
+            ->where('return_no', 'like', $prefix . '%')
+            ->orderByDesc('id')
+            ->lockForUpdate()
+            ->pluck('return_no');
+
+        $maxSeq = 0;
+        foreach ($existingNos as $no) {
+            if (is_string($no) && str_starts_with($no, $prefix)) {
+                $suffix = substr($no, strlen($prefix));
+                if (ctype_digit($suffix)) {
+                    $seq = (int) $suffix;
+                    if ($seq > $maxSeq) {
+                        $maxSeq = $seq;
+                    }
+                }
+            }
+        }
+
+        return $prefix . str_pad((string) ($maxSeq + 1), 4, '0', STR_PAD_LEFT);
     }
 }

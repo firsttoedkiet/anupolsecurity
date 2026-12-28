@@ -10,10 +10,10 @@ use InvalidArgumentException;
 class FinanceThreeWayMatchService
 {
     /**
-     * Compute accepted value: sum of qty_accepted * po_item.unit_price
+     * Compute pre-VAT accepted subtotal: sum of qty_accepted * po_item.unit_price
      * (falling back to GR item unit_price when PO item is not linked).
      */
-    public function calculateAcceptedAmount(GoodsReceipt $gr): float
+    public function calculateAcceptedSubtotal(GoodsReceipt $gr): float
     {
         $gr->loadMissing(['items.purchaseOrderItem']);
 
@@ -39,6 +39,58 @@ class FinanceThreeWayMatchService
         }
 
         return round($total, 2);
+    }
+
+    /**
+     * Compute VAT on accepted subtotal when the linked PurchaseOrder is VAT-applicable.
+     * Matches PurchaseOrder::getVatAmountAttribute() rounding.
+     */
+    public function calculateAcceptedVat(GoodsReceipt $gr, ?float $subtotal = null): float
+    {
+        $gr->loadMissing('purchaseOrder');
+
+        if (!$gr->purchaseOrder?->is_vat_applicable) {
+            return 0.0;
+        }
+
+        $sub = $subtotal ?? $this->calculateAcceptedSubtotal($gr);
+        $rate = (float) config('vat.rate', 0.07);
+
+        return round($sub * $rate, 2);
+    }
+
+    /**
+     * Return full Pre-VAT, VAT, and Grand Total breakdown for accepted GR items.
+     *
+     * @return array{subtotal: float, is_vat_applicable: bool, vat_rate: float, vat_amount: float, grand_total: float}
+     */
+    public function calculateAcceptedBreakdown(GoodsReceipt $gr): array
+    {
+        $gr->loadMissing(['items.purchaseOrderItem', 'purchaseOrder']);
+
+        $subtotal = $this->calculateAcceptedSubtotal($gr);
+        $isVatApplicable = (bool) ($gr->purchaseOrder?->is_vat_applicable ?? false);
+        $vatRate = (float) config('vat.rate', 0.07);
+        $vatAmount = $isVatApplicable ? round($subtotal * $vatRate, 2) : 0.0;
+        $grandTotal = round($subtotal + $vatAmount, 2);
+
+        return [
+            'subtotal' => $subtotal,
+            'is_vat_applicable' => $isVatApplicable,
+            'vat_rate' => $vatRate,
+            'vat_amount' => $vatAmount,
+            'grand_total' => $grandTotal,
+        ];
+    }
+
+    /**
+     * Compute accepted value (including VAT when linked PO has is_vat_applicable = true).
+     */
+    public function calculateAcceptedAmount(GoodsReceipt $gr): float
+    {
+        $breakdown = $this->calculateAcceptedBreakdown($gr);
+
+        return $breakdown['grand_total'];
     }
 
     /**
@@ -204,7 +256,12 @@ class FinanceThreeWayMatchService
                 throw new InvalidArgumentException(__('ใบรับของนี้ชำระเงินเรียบร้อยแล้ว'));
             }
 
-            $lockedGr->payment_term_type = $this->resolvePaymentTermType($lockedGr);
+            $termType = $this->resolvePaymentTermType($lockedGr);
+            if ($termType === 'credit' && $lockedGr->payment_status !== 'ap_recorded') {
+                throw new InvalidArgumentException(__('เงื่อนไขการชำระเงินแบบเครดิตต้องบันทึกตั้งเจ้าหนี้ (AP) ก่อนยืนยันการชำระเงิน'));
+            }
+
+            $lockedGr->payment_term_type = $termType;
 
             if ($proof instanceof UploadedFile) {
                 $path = $proof->store('warehouse/payment_proofs', 'public');

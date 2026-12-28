@@ -15,9 +15,11 @@
             <div class="card">
                 <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <h5 class="mb-0">{{ __('รายการรับคืนชุดมือสอง') }}</h5>
-                    <a href="{{ route('uniform-return.create') }}" class="btn btn-secondary btn-sm text-nowrap">
-                        <i class="ti ti-circle-plus align-text-bottom"></i> {{ __('บันทึกรับคืนชุด') }}
-                    </a>
+                    @if (Auth::user()?->can('manage stock'))
+                        <a href="{{ route('uniform-return.create') }}" class="btn btn-secondary btn-sm text-nowrap">
+                            <i class="ti ti-circle-plus align-text-bottom"></i> {{ __('บันทึกรับคืนชุด') }}
+                        </a>
+                    @endif
                 </div>
                 <div class="card-body pt-0">
                     <div class="table-responsive">
@@ -29,26 +31,82 @@
                                     <th>{{ __('พนักงาน') }}</th>
                                     <th>{{ __('รายการชุด') }}</th>
                                     <th class="text-center">{{ __('จำนวน') }}</th>
-                                    <th class="text-end">{{ __('เงินคืน 50%') }}</th>
+                                    <th class="text-end">{{ __('เงินคืน') }}</th>
                                     <th class="text-end">{{ __('ราคาขายมือสอง') }}</th>
-                                    <th>{{ __('สถานะบัญชี') }}</th>
+                                    <th>{{ __('สถานะขั้นตอน') }}</th>
                                     <th>{{ __('Action') }}</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @forelse ($returns as $ret)
+                                    @php
+                                        $approvalStatus = $ret->approval_status ?? 'pending';
+                                        $empAgreed = $ret->employee_agreed;
+                                        $intakeStatus = $ret->warehouse_intake_status ?? 'pending_intake';
+                                        $financeStatus = $ret->finance_review_status ?? 'pending';
+                                        $approvalBadge = match ($approvalStatus) {
+                                            'approved' => ['success', __('อนุมัติแล้ว')],
+                                            'sent_back' => ['warning text-dark', __('ส่งกลับแก้ไข')],
+                                            'rejected' => ['danger', __('ไม่อนุมัติ')],
+                                            'cancelled' => ['secondary', __('ยกเลิก')],
+                                            default => ['warning text-dark', __('รออนุมัติ')],
+                                        };
+                                    @endphp
                                     <tr>
                                         <td><span class="fw-semibold">{{ $ret->return_no }}</span></td>
                                         <td>{{ $ret->returned_at?->format('d/m/Y') ?? '-' }}</td>
                                         <td>{{ $ret->guardUser?->name ?? '-' }}</td>
                                         <td>{{ $ret->stockItem?->name ?? '-' }}</td>
                                         <td class="text-center wh-num">{{ $ret->quantity }}</td>
-                                        <td class="text-end wh-num">{{ number_format((float) $ret->refund_amount, 2) }}</td>
+                                        <td class="text-end wh-num">
+                                            {{ number_format((float) $ret->refund_amount, 2) }}
+                                            @if ($ret->refund_rate !== null)
+                                                <div class="small text-muted">({{ number_format((float) $ret->refund_rate * 100, 0) }}%)</div>
+                                            @endif
+                                        </td>
                                         <td class="text-end wh-num">{{ number_format((float) $ret->resale_price, 2) }}</td>
                                         <td>
-                                            <span class="badge bg-{{ $ret->accounting_status === 'settled' ? 'success' : 'warning' }}">
-                                                {{ \App\Models\UniformReturn::$accountingStatuses[$ret->accounting_status] ?? $ret->accounting_status }}
-                                            </span>
+                                            <div class="d-flex flex-wrap gap-1">
+                                                @if (($ret->condition_status ?? 'usable') === 'usable')
+                                                    @if ($empAgreed === true)
+                                                        <span class="badge bg-info text-dark">{{ __('พนักงานตกลง') }}</span>
+                                                    @elseif ($empAgreed === false)
+                                                        <span class="badge bg-secondary">{{ __('พนักงานไม่ตกลง') }}</span>
+                                                    @else
+                                                        <span class="badge bg-light text-dark border">{{ __('รอพนักงานตกลง') }}</span>
+                                                    @endif
+                                                @endif
+
+                                                <span class="badge bg-{{ $approvalBadge[0] }}">{{ $approvalBadge[1] }}</span>
+
+                                                @if ($approvalStatus === 'approved' || in_array($intakeStatus, ['received', 'discrepancy', 'returned_to_employee'], true))
+                                                    @if ($intakeStatus === 'received')
+                                                        <span class="badge bg-primary">{{ __('รับเข้า -2ND แล้ว') }}</span>
+                                                    @elseif ($intakeStatus === 'discrepancy')
+                                                        <span class="badge bg-danger">{{ __('ตรวจนับไม่ตรง') }}</span>
+                                                    @elseif ($intakeStatus === 'returned_to_employee')
+                                                        <span class="badge bg-secondary">{{ __('คืนชุดให้พนักงาน') }}</span>
+                                                    @else
+                                                        <span class="badge bg-light text-dark border">{{ __('รอรับเข้า -2ND') }}</span>
+                                                    @endif
+                                                @endif
+
+                                                @if ($approvalStatus === 'approved' || $ret->accounting_status === 'settled')
+                                                    @if ($financeStatus === 'paid')
+                                                        <span class="badge bg-success">{{ __('จ่ายเงินแล้ว') }}</span>
+                                                    @elseif ($ret->credit_applied_to_payroll)
+                                                        <span class="badge bg-success">{{ __('หักกลบเครดิตแล้ว') }}</span>
+                                                    @elseif ($financeStatus === 'payment_pending')
+                                                        <span class="badge bg-info text-dark">{{ __('รอดำเนินการจ่ายเงิน') }}</span>
+                                                    @elseif ($financeStatus === 'fix_required')
+                                                        <span class="badge bg-danger">{{ __('แจ้งแก้ไขข้อมูล') }}</span>
+                                                    @elseif ($ret->accounting_status === 'settled')
+                                                        <span class="badge bg-success">{{ \App\Models\UniformReturn::$accountingStatuses[$ret->accounting_status] ?? $ret->accounting_status }}</span>
+                                                    @elseif ($intakeStatus === 'received')
+                                                        <span class="badge bg-secondary">{{ __('รอการเงินตรวจสอบ') }}</span>
+                                                    @endif
+                                                @endif
+                                            </div>
                                         </td>
                                         <td>
                                             <a href="{{ route('uniform-return.show', $ret->id) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('View') }}">

@@ -123,7 +123,13 @@
                                         <select name="items[0][stock_item_id]" class="form-control form-select item-select basic-select" required>
                                             <option value="">{{ __('Select') }}</option>
                                             @foreach ($stockItems as $si)
-                                                <option value="{{ $si->id }}" data-warehouse="{{ $si->warehouse_id }}" data-name="{{ $si->name }}" data-code="{{ $si->equipment_code }}" data-selling-price="{{ $si->effectiveGuardDeductPrice() }}" @if($canManageStock ?? false) data-quantity="{{ $si->quantity }}" @endif>{{ $si->equipment_code }} - {{ $si->name }}@if($si->size) ({{ $si->size }})@endif</option>
+                                                @php
+                                                    $siSecondHand = in_array(strtolower((string) ($si->item_condition ?? '')), ['second_hand', 'secondhand', 'used'], true)
+                                                        || str_ends_with(strtoupper((string) ($si->equipment_code ?? '')), '-2ND');
+                                                    $siCond = $siSecondHand ? 'second_hand' : 'new';
+                                                    $siCondLabel = $siSecondHand ? __('มือสอง (-2ND)') : __('ใหม่');
+                                                @endphp
+                                                <option value="{{ $si->id }}" data-warehouse="{{ $si->warehouse_id }}" data-name="{{ $si->name }}" data-code="{{ $si->equipment_code }}" data-condition="{{ $siCond }}" data-condition-label="{{ $siCondLabel }}" data-selling-price="{{ $si->effectiveGuardDeductPrice() }}" @if($canManageStock ?? false) data-quantity="{{ $si->quantity }}" @endif>{{ $si->equipment_code }} - {{ $si->name }}@if($si->size) ({{ $si->size }})@endif [{{ $siCondLabel }}]</option>
                                             @endforeach
                                         </select>
                                     </td>
@@ -231,7 +237,17 @@
                 var qty = parseInt($row.find('.qty-input').val()) || 0;
                 var sellPrice = parseFloat($opt.data('selling-price')) || 0;
                 var stockQty = parseInt($opt.data('quantity')) || 0;
-                $row.find('.item-name').text($opt.data('name') || '-');
+                var itemName = $opt.data('name') || '';
+                var cond = $opt.data('condition') || '';
+                var condLabel = $opt.data('condition-label') || '';
+                if (itemName) {
+                    var badgeClass = cond === 'second_hand' ? 'bg-warning text-dark' : 'bg-light text-dark border';
+                    $row.find('.item-name').empty()
+                        .append(document.createTextNode(itemName + ' '))
+                        .append($('<span class="badge ' + badgeClass + ' ms-1"></span>').text(condLabel));
+                } else {
+                    $row.find('.item-name').text('-');
+                }
                 if (canManageStock) {
                     $row.find('.stock-qty').text($opt.val() ? stockQty : '-');
                 }
@@ -276,7 +292,10 @@
                 var selPh = @json(__('Select'));
                 var html = '<tr class="item-row"><td class="row-num">' + (rowIdx+1) + '</td>';
                 html += '<td><select name="items['+rowIdx+'][stock_item_id]" class="form-control form-select item-select basic-select" required><option value="">' + selPh + '</option>';
-                stockItems.forEach(function(s){ html += '<option value="'+s.id+'" data-warehouse="'+s.warehouse_id+'" data-name="'+s.name+'" data-code="'+s.code+'" data-selling-price="'+(s.selling_price||0)+'"'+(canManageStock ? ' data-quantity="'+(s.quantity||0)+'"' : '')+'>'+s.code+' - '+s.name+'</option>'; });
+                stockItems.forEach(function(s){
+                    var condLabel = s.item_condition_label || (s.item_condition === 'second_hand' ? @json(__('มือสอง (-2ND)')) : @json(__('ใหม่')));
+                    html += '<option value="'+s.id+'" data-warehouse="'+s.warehouse_id+'" data-name="'+s.name+'" data-code="'+s.code+'" data-condition="'+(s.item_condition||'new')+'" data-condition-label="'+condLabel+'" data-selling-price="'+(s.selling_price||0)+'"'+(canManageStock ? ' data-quantity="'+(s.quantity||0)+'"' : '')+'>'+s.code+' - '+s.name+' ['+condLabel+']</option>';
+                });
                 html += '</select></td><td class="item-name">-</td>' + (canManageStock ? '<td class="text-center stock-qty">-</td>' : '');
                 html += '<td><input type="number" name="items['+rowIdx+'][quantity]" class="form-control qty-input" min="1" value="1" required></td>';
                 html += '<td><input type="text" name="items['+rowIdx+'][unit]" class="form-control" value="ชิ้น" style="width:70px"></td>';

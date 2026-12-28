@@ -62,30 +62,68 @@ class GoodsReceiptService
             }
             $lockedGr->save();
 
-            // Flow 02 -> Flow 01 (B): If linked PO is now fully received and PR came from a StockRequisition,
-            // notify warehouse/requester that backordered stock has arrived.
-            if ($lockedGr->purchase_order_id && Schema::hasColumn('purchase_requests', 'stock_requisition_id')) {
-                $po = PurchaseOrder::with(['items', 'purchaseRequest'])->find($lockedGr->purchase_order_id);
-                if ($po && $po->isFullyReceived() && $po->purchaseRequest && $po->purchaseRequest->stock_requisition_id) {
-                    $req = \App\Models\StockRequisition::find($po->purchaseRequest->stock_requisition_id);
-                    if ($req && $req->requester_id && Schema::hasTable('notifications')) {
-                        try {
-                            \Illuminate\Support\Facades\DB::table('notifications')->insert([
-                                'id' => (string) \Illuminate\Support\Str::uuid(),
-                                'type' => 'App\\Notifications\\WarehouseStockArrivedNotification',
-                                'notifiable_type' => \App\Models\User::class,
-                                'notifiable_id' => (int) $req->requester_id,
-                                'data' => json_encode([
-                                    'title' => 'สินค้าตามใบสั่งซื้อรับเข้าคลังครบแล้ว',
-                                    'message' => 'PO ' . $po->reference_no . ' รับเข้าครบแล้ว พร้อมตรวจสต็อกสำหรับใบเบิก ' . $req->requisition_no,
-                                    'stock_requisition_id' => $req->id,
-                                    'purchase_order_id' => $po->id,
-                                ], JSON_UNESCAPED_UNICODE),
-                                'created_at' => now(),
-                                'updated_at' => now(),
-                            ]);
-                        } catch (\Throwable $e) {
-                            // Non-blocking notification
+            // Flow 02 (B5): When a replacement GR (linked via parent_gr_id) is confirmed,
+            // mark the parent GR's vendor_replacement_status as resolved.
+            if (Schema::hasColumn('goods_receipts', 'parent_gr_id') && !empty($lockedGr->parent_gr_id)) {
+                $parentGr = GoodsReceipt::where('parent_id', $lockedGr->parent_id)
+                    ->lockForUpdate()
+                    ->find((int) $lockedGr->parent_gr_id);
+                if ($parentGr && Schema::hasColumn('goods_receipts', 'vendor_replacement_status')) {
+                    $parentGr->setAttribute('vendor_replacement_status', 'resolved');
+                    if (Schema::hasColumn('goods_receipts', 'vendor_replacement_resolved_at')) {
+                        $parentGr->setAttribute('vendor_replacement_resolved_at', now());
+                    }
+                    $parentGr->save();
+                }
+            }
+
+            // Flow 02: Auto-close linked PO when all PO items have been fully received,
+            // and notify StockRequisition requester if PR came from a backordered requisition.
+            if ($lockedGr->purchase_order_id) {
+                $po = PurchaseOrder::with(['items', 'purchaseRequest'])
+                    ->lockForUpdate()
+                    ->find($lockedGr->purchase_order_id);
+
+                if ($po && $po->isFullyReceived()) {
+                    if (!in_array($po->status, ['closed', 'cancelled', 'rejected'], true)) {
+                        $po->status = 'closed';
+                        if (Schema::hasColumn('purchase_orders', 'closed_at') && empty($po->closed_at)) {
+                            $po->setAttribute('closed_at', now());
+                        }
+                        if (Schema::hasColumn('purchase_orders', 'closed_reason') && empty($po->closed_reason)) {
+                            $po->setAttribute('closed_reason', 'รับสินค้าครบตามใบสั่งซื้อแล้ว');
+                        }
+                        if (Schema::hasColumn('purchase_orders', 'closed_by') && empty($po->closed_by)) {
+                            $po->setAttribute('closed_by', $userId);
+                        }
+                        $po->save();
+                    }
+
+                    if (
+                        Schema::hasColumn('purchase_requests', 'stock_requisition_id')
+                        && $po->purchaseRequest
+                        && $po->purchaseRequest->stock_requisition_id
+                    ) {
+                        $req = \App\Models\StockRequisition::find($po->purchaseRequest->stock_requisition_id);
+                        if ($req && $req->requester_id && Schema::hasTable('notifications')) {
+                            try {
+                                \Illuminate\Support\Facades\DB::table('notifications')->insert([
+                                    'id' => (string) \Illuminate\Support\Str::uuid(),
+                                    'type' => 'App\\Notifications\\WarehouseStockArrivedNotification',
+                                    'notifiable_type' => \App\Models\User::class,
+                                    'notifiable_id' => (int) $req->requester_id,
+                                    'data' => json_encode([
+                                        'title' => 'สินค้าตามใบสั่งซื้อรับเข้าคลังครบแล้ว',
+                                        'message' => 'PO ' . $po->reference_no . ' รับเข้าครบแล้ว พร้อมตรวจสต็อกสำหรับใบเบิก ' . $req->requisition_no,
+                                        'stock_requisition_id' => $req->id,
+                                        'purchase_order_id' => $po->id,
+                                    ], JSON_UNESCAPED_UNICODE),
+                                    'created_at' => now(),
+                                    'updated_at' => now(),
+                                ]);
+                            } catch (\Throwable $e) {
+                                // Non-blocking notification
+                            }
                         }
                     }
                 }

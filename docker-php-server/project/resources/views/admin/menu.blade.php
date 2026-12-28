@@ -162,9 +162,17 @@
                         Gate::check('manage stock category') ||
                         Gate::check('manage warehouse') ||
                         Gate::check('manage stock movement') ||
+                        Gate::check('manage stock requisition') ||
+                        Gate::check('create stock requisition') ||
                         Gate::check('manage purchase request') ||
+                        Gate::check('create purchase request') ||
                         Gate::check('manage purchase order') ||
+                        Gate::check('create purchase order') ||
                         Gate::check('manage goods receipt') ||
+                        Gate::check('count stock') ||
+                        Gate::check('verify stock count') ||
+                        Gate::check('verify 3way match') ||
+                        Gate::check('manage purchase tax report') ||
                         Gate::check('manage client') || Gate::check('manage contact') || Gate::check('manage note') ||
                         Gate::check('manage spot check') || Gate::check('show spot check') ||
                         Gate::check('manage patrol work') || Gate::check('show patrol work') ||
@@ -507,7 +515,7 @@
                             </a>
                         </li>
                     @endif
-                    @if (Gate::check('manage stock') || Gate::check('manage stock category') || Gate::check('manage warehouse') || Gate::check('manage stock movement') || Gate::check('manage purchase request') || Gate::check('manage purchase order') || Gate::check('manage goods receipt') || Gate::check('manage vendor selection') || Gate::check('count stock') || Gate::check('verify stock count') || Gate::check('manage unit asset register'))
+                    @if (Gate::check('manage stock') || Gate::check('manage stock category') || Gate::check('manage warehouse') || Gate::check('manage stock movement') || Gate::check('manage stock requisition') || Gate::check('create stock requisition') || Gate::check('manage purchase request') || Gate::check('create purchase request') || Gate::check('manage purchase order') || Gate::check('create purchase order') || Gate::check('manage goods receipt') || Gate::check('manage vendor selection') || Gate::check('count stock') || Gate::check('verify stock count') || Gate::check('manage unit asset register') || Gate::check('approve uniform buyback') || Gate::check('verify 3way match') || Gate::check('manage expense') || Gate::check('manage purchase tax report'))
                         <li
                             class="pc-item pc-hasmenu {{ in_array($routeName, ['warehouse.dashboard', 'stock.index', 'stock.create', 'stock.edit', 'stock.show', 'stock-category.index', 'stock-category.create', 'stock-category.edit', 'warehouse.index', 'warehouse.create', 'warehouse.edit', 'stock-movement.index', 'stock-movement.create', 'stock-movement.show', 'stock-movement.edit', 'purchase-request.index', 'purchase-request.create', 'purchase-request.edit', 'purchase-request.show', 'purchase-order.index', 'purchase-order.create', 'purchase-order.edit', 'purchase-order.show', 'goods-receipt.index', 'goods-receipt.create', 'goods-receipt.create-from-po', 'goods-receipt.edit', 'goods-receipt.show', 'vendor.index', 'vendor.create', 'vendor.edit', 'vendor.show', 'stock-reports.aging', 'stock-requisition.new-site-check', 'uniform-return.index', 'uniform-return.create', 'uniform-return.show', 'stock-count.index', 'stock-count.create', 'stock-count.count-form', 'stock-count.show', 'unit-asset-register.site-report', 'unit-asset-register.transfer-form', 'stock.barcodes.print', 'stock.scan']) ? 'pc-trigger active' : '' }}">
                             <a href="#!" class="pc-link">
@@ -582,7 +590,7 @@
                                         <a class="pc-link" href="{{ route('stock-requisition.new-site-check') }}">{{ __('ตรวจสต็อกเปิดหน่วยงานใหม่') }}</a>
                                     </li>
                                 @endif
-                                @if (Gate::check('manage stock'))
+                                @if (Gate::check('manage stock') || Gate::check('approve uniform buyback') || Gate::check('verify 3way match') || Gate::check('manage expense') || Gate::check('manage purchase tax report'))
                                     <li
                                         class="pc-item {{ in_array($routeName, ['uniform-return.index', 'uniform-return.create', 'uniform-return.show']) ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('uniform-return.index') }}">{{ __('รับคืนชุดมือสอง') }}</a>

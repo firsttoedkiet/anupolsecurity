@@ -22,20 +22,38 @@
                                 'verified' => 'success',
                                 'counted' => 'warning',
                                 'verified_pending_approval' => 'info',
+                                'recount' => 'warning',
                                 'on_hold' => 'danger',
                                 'rejected' => 'danger',
                                 default => 'secondary',
                             };
                             $canHoldCount = Auth::user()->can('verify stock count') || Auth::user()->can('approve stock count');
+                            $varianceItems = $stockCount->items->filter(fn ($it) => $it->counted_qty !== null && (int) $it->diff_qty !== 0);
+                            $hasVariance = $hasVariance ?? $varianceItems->isNotEmpty();
+                            $varianceMovements = $varianceMovements ?? collect();
+                            $resumeHoldAction = \Illuminate\Support\Facades\Route::has('stock-count.resume-hold')
+                                ? route('stock-count.resume-hold', $stockCount->id)
+                                : url('stock-count/' . $stockCount->id . '/resume-hold');
+                            $evidenceUrl = null;
+                            if (!empty($stockCount->evidence_path)) {
+                                $evidencePath = ltrim($stockCount->evidence_path, '/');
+                                $evidenceUrl = \Illuminate\Support\Facades\Storage::disk('public')->exists($evidencePath)
+                                    ? asset('storage/' . $evidencePath)
+                                    : asset($evidencePath);
+                            }
                         @endphp
                         <span class="badge bg-{{ $badge }} ms-1">{{ \App\Models\StockCount::$statuses[$stockCount->status] ?? $stockCount->status }}</span>
-                        @if (!empty($stockCount->freeze_stock_movements))
+                        @if (!empty($stockCount->freeze_stock_movements) && $stockCount->status !== 'verified')
                             <span class="badge bg-dark ms-1">
                                 <i class="ti ti-snowflake me-1"></i>{{ __('ระงับการรับ–จ่ายระหว่างนับ') }}
                             </span>
+                        @elseif (!empty($stockCount->freeze_stock_movements) && $stockCount->status === 'verified')
+                            <span class="badge bg-success-subtle text-success border border-success-subtle ms-1">
+                                <i class="ti ti-lock-open me-1"></i>{{ __('ปลดล็อกสต็อกแล้ว') }}
+                            </span>
                         @endif
                     </h5>
-                    <div class="d-flex gap-2">
+                    <div class="d-flex gap-2 flex-wrap">
                         @if (in_array($stockCount->status, ['draft', 'recount', 'rejected'], true) && Auth::user()->can('count stock'))
                             <a href="{{ route('stock-count.count-form', $stockCount->id) }}" class="btn btn-primary btn-sm">{{ __('กรอกผลนับ (Blind Count)') }}</a>
                         @endif
@@ -44,22 +62,39 @@
                                 @csrf
                                 <button type="submit" class="btn btn-info btn-sm text-white">{{ __('ทวนสอบ (ขั้นที่ 2)') }}</button>
                             </form>
-                            <form method="POST" action="{{ route('stock-count.verify', $stockCount->id) }}" class="d-inline" onsubmit="return confirm('{{ __('ยืนยันผลตรวจนับและปรับยอดสต็อกจริง?') }}');">
-                                @csrf
-                                <button type="submit" class="btn btn-success btn-sm">{{ __('ยืนยันและปรับยอดสต็อก') }}</button>
-                            </form>
+                            @if (!$hasVariance)
+                                <form method="POST" action="{{ route('stock-count.verify', $stockCount->id) }}" class="d-inline" onsubmit="return confirm('{{ __('ยืนยันผลตรวจนับและปิดรอบ (ไม่มีผลต่าง)?') }}');">
+                                    @csrf
+                                    <button type="submit" class="btn btn-success btn-sm">{{ __('ยืนยันและปรับยอดสต็อก') }}</button>
+                                </form>
+                            @endif
                             <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectCountModal">{{ __('ส่งกลับให้นับซ้ำ') }}</button>
                         @endif
-                        @if ($stockCount->status === 'verified_pending_approval' && Auth::user()->can('verify stock count'))
+                        @if ($stockCount->status === 'verified_pending_approval' && Auth::user()->can('approve stock count'))
                             <form method="POST" action="{{ route('stock-count.approve-adjustment', $stockCount->id) }}" class="d-inline" onsubmit="return confirm('{{ __('อนุมัติปรับยอดสต็อกขั้นสุดท้ายตามผลตรวจนับ?') }}');">
                                 @csrf
                                 <button type="submit" class="btn btn-success btn-sm">{{ __('อนุมัติปรับยอด (ขั้นที่ 3)') }}</button>
                             </form>
+                        @endif
+                        @if ($stockCount->status === 'verified_pending_approval' && $canHoldCount)
                             <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectCountModal">{{ __('ส่งกลับให้นับซ้ำ') }}</button>
                         @endif
                         @if (in_array($stockCount->status, ['counted', 'verified_pending_approval'], true) && $canHoldCount)
+                            @if ($hasVariance)
+                                <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#sendBackDisbursementModal">
+                                    <i class="ti ti-arrow-back-up me-1"></i>{{ __('ส่งกลับงานเบิก–จ่าย / พักรอตรวจสอบ') }}
+                                </button>
+                            @endif
                             <button type="button" class="btn btn-outline-warning btn-sm text-dark" data-bs-toggle="modal" data-bs-target="#holdCountModal">
                                 {{ __('ไม่อนุมัติ / พักรายการ (รอตรวจสอบ)') }}
+                            </button>
+                        @endif
+                        @if ($stockCount->status === 'on_hold' && $canHoldCount)
+                            <button type="button" class="btn btn-info btn-sm text-white" data-bs-toggle="modal" data-bs-target="#resumeApprovalModal">
+                                <i class="ti ti-player-play me-1"></i>{{ __('ปลดพัก → ส่งอนุมัติปรับยอด') }}
+                            </button>
+                            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#resumeRecountModal">
+                                <i class="ti ti-refresh me-1"></i>{{ __('ปลดพัก → ส่งกลับให้นับซ้ำ') }}
                             </button>
                         @endif
                         <a href="{{ route('stock-count.index') }}" class="btn btn-outline-secondary btn-sm">{{ __('กลับ') }}</a>
@@ -71,6 +106,7 @@
                             'draft', 'recount', 'rejected' => 1,
                             'counted' => 2,
                             'verified_pending_approval' => 3,
+                            'on_hold' => $stockCount->verified_by ? 3 : 2,
                             'verified' => 4,
                             default => 1,
                         };
@@ -112,6 +148,28 @@
                             <div class="wh-kv-label">{{ __('ผู้ยืนยันระดับ 2') }}</div>
                             <div class="wh-kv-value">{{ $stockCount->verifier?->name ?? '-' }}</div>
                         </div>
+                        @if ($stockCount->approver)
+                            <div class="wh-kv-item">
+                                <div class="wh-kv-label">{{ __('ผู้อนุมัติปรับยอด') }}</div>
+                                <div class="wh-kv-value">{{ $stockCount->approver->name }}</div>
+                            </div>
+                        @endif
+                        @if ($stockCount->holder)
+                            <div class="wh-kv-item">
+                                <div class="wh-kv-label">{{ __('ผู้พักรายการ') }}</div>
+                                <div class="wh-kv-value">{{ $stockCount->holder->name }}</div>
+                            </div>
+                        @endif
+                        @if ($evidenceUrl)
+                            <div class="wh-kv-item">
+                                <div class="wh-kv-label">{{ __('เอกสารหลักฐานการตรวจนับ') }}</div>
+                                <div class="wh-kv-value">
+                                    <a href="{{ $evidenceUrl }}" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm py-0 px-2">
+                                        <i class="ti ti-paperclip me-1"></i>{{ __('ดูหลักฐานการตรวจนับ') }}
+                                    </a>
+                                </div>
+                            </div>
+                        @endif
                     </div>
 
                     @if ($stockCount->status === 'on_hold')
@@ -141,12 +199,15 @@
                                         <th class="text-center">{{ __('ยอดนับจริง') }}</th>
                                         <th class="text-center">{{ __('ผลต่าง') }}</th>
                                     @endif
-                                    <th>{{ __('เหตุผลปรับยอด') }}</th>
+                                    <th>{{ __('เหตุผลปรับยอด / คำอธิบายผลต่าง') }}</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach ($stockCount->items as $idx => $item)
-                                    <tr>
+                                    @php
+                                        $isItemVariance = $item->counted_qty !== null && (int) $item->diff_qty !== 0;
+                                    @endphp
+                                    <tr class="{{ $isItemVariance && in_array($stockCount->status, ['counted', 'verified_pending_approval', 'on_hold', 'verified'], true) ? 'table-warning' : '' }}">
                                         <td>{{ $idx + 1 }}</td>
                                         <td>{{ $item->stockItem?->equipment_code ?? '-' }}</td>
                                         <td>{{ $item->stockItem?->name ?? '-' }}</td>
@@ -157,18 +218,134 @@
                                                 {{ $item->diff_qty > 0 ? '+' . $item->diff_qty : $item->diff_qty }}
                                             </td>
                                         @endif
-                                        <td>{{ $item->adjustment_reason ?? '-' }}</td>
+                                        <td>
+                                            @if (!empty($item->adjustment_reason))
+                                                <span>{{ $item->adjustment_reason }}</span>
+                                            @elseif ($isItemVariance && in_array($stockCount->status, ['counted', 'verified_pending_approval', 'on_hold'], true))
+                                                <span class="text-muted fst-italic small">{{ __('ยังไม่ได้ระบุสาเหตุผลต่าง') }}</span>
+                                            @else
+                                                -
+                                            @endif
+                                        </td>
                                     </tr>
                                 @endforeach
                             </tbody>
                         </table>
                     </div>
+
+                    @if ($hasVariance && in_array($stockCount->status, ['counted', 'verified_pending_approval', 'on_hold', 'verified'], true))
+                        <div class="card border mt-4 mb-0">
+                            <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2 py-2">
+                                <button class="btn btn-link text-decoration-none text-dark fw-semibold p-0 d-flex align-items-center gap-2"
+                                        type="button"
+                                        data-bs-toggle="collapse"
+                                        data-bs-target="#varianceHistoryCollapse"
+                                        aria-expanded="true"
+                                        aria-controls="varianceHistoryCollapse">
+                                    <i class="ti ti-history text-primary"></i>
+                                    <span>{{ __('ประวัติรับ–จ่าย / ใบเบิกล่าสุด (ตรวจสอบผลต่าง)') }}</span>
+                                    <span class="badge bg-warning text-dark">{{ $varianceItems->count() }} {{ __('รายการมีผลต่าง') }}</span>
+                                </button>
+                                @if (in_array($stockCount->status, ['counted', 'verified_pending_approval'], true) && $canHoldCount)
+                                    <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#sendBackDisbursementModal">
+                                        <i class="ti ti-arrow-back-up me-1"></i>{{ __('ส่งกลับงานเบิก–จ่าย / พักรอตรวจสอบ') }}
+                                    </button>
+                                @endif
+                            </div>
+                            <div class="collapse show" id="varianceHistoryCollapse">
+                                <div class="card-body">
+                                    <p class="text-muted small mb-3">
+                                        {{ __('แสดงประวัติการรับเข้า–จ่ายออก และใบเบิกล่าสุดของสินค้าที่พบผลต่าง เพื่อใช้ตรวจสอบความถูกต้องของเอกสารก่อนทวนสอบหรืออนุมัติปรับยอด') }}
+                                    </p>
+                                    @foreach ($varianceItems as $vItem)
+                                        @php
+                                            $itemMovements = $varianceMovements->get($vItem->stock_item_id, collect());
+                                        @endphp
+                                        <div class="border rounded p-3 mb-3">
+                                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                                                <div>
+                                                    <span class="fw-semibold">{{ $vItem->stockItem?->equipment_code ?? '-' }}</span>
+                                                    — {{ $vItem->stockItem?->name ?? '-' }}
+                                                </div>
+                                                <div class="d-flex gap-2 align-items-center small">
+                                                    <span>{{ __('ยอดระบบ') }}: <strong class="wh-num">{{ $vItem->system_qty }}</strong></span>
+                                                    <span>{{ __('ยอดนับจริง') }}: <strong class="wh-num">{{ $vItem->counted_qty }}</strong></span>
+                                                    <span class="badge {{ $vItem->diff_qty < 0 ? 'bg-danger' : 'bg-success' }}">
+                                                        {{ __('ผลต่าง') }}: {{ $vItem->diff_qty > 0 ? '+' . $vItem->diff_qty : $vItem->diff_qty }}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div class="small mb-2">
+                                                <span class="text-muted">{{ __('คำอธิบายผลต่าง') }}:</span>
+                                                <span class="{{ empty($vItem->adjustment_reason) ? 'text-muted fst-italic' : 'fw-medium' }}">
+                                                    {{ $vItem->adjustment_reason ?: __('ยังไม่ได้ระบุสาเหตุผลต่าง') }}
+                                                </span>
+                                            </div>
+                                            @if ($itemMovements->isNotEmpty())
+                                                <div class="table-responsive">
+                                                    <table class="table table-sm table-striped align-middle mb-0">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>{{ __('วันที่/เวลา') }}</th>
+                                                                <th>{{ __('ประเภท') }}</th>
+                                                                <th class="text-center">{{ __('จำนวน') }}</th>
+                                                                <th>{{ __('เอกสารอ้างอิง / ใบเบิก') }}</th>
+                                                                <th>{{ __('หมายเหตุ') }}</th>
+                                                                <th>{{ __('ผู้บันทึก') }}</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            @foreach ($itemMovements->take(10) as $mv)
+                                                                @php
+                                                                    $mvTypeLabel = \App\Models\StockMovement::$types[$mv->type] ?? ($mv->type === 'adjustment' ? __('ปรับยอดตรวจนับ') : $mv->type);
+                                                                    $mvTypeBadge = match ($mv->type) {
+                                                                        'receive' => 'success',
+                                                                        'issue' => 'danger',
+                                                                        'transfer' => 'info',
+                                                                        'adjustment' => 'secondary',
+                                                                        default => 'light text-dark',
+                                                                    };
+                                                                @endphp
+                                                                <tr>
+                                                                    <td class="wh-num small text-nowrap">{{ $mv->created_at?->format('d/m/Y H:i') ?? '-' }}</td>
+                                                                    <td><span class="badge bg-{{ $mvTypeBadge }}">{{ $mvTypeLabel }}</span></td>
+                                                                    <td class="text-center wh-num fw-semibold">{{ $mv->quantity }}</td>
+                                                                    <td class="small">
+                                                                        @if ($mv->stock_requisition_id && $mv->stockRequisition)
+                                                                            <a href="{{ route('stock-requisition.show', $mv->stock_requisition_id) }}" class="text-decoration-none fw-semibold">
+                                                                                {{ $mv->stockRequisition->requisition_no ?? ('REQ #' . $mv->stock_requisition_id) }}
+                                                                            </a>
+                                                                            <span class="badge bg-light text-dark border ms-1">{{ $mv->stockRequisition->status ?? '' }}</span>
+                                                                        @elseif ($mv->goods_receipt_id && $mv->goodsReceipt)
+                                                                            <span class="fw-semibold">{{ $mv->goodsReceipt->gr_no ?? ('GR #' . $mv->goods_receipt_id) }}</span>
+                                                                        @elseif (!empty($mv->reference))
+                                                                            <span>{{ $mv->reference }}</span>
+                                                                        @else
+                                                                            -
+                                                                        @endif
+                                                                    </td>
+                                                                    <td class="small">{{ $mv->note ?? '-' }}</td>
+                                                                    <td class="small">{{ $mv->creator?->name ?? '-' }}</td>
+                                                                </tr>
+                                                            @endforeach
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            @else
+                                                <div class="text-muted small">{{ __('ไม่มีประวัติเคลื่อนไหวล่าสุดสำหรับสินค้านี้') }}</div>
+                                            @endif
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
+                        </div>
+                    @endif
                 </div>
             </div>
         </div>
     </div>
 
-    @if (in_array($stockCount->status, ['counted', 'verified_pending_approval'], true) && Auth::user()->can('verify stock count'))
+    @if (in_array($stockCount->status, ['counted', 'verified_pending_approval'], true) && $canHoldCount)
         <div class="modal fade" id="rejectCountModal" tabindex="-1">
             <div class="modal-dialog">
                 <div class="modal-content">
@@ -208,6 +385,81 @@
                         <div class="modal-footer">
                             <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
                             <button type="submit" class="btn btn-warning text-dark">{{ __('ยืนยันพักรายการ') }}</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        @if ($hasVariance)
+            <div class="modal fade wh-modal-safe" id="sendBackDisbursementModal" tabindex="-1">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <form method="POST" action="{{ route('stock-count.hold-adjustment', $stockCount->id) }}">
+                            @csrf
+                            <div class="modal-header">
+                                <h5 class="modal-title">{{ __('ส่งกลับงานเบิก–จ่าย / พักรอตรวจสอบ') }}</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                <p class="small text-muted mb-2">
+                                    {{ __('ระบบจะพักรายการตรวจนับนี้ (On Hold) เพื่อให้ทีมคลังตรวจสอบและแก้ไขใบเบิก/ผลรับ–จ่ายที่เกี่ยวข้องก่อนดำเนินการต่อ') }}
+                                </p>
+                                <label for="disbursement_hold_reason" class="form-label">{{ __('รายละเอียดปัญหาการเบิก–จ่าย / เลขที่ใบเบิกที่ต้องตรวจสอบ') }} <span class="text-danger">*</span></label>
+                                <textarea name="hold_reason" id="disbursement_hold_reason" rows="3" class="form-control" required>[ส่งกลับงานเบิก–จ่าย] </textarea>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+                                <button type="submit" class="btn btn-primary">{{ __('ยืนยันส่งกลับและพักรายการ') }}</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        @endif
+    @endif
+    @if ($stockCount->status === 'on_hold' && $canHoldCount)
+        <div class="modal fade wh-modal-safe" id="resumeApprovalModal" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form method="POST" action="{{ $resumeHoldAction }}">
+                        @csrf
+                        <input type="hidden" name="target_status" value="verified_pending_approval">
+                        <div class="modal-header">
+                            <h5 class="modal-title">{{ __('ปลดพัก → ส่งอนุมัติปรับยอด') }}</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p class="small text-muted mb-2">
+                                {{ __('ยืนยันผลการตรวจสอบและส่งใบตรวจนับเข้าสู่ขั้นตอนรออนุมัติปรับยอด (ขั้นที่ 3)') }}
+                            </p>
+                            <label for="resume_approval_note" class="form-label">{{ __('หมายเหตุผลการตรวจสอบ (ถ้ามี)') }}</label>
+                            <textarea name="note" id="resume_approval_note" rows="3" class="form-control" placeholder="{{ __('ระบุผลการตรวจสอบหรือเอกสารที่แก้ไขเรียบร้อยแล้ว') }}"></textarea>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+                            <button type="submit" class="btn btn-info text-white">{{ __('ยืนยันส่งอนุมัติปรับยอด') }}</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="modal fade wh-modal-safe" id="resumeRecountModal" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form method="POST" action="{{ $resumeHoldAction }}">
+                        @csrf
+                        <input type="hidden" name="target_status" value="recount">
+                        <div class="modal-header">
+                            <h5 class="modal-title">{{ __('ปลดพัก → ส่งกลับให้นับซ้ำ') }}</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <label for="resume_recount_note" class="form-label">{{ __('เหตุผล/คำแนะนำสำหรับการนับซ้ำ') }} <span class="text-danger">*</span></label>
+                            <textarea name="note" id="resume_recount_note" rows="3" class="form-control" required placeholder="{{ __('ระบุสิ่งที่แก้ไขแล้วหรือรายการที่ต้องนับซ้ำ') }}"></textarea>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+                            <button type="submit" class="btn btn-danger">{{ __('ยืนยันส่งกลับให้นับซ้ำ') }}</button>
                         </div>
                     </form>
                 </div>

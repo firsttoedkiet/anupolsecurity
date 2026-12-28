@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Exports\StockRequisitionImportTemplateExport;
 use App\Services\StockMovementService;
+use App\Services\StockRequisitionE2eService;
 use App\Services\StockRequisitionImportService;
 use App\Services\StockRequisitionPayrollDeductionService;
 use App\Services\StockRequisitionSignatureImageService;
@@ -20,8 +21,10 @@ use App\Services\WarehouseApprovalGuardService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Illuminate\Validation\ValidationException;
 use Maatwebsite\Excel\Facades\Excel;
@@ -34,6 +37,7 @@ class StockRequisitionController extends Controller
         protected StockRequisitionSignatureImageService $stockRequisitionSignatureImageService,
         protected StockRequisitionPayrollDeductionService $stockRequisitionPayrollDeductionService,
         protected StockRequisitionImportService $stockRequisitionImportService,
+        protected StockRequisitionE2eService $requisitionE2eService,
     ) {
     }
 
@@ -160,11 +164,15 @@ class StockRequisitionController extends Controller
                 ->orderBy('name')
                 ->get();
             $stockItemsJson = $stockItems->map(function ($i) use ($canManageStock) {
+                $isSecondHand = in_array(strtolower((string) ($i->item_condition ?? '')), ['second_hand', 'secondhand', 'used'], true)
+                    || str_ends_with(strtoupper((string) ($i->equipment_code ?? '')), '-2ND');
                 $row = [
                     'id' => $i->id,
                     'warehouse_id' => $i->warehouse_id,
                     'code' => $i->equipment_code,
                     'name' => $i->name . ($i->size ? ' (' . $i->size . ')' : ''),
+                    'item_condition' => $isSecondHand ? 'second_hand' : 'new',
+                    'item_condition_label' => $isSecondHand ? __('มือสอง (-2ND)') : __('ใหม่'),
                     'selling_price' => $i->effectiveGuardDeductPrice(),
                 ];
                 if ($canManageStock) {
@@ -201,10 +209,11 @@ class StockRequisitionController extends Controller
             }
 
             $pid = parentId();
-            $stockError = $this->validateStockAvailability($request->items, $request->warehouse_id, $pid);
-            if ($stockError) {
-                return redirect()->back()->with('error', $stockError);
+            $itemError = $this->validateWarehouseItemsExist($request->items, (int) $request->warehouse_id, (int) $pid);
+            if ($itemError) {
+                return redirect()->back()->with('error', $itemError);
             }
+            $shortageWarnings = $this->collectStockShortageWarnings($request->items, (int) $request->warehouse_id, (int) $pid);
 
             $user = User::find($request->requester_id);
             $req = new StockRequisition();
@@ -224,10 +233,20 @@ class StockRequisitionController extends Controller
             $req->warehouse_id = $request->warehouse_id;
             $req->requisition_date = $request->requisition_date;
             $req->status = 'draft';
+            $isPayrollDeductible = $request->has('is_payroll_deductible')
+                ? $request->boolean('is_payroll_deductible')
+                : ($request->purpose !== 'new_unit');
+            if ($request->filled('billing_type') && in_array($request->input('billing_type'), ['chargeable', 'no_charge'], true)) {
+                $billingType = (string) $request->input('billing_type');
+                $isPayrollDeductible = $billingType !== 'no_charge';
+            } else {
+                $billingType = $isPayrollDeductible ? 'chargeable' : 'no_charge';
+            }
             if (Schema::hasColumn('stock_requisitions', 'is_payroll_deductible')) {
-                $req->is_payroll_deductible = $request->has('is_payroll_deductible')
-                    ? $request->boolean('is_payroll_deductible')
-                    : ($request->purpose !== 'new_unit');
+                $req->is_payroll_deductible = $isPayrollDeductible;
+            }
+            if (Schema::hasColumn('stock_requisitions', 'billing_type')) {
+                $req->billing_type = $billingType;
             }
             $req->parent_id = $pid;
             $req->created_by = \Auth::id();
@@ -245,7 +264,13 @@ class StockRequisitionController extends Controller
                 $ri->save();
             }
 
-            return redirect()->route('stock-requisition.edit', encrypt($req->id))->with('success', __('สร้างใบเบิกเรียบร้อย'));
+            $redirect = redirect()->route('stock-requisition.edit', encrypt($req->id))->with('success', __('สร้างใบเบิกเรียบร้อย'));
+            if ($shortageWarnings !== []) {
+                $redirect->with('warning', __('สินค้าบางรายการสต็อกไม่เพียงพอ: :items — สามารถกดเปิดใบขอซื้อเฉพาะส่วนขาด (Flow 02) ได้จากหน้ารายละเอียดใบเบิก', [
+                    'items' => implode(', ', $shortageWarnings),
+                ]));
+            }
+            return $redirect;
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
     }
@@ -280,11 +305,15 @@ class StockRequisitionController extends Controller
                 ->orderBy('name')
                 ->get();
             $stockItemsJson = $stockItems->map(function ($i) use ($canManageStock) {
+                $isSecondHand = in_array(strtolower((string) ($i->item_condition ?? '')), ['second_hand', 'secondhand', 'used'], true)
+                    || str_ends_with(strtoupper((string) ($i->equipment_code ?? '')), '-2ND');
                 $row = [
                     'id' => $i->id,
                     'warehouse_id' => $i->warehouse_id,
                     'code' => $i->equipment_code,
                     'name' => $i->name . ($i->size ? ' (' . $i->size . ')' : ''),
+                    'item_condition' => $isSecondHand ? 'second_hand' : 'new',
+                    'item_condition_label' => $isSecondHand ? __('มือสอง (-2ND)') : __('ใหม่'),
                     'selling_price' => $i->effectiveGuardDeductPrice(),
                 ];
                 if ($canManageStock) {
@@ -325,10 +354,11 @@ class StockRequisitionController extends Controller
             }
 
             $pid = parentId();
-            $stockError = $this->validateStockAvailability($request->items, $request->warehouse_id, $pid);
-            if ($stockError) {
-                return redirect()->back()->with('error', $stockError);
+            $itemError = $this->validateWarehouseItemsExist($request->items, (int) $request->warehouse_id, (int) $pid);
+            if ($itemError) {
+                return redirect()->back()->with('error', $itemError);
             }
+            $shortageWarnings = $this->collectStockShortageWarnings($request->items, (int) $request->warehouse_id, (int) $pid);
 
             $user = User::find($request->requester_id);
             $req->requester_id = $request->requester_id;
@@ -348,10 +378,20 @@ class StockRequisitionController extends Controller
             }
             $req->warehouse_id = $request->warehouse_id;
             $req->requisition_date = $request->requisition_date;
+            $isPayrollDeductible = $request->has('is_payroll_deductible')
+                ? $request->boolean('is_payroll_deductible')
+                : ($request->purpose !== 'new_unit');
+            if ($request->filled('billing_type') && in_array($request->input('billing_type'), ['chargeable', 'no_charge'], true)) {
+                $billingType = (string) $request->input('billing_type');
+                $isPayrollDeductible = $billingType !== 'no_charge';
+            } else {
+                $billingType = $isPayrollDeductible ? 'chargeable' : 'no_charge';
+            }
             if (Schema::hasColumn('stock_requisitions', 'is_payroll_deductible')) {
-                $req->is_payroll_deductible = $request->has('is_payroll_deductible')
-                    ? $request->boolean('is_payroll_deductible')
-                    : ($request->purpose !== 'new_unit');
+                $req->is_payroll_deductible = $isPayrollDeductible;
+            }
+            if (Schema::hasColumn('stock_requisitions', 'billing_type')) {
+                $req->billing_type = $billingType;
             }
             if (in_array($req->status, ['submitted', 'approved'], true)) {
                 $this->stockRequisitionSignatureImageService->deleteSignatureFiles($req);
@@ -377,7 +417,13 @@ class StockRequisitionController extends Controller
                 $ri->save();
             }
 
-            return redirect()->route('stock-requisition.index')->with('success', __('แก้ไขใบเบิกเรียบร้อย'));
+            $redirect = redirect()->route('stock-requisition.index')->with('success', __('แก้ไขใบเบิกเรียบร้อย'));
+            if ($shortageWarnings !== []) {
+                $redirect->with('warning', __('สินค้าบางรายการสต็อกไม่เพียงพอ: :items — สามารถกดเปิดใบขอซื้อเฉพาะส่วนขาด (Flow 02) ได้จากหน้ารายละเอียดใบเบิก', [
+                    'items' => implode(', ', $shortageWarnings),
+                ]));
+            }
+            return $redirect;
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
     }
@@ -509,75 +555,46 @@ class StockRequisitionController extends Controller
 
     public function disburse($id)
     {
-        if (\Auth::user()->can('disburse stock requisition')) {
+        if (\Auth::user()->can('disburse stock requisition') || \Auth::user()->can('manage stock')) {
             $id = decrypt($id);
             $pid = parentId();
 
             try {
-                $lowStockItems = [];
-                $req = DB::transaction(function () use ($id, $pid, &$lowStockItems) {
-                    $req = StockRequisition::with('items.stockItem')
-                        ->where('parent_id', $pid)
-                        ->lockForUpdate()
-                        ->findOrFail($id);
+                $req = StockRequisition::with('items.stockItem')
+                    ->where('parent_id', $pid)
+                    ->findOrFail($id);
 
-                    if (!in_array($req->status, ['submitted', 'approved'], true)) {
-                        throw new InvalidArgumentException(__('สถานะไม่ถูกต้อง'));
-                    }
-
-                    // Q2 Option A (WH-03): allow disburse even when the 3 signature slots are blank
-                    // as long as the user holds 'disburse stock requisition' permission.
-                    $sortedItems = $req->items->sortBy('stock_item_id')->values();
-                    foreach ($sortedItems as $item) {
-                        $stockItem = StockItem::where('id', $item->stock_item_id)
-                            ->where('parent_id', $pid)
-                            ->where('warehouse_id', $req->warehouse_id)
-                            ->lockForUpdate()
-                            ->first();
-                        if (!$stockItem) {
-                            throw new InvalidArgumentException(__('ไม่พบอุปกรณ์ :item ในคลังที่เลือก', ['item' => $item->stockItem?->name]));
-                        }
-                        $this->stockMovementService->issue(
-                            $stockItem->id,
-                            (int) $item->quantity,
-                            null,
-                            $pid,
-                            \Auth::id(),
-                            $req->id,
-                            'ใบเบิก ' . $req->requisition_no
-                        );
-
-                        $fresh = $stockItem->fresh();
-                        $minStock = (int) ($fresh?->min_stock ?? 0);
-                        if ($fresh && $minStock > 0 && (int) $fresh->quantity <= $minStock) {
-                            $lowStockItems[] = $fresh;
-                        }
-                    }
-
-                    $req->status = 'disbursed';
-                    $req->disbursed_by = \Auth::id();
-                    $req->disbursed_at = now();
-                    $req->save();
-
-                    return $req;
-                }, 3);
-
-                foreach ($lowStockItems as $lowItem) {
-                    $this->notifyUsersByPermissions(
-                        $pid,
-                        ['manage stock', 'create purchase request'],
-                        __('แจ้งเตือนสต็อกต่ำกว่าจุดสั่งซื้อ: :name', ['name' => $lowItem->name]),
-                        __('สินค้า :code :name คงเหลือ :qty (ขั้นต่ำ :min) แนะนำให้สร้างใบขอซื้อ (PR)', [
-                            'code' => $lowItem->equipment_code,
-                            'name' => $lowItem->name,
-                            'qty' => (int) $lowItem->quantity,
-                            'min' => (int) $lowItem->min_stock,
-                        ]),
-                        route('purchase-request.create')
-                    );
+                if (!in_array($req->status, ['approved', 'partially_disbursed'], true)) {
+                    throw new InvalidArgumentException(__('ใบเบิกต้องผ่านการอนุมัติก่อนจึงจะสามารถจ่ายสินค้าได้'));
                 }
 
-                return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', __('จ่ายสินค้าเรียบร้อย'));
+                $updated = $this->requisitionE2eService->disburse(
+                    $req,
+                    (int) \Auth::id(),
+                    null,
+                    $req->delivery_method
+                );
+
+                foreach ($updated->items as $item) {
+                    $fresh = $item->stockItem?->fresh();
+                    $minStock = (int) ($fresh?->min_stock ?? 0);
+                    if ($fresh && $minStock > 0 && (int) $fresh->quantity <= $minStock) {
+                        $this->notifyUsersByPermissions(
+                            $pid,
+                            ['manage stock', 'create purchase request'],
+                            __('แจ้งเตือนสต็อกต่ำกว่าจุดสั่งซื้อ: :name', ['name' => $fresh->name]),
+                            __('สินค้า :code :name คงเหลือ :qty (ขั้นต่ำ :min) แนะนำให้สร้างใบขอซื้อ (PR)', [
+                                'code' => $fresh->equipment_code,
+                                'name' => $fresh->name,
+                                'qty' => (int) $fresh->quantity,
+                                'min' => (int) $fresh->min_stock,
+                            ]),
+                            route('purchase-request.create')
+                        );
+                    }
+                }
+
+                return redirect()->route('stock-requisition.show', encrypt($updated->id))->with('success', __('จ่ายสินค้าเรียบร้อย'));
             } catch (InvalidArgumentException $e) {
                 return redirect()->back()->with('error', $e->getMessage());
             }
@@ -721,9 +738,6 @@ class StockRequisitionController extends Controller
     protected function notifyUsersByPermissions(int $parentId, array $permissions, string $title, string $message, ?string $link = null): void
     {
         try {
-            if (!Schema::hasTable('notifications')) {
-                return;
-            }
             $recipients = User::query()
                 ->where(function ($q) use ($parentId) {
                     $q->where('parent_id', $parentId)->orWhere('id', $parentId);
@@ -738,19 +752,43 @@ class StockRequisitionController extends Controller
                     return false;
                 });
 
-            foreach ($recipients as $user) {
-                Notification::create([
-                    'module' => 'warehouse',
-                    'type' => 'warehouse_alert',
-                    'subject' => $title,
-                    'message' => $message . ($link ? ' (' . $link . ')' : ''),
-                    'is_enabled' => 1,
-                    'parent_id' => $parentId,
-                ]);
-                break; // avoid duplicating tenant-wide rows in template-style notifications table
+            $useLaravelNotificationsTable = Schema::hasTable('notifications')
+                && Schema::hasColumn('notifications', 'notifiable_type')
+                && Schema::hasColumn('notifications', 'notifiable_id')
+                && Schema::hasColumn('notifications', 'data');
+
+            if ($useLaravelNotificationsTable) {
+                foreach ($recipients as $user) {
+                    DB::table('notifications')->insert([
+                        'id' => (string) Str::uuid(),
+                        'type' => 'App\\Notifications\\WarehouseWorkflowNotification',
+                        'notifiable_type' => User::class,
+                        'notifiable_id' => (int) $user->id,
+                        'data' => json_encode([
+                            'title' => $title,
+                            'message' => $message,
+                            'link' => $link,
+                        ], JSON_UNESCAPED_UNICODE),
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+                return;
             }
+
+            Log::info('warehouse.notification', [
+                'parent_id' => $parentId,
+                'recipient_ids' => $recipients->pluck('id')->values()->all(),
+                'title' => $title,
+                'message' => $message,
+                'link' => $link,
+            ]);
         } catch (\Throwable $e) {
-            // Never block stock operations if notification schema differs
+            Log::warning('warehouse.notification.failed', [
+                'parent_id' => $parentId,
+                'title' => $title,
+                'error' => $e->getMessage(),
+            ]);
         }
     }
 
@@ -758,24 +796,27 @@ class StockRequisitionController extends Controller
     {
         $id = decrypt($id);
         $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
-        $canDisburse = \Auth::user()->can('disburse stock requisition');
+        $canManageReq = \Auth::user()->can('manage stock requisition');
         $isRequester = (int) \Auth::id() === (int) $req->requester_id;
-        if (!$canDisburse && !$isRequester) {
+        if (!$canManageReq && !$isRequester) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
-        if ($req->status !== 'disbursed') {
+        if ($req->disbursed_by !== null && (int) $req->disbursed_by === (int) \Auth::id()) {
+            return redirect()->back()->with('error', __('ผู้จ่ายสินค้าไม่สามารถยืนยันรับสินค้าแทนผู้รับได้'));
+        }
+        if (!in_array($req->status, ['disbursed', 'partially_disbursed'], true)) {
             return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
         }
         if (!$req->received_attachment) {
             return redirect()->back()->with('error', __('กรุณาแนบหลักฐานการรับสินค้าก่อนกดรับสินค้า'));
         }
-        $req->status = 'completed';
-        $req->received_by = \Auth::id();
-        $req->received_at = now();
-        $req->recorded_by = \Auth::id();
-        $req->recorded_at = now();
-        $req->save();
-        return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', __('บันทึกการรับสินค้าเรียบร้อย'));
+
+        try {
+            $updated = $this->requisitionE2eService->confirmReceipt($req, (int) \Auth::id());
+            return redirect()->route('stock-requisition.show', encrypt($updated->id))->with('success', __('บันทึกการรับสินค้าเรียบร้อย'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
     }
 
     public function updatePayrollDeduction(Request $request, $id)
@@ -797,6 +838,43 @@ class StockRequisitionController extends Controller
         $this->stockRequisitionPayrollDeductionService->applySettings($req, $mode, $installments);
 
         return redirect()->back()->with('success', __('บันทึกการหักเงินเดือนจากใบเบิกแล้ว'));
+    }
+
+    protected function validateWarehouseItemsExist(array $items, int $warehouseId, int $parentId): ?string
+    {
+        $stockItemIds = collect($items)->pluck('stock_item_id')->unique()->filter()->values();
+        foreach ($stockItemIds as $stockItemId) {
+            $exists = StockItem::where('id', $stockItemId)
+                ->where('parent_id', $parentId)
+                ->where('warehouse_id', $warehouseId)
+                ->exists();
+            if (!$exists) {
+                return __('ไม่พบอุปกรณ์ในคลังที่เลือก');
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Collect human-readable shortage warnings without blocking requisition creation (Flow 01 -> Flow 02 Shortage PR).
+     *
+     * @return array<int, string>
+     */
+    protected function collectStockShortageWarnings(array $items, int $warehouseId, int $parentId): array
+    {
+        $warnings = [];
+        $grouped = collect($items)->groupBy('stock_item_id')->map(fn ($g) => $g->sum(fn ($r) => (int) ($r['quantity'] ?? 0)));
+        foreach ($grouped as $stockItemId => $totalQty) {
+            $stockItem = StockItem::where('id', $stockItemId)
+                ->where('parent_id', $parentId)
+                ->where('warehouse_id', $warehouseId)
+                ->first();
+            if ($stockItem && (int) $stockItem->quantity < $totalQty) {
+                $name = $stockItem->name . ($stockItem->size ? ' (' . $stockItem->size . ')' : '');
+                $warnings[] = sprintf('%s (มี %d / ขอเบิก %d)', $name, (int) $stockItem->quantity, (int) $totalQty);
+            }
+        }
+        return $warnings;
     }
 
     protected function validateStockAvailability(array $items, int $warehouseId, int $parentId): ?string

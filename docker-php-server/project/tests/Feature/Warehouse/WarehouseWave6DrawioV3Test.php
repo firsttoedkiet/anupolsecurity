@@ -174,12 +174,17 @@ class WarehouseWave6DrawioV3Test extends TestCase
             $disbursedHigh = $service->disburse($approvedHigh, $disburserUser->id, null, 'courier');
             $this->assertSame('pending_deduction', $disbursedHigh->payroll_deduction_status);
 
-            // Confirm receipt chargeable -> payroll_deduction_status = 'deducted', profit = 5*(1500-1000) = 2500
+            // Confirm receipt chargeable -> stays 'pending_deduction' until Finance confirms, profit = 5*(1500-1000) = 2500
             $completedHigh = $service->confirmReceipt($disbursedHigh, $requesterUser->id);
             $this->assertSame('completed', $completedHigh->status);
-            $this->assertSame('deducted', $completedHigh->payroll_deduction_status);
-            $this->assertNotNull($completedHigh->payroll_notified_at);
+            $this->assertSame('pending_deduction', $completedHigh->payroll_deduction_status);
+            $this->assertNull($completedHigh->payroll_notified_at);
             $this->assertSame(2500.0, (float) $completedHigh->total_profit_amount);
+
+            // Finance confirms payroll deduction -> becomes 'deducted' with payroll_notified_at
+            $deductedHigh = $service->confirmPayrollDeductionAndNotify($completedHigh, $execUser->id, '2026-12');
+            $this->assertSame('deducted', $deductedHigh->payroll_deduction_status);
+            $this->assertNotNull($deductedHigh->payroll_notified_at);
         } finally {
             DB::rollBack();
         }
@@ -309,24 +314,26 @@ class WarehouseWave6DrawioV3Test extends TestCase
             $this->assertNull($resubmitted->sendback_reason);
             $this->assertSame(220.0, (float) $resubmitted->resale_price);
 
-            // Stage 3c: Approver approves with signature
+            // Stage 3c: Approver approves with signature (does NOT receive -2ND stock until Stage 4)
             $approved = $service->approveBuyback($resubmitted, 20, 0.5, 220, 0, 'ApproverSig');
             $this->assertSame('approved', $approved->approval_status);
             $this->assertSame('ApproverSig', $approved->approval_signature);
+            $this->assertNull($approved->second_hand_stock_item_id);
 
-            // Stage 4: Warehouse Intake (verifies without duplicating -2ND stock, and blocks double intake)
-            $qtyBeforeIntake = (int) StockItem::findOrFail($approved->second_hand_stock_item_id)->quantity;
+            // Stage 4: Warehouse Intake is the sole place creating & receiving -2ND stock, and blocks double intake
             $intaken = $service->warehouseIntake($approved, 30);
             $this->assertSame('received', $intaken->warehouse_intake_status);
             $this->assertSame(30, (int) $intaken->warehouse_verified_by);
             $this->assertNotNull($intaken->warehouse_verified_at);
-            $this->assertSame($qtyBeforeIntake, (int) StockItem::findOrFail($approved->second_hand_stock_item_id)->quantity);
+            $this->assertNotNull($intaken->second_hand_stock_item_id);
+            $this->assertSame(2, (int) StockItem::findOrFail($intaken->second_hand_stock_item_id)->quantity);
 
             try {
                 $service->warehouseIntake($intaken, 30);
                 $this->fail('Expected duplicate warehouseIntake to be blocked');
             } catch (InvalidArgumentException $e) {
                 $this->assertSame('received', $intaken->fresh()->warehouse_intake_status);
+                $this->assertSame(2, (int) StockItem::findOrFail($intaken->second_hand_stock_item_id)->quantity);
             }
 
             // Stage 5: Finance payout -> paid + duplicate guard

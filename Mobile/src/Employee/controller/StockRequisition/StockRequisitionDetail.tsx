@@ -202,14 +202,14 @@ const StockRequisitionDetail = () => {
   const canUploadSigned =
     detail?.status === "submitted" && !detail?.signed_attachment_url;
   const canDisburse =
-    detail?.status === "submitted" ||
-    detail?.status === "approved";
+    detail?.status === "approved" ||
+    detail?.status === "partially_disbursed";
   const canConfirmReceiptAction =
     typeof detail?.can_confirm_receipt === "boolean"
       ? detail.can_confirm_receipt
       : ["disbursed", "partially_disbursed"].includes(detail?.status) &&
         !detail?.is_receipt_confirmed &&
-        detail?.discrepancy_status !== "open";
+        !["open", "reported"].includes(detail?.discrepancy_status);
   const canReportDiscrepancyAction =
     typeof detail?.can_report_discrepancy === "boolean"
       ? detail.can_report_discrepancy
@@ -373,7 +373,9 @@ const StockRequisitionDetail = () => {
                 {detail.discrepancy_type_label ||
                   (detail.discrepancy_type === "wrong_item"
                     ? "ได้รับสินค้าผิดรายการ"
-                    : "ได้รับสินค้าไม่ครบตามใบเบิก")}
+                    : detail.discrepancy_type === "both"
+                      ? "ได้รับไม่ครบและไม่ตรงรายการ"
+                      : "ได้รับสินค้าไม่ครบตามใบเบิก")}
               </Typography>
               {detail.discrepancy_notes && (
                 <Typography sx={{ fontSize: 13, mt: 0.5 }}>

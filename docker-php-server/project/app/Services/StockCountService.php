@@ -245,10 +245,19 @@ class StockCountService
                     continue;
                 }
 
+                if ($locked->freeze_stock_movements) {
+                    $targetQty = (int) $countItem->counted_qty;
+                } else {
+                    $currentItem = StockItem::where('id', (int) $countItem->stock_item_id)
+                        ->lockForUpdate()
+                        ->firstOrFail();
+                    $targetQty = max(0, (int) $currentItem->quantity + (int) $countItem->diff_qty);
+                }
+
                 $reason = $countItem->adjustment_reason ?: ('อนุมัติปรับยอดตรวจนับ ' . $locked->count_no);
                 $this->stockMovementService->adjust(
                     (int) $countItem->stock_item_id,
-                    (int) $countItem->counted_qty,
+                    $targetQty,
                     $reason,
                     (int) $locked->parent_id,
                     $approverId,
@@ -314,6 +323,54 @@ class StockCountService
             $locked->hold_reason = $trimmed;
             $locked->held_by = $userId;
             $locked->held_at = now();
+            $locked->save();
+
+            return $locked->fresh('items.stockItem');
+        }, 3);
+    }
+
+    /**
+     * Flow 04 (D2): Resume a stock count from 'on_hold' to either 'verified_pending_approval' or 'recount'.
+     * Enforces SoD and appends an audit note to hold_reason.
+     *
+     * @throws InvalidArgumentException
+     */
+    public function resumeFromHold(StockCount $count, int $userId, string $targetStatus, ?string $note = null): StockCount
+    {
+        if (!in_array($targetStatus, ['verified_pending_approval', 'recount'], true)) {
+            throw new InvalidArgumentException('สถานะปลายทางไม่ถูกต้อง (ต้องเป็น verified_pending_approval หรือ recount)');
+        }
+
+        $trimmedNote = trim((string) $note);
+
+        return DB::transaction(function () use ($count, $userId, $targetStatus, $trimmedNote) {
+            $locked = StockCount::with('items')->lockForUpdate()->findOrFail($count->id);
+
+            if ($locked->status !== 'on_hold') {
+                throw new InvalidArgumentException('สามารถดำเนินการต่อได้เฉพาะใบตรวจนับที่อยู่ในสถานะพักรายการ (On Hold) เท่านั้น');
+            }
+
+            if ($targetStatus === 'verified_pending_approval') {
+                if ($locked->counted_by !== null && (int) $locked->counted_by === $userId) {
+                    throw new InvalidArgumentException('ผู้ตรวจนับไม่สามารถปลดพักเพื่อส่งอนุมัติปรับยอดของตนเองได้');
+                }
+                if ($locked->verified_by === null) {
+                    $locked->verified_by = $userId;
+                    $locked->verified_at = now();
+                }
+            } else {
+                $locked->recount_count = ((int) ($locked->recount_count ?? 0)) + 1;
+                $locked->reject_reason = $trimmedNote !== ''
+                    ? $trimmedNote
+                    : ($locked->hold_reason ?: 'ส่งกลับให้นับซ้ำหลังปลดพักรายการ');
+            }
+
+            if ($trimmedNote !== '') {
+                $prefix = $locked->hold_reason ? ($locked->hold_reason . ' | ') : '';
+                $locked->hold_reason = $prefix . '[ปลดพัก: ' . $trimmedNote . ']';
+            }
+
+            $locked->status = $targetStatus;
             $locked->save();
 
             return $locked->fresh('items.stockItem');

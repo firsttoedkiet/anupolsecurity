@@ -105,14 +105,14 @@
                     default => 0,
                 };
             @endphp
-            <div class="card mt-3">
+            <div class="card mt-3 {{ config('warehouse.asset_transfer_enabled') || collect($transfers ?? [])->isNotEmpty() ? '' : 'd-none' }}">
                 <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <h5 class="mb-0">{{ __('การคืนและย้ายอุปกรณ์ประจำหน้างาน') }}</h5>
-                    @can('edit unit asset register')
+                    @if (config('warehouse.asset_transfer_enabled') && Gate::check('edit unit asset register'))
                     <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createTransferRequestModal">
                         + {{ __('สร้างคำขอคืน/ย้ายอุปกรณ์') }}
                     </button>
-                    @endcan
+                    @endif
                 </div>
                 <div class="card-body">
                     <div class="wh-stepper">

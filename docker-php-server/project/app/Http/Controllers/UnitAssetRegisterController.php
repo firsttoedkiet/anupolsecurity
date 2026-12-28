@@ -137,6 +137,9 @@ class UnitAssetRegisterController extends Controller
 
     public function transferForm(int $unit_asset_register): View|RedirectResponse
     {
+        if (!config('warehouse.asset_transfer_enabled')) {
+            return redirect()->route('unit-asset-register.index')->with('error', __('ปิดใช้การคืนหรือย้ายอุปกรณ์อยู่'));
+        }
         if (! \Auth::user()->can('edit unit asset register')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
@@ -156,6 +159,9 @@ class UnitAssetRegisterController extends Controller
 
     public function transfer(Request $request, int $unit_asset_register): RedirectResponse
     {
+        if (!config('warehouse.asset_transfer_enabled')) {
+            return redirect()->route('unit-asset-register.index')->with('error', __('ปิดใช้การคืนหรือย้ายอุปกรณ์อยู่'));
+        }
         if (! \Auth::user()->can('edit unit asset register')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }

@@ -110,7 +110,8 @@ class WarehouseWave4E2eFlowTest extends TestCase
             $this->assertSame('deducted', $paid->payroll_deduction_status);
             $this->assertSame($period, $paid->payroll_period);
             $this->assertNotNull($paid->payroll_notified_at);
-            $this->assertSame(1500.0, (float) $paid->total_profit_amount); // 10 * (350 - 200)
+            // เรียกเก็บ 10 ชิ้น แต่จ่ายออกจากคลังจริง 11 ชิ้นรวมของทดแทน
+            $this->assertSame(1300.0, (float) $paid->total_profit_amount); // 10 * 350 - 11 * 200
         } finally {
             DB::rollBack();
         }

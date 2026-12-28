@@ -163,6 +163,10 @@ class FinanceThreeWayMatchService
 
             $lockedGr->save();
 
+            if ($lockedGr->three_way_match_status === 'on_hold') {
+                $this->notify($lockedGr, ['create purchase order'], 'เอกสารไม่ตรง พักจ่าย', 'พักจ่ายเงิน เหตุผล: ' . $lockedGr->hold_reason . ' กรุณาประสานผู้ขายแก้ใบแจ้งหนี้');
+            }
+
             return $lockedGr->fresh(['purchaseOrder', 'items.purchaseOrderItem', 'verifier']);
         });
     }
@@ -218,9 +222,24 @@ class FinanceThreeWayMatchService
                 $lockedGr->finance_notes = $data['finance_notes'];
             }
             $lockedGr->save();
+            $this->notify($lockedGr, ['verify 3way match'], 'ใบแจ้งหนี้แก้ไขแล้วรอตรวจ', 'ส่งใบแจ้งหนี้ ' . $invoiceNo . ' ฉบับแก้ไขแล้ว กรุณาตรวจเอกสารอีกครั้ง');
 
             return $lockedGr->fresh(['purchaseOrder', 'items.purchaseOrderItem', 'verifier']);
         });
+    }
+
+    /** @param list<string> $permissions */
+    protected function notify(GoodsReceipt $gr, array $permissions, string $title, string $text): void
+    {
+        app(WarehouseNotifier::class)->sendToPermissions(
+            (int) $gr->parent_id,
+            $permissions,
+            $title . ': ' . $gr->reference_no,
+            $gr->reference_no . ' ' . $text,
+            route('goods-receipt.show', encrypt($gr->id)),
+            'goods_receipt',
+            (int) $gr->id
+        );
     }
 
     /**

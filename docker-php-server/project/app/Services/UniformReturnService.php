@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\StockItem;
 use App\Models\StockMovement;
 use App\Models\UniformReturn;
+use App\Services\Warehouse\WarehouseNotifier;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -183,8 +184,13 @@ class UniformReturnService
      *
      * @param array<string, mixed> $data
      */
-    public function submitBuybackRequest(array $data, int $parentId, int $proposedBy): UniformReturn
+    public function submitBuybackRequest(array $data, int $parentId, int $proposedBy, ?UniformReturn $request = null): UniformReturn
     {
+        if ($request) {
+            // ผู้ขายคืนและใบเบิกอ้างอิงมาจากคำขอของพนักงาน แก้ไม่ได้
+            $data['guard_user_id'] = $request->guard_user_id;
+            $data['source_requisition_id'] = $request->source_requisition_id;
+        }
         $quantity = (int) ($data['quantity'] ?? 0);
         if ($quantity <= 0) {
             throw new InvalidArgumentException(__('จำนวนที่รับคืนต้องมากกว่า 0'));
@@ -201,7 +207,14 @@ class UniformReturnService
             throw new InvalidArgumentException(__('อายุงานไม่ถึงเกณฑ์รับคืนชุด (ขั้นต่ำ :months เดือน)', ['months' => $minMonths]));
         }
 
-        return DB::transaction(function () use ($data, $parentId, $proposedBy, $quantity, $conditionStatus, $monthsWorked) {
+        return DB::transaction(function () use ($data, $parentId, $proposedBy, $quantity, $conditionStatus, $monthsWorked, $request) {
+            $lockedRequest = $request ? UniformReturn::lockForUpdate()->findOrFail($request->id) : null;
+            if ($lockedRequest && $lockedRequest->approval_status !== 'requested') {
+                throw new InvalidArgumentException(__('คำขอนี้ตรวจสภาพไปแล้ว'));
+            }
+            if ($lockedRequest && (int) $lockedRequest->guard_user_id === $proposedBy) {
+                throw new InvalidArgumentException(__('ผู้ขอขายคืนตรวจสภาพชุดของตนเองไม่ได้'));
+            }
             $sourceItem = StockItem::where('parent_id', $parentId)->findOrFail((int) $data['stock_item_id']);
             $originalPrice = isset($data['original_price']) && $data['original_price'] !== '' && $data['original_price'] !== null
                 ? (float) $data['original_price']
@@ -216,11 +229,9 @@ class UniformReturnService
                 ? (float) $data['resale_price']
                 : round($originalPrice * (float) config('warehouse.second_hand_price_rate', 0.5), 2);
 
-            $this->assertWithinIssuedQuantity($data, $sourceItem, $quantity, $parentId);
+            $this->assertWithinIssuedQuantity($data, $sourceItem, $quantity, $parentId, $lockedRequest?->id);
 
-            return UniformReturn::create([
-                'parent_id' => $parentId,
-                'return_no' => UniformReturn::generateReturnNo($parentId),
+            $attributes = [
                 'guard_user_id' => (int) $data['guard_user_id'],
                 'source_requisition_id' => !empty($data['source_requisition_id']) ? (int) $data['source_requisition_id'] : null,
                 'stock_item_id' => $sourceItem->id,
@@ -240,10 +251,94 @@ class UniformReturnService
                 'approval_status' => $conditionStatus === 'usable' ? 'pending' : 'rejected',
                 'proposed_by' => $proposedBy,
                 'returned_at' => $data['returned_at'] ?? now()->toDateString(),
-                'created_by' => $proposedBy,
+                'notes' => $data['notes'] ?? null,
+            ];
+            if ($lockedRequest) {
+                $lockedRequest->update($attributes);
+                $return = $lockedRequest;
+            } else {
+                $return = UniformReturn::create($attributes + [
+                    'parent_id' => $parentId,
+                    'return_no' => UniformReturn::generateReturnNo($parentId),
+                    'created_by' => $proposedBy,
+                ]);
+            }
+
+            if ($conditionStatus === 'usable') {
+                $this->notifyOffer($return);
+            } else {
+                $this->notifyEmployee($return, 'ชุดที่ขอขายคืนไม่ผ่านการตรวจ', 'ไม่ผ่านการตรวจ เหตุผล: ' . $return->rejection_reason . ' กรุณารับชุดคืนจากคลัง');
+            }
+
+            return $return;
+        }, 3);
+    }
+
+    /**
+     * Flow 03.2: พนักงานส่งคำขอขายคืนเอง คลังตรวจสภาพและตีราคาในขั้นถัดไป
+     *
+     * @param array<string, mixed> $data
+     */
+    public function requestBuyback(array $data, int $parentId, int $employeeId): UniformReturn
+    {
+        $line = $this->getEmployeeRequisitionHistory($employeeId, $parentId)
+            ->first(fn ($row) => $row['requisition_id'] === (int) $data['source_requisition_id'] && $row['stock_item_id'] === (int) $data['stock_item_id']);
+        if (!$line) {
+            throw new InvalidArgumentException(__('ไม่พบชุดนี้ในประวัติการเบิกของคุณ กรุณาติดต่อคลัง'));
+        }
+        $quantity = (int) $data['quantity'];
+        if ($quantity <= 0) {
+            throw new InvalidArgumentException(__('จำนวนที่รับคืนต้องมากกว่า 0'));
+        }
+
+        return DB::transaction(function () use ($data, $parentId, $employeeId, $line, $quantity) {
+            $item = StockItem::where('parent_id', $parentId)->lockForUpdate()->findOrFail((int) $line['stock_item_id']);
+            $this->assertWithinIssuedQuantity(['guard_user_id' => $employeeId, 'source_requisition_id' => $line['requisition_id']], $item, $quantity, $parentId);
+
+            $return = UniformReturn::create([
+                'parent_id' => $parentId,
+                'return_no' => UniformReturn::generateReturnNo($parentId),
+                'guard_user_id' => $employeeId,
+                'source_requisition_id' => $line['requisition_id'],
+                'stock_item_id' => $item->id,
+                'quantity' => $quantity,
+                'condition_status' => 'usable',
+                'months_worked' => 0,
+                'original_price' => $line['original_price'],
+                'refund_rate' => (float) config('warehouse.uniform_refund_rate', 0.5),
+                'refund_amount' => 0,
+                'credit_amount' => 0,
+                'resale_price' => 0,
+                'accounting_status' => 'pending_accounting',
+                'approval_status' => 'requested',
+                'returned_at' => now()->toDateString(),
+                'created_by' => $employeeId,
                 'notes' => $data['notes'] ?? null,
             ]);
+            $this->notifyPermission($return, 'manage stock', 'คำขอขายคืนชุดรอตรวจสภาพ', 'พนักงานขอขายคืน ' . $item->name . ' ' . $quantity . ' ชิ้น กรุณารับของและตรวจสภาพ');
+
+            return $return;
         }, 3);
+    }
+
+    protected function notifyOffer(UniformReturn $return): void
+    {
+        $this->notifyEmployee($return, 'ข้อเสนอรับซื้อคืนชุด', 'คลังเสนอรับซื้อคืน ' . number_format((float) $return->refund_amount, 2) . ' บาท กรุณาตกลงหรือไม่ตกลง');
+    }
+
+    protected function notifyEmployee(UniformReturn $return, string $title, string $text): void
+    {
+        $this->notifyUser((int) $return->guard_user_id, $return, $title, $text);
+    }
+
+    protected function notifyUser(?int $userId, UniformReturn $return, string $title, string $text): void
+    {
+        app(WarehouseNotifier::class)->send($userId, $title . ': ' . $return->return_no, $return->return_no . ' ' . $text, route('uniform-return.show', $return->id), 'uniform_return', (int) $return->id);
+    }
+
+    protected function notifyPermission(UniformReturn $return, string $permission, string $title, string $text): void
+    {
+        app(WarehouseNotifier::class)->sendToPermissions((int) $return->parent_id, [$permission], $title . ': ' . $return->return_no, $return->return_no . ' ' . $text, route('uniform-return.show', $return->id), 'uniform_return', (int) $return->id);
     }
 
     /**
@@ -279,6 +374,7 @@ class UniformReturnService
                 $locked->refund_amount = round((float) $locked->original_price * (int) $locked->quantity * $rate, 2);
                 $this->resetEmployeeAgreement($locked);
                 $locked->save();
+                $this->notifyOffer($locked);
 
                 return $locked->fresh(['guardUser', 'stockItem', 'secondHandStockItem']);
             }
@@ -305,6 +401,7 @@ class UniformReturnService
                 $locked->warehouse_intake_status = 'pending_intake';
             }
             $locked->save();
+            $this->notifyPermission($locked, 'manage stock', 'รับซื้อคืนอนุมัติแล้ว รอตรวจนับรับเข้า', 'อนุมัติแล้ว กรุณาตรวจนับและรับเข้าคลังมือสอง');
 
             return $locked->fresh(['guardUser', 'stockItem', 'secondHandStockItem']);
         }, 3);
@@ -357,6 +454,11 @@ class UniformReturnService
                 $locked->notes = trim(($locked->notes ? $locked->notes . "\n" : '') . trim($notes));
             }
             $locked->save();
+            if ($agreed) {
+                $this->notifyPermission($locked, 'approve uniform buyback', 'คำขอรับซื้อคืนรออนุมัติ', 'พนักงานตกลงขายคืนแล้ว กรุณาพิจารณาอนุมัติ');
+            } else {
+                $this->notifyUser((int) $locked->proposed_by, $locked, 'พนักงานไม่ตกลงขายคืน', 'พนักงานไม่ตกลงขายคืน กรุณาคืนชุดให้พนักงาน');
+            }
 
             return $locked->fresh(['guardUser', 'stockItem', 'secondHandStockItem']);
         }, 3);
@@ -388,6 +490,7 @@ class UniformReturnService
             $locked->approval_status = 'sent_back';
             $locked->sendback_reason = $trimmed;
             $locked->save();
+            $this->notifyUser((int) ($locked->proposed_by ?: $locked->created_by), $locked, 'คำขอรับซื้อคืนถูกส่งกลับแก้ไข', 'ถูกส่งกลับแก้ไข เหตุผล: ' . $trimmed);
 
             return $locked->fresh(['guardUser', 'stockItem', 'secondHandStockItem']);
         }, 3);
@@ -443,6 +546,11 @@ class UniformReturnService
             $locked->approval_status = 'pending';
             $locked->sendback_reason = null;
             $locked->save();
+            if ($locked->employee_agreed === true) {
+                $this->notifyPermission($locked, 'approve uniform buyback', 'คำขอรับซื้อคืนรออนุมัติ', 'แก้ไขและส่งใหม่แล้ว กรุณาพิจารณาอนุมัติ');
+            } else {
+                $this->notifyOffer($locked);
+            }
 
             return $locked->fresh(['guardUser', 'stockItem', 'secondHandStockItem']);
         }, 3);
@@ -566,6 +674,7 @@ class UniformReturnService
                 $locked->finance_review_status = 'pending';
             }
             $locked->save();
+            $this->notifyPermission($locked, 'verify 3way match', 'รับซื้อคืนรอจ่ายเงิน', 'รับเข้าคลังแล้ว รอจ่าย ' . number_format((float) $locked->credit_amount, 2) . ' บาท');
 
             return $locked->fresh(['guardUser', 'stockItem', 'secondHandStockItem']);
         }, 3);
@@ -630,6 +739,9 @@ class UniformReturnService
 
             $locked->notes = trim(($locked->notes ? $locked->notes . "\n" : '') . '[คลังแจ้งตรวจนับไม่ตรง] ' . $trimmed);
             $locked->save();
+            if ($returnToSentBack && (int) $locked->proposed_by !== $userId) {
+                $this->notifyUser((int) $locked->proposed_by, $locked, 'คำขอรับซื้อคืนถูกส่งกลับแก้ไข', 'คลังตรวจนับไม่ตรง เหตุผล: ' . $trimmed);
+            }
 
             return $locked->fresh(['guardUser', 'stockItem', 'secondHandStockItem']);
         }, 3);
@@ -698,6 +810,11 @@ class UniformReturnService
             }
 
             $locked->save();
+            if ($action === 'paid') {
+                $this->notifyEmployee($locked, 'จ่ายเงินรับซื้อคืนชุดแล้ว', 'จ่ายเงิน ' . number_format((float) $locked->finance_paid_amount, 2) . ' บาทแล้ว');
+            } elseif ($action === 'fix_required') {
+                $this->notifyPermission($locked, 'manage stock', 'การเงินพักจ่ายรับซื้อคืน', 'การเงินพักจ่าย กรุณาตรวจสอบ: ' . $locked->finance_payment_info);
+            }
 
             return $locked->fresh(['guardUser', 'stockItem', 'secondHandStockItem']);
         }, 3);
@@ -728,6 +845,7 @@ class UniformReturnService
             $locked->rejection_reason = $trimmed;
             $locked->credit_amount = 0;
             $locked->save();
+            $this->notifyEmployee($locked, 'คำขอขายคืนชุดไม่ได้รับอนุมัติ', 'ไม่ได้รับอนุมัติ เหตุผล: ' . $trimmed . ' กรุณารับชุดคืนจากคลัง');
 
             return $locked;
         }, 3);

@@ -21,10 +21,12 @@
                         </div>
                         <div class="col-auto">
                             <a href="{{ route('purchase-order.index') }}" class="btn btn-light">{{ __('Cancel') }}</a>
+                            @if (config('warehouse.emergency_po_enabled'))
                             <a href="{{ route('purchase-order.create') }}" class="btn btn-secondary">
                                 <i class="ti ti-circle-plus align-text-bottom"></i>
-                                {{ __('สร้างใบสั่งซื้อแบบปกติ') }}
+                                {{ __('สร้างใบสั่งซื้อฉุกเฉิน') }}
                             </a>
+                            @endif
                         </div>
                     </div>
                 </div>

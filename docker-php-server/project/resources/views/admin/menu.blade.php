@@ -512,7 +512,7 @@
                                 'vendor.index', 'vendor.create', 'vendor.edit', 'vendor.show',
                                 'stock-reports.aging',
                                 'stock-requisition.new-site-check',
-                                'uniform-return.index', 'uniform-return.create', 'uniform-return.show',
+                                'uniform-return.index', 'uniform-return.create', 'uniform-return.request', 'uniform-return.show',
                                 'stock-count.index', 'stock-count.create', 'stock-count.count-form', 'stock-count.show',
                                 'unit-asset-register.site-report', 'unit-asset-register.transfer-form',
                                 'stock.barcodes.print',
@@ -596,9 +596,9 @@
                                         <a class="pc-link" href="{{ route('stock-requisition.new-site-check') }}">{{ __('ตรวจสต็อกเปิดหน่วยงานใหม่') }}</a>
                                     </li>
                                 @endif
-                                @if (Gate::check('manage stock') || Gate::check('approve uniform buyback') || Gate::check('verify 3way match') || Gate::check('manage expense') || Gate::check('manage purchase tax report'))
+                                @if (Gate::check('manage stock') || Gate::check('create stock requisition') || Gate::check('manage stock requisition') || Gate::check('approve uniform buyback') || Gate::check('verify 3way match') || Gate::check('manage expense') || Gate::check('manage purchase tax report'))
                                     <li
-                                        class="pc-item {{ in_array($routeName, ['uniform-return.index', 'uniform-return.create', 'uniform-return.show']) ? 'active' : '' }}">
+                                        class="pc-item {{ in_array($routeName, ['uniform-return.index', 'uniform-return.create', 'uniform-return.request', 'uniform-return.show']) ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('uniform-return.index') }}">{{ __('รับคืนชุดมือสอง') }}</a>
                                     </li>
                                 @endif
@@ -608,7 +608,7 @@
                                         <a class="pc-link" href="{{ route('stock-count.index') }}">{{ __('ตรวจนับสินค้า') }}</a>
                                     </li>
                                 @endif
-                                @if (Gate::check('manage unit asset register'))
+                                @if (config('warehouse.asset_transfer_enabled') && Gate::check('manage unit asset register'))
                                     <li
                                         class="pc-item {{ in_array($routeName, ['unit-asset-register.site-report', 'unit-asset-register.transfer-form']) ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('unit-asset-register.site-report') }}">{{ __('รายงานทรัพย์สินประจำหน้างาน') }}</a>

@@ -13,7 +13,9 @@
 @section('content')
     @php
         $prSig = app(\App\Services\PurchaseRequestSignatureImageService::class);
-        $prHasAllSigs = $prSig->hasAllSignatures($pr);
+        $prHasApproval = $prSig->hasApproverSignature($pr);
+        $canRejectPr = ($pr->status === 'draft' && Gate::check('edit purchase request'))
+            || ($pr->status === 'pending' && (Gate::check('approve purchase request') || Gate::check('edit purchase request')));
     @endphp
     <div class="row">
         <div class="col-12">
@@ -44,7 +46,7 @@
                                 {!! \Collective\Html\FormFacade::close() !!}
                                 <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectModal">{{ __('ปฏิเสธ') }}</button>
                             @endif
-                            @if ($pr->status === 'pending' && Gate::check('edit purchase request'))
+                            @if ($pr->status === 'pending' && $canRejectPr)
                                 <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectModal">{{ __('ปฏิเสธ') }}</button>
                             @endif
                             <a href="{{ route('purchase-request.print', encrypt($pr->id)) }}" target="_blank" class="btn btn-secondary btn-sm"><i class="ti ti-printer"></i> {{ __('พิมพ์') }}</a>
@@ -75,7 +77,7 @@
                     <div class="card border mb-3">
                         <div class="card-header py-2"><h6 class="mb-0">{{ __('ลายเซ็นในเอกสาร') }}</h6></div>
                         <div class="card-body">
-                            <p class="text-muted small">{{ __('ลงลายเซ็นครบทุกช่องแล้วกดบันทึกเพื่อส่งเอกสาร') }}</p>
+                            <p class="text-muted small">{{ __('หัวหน้าคลังลงลายเซ็นช่องผู้อนุมัติแล้วกดบันทึก ช่องอื่นไม่บังคับ') }}</p>
                             {{ \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['purchase-request.signatures', encrypt($pr->id)], 'id' => 'pr-sig-form']) }}
                             <div class="row g-3">
                                 <div class="col-md-4">
@@ -104,12 +106,12 @@
                                 </div>
                             </div>
                             <div class="mt-3">
-                                {{ \Collective\Html\FormFacade::submit(__('บันทึกและส่งเอกสาร'), ['class' => 'btn btn-primary btn-sm']) }}
+                                {{ \Collective\Html\FormFacade::submit(Gate::check('approve purchase request') ? __('บันทึกและอนุมัติ') : __('บันทึกลายเซ็น'), ['class' => 'btn btn-primary btn-sm']) }}
                             </div>
                             {{ \Collective\Html\FormFacade::close() }}
                         </div>
                     </div>
-                    @elseif ($pr->status === 'submitted' && $prHasAllSigs)
+                    @elseif ($pr->status === 'submitted' && $prHasApproval)
                     <div class="alert alert-success mb-3">
                         <strong>{{ __('ลายเซ็นในเอกสาร') }}:</strong>
                         <span class="d-block mt-2">
@@ -212,7 +214,7 @@
     </div>
     @endif
 
-    @if (in_array($pr->status, ['draft', 'pending']) && Gate::check('edit purchase request'))
+    @if ($canRejectPr)
     <div class="modal fade" id="rejectModal" tabindex="-1">
         <div class="modal-dialog">
             <div class="modal-content">
@@ -223,7 +225,7 @@
                 </div>
                 <div class="modal-body">
                     {{ \Collective\Html\FormFacade::label('reject_reason', __('เหตุผลการปฏิเสธ'), ['class' => 'form-label']) }}
-                    {{ \Collective\Html\FormFacade::textarea('reject_reason', null, ['class' => 'form-control', 'rows' => 3, 'placeholder' => __('ระบุเหตุผล (ถ้ามี)')]) }}
+                    {{ \Collective\Html\FormFacade::textarea('reject_reason', null, ['class' => 'form-control', 'rows' => 3, 'maxlength' => 2000, 'required' => 'required', 'placeholder' => __('กรุณาระบุเหตุผลที่ไม่อนุมัติ')]) }}
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>

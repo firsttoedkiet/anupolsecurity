@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptItem;
 use App\Models\PurchaseOrder;
+use App\Models\StockRequisition;
 use App\Services\Warehouse\WarehouseNotifier;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -102,29 +103,62 @@ class GoodsReceiptService
 
                 if ($po && $po->isFullyReceived()) {
                     $this->closeFullyReceived($po, $userId);
-
-                    if (
-                        Schema::hasColumn('purchase_requests', 'stock_requisition_id')
-                        && $po->purchaseRequest
-                        && $po->purchaseRequest->stock_requisition_id
-                    ) {
-                        $req = \App\Models\StockRequisition::find($po->purchaseRequest->stock_requisition_id);
-                        if ($req) {
-                            app(WarehouseNotifier::class)->send(
-                                $req->requester_id,
-                                'สินค้าตามใบสั่งซื้อรับเข้าคลังครบแล้ว',
-                                'PO ' . $po->reference_no . ' รับเข้าครบแล้ว พร้อมตรวจสต็อกสำหรับใบเบิก ' . $req->requisition_no,
-                                route('stock-requisition.show', encrypt($req->id)),
-                                'stock_requisition',
-                                (int) $req->id
-                            );
-                        }
-                    }
+                }
+                if ($po) {
+                    $this->notifyReceiptResult($po, $lockedGr);
                 }
             }
 
             return $lockedGr;
         }, 3);
+    }
+
+    /** แจ้งใบเบิกที่รอของและการเงินเมื่อมีของผ่านตรวจ และแจ้งจัดซื้อเมื่อมีของไม่ผ่าน */
+    protected function notifyReceiptResult(PurchaseOrder $po, GoodsReceipt $gr): void
+    {
+        $notifier = app(WarehouseNotifier::class);
+        $grUrl = route('goods-receipt.show', encrypt($gr->id));
+        $accepted = (float) $gr->items->sum('received_quantity');
+        $failed = $gr->items->filter(fn ($i) => (float) $i->claim_qty + (float) $i->quarantine_qty > 0);
+
+        if ($failed->isNotEmpty()) {
+            $list = $failed->map(fn ($i) => $i->item_name . ' ' . (float) ($i->claim_qty + $i->quarantine_qty) . ' ' . $i->unit)->implode(', ');
+            $notifier->sendToPermissions(
+                (int) $gr->parent_id,
+                ['create purchase order'],
+                'ของไม่ผ่านตรวจรับ: ' . $gr->reference_no,
+                'PO ' . $po->reference_no . ' มีของไม่ผ่านตรวจรับ: ' . $list . ' กรุณาประสานผู้ขายส่งคืนหรือเปลี่ยน',
+                $grUrl,
+                'goods_receipt',
+                (int) $gr->id
+            );
+        }
+        if ($accepted <= 0) {
+            return;
+        }
+
+        $notifier->sendToPermissions(
+            (int) $gr->parent_id,
+            ['verify 3way match'],
+            'ใบรับของรอตรวจเอกสารจ่ายเงิน: ' . $gr->reference_no,
+            'PO ' . $po->reference_no . ' รับของแล้ว กรุณาตรวจใบสั่งซื้อ ใบรับของ และใบแจ้งหนี้',
+            $grUrl,
+            'goods_receipt',
+            (int) $gr->id
+        );
+
+        $req = $po->purchaseRequest?->stock_requisition_id
+            ? StockRequisition::find($po->purchaseRequest->stock_requisition_id)
+            : null;
+        if (!$req) {
+            return;
+        }
+        $full = $po->isFullyReceived();
+        $title = $full ? 'สินค้าตามใบสั่งซื้อรับเข้าคลังครบแล้ว' : 'สินค้าตามใบสั่งซื้อรับเข้าคลังบางส่วน';
+        $message = 'PO ' . $po->reference_no . ($full ? ' รับเข้าครบแล้ว' : ' รับเข้าบางส่วนแล้ว') . ' พร้อมตรวจสต็อกสำหรับใบเบิก ' . $req->requisition_no;
+        $reqUrl = route('stock-requisition.show', encrypt($req->id));
+        $notifier->send($req->requester_id, $title, $message, $reqUrl, 'stock_requisition', (int) $req->id);
+        $notifier->sendToPermissions((int) $req->parent_id, ['disburse stock requisition'], $title, $message, $reqUrl, 'stock_requisition', (int) $req->id);
     }
 
     /**

@@ -30,6 +30,11 @@ class StockRequisitionE2eService
     ) {
     }
 
+    public function notifySubmitted(StockRequisition $requisition): void
+    {
+        $this->coreService->notifySubmitted($requisition);
+    }
+
     public function headApprove(
         StockRequisition $requisition,
         int $userId,

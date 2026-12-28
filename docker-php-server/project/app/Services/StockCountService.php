@@ -6,6 +6,7 @@ use App\Models\StockCount;
 use App\Models\StockCountItem;
 use App\Models\StockItem;
 use App\Models\User;
+use App\Services\Warehouse\WarehouseNotifier;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
@@ -15,6 +16,36 @@ class StockCountService
     public function __construct(
         protected StockMovementService $stockMovementService
     ) {
+    }
+
+    protected function notifyPermission(StockCount $count, string $permission, string $title, string $text): void
+    {
+        app(WarehouseNotifier::class)->sendToPermissions(
+            (int) $count->parent_id,
+            [$permission],
+            $title . ': ' . $count->count_no,
+            $count->count_no . ' ' . $text,
+            route('stock-count.show', $count->id),
+            'stock_count',
+            (int) $count->id
+        );
+    }
+
+    /** แจ้งผู้นับและผู้สร้างใบว่าต้องนับใหม่ พร้อมเหตุผล */
+    protected function notifyCounter(StockCount $count, int $actorId, string $reason): void
+    {
+        foreach (array_unique(array_filter([(int) $count->counted_by, (int) $count->created_by])) as $userId) {
+            if ($userId !== $actorId) {
+                app(WarehouseNotifier::class)->send(
+                    $userId,
+                    'ใบตรวจนับต้องนับใหม่: ' . $count->count_no,
+                    $count->count_no . ' ถูกส่งกลับให้นับใหม่ เหตุผล: ' . $reason,
+                    route('stock-count.show', $count->id),
+                    'stock_count',
+                    (int) $count->id
+                );
+            }
+        }
     }
 
     /**
@@ -121,6 +152,7 @@ class StockCountService
             $locked->verified_at = null;
             $locked->status = 'counted';
             $locked->save();
+            $this->notifyPermission($locked, 'verify stock count', 'ใบตรวจนับรอตรวจผล', 'นับเสร็จแล้ว กรุณาตรวจผลนับ');
 
             return $locked->fresh('items.stockItem');
         }, 3);
@@ -203,6 +235,7 @@ class StockCountService
             $locked->verified_by = $userId;
             $locked->verified_at = now();
             $locked->save();
+            $this->notifyCounter($locked, $userId, $trimmed);
 
             return $locked;
         }, 3);
@@ -231,6 +264,9 @@ class StockCountService
             $locked->verified_at = now();
             $locked->status = $hasVariance ? 'verified_pending_approval' : 'verified';
             $locked->save();
+            if ($hasVariance) {
+                $this->notifyPermission($locked, 'approve stock count', 'ใบตรวจนับรออนุมัติปรับยอด', 'มีส่วนต่าง กรุณาพิจารณาอนุมัติปรับยอด');
+            }
 
             return $locked->fresh('items.stockItem');
         }, 3);
@@ -291,6 +327,9 @@ class StockCountService
             $locked->approved_at = now();
             $locked->status = 'verified';
             $locked->save();
+            if ($locked->needsAccounting()) {
+                $this->notifyPermission($locked, 'verify 3way match', 'ส่วนต่างตรวจนับรอบันทึกบัญชี', 'ปรับยอดแล้ว กรุณาบันทึกบัญชีมูลค่าส่วนต่าง');
+            }
 
             return $locked->fresh('items.stockItem');
         }, 3);
@@ -336,6 +375,7 @@ class StockCountService
             $locked->verified_by = $userId;
             $locked->verified_at = now();
             $locked->save();
+            $this->notifyCounter($locked, $userId, $trimmed);
 
             return $locked;
         }, 3);
@@ -410,6 +450,11 @@ class StockCountService
 
             $locked->status = $targetStatus;
             $locked->save();
+            match ($targetStatus) {
+                'recount' => $this->notifyCounter($locked, $userId, (string) $locked->reject_reason),
+                'counted' => $this->notifyPermission($locked, 'verify stock count', 'ใบตรวจนับรอตรวจผล', 'ปลดพักแล้ว กรุณาตรวจผลนับ'),
+                default => $this->notifyPermission($locked, 'approve stock count', 'ใบตรวจนับรออนุมัติปรับยอด', 'ปลดพักแล้ว กรุณาพิจารณาอนุมัติปรับยอด'),
+            };
 
             return $locked->fresh('items.stockItem');
         }, 3);

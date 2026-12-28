@@ -28,11 +28,7 @@
                                 {{ Form::close() }}
                                 @if (Gate::check('create purchase order'))
                                     <div class="d-flex flex-wrap gap-2">
-                                        <a class="btn btn-sm btn-outline-secondary text-nowrap" href="{{ route('purchase-order.create-from-pr') }}">
-                                            <i class="ti ti-file-plus align-text-bottom"></i>
-                                            {{ __('สร้างจาก PR') }}
-                                        </a>
-                                        <a class="btn btn-sm btn-secondary text-nowrap" href="{{ route('purchase-order.create') }}">
+                                        <a class="btn btn-sm btn-secondary text-nowrap" href="{{ route('purchase-order.create-from-pr') }}">
                                             <i class="ti ti-circle-plus align-text-bottom"></i>
                                             {{ __('สร้างใบสั่งซื้อ') }}
                                         </a>

@@ -277,7 +277,8 @@ class StockRequisitionController extends Controller
 
     public function show($id)
     {
-        if (\Auth::user()->can('manage stock requisition')) {
+        // จัดซื้อเปิดดูใบที่ของไม่พอได้ เพื่อเปิดใบขอซื้อจากใบเบิก
+        if (\Auth::user()->can('manage stock requisition') || \Auth::user()->can('create purchase request')) {
             $id = decrypt($id);
             $req = StockRequisition::with(['requester', 'warehouse', 'items.stockItem', 'approver', 'disburser', 'receiver'])
                 ->where('parent_id', parentId())
@@ -478,13 +479,7 @@ class StockRequisitionController extends Controller
             }
             $req->status = 'submitted';
             $req->save();
-            $this->notifyUsersByPermissions(
-                parentId(),
-                ['approve stock requisition', 'disburse stock requisition'],
-                __('ใบเบิกรออนุมัติ/จ่ายสินค้า: :no', ['no' => $req->requisition_no]),
-                __('มีใบเบิก :no รอตรวจสอบและจ่ายสินค้า', ['no' => $req->requisition_no]),
-                route('stock-requisition.show', encrypt($req->id))
-            );
+            $this->requisitionE2eService->notifySubmitted($req);
             return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', __('ส่งใบเบิกเรียบร้อย'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));

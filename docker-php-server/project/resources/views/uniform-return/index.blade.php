@@ -15,11 +15,16 @@
             <div class="card">
                 <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <h5 class="mb-0">{{ __('รายการรับคืนชุดมือสอง') }}</h5>
+                    <div class="d-flex flex-wrap gap-2">
+                    @if ($canRequest)
+                        <a href="{{ route('uniform-return.request') }}" class="btn btn-outline-secondary btn-sm text-nowrap">{{ __('ขอขายคืนชุดของฉัน') }}</a>
+                    @endif
                     @if (Auth::user()?->can('manage stock'))
                         <a href="{{ route('uniform-return.create') }}" class="btn btn-secondary btn-sm text-nowrap">
                             <i class="ti ti-circle-plus align-text-bottom"></i> {{ __('บันทึกรับคืนชุด') }}
                         </a>
                     @endif
+                    </div>
                 </div>
                 <div class="card-body pt-0">
                     <div class="table-responsive">
@@ -49,6 +54,7 @@
                                             'sent_back' => ['warning text-dark', __('ส่งกลับแก้ไข')],
                                             'rejected' => ['danger', __('ไม่อนุมัติ')],
                                             'cancelled' => ['secondary', __('ยกเลิก')],
+                                            'requested' => ['info text-dark', __('รอคลังตรวจสภาพ')],
                                             default => ['warning text-dark', __('รออนุมัติ')],
                                         };
                                     @endphp
@@ -67,7 +73,7 @@
                                         <td class="text-end wh-num">{{ number_format((float) $ret->resale_price, 2) }}</td>
                                         <td>
                                             <div class="d-flex flex-wrap gap-1">
-                                                @if (($ret->condition_status ?? 'usable') === 'usable')
+                                                @if ($approvalStatus !== 'requested' && ($ret->condition_status ?? 'usable') === 'usable')
                                                     @if ($empAgreed === true)
                                                         <span class="badge bg-info text-dark">{{ __('พนักงานตกลง') }}</span>
                                                     @elseif ($empAgreed === false)

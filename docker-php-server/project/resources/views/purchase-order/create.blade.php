@@ -19,7 +19,6 @@
                 <div class="alert alert-info mb-3">
                     <i class="ti ti-info-circle"></i>
                     {{ __('อ้างอิงจากใบขอสั่งซื้อ') }}: {{ $pr->reference_no ?? $pr->document_no }}
-                    <a href="{{ route('purchase-order.create') }}" class="btn btn-sm btn-outline-secondary ms-2">{{ __('สร้างแบบปกติ') }}</a>
                 </div>
             @endif
             <div class="card">
@@ -38,6 +37,7 @@
                             {{ Form::label('order_date', __('วันที่'), ['class' => 'form-label']) }}
                             {{ Form::date('order_date', $pr->request_date ?? date('Y-m-d'), ['class' => 'form-control', 'required' => true]) }}
                         </div>
+                        @if (config('warehouse.emergency_po_enabled'))
                         <div class="form-group col-md-6">
                             <label class="form-label d-block">{{ __('ใบสั่งซื้อฉุกเฉิน') }}</label>
                             <input type="hidden" name="is_emergency" value="0">
@@ -50,6 +50,7 @@
                             {{ Form::label('emergency_reason', __('เหตุผลฉุกเฉิน'), ['class' => 'form-label']) }} <span class="text-danger">*</span>
                             {{ Form::textarea('emergency_reason', old('emergency_reason'), ['class' => 'form-control', 'rows' => 2, 'id' => 'po_emergency_reason', 'placeholder' => __('ระบุเหตุผลความจำเป็นเร่งด่วน')]) }}
                         </div>
+                        @endif
                         <div class="form-group col-md-6">
                             <label class="form-label d-block">{{ __('ภาษีมูลค่าเพิ่ม (VAT)') }}</label>
                             <input type="hidden" name="is_vat_applicable" value="0">

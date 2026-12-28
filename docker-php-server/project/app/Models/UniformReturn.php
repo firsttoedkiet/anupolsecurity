@@ -85,6 +85,23 @@ class UniformReturn extends Model
         'settled' => 'ส่งบัญชี/เคลียร์ยอดแล้ว',
     ];
 
+    /** ขั้นที่กำลังรอ ใช้แสดงในรายการและภาพรวม */
+    public function stageLabel(): string
+    {
+        return match (true) {
+            $this->approval_status === 'requested' => 'รอคลังตรวจสภาพ',
+            $this->approval_status === 'cancelled' => 'พนักงานไม่ตกลง',
+            $this->approval_status === 'rejected' => 'ไม่อนุมัติ',
+            $this->approval_status === 'sent_back' => 'ส่งกลับแก้ไข',
+            $this->finance_review_status === 'paid' => 'จ่ายเงินแล้ว',
+            $this->finance_review_status === 'fix_required' => 'การเงินส่งกลับตรวจ',
+            $this->approval_status === 'approved' && $this->warehouse_intake_status !== 'received' => 'รอรับเข้าคลัง',
+            $this->approval_status === 'approved' => 'รอจ่ายเงิน',
+            $this->employee_agreed === null => 'รอพนักงานตกลง',
+            default => 'รออนุมัติ',
+        };
+    }
+
     public function guardUser()
     {
         return $this->belongsTo(User::class, 'guard_user_id');

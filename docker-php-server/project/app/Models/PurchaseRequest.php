@@ -41,8 +41,8 @@ class PurchaseRequest extends Model
 
     public static $statuses = [
         'draft' => 'แบบร่าง',
-        'pending' => 'รอเอกสารที่เซ็นแล้ว',
-        'submitted' => 'ส่งแล้ว',
+        'pending' => 'รอหัวหน้าคลังอนุมัติ',
+        'submitted' => 'อนุมัติแล้ว',
         'rejected' => 'ปฏิเสธ',
         'cancelled' => 'ยกเลิก',
     ];

@@ -1,0 +1,102 @@
+<?php
+
+namespace App\Services\Warehouse;
+
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseRequest;
+use Illuminate\Support\Facades\Auth;
+
+/**
+ * แจ้งเตือนขั้นตอนใบขอซื้อและใบสั่งซื้อตาม Flow 02
+ */
+class ProcurementNotifier
+{
+    public function __construct(private readonly WarehouseNotifier $notifier)
+    {
+    }
+
+    public function requestSubmitted(PurchaseRequest $pr): void
+    {
+        $this->toPermission($pr, 'approve purchase request', 'ใบขอซื้อรออนุมัติ', 'รอหัวหน้าคลังพิจารณา');
+    }
+
+    public function requestApproved(PurchaseRequest $pr): void
+    {
+        $this->toPermission($pr, 'create purchase order', 'ใบขอซื้ออนุมัติแล้ว', 'อนุมัติแล้ว กรุณาจัดทำใบสั่งซื้อ');
+    }
+
+    public function requestRejected(PurchaseRequest $pr): void
+    {
+        $this->toUsers($pr, [$pr->created_by, $pr->requester_id], 'ใบขอซื้อไม่ได้รับอนุมัติ', 'ไม่ได้รับอนุมัติ เหตุผล: ' . $pr->reject_reason . ' แก้ไขแล้วส่งใหม่หรือยกเลิกได้');
+    }
+
+    public function requestCancelled(PurchaseRequest $pr, string $previousStatus): void
+    {
+        $text = 'ถูกยกเลิก เหตุผล: ' . $pr->cancel_reason;
+        $this->toUsers($pr, [$pr->created_by, $pr->requester_id, $pr->stockRequisition?->requester_id], 'ยกเลิกใบขอซื้อ', $text);
+        // ร่างที่ยังไม่เคยส่ง ผู้อนุมัติยังไม่เกี่ยวข้อง
+        if ($previousStatus !== 'draft' || $pr->reject_reason) {
+            $this->toPermission($pr, 'approve purchase request', 'ยกเลิกใบขอซื้อ', $text);
+        }
+    }
+
+    public function orderSubmitted(PurchaseOrder $po): void
+    {
+        $this->toPermission($po, 'approve purchase order', 'ใบสั่งซื้อรอหัวหน้าคลังอนุมัติ', 'รอหัวหน้าคลังพิจารณา');
+    }
+
+    public function orderHeadApproved(PurchaseOrder $po): void
+    {
+        $this->toPermission($po, 'executive approve purchase order', 'ใบสั่งซื้อรอผู้บริหารอนุมัติ', 'หัวหน้าคลังอนุมัติแล้ว รอผู้บริหารพิจารณา');
+    }
+
+    public function orderApproved(PurchaseOrder $po): void
+    {
+        $this->toUsers($po, [$po->created_by], 'ใบสั่งซื้ออนุมัติแล้ว', 'ผู้บริหารอนุมัติแล้ว กรุณาส่งใบสั่งซื้อให้ผู้ขาย');
+    }
+
+    public function orderRejected(PurchaseOrder $po): void
+    {
+        $this->toUsers($po, [$po->created_by], 'ใบสั่งซื้อไม่ได้รับอนุมัติ', 'ไม่ได้รับอนุมัติ เหตุผล: ' . $po->reject_reason . ' แก้ไขแล้วส่งใหม่หรือยกเลิกได้');
+    }
+
+    public function orderCancelled(PurchaseOrder $po, string $previousStatus): void
+    {
+        $text = 'ถูกยกเลิก เหตุผล: ' . $po->cancel_reason;
+        $this->toUsers($po, [$po->created_by, $po->purchaseRequest?->created_by, $po->head_approved_by], 'ยกเลิกใบสั่งซื้อ', $text);
+        if ($previousStatus === 'pending_executive_approval') {
+            $this->toPermission($po, 'executive approve purchase order', 'ยกเลิกใบสั่งซื้อ', $text);
+        } elseif (!$po->head_approved_by && ($previousStatus !== 'draft' || $po->reject_reason)) {
+            $this->toPermission($po, 'approve purchase order', 'ยกเลิกใบสั่งซื้อ', $text);
+        }
+    }
+
+    private function toPermission(PurchaseRequest|PurchaseOrder $doc, string $permission, string $title, string $text): void
+    {
+        [$number, $url, $type] = $this->describe($doc);
+        $this->notifier->sendToPermissions((int) $doc->parent_id, [$permission], $title . ': ' . $number, $number . ' ' . $text, $url, $type, (int) $doc->id);
+    }
+
+    /** @param array<int, int|string|null> $userIds */
+    private function toUsers(PurchaseRequest|PurchaseOrder $doc, array $userIds, string $title, string $text): void
+    {
+        [$number, $url, $type] = $this->describe($doc);
+        foreach (array_unique(array_filter(array_map('intval', $userIds))) as $userId) {
+            if ($userId !== (int) Auth::id()) {
+                $this->notifier->send($userId, $title . ': ' . $number, $number . ' ' . $text, $url, $type, (int) $doc->id);
+            }
+        }
+    }
+
+    /** @return array{0: string, 1: string, 2: string} */
+    private function describe(PurchaseRequest|PurchaseOrder $doc): array
+    {
+        $isOrder = $doc instanceof PurchaseOrder;
+
+        return [
+            (string) ($doc->reference_no ?: $doc->document_no),
+            route($isOrder ? 'purchase-order.show' : 'purchase-request.show', encrypt($doc->id)),
+            $isOrder ? 'purchase_order' : 'purchase_request',
+        ];
+    }
+}

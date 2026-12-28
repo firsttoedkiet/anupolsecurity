@@ -314,7 +314,7 @@
                             || (in_array($req->discrepancy_status, ['reported', 'open'], true) && $canDisburseReq)
                             || ($req->canFinanceVerifyPayroll() && $canFinancePayroll);
                         $hasSecondaryActions = $canRejectReqWeb
-                            || (in_array($req->status, ['draft', 'pending', 'submitted', 'approved', 'partially_disbursed'], true) && $canDisburseReq)
+                            || (in_array($req->status, ['draft', 'pending', 'submitted', 'approved', 'partially_disbursed'], true) && ($canDisburseReq || $currentUser->can('create purchase request')))
                             || $canReportDiscrepancyWeb;
                     @endphp
                     @if ($hasPrimaryActions || $hasSecondaryActions)
@@ -357,7 +357,7 @@
                             @endif
                         </div>
                         <div class="wh-action-dock-group">
-                            @if (in_array($req->status, ['draft', 'pending', 'submitted', 'approved', 'partially_disbursed'], true) && $canDisburseReq)
+                            @if (in_array($req->status, ['draft', 'pending', 'submitted', 'approved', 'partially_disbursed'], true) && ($currentUser->can('manage stock') || $currentUser->can('create purchase request')))
                                 <form method="POST" action="{{ route('stock-requisition.shortage-pr', $req->id) }}" class="d-inline" onsubmit="return confirm('{{ __('สร้างใบขอซื้อเฉพาะรายการที่สต็อกไม่พอจากใบเบิกนี้?') }}');">
                                     @csrf
                                     <button type="submit" class="btn btn-outline-warning btn-sm">{{ __('ขอซื้อของที่ขาดเพิ่ม') }}</button>
@@ -533,14 +533,15 @@
                             </select>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label">{{ __('จำนวนที่ได้รับจริงแยกตามรายการ (ไม่บังคับ — เพื่อคำนวณยอดขาด)') }}</label>
+                            <label class="form-label">{{ __('จำนวนที่ได้รับถูกต้องแยกตามรายการ') }} <span class="text-danger">*</span></label>
+                            <p class="text-muted small mb-2">{{ __('ของที่ผิดรุ่นหรือผิดไซส์ไม่นับว่าได้รับถูกต้อง ถ้าผิดทั้งหมดให้กรอก 0') }}</p>
                             <div class="table-responsive">
                                 <table class="table table-sm table-bordered mb-0">
                                     <thead>
                                         <tr>
                                             <th>{{ __('รายการ') }}</th>
                                             <th class="text-end" style="width:110px;">{{ __('จำนวนที่จ่าย') }}</th>
-                                            <th class="text-end" style="width:150px;">{{ __('จำนวนที่ได้รับจริง') }}</th>
+                                            <th class="text-end" style="width:150px;">{{ __('จำนวนที่ได้รับถูกต้อง') }}</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -555,7 +556,7 @@
                                                         class="form-control form-control-sm text-end"
                                                         min="0"
                                                         max="{{ $disbursedQty }}"
-                                                        placeholder="{{ $disbursedQty }}">
+                                                        required>
                                                 </td>
                                             </tr>
                                         @endforeach

@@ -400,6 +400,8 @@ Route::group(
         Route::get('stock-scan/lookup', [\App\Http\Controllers\StockBarcodeController::class, 'lookup'])->name('stock.scan.lookup');
         Route::post('stock-scan/action', [\App\Http\Controllers\StockBarcodeController::class, 'scanAction'])->name('stock.scan.action');
         Route::post('uniform-return/{id}/settle', [\App\Http\Controllers\UniformReturnController::class, 'settle'])->name('uniform-return.settle');
+        Route::get('uniform-return/request', [\App\Http\Controllers\UniformReturnController::class, 'requestForm'])->name('uniform-return.request');
+        Route::post('uniform-return/request', [\App\Http\Controllers\UniformReturnController::class, 'submitRequest'])->name('uniform-return.request-submit');
         Route::resource('uniform-return', \App\Http\Controllers\UniformReturnController::class)->only(['index', 'create', 'store', 'show']);
         Route::get('stock-count/{id}/count', [\App\Http\Controllers\StockCountController::class, 'countForm'])->name('stock-count.count-form');
         Route::post('stock-count/{id}/count', [\App\Http\Controllers\StockCountController::class, 'count'])->name('stock-count.count');

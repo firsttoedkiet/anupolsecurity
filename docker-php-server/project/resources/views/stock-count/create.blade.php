@@ -54,14 +54,7 @@
                                 <small class="text-muted">{{ __('ไม่เลือก = นับทุกรายการในคลัง') }}</small>
                             </div>
                             <div class="col-12">
-                                <input type="hidden" name="freeze_stock_movements" value="0">
-                                <div class="form-check form-switch">
-                                    <input class="form-check-input" type="checkbox" id="freeze_stock_movements" name="freeze_stock_movements" value="1" @checked(old('freeze_stock_movements'))>
-                                    <label class="form-check-label fw-medium" for="freeze_stock_movements">
-                                        {{ __('ควบคุม/ระงับการรับ–จ่ายสินค้าระหว่างตรวจนับ') }}
-                                    </label>
-                                </div>
-                                <small class="text-muted">{{ __('เปิดใช้งานเพื่อล็อกความเคลื่อนไหวสต็อกชั่วคราวจนกว่าจะตรวจนับเสร็จสิ้น') }}</small>
+                                <div class="alert alert-info mb-0">{{ __('เมื่อสร้างใบตรวจนับ ระบบจะระงับการรับ–จ่ายของคลังนี้จนกว่าจะปิดหรือยกเลิกใบ เพื่อให้ผลนับตรงกับยอด ณ เวลาตัดยอด') }}</div>
                             </div>
                         </div>
                     </div>

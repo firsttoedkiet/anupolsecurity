@@ -23,15 +23,19 @@ class PurchaseRequestSignatureImageService
         'approver' => 'approver_signature',
     ];
 
-    public function hasAllSignatures(PurchaseRequest $pr): bool
+    public function hasApproverSignature(PurchaseRequest $pr): bool
     {
-        foreach (self::ROLE_COLUMNS as $column) {
-            if ($pr->{$column} === null || $pr->{$column} === '') {
-                return false;
-            }
-        }
+        return !empty($pr->approver_signature);
+    }
 
-        return true;
+    /** ล้างลายเซ็นเมื่อนำใบกลับไปแก้ไข เพื่อให้พิจารณาใหม่ */
+    public function clearSignatures(PurchaseRequest $pr): void
+    {
+        foreach (self::ROLE_COLUMNS as $role => $column) {
+            $this->deleteStoredFileIfExists($pr->{$column});
+            $pr->{$column} = null;
+            $pr->setAttribute($role . '_signed_by', null);
+        }
     }
 
     public function syncInlineSignatures(PurchaseRequest $pr, Request $request): void

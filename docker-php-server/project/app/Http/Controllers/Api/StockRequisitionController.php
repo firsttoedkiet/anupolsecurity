@@ -179,6 +179,7 @@ class StockRequisitionController extends Controller
 
         $req->status = 'submitted';
         $req->save();
+        $this->requisitionE2eService->notifySubmitted($req);
 
         $hasShortage = $shortageItems !== [];
 

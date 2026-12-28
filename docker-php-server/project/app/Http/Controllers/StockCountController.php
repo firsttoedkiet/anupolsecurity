@@ -102,7 +102,6 @@ class StockCountController extends Controller
             'warehouse_id' => 'required|exists:warehouses,id',
             'count_date' => 'required|date',
             'warehouse_keeper_id' => 'nullable|exists:users,id',
-            'freeze_stock_movements' => 'sometimes|boolean',
             'stock_item_ids' => 'nullable|array',
             'stock_item_ids.*' => 'integer',
         ]);
@@ -114,7 +113,7 @@ class StockCountController extends Controller
                 isset($validated['warehouse_keeper_id']) ? (int) $validated['warehouse_keeper_id'] : null,
                 (int) parentId(),
                 (int) Auth::id(),
-                $request->boolean('freeze_stock_movements'),
+                true, // Flow 04: ระงับรับ–จ่ายจนปิดใบนับ เพื่อให้ผลนับเทียบกับยอด ณ เวลาตัดยอด
                 array_map('intval', $validated['stock_item_ids'] ?? [])
             );
         } catch (InvalidArgumentException $e) {

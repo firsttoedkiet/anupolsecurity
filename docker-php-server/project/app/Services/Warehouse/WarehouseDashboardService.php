@@ -64,17 +64,23 @@ class WarehouseDashboardService
         $canSeeGrs = $canAny(array_merge(['manage goods receipt', 'manage purchase order'], $finance));
         $canSeeReturns = $canAny(array_merge(['manage stock', 'approve uniform buyback'], $finance));
         $canSeeCounts = $canAny(['manage stock', 'count stock', 'verify stock count', 'approve stock count']);
+        $canAccountCounts = $canAny($finance);
         $canSeeLowStock = $canAny(['manage stock', 'manage warehouse', 'manage purchase request', 'create purchase request', 'manage purchase order', 'manage goods receipt']);
 
         $pendingPrsQuery = PurchaseRequest::with(['items', 'requester'])
             ->when(!$canSeeAllPrs, fn ($q) => $q->where('requester_id', (int) $user->id))
             ->where('parent_id', $parentId)
-            ->whereIn('status', ['draft', 'pending']);
+            // submitted = อนุมัติแล้ว รอออกใบสั่งซื้อ / rejected = รอแก้ไขหรือยกเลิก
+            ->where(fn ($q) => $q
+                ->whereIn('status', ['draft', 'pending', 'rejected'])
+                ->orWhere(fn ($approved) => $approved
+                    ->where('status', 'submitted')
+                    ->whereDoesntHave('purchaseOrders', fn ($po) => $po->where('status', '!=', 'cancelled'))));
 
         $activePosQuery = PurchaseOrder::with(['items', 'purchaseRequest'])
             ->tap($hideUnless($canSeePos))
             ->where('parent_id', $parentId)
-            ->whereIn('status', ['draft', 'pending', 'pending_executive_approval', 'emergency_pending_approval', 'submitted']);
+            ->whereIn('status', ['draft', 'pending', 'pending_executive_approval', 'emergency_pending_approval', 'submitted', 'rejected']);
 
         $has3WayCols = Schema::hasColumn('goods_receipts', 'three_way_match_status')
             && Schema::hasColumn('goods_receipts', 'payment_status');
@@ -103,20 +109,28 @@ class WarehouseDashboardService
 
         $pendingUniformReturnsCount = 0;
         $flow03Queues = collect();
-        if ($canSeeReturns && Schema::hasTable('uniform_returns')) {
+        if (Schema::hasTable('uniform_returns')) {
             $uniformQuery = UniformReturn::with(['guardUser', 'stockItem'])
                 ->where('parent_id', $parentId)
-                ->where('accounting_status', 'pending_accounting');
+                ->when(!$canSeeReturns, fn ($q) => $q->where('guard_user_id', (int) $user->id))
+                ->where('accounting_status', 'pending_accounting')
+                ->whereNotIn('approval_status', ['rejected', 'cancelled']);
             $pendingUniformReturnsCount = (clone $uniformQuery)->count();
             $flow03Queues = (clone $uniformQuery)->orderByDesc('created_at')->limit(10)->get();
         }
 
         $pendingStockCountsCount = 0;
         $flow04Queues = collect();
-        if ($canSeeCounts && Schema::hasTable('stock_counts')) {
+        if (($canSeeCounts || $canAccountCounts) && Schema::hasTable('stock_counts')) {
             $countQuery = StockCount::with(['warehouse', 'items'])
                 ->where('parent_id', $parentId)
-                ->whereIn('status', ['draft', 'recount', 'counted', 'verified_pending_approval', 'on_hold', 'rejected']);
+                ->where(fn ($q) => $q
+                    ->when($canSeeCounts, fn ($open) => $open->whereIn('status', ['draft', 'recount', 'counted', 'verified_pending_approval', 'on_hold', 'rejected']))
+                    // ปรับยอดแล้ว รอการเงินบันทึกบัญชีส่วนต่าง
+                    ->when($canAccountCounts, fn ($done) => $done->orWhere(fn ($v) => $v
+                        ->where('status', 'verified')
+                        ->where(fn ($ref) => $ref->whereNull('accounting_ref')->orWhere('accounting_ref', ''))
+                        ->whereHas('items', fn ($i) => $i->whereNotNull('variance_value')))));
             $pendingStockCountsCount = (clone $countQuery)->count();
             $flow04Queues = (clone $countQuery)->orderByDesc('created_at')->limit(10)->get();
         }

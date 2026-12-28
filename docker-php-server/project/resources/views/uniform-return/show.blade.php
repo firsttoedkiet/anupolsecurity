@@ -32,7 +32,7 @@
         $stage = 1;
         if ($empAgreed === true) {
             $stage = 3;
-        } elseif ($empAgreed === null && ($uniformReturn->condition_status ?? 'usable') === 'usable') {
+        } elseif ($approvalStatus !== 'requested' && $empAgreed === null && ($uniformReturn->condition_status ?? 'usable') === 'usable') {
             $stage = 2;
         }
         if ($approvalStatus === 'approved') {
@@ -54,6 +54,7 @@
                                 'sent_back' => ['warning text-dark', __('ส่งกลับแก้ไข')],
                                 'rejected' => ['danger', __('ไม่อนุมัติ')],
                                 'cancelled' => ['secondary', __('ยกเลิก (พนักงานไม่ตกลง)')],
+                                'requested' => ['info text-dark', __('รอคลังตรวจสภาพ')],
                                 default => ['warning text-dark', __('รออนุมัติ')],
                             };
                         @endphp
@@ -71,7 +72,7 @@
                 <div class="card-body">
                     {{-- 5-Stage Lifecycle Stepper --}}
                     <div class="wh-stepper mb-3">
-                        <div class="wh-step is-done">
+                        <div class="wh-step {{ $approvalStatus === 'requested' ? 'is-active' : 'is-done' }}">
                             <span class="wh-step-dot">1</span>{{ __('ประเมินราคา') }}
                         </div>
                         <span class="wh-step-sep"></span>
@@ -148,6 +149,15 @@
                     @if ($uniformReturn->rejection_reason || $uniformReturn->disposition_notes)
                         <div class="alert alert-danger mb-3">
                             <strong>{{ __('เหตุผล/วิธีจัดการ') }}:</strong> {{ $uniformReturn->rejection_reason }} {{ $uniformReturn->disposition_notes ? '— ' . $uniformReturn->disposition_notes : '' }}
+                        </div>
+                    @endif
+
+                    @if ($approvalStatus === 'requested')
+                        <div class="alert alert-info d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                            <span>{{ __('พนักงานส่งคำขอแล้ว รอคลังรับชุดและตรวจสภาพ') }}</span>
+                            @if ($canWarehouse && (int) $uniformReturn->guard_user_id !== (int) Auth::id())
+                                <a href="{{ route('uniform-return.create', ['request' => $uniformReturn->id]) }}" class="btn btn-primary btn-sm">{{ __('ตรวจสภาพและเสนอราคา') }}</a>
+                            @endif
                         </div>
                     @endif
 

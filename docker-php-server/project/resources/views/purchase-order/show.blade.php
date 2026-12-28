@@ -311,7 +311,7 @@
                     <div class="alert alert-warning small">{{ __('PO นี้มีใบรับของแล้ว ของที่รับเข้าคลังจะยังอยู่ในสต็อก และจ่ายเงินให้ผู้ขายไม่ได้จนกว่าจะอนุมัติ') }}</div>
                     @endif
                     {{ \Collective\Html\FormFacade::label('reject_reason', __('เหตุผลการปฏิเสธ'), ['class' => 'form-label']) }}
-                    {{ \Collective\Html\FormFacade::textarea('reject_reason', null, ['class' => 'form-control', 'rows' => 3, 'maxlength' => 2000] + ($po->status === 'emergency_pending_approval' ? ['required' => 'required', 'placeholder' => __('กรุณาระบุเหตุผลที่ไม่อนุมัติ')] : ['placeholder' => __('ระบุเหตุผล (ถ้ามี)')])) }}
+                    {{ \Collective\Html\FormFacade::textarea('reject_reason', null, ['class' => 'form-control', 'rows' => 3, 'maxlength' => 2000, 'required' => 'required', 'placeholder' => __('กรุณาระบุเหตุผลที่ไม่อนุมัติ')]) }}
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>

@@ -11,10 +11,12 @@ use App\Models\StockRequisition;
 use App\Models\UniformReturn;
 use App\Models\UnitAssetRegister;
 use App\Services\AssetTransferWorkflowService;
+use App\Services\PurchaseRequestSignatureImageService;
 use App\Services\StockCountService;
 use App\Services\StockRequisitionE2eService;
 use App\Services\UniformReturnService;
 use App\Services\Warehouse\FinanceThreeWayMatchService;
+use App\Services\Warehouse\ProcurementNotifier;
 use App\Services\Warehouse\WarehouseSignatureStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -205,7 +207,7 @@ class WarehouseE2eController extends Controller
 
     public function createShortagePr(int $id)
     {
-        if (!Auth::user()->can('manage stock') && !Auth::user()->can('manage purchase request')) {
+        if (!Auth::user()->can('manage stock') && !Auth::user()->can('create purchase request')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
         $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
@@ -248,6 +250,7 @@ class WarehouseE2eController extends Controller
         if ($pr->status !== 'rejected') {
             return redirect()->back()->with('error', __('สามารถส่งแก้ไขได้เฉพาะใบขอซื้อที่ถูกปฏิเสธเท่านั้น'));
         }
+        app(PurchaseRequestSignatureImageService::class)->clearSignatures($pr);
         $pr->status = 'draft';
         $pr->save();
         return redirect()->route('purchase-request.edit', encrypt($pr->id))->with('success', __('เปิดใบขอซื้อกลับเป็นแบบร่างเพื่อแก้ไขแล้ว'));
@@ -266,11 +269,13 @@ class WarehouseE2eController extends Controller
         if ($pr->purchaseOrders()->exists()) {
             return redirect()->back()->with('error', __('ไม่สามารถยกเลิกใบขอซื้อที่มีใบสั่งซื้อเชื่อมโยงอยู่แล้ว'));
         }
+        $previousStatus = $pr->status;
         $pr->status = 'cancelled';
         $pr->cancel_reason = $validated['cancel_reason'];
         $pr->cancelled_by = (int) Auth::id();
         $pr->cancelled_at = now();
         $pr->save();
+        app(ProcurementNotifier::class)->requestCancelled($pr, $previousStatus);
         return redirect()->route('purchase-request.show', encrypt($pr->id))->with('success', __('ยกเลิกใบขอซื้อเรียบร้อยแล้ว'));
     }
 
@@ -308,11 +313,13 @@ class WarehouseE2eController extends Controller
         if (GoodsReceipt::where('purchase_order_id', $po->id)->exists()) {
             return redirect()->back()->with('error', __('ไม่สามารถยกเลิกใบสั่งซื้อที่มีใบรับของเชื่อมโยงอยู่แล้ว'));
         }
+        $previousStatus = $po->status;
         $po->status = 'cancelled';
         $po->cancel_reason = $validated['cancel_reason'];
         $po->cancelled_by = (int) Auth::id();
         $po->cancelled_at = now();
         $po->save();
+        app(ProcurementNotifier::class)->orderCancelled($po, $previousStatus);
         return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ยกเลิกใบสั่งซื้อเรียบร้อยแล้ว'));
     }
 
@@ -322,7 +329,7 @@ class WarehouseE2eController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
         $po = PurchaseOrder::where('parent_id', parentId())->findOrFail($this->resolveId($id));
-        if (!in_array($po->status, ['draft', 'pending'], true)) {
+        if ($po->status !== 'pending') {
             return redirect()->back()->with('error', __('ใบสั่งซื้อไม่ได้อยู่ในสถานะรอหัวหน้าคลังอนุมัติ'));
         }
         if ((int) $po->created_by === (int) Auth::id()) {
@@ -339,6 +346,7 @@ class WarehouseE2eController extends Controller
         $po->head_approver_signature = $signature;
         $po->status = 'pending_executive_approval';
         $po->save();
+        app(ProcurementNotifier::class)->orderHeadApproved($po);
 
         return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('หัวหน้าคลังอนุมัติใบสั่งซื้อแล้ว ส่งต่อรอผู้บริหารอนุมัติ'));
     }
@@ -373,6 +381,7 @@ class WarehouseE2eController extends Controller
         $po->save();
 
         app(\App\Http\Controllers\PurchaseOrderController::class)->finalizeApprovedPurchaseOrder($po);
+        app(ProcurementNotifier::class)->orderApproved($po);
 
         return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ผู้บริหารอนุมัติใบสั่งซื้อเรียบร้อยแล้ว พร้อมส่งผู้ขาย'));
     }
@@ -429,6 +438,7 @@ class WarehouseE2eController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
         $validated = $request->validate([
+            'buyback_request_id' => 'nullable|integer',
             'guard_user_id' => 'required|exists:users,id',
             'source_requisition_id' => 'nullable|exists:stock_requisitions,id',
             'stock_item_id' => 'required|exists:stock_items,id',
@@ -446,7 +456,10 @@ class WarehouseE2eController extends Controller
         ]);
 
         try {
-            $return = $this->uniformReturnService->submitBuybackRequest($validated, (int) parentId(), (int) Auth::id());
+            $buybackRequest = !empty($validated['buyback_request_id'])
+                ? UniformReturn::where('parent_id', parentId())->findOrFail($validated['buyback_request_id'])
+                : null;
+            $return = $this->uniformReturnService->submitBuybackRequest($validated, (int) parentId(), (int) Auth::id(), $buybackRequest);
             return redirect()->route('uniform-return.show', $return->id)->with('success', __('บันทึกคำขอรับซื้อคืนชุดเรียบร้อยแล้ว'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage())->withInput();
@@ -662,6 +675,9 @@ class WarehouseE2eController extends Controller
             'scheduled_date' => 'nullable|date',
             'reason' => 'nullable|string|max:2000',
         ]);
+        if (!config('warehouse.asset_transfer_enabled')) {
+            return redirect()->back()->with('error', __('ปิดใช้การคืนหรือย้ายอุปกรณ์อยู่'));
+        }
         $register = UnitAssetRegister::where('parent_id', parentId())->findOrFail($id);
 
         try {

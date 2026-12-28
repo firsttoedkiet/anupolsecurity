@@ -65,9 +65,31 @@ class MarketingPipelineController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
-        $statusFilter = trim((string) $request->query('status', ''));
+        // CMK-24: รวมหน้าลูกค้าและลูกค้าเป้าหมายให้อยู่ภายใต้เมนูข้อมูลลูกค้าหน้าเดียว
+        $queryParams = ['tab' => 'leads'];
+        if ($request->filled('status')) {
+            $queryParams['lead_status'] = trim((string) $request->query('status'));
+        }
+        if ($request->filled('lead_channel')) {
+            $queryParams['lead_channel'] = trim((string) $request->query('lead_channel'));
+        }
+        if ($request->filled('search')) {
+            $queryParams['lead_search'] = trim((string) $request->query('search'));
+        }
+
+        return redirect()->route('client.index', $queryParams);
+    }
+
+    /**
+     * รวบรวมข้อมูลสำหรับแท็บ "ลูกค้าเป้าหมาย" ในหน้าข้อมูลลูกค้าแบบรวม (CMK-24)
+     *
+     * @return array<string, mixed>
+     */
+    public function buildPipelineIndexData(Request $request): array
+    {
+        $statusFilter = trim((string) $request->query('lead_status', $request->query('status', '')));
         $channelFilter = trim((string) $request->query('lead_channel', ''));
-        $search = trim((string) $request->query('search', ''));
+        $search = trim((string) $request->query('lead_search', ''));
 
         $query = WebsiteQuoteRequest::query();
 
@@ -138,11 +160,11 @@ class MarketingPipelineController extends Controller
         // Billing status read from invoice_new / receipts via clients.user_id (Section 4.3 guardrail)
         $billingByLeadId = $this->buildBillingStatusMap($leads->all());
 
-        return view('marketing.pipeline.index', [
+        return [
             'leads' => $leads,
             'statusFilter' => $statusFilter,
             'channelFilter' => $channelFilter,
-            'search' => $search,
+            'leadSearch' => $search,
             'statusOptions' => $this->thaiStatusOptions(),
             'stageOptions' => $this->thaiStageOptions(),
             'channelOptions' => $this->thaiChannelOptions(),
@@ -155,7 +177,7 @@ class MarketingPipelineController extends Controller
             'staleDays' => $staleDays,
             'staleCount' => $staleCount,
             'billingByLeadId' => $billingByLeadId,
-        ]);
+        ];
     }
 
     public function show(int $id): View|RedirectResponse

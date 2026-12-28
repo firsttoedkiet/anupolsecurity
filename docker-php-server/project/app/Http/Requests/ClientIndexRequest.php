@@ -42,6 +42,12 @@ class ClientIndexRequest extends FormRequest
             'search' => ['nullable', 'string', 'max:255'],
             'contract_status' => ['nullable', 'string', Rule::in(array_keys(Client::$contract_status))],
             'parameter_zone_id' => ['nullable', 'integer', Rule::exists('parameter_zones', 'id')->where('parent_id', $pid)],
+            'tab' => ['nullable', 'string', Rule::in(['all', 'leads', 'current'])],
+            'all_search' => ['nullable', 'string', 'max:255'],
+            'all_type' => ['nullable', 'string', Rule::in(['', 'current', 'lead'])],
+            'lead_status' => ['nullable', 'string', 'max:50'],
+            'lead_channel' => ['nullable', 'string', 'max:50'],
+            'lead_search' => ['nullable', 'string', 'max:255'],
         ];
     }
 }

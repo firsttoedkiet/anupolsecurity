@@ -13,7 +13,7 @@
 - **หน้าจอ** ตารางลูกค้าเป้าหมายพอดีจอ 1440px หน้าเข้าสู่ระบบไม่เรียก `backend-font.js` เมื่อไม่มีไฟล์
 - **แอปมือถือ** การแก้ป้ายสถานะใน `11028adc` ยังไม่เคยขึ้น Dev จนถึงรอบนี้ และรายการงานสำรวจยังกว้างเกินจอเมื่อที่อยู่ยาว จึงให้ [รายการ](../../Mobile/src/Employee/controller/PatrolSurvey/PatrolSurveyList.tsx) และ [รายละเอียด](../../Mobile/src/Employee/controller/PatrolSurvey/PatrolSurveyDetail.tsx) กว้างเท่าพื้นที่จอ
 - **วิธีขึ้นแอปมือถือบน Dev** ใน `/root/anupolsecurity-dev` รัน `docker compose up -d --no-deps --build mobile-dev` แล้วคัดลอก `/usr/share/nginx/html/assets/` จาก container `anupol-mobile-dev` ไปไว้ใน `docker-php-server/project/public/mobile/assets/` เพราะ nginx ของ Dev อ่านไฟล์ assets จากที่นั่น ถ้าไม่คัดลอกแอปจะขึ้นหน้าว่าง Production ต้อง build แอปมือถือเช่นกัน และต้องตรวจการตั้งค่า nginx ของ Production ก่อนว่าอ่าน assets จากที่ใด
-- **การตรวจสอบ** ชุด Marketing, SiteSurvey, PatrolSiteSurvey และ ThaiPdf ผ่านในเครื่อง 96 เทสต์
+- **การตรวจสอบ** ชุด Marketing, SiteSurvey, PatrolSiteSurvey และ ThaiPdf ผ่านในเครื่อง 96 เทสต์ ขึ้น Dev แล้วเมื่อ 2026-12-28 และทดสอบบนเบราว์เซอร์จริงผ่านทั้ง workflow ตั้งแต่ใบสำรวจถึงการเงินสร้างใบวางบิลแบบชุด รวมหน้าสำรวจบนมือถือที่จอ 360px ลบข้อมูลทดสอบแล้ว
 
 ### 2026-12-28 — วงเงินรับผิดใน PDF สัญญา ล็อกสัญญาหลังอนุมัติรอบใหม่ สิทธิ์พิมพ์ของสายตรวจ เมนู HR และคำแปลที่ค้าง
 

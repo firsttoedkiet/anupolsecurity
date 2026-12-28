@@ -1,18 +1,18 @@
 @extends('layouts.app')
 @section('page-title')
-    {{ __('ใบเบิกอุปกรณ์เปิดหน่วยงาน (EQU)') }} — {{ $contract->contract_no }}
+    {{ __('ใบเบิกอุปกรณ์เปิดหน่วยงาน') }} — {{ $contract->contract_no }}
 @endsection
 @section('breadcrumb')
     <ul class="breadcrumb mb-0">
-        <li class="breadcrumb-item"><a href="{{ route('marketing.v24.workspace') }}">{{ __('พื้นที่งานการตลาด') }}</a></li>
+        <li class="breadcrumb-item"><a href="{{ route('marketing.v24.workspace') }}">{{ __('พื้นที่งานระหว่างแผนก') }}</a></li>
         <li class="breadcrumb-item"><a href="{{ route('marketing.v24.contract.show', $contract->id) }}">{{ $contract->contract_no }}</a></li>
-        <li class="breadcrumb-item active">{{ __('ใบเบิกอุปกรณ์ (EQU)') }}</li>
+        <li class="breadcrumb-item active">{{ __('ใบเบิกอุปกรณ์') }}</li>
     </ul>
 @endsection
 @section('content')
     @php
         $selectedWarehouseId = old('warehouse_id', $linkedEqu?->warehouse_id ?? (collect($warehouses)->keys()->first(fn($k) => !empty($k)) ?? ''));
-        $rowsToRender = !empty($prefilledRows) ? $prefilledRows : [['stock_item_id' => '', 'quantity' => 1, 'unit' => 'ชิ้น', 'remark' => '']];
+        $rowsToRender = !empty($prefilledRows) ? $prefilledRows : [['stock_item_id' => '', 'quantity' => 1, 'unit' => __('ชิ้น'), 'remark' => '']];
         $isEquSent = !empty($linkedEqu);
     @endphp
     <div class="mkt-page">
@@ -123,7 +123,7 @@
                             </div>
                             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2 pt-2 border-top small">
                                 <div class="text-muted">
-                                    <i class="ti ti-info-circle me-1"></i> {{ __('หากจำนวนเบิกมากกว่าคงเหลือ แผนกการคลังสามารถสร้างใบขอซื้อ (Shortage PR) ต่อจากใบเบิกนี้ได้ทันที') }}
+                                    <i class="ti ti-info-circle me-1"></i> {{ __('หากจำนวนเบิกมากกว่าคงเหลือ แผนกการคลังสามารถสร้างใบขอซื้อต่อจากใบเบิกนี้ได้ทันที') }}
                                 </div>
                                 <div class="d-flex align-items-center gap-2">
                                     <span class="mkt-pill mkt-pill-muted" id="equSummaryCount">0 {{ __('รายการ') }} · {{ __('รวม') }} 0 {{ __('ชิ้น') }}</span>

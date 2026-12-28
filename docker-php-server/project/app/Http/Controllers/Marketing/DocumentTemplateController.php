@@ -104,7 +104,7 @@ class DocumentTemplateController extends Controller
 
         return redirect()
             ->route('marketing.templates.show', $template->id)
-            ->with('success', __('Document template created successfully.'));
+            ->with('success', __('Document template saved.'));
     }
 
     public function show($id)
@@ -171,7 +171,7 @@ class DocumentTemplateController extends Controller
 
         return redirect()
             ->route('marketing.templates.show', $template->id)
-            ->with('success', __('New template version created successfully.'));
+            ->with('success', __('New template version saved.'));
     }
 
     public function downloadVersion(DocumentTemplateVersion $version): StreamedResponse|RedirectResponse
@@ -224,7 +224,7 @@ class DocumentTemplateController extends Controller
 
                 if ($existing) {
                     $existing->update([
-                        'name' => $setting->name ?: ('Contract Template #' . $setting->id),
+                        'name' => $setting->name ?: __('Contract Template #:id', ['id' => $setting->id]),
                     ]);
                     $updatedCount++;
                     continue;
@@ -233,7 +233,7 @@ class DocumentTemplateController extends Controller
                 $tpl = DocumentTemplate::create([
                     'parent_id' => $tenantId,
                     'doc_type' => DocumentTemplate::DOC_TYPE_CONTRACT,
-                    'name' => $setting->name ?: ('Contract Template #' . $setting->id),
+                    'name' => $setting->name ?: __('Contract Template #:id', ['id' => $setting->id]),
                     'legacy_contract_setting_id' => $setting->id,
                     'is_active' => true,
                     'created_by' => Auth::id(),
@@ -243,7 +243,7 @@ class DocumentTemplateController extends Controller
                     'document_template_id' => $tpl->id,
                     'version_no' => 1,
                     'body_html' => $this->buildContractSettingHtml($setting),
-                    'change_note' => __('Synced from Contract Settings #') . $setting->id,
+                    'change_note' => __('Copied from old contract settings #:id', ['id' => $setting->id]),
                     'created_by' => Auth::id(),
                 ]);
 
@@ -254,7 +254,7 @@ class DocumentTemplateController extends Controller
 
         return redirect()
             ->route('marketing.templates.index')
-            ->with('success', __('Synced contract settings: :created created, :updated linked.', [
+            ->with('success', __('Copied old contract templates: :created added, :updated already in the system.', [
                 'created' => $createdCount,
                 'updated' => $updatedCount,
             ]));

@@ -35,7 +35,7 @@
                                 <select name="doc_type" id="doc_type" class="form-select basic-select @error('doc_type') is-invalid @enderror" required>
                                     @foreach ($docTypes as $value => $label)
                                         <option value="{{ $value }}" {{ old('doc_type') === $value ? 'selected' : '' }}>
-                                            {{ $label }}
+                                            {{ __($label) }}
                                         </option>
                                     @endforeach
                                 </select>

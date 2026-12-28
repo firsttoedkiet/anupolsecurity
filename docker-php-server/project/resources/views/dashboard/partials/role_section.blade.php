@@ -14,16 +14,16 @@
                 <div class="d-flex align-items-center gap-2 mb-1">
                     @if (!empty($rd['role_badge']))
                         <span class="badge rounded-pill" style="background:#0f2b46;color:#fff;font-weight:600;padding:5px 10px;">
-                            {{ $rd['role_badge'] }}
+                            {{ __($rd['role_badge']) }}
                         </span>
                     @endif
                     @if (in_array($rdMode, ['ceo', 'owner'], true) && $rdPendingExec > 0)
                         <span class="mkt-notif-dot" style="display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:#dc2626;color:#fff;font-size:.75rem;font-weight:700;line-height:1;" title="{{ __('รออนุมัติ') }}">{{ $rdPendingExec }}</span>
                     @endif
                 </div>
-                <h5 class="mb-1 fw-bold" style="color:#0f2b46;">{{ $rd['heading'] ?? __('Dashboard') }}</h5>
+                <h5 class="mb-1 fw-bold" style="color:#0f2b46;">{{ __($rd['heading'] ?? 'Dashboard') }}</h5>
                 @if (!empty($rd['subheading']))
-                    <p class="text-muted mb-0" style="font-size:.875rem;">{{ $rd['subheading'] }}</p>
+                    <p class="text-muted mb-0" style="font-size:.875rem;">{{ __($rd['subheading']) }}</p>
                 @endif
             </div>
             @if (!empty($rdActions))
@@ -35,7 +35,7 @@
                             @if (!empty($act['icon']))
                                 <i class="ti {{ $act['icon'] }}"></i>
                             @endif
-                            <span>{{ $act['label'] }}</span>
+                            <span>{{ __($act['label']) }}</span>
                         </a>
                     @endforeach
                 </div>
@@ -75,7 +75,7 @@
                             </div>
                         </div>
                         <div class="flex-grow-1 ms-3">
-                            <p class="mb-1 text-muted" style="font-size:.82rem;">{{ $card['label'] }}</p>
+                            <p class="mb-1 text-muted" style="font-size:.82rem;">{{ __($card['label']) }}</p>
                             <h4 class="mb-0 fw-bold" style="color:#0f2b46;font-variant-numeric:tabular-nums;">{{ $card['value'] }}</h4>
                         </div>
                     </div>
@@ -93,14 +93,14 @@
         <div class="card" style="border-radius:12px;">
             <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2 py-3">
                 <div class="d-flex align-items-center gap-2">
-                    <h5 class="mb-0 fw-bold" style="color:#0f2b46;">{{ $rd['list_title'] }}</h5>
+                    <h5 class="mb-0 fw-bold" style="color:#0f2b46;">{{ __($rd['list_title']) }}</h5>
                     @if (count($rdItems) > 0)
                         <span class="badge bg-light-secondary text-secondary rounded-pill">{{ count($rdItems) }}</span>
                     @endif
                 </div>
                 @if (!empty($rd['list_more_url']))
                     <a href="{{ $rd['list_more_url'] }}" class="btn btn-sm btn-outline-primary">
-                        {{ $rd['list_more_label'] ?? __('ดูทั้งหมด') }} <i class="ti ti-arrow-right ms-1"></i>
+                        {{ __($rd['list_more_label'] ?? 'ดูทั้งหมด') }} <i class="ti ti-arrow-right ms-1"></i>
                     </a>
                 @endif
             </div>
@@ -108,7 +108,7 @@
                 @if (count($rdItems) === 0)
                     <div class="text-center py-5 text-muted">
                         <i class="ti ti-circle-check f-32 d-block mb-2 text-success opacity-75"></i>
-                        <p class="mb-0">{{ $rd['list_empty'] ?? __('ไม่มีรายการค้างดำเนินการ') }}</p>
+                        <p class="mb-0">{{ __($rd['list_empty'] ?? 'ไม่มีรายการค้างดำเนินการ') }}</p>
                     </div>
                 @else
                     <div class="table-responsive">
@@ -145,14 +145,14 @@
                                             @endif
                                         </td>
                                         <td style="white-space:nowrap;">
-                                            <span class="{{ $pillCls }}">{{ $item['status_label'] }}</span>
+                                            <span class="{{ $pillCls }}">{{ __($item['status_label']) }}</span>
                                         </td>
                                         <td class="text-muted" style="white-space:nowrap;font-size:.82rem;">
                                             {{ $item['updated_at'] ?: '-' }}
                                         </td>
                                         <td class="text-end pe-4" style="white-space:nowrap;">
                                             <a href="{{ $item['url'] }}" class="btn btn-sm btn-outline-primary">
-                                                {{ $item['action_label'] ?? __('เปิดดู') }}
+                                                {{ __($item['action_label'] ?? 'เปิดดู') }}
                                             </a>
                                         </td>
                                     </tr>

@@ -25,7 +25,7 @@
                             <select name="doc_type" id="handover_doc_type" class="form-control basic-select">
                                 @foreach ($documentTypes as $key => $meta)
                                     <option value="{{ $key }}" {{ $selectedType === $key ? 'selected' : '' }}>
-                                        {{ $meta['label'] }} ({{ $counts[$key] ?? 0 }})
+                                        {{ __($meta['label']) }} ({{ $counts[$key] ?? 0 }})
                                     </option>
                                 @endforeach
                             </select>
@@ -52,7 +52,7 @@
 
             <div class="card mkt-card">
                 <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <h5 class="mkt-card-title"><i class="ti ti-arrows-exchange"></i>{{ $documentTypes[$selectedType]['label'] ?? $selectedType }}</h5>
+                    <h5 class="mkt-card-title"><i class="ti ti-arrows-exchange"></i>{{ __($documentTypes[$selectedType]['label'] ?? $selectedType) }}</h5>
                     <span class="mkt-badge mkt-badge-teal">{{ $records->count() }} {{ __('items') }}</span>
                 </div>
                 <div class="card-body">
@@ -100,7 +100,7 @@
                                             </td>
                                             <td class="mkt-num">{{ $row->id }}</td>
                                             <td class="fw-semibold">{{ $row->doc_number ?? ('#' . $row->id) }}</td>
-                                            <td><span class="mkt-badge mkt-badge-slate">{{ $row->status ?? '-' }}</span></td>
+                                            <td><span class="mkt-badge mkt-badge-slate">{{ __(\Illuminate\Support\Str::headline($row->status ?? 'draft')) }}</span></td>
                                             <td>
                                                 @if (!empty($row->assigned_role_id) && isset($roleMap[$row->assigned_role_id]))
                                                     <span class="mkt-badge mkt-badge-sky">{{ $roleMap[$row->assigned_role_id] }}</span>

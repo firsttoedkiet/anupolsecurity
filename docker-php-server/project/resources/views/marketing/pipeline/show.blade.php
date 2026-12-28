@@ -1,12 +1,12 @@
 @extends('layouts.app')
 
 @section('page-title')
-    {{ __('Lead Pipeline Detail') }} #{{ $lead->id }}
+    {{ __('Lead Details') }} #{{ $lead->id }}
 @endsection
 
 @section('breadcrumb')
     <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">{{ __('Dashboard') }}</a></li>
-    <li class="breadcrumb-item"><a href="{{ route('marketing.pipeline.index') }}">{{ __('Lead Pipeline') }}</a></li>
+    <li class="breadcrumb-item"><a href="{{ route('marketing.pipeline.index') }}">{{ __('Lead Tracking') }}</a></li>
     <li class="breadcrumb-item active">#{{ $lead->id }}</li>
 @endsection
 
@@ -21,7 +21,7 @@
                 <div class="card-body">
                     <div class="row g-2 small">
                         <div class="col-md-6"><strong>{{ __('Subject') }}:</strong> {{ $lead->subject }}</div>
-                        <div class="col-md-6"><strong>{{ __('Place Type') }}:</strong> {{ $lead->place_type }}</div>
+                        <div class="col-md-6"><strong>{{ __('Place Type') }}:</strong> {{ __(\Illuminate\Support\Str::headline($lead->place_type ?? '')) }}</div>
                         <div class="col-md-6"><strong>{{ __('Contact Name') }}:</strong> {{ $lead->name }}</div>
                         <div class="col-md-6"><strong>{{ __('Phone') }}:</strong> {{ $lead->phone }}</div>
                         <div class="col-md-6"><strong>{{ __('Lead Channel') }}:</strong> {{ __($channelOptions[$lead->lead_channel ?? 'website'] ?? ($lead->lead_channel ?? 'website')) }}</div>
@@ -56,7 +56,7 @@
                     <div class="row g-2 text-center mb-3">
                         <div class="col-md-3">
                             <div class="text-muted small">{{ __('Status') }}</div>
-                            <div class="fw-semibold">{{ $billingSummary['billing_status_label'] }}</div>
+                            <div class="fw-semibold">{{ __($billingSummary['billing_status_label']) }}</div>
                         </div>
                         <div class="col-md-3">
                             <div class="text-muted small">{{ __('Invoices') }}</div>
@@ -72,7 +72,7 @@
                         </div>
                     </div>
                     @if (!$billingSummary['has_client'])
-                        <div class="text-muted small">{{ __('Link a converted client below to view billing status from invoice_new and receipts.') }}</div>
+                        <div class="text-muted small">{{ __('Link a client record below to view invoice and receipt status from Accounting.') }}</div>
                     @endif
                 </div>
             </div>
@@ -171,7 +171,7 @@
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label" for="stage_status">{{ __('Deal Status') }}</label>
+                            <label class="form-label" for="stage_status">{{ __('Follow-up Status') }}</label>
                             <select name="status" id="stage_status" class="form-control basic-select">
                                 @foreach ($statusOptions as $key => $label)
                                     <option value="{{ $key }}" {{ ($lead->status ?? 'new') === $key ? 'selected' : '' }}>
@@ -182,7 +182,7 @@
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label" for="stage_deal_stage">{{ __('Deal Stage') }}</label>
+                            <label class="form-label" for="stage_deal_stage">{{ __('Follow-up Stage') }}</label>
                             <select name="deal_stage" id="stage_deal_stage" class="form-control basic-select">
                                 <option value="">{{ __('Select Stage') }}</option>
                                 @foreach ($stageOptions as $key => $label)
@@ -196,7 +196,7 @@
                         <div class="mb-3">
                             <label class="form-label" for="stage_assigned_to">{{ __('Assigned To') }}</label>
                             <select name="assigned_to" id="stage_assigned_to" class="form-control basic-select">
-                                <option value="">{{ __('Unassigned') }}</option>
+                                <option value="">{{ __('Unassigned Staff') }}</option>
                                 @foreach ($staffUsers as $staff)
                                     <option value="{{ $staff->id }}" {{ (int) ($lead->assigned_to ?? 0) === (int) $staff->id ? 'selected' : '' }}>
                                         {{ $staff->name }}
@@ -224,7 +224,7 @@
                                 <option value="">{{ __('None') }}</option>
                                 @foreach ($clients as $client)
                                     <option value="{{ $client->id }}" {{ (int) ($lead->converted_client_id ?? 0) === (int) $client->id ? 'selected' : '' }}>
-                                        #{{ $client->id }} - {{ $client->users?->name ?? $client->contact_person ?? ('Client #' . $client->id) }}
+                                        #{{ $client->id }} - {{ $client->users?->name ?? $client->contact_person ?? (__('Client') . ' #' . $client->id) }}
                                     </option>
                                 @endforeach
                             </select>
@@ -253,7 +253,7 @@
                         </div>
 
                         <button type="submit" class="btn btn-primary w-100">
-                            <i class="ti ti-device-floppy me-1"></i>{{ __('Save Pipeline Update') }}
+                            <i class="ti ti-device-floppy me-1"></i>{{ __('Save Lead Update') }}
                         </button>
                     </form>
                 </div>

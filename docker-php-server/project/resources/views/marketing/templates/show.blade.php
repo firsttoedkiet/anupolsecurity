@@ -18,7 +18,7 @@
                     <div>
                         <h5 class="mb-1">{{ $template->name }}</h5>
                         <div class="text-muted small">
-                            <span class="badge bg-info text-white me-1">{{ $docTypes[$template->doc_type] ?? $template->doc_type }}</span>
+                            <span class="badge bg-info text-white me-1">{{ __($docTypes[$template->doc_type] ?? $template->doc_type) }}</span>
                             @if($template->is_active)
                                 <span class="badge bg-success me-1">{{ __('Active') }}</span>
                             @else

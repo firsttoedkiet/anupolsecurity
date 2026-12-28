@@ -45,7 +45,7 @@
                     </div>
                     <div class="col-md-4">
                         <label class="form-label">{{ __('โหมดคำนวณวางบิลค่าเริ่มต้น') }}</label>
-                        <input type="text" class="form-control" value="{{ $billingMode }}" readonly>
+                        <input type="text" class="form-control" value="{{ __(\Illuminate\Support\Str::headline($billingMode)) }}" readonly>
                     </div>
                     <div class="col-12">
                         <label class="form-label" for="reason">{{ __('เหตุผลการปรับ') }}</label>

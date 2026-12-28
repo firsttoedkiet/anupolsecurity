@@ -117,7 +117,7 @@
                                 <th class="text-end">{{ __('ยอดวางบิล') }}</th>
                                 <th class="text-end">{{ __('รับเงินจริง') }}</th>
                                 <th class="text-end">{{ __('ค้างรับ') }}</th>
-                                <th class="text-center">{{ __('บิล/เสร็จ') }}</th>
+                                <th class="text-center">{{ __('ใบวางบิล/ใบเสร็จ') }}</th>
                                 <th>{{ __('การเชื่อมโยง') }}</th>
                             </tr>
                         </thead>
@@ -136,7 +136,7 @@
                                         @if ($row->invoice_count === 0)
                                             <span class="mkt-badge mkt-badge-slate">{{ __('No Invoice') }}</span>
                                         @elseif ($row->used_fallback)
-                                            <span class="mkt-badge mkt-badge-amber">{{ __('Legacy Fallback') }}</span>
+                                            <span class="mkt-badge mkt-badge-amber">{{ __('Matched by Client') }}</span>
                                         @else
                                             <span class="mkt-badge mkt-badge-green">{{ __('Direct Link') }}</span>
                                         @endif

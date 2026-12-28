@@ -132,7 +132,7 @@
                                 <input type="text" class="form-control" readonly value="{{ getQuotationPrefix() }}" name="quotation_prefix_id">
                             </div>
                             <div class="mb-4">
-                                <label class="form-label">{{ __('เลือกลูกค้าในระบบ (Auto-link)') }}</label>
+                                <label class="form-label">{{ __('เลือกลูกค้าในระบบ') }}</label>
                                 <select name="client_id" id="quotation_client_id" class="form-control basic-select" data-placeholder="{{ __('Select client') }}">
                                     <option value="0">{{ __('-- ลูกค้าใหม่ / ยังไม่ผูก --') }}</option>
                                     @foreach(($clients ?? []) as $c)
@@ -142,9 +142,9 @@
                                 @if (!empty($sourceSurvey))
                                     <input type="hidden" name="site_survey_info_id" value="{{ $sourceSurvey->id }}">
                                     <div class="alert alert-info py-2 px-3 mt-2 mb-0 small">
-                                        <strong>ข้อมูลต้นทางจากใบสำรวจ {{ $sourceSurvey->survey_no ?: ('SUR-' . $sourceSurvey->id) }}:</strong>
-                                        {{ $sourceSurvey->establishment_name }} | กำลังพล {{ $sourceSurvey->guard_headcount ?: '-' }} คน | กะ: {{ $sourceSurvey->shift_info ?: '-' }}
-                                        @if ($sourceSurvey->equipment_notes) | อุปกรณ์: {{ $sourceSurvey->equipment_notes }} @endif
+                                        <strong>{{ __('ข้อมูลต้นทางจากใบสำรวจ') }} {{ $sourceSurvey->survey_no ?: ('SUR-' . $sourceSurvey->id) }}:</strong>
+                                        {{ $sourceSurvey->establishment_name }} | {{ __('กำลังพล') }} {{ $sourceSurvey->guard_headcount ?: '-' }} {{ __('คน') }} | {{ __('กะ') }}: {{ $sourceSurvey->shift_info ?: '-' }}
+                                        @if ($sourceSurvey->equipment_notes) | {{ __('อุปกรณ์') }}: {{ $sourceSurvey->equipment_notes }} @endif
                                     </div>
                                 @endif
                             </div>
@@ -161,9 +161,9 @@
                                 }
                             @endphp
                             <div class="mb-4">
-                                <label class="form-label">Company Profile ที่แนบ</label>
-                                <select name="company_profile_version_id" id="quotation_company_profile_version_id" class="form-control basic-select" data-placeholder="เลือก Company Profile">
-                                    <option value="">-- ไม่แนบ Company Profile --</option>
+                                <label class="form-label">{{ __('Attached Company Profile') }}</label>
+                                <select name="company_profile_version_id" id="quotation_company_profile_version_id" class="form-control basic-select" data-placeholder="{{ __('Select Company Profile') }}">
+                                    <option value="">-- {{ __('Do not attach Company Profile') }} --</option>
                                     @foreach($companyProfileTemplates as $tpl)
                                         @if($tpl->currentVersion)
                                             <option value="{{ $tpl->currentVersion->id }}" @selected((string) old('company_profile_version_id') === (string) $tpl->currentVersion->id)>

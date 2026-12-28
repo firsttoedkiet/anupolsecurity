@@ -23,14 +23,14 @@
             if ($docType === 'survey') {
                 return match ($primary) {
                     'draft' => [__('ฉบับร่าง'), 'mkt-pill-muted'],
-                    'requested' => [__('รอ OP มอบหมายสายตรวจ'), 'mkt-pill-warning'],
+                    'requested' => [__('รอฝ่ายปฏิบัติการมอบหมายสายตรวจ'), 'mkt-pill-warning'],
                     'scheduled' => [__('นัดหมายเข้าสำรวจแล้ว'), 'mkt-pill-info'],
                     'patrol_assigned' => [__('มอบหมายสายตรวจแล้ว'), 'mkt-pill-primary'],
                     'in_progress' => [__('สายตรวจกำลังลงพื้นที่'), 'mkt-pill-warning'],
-                    'patrol_completed' => [__('รอ OP ตรวจผลสำรวจ'), 'mkt-pill-info'],
-                    'patrol_returned' => [__('OP ส่งกลับสายตรวจแก้ไข'), 'mkt-pill-danger'],
+                    'patrol_completed' => [__('รอฝ่ายปฏิบัติการตรวจผลสำรวจ'), 'mkt-pill-info'],
+                    'patrol_returned' => [__('ฝ่ายปฏิบัติการส่งกลับสายตรวจแก้ไข'), 'mkt-pill-danger'],
                     'returned' => [__('ผลสำรวจผ่านตรวจแล้ว'), 'mkt-pill-success'],
-                    default => [$raw, 'mkt-pill-muted'],
+                    default => [__('ไม่ระบุสถานะ'), 'mkt-pill-muted'],
                 };
             }
 
@@ -48,7 +48,7 @@
                     'pending_executive' => [__('รอผู้บริหารอนุมัติ'), 'mkt-pill-warning'],
                     'approved' => [__('อนุมัติแล้ว · รอผลลูกค้า'), 'mkt-pill-primary'],
                     'rejected' => [__('ผู้บริหารส่งกลับแก้ไข'), 'mkt-pill-danger'],
-                    default => [$raw, 'mkt-pill-muted'],
+                    default => [__('ไม่ระบุสถานะ'), 'mkt-pill-muted'],
                 };
             }
 
@@ -68,7 +68,7 @@
                 'pending_executive' => [__('รอผู้บริหารอนุมัติสัญญา'), 'mkt-pill-warning'],
                 'approved' => [__('อนุมัติแล้ว · พร้อมส่งลูกค้า'), 'mkt-pill-primary'],
                 'rejected' => [__('ผู้บริหารส่งกลับแก้ไข'), 'mkt-pill-danger'],
-                default => [$raw, 'mkt-pill-muted'],
+                default => [__('ไม่ระบุสถานะ'), 'mkt-pill-muted'],
             };
         };
     @endphp

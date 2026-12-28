@@ -33,7 +33,7 @@
                     </div>
                     @if (!$isPatrolOnly)
                         <div class="mkt-filter-pills">
-                            @foreach (['all' => __('ทั้งหมด'), 'patrol_assigned' => __('มอบหมายแล้ว'), 'in_progress' => __('กำลังสำรวจ'), 'patrol_completed' => __('รอ OP ตรวจ'), 'patrol_returned' => __('ส่งกลับแก้ไข'), 'returned' => __('ผ่านตรวจแล้ว')] as $stKey => $stLbl)
+                            @foreach (['all' => __('ทั้งหมด'), 'patrol_assigned' => __('มอบหมายแล้ว'), 'in_progress' => __('กำลังสำรวจ'), 'patrol_completed' => __('รอฝ่ายปฏิบัติการตรวจ'), 'patrol_returned' => __('ส่งกลับแก้ไข'), 'returned' => __('ผ่านตรวจแล้ว')] as $stKey => $stLbl)
                                 <a href="{{ route('marketing.workflow.patrol.inbox', ['status' => $stKey]) }}"
                                    class="btn {{ $statusFilter === $stKey ? 'btn-primary' : 'btn-outline-secondary' }}">{{ $stLbl }}</a>
                             @endforeach
@@ -52,15 +52,15 @@
                             @foreach ($surveys as $sv)
                                 @php
                                     $stMap = [
-                                        'requested' => [__('รอ OP มอบหมาย'), 'mkt-pill-muted'],
+                                        'requested' => [__('รอฝ่ายปฏิบัติการมอบหมาย'), 'mkt-pill-muted'],
                                         'scheduled' => [__('นัดหมายแล้ว'), 'mkt-pill-info'],
                                         'patrol_assigned' => [__('มอบหมายแล้ว · รอรับงาน'), 'mkt-pill-primary'],
                                         'in_progress' => [__('กำลังลงพื้นที่สำรวจ'), 'mkt-pill-warning'],
-                                        'patrol_completed' => [__('ส่งผลแล้ว · รอ OP ตรวจ'), 'mkt-pill-info'],
-                                        'patrol_returned' => [__('OP ส่งกลับแก้ไข'), 'mkt-pill-danger'],
+                                        'patrol_completed' => [__('ส่งผลแล้ว · รอฝ่ายปฏิบัติการตรวจ'), 'mkt-pill-info'],
+                                        'patrol_returned' => [__('ฝ่ายปฏิบัติการส่งกลับแก้ไข'), 'mkt-pill-danger'],
                                         'returned' => [__('ผ่านการตรวจสอบแล้ว'), 'mkt-pill-success'],
                                     ];
-                                    [$stText, $stPill] = $stMap[$sv->status] ?? [$sv->status, 'mkt-pill-muted'];
+                                    [$stText, $stPill] = $stMap[$sv->status] ?? [__('ไม่ระบุสถานะ'), 'mkt-pill-muted'];
                                     $mapQuery = ($sv->latitude && $sv->longitude) ? ($sv->latitude . ',' . $sv->longitude) : ($sv->location ?: $sv->establishment_name);
                                     $isDone = in_array($sv->status, ['patrol_completed', 'returned'], true);
                                 @endphp
@@ -83,7 +83,7 @@
                                             </div>
                                             @if ($sv->op_review_status === 'rejected' && $sv->op_review_note)
                                                 <div class="alert alert-danger py-1 px-2 small mb-2">
-                                                    <strong>{{ __('OP ส่งกลับแก้ไข') }}:</strong> {{ $sv->op_review_note }}
+                                                    <strong>{{ __('ฝ่ายปฏิบัติการส่งกลับแก้ไข') }}:</strong> {{ $sv->op_review_note }}
                                                 </div>
                                             @endif
                                             <div class="mt-auto pt-2 border-top d-flex flex-wrap gap-2">

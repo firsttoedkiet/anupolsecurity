@@ -59,7 +59,7 @@
                         <thead>
                             <tr>
                                 <th>{{ __('เลขที่เอกสาร') }}</th>
-                                <th>{{ __('ลูกค้า / ไซต์') }}</th>
+                                <th>{{ __('ลูกค้า / หน่วยงาน') }}</th>
                                 <th>{{ __('สัญญาอ้างอิง') }}</th>
                                 <th class="text-end">{{ __('จำนวน (คน)') }}</th>
                                 <th class="text-end">{{ __('อัตรา/คน/เดือน') }}</th>
@@ -90,7 +90,7 @@
                                                 default => 'bg-light-warning text-warning',
                                             };
                                         @endphp
-                                        <span class="badge {{ $badge }}">{{ $item->status }}</span>
+                                        <span class="badge {{ $badge }}">{{ __(\Illuminate\Support\Str::headline($item->status)) }}</span>
                                     </td>
                                     <td class="text-end">
                                         <a href="{{ route('marketing.wage-rates.show', $item->id) }}" class="btn btn-sm btn-outline-primary">

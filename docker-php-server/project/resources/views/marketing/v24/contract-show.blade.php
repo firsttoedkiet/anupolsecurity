@@ -259,7 +259,7 @@
                             <div class="mkt-handoff-card {{ !$isSigned ? 'is-locked' : (($linkedPr || $manpowerReady) ? 'is-done' : '') }}">
                                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
                                     <div>
-                                        <span class="mkt-pill mkt-pill-info mb-1">{{ __('เฉพาะฝ่ายปฏิบัติการ (OP) · การจัดเตรียมกำลังพล') }}</span>
+                                        <span class="mkt-pill mkt-pill-info mb-1">{{ __('เฉพาะฝ่ายปฏิบัติการ · การจัดเตรียมกำลังพล') }}</span>
                                         <h6 class="fw-bold mb-1">{{ __('จัดเตรียมกำลังพล รปภ. เปิดหน่วยงาน') }} ({{ $guardNeed ?: '-' }} {{ __('นาย') }})</h6>
                                         <div class="small text-muted">
                                             @if ($linkedPr)

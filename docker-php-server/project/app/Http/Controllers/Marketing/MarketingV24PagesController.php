@@ -149,7 +149,7 @@ class MarketingV24PagesController extends Controller
                     'type' => 'quotation',
                     'type_label' => __('ใบเสนอราคา'),
                     'title' => $qt->customer_name ?: '-',
-                    'subtitle' => 'Rev.' . ($qt->revision_no ?: 1) . ' | ' . number_format((float) $qt->grand_total, 2) . ' บาท',
+                    'subtitle' => __('ฉบับที่ :rev', ['rev' => ($qt->revision_no ?: 1)]) . ' | ' . __(':amount บาท', ['amount' => number_format((float) $qt->grand_total, 2)]),
                     'status' => $app . ($cust !== 'pending' ? ' / ' . $cust : ''),
                     'bucket' => $bucket,
                     'updated_at' => $qt->updated_at,
@@ -196,9 +196,9 @@ class MarketingV24PagesController extends Controller
                     'id' => $ct->id,
                     'code' => $ct->contract_no ?: ('CT-' . $ct->id),
                     'type' => 'contract',
-                    'type_label' => __('สัญญาจ้าง รปภ.'),
+                    'type_label' => __('สัญญาจ้างรักษาความปลอดภัย'),
                     'title' => $ct->employer_company_name ?: '-',
-                    'subtitle' => 'Rev.' . ($ct->revision_no ?: 1) . ' | ' . number_format((float) $ct->total_amount, 2) . ' บาท',
+                    'subtitle' => __('ฉบับที่ :rev', ['rev' => ($ct->revision_no ?: 1)]) . ' | ' . __(':amount บาท', ['amount' => number_format((float) $ct->total_amount, 2)]),
                     'status' => $exec . ($sign !== 'pending' ? ' / ' . $sign : ''),
                     'bucket' => $bucket,
                     'updated_at' => $ct->updated_at,
@@ -281,7 +281,7 @@ class MarketingV24PagesController extends Controller
             $isSubmit ? 'submit_survey_request' : 'save_survey_draft',
             null,
             $survey->status,
-            ($data['request_type'] === 'presentation' ? '[พรีเซ็นต์หน้างาน] ' : '[สำรวจพื้นที่] ') . $survey->establishment_name
+            ($data['request_type'] === 'presentation' ? __('[นำเสนองานที่หน้างาน]') : __('[สำรวจพื้นที่]')) . ' ' . $survey->establishment_name
         );
 
         if ($isSubmit) {
@@ -299,7 +299,7 @@ class MarketingV24PagesController extends Controller
 
         return redirect()
             ->route('marketing.v24.survey.show', $survey->id)
-            ->with('success', $isSubmit ? __('ส่งคำขอสำรวจหน้างานไปยังฝ่ายปฏิบัติการ (OP) เรียบร้อยแล้ว') : __('บันทึกร่างคำขอสำรวจเรียบร้อยแล้ว'));
+            ->with('success', $isSubmit ? __('ส่งคำขอสำรวจหน้างานไปยังฝ่ายปฏิบัติการเรียบร้อยแล้ว') : __('บันทึกร่างคำขอสำรวจเรียบร้อยแล้ว'));
     }
 
     public function surveyShow(int $id): View
@@ -468,7 +468,7 @@ class MarketingV24PagesController extends Controller
             $submitExec ? 'submit_executive' : 'create_quotation',
             null,
             $quotation->approval_status,
-            ($submitExec ? 'สร้างและส่งใบเสนอราคาให้ผู้บริหารอนุมัติ' : 'บันทึกร่างใบเสนอราคา') . ' ' . $quotation->quotation_prefix_id
+            ($submitExec ? __('สร้างและส่งใบเสนอราคาให้ผู้บริหารอนุมัติ') : __('บันทึกร่างใบเสนอราคา')) . ' ' . $quotation->quotation_prefix_id
         );
 
         if ($submitExec) {
@@ -477,7 +477,7 @@ class MarketingV24PagesController extends Controller
                 ['CEO', 'owner'],
                 'quotation_pending_executive',
                 __('ใบเสนอราคารอผู้บริหารอนุมัติ') . ': ' . $quotation->quotation_prefix_id,
-                $quotation->customer_name . ' | ยอดรวม ' . number_format((float) $quotation->grand_total, 2) . ' บาท',
+                $quotation->customer_name . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $quotation->grand_total, 2)]),
                 route('marketing.v24.quotation.show', $quotation->id),
                 'quotations',
                 (int) $quotation->id

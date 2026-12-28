@@ -13,15 +13,15 @@
     @php
         $stMap = [
             'draft' => [__('ฉบับร่าง'), 'mkt-pill-muted'],
-            'requested' => [__('รอ OP มอบหมายสายตรวจ'), 'mkt-pill-warning'],
+            'requested' => [__('รอฝ่ายปฏิบัติการมอบหมายสายตรวจ'), 'mkt-pill-warning'],
             'scheduled' => [__('นัดหมายเข้าสำรวจแล้ว'), 'mkt-pill-info'],
             'patrol_assigned' => [__('มอบหมายสายตรวจแล้ว'), 'mkt-pill-primary'],
             'in_progress' => [__('สายตรวจกำลังลงพื้นที่'), 'mkt-pill-warning'],
-            'patrol_completed' => [__('รอ OP ตรวจผลสำรวจ'), 'mkt-pill-info'],
-            'patrol_returned' => [__('OP ส่งกลับสายตรวจแก้ไข'), 'mkt-pill-danger'],
+            'patrol_completed' => [__('รอฝ่ายปฏิบัติการตรวจผลสำรวจ'), 'mkt-pill-info'],
+            'patrol_returned' => [__('ฝ่ายปฏิบัติการส่งกลับสายตรวจแก้ไข'), 'mkt-pill-danger'],
             'returned' => [__('ผลสำรวจผ่านการตรวจสอบแล้ว'), 'mkt-pill-success'],
         ];
-        [$stLbl, $stPill] = $stMap[$survey->status] ?? [$survey->status, 'mkt-pill-muted'];
+        [$stLbl, $stPill] = $stMap[$survey->status] ?? [__('ไม่ระบุสถานะ'), 'mkt-pill-muted'];
         $mapQuery = ($survey->latitude && $survey->longitude) ? ($survey->latitude . ',' . $survey->longitude) : ($survey->location ?: $survey->establishment_name);
         $svStep = match ($survey->status) {
             'returned' => 4,
@@ -83,7 +83,7 @@
                 <div class="card-body">
                     @if ($survey->op_review_status === 'rejected' && $survey->op_review_note)
                         <div class="alert alert-danger py-2 mb-3 small">
-                            <strong>{{ __('หมายเหตุที่ OP ส่งกลับให้สายตรวจแก้ไข') }}:</strong> {{ $survey->op_review_note }}
+                            <strong>{{ __('หมายเหตุที่ฝ่ายปฏิบัติการส่งกลับให้สายตรวจแก้ไข') }}:</strong> {{ $survey->op_review_note }}
                         </div>
                     @endif
 
@@ -153,7 +153,7 @@
                             <div class="mkt-doc-heading mb-0"><i class="ti ti-map-pin"></i> {{ __('ตำแหน่งพิกัดและหมายเหตุเพิ่มเติม') }}</div>
                             @if ($mapQuery)
                                 <a href="https://www.google.com/maps/search/?api=1&query={{ urlencode($mapQuery) }}" target="_blank" class="btn btn-xs btn-outline-primary">
-                                    <i class="ti ti-map me-1"></i> {{ __('เปิดตำแหน่งบน Google Maps') }}
+                                    <i class="ti ti-map me-1"></i> {{ __('เปิดตำแหน่งบนแผนที่') }}
                                 </a>
                             @endif
                         </div>
@@ -192,7 +192,7 @@
                     <div class="card-body">
                         @if (in_array($survey->status, ['draft', 'requested', 'scheduled'], true))
                             <div class="alert alert-warning py-2 small mb-2">
-                                <i class="ti ti-clock me-1"></i> {{ __('ส่งคำขอไปยังฝ่ายปฏิบัติการ (OP) แล้ว อยู่ระหว่างรอมอบหมายสายตรวจลงพื้นที่') }}
+                                <i class="ti ti-clock me-1"></i> {{ __('ส่งคำขอไปยังฝ่ายปฏิบัติการแล้ว อยู่ระหว่างรอมอบหมายสายตรวจลงพื้นที่') }}
                             </div>
                             <div class="small text-muted">{{ __('เมื่อฝ่ายปฏิบัติการตรวจสอบผลสำรวจเรียบร้อย ปุ่มสร้างใบเสนอราคาจะแสดงที่นี่') }}</div>
                         @elseif (in_array($survey->status, ['patrol_assigned', 'in_progress', 'patrol_returned'], true))

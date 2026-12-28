@@ -158,7 +158,7 @@ class ContractAddendumController extends Controller
 
             return redirect()
                 ->route('marketing.addendums.show', $addendum->id)
-                ->with('success', sprintf('นำไปปรับในใบวางบิลร่าง %s เรียบร้อยแล้ว', $invoice->invoice_prefix_id));
+                ->with('success', __('นำไปปรับในใบวางบิลร่าง :no เรียบร้อยแล้ว', ['no' => $invoice->invoice_prefix_id]));
         } catch (RuntimeException $e) {
             return redirect()
                 ->route('marketing.addendums.show', $addendum->id)

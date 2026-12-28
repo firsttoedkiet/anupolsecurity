@@ -17,7 +17,7 @@
             <div class="card mkt-stat-card mkt-accent-navy">
                 <div class="card-body">
                     <div>
-                        <div class="mkt-stat-label">{{ __('ไซต์งานทั้งหมด') }}</div>
+                        <div class="mkt-stat-label">{{ __('หน่วยงานทั้งหมด') }}</div>
                         <div class="mkt-stat-value">{{ number_format($summary['total_sites'] ?? 0) }}</div>
                     </div>
                     <div class="mkt-stat-icon"><i class="ti ti-map-pin"></i></div>
@@ -80,7 +80,7 @@
                         <option value="">{{ __('ลูกค้าทั้งหมด') }}</option>
                         @foreach ($clients as $client)
                             <option value="{{ $client->id }}" {{ (int) $filterClientId === (int) $client->id ? 'selected' : '' }}>
-                                {{ $client->users->name ?? ('Client #' . $client->id) }}
+                                {{ $client->users->name ?? (__('Client') . ' #' . $client->id) }}
                             </option>
                         @endforeach
                     </select>
@@ -114,14 +114,14 @@
             <div class="card mkt-card table-card">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="mkt-card-title"><i class="ti ti-building-community"></i>{{ __('รายการส่งต่อเปิดหน่วยงานใหม่') }}</h5>
-                    <span class="mkt-badge mkt-badge-teal">{{ $locations->count() }} {{ __('ไซต์') }}</span>
+                    <span class="mkt-badge mkt-badge-teal">{{ $locations->count() }} {{ __('หน่วยงาน') }}</span>
                 </div>
                 <div class="card-body pt-0">
                     <div class="dt-responsive table-responsive">
                         <table class="table table-hover mkt-table-compact advance-datatable-laravel-page">
                             <thead>
                                 <tr>
-                                    <th>{{ __('ลูกค้า / ไซต์งาน') }}</th>
+                                    <th>{{ __('ลูกค้า / หน่วยงาน') }}</th>
                                     <th>{{ __('สัญญา') }}</th>
                                     <th>{{ __('ใบขอกำลังพล') }}</th>
                                     <th>{{ __('สำรวจหน้างาน') }}</th>
@@ -142,8 +142,8 @@
                                     @endphp
                                     <tr>
                                         <td class="mkt-wrap-col">
-                                            <div class="fw-semibold">{{ $loc->site_name ?: ($loc->location ?: ('Site #' . $loc->id)) }}</div>
-                                            <small class="text-muted">{{ $loc->client->users->name ?? ('Client #' . $loc->client_id) }}</small>
+                                            <div class="fw-semibold">{{ $loc->site_name ?: ($loc->location ?: (__('หน่วยงาน') . ' #' . $loc->id)) }}</div>
+                                            <small class="text-muted">{{ $loc->client->users->name ?? (__('Client') . ' #' . $loc->client_id) }}</small>
                                         </td>
                                         <td>
                                             @if ($contract)
@@ -157,8 +157,8 @@
                                         </td>
                                         <td>
                                             @if ($pr)
-                                                <div class="small">PR #{{ $pr->id }} ({{ (int) $pr->qty_security_guard_male + (int) $pr->qty_security_guard_female }})</div>
-                                                <span class="mkt-badge mkt-badge-sky">{{ $pr->status ?? 'draft' }}</span>
+                                                <div class="small">{{ __('ใบขอกำลังพล') }} #{{ $pr->id }} ({{ (int) $pr->qty_security_guard_male + (int) $pr->qty_security_guard_female }})</div>
+                                                <span class="mkt-badge mkt-badge-sky">{{ __(\Illuminate\Support\Str::headline($pr->status ?? 'draft')) }}</span>
                                             @else
                                                 <span class="text-muted">-</span>
                                             @endif
@@ -170,7 +170,7 @@
                                                     $svBadge = $svStatus === 'returned' ? 'mkt-badge-green' : ($svStatus === 'scheduled' ? 'mkt-badge-sky' : 'mkt-badge-amber');
                                                 @endphp
                                                 <div class="small">{{ $survey->survey_no ?: ('#' . $survey->id) }}</div>
-                                                <span class="mkt-badge {{ $svBadge }}">{{ $svStatus }}</span>
+                                                <span class="mkt-badge {{ $svBadge }}">{{ __(\Illuminate\Support\Str::headline($svStatus)) }}</span>
                                             @else
                                                 <span class="text-muted">-</span>
                                             @endif
@@ -201,7 +201,7 @@
                                                     <form method="POST" action="{{ route('security-employment-contract.confirm-open-site', $contract->id) }}" class="d-inline">
                                                         @csrf
                                                         <button type="submit" class="btn btn-sm mkt-btn-navy py-1 px-2">
-                                                            {{ __('ยืนยันเปิดไซต์') }}
+                                                            {{ __('ยืนยันเปิดหน่วยงาน') }}
                                                         </button>
                                                     </form>
                                                 @endif
@@ -229,7 +229,7 @@
         <div class="col-sm-12">
             <div class="card table-card">
                 <div class="card-header">
-                    <h5 class="mb-0">{{ __('Site Survey Workflow') }}</h5>
+                    <h5 class="mb-0">{{ __('Site Survey Progress') }}</h5>
                 </div>
                 <div class="card-body pt-0">
                     <div class="dt-responsive table-responsive">
@@ -237,11 +237,11 @@
                             <thead>
                                 <tr>
                                     <th>{{ __('Survey No') }}</th>
-                                    <th>{{ __('Establishment / Site') }}</th>
+                                    <th>{{ __('Establishment / Unit') }}</th>
                                     <th>{{ __('Status') }}</th>
                                     <th>{{ __('Appointment') }}</th>
                                     <th>{{ __('Guards / Shift') }}</th>
-                                    <th>{{ __('Workflow Action') }}</th>
+                                    <th>{{ __('Next Step') }}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -253,7 +253,7 @@
                                     <tr>
                                         <td>
                                             <a href="{{ route('site-survey-info.show', $sv->id) }}">
-                                                {{ $sv->survey_no ?: ('SV #' . $sv->id) }}
+                                                {{ $sv->survey_no ?: (__('Site Survey') . ' #' . $sv->id) }}
                                             </a>
                                         </td>
                                         <td>
@@ -263,7 +263,7 @@
                                             @endif
                                         </td>
                                         <td>
-                                            <span class="badge {{ $svBadge }}">{{ $svStatus }}</span>
+                                            <span class="badge {{ $svBadge }}">{{ __(\Illuminate\Support\Str::headline($svStatus)) }}</span>
                                         </td>
                                         <td>
                                             {{ $sv->appointment_at ? $sv->appointment_at->format('d/m/Y H:i') : '-' }}

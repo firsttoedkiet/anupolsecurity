@@ -128,7 +128,7 @@
                                 <input type="text" class="form-control" readonly value="{{ $quotation->quotation_prefix_id }}" name="quotation_prefix_id">
                             </div>
                             <div class="mb-4">
-                                <label class="form-label">{{ __('เลือกลูกค้าในระบบ (Auto-link)') }}</label>
+                                <label class="form-label">{{ __('เลือกลูกค้าในระบบ') }}</label>
                                 <select name="client_id" id="quotation_client_id" class="form-control basic-select" data-placeholder="{{ __('Select client') }}">
                                     <option value="0">{{ __('-- ลูกค้าใหม่ / ยังไม่ผูก --') }}</option>
                                     @foreach(($clients ?? []) as $c)
@@ -224,7 +224,7 @@
                             <small class="text-muted">{{ __('Allowed formats: JPG, PNG, GIF') }}</small>
                         </div>
                         <div class="mb-4">
-                            <h6 class="mb-2">{{ __('ลายเซ็นผู้สั่งซื้อ (Order Confirmer)') }}</h6>
+                            <h6 class="mb-2">{{ __('ลายเซ็นผู้สั่งซื้อ') }}</h6>
                             <p class="text-muted small mb-2">{{ __('ลงลายเซ็นในส่วน “ลายเซ็นในเอกสาร” ด้านล่างหน้านี้ — เมื่อบันทึกลายเซ็นในระบบแล้ว ไฟล์ PDF เซ็นแล้วเดิมจะถูกลบออก (ถ้ามี)') }}</p>
                             @if($quotation->signed_document)
                             <div class="d-flex align-items-center gap-2 mb-2">
@@ -341,15 +341,15 @@
                 {{ Form::open(['route' => ['quotation.signatures', encrypt($quotation->id)], 'method' => 'POST', 'id' => 'quotation-sig-form']) }}
                 <p class="text-muted small mb-3">{{ __('ลงลายเซ็นได้ครบ 3 ช่องตามเอกสาร หรือเฉพาะช่องที่ต้องการ') }}</p>
                 <div class="mb-3">
-                    <label class="form-label small fw-semibold">{{ __('1. ผู้เสนอราคา (Proposer)') }}</label>
+                    <label class="form-label small fw-semibold">{{ __('1. ผู้เสนอราคา') }}</label>
                     @include('partials.signature-pad-inline', ['roleKey' => 'proposer', 'existingPath' => $quotation->sign_proposer])
                 </div>
                 <div class="mb-3">
-                    <label class="form-label small fw-semibold">{{ __('2. กรรมการผู้จัดการ (Managing Director)') }}</label>
+                    <label class="form-label small fw-semibold">{{ __('2. กรรมการผู้จัดการ') }}</label>
                     @include('partials.signature-pad-inline', ['roleKey' => 'managing_director', 'existingPath' => $quotation->sign_managing_director])
                 </div>
                 <div class="mb-3">
-                    <label class="form-label small fw-semibold">{{ __('3. ผู้ยืนยันการสั่งจ้าง (Order Confirmer)') }}</label>
+                    <label class="form-label small fw-semibold">{{ __('3. ผู้ยืนยันการสั่งจ้าง') }}</label>
                     @include('partials.signature-pad-inline', ['roleKey' => 'order_confirmer', 'existingPath' => $quotation->signatory_signature])
                 </div>
                 <div class="mt-2">

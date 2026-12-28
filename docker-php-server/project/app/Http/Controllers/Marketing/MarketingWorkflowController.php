@@ -84,7 +84,7 @@ class MarketingWorkflowController extends Controller
         $survey->save();
 
         $patrolUser = User::query()->find((int) $data['patrol_user_id']);
-        $note = trim(($data['note'] ?? '') . ($patrolUser ? ' [สายตรวจ: ' . $patrolUser->name . ']' : ''));
+        $note = trim(($data['note'] ?? '') . ($patrolUser ? ' [' . __('สายตรวจ: :name', ['name' => $patrolUser->name]) . ']' : ''));
 
         $this->workflowLog->record(
             $parentId,
@@ -142,7 +142,7 @@ class MarketingWorkflowController extends Controller
         if (in_array($survey->status, ['patrol_completed', 'returned'], true)) {
             return redirect()
                 ->route('marketing.v24.patrol.survey', $survey->id)
-                ->with('info', __('ใบสำรวจนี้ถูกส่งผลให้ OP ตรวจสอบเรียบร้อยแล้ว ไม่สามารถส่งซ้ำได้'));
+                ->with('info', __('ใบสำรวจนี้ส่งให้ฝ่ายปฏิบัติการตรวจสอบแล้ว ส่งซ้ำไม่ได้'));
         }
 
         $data = $request->validate([
@@ -211,15 +211,15 @@ class MarketingWorkflowController extends Controller
             'patrol_submit',
             $fromStatus,
             $survey->status,
-            sprintf('กำลังพล %d คน | กะ: %s', $survey->guard_headcount, $survey->shift_info)
+            __('กำลังพล :count คน | กะ: :shift', ['count' => $survey->guard_headcount, 'shift' => $survey->shift_info])
         );
 
         $this->workflowLog->notifyRoles(
             $parentId,
             ['Operations', 'manager'],
             'survey_patrol_submitted',
-            __('สายตรวจส่งผลสำรวจรอ OP ตรวจสอบ') . ': ' . ($survey->survey_no ?: ('#' . $survey->id)),
-            ($survey->establishment_name ?: '-') . ' | กำลังพล ' . $survey->guard_headcount . ' คน',
+            __('สายตรวจส่งผลสำรวจ รอฝ่ายปฏิบัติการตรวจสอบ') . ': ' . ($survey->survey_no ?: ('#' . $survey->id)),
+            ($survey->establishment_name ?: '-') . ' | ' . __('กำลังพล :count คน', ['count' => $survey->guard_headcount]),
             route('site-survey-info.show', $survey->id),
             'site_survey_infos',
             (int) $survey->id
@@ -255,7 +255,7 @@ class MarketingWorkflowController extends Controller
                 'op_approve',
                 $fromStatus,
                 $survey->status,
-                $data['op_review_note'] ?: __('OP ตรวจสอบครบถ้วน ส่งผลสำรวจให้ฝ่ายการตลาดแล้ว')
+                $data['op_review_note'] ?: __('ฝ่ายปฏิบัติการตรวจสอบครบถ้วน ส่งผลสำรวจให้ฝ่ายการตลาดแล้ว')
             );
 
             $this->workflowLog->notifyRoles(
@@ -263,7 +263,7 @@ class MarketingWorkflowController extends Controller
                 ['Marketing'],
                 'survey_op_approved',
                 __('ผลสำรวจหน้างานผ่านการตรวจสอบแล้ว') . ': ' . ($survey->survey_no ?: ('#' . $survey->id)),
-                ($survey->establishment_name ?: '-') . ' พร้อมจัดทำใบเสนอราคา',
+                ($survey->establishment_name ?: '-') . ' | ' . __('พร้อมจัดทำใบเสนอราคา'),
                 route('site-survey-info.show', $survey->id),
                 'site_survey_infos',
                 (int) $survey->id
@@ -292,7 +292,7 @@ class MarketingWorkflowController extends Controller
                 $parentId,
                 (int) $survey->patrol_user_id,
                 'survey_op_returned',
-                __('OP ส่งกลับใบสำรวจให้แก้ไข') . ': ' . ($survey->survey_no ?: ('#' . $survey->id)),
+                __('ฝ่ายปฏิบัติการส่งกลับใบสำรวจให้แก้ไข') . ': ' . ($survey->survey_no ?: ('#' . $survey->id)),
                 (string) $data['op_review_note'],
                 route('site-survey-info.show', $survey->id),
                 'site_survey_infos',
@@ -303,7 +303,7 @@ class MarketingWorkflowController extends Controller
                 $parentId,
                 ['Patrol'],
                 'survey_op_returned',
-                __('OP ส่งกลับใบสำรวจให้แก้ไข') . ': ' . ($survey->survey_no ?: ('#' . $survey->id)),
+                __('ฝ่ายปฏิบัติการส่งกลับใบสำรวจให้แก้ไข') . ': ' . ($survey->survey_no ?: ('#' . $survey->id)),
                 (string) $data['op_review_note'],
                 route('site-survey-info.show', $survey->id),
                 'site_survey_infos',
@@ -340,7 +340,7 @@ class MarketingWorkflowController extends Controller
                 'mk_manager_approve',
                 $fromStatus,
                 'pending_executive',
-                __('หัวหน้าฝ่ายการตลาดจัดทำและตรวจสอบเอง — ส่งต่อผู้บริหารอนุมัติ') . ' (Rev.' . ($quotation->revision_no ?: 1) . ')'
+                __('หัวหน้าฝ่ายการตลาดจัดทำและตรวจสอบเอง — ส่งต่อผู้บริหารอนุมัติ') . ' (' . __('ฉบับที่ :rev', ['rev' => ($quotation->revision_no ?: 1)]) . ')'
             );
 
             $this->workflowLog->notifyRoles(
@@ -348,7 +348,7 @@ class MarketingWorkflowController extends Controller
                 ['CEO', 'Test - CEO', 'owner'],
                 'quotation_pending_executive',
                 __('ใบเสนอราคารอผู้บริหารอนุมัติ') . ': ' . $quotation->quotation_prefix_id,
-                ($quotation->customer_name ?: '-') . ' | ยอดรวม ' . number_format((float) $quotation->grand_total, 2) . ' บาท',
+                ($quotation->customer_name ?: '-') . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $quotation->grand_total, 2)]),
                 route('marketing.v24.quotation.show', $quotation->id),
                 'quotations',
                 (int) $quotation->id
@@ -367,7 +367,7 @@ class MarketingWorkflowController extends Controller
             'submit_mk_manager',
             $fromStatus,
             'pending_mk_manager',
-            __('ส่งใบเสนอราคาให้หัวหน้าฝ่ายการตลาดตรวจสอบ') . ' (Rev.' . ($quotation->revision_no ?: 1) . ')'
+            __('ส่งใบเสนอราคาให้หัวหน้าฝ่ายการตลาดตรวจสอบ') . ' (' . __('ฉบับที่ :rev', ['rev' => ($quotation->revision_no ?: 1)]) . ')'
         );
 
         $this->workflowLog->notifyRoles(
@@ -375,7 +375,7 @@ class MarketingWorkflowController extends Controller
             ['Marketing Manager', 'Test - Marketing Manager', 'owner'],
             'quotation_pending_mk_manager',
             __('ใบเสนอราคารอหัวหน้าฝ่ายการตลาดตรวจสอบ') . ': ' . $quotation->quotation_prefix_id,
-            ($quotation->customer_name ?: '-') . ' | ยอดรวม ' . number_format((float) $quotation->grand_total, 2) . ' บาท',
+            ($quotation->customer_name ?: '-') . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $quotation->grand_total, 2)]),
             route('marketing.v24.quotation.show', $quotation->id),
             'quotations',
             (int) $quotation->id
@@ -387,7 +387,7 @@ class MarketingWorkflowController extends Controller
     public function mkManagerReviewQuotation(Request $request, int $id): RedirectResponse
     {
         if (!MarketingWorkflowLogService::isMarketingManager(Auth::user())) {
-            return redirect()->back()->with('error', __('เฉพาะหัวหน้าฝ่ายการตลาด (Marketing Manager) เท่านั้นที่ตรวจสอบใบเสนอราคาได้'));
+            return redirect()->back()->with('error', __('เฉพาะหัวหน้าฝ่ายการตลาดเท่านั้นที่ตรวจสอบใบเสนอราคาได้'));
         }
 
         $parentId = (int) parentId();
@@ -422,7 +422,7 @@ class MarketingWorkflowController extends Controller
                 ['CEO', 'Test - CEO', 'owner'],
                 'quotation_pending_executive',
                 __('ใบเสนอราคารอผู้บริหารอนุมัติ') . ': ' . $quotation->quotation_prefix_id,
-                ($quotation->customer_name ?: '-') . ' | ยอดรวม ' . number_format((float) $quotation->grand_total, 2) . ' บาท',
+                ($quotation->customer_name ?: '-') . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $quotation->grand_total, 2)]),
                 route('marketing.v24.quotation.show', $quotation->id),
                 'quotations',
                 (int) $quotation->id
@@ -475,7 +475,7 @@ class MarketingWorkflowController extends Controller
             'submit_executive',
             $fromStatus,
             'pending_executive',
-            __('ส่งใบเสนอราคาให้ผู้บริหารอนุมัติ') . ' (Rev.' . ($quotation->revision_no ?: 1) . ')'
+            __('ส่งใบเสนอราคาให้ผู้บริหารอนุมัติ') . ' (' . __('ฉบับที่ :rev', ['rev' => ($quotation->revision_no ?: 1)]) . ')'
         );
 
         $this->workflowLog->notifyRoles(
@@ -483,7 +483,7 @@ class MarketingWorkflowController extends Controller
             ['CEO', 'owner'],
             'quotation_pending_executive',
             __('ใบเสนอราคารอผู้บริหารอนุมัติ') . ': ' . $quotation->quotation_prefix_id,
-            ($quotation->customer_name ?: '-') . ' | ยอดรวม ' . number_format((float) $quotation->grand_total, 2) . ' บาท',
+            ($quotation->customer_name ?: '-') . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $quotation->grand_total, 2)]),
             route('quotation.show', encrypt($quotation->id)),
             'quotations',
             (int) $quotation->id
@@ -495,7 +495,7 @@ class MarketingWorkflowController extends Controller
     public function executiveReviewQuotation(Request $request, int $id): RedirectResponse
     {
         if (!MarketingWorkflowLogService::isExecutive(Auth::user())) {
-            return redirect()->back()->with('error', __('เฉพาะผู้บริหาร (CEO / Owner) เท่านั้นที่อนุมัติใบเสนอราคาได้'));
+            return redirect()->back()->with('error', __('เฉพาะผู้บริหารเท่านั้นที่อนุมัติใบเสนอราคาได้'));
         }
 
         $parentId = (int) parentId();
@@ -530,7 +530,7 @@ class MarketingWorkflowController extends Controller
                 ['Marketing'],
                 'quotation_executive_approved',
                 __('ผู้บริหารอนุมัติใบเสนอราคาแล้ว') . ': ' . $quotation->quotation_prefix_id,
-                trim(($quotation->customer_name ?: '-') . ($data['executive_note'] ? ' | หมายเหตุ: ' . $data['executive_note'] : '')),
+                trim(($quotation->customer_name ?: '-') . ($data['executive_note'] ? ' | ' . __('หมายเหตุ: :note', ['note' => $data['executive_note']]) : '')),
                 route('quotation.show', encrypt($quotation->id)),
                 'quotations',
                 (int) $quotation->id
@@ -617,7 +617,7 @@ class MarketingWorkflowController extends Controller
             'customer_reject',
             $fromStatus,
             'rejected',
-            $data['customer_rejection_reason'] . ($needsResurvey ? ' [ต้องสำรวจหน้างานใหม่ (C)]' : ' [ปรับปรุงใบเสนอราคาใหม่ (A)]')
+            $data['customer_rejection_reason'] . ($needsResurvey ? ' [' . __('ต้องสำรวจหน้างานใหม่') . ']' : ' [' . __('ปรับปรุงใบเสนอราคาใหม่') . ']')
         );
 
         // Draw.io: ระบบแจ้งเตือนผู้บริหาร เมื่อลูกค้าไม่ยอมรับข้อเสนอ
@@ -626,7 +626,7 @@ class MarketingWorkflowController extends Controller
             ['CEO', 'owner'],
             'quotation_customer_rejected',
             __('ลูกค้าไม่ยอมรับใบเสนอราคา') . ': ' . $quotation->quotation_prefix_id,
-            ($quotation->customer_name ?: '-') . ' | เหตุผล: ' . $data['customer_rejection_reason'],
+            ($quotation->customer_name ?: '-') . ' | ' . __('เหตุผล: :reason', ['reason' => $data['customer_rejection_reason']]),
             route('quotation.show', encrypt($quotation->id)),
             'quotations',
             (int) $quotation->id
@@ -748,7 +748,7 @@ class MarketingWorkflowController extends Controller
                 'mk_manager_approve',
                 $fromStatus,
                 'pending_executive',
-                __('หัวหน้าฝ่ายการตลาดจัดทำและตรวจสอบเอง — ส่งต่อผู้บริหารอนุมัติ') . ' (Rev.' . ($contract->revision_no ?: 1) . ')'
+                __('หัวหน้าฝ่ายการตลาดจัดทำและตรวจสอบเอง — ส่งต่อผู้บริหารอนุมัติ') . ' (' . __('ฉบับที่ :rev', ['rev' => ($contract->revision_no ?: 1)]) . ')'
             );
 
             $this->workflowLog->notifyRoles(
@@ -756,7 +756,7 @@ class MarketingWorkflowController extends Controller
                 ['CEO', 'Test - CEO', 'owner'],
                 'contract_pending_executive',
                 __('สัญญาจ้างรอผู้บริหารอนุมัติ') . ': ' . $contract->contract_no,
-                ($contract->employer_company_name ?: '-') . ' | ยอดรวม ' . number_format((float) $contract->total_amount, 2) . ' บาท',
+                ($contract->employer_company_name ?: '-') . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $contract->total_amount, 2)]),
                 route('marketing.v24.contract.show', $contract->id),
                 'security_employment_contracts',
                 (int) $contract->id
@@ -775,7 +775,7 @@ class MarketingWorkflowController extends Controller
             'submit_mk_manager',
             $fromStatus,
             'pending_mk_manager',
-            __('ส่งสัญญาให้หัวหน้าฝ่ายการตลาดตรวจสอบ') . ' (Rev.' . ($contract->revision_no ?: 1) . ')'
+            __('ส่งสัญญาให้หัวหน้าฝ่ายการตลาดตรวจสอบ') . ' (' . __('ฉบับที่ :rev', ['rev' => ($contract->revision_no ?: 1)]) . ')'
         );
 
         $this->workflowLog->notifyRoles(
@@ -783,7 +783,7 @@ class MarketingWorkflowController extends Controller
             ['Marketing Manager', 'Test - Marketing Manager', 'owner'],
             'contract_pending_mk_manager',
             __('สัญญาจ้างรอหัวหน้าฝ่ายการตลาดตรวจสอบ') . ': ' . $contract->contract_no,
-            ($contract->employer_company_name ?: '-') . ' | ยอดรวม ' . number_format((float) $contract->total_amount, 2) . ' บาท',
+            ($contract->employer_company_name ?: '-') . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $contract->total_amount, 2)]),
             route('marketing.v24.contract.show', $contract->id),
             'security_employment_contracts',
             (int) $contract->id
@@ -795,7 +795,7 @@ class MarketingWorkflowController extends Controller
     public function mkManagerReviewContract(Request $request, int $id): RedirectResponse
     {
         if (!MarketingWorkflowLogService::isMarketingManager(Auth::user())) {
-            return redirect()->back()->with('error', __('เฉพาะหัวหน้าฝ่ายการตลาด (Marketing Manager) เท่านั้นที่ตรวจสอบสัญญาได้'));
+            return redirect()->back()->with('error', __('เฉพาะหัวหน้าฝ่ายการตลาดเท่านั้นที่ตรวจสอบสัญญาได้'));
         }
 
         $parentId = (int) parentId();
@@ -830,7 +830,7 @@ class MarketingWorkflowController extends Controller
                 ['CEO', 'Test - CEO', 'owner'],
                 'contract_pending_executive',
                 __('สัญญาจ้างรอผู้บริหารอนุมัติ') . ': ' . $contract->contract_no,
-                ($contract->employer_company_name ?: '-') . ' | ยอดรวม ' . number_format((float) $contract->total_amount, 2) . ' บาท',
+                ($contract->employer_company_name ?: '-') . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $contract->total_amount, 2)]),
                 route('marketing.v24.contract.show', $contract->id),
                 'security_employment_contracts',
                 (int) $contract->id
@@ -883,7 +883,7 @@ class MarketingWorkflowController extends Controller
             'submit_executive',
             $fromStatus,
             'pending_executive',
-            __('ส่งสัญญาให้ผู้บริหารพิจารณาอนุมัติ') . ' (Rev.' . ($contract->revision_no ?: 1) . ')'
+            __('ส่งสัญญาให้ผู้บริหารพิจารณาอนุมัติ') . ' (' . __('ฉบับที่ :rev', ['rev' => ($contract->revision_no ?: 1)]) . ')'
         );
 
         $this->workflowLog->notifyRoles(
@@ -891,7 +891,7 @@ class MarketingWorkflowController extends Controller
             ['CEO', 'owner'],
             'contract_pending_executive',
             __('สัญญาจ้างรอผู้บริหารอนุมัติ') . ': ' . $contract->contract_no,
-            ($contract->employer_company_name ?: '-') . ' | ยอดรวม ' . number_format((float) $contract->total_amount, 2) . ' บาท',
+            ($contract->employer_company_name ?: '-') . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $contract->total_amount, 2)]),
             route('security-employment-contract.show', encrypt($contract->id)),
             'security_employment_contracts',
             (int) $contract->id
@@ -903,7 +903,7 @@ class MarketingWorkflowController extends Controller
     public function executiveReviewContract(Request $request, int $id): RedirectResponse
     {
         if (!MarketingWorkflowLogService::isExecutive(Auth::user())) {
-            return redirect()->back()->with('error', __('เฉพาะผู้บริหาร (CEO / Owner) เท่านั้นที่อนุมัติสัญญาได้'));
+            return redirect()->back()->with('error', __('เฉพาะผู้บริหารเท่านั้นที่อนุมัติสัญญาได้'));
         }
 
         $parentId = (int) parentId();
@@ -938,7 +938,7 @@ class MarketingWorkflowController extends Controller
                 ['Marketing'],
                 'contract_executive_approved',
                 __('ผู้บริหารอนุมัติสัญญาแล้ว') . ': ' . $contract->contract_no,
-                trim(($contract->employer_company_name ?: '-') . ($data['executive_note'] ? ' | หมายเหตุ: ' . $data['executive_note'] : '')),
+                trim(($contract->employer_company_name ?: '-') . ($data['executive_note'] ? ' | ' . __('หมายเหตุ: :note', ['note' => $data['executive_note']]) : '')),
                 route('security-employment-contract.show', encrypt($contract->id)),
                 'security_employment_contracts',
                 (int) $contract->id
@@ -1061,7 +1061,7 @@ class MarketingWorkflowController extends Controller
             ['Finance'],
             'contract_signed_finance',
             __('สัญญาลงนามแล้ว พร้อมทำเอกสารวางบิล') . ': ' . $contract->contract_no,
-            ($contract->employer_company_name ?: '-') . ' | ยอด ' . number_format((float) $contract->total_amount, 2) . ' บาท/เดือน',
+            ($contract->employer_company_name ?: '-') . ' | ' . __('ยอด :amount บาท/เดือน', ['amount' => number_format((float) $contract->total_amount, 2)]),
             route('invoice-new.batch-create'),
             'security_employment_contracts',
             (int) $contract->id
@@ -1072,7 +1072,7 @@ class MarketingWorkflowController extends Controller
             $parentId,
             ['Operations', 'manager'],
             'contract_signed_operations',
-            __('สัญญาลงนามแล้ว — OP ตรวจสอบจัดทำใบขอกำลังพลและใบเบิกอุปกรณ์') . ': ' . $contract->contract_no,
+            __('สัญญาลงนามแล้ว — ฝ่ายปฏิบัติการจัดทำใบขอกำลังพลและใบเบิกอุปกรณ์') . ': ' . $contract->contract_no,
             ($contract->employer_company_name ?: '-') . ' | ' . ($contract->site_location_detail ?: '-'),
             route('security-employment-contract.show', encrypt($contract->id)),
             'security_employment_contracts',
@@ -1117,7 +1117,7 @@ class MarketingWorkflowController extends Controller
             ['Finance'],
             'marketing_billing_handoff',
             __('รับเอกสารการวางบิลจากแผนกการตลาด') . ': ' . $contract->contract_no,
-            ($contract->employer_company_name ?: '-') . ' | ยอดตามสัญญา ' . number_format((float) $contract->total_amount, 2) . ' บาท',
+            ($contract->employer_company_name ?: '-') . ' | ' . __('ยอดตามสัญญา :amount บาท', ['amount' => number_format((float) $contract->total_amount, 2)]),
             route('invoice-new.batch-create'),
             'security_employment_contracts',
             (int) $contract->id
@@ -1135,7 +1135,7 @@ class MarketingWorkflowController extends Controller
 
         $uType = strtolower(trim((string) (Auth::user()->type ?? '')));
         if (!in_array($uType, ['operations', 'manager', 'owner', 'super admin'], true)) {
-            return redirect()->back()->with('error', __('เฉพาะฝ่ายปฏิบัติการ (OP) หรือผู้ดูแลระบบเท่านั้นที่สามารถยืนยันการจัดเตรียมกำลังพลได้'));
+            return redirect()->back()->with('error', __('เฉพาะฝ่ายปฏิบัติการหรือผู้ดูแลระบบเท่านั้นที่ยืนยันการจัดเตรียมกำลังพลได้'));
         }
 
         $note = trim((string) $request->input('manpower_note', ''));
@@ -1146,7 +1146,7 @@ class MarketingWorkflowController extends Controller
             'manpower_internal_ready',
             'signed',
             'manpower_ready',
-            $note !== '' ? $note : __('OP ยืนยันจัดสรรกำลังพลสำรองที่มีอยู่แล้ว (ไม่ต้องเปิดใบขอกำลังพลเพิ่ม)')
+            $note !== '' ? $note : __('ฝ่ายปฏิบัติการยืนยันใช้กำลังพลสำรองที่มีอยู่แล้ว (ไม่ต้องเปิดใบขอกำลังพลเพิ่ม)')
         );
 
         return redirect()->route('marketing.v24.contract.show', $contract->id)
@@ -1207,7 +1207,7 @@ class MarketingWorkflowController extends Controller
             'handoff_pr',
             'signed',
             'pr_sent_hr',
-            __('OP จัดทำและส่งใบขอกำลังพล') . ' #' . $pr->id . __(' ให้ฝ่ายบุคคล (HR)')
+            __('ฝ่ายปฏิบัติการจัดทำและส่งใบขอกำลังพล #:id ให้ฝ่ายบุคคล', ['id' => $pr->id])
         );
 
         $this->workflowLog->notifyRoles(
@@ -1215,13 +1215,13 @@ class MarketingWorkflowController extends Controller
             ['HR', 'HR(tip)'],
             'op_pr_sent_hr',
             __('รับใบขอกำลังพลเปิดหน่วยงานใหม่') . ': ' . $contract->contract_no,
-            ($contract->employer_company_name ?: '-') . ' | จำนวน ' . ((int) $pr->qty_security_guard_male + (int) $pr->qty_security_guard_female) . ' คน',
+            ($contract->employer_company_name ?: '-') . ' | ' . __('จำนวน :count คน', ['count' => ((int) $pr->qty_security_guard_male + (int) $pr->qty_security_guard_female)]),
             route('personnel-request.show', $pr->id),
             'personnel_requests',
             (int) $pr->id
         );
 
-        return redirect()->route('personnel-request.show', $pr->id)->with('success', __('สร้าง/ส่งใบขอกำลังพล (#' . $pr->id . ') ให้เจ้าหน้าที่ฝ่ายบุคคล (HR) เรียบร้อยแล้ว'));
+        return redirect()->route('personnel-request.show', $pr->id)->with('success', __('สร้าง/ส่งใบขอกำลังพล (#:id) ให้เจ้าหน้าที่ฝ่ายบุคคลเรียบร้อยแล้ว', ['id' => $pr->id]));
     }
 
     public function handoffEquipmentToWarehouse(Request $request, int $id): RedirectResponse
@@ -1243,7 +1243,7 @@ class MarketingWorkflowController extends Controller
         if ($existingReq) {
             return redirect()
                 ->route('stock-requisition.show', encrypt($existingReq->id))
-                ->with('info', __('ใบเบิกอุปกรณ์ (' . $existingReq->requisition_no . ') ถูกส่งให้แผนกการคลังเรียบร้อยแล้ว'));
+                ->with('info', __('ใบเบิกอุปกรณ์ (:no) ถูกส่งให้ฝ่ายคลังสินค้าเรียบร้อยแล้ว', ['no' => $existingReq->requisition_no]));
         }
 
         $validated = $request->validate([
@@ -1337,7 +1337,7 @@ class MarketingWorkflowController extends Controller
             'handoff_equipment',
             'signed',
             'equipment_sent_wh',
-            __('OP จัดทำและส่งใบเบิกอุปกรณ์') . ' ' . $req->requisition_no . ($itemCount > 0 ? " ({$itemCount} รายการจากคลัง)" : '') . __(' ให้แผนกการคลัง')
+            __('ฝ่ายปฏิบัติการจัดทำและส่งใบเบิกอุปกรณ์ :no ให้ฝ่ายคลังสินค้า', ['no' => $req->requisition_no]) . ($itemCount > 0 ? ' (' . __(':count รายการจากคลัง', ['count' => $itemCount]) . ')' : '')
         );
 
         $this->workflowLog->notifyRoles(
@@ -1345,13 +1345,13 @@ class MarketingWorkflowController extends Controller
             ['Resource', 'Purchasing'],
             'op_equipment_sent_wh',
             __('รับใบเบิกอุปกรณ์เปิดหน่วยงานใหม่') . ': ' . $req->requisition_no,
-            ($contract->employer_company_name ?: '-') . ' | ' . ($itemCount > 0 ? "{$itemCount} รายการจากคลัง" : ($req->purpose_other ?: '-')),
+            ($contract->employer_company_name ?: '-') . ' | ' . ($itemCount > 0 ? __(':count รายการจากคลัง', ['count' => $itemCount]) : ($req->purpose_other ?: '-')),
             route('stock-requisition.show', encrypt($req->id)),
             'stock_requisitions',
             (int) $req->id
         );
 
-        return redirect()->back()->with('success', __('สร้างและส่งใบเบิกอุปกรณ์ (' . $req->requisition_no . ') จากคลังสินค้าเรียบร้อยแล้ว'));
+        return redirect()->back()->with('success', __('สร้างและส่งใบเบิกอุปกรณ์ (:no) จากคลังสินค้าเรียบร้อยแล้ว', ['no' => $req->requisition_no]));
     }
 
     private function resolveLinkedSurvey(SecurityEmploymentContract $contract): ?SiteSurveyInfo

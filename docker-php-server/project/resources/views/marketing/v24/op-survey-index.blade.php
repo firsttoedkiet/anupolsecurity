@@ -31,7 +31,7 @@
                     $opCounts = $statusCounts ?? [];
                     $opAlertKeys = ['requested', 'patrol_completed'];
                 @endphp
-                @foreach (['all' => __('ทั้งหมด'), 'requested' => __('รอมอบหมาย'), 'patrol_assigned' => __('มอบหมายแล้ว'), 'patrol_completed' => __('รอ OP ตรวจ'), 'patrol_returned' => __('ส่งกลับสายตรวจ'), 'returned' => __('ส่ง MK แล้ว')] as $stKey => $stLbl)
+                @foreach (['all' => __('ทั้งหมด'), 'requested' => __('รอมอบหมาย'), 'patrol_assigned' => __('มอบหมายแล้ว'), 'patrol_completed' => __('รอฝ่ายปฏิบัติการตรวจ'), 'patrol_returned' => __('ส่งกลับสายตรวจ'), 'returned' => __('ส่งฝ่ายการตลาดแล้ว')] as $stKey => $stLbl)
                     @php
                         $cnt = $stKey === 'all' ? array_sum($opCounts) : (int) ($opCounts[$stKey] ?? 0);
                         $isAlert = in_array($stKey, $opAlertKeys, true) && $cnt > 0;
@@ -76,11 +76,11 @@
                                         'scheduled' => [__('นัดหมายแล้ว'), 'mkt-pill-info'],
                                         'patrol_assigned' => [__('มอบหมายสายตรวจแล้ว'), 'mkt-pill-primary'],
                                         'in_progress' => [__('สายตรวจกำลังสำรวจ'), 'mkt-pill-warning'],
-                                        'patrol_completed' => [__('รอ OP ตรวจสอบ'), 'mkt-pill-info'],
+                                        'patrol_completed' => [__('รอฝ่ายปฏิบัติการตรวจสอบ'), 'mkt-pill-info'],
                                         'patrol_returned' => [__('ส่งกลับสายตรวจแก้ไข'), 'mkt-pill-danger'],
-                                        'returned' => [__('ส่งผลให้ MK แล้ว'), 'mkt-pill-success'],
+                                        'returned' => [__('ส่งผลให้ฝ่ายการตลาดแล้ว'), 'mkt-pill-success'],
                                     ];
-                                    [$sText, $sPill] = $stMap[$sv->status] ?? [$sv->status, 'mkt-pill-muted'];
+                                    [$sText, $sPill] = $stMap[$sv->status] ?? [__('ไม่ระบุสถานะ'), 'mkt-pill-muted'];
                                     $svCode = $sv->survey_no ?: ('SUR-' . $sv->id);
                                 @endphp
                                 <tr data-search="{{ strtolower($svCode . ' ' . ($sv->establishment_name ?? '') . ' ' . ($sv->location ?? '') . ' ' . ($sv->patrolUser->name ?? '') . ' ' . $sText) }}">

@@ -38,7 +38,7 @@ class DocumentRevisionController extends Controller
             ]);
         }
 
-        return $this->redirectBackWithResult($docType, $result['document_id'], 'สร้างฉบับแก้ไข (Rev.' . $result['revision_no'] . ') เรียบร้อยแล้ว');
+        return $this->redirectBackWithResult($docType, $result['document_id'], __('สร้างฉบับแก้ไข (ฉบับที่ :rev) เรียบร้อยแล้ว', ['rev' => $result['revision_no']]));
     }
 
     public function void(Request $request, string $docType, int $id)
@@ -59,7 +59,7 @@ class DocumentRevisionController extends Controller
             ]);
         }
 
-        return $this->redirectBackWithResult($docType, $id, 'ยกเลิกเอกสาร (Void) เรียบร้อยแล้ว');
+        return $this->redirectBackWithResult($docType, $id, __('ยกเลิกเอกสารเรียบร้อยแล้ว'));
     }
 
     public function swapDraftAttachment(Request $request, string $docType, int $id)
@@ -68,7 +68,7 @@ class DocumentRevisionController extends Controller
         $status = (string) ($model->status ?? 'draft');
 
         if (!in_array($status, ['draft', 'pre_contract_draft'], true)) {
-            $msg = 'สามารถเปลี่ยนไฟล์แนบได้เฉพาะเอกสารสถานะร่าง (draft) เท่านั้น';
+            $msg = __('เปลี่ยนไฟล์แนบได้เฉพาะเอกสารที่ยังเป็นฉบับร่างเท่านั้น');
             if ($request->expectsJson()) {
                 return response()->json(['ok' => false, 'message' => $msg], 422);
             }
@@ -95,7 +95,7 @@ class DocumentRevisionController extends Controller
             return response()->json(['ok' => true, 'path' => $path]);
         }
 
-        return redirect()->back()->with('success', 'อัปเดตไฟล์แนบเอกสารร่างเรียบร้อยแล้ว');
+        return redirect()->back()->with('success', __('อัปเดตไฟล์แนบเอกสารฉบับร่างเรียบร้อยแล้ว'));
     }
 
     private function resolveDocument(string $docType, int $id): Model
@@ -107,7 +107,7 @@ class DocumentRevisionController extends Controller
             'security_employment_contract' => SecurityEmploymentContract::class,
         ];
 
-        abort_unless(isset($map[$docType]), 404, 'Unsupported document type.');
+        abort_unless(isset($map[$docType]), 404, __('This document type is not supported.'));
 
         $class = $map[$docType];
 

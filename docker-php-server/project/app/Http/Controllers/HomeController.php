@@ -254,7 +254,7 @@ class HomeController extends Controller
                     ->limit(8)
                     ->get();
 
-                $data['role_badge'] = __('สายตรวจ (Patrol)');
+                $data['role_badge'] = __('สายตรวจ');
                 $data['heading'] = __('สรุปงานสำรวจหน้างานของคุณ');
                 $data['subheading'] = __('แสดงเฉพาะใบสำรวจหน้างานที่คุณได้รับมอบหมายเท่านั้น');
                 $data['quick_actions'] = [
@@ -264,7 +264,7 @@ class HomeController extends Controller
                 $data['cards'] = [
                     ['label' => __('รอรับงานสำรวจ'), 'value' => $assigned, 'icon' => 'ti-bell-ringing', 'tone' => 'danger', 'notify' => $assigned > 0, 'url' => route('marketing.workflow.patrol.inbox')],
                     ['label' => __('กำลังลงพื้นที่ / แก้ไข'), 'value' => $inProgress, 'icon' => 'ti-map-pin', 'tone' => 'warning', 'notify' => $inProgress > 0, 'url' => route('marketing.workflow.patrol.inbox')],
-                    ['label' => __('ส่งผลรอ OP ตรวจ'), 'value' => $submitted, 'icon' => 'ti-send', 'tone' => 'info', 'notify' => false, 'url' => route('marketing.workflow.patrol.inbox')],
+                    ['label' => __('ส่งผลรอฝ่ายปฏิบัติการตรวจ'), 'value' => $submitted, 'icon' => 'ti-send', 'tone' => 'info', 'notify' => false, 'url' => route('marketing.workflow.patrol.inbox')],
                     ['label' => __('สำรวจเสร็จสิ้นแล้ว'), 'value' => $done, 'icon' => 'ti-circle-check', 'tone' => 'success', 'notify' => false, 'url' => route('marketing.workflow.patrol.inbox')],
                 ];
                 $data['list_title'] = __('รายการสำรวจหน้างานที่ได้รับมอบหมาย');
@@ -274,9 +274,9 @@ class HomeController extends Controller
                 foreach ($rows as $sv) {
                     $statusMap = [
                         'patrol_assigned' => [__('รอรับงาน'), 'warning'],
-                        'patrol_returned' => [__('OP ส่งกลับแก้ไข'), 'danger'],
+                        'patrol_returned' => [__('ฝ่ายปฏิบัติการส่งกลับแก้ไข'), 'danger'],
                         'in_progress' => [__('กำลังลงพื้นที่'), 'info'],
-                        'patrol_completed' => [__('ส่งผลแล้ว รอ OP ตรวจ'), 'primary'],
+                        'patrol_completed' => [__('ส่งผลแล้ว รอฝ่ายปฏิบัติการตรวจ'), 'primary'],
                         'returned' => [__('เสร็จสิ้น'), 'success'],
                     ];
                     [$stLabel, $stTone] = $statusMap[$sv->status] ?? [$sv->status, 'secondary'];
@@ -301,15 +301,15 @@ class HomeController extends Controller
                 $acceptedQt = Quotation::where('parent_id', $parentId)->where('customer_status', 'accepted')->count();
                 $signedCt = SecurityEmploymentContract::where('parent_id', $parentId)->where('customer_sign_status', 'signed')->count();
 
-                $data['role_badge'] = __('หัวหน้าฝ่ายการตลาด (MK Manager)');
+                $data['role_badge'] = __('หัวหน้าฝ่ายการตลาด');
                 $data['heading'] = __('สรุปเอกสารรอตรวจสอบ (หัวหน้าฝ่ายการตลาด)');
-                $data['subheading'] = __('ตรวจทานใบเสนอราคาและสัญญาจ้างก่อนส่งต่อผู้บริหาร (CEO) อนุมัติ');
+                $data['subheading'] = __('ตรวจทานใบเสนอราคาและสัญญาจ้างก่อนส่งต่อผู้บริหารอนุมัติ');
                 $data['quick_actions'] = [
                     ['label' => __('พื้นที่งานระหว่างแผนก'), 'url' => route('marketing.v24.workspace', ['tab' => 'inbox']), 'icon' => 'ti-layout-kanban', 'primary' => true],
                 ];
                 $data['cards'] = [
                     ['label' => __('รอหัวหน้าการตลาดตรวจ'), 'value' => $pendingTotal, 'icon' => 'ti-file-check', 'tone' => 'danger', 'notify' => $pendingTotal > 0, 'url' => route('marketing.v24.workspace', ['tab' => 'inbox'])],
-                    ['label' => __('ส่งต่อรอ CEO อนุมัติ'), 'value' => $waitingExec, 'icon' => 'ti-send', 'tone' => 'warning', 'notify' => false, 'url' => route('marketing.v24.workspace', ['tab' => 'outbox'])],
+                    ['label' => __('ส่งต่อรอผู้บริหารอนุมัติ'), 'value' => $waitingExec, 'icon' => 'ti-send', 'tone' => 'warning', 'notify' => false, 'url' => route('marketing.v24.workspace', ['tab' => 'outbox'])],
                     ['label' => __('ใบเสนอราคาลูกค้าตอบรับ'), 'value' => $acceptedQt, 'icon' => 'ti-file-invoice', 'tone' => 'info', 'notify' => false, 'url' => route('marketing.v24.workspace', ['tab' => 'history', 'type' => 'quotation'])],
                     ['label' => __('สัญญาลงนามแล้ว'), 'value' => $signedCt, 'icon' => 'ti-writing-sign', 'tone' => 'success', 'notify' => false, 'url' => route('marketing.v24.workspace', ['tab' => 'history', 'type' => 'contract'])],
                 ];
@@ -334,7 +334,7 @@ class HomeController extends Controller
                     $data['items'][] = [
                         'code' => $ct->contract_no ?: ('CT-' . $ct->id),
                         'title' => $ct->employer_company_name ?: '-',
-                        'subtitle' => __('สัญญาจ้าง รปภ.') . ' | ' . number_format((float) $ct->total_amount, 2) . ' ' . __('บาท'),
+                        'subtitle' => __('สัญญาจ้างรักษาความปลอดภัย') . ' | ' . number_format((float) $ct->total_amount, 2) . ' ' . __('บาท'),
                         'status_label' => __('รอหัวหน้าการตลาดตรวจ'),
                         'status_tone' => 'warning',
                         'updated_at' => optional($ct->updated_at)->format('d/m/Y H:i'),
@@ -376,8 +376,8 @@ class HomeController extends Controller
                     + SecurityEmploymentContract::where('parent_id', $parentId)->whereIn('executive_approval_status', ['pending_mk_manager', 'pending_executive'])->count();
                 $signedCt = SecurityEmploymentContract::where('parent_id', $parentId)->where('customer_sign_status', 'signed')->count();
 
-                $data['role_badge'] = __('ฝ่ายการตลาด (MK)');
-                $data['heading'] = __('สรุปงานฝ่ายการตลาด (Marketing Workflow)');
+                $data['role_badge'] = __('ฝ่ายการตลาด');
+                $data['heading'] = __('สรุปงานฝ่ายการตลาด');
                 $data['subheading'] = __('ติดตามใบสำรวจหน้างาน ใบเสนอราคา และสัญญาจ้างที่ต้องดำเนินการต่อ');
                 $data['quick_actions'] = [
                     ['label' => __('พื้นที่งานระหว่างแผนก'), 'url' => route('marketing.v24.workspace', ['tab' => 'inbox']), 'icon' => 'ti-layout-kanban', 'primary' => true],
@@ -385,9 +385,9 @@ class HomeController extends Controller
                     ['label' => __('สร้างใบเสนอราคา'), 'url' => route('marketing.v24.quotation.create'), 'icon' => 'ti-file-plus', 'primary' => false],
                 ];
                 $data['cards'] = [
-                    ['label' => __('งานต้องดำเนินการ (MK)'), 'value' => $inboxTotal, 'icon' => 'ti-inbox', 'tone' => 'danger', 'notify' => $inboxTotal > 0, 'url' => route('marketing.v24.workspace', ['tab' => 'inbox'])],
-                    ['label' => __('ใบสำรวจรอ OP / สายตรวจ'), 'value' => $surveysInFlight, 'icon' => 'ti-map-2', 'tone' => 'info', 'notify' => false, 'url' => route('marketing.v24.workspace', ['tab' => 'outbox', 'type' => 'survey'])],
-                    ['label' => __('รออนุมัติ (MK Mgr / CEO)'), 'value' => $pendingApproval, 'icon' => 'ti-hourglass', 'tone' => 'warning', 'notify' => false, 'url' => route('marketing.v24.workspace', ['tab' => 'outbox'])],
+                    ['label' => __('งานที่ต้องทำ'), 'value' => $inboxTotal, 'icon' => 'ti-inbox', 'tone' => 'danger', 'notify' => $inboxTotal > 0, 'url' => route('marketing.v24.workspace', ['tab' => 'inbox'])],
+                    ['label' => __('ใบสำรวจรอฝ่ายปฏิบัติการ / สายตรวจ'), 'value' => $surveysInFlight, 'icon' => 'ti-map-2', 'tone' => 'info', 'notify' => false, 'url' => route('marketing.v24.workspace', ['tab' => 'outbox', 'type' => 'survey'])],
+                    ['label' => __('รอหัวหน้าการตลาด / ผู้บริหารอนุมัติ'), 'value' => $pendingApproval, 'icon' => 'ti-hourglass', 'tone' => 'warning', 'notify' => false, 'url' => route('marketing.v24.workspace', ['tab' => 'outbox'])],
                     ['label' => __('สัญญาลงนามแล้ว'), 'value' => $signedCt, 'icon' => 'ti-circle-check', 'tone' => 'success', 'notify' => false, 'url' => route('marketing.v24.workspace', ['tab' => 'history', 'type' => 'contract'])],
                 ];
                 $data['list_title'] = __('รายการงานที่ต้องดำเนินการต่อ (ฝ่ายการตลาด)');
@@ -425,7 +425,7 @@ class HomeController extends Controller
                     $data['items'][] = [
                         'code' => $ct->contract_no ?: ('CT-' . $ct->id),
                         'title' => $ct->employer_company_name ?: '-',
-                        'subtitle' => __('สัญญาจ้าง รปภ.') . ' | ' . number_format((float) $ct->total_amount, 2) . ' ' . __('บาท'),
+                        'subtitle' => __('สัญญาจ้างรักษาความปลอดภัย') . ' | ' . number_format((float) $ct->total_amount, 2) . ' ' . __('บาท'),
                         'status_label' => $isRejected ? __('ส่งกลับแก้ไข') : __('อนุมัติแล้ว พร้อมส่งลูกค้าลงนาม'),
                         'status_tone' => $isRejected ? 'danger' : 'success',
                         'updated_at' => optional($ct->updated_at)->format('d/m/Y H:i'),
@@ -445,20 +445,20 @@ class HomeController extends Controller
                     ->limit(8)
                     ->get();
 
-                $data['role_badge'] = __('ฝ่ายปฏิบัติการ (OP)');
-                $data['heading'] = __('สรุปงานฝ่ายปฏิบัติการ (Operations)');
+                $data['role_badge'] = __('ฝ่ายปฏิบัติการ');
+                $data['heading'] = __('สรุปงานฝ่ายปฏิบัติการ');
                 $data['subheading'] = __('มอบหมายสายตรวจ ตรวจผลสำรวจ และติดตามกำลังพล/ตารางเวร รปภ.');
                 $data['quick_actions'] = [
-                    ['label' => __('คำขอสำรวจหน้างาน (OP)'), 'url' => route('operations.v24.surveys.index'), 'icon' => 'ti-clipboard-list', 'primary' => true],
+                    ['label' => __('คำขอสำรวจหน้างาน'), 'url' => route('operations.v24.surveys.index'), 'icon' => 'ti-clipboard-list', 'primary' => true],
                     ['label' => __('รายการส่งต่อเปิดหน่วยงานใหม่'), 'url' => route('marketing.handoff.index'), 'icon' => 'ti-building-plus', 'primary' => false],
                 ];
                 $data['cards'] = [
                     ['label' => __('รอมอบหมายสายตรวจ'), 'value' => $needAssign, 'icon' => 'ti-user-plus', 'tone' => 'danger', 'notify' => $needAssign > 0, 'url' => route('operations.v24.surveys.index', ['status' => 'requested'])],
-                    ['label' => __('รอ OP ตรวจผลสำรวจ'), 'value' => $needReview, 'icon' => 'ti-checklist', 'tone' => 'warning', 'notify' => $needReview > 0, 'url' => route('operations.v24.surveys.index', ['status' => 'patrol_completed'])],
+                    ['label' => __('รอฝ่ายปฏิบัติการตรวจผลสำรวจ'), 'value' => $needReview, 'icon' => 'ti-checklist', 'tone' => 'warning', 'notify' => $needReview > 0, 'url' => route('operations.v24.surveys.index', ['status' => 'patrol_completed'])],
                     ['label' => __('สัญญาใหม่พร้อมเปิดหน่วยงาน'), 'value' => $signedContracts, 'icon' => 'ti-building-community', 'tone' => 'success', 'notify' => false, 'url' => route('marketing.handoff.index')],
                     ['label' => __('รปภ. ทั้งหมด / ลาวันนี้'), 'value' => ($result['totalGuards'] ?? 0) . ' / ' . ($result['todayLeaves'] ?? 0), 'icon' => 'ti-users', 'tone' => 'info', 'notify' => false, 'url' => null],
                 ];
-                $data['list_title'] = __('คำขอสำรวจหน้างานที่ต้องดำเนินการ (OP)');
+                $data['list_title'] = __('คำขอสำรวจหน้างานที่ต้องดำเนินการ');
                 $data['list_empty'] = __('ไม่มีคำขอสำรวจหน้างานค้างในขณะนี้');
                 $data['list_more_url'] = route('operations.v24.surveys.index');
                 $data['list_more_label'] = __('ดูคำขอสำรวจทั้งหมด');
@@ -466,7 +466,7 @@ class HomeController extends Controller
                 foreach ($opSurveys as $sv) {
                     $map = [
                         'requested' => [__('รอมอบหมายสายตรวจ'), 'danger', __('มอบหมายสายตรวจ')],
-                        'patrol_completed' => [__('รอ OP ตรวจผล'), 'warning', __('ตรวจผลสำรวจ')],
+                        'patrol_completed' => [__('รอตรวจผลสำรวจ'), 'warning', __('ตรวจผลสำรวจ')],
                         'patrol_assigned' => [__('สายตรวจรอรับงาน'), 'info', __('ดูรายละเอียด')],
                         'in_progress' => [__('สายตรวจกำลังลงพื้นที่'), 'primary', __('ดูรายละเอียด')],
                     ];
@@ -493,11 +493,11 @@ class HomeController extends Controller
                     ->limit(8)
                     ->get();
 
-                $data['role_badge'] = __('ฝ่ายบุคคล (HR)');
-                $data['heading'] = __('สรุปงานฝ่ายบุคคลและสรรหากำลังพล (HR)');
-                $data['subheading'] = __('ติดตามใบขอกำลังพล (PR) จำนวนเจ้าหน้าที่ รปภ. และการลางานวันนี้');
+                $data['role_badge'] = __('ฝ่ายบุคคล');
+                $data['heading'] = __('สรุปงานฝ่ายบุคคลและสรรหากำลังพล');
+                $data['subheading'] = __('ติดตามใบขอกำลังพล จำนวนเจ้าหน้าที่ รปภ. และการลางานวันนี้');
                 $data['quick_actions'] = [
-                    ['label' => __('ใบขอกำลังพล (PR)'), 'url' => route('personnel-request.index'), 'icon' => 'ti-user-search', 'primary' => true],
+                    ['label' => __('ใบขอกำลังพล'), 'url' => route('personnel-request.index'), 'icon' => 'ti-user-search', 'primary' => true],
                 ];
                 $data['cards'] = [
                     ['label' => __('ใบขอกำลังพลรอดำเนินการ'), 'value' => $prPending, 'icon' => 'ti-user-plus', 'tone' => 'danger', 'notify' => $prPending > 0, 'url' => route('personnel-request.index')],
@@ -505,7 +505,7 @@ class HomeController extends Controller
                     ['label' => __('Total Guard'), 'value' => $result['totalGuards'] ?? 0, 'icon' => 'ti-users', 'tone' => 'success', 'notify' => false, 'url' => null],
                     ['label' => __('Today Leave'), 'value' => $result['todayLeaves'] ?? 0, 'icon' => 'ti-history', 'tone' => 'warning', 'notify' => false, 'url' => null],
                 ];
-                $data['list_title'] = __('ใบขอกำลังพล (PR) ล่าสุด');
+                $data['list_title'] = __('ใบขอกำลังพลล่าสุด');
                 $data['list_empty'] = __('ยังไม่มีใบขอกำลังพลในระบบ');
                 $data['list_more_url'] = route('personnel-request.index');
                 $data['list_more_label'] = __('ดูใบขอกำลังพลทั้งหมด');
@@ -522,7 +522,7 @@ class HomeController extends Controller
                         'code' => 'PR-#' . $pr->id,
                         'title' => $pr->requester_department ?: (optional($pr->clientLocation)->location ?: '-'),
                         'subtitle' => __('ต้องการกำลังพล') . ' ' . $qty . ' ' . __('นาย') . ($pr->required_date ? ' | ' . __('วันที่ต้องการ') . ': ' . $pr->required_date->format('d/m/Y') : ''),
-                        'status_label' => __($st),
+                        'status_label' => __(['pending' => 'รอดำเนินการ', 'submitted' => 'ส่งแล้ว', 'approved' => 'อนุมัติแล้ว', 'completed' => 'เสร็จสิ้น', 'rejected' => 'ไม่อนุมัติ', 'draft' => 'ฉบับร่าง'][$st] ?? $st),
                         'status_tone' => $tone,
                         'updated_at' => optional($pr->updated_at)->format('d/m/Y H:i'),
                         'url' => route('personnel-request.show', $pr->id),
@@ -543,8 +543,8 @@ class HomeController extends Controller
                     ->limit(8)
                     ->get();
 
-                $data['role_badge'] = __('ฝ่ายการเงินและบัญชี (Finance)');
-                $data['heading'] = __('สรุปงานการเงินและวางบิล (Finance)');
+                $data['role_badge'] = __('ฝ่ายการเงินและบัญชี');
+                $data['heading'] = __('สรุปงานการเงินและวางบิล');
                 $data['subheading'] = __('ติดตามสัญญาใหม่รอตั้งวางบิลและสถานะใบแจ้งหนี้ล่าสุด');
                 $data['quick_actions'] = [
                     ['label' => __('รายการใบแจ้งหนี้'), 'url' => route('invoice-new.index'), 'icon' => 'ti-file-invoice', 'primary' => true],
@@ -566,7 +566,7 @@ class HomeController extends Controller
                         'code' => $inv->invoice_prefix_id ?: ('INV-' . $inv->id),
                         'title' => $inv->customer_name ?: '-',
                         'subtitle' => ($inv->invoice_date ? __('วันที่ออกเอกสาร') . ': ' . $inv->invoice_date->format('d/m/Y') : '-'),
-                        'status_label' => InvoiceNew::$statuses[$st] ?? $st,
+                        'status_label' => __(InvoiceNew::$statuses[$st] ?? $st),
                         'status_tone' => $st === InvoiceNew::STATUS_COMPLETED ? 'success' : 'warning',
                         'updated_at' => optional($inv->updated_at)->format('d/m/Y H:i'),
                         'url' => route('invoice-new.show', $inv->id),
@@ -587,8 +587,8 @@ class HomeController extends Controller
                     ->limit(8)
                     ->get();
 
-                $data['role_badge'] = __('ฝ่ายคลังอุปกรณ์ (Warehouse)');
-                $data['heading'] = __('สรุปงานคลังและเบิกจ่ายอุปกรณ์ (Warehouse)');
+                $data['role_badge'] = __('ฝ่ายคลังอุปกรณ์');
+                $data['heading'] = __('สรุปงานคลังและเบิกจ่ายอุปกรณ์');
                 $data['subheading'] = __('ติดตามใบเบิกอุปกรณ์รอจัดเตรียมและรอจ่ายให้หน่วยงานใหม่');
                 $data['quick_actions'] = [
                     ['label' => __('ใบเบิกอุปกรณ์ทั้งหมด'), 'url' => route('stock-requisition.index'), 'icon' => 'ti-package', 'primary' => true],
@@ -616,7 +616,7 @@ class HomeController extends Controller
                         'code' => $req->requisition_no ?: ('REQ-' . $req->id),
                         'title' => $req->requester_name ?: '-',
                         'subtitle' => ($req->purpose ?: '-') . ($req->requisition_date ? ' | ' . $req->requisition_date->format('d/m/Y') : ''),
-                        'status_label' => StockRequisition::$statuses[$st] ?? $st,
+                        'status_label' => __(StockRequisition::$statuses[$st] ?? $st),
                         'status_tone' => $stTone,
                         'updated_at' => optional($req->updated_at)->format('d/m/Y H:i'),
                         'url' => route('stock-requisition.show', $req->id),
@@ -628,14 +628,14 @@ class HomeController extends Controller
                 $pendingExecCt = SecurityEmploymentContract::where('parent_id', $parentId)->where('executive_approval_status', 'pending_executive')->orderByDesc('id')->get();
                 $pendingExecTotal = $pendingExecQt->count() + $pendingExecCt->count();
 
-                $data['role_badge'] = $mode === 'ceo' ? __('ผู้บริหาร (CEO)') : __('ผู้ดูแลระบบ / เจ้าของกิจการ');
-                $data['heading'] = $mode === 'ceo' ? __('รายการรออนุมัติจากผู้บริหาร (CEO)') : __('ภาพรวมงานรอการอนุมัติ (ฝ่ายการตลาด)');
+                $data['role_badge'] = $mode === 'ceo' ? __('ผู้บริหาร') : __('ผู้ดูแลระบบ / เจ้าของกิจการ');
+                $data['heading'] = $mode === 'ceo' ? __('รายการรออนุมัติจากผู้บริหาร') : __('ภาพรวมงานรอการอนุมัติ (ฝ่ายการตลาด)');
                 $data['subheading'] = __('ใบเสนอราคาและสัญญาจ้างที่ผ่านการตรวจสอบและรอการอนุมัติ');
                 $data['quick_actions'] = [
                     ['label' => __('พื้นที่งานระหว่างแผนก'), 'url' => route('marketing.v24.workspace', ['tab' => 'inbox']), 'icon' => 'ti-layout-kanban', 'primary' => true],
                 ];
                 $data['pending_exec_total'] = $pendingExecTotal;
-                $data['list_title'] = __('เอกสารรออนุมัติจากผู้บริหาร (CEO)');
+                $data['list_title'] = __('เอกสารรออนุมัติจากผู้บริหาร');
                 $data['list_empty'] = __('ไม่มีเอกสารรออนุมัติจากผู้บริหารในขณะนี้');
                 $data['list_more_url'] = route('marketing.v24.workspace', ['tab' => 'inbox']);
                 $data['list_more_label'] = __('เปิดพื้นที่งานระหว่างแผนก');
@@ -645,7 +645,7 @@ class HomeController extends Controller
                         'code' => $qt->quotation_prefix_id ?: ('QT-' . $qt->id),
                         'title' => $qt->customer_name ?: '-',
                         'subtitle' => __('ใบเสนอราคา') . ' | ' . number_format((float) $qt->grand_total, 2) . ' ' . __('บาท'),
-                        'status_label' => __('รอ CEO อนุมัติ'),
+                        'status_label' => __('รอผู้บริหารอนุมัติ'),
                         'status_tone' => 'danger',
                         'updated_at' => optional($qt->updated_at)->format('d/m/Y H:i'),
                         'url' => route('marketing.v24.quotation.show', $qt->id),
@@ -656,8 +656,8 @@ class HomeController extends Controller
                     $data['items'][] = [
                         'code' => $ct->contract_no ?: ('CT-' . $ct->id),
                         'title' => $ct->employer_company_name ?: '-',
-                        'subtitle' => __('สัญญาจ้าง รปภ.') . ' | ' . number_format((float) $ct->total_amount, 2) . ' ' . __('บาท'),
-                        'status_label' => __('รอ CEO อนุมัติ'),
+                        'subtitle' => __('สัญญาจ้างรักษาความปลอดภัย') . ' | ' . number_format((float) $ct->total_amount, 2) . ' ' . __('บาท'),
+                        'status_label' => __('รอผู้บริหารอนุมัติ'),
                         'status_tone' => 'danger',
                         'updated_at' => optional($ct->updated_at)->format('d/m/Y H:i'),
                         'url' => route('marketing.v24.contract.show', $ct->id),

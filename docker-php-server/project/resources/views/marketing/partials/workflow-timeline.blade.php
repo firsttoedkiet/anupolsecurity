@@ -1,13 +1,13 @@
 @php
     $wfLogs = app(\App\Services\Marketing\MarketingWorkflowLogService::class)->history($subjectType, (int) $subjectId);
     $actionLabels = [
-        'assign_patrol' => __('OP มอบหมายสายตรวจ'),
+        'assign_patrol' => __('ฝ่ายปฏิบัติการมอบหมายสายตรวจ'),
         'patrol_accept' => __('สายตรวจรับงานและเริ่มลงพื้นที่'),
-        'patrol_accept_mobile' => __('สายตรวจรับงานและเริ่มลงพื้นที่ (Mobile)'),
+        'patrol_accept_mobile' => __('สายตรวจรับงานและเริ่มลงพื้นที่ (ผ่านมือถือ)'),
         'patrol_submit' => __('สายตรวจส่งผลสำรวจ'),
-        'patrol_submit_mobile' => __('สายตรวจส่งผลสำรวจ (Mobile)'),
-        'op_approve' => __('OP ตรวจผ่านและส่งผลให้การตลาด'),
-        'op_return' => __('OP ส่งกลับสายตรวจแก้ไข'),
+        'patrol_submit_mobile' => __('สายตรวจส่งผลสำรวจ (ผ่านมือถือ)'),
+        'op_approve' => __('ฝ่ายปฏิบัติการตรวจผ่านและส่งผลให้การตลาด'),
+        'op_return' => __('ฝ่ายปฏิบัติการส่งกลับสายตรวจแก้ไข'),
         'submit_mk_manager' => __('ส่งหัวหน้าฝ่ายการตลาดตรวจสอบ'),
         'mk_manager_approve' => __('หัวหน้าฝ่ายการตลาดตรวจผ่าน ส่งต่อผู้บริหาร'),
         'mk_manager_reject' => __('หัวหน้าฝ่ายการตลาดส่งกลับแก้ไข'),
@@ -21,9 +21,9 @@
         'client_signed' => __('ลูกค้าลงนามสัญญาเรียบร้อย'),
         'client_revision_requested' => __('ลูกค้าขอแก้ไขสัญญา'),
         'handoff_billing' => __('ส่งข้อมูลสัญญาให้ฝ่ายการเงินทำใบวางบิล'),
-        'handoff_pr' => __('OP ส่งใบขอกำลังพลให้ฝ่ายบุคคล'),
-        'manpower_internal_ready' => __('OP ยืนยันใช้กำลังพลสำรองที่มีอยู่แล้ว (ไม่ต้องขอรับเพิ่ม)'),
-        'handoff_equipment' => __('OP ส่งใบเบิกอุปกรณ์ให้แผนกการคลัง'),
+        'handoff_pr' => __('ฝ่ายปฏิบัติการส่งใบขอกำลังพลให้ฝ่ายบุคคล'),
+        'manpower_internal_ready' => __('ฝ่ายปฏิบัติการยืนยันใช้กำลังพลสำรองที่มีอยู่แล้ว (ไม่ต้องขอรับเพิ่ม)'),
+        'handoff_equipment' => __('ฝ่ายปฏิบัติการส่งใบเบิกอุปกรณ์ให้แผนกการคลัง'),
     ];
     $dotTone = static function (string $action): string {
         return match (true) {
@@ -48,12 +48,12 @@
                     <li class="mkt-timeline-item">
                         <span class="mkt-timeline-dot {{ $dotTone((string) $log->action) }}"></span>
                         <div class="d-flex justify-content-between align-items-baseline gap-2">
-                            <strong class="small text-dark">{{ $actionLabels[$log->action] ?? $log->action }}</strong>
+                            <strong class="small text-dark">{{ $actionLabels[$log->action] ?? __('ดำเนินการในระบบ') }}</strong>
                             <small class="text-muted text-nowrap" style="font-size:0.75rem;">{{ $log->created_at?->format('d/m/Y H:i') }}</small>
                         </div>
                         @if ($log->actor_name)
                             <div class="small text-muted" style="font-size:0.78rem;">
-                                {{ $log->actor_name }}{{ $log->actor_role ? ' · ' . $log->actor_role : '' }}
+                                {{ $log->actor_name }}{{ $log->actor_role ? ' · ' . __($log->actor_role) : '' }}
                             </div>
                         @endif
                         @if ($log->note)

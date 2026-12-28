@@ -126,7 +126,7 @@
             <div class="row g-3">
                 <div class="col-md-4">
                     <div class="mkt-sub-stat">
-                        <div class="mkt-stat-label">{{ __('Site Surveys') }}</div>
+                        <div class="mkt-stat-label">{{ __('Site Survey Requests') }}</div>
                         <div class="d-flex align-items-baseline gap-2">
                             <span class="h4 mb-0 fw-bold mkt-num text-dark">{{ $handoffSummary['site_surveys_pending'] ?? 0 }}</span>
                             <span class="text-muted small">/ {{ $handoffSummary['site_surveys_total'] ?? 0 }} {{ __('pending') }}</span>
@@ -144,7 +144,7 @@
                 </div>
                 <div class="col-md-4">
                     <div class="mkt-sub-stat">
-                        <div class="mkt-stat-label">{{ __('Stock Requisitions (Site Linked)') }}</div>
+                        <div class="mkt-stat-label">{{ __('Stock Requests for New Sites') }}</div>
                         <div class="d-flex align-items-baseline gap-2">
                             <span class="h4 mb-0 fw-bold mkt-num text-dark">{{ $handoffSummary['stock_reqs_pending'] ?? 0 }}</span>
                             <span class="text-muted small">/ {{ $handoffSummary['stock_reqs_with_location'] ?? 0 }} {{ __('pending') }}</span>
@@ -189,9 +189,9 @@
                                     <td class="text-center">
                                         <span class="badge bg-light-primary text-primary">{{ $contract->billing_day }}</span>
                                     </td>
-                                    <td>{{ $contract->billing_cycle ?? '-' }}</td>
+                                    <td>{{ $contract->billing_cycle ? __(\Illuminate\Support\Str::headline($contract->billing_cycle)) : '-' }}</td>
                                     <td class="text-end">{{ number_format((float) ($contract->total_amount ?? 0), 2) }}</td>
-                                    <td>{{ $contract->status ?? '-' }}</td>
+                                    <td>{{ __(\Illuminate\Support\Str::headline($contract->status ?? 'draft')) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -231,7 +231,7 @@
                                             <td>{{ $pr->client_name ?? ($pr->location_name ?? trim(($pr->requester_first_name ?? '') . ' ' . ($pr->requester_last_name ?? ''))) }}</td>
                                             <td>{{ $pr->required_date ?? '-' }}</td>
                                             <td class="text-end">{{ (int) ($pr->qty_security_guard_male ?? 0) + (int) ($pr->qty_security_guard_female ?? 0) }}</td>
-                                            <td>{{ $pr->status ?? 'pending' }}</td>
+                                            <td>{{ __(\Illuminate\Support\Str::headline($pr->status ?? 'pending')) }}</td>
                                         </tr>
                                     @endforeach
                                 </tbody>
@@ -269,7 +269,7 @@
                                             <td>{{ $qt->quotation_prefix_id ?? ('#' . $qt->id) }}</td>
                                             <td>{{ $qt->customer_name ?? '-' }}</td>
                                             <td>{{ $qt->quotation_date ?? '-' }}</td>
-                                            <td>{{ $qt->status ?? 'pending' }}</td>
+                                            <td>{{ __(\Illuminate\Support\Str::headline($qt->status ?? 'pending')) }}</td>
                                         </tr>
                                     @endforeach
                                 </tbody>

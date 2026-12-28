@@ -23,7 +23,7 @@
             'approved' => [__('ผู้บริหารอนุมัติแล้ว'), 'mkt-pill-success'],
             'rejected' => [__('ผู้บริหารส่งกลับแก้ไข'), 'mkt-pill-danger'],
         ];
-        [$appLbl, $appPill] = $appMap[$appStatus] ?? [$appStatus, 'mkt-pill-muted'];
+        [$appLbl, $appPill] = $appMap[$appStatus] ?? [__('ไม่ระบุสถานะ'), 'mkt-pill-muted'];
 
         $qtStep = match (true) {
             !empty($linkedContract) => 5,

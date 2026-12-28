@@ -86,7 +86,7 @@
                                                 default => 'bg-light-warning text-warning',
                                             };
                                         @endphp
-                                        <span class="badge {{ $badge }}">{{ $item->status }}</span>
+                                        <span class="badge {{ $badge }}">{{ __(\Illuminate\Support\Str::headline($item->status)) }}</span>
                                     </td>
                                     <td class="text-end">
                                         <a href="{{ route('marketing.addendums.show', $item->id) }}" class="btn btn-sm btn-outline-primary">

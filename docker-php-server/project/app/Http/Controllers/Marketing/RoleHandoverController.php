@@ -19,7 +19,7 @@ class RoleHandoverController extends Controller
     private const DOCUMENT_TYPES = [
         'quotations' => [
             'table' => 'quotations',
-            'label' => 'ใบเสนอราคา (Quotations)',
+            'label' => 'ใบเสนอราคา',
             'number_col' => 'quotation_no',
         ],
         'security_employment_contracts' => [
@@ -29,17 +29,17 @@ class RoleHandoverController extends Controller
         ],
         'site_survey_infos' => [
             'table' => 'site_survey_infos',
-            'label' => 'แบบสำรวจพื้นที่ (Site Survey)',
+            'label' => 'ใบสำรวจหน้างาน',
             'number_col' => 'doc_no',
         ],
         'personnel_requests' => [
             'table' => 'personnel_requests',
-            'label' => 'ใบแจ้งขออัตรากำลังคน',
+            'label' => 'ใบขอกำลังพล',
             'number_col' => 'doc_no',
         ],
         'website_quote_requests' => [
             'table' => 'website_quote_requests',
-            'label' => 'ลูกค้าขอใบเสนอราคา (เว็บไซต์)',
+            'label' => 'ลูกค้าขอใบเสนอราคาจากเว็บไซต์',
             'number_col' => 'id',
         ],
     ];
@@ -119,7 +119,9 @@ class RoleHandoverController extends Controller
         $roleMap = $roles->pluck('name', 'id')->all();
 
         return view('marketing.handover.index', [
-            'documentTypes' => self::DOCUMENT_TYPES,
+            'documentTypes' => collect(self::DOCUMENT_TYPES)
+                ->map(fn ($meta) => array_merge($meta, ['label' => __($meta['label'])]))
+                ->all(),
             'selectedType' => $selectedType,
             'roles' => $roles,
             'roleMap' => $roleMap,
@@ -145,7 +147,7 @@ class RoleHandoverController extends Controller
         $table = self::DOCUMENT_TYPES[$validated['doc_type']]['table'];
 
         if (!Schema::hasTable($table) || !Schema::hasColumn($table, 'assigned_role_id')) {
-            return redirect()->back()->with('error', __('Table does not support role handover yet'));
+            return redirect()->back()->with('error', __('This document type cannot be moved to another role yet.'));
         }
 
         $query = DB::table($table)->whereIn('id', $validated['document_ids']);
@@ -162,7 +164,7 @@ class RoleHandoverController extends Controller
 
         return redirect()
             ->route('marketing.handover.index', ['doc_type' => $validated['doc_type']])
-            ->with('success', __('Reassigned :count document(s) successfully', ['count' => $affected]));
+            ->with('success', __('Moved :count document(s) to the new role.', ['count' => $affected]));
     }
 
     private function authorizeHandover($user): void

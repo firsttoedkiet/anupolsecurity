@@ -242,7 +242,7 @@
                                                 </div>
                                                 <div class="flex-grow-1 ms-2">
                                                     <h5 class="mb-0">{{ __('Marketing Settings') }}</h5>
-                                                    <small class="text-muted">{{ __('CRM & Stale Deal Alerts') }}</small>
+                                                    <small class="text-muted">{{ __('Lead Tracking & Inactive Alerts') }}</small>
                                                 </div>
                                             </div>
                                         </a>
@@ -1118,25 +1118,25 @@
                                         id="marketing_settings" role="tabpanel" aria-labelledby="profile-tab-marketing">
                                         <div class="border-bottom pb-3 mb-4">
                                             <h5 class="mb-1">{{ __('Marketing Settings') }}</h5>
-                                            <p class="text-muted small mb-0">{{ __('กำหนดเกณฑ์การแจ้งเตือนดีลค้างสำหรับ CRM Pipeline และการแจ้งเตือนประจำวัน') }}</p>
+                                            <p class="text-muted small mb-0">{{ __('กำหนดเกณฑ์แจ้งเตือนลูกค้าเป้าหมายที่ไม่มีความเคลื่อนไหว และการแจ้งเตือนประจำวัน') }}</p>
                                         </div>
                                         {{ Form::model($settings, ['route' => ['setting.marketing'], 'method' => 'post']) }}
                                         <div class="row g-4 align-items-start">
                                             <div class="form-group col-md-6 mb-0">
-                                                {{ Form::label('marketing_stale_deal_days', __('Stale Deal Alert Threshold (Days)'), ['class' => 'form-label fw-semibold']) }}
+                                                {{ Form::label('marketing_stale_deal_days', __('Inactive Lead Alert Threshold (Days)'), ['class' => 'form-label fw-semibold']) }}
                                                 {{ Form::number('marketing_stale_deal_days', $settings['marketing_stale_deal_days'] ?? config('marketing.stale_deal_days', 14), ['class' => 'form-control mb-2', 'min' => 1, 'max' => 365, 'required' => 'required']) }}
-                                                <small class="text-muted d-block">{{ __('Default: 14 days. Deals with no activity beyond this threshold will trigger stale deal alerts in CRM Pipeline and daily notifications.') }}</small>
+                                                <small class="text-muted d-block">{{ __('Default: 14 days. Leads with no contact beyond this number of days will trigger inactive alerts in Lead Tracking and daily notifications.') }}</small>
                                             </div>
                                             <div class="col-md-6">
                                                 <div class="mkt-info-callout">
                                                     <div class="mkt-info-callout-title">
-                                                        <i class="ti ti-chart-pie me-1 text-primary"></i>{{ __('Win-Rate Formula') }}
+                                                        <i class="ti ti-chart-pie me-1 text-primary"></i>{{ __('Close Rate Formula') }}
                                                     </div>
                                                     <div class="mkt-info-callout-value">
-                                                        {{ __('Won Deals / Total Closed Deals (Won + Lost)') }}
+                                                        {{ __('Closed Won / Total Closed Leads (Won + Lost)') }}
                                                     </div>
                                                     <div class="text-muted small mt-1">
-                                                        {{ __('Standard KPI calculation used in Marketing CRM Pipeline.') }}
+                                                        {{ __('Standard calculation used in Lead Tracking.') }}
                                                     </div>
                                                 </div>
                                             </div>

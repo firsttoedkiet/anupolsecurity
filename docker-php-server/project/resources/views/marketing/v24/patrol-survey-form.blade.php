@@ -25,7 +25,7 @@
                             <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
                                 <span class="mkt-pill mkt-pill-primary">{{ $survey->survey_no ?: ('SUR-' . $survey->id) }}</span>
                                 @if ($isPatrolSubmitted)
-                                    <span class="mkt-pill mkt-pill-success">{{ $survey->status === 'returned' ? __('ผ่านตรวจแล้ว') : __('ส่งผลให้ OP แล้ว') }}</span>
+                                    <span class="mkt-pill mkt-pill-success">{{ $survey->status === 'returned' ? __('ผ่านตรวจแล้ว') : __('ส่งผลให้ฝ่ายปฏิบัติการแล้ว') }}</span>
                                 @elseif ($needsAccept)
                                     <span class="mkt-pill mkt-pill-warning">{{ __('รอรับงาน') }}</span>
                                 @else
@@ -54,14 +54,14 @@
 
                     @if ($survey->op_review_status === 'rejected' && $survey->op_review_note)
                         <div class="alert alert-danger py-2 small mb-3">
-                            <strong>{{ __('OP ส่งกลับให้แก้ไข') }}:</strong> {{ $survey->op_review_note }}
+                            <strong>{{ __('ฝ่ายปฏิบัติการส่งกลับให้แก้ไข') }}:</strong> {{ $survey->op_review_note }}
                         </div>
                     @endif
 
                     @if ($isPatrolSubmitted)
                         <div class="mkt-done-banner">
                             <i class="ti ti-circle-check me-1"></i>
-                            {{ $survey->status === 'returned' ? __('ผลสำรวจนี้ผ่านการตรวจสอบจาก OP และส่งให้การตลาดเรียบร้อยแล้ว') : __('ส่งผลสำรวจให้ฝ่ายปฏิบัติการตรวจสอบเรียบร้อยแล้ว อยู่ระหว่างรอผลตรวจ') }}
+                            {{ $survey->status === 'returned' ? __('ผลสำรวจนี้ผ่านการตรวจจากฝ่ายปฏิบัติการและส่งให้การตลาดเรียบร้อยแล้ว') : __('ส่งผลสำรวจให้ฝ่ายปฏิบัติการตรวจสอบเรียบร้อยแล้ว อยู่ระหว่างรอผลตรวจ') }}
                         </div>
                     @elseif ($needsAccept)
                         <div class="mkt-section-box-muted d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -98,7 +98,7 @@
                             </div>
                             <div class="col-md-7">
                                 <label class="form-label">{{ __('รายละเอียดกะการทำงาน') }} <span class="text-danger">*</span></label>
-                                <input type="text" name="shift_info" class="form-control" value="{{ old('shift_info', $survey->shift_info ?: 'กลางวัน 2 นาย / กลางคืน 2 นาย') }}" required>
+                                <input type="text" name="shift_info" class="form-control" value="{{ old('shift_info', $survey->shift_info ?: __('กลางวัน 2 นาย / กลางคืน 2 นาย')) }}" required>
                             </div>
                             <div class="col-12">
                                 <label class="form-label">{{ __('จุดพิเศษหน้างาน (เช่น จุดจราจร, ประตูหลัก, จุดเสี่ยง)') }}</label>
@@ -117,7 +117,7 @@
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            @php $savedEq = is_array($survey->equipment_items) && count($survey->equipment_items) > 0 ? $survey->equipment_items : [['stock_item_id' => '', 'quantity' => 1, 'unit' => 'ชิ้น']]; @endphp
+                                            @php $savedEq = is_array($survey->equipment_items) && count($survey->equipment_items) > 0 ? $survey->equipment_items : [['stock_item_id' => '', 'quantity' => 1, 'unit' => __('ชิ้น')]]; @endphp
                                             @foreach ($savedEq as $eIdx => $eRow)
                                                 <tr>
                                                     <td>
@@ -125,13 +125,13 @@
                                                             <option value="">-- {{ __('เลือกอุปกรณ์จากคลัง (ไม่บังคับ)') }} --</option>
                                                             @foreach (($stockItems ?? []) as $si)
                                                                 <option value="{{ $si->id }}" @selected((int)($eRow['stock_item_id'] ?? 0) === (int)$si->id)>
-                                                                    {{ $si->equipment_code ? '[' . $si->equipment_code . '] ' : '' }}{{ $si->name }}{{ $si->size ? ' (' . $si->size . ')' : '' }} (คงเหลือ {{ (int)$si->quantity }})
+                                                                    {{ $si->equipment_code ? '[' . $si->equipment_code . '] ' : '' }}{{ $si->name }}{{ $si->size ? ' (' . $si->size . ')' : '' }} ({{ __('คงเหลือ') }} {{ (int)$si->quantity }})
                                                                 </option>
                                                             @endforeach
                                                         </select>
                                                     </td>
                                                     <td><input type="number" name="equipment_items[{{ $eIdx }}][quantity]" min="1" class="form-control form-control-sm text-center" value="{{ $eRow['quantity'] ?? 1 }}"></td>
-                                                    <td><input type="text" name="equipment_items[{{ $eIdx }}][unit]" class="form-control form-control-sm text-center" value="{{ $eRow['unit'] ?? 'ชิ้น' }}"></td>
+                                                    <td><input type="text" name="equipment_items[{{ $eIdx }}][unit]" class="form-control form-control-sm text-center" value="{{ $eRow['unit'] ?? __('ชิ้น') }}"></td>
                                                     <td class="text-center">
                                                         @if (!$isPatrolSubmitted)
                                                             <button type="button" class="btn btn-xs btn-outline-danger patrol-del-eq"><i class="ti ti-trash"></i></button>
@@ -160,10 +160,10 @@
                                 </div>
                                 <div class="row g-2">
                                     <div class="col-sm-6">
-                                        <input type="text" name="latitude" id="patrolLatInput" class="form-control" value="{{ old('latitude', $survey->latitude) }}" placeholder="Latitude เช่น 13.7563">
+                                        <input type="text" name="latitude" id="patrolLatInput" class="form-control" value="{{ old('latitude', $survey->latitude) }}" placeholder="{{ __('ละติจูด เช่น 13.7563') }}">
                                     </div>
                                     <div class="col-sm-6">
-                                        <input type="text" name="longitude" id="patrolLngInput" class="form-control" value="{{ old('longitude', $survey->longitude) }}" placeholder="Longitude เช่น 100.5018">
+                                        <input type="text" name="longitude" id="patrolLngInput" class="form-control" value="{{ old('longitude', $survey->longitude) }}" placeholder="{{ __('ลองจิจูด เช่น 100.5018') }}">
                                     </div>
                                 </div>
                                 <div id="patrolGpsHint" class="small text-muted mt-1"></div>
@@ -181,7 +181,7 @@
                             <span class="mkt-pill mkt-pill-success"><i class="ti ti-circle-check"></i> {{ __('ส่งผลสำรวจแล้ว') }}</span>
                         @else
                             <button type="submit" class="btn btn-success">
-                                <i class="ti ti-send me-1"></i> {{ __('ส่งผลสำรวจให้ OP ตรวจ') }}
+                                <i class="ti ti-send me-1"></i> {{ __('ส่งผลสำรวจให้ฝ่ายปฏิบัติการตรวจ') }}
                             </button>
                         @endif
                     </div>
@@ -197,11 +197,12 @@
     (function () {
         let eqIdx = $('#patrolEquipTable tbody tr').length;
         const firstOptions = $('#patrolEquipTable tbody tr:first select').html();
+        const defaultUnit = @json(__('ชิ้น'));
         $('#patrolAddEqBtn').on('click', function () {
             const $row = $(`<tr>
                 <td><select name="equipment_items[${eqIdx}][stock_item_id]" class="form-control form-control-sm basic-select">${firstOptions}</select></td>
                 <td><input type="number" name="equipment_items[${eqIdx}][quantity]" min="1" class="form-control form-control-sm text-center" value="1"></td>
-                <td><input type="text" name="equipment_items[${eqIdx}][unit]" class="form-control form-control-sm text-center" value="ชิ้น"></td>
+                <td><input type="text" name="equipment_items[${eqIdx}][unit]" class="form-control form-control-sm text-center" value="${defaultUnit}"></td>
                 <td class="text-center"><button type="button" class="btn btn-xs btn-outline-danger patrol-del-eq"><i class="ti ti-trash"></i></button></td>
             </tr>`);
             $('#patrolEquipTable tbody').append($row);

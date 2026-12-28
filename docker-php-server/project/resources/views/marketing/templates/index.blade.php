@@ -21,7 +21,7 @@
                             <option value="">{{ __('ทุกประเภทเอกสาร') }}</option>
                             @foreach ($docTypes as $value => $label)
                                 <option value="{{ $value }}" {{ ($docType ?? '') === $value ? 'selected' : '' }}>
-                                    {{ $label }}
+                                    {{ __($label) }}
                                 </option>
                             @endforeach
                         </select>
@@ -32,7 +32,7 @@
                         <form method="POST" action="{{ route('marketing.templates.sync-contract-settings') }}" class="d-inline">
                             @csrf
                             <button type="submit" class="btn mkt-btn-ghost">
-                                <i class="ti ti-refresh"></i>{{ __('ซิงก์แม่แบบสัญญาเดิม') }}
+                                <i class="ti ti-refresh"></i>{{ __('ดึงแม่แบบสัญญาเดิมเข้าระบบ') }}
                             </button>
                         </form>
                     @endcanany
@@ -81,7 +81,7 @@
                                         </td>
                                         <td>
                                             <span class="mkt-badge mkt-badge-sky">
-                                                {{ $docTypes[$template->doc_type] ?? $template->doc_type }}
+                                                {{ __($docTypes[$template->doc_type] ?? $template->doc_type) }}
                                             </span>
                                         </td>
                                         <td class="mkt-num">

@@ -25,15 +25,15 @@
                             <option value="">-- {{ __('เลือกลูกค้า') }} --</option>
                             @foreach ($clients as $client)
                                 <option value="{{ $client->id }}" {{ (string) old('client_id', $prefill['client_id'] ?? '') === (string) $client->id ? 'selected' : '' }}>
-                                    {{ optional($client->users)->name ?? ('Client #' . $client->id) }}
+                                    {{ optional($client->users)->name ?? (__('Client') . ' #' . $client->id) }}
                                 </option>
                             @endforeach
                         </select>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label" for="client_location_id">{{ __('ไซต์งาน') }}</label>
+                        <label class="form-label" for="client_location_id">{{ __('หน่วยงาน') }}</label>
                         <select name="client_location_id" id="client_location_id" class="form-control basic-select">
-                            <option value="">-- {{ __('เลือกไซต์งาน') }} --</option>
+                            <option value="">-- {{ __('เลือกหน่วยงาน') }} --</option>
                             @foreach ($locations as $loc)
                                 <option value="{{ $loc->id }}" {{ (string) old('client_location_id', $prefill['client_location_id'] ?? '') === (string) $loc->id ? 'selected' : '' }}>
                                     {{ $loc->site_name }}
@@ -84,7 +84,7 @@
                     </div>
                     <div class="col-md-3">
                         <label class="form-label" for="shift_info">{{ __('ข้อมูลผลัดงาน') }}</label>
-                        <input type="text" name="shift_info" id="shift_info" value="{{ old('shift_info') }}" class="form-control" placeholder="เช่น กลางวัน 12 ชม. / กลางคืน 12 ชม.">
+                        <input type="text" name="shift_info" id="shift_info" value="{{ old('shift_info') }}" class="form-control" placeholder="{{ __('เช่น กลางวัน 12 ชม. / กลางคืน 12 ชม.') }}">
                     </div>
                     <div class="col-md-3">
                         <label class="form-label" for="effective_date">{{ __('วันที่มีผลบังคับใช้') }}</label>

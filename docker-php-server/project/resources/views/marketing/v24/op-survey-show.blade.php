@@ -12,15 +12,15 @@
     @php
         $stMap = [
             'draft' => [__('ฉบับร่าง'), 'mkt-pill-muted'],
-            'requested' => [__('รอ OP มอบหมายสายตรวจ'), 'mkt-pill-warning'],
+            'requested' => [__('รอฝ่ายปฏิบัติการมอบหมายสายตรวจ'), 'mkt-pill-warning'],
             'scheduled' => [__('นัดหมายเข้าสำรวจแล้ว'), 'mkt-pill-info'],
             'patrol_assigned' => [__('มอบหมายสายตรวจแล้ว'), 'mkt-pill-primary'],
             'in_progress' => [__('สายตรวจกำลังลงพื้นที่'), 'mkt-pill-warning'],
-            'patrol_completed' => [__('สายตรวจส่งผลแล้ว · รอ OP ตรวจ'), 'mkt-pill-info'],
-            'patrol_returned' => [__('OP ส่งกลับสายตรวจแก้ไข'), 'mkt-pill-danger'],
-            'returned' => [__('ผ่านการตรวจสอบแล้ว (ส่ง MK แล้ว)'), 'mkt-pill-success'],
+            'patrol_completed' => [__('สายตรวจส่งผลแล้ว · รอฝ่ายปฏิบัติการตรวจ'), 'mkt-pill-info'],
+            'patrol_returned' => [__('ฝ่ายปฏิบัติการส่งกลับสายตรวจแก้ไข'), 'mkt-pill-danger'],
+            'returned' => [__('ผ่านการตรวจสอบแล้ว (ส่งฝ่ายการตลาดแล้ว)'), 'mkt-pill-success'],
         ];
-        [$stLbl, $stPill] = $stMap[$survey->status] ?? [$survey->status, 'mkt-pill-muted'];
+        [$stLbl, $stPill] = $stMap[$survey->status] ?? [__('ไม่ระบุสถานะ'), 'mkt-pill-muted'];
         $mapQuery = ($survey->latitude && $survey->longitude) ? ($survey->latitude . ',' . $survey->longitude) : ($survey->location ?: $survey->establishment_name);
         $svStep = match ($survey->status) {
             'returned' => 4,
@@ -35,7 +35,7 @@
     <div class="card mkt-card mb-3">
         <div class="card-body py-3">
             <div class="mkt-stepper" style="--mkt-steps: 4;">
-                @foreach ([1 => __('รับคำขอจาก MK'), 2 => __('สายตรวจลงพื้นที่'), 3 => __('OP ตรวจผลสำรวจ'), 4 => __('ส่งผลกลับ MK แล้ว')] as $sIdx => $sLbl)
+                @foreach ([1 => __('รับคำขอจากฝ่ายการตลาด'), 2 => __('สายตรวจลงพื้นที่'), 3 => __('ฝ่ายปฏิบัติการตรวจผลสำรวจ'), 4 => __('ส่งผลกลับฝ่ายการตลาดแล้ว')] as $sIdx => $sLbl)
                     @php
                         $stepClass = $svStep > $sIdx
                             ? 'is-done'
@@ -145,7 +145,7 @@
                             <div class="mkt-doc-heading mb-0"><i class="ti ti-map-pin"></i> {{ __('ตำแหน่งพิกัดและการนัดหมาย') }}</div>
                             @if ($mapQuery)
                                 <a href="https://www.google.com/maps/search/?api=1&query={{ urlencode($mapQuery) }}" target="_blank" class="btn btn-xs btn-outline-primary">
-                                    <i class="ti ti-map me-1"></i> {{ __('เปิดตำแหน่งบน Google Maps') }}
+                                    <i class="ti ti-map me-1"></i> {{ __('เปิดตำแหน่งบนแผนที่') }}
                                 </a>
                             @endif
                         </div>

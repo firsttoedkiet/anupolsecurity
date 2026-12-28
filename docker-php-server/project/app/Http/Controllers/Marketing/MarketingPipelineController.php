@@ -279,7 +279,7 @@ class MarketingPipelineController extends Controller
 
         return redirect()
             ->route('marketing.pipeline.show', $lead->id)
-            ->with('success', __('Lead pipeline updated.'));
+            ->with('success', __('Lead details saved.'));
     }
 
     public function storeFollowUp(Request $request, int $id): RedirectResponse
@@ -337,7 +337,7 @@ class MarketingPipelineController extends Controller
 
         return redirect()
             ->route('marketing.pipeline.show', $lead->id)
-            ->with('success', __('Follow-up logged successfully.'));
+            ->with('success', __('Follow-up saved.'));
     }
 
     /**

@@ -248,17 +248,28 @@ const PatrolSurveyDetail = () => {
               borderColor: "divider",
             }}
           >
-            <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
+            <Box sx={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 0.75, mb: 1 }}>
               <Chip
                 label={survey.survey_no}
                 size="small"
-                sx={{ bgcolor: "#0f2942", color: "#fff", fontWeight: 700 }}
+                sx={{ bgcolor: "#0f2942", color: "#fff", fontWeight: 700, flexShrink: 0 }}
               />
               <Chip
                 label={survey.status_label}
                 size="small"
                 color={isLocked ? "success" : survey.status === "patrol_returned" ? "error" : "info"}
                 variant="outlined"
+                sx={{
+                  height: "auto",
+                  minHeight: 24,
+                  maxWidth: "100%",
+                  py: 0.25,
+                  "& .MuiChip-label": {
+                    whiteSpace: "normal",
+                    overflowWrap: "anywhere",
+                    lineHeight: 1.3,
+                  },
+                }}
               />
             </Box>
 

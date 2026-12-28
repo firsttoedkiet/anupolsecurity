@@ -106,8 +106,19 @@
                                 {{ Form::date('contract_end_date', old('contract_end_date'), ['class' => 'form-control']) }}
                             </div>
                             <div class="form-group col-md-4 col-lg-4">
+                                @php
+                                    $localizedContractStatuses = collect($contract_status)->mapWithKeys(function ($label, $key) {
+                                        $map = [
+                                            'Pending' => __('รอดำเนินการ'),
+                                            'Runing' => __('กำลังดำเนินการ'),
+                                            'Running' => __('กำลังดำเนินการ'),
+                                            'Completed' => __('สิ้นสุดสัญญา'),
+                                        ];
+                                        return [$key => $map[$key] ?? __($label)];
+                                    })->all();
+                                @endphp
                                 {{ Form::label('contract_status', __('Contract Status'), ['class' => 'form-label']) }}<span class="text-danger">*</span>
-                                {!! Form::select('contract_status', $contract_status, old('contract_status'), [
+                                {!! Form::select('contract_status', $localizedContractStatuses, old('contract_status'), [
                                     'class' => 'form-control  basic-select hidesearch',
                                     'required' => 'required',
                                 ]) !!}

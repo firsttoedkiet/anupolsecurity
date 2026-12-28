@@ -7864,12 +7864,17 @@
     "ส่งใบเสนอราคาแล้ว": "Quotation sent",
     "เจรจาเงื่อนไข": "Negotiation",
     "ลงนามสัญญาแล้ว": "Contract signed",
-    "ปิดการขายไม่สำเร็จ / ยกเลิก": "Lost / cancelled",
+    "ปิดการขายไม่สำเร็จ \/ ยกเลิก": "Lost \/ cancelled",
     "เว็บไซต์": "Website",
     "โทรศัพท์": "Phone",
     "ไลน์ (LINE)": "LINE",
     "เฟซบุ๊ก (Facebook)": "Facebook",
-    "แนะนำ / บอกต่อ": "Referral",
+    "แนะนำ \/ บอกต่อ": "Referral",
     "ติดต่อหน้างาน": "Walk-in",
-    "Biweekly": "Biweekly"
+    "Biweekly": "Biweekly",
+    "ยืนยันการสร้างใบวางบิลแบบชุด": "Confirm Batch Invoice Creation",
+    "ต้องการสร้างใบวางบิลสำหรับสัญญาที่เลือกใช่หรือไม่?": "Do you want to create invoices for the selected contracts?",
+    "ยืนยันสร้างใบวางบิล": "Confirm Create Invoices",
+    "ต้องการสร้างใบวางบิลสำหรับสัญญาที่เลือก": "Create invoices for the selected",
+    "ใช่หรือไม่?": "?"
 }

@@ -18,7 +18,8 @@
         $notes = [$group->notes, $group->notes_extra];
         $rowNo++;
         if ($group->children->isEmpty()) {
-            $rows[] = ['no' => $rowNo, 'lines' => $heading, 'item' => null];
+            $hasValues = $group->quantity !== null || $group->unit_price !== null || $group->amount !== null;
+            $rows[] = ['no' => $rowNo, 'lines' => array_merge($heading, $notes), 'item' => $hasValues ? $group : null];
             continue;
         }
         foreach ($group->children as $index => $child) {

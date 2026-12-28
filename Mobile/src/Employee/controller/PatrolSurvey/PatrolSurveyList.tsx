@@ -230,9 +230,10 @@ const PatrolSurveyList = () => {
                 <Box
                   sx={{
                     display: "flex",
+                    flexWrap: "wrap",
                     justifyContent: "space-between",
-                    alignItems: "flex-start",
-                    gap: 1,
+                    alignItems: "center",
+                    gap: 0.75,
                     mb: 0.75,
                   }}
                 >
@@ -245,6 +246,7 @@ const PatrolSurveyList = () => {
                       fontWeight: 700,
                       fontSize: "0.72rem",
                       height: 22,
+                      flexShrink: 0,
                     }}
                   />
                   <Chip
@@ -262,7 +264,15 @@ const PatrolSurveyList = () => {
                       color: pill.color,
                       fontWeight: 600,
                       fontSize: "0.72rem",
-                      height: 24,
+                      height: "auto",
+                      minHeight: 24,
+                      maxWidth: "100%",
+                      py: 0.25,
+                      "& .MuiChip-label": {
+                        whiteSpace: "normal",
+                        overflowWrap: "anywhere",
+                        lineHeight: 1.3,
+                      },
                     }}
                   />
                 </Box>

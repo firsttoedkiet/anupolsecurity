@@ -4,6 +4,15 @@
 
 ## รายการล่าสุด
 
+### 2026-12-28 — เก็บงานละเอียด 5 จุด (เลขที่สัญญา, Modal ใบวางบิลชุด, PDF ใบวางบิล, ฟอร์มลูกค้า, ป้ายสถานะมือถือ)
+
+- **สถานะ** แก้ครบ 5 จุดแล้วและขึ้น Dev (`http://45.136.237.141:8080`) ไม่มี migration ยังไม่ขึ้น Production
+- **เลขที่สัญญา (`document_sequences`)** [SecurityEmploymentContract::generateContractNo](../../docker-php-server/project/app/Models/SecurityEmploymentContract.php) ตรวจเลขลำดับสูงสุดที่มีอยู่จริงในปี พ.ศ. นั้นก่อนออกเลขถัดไป และปรับ `document_sequences.last_number` ให้ทันเสมอเพื่อไม่ให้ชนเลขเดิมหรือตกไปออกเลขสุ่ม พร้อม sync ตัวนับบน Dev แล้ว
+- **ยืนยันก่อนออกใบวางบิลชุด** [batch-create](../../docker-php-server/project/resources/views/invoice-new/batch-create.blade.php) เพิ่ม [confirm-submit-modal](../../docker-php-server/project/resources/views/marketing/partials/confirm-submit-modal.blade.php) แสดงจำนวนสัญญาและยอดรวมสุทธิก่อนกดสร้างใบวางบิล
+- **PDF ใบวางบิลบรรทัดเดี่ยว** [billing-pdf](../../docker-php-server/project/resources/views/layouts/billing-pdf.blade.php) แสดงจำนวน ราคาต่อหน่วย และจำนวนเงินสำหรับรายการที่ไม่มีรายการย่อย (`children->isEmpty()`)
+- **ฟอร์มลูกค้า 2 ภาษา** [clients/create](../../docker-php-server/project/resources/views/clients/create.blade.php) และ [clients/edit](../../docker-php-server/project/resources/views/clients/edit.blade.php) แปลตัวเลือก `Pending` / `Runing` / `Completed` เป็นไทย/อังกฤษตามภาษาที่ใช้งานโดยคงค่า DB เดิม
+- **ป้ายสถานะมือถือสายตรวจ** [PatrolSurveyList](../../Mobile/src/Employee/controller/PatrolSurvey/PatrolSurveyList.tsx) และ [PatrolSurveyDetail](../../Mobile/src/Employee/controller/PatrolSurvey/PatrolSurveyDetail.tsx) เพิ่ม `flexWrap: "wrap"` และ `maxWidth: "100%"` ให้ `Chip` สถานะตัดบรรทัดได้ไม่ล้นขอบจอ
+
 ### 2026-12-28 — ปุ่มยืนยันที่มองไม่เห็น ตารางอุปกรณ์สายตรวจ เทสต์สัญญาที่ถูกตีกลับ และคู่มือการตลาด v25.1
 
 - **สถานะ** แก้หน้าจอขึ้น Dev แล้วที่โค้ด `3ebcbda3` ไม่มี migration ยังไม่ขึ้น Production

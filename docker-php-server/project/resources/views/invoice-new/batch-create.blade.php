@@ -53,7 +53,13 @@
 <div class="mkt-page">
     <div class="row">
         <div class="col-12">
-            <form action="{{ route('invoice-new.batch-store') }}" method="POST" id="batchInvoiceForm">
+            <form action="{{ route('invoice-new.batch-store') }}"
+                  method="POST"
+                  id="batchInvoiceForm"
+                  data-confirm-title="{{ __('ยืนยันการสร้างใบวางบิลแบบชุด') }}"
+                  data-confirm-desc="{{ __('ต้องการสร้างใบวางบิลสำหรับสัญญาที่เลือกใช่หรือไม่?') }}"
+                  data-confirm-label="{{ __('ยืนยันสร้างใบวางบิล') }}"
+                  data-confirm-class="btn-success">
                 @csrf
                 <div class="card mkt-card">
                     <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -269,6 +275,7 @@
         </div>
     </div>
 </div>
+@include('marketing.partials.confirm-submit-modal')
 @endsection
 
 @push('script-page')
@@ -392,6 +399,13 @@
             $('#batch_sum_vat').text(formatMoney(sumVat));
             $('#batch_sum_grand').text(formatMoney(sumGrand));
             $('#batch_submit_btn').prop('disabled', selectedCount === 0);
+            var batchForm = document.getElementById('batchInvoiceForm');
+            if (batchForm) {
+                batchForm.dataset.confirmDesc = @json(__('ต้องการสร้างใบวางบิลสำหรับสัญญาที่เลือก'))
+                    + ' ' + selectedCount + ' ' + @json(__('สัญญา'))
+                    + ' (' + @json(__('รวมสุทธิ')) + ' ' + formatMoney(sumGrand) + ' ' + @json(__('บาท')) + ') '
+                    + @json(__('ใช่หรือไม่?'));
+            }
             syncCheckAllState();
         }
 

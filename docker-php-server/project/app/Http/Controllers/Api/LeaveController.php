@@ -272,7 +272,7 @@ class LeaveController extends Controller
         }
 
         DB::transaction(function () use ($leave, $request) {
-            $leave->save();
+            app(\App\Services\LeaveLimits::class)->save($leave);
             $this->leaveService->syncApplicantSignatureFromMobile($leave, $request);
         });
         $leave->refresh();

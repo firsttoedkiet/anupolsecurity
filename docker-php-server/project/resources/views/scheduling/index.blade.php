@@ -177,6 +177,10 @@
                                 </tr>
                             </thead>
                             <tbody>
+                                @php
+                                    $holidayDates = \App\Models\HrRecord::tenant()->where('kind','holiday')
+                                        ->get(['starts'])->map(fn($h)=>$h->starts->toDateString())->unique();
+                                @endphp
                                 @foreach ($schedulings as $scheduling)
                                     <tr>
                                         @if ($schedulingShowBulkDelete)
@@ -193,7 +197,16 @@
                                         <td>{{ $scheduling->duty_name }} </td>
                                         @if (!request()->is('schedulings/today'))
                                             <td>{{ dateFormat($scheduling->start_date) }} </td>
-                                            <td>{{ dateFormat($scheduling->end_date) }} </td>
+                                            <td>{{ dateFormat($scheduling->end_date) }}
+                                                @php
+                                                    $fromDay = substr((string)$scheduling->start_date,0,10);
+                                                    $toDay = substr((string)$scheduling->end_date,0,10);
+                                                    $holidayShifts = $holidayDates->filter(fn($day)=>$day >= $fromDay && $day <= $toDay);
+                                                @endphp
+                                                @if($holidayShifts->isNotEmpty())
+                                                    <small class="d-block text-warning" title="{{ $holidayShifts->implode(', ') }}">ตรงวันหยุดบริษัท {{ $holidayShifts->count() }} วัน</small>
+                                                @endif
+                                            </td>
                                         @endif
                                         @if (Gate::check('edit scheduling') || Gate::check('delete scheduling'))
                                             <td>

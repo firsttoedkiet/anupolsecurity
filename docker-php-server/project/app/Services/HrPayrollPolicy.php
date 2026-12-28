@@ -23,6 +23,9 @@ class HrPayrollPolicy
         }
         DB::table('hr_rates')->insert([
             'parent_id'=>$tenant, 'created_by'=>$actor, 'effective'=>$data['effective'],
+            'daily_default'=>$data['daily_default'] ?? null,
+            'ot_hour_default'=>$data['ot_hour_default'] ?? null,
+            'grace_minutes'=>$data['grace_minutes'] ?? null,
             'social'=>$data['social'], 'tax'=>$data['tax'], 'created_at'=>now(), 'updated_at'=>now(),
         ]);
     }

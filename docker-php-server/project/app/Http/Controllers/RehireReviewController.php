@@ -15,7 +15,12 @@ class RehireReviewController extends Controller
         $data = $request->validate(['number'=>'required|digits:13']);
         $matches = JobApplication::where('parent_id', parentId())
             ->whereRaw("REPLACE(REPLACE(id_card_number, '-', ''), ' ', '') = ?", [$data['number']])
-            ->get(['status','rehire_review']);
+            ->get(['id','status','rehire_review']);
+        // Audit the lookup without storing national identification numbers.
+        \Illuminate\Support\Facades\DB::table('hr_lookup_events')->insert([
+            'parent_id'=>parentId(), 'actor_id'=>$request->user()->id,
+            'application_ids'=>json_encode($matches->modelKeys()), 'created_at'=>now(),
+        ]);
         $labels = [];
         if ($matches->isNotEmpty()) {
             $labels[] = $matches->contains('status','accepted') ? 'เคยรับเข้าทำงาน' : 'เคยสมัคร';

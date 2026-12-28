@@ -91,7 +91,11 @@ class HrOperationsTest extends TestCase
     public function test_effective_rates_and_holiday_days(): void
     {
         $policy = app(HrPayrollPolicy::class);
-        $this->post('/hr/rates',['effective'=>'2027-01-01','social'=>4,'tax'=>2])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post('/hr/rates',['effective'=>'2027-01-01','social'=>4,'tax'=>2,'daily_default'=>410,'ot_hour_default'=>80,'grace_minutes'=>0])->assertRedirect()->assertSessionHasNoErrors();
+        $rate=$policy->rates($this->owner->id,'2027-01-01');
+        $this->assertEquals(410,$rate->daily_default);
+        $this->assertEquals(80,$rate->ot_hour_default);
+        $this->assertEquals(0,$rate->grace_minutes);
         $this->assertNull($policy->rates($this->owner->id,'2026-12-31'));
         $this->assertEquals(4,$policy->rates($this->owner->id,'2027-01-01')->social);
         $this->assertEquals(2,$policy->rates($this->owner->id,'2027-01-01')->tax);
@@ -106,6 +110,19 @@ class HrOperationsTest extends TestCase
         $this->actingAs($this->employee)->post('/hr/rates',[])->assertForbidden();
     }
 
+    public function test_guard_preview_lists_early_checkout_once(): void
+    {
+        $slip = PayRoll::create(['payroll_id'=>1,'guard_id'=>$this->employee->id,'parent_id'=>$this->owner->id,
+            'salary'=>170,'status'=>'Unpaid','start_date'=>today(),'end_date'=>today(),'payment_date'=>today(),'payroll_kind'=>'guard']);
+        $empty=['total'=>0,'items'=>collect()];
+        $result=app(\App\Services\GuardPayrollThaiSlipPayloadService::class)->build(
+            $slip,['total_early_checkout_fine'=>100],270,0,0,0,0,false,false,$empty,$empty,$empty
+        );
+        $this->assertEquals(100,$result['summary']['sum_deduction']);
+        $this->assertEquals(170,$result['summary']['net_salary']);
+        $this->assertEquals(100,collect($result['deduction_rows'])->sum('amount'));
+    }
+
     public function test_hold_and_release_only_once(): void
     {
         $slip = PayRoll::create(['payroll_id'=>1,'guard_id'=>$this->employee->id,'parent_id'=>$this->owner->id,
@@ -113,7 +130,10 @@ class HrOperationsTest extends TestCase
         $row = $this->makeRecord('hold',['due'=>today()->toDateString(),'amount'=>100,'payroll_id'=>$slip->id]);
         $this->step($row,'held');
         $this->assertEquals(100,$slip->refresh()->slip_extra_deductions[0]['amount']);
+          $this->assertEquals(100,app(\App\Services\GuardPayrollSlipManualLinesService::class)->totalManualDeductions($slip));
+          $this->assertEquals(4900,$slip->refresh()->salary);
         $this->step($row,'released',['proof'=>'payment 1']);
+          $this->assertEquals(5000,$slip->refresh()->salary);
         $this->assertEmpty($slip->refresh()->slip_extra_deductions);
         $this->post('/hr/records/'.$row->id,['state'=>'held','proof'=>'duplicate'])->assertStatus(409);
     }

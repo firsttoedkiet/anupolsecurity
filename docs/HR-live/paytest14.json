@@ -1,0 +1,22 @@
+[
+  {
+    "role": "guard",
+    "path": "leave",
+    "status": 200,
+    "actual": "/leave"
+  },
+  {
+    "role": "hr",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "k": "hold14",
+    "a": "HR-13 / v1 · QA14-hold14\nกันค่าจ้าง\tQA14 security guard\t25/12/2026\n04/01/2027\tรอพิจารณา\n50.00 บาท\t\nอนุมัติกันเงิน"
+  },
+  {
+    "k": "disc14",
+    "a": "HR-14 / v1 · QA14-disc14\nวินัย\tQA14 security guard\t25/12/2026\n\tรอพิจารณา\t\nอนุมัติ"
+  }
+]

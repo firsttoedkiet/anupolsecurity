@@ -8,6 +8,20 @@ use Illuminate\Http\Request;
 
 class LeaveRoutingController extends Controller
 {
+    public function limits(Request $request, \App\Services\LeaveLimits $limits)
+    {
+        abort_unless($request->user()->type === 'owner', 403);
+        $data = $request->validate([
+            'guard_id'=>'required|integer','year'=>'required|integer|between:2000,2200',
+            'kind'=>['required',\Illuminate\Validation\Rule::in(array_keys($limits::TYPES))],
+            'days'=>'required|numeric|between:0,366|decimal:0,2',
+            'minutes_per_day'=>'required|integer|between:2,1440|multiple_of:2',
+            'notice_days'=>'required|integer|between:0,365','skip_holidays'=>'sometimes|boolean',
+        ]);
+        $limits->configure(parentId(),$request->user()->id,$data);
+        return back()->with('success','บันทึกสิทธิ์ลาแล้ว');
+    }
+
     public function index(Request $request, LeaveReviewService $flow)
     {
         abort_unless($request->user()->type === 'owner', 403);

@@ -54,7 +54,7 @@ class HrRecord extends Model
         if (!$this->due || !in_array($this->state, ['active','planned','held'], true)) {
             return false;
         }
-        $days = ['license'=>60, 'probation'=>10][$this->kind] ?? 0;
+        $days = ['license'=>(int)($this->details['notice_days'] ?? 60), 'probation'=>10][$this->kind] ?? 0;
         return $this->due->lte(today()->addDays($days));
     }
 }

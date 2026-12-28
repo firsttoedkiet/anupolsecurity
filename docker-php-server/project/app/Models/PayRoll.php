@@ -128,6 +128,10 @@ class PayRoll extends Model
         $rateOt = (float) ($settings['rate_ot'] ?? 0);
 
         $rates = app(\App\Services\HrPayrollPolicy::class)->rates((int) $this->parent_id, (string) $this->end_date);
+        if ($rates && (float)optional($guardModel)->pay_per_hour <= 0) {
+            $payPerDay = (float)($rates->daily_default ?? $payPerDay);
+        }
+        $rateOt = (float)($rates->ot_hour_default ?? $rateOt);
         $calc = app(GuardPayrollBracketEarningsService::class)->computeFromAttendanceRows(
             $rows,
             $payPerDay,

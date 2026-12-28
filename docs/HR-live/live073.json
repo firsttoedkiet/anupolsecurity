@@ -1,0 +1,44 @@
+[
+  {
+    "role": "guard",
+    "path": "leave",
+    "status": 200,
+    "actual": "/leave"
+  },
+  {
+    "role": "patrol",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "patrol",
+    "action": "http://127.0.0.1:18183/leave/795/decision"
+  },
+  {
+    "role": "op",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "op",
+    "action": "http://127.0.0.1:18183/leave/795/decision"
+  },
+  {
+    "role": "hr",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "hr",
+    "action": "http://127.0.0.1:18183/leave/795/decision"
+  },
+  {
+    "role": "guard",
+    "path": "leave",
+    "status": 200,
+    "actual": "/leave"
+  }
+]

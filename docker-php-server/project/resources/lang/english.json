@@ -8127,6 +8127,7 @@
     "รอฝ่ายการเงินบันทึกบัญชีส่วนต่าง": "Waiting for finance to record the difference",
     "Access denied.": "Access denied.",
     "ส่งขออนุมัติย้อนหลังอีกครั้งแล้ว": "Resubmitted for retroactive approval",
+    "ไม่อนุมัติ (ฉุกเฉิน)": "Do Not Approve (Emergency)",
     "กรุณาระบุเหตุผลที่ไม่อนุมัติ": "Please enter the reason for not approving",
     "ไม่อนุมัติใบสั่งซื้อฉุกเฉินแล้ว": "Emergency PO was not approved",
     "ส่งขออนุมัติย้อนหลังอีกครั้ง": "Resubmit for retroactive approval",

@@ -83,7 +83,7 @@
                                 {!! \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['purchase-order.approve-emergency', encrypt($po->id)], 'class' => 'd-inline']) !!}
                                 <button type="submit" class="btn btn-success btn-sm">{{ __('อนุมัติย้อนหลัง (ฉุกเฉิน)') }}</button>
                                 {!! \Collective\Html\FormFacade::close() !!}
-                                <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectModal">{{ __('ไม่อนุมัติ') }}</button>
+                                <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectModal">{{ __('ไม่อนุมัติ (ฉุกเฉิน)') }}</button>
                             @endif
                             @if (in_array($po->status, ['submitted', 'emergency_pending_approval'], true) && (Gate::check('edit goods receipt') || Gate::check('edit purchase order')))
                                 <a href="{{ route('goods-receipt.create', ['from_po' => encrypt($po->id)]) }}" class="btn btn-primary btn-sm">{{ __('ตรวจและรับของ') }}</a>

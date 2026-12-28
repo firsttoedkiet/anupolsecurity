@@ -6,13 +6,14 @@
 
 ### 2026-12-29 — คลัง: เลขเอกสารไม่ซ้ำ บัญชีส่วนต่างตรวจนับ ข้อความสองภาษา และฐานข้อมูลทดสอบแยก
 
-- **สถานะ** ขึ้น Dev พร้อม commit ของรายการนี้ ยังไม่ขึ้น Production มี migration ใหม่ 2 ตัว และต้อง build แอปมือถือใหม่
+- **สถานะ** ขึ้น Dev แล้วเมื่อ 2026-12-29 ที่โค้ด `548d7160` ยังไม่ขึ้น Production ซึ่งต้องรัน migration ใหม่ 2 ตัวและ build แอปมือถือ ของเดิมบน Dev อยู่ที่ `/root/backups/dev-pre-548d7160` image มือถือเดิมติด tag `pre-548d7160`
 - **เลขเอกสาร** [2026_12_29_110000](../../docker-php-server/project/database/migrations/2026_12_29_110000_add_unique_running_numbers.php) เพิ่ม unique index ถ้าพบเลขซ้ำจะหยุดและแสดงรายการก่อนแก้ตาราง [HasRunningNumber](../../docker-php-server/project/app/Models/Concerns/HasRunningNumber.php) ออกเลขถัดไปแล้วบันทึกใหม่เมื่อเลขชนกัน
 - **ตรวจนับ** [2026_12_29_120000](../../docker-php-server/project/database/migrations/2026_12_29_120000_add_variance_value_to_stock_counts.php) เพิ่มล็อต ราคาต่อหน่วย มูลค่าส่วนต่าง และเลขอ้างอิงบัญชี มูลค่าคิดตอนอนุมัติปรับยอดจากจำนวนที่เปลี่ยนจริง × ราคาทุน การเงินบันทึกเลขอ้างอิงที่ `stock-count.accounting` ผ่าน [StockCountService](../../docker-php-server/project/app/Services/StockCountService.php) ล็อตเป็นข้อความที่ผู้นับกรอก ระบบยังไม่แยกสต็อกตามล็อต
 - **ภาษา** ข้อความจาก service และสถานะในหน้าคลังแปลได้แล้ว API ใบเบิกและบาร์โค้ดอ่านภาษาจาก header `X-App-Lang` (`th` หรือ `en`) ผ่าน [SetApiLocale](../../docker-php-server/project/app/Http/Middleware/SetApiLocale.php) เฉพาะกลุ่ม route ของคลัง
 - **ความเป็นส่วนตัว** ผู้ที่มีเพียงสิทธิ์ใบเบิกเห็นรายการรับซื้อคืนเฉพาะของตนเอง เดิมเห็นราคาและข้อมูลจ่ายเงินของทุกคน ฟอร์มประเมินเปิดได้เฉพาะผู้มี `manage stock` ดู [UniformReturnController](../../docker-php-server/project/app/Http/Controllers/UniformReturnController.php) และภาพรวมคลังของ รปภ. แสดงเฉพาะใบเบิกของตนเอง ดู [WarehouseDashboardService](../../docker-php-server/project/app/Services/Warehouse/WarehouseDashboardService.php)
 - **ฐานข้อมูลทดสอบ** [phpunit.xml](../../docker-php-server/project/phpunit.xml) ใช้ `anupol_test` แทน `anupol` เพราะ `tests/Feature/Auth` ใช้ `RefreshDatabase` ซึ่งล้างทั้งฐาน สร้างด้วย [create-test-database.php](../../docker-php-server/project/tests/create-test-database.php) แล้วรัน `php artisan migrate` โดยตั้ง `DB_DATABASE=anupol_test` ถ้ารันเทสต์ Auth ต้องสร้างใหม่
-- **การตรวจสอบ** เทสต์คลังผ่าน 103/103 แอปมือถือ build ผ่าน และกดผ่าน Chrome ในเครื่องด้วย 6 บทบาทครบ Flow 01–04 รวมการลองทำนอกสิทธิ์ การสลับภาษา และ PO ฉุกเฉิน เทสต์ `ExampleTest` ยังไม่ผ่านเพราะหน้าแรก redirect ซึ่งเป็นอยู่ก่อนงานนี้
+- **การตรวจสอบ** เทสต์คลังผ่าน 103/103 แอปมือถือ build ผ่าน และกดผ่าน Chrome ทั้งในเครื่องและบน Dev ด้วย 6 บทบาทครบ Flow 01–04 รวมการลองทำนอกสิทธิ์และ PO ฉุกเฉิน การสลับภาษาทดสอบในเครื่อง เอกสารทดสอบบน Dev อยู่ในคลัง `E2E-2912` เทสต์ `ExampleTest` ยังไม่ผ่านเพราะหน้าแรก redirect ซึ่งเป็นอยู่ก่อนงานนี้
+- **มือถือที่ยังใช้ไม่ได้** `managerList` ใน [API StockRequisitionController](../../docker-php-server/project/app/Http/Controllers/Api/StockRequisitionController.php) รับเฉพาะ `owner` และ `manager` OP และคลังจึงเห็นเมนูแต่ได้ 403 เป็นอยู่ก่อนงานนี้ รอเจ้าของงานตัดสินว่าบทบาทใดใช้ได้
 - **ข้อมูลในเครื่อง** ฐาน `anupol` ของผู้พัฒนามีเลขใบเบิกซ้ำหนึ่งคู่ จึงเปลี่ยนเลขใบหลังก่อนรัน migration เครื่องอื่นอาจพบแบบเดียวกัน
 - **ทำต่อ** ตรวจเลขซ้ำและใบเดิมบน Production ก่อนขึ้น ทดสอบบนโทรศัพท์จริง และเปลี่ยนรหัสบัญชีทดสอบบน Dev
 

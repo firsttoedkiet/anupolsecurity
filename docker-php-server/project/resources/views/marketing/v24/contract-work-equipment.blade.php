@@ -32,7 +32,7 @@
     <div class="mkt-page">
     <div class="row justify-content-center">
         <div class="col-xl-11">
-            <form method="POST" action="{{ route('marketing.workflow.contract.handoff-equipment', $contract->id) }}" id="equRequisitionForm">
+            <form method="POST" action="{{ route('marketing.workflow.contract.handoff-equipment', $contract->id) }}" id="equRequisitionForm" data-confirm-title="{{ __('ยืนยันส่งใบเบิกอุปกรณ์') }}" data-confirm-desc="{{ __('ระบบจะสร้างใบเบิกและแจ้งแผนกการคลัง กรุณาตรวจรายการและจำนวนให้ครบ') }}" data-confirm-label="{{ __('ยืนยันส่งใบเบิก') }}" data-confirm-class="btn-success">
                 @csrf
                 <div class="card mkt-card mb-3">
                     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -209,6 +209,7 @@
             'stockItemsJson' => $stockItemsJson ?? [],
         ])
     @endif
+    @include('marketing.partials.confirm-submit-modal')
 @endsection
 @push('script-page')
 <script>

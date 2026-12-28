@@ -126,7 +126,7 @@
                                 <strong class="d-block text-dark">{{ __('ขั้นตอนที่ 1: กดรับงานก่อนเริ่มสำรวจพื้นที่') }}</strong>
                                 <span class="text-muted">{{ __('เมื่อกดรับงานแล้วสามารถกรอกรายละเอียดและส่งผลด้านล่างได้ทันที') }}</span>
                             </div>
-                            <form method="POST" action="{{ route('marketing.workflow.survey.patrol-accept', $survey->id) }}">
+                            <form method="POST" action="{{ route('marketing.workflow.survey.patrol-accept', $survey->id) }}" data-confirm-title="{{ __('ยืนยันรับงานสำรวจ') }}" data-confirm-desc="{{ __('ระบบจะบันทึกเวลารับงานและเปลี่ยนสถานะเป็นกำลังลงพื้นที่') }}" data-confirm-label="{{ __('ยืนยันรับงาน') }}" data-confirm-class="btn-warning">
                                 @csrf
                                 <button type="submit" class="btn btn-warning">
                                     <i class="ti ti-player-play me-1"></i> {{ __('รับงานและเริ่มลงพื้นที่') }}
@@ -138,7 +138,7 @@
             </div>
 
             {{-- CMK-08: Complete Field Survey Form (All SiteSurveyInfo Questions + Manpower + Shifts + GPS + Equipment Picker) --}}
-            <form method="POST" action="{{ route('marketing.workflow.survey.patrol-submit', $survey->id) }}" id="patrolSurveyForm">
+            <form method="POST" action="{{ route('marketing.workflow.survey.patrol-submit', $survey->id) }}" id="patrolSurveyForm" data-confirm-title="{{ __('ยืนยันส่งผลสำรวจ') }}" data-confirm-desc="{{ __('เมื่อส่งแล้วจะแก้ไขไม่ได้จนกว่าฝ่ายปฏิบัติการจะส่งกลับให้แก้') }}" data-confirm-label="{{ __('ยืนยันส่งผลสำรวจ') }}" data-confirm-class="btn-success">
                 @csrf
                 <fieldset @disabled($isPatrolSubmitted)>
 
@@ -407,6 +407,7 @@
             'stockItemsJson' => $stockItemsJson ?? [],
         ])
     @endif
+    @include('marketing.partials.confirm-submit-modal')
 @endsection
 @push('script-page')
 <script>

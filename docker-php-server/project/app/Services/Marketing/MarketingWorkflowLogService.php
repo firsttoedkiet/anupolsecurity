@@ -177,4 +177,31 @@ class MarketingWorkflowLogService
 
         return false;
     }
+
+    /**
+     * ฝ่ายการตลาด (เจ้าหน้าที่และหัวหน้า) รวมเจ้าของระบบ
+     */
+    public static function isMarketingStaff(?User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        return str_contains(strtolower(trim((string) ($user->type ?? ''))), 'marketing')
+            || $user->hasAnyRole(['Marketing', 'Test - Marketing (MK)'])
+            || self::isMarketingManager($user);
+    }
+
+    /**
+     * ฝ่ายปฏิบัติการ รวมเจ้าของระบบ
+     */
+    public static function isOperationsStaff(?User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        return in_array(strtolower(trim((string) ($user->type ?? ''))), ['operations', 'manager', 'owner', 'super admin'], true)
+            || $user->hasAnyRole(['Operations', 'Test - Operations (OP)', 'manager', 'owner', 'super admin']);
+    }
 }

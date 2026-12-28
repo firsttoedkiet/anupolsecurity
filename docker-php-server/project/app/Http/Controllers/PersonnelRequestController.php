@@ -54,6 +54,10 @@ class PersonnelRequestController extends Controller
                 ->with(['quotation.siteSurvey'])
                 ->find($contractId);
 
+            if ($linkedContract && ($denied = $this->denyContractRequest($linkedContract))) {
+                return $denied;
+            }
+
             if ($linkedContract) {
                 $linkedSurvey = $linkedContract->quotation?->siteSurvey
                     ?? ($linkedContract->client_id
@@ -115,6 +119,17 @@ class PersonnelRequestController extends Controller
         ]);
     }
 
+    /** ใบขอกำลังพลที่ผูกสัญญา: เฉพาะฝ่ายปฏิบัติการ และหลังลูกค้าลงนามแล้ว */
+    private function denyContractRequest(SecurityEmploymentContract $contract): ?RedirectResponse
+    {
+        abort_unless(MarketingWorkflowLogService::isOperationsStaff(Auth::user()), 403, __('เฉพาะฝ่ายปฏิบัติการเท่านั้นที่ทำขั้นตอนนี้ได้'));
+
+        return $contract->customer_sign_status === 'signed'
+            ? null
+            : redirect()->route('marketing.v24.contract.show', $contract->id)
+                ->with('error', __('ส่งมอบงานได้หลังลูกค้าลงนามสัญญาแล้วเท่านั้น'));
+    }
+
     public function store(Request $request): RedirectResponse
     {
         if (! \Auth::user()->can('create personnel request')) {
@@ -128,6 +143,13 @@ class PersonnelRequestController extends Controller
         }
 
         $parentId = (int) parentId();
+        if (! empty($data['security_employment_contract_id'])) {
+            $contract = SecurityEmploymentContract::where('parent_id', $parentId)->findOrFail((int) $data['security_employment_contract_id']);
+            if ($denied = $this->denyContractRequest($contract)) {
+                return $denied;
+            }
+        }
+
         $personnelRequest = $this->personnelRequestRepository->create(array_merge($data, [
             'parent_id' => $parentId,
         ]));

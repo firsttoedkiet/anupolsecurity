@@ -4,6 +4,16 @@
 
 ## รายการล่าสุด
 
+### 2026-12-28 — กันบทบาทและสถานะทุกคำสั่งในขั้นตอนการตลาด ผูกใบสำรวจใหม่กับใบเสนอราคาเดิม และหน้าต่างยืนยัน
+
+- **เหตุผล** ตรวจเทียบแผนผังงานแล้วพบว่าหลายคำสั่งรับได้ทุกบทบาท เช่น สายตรวจอนุมัติผลสำรวจของตัวเอง และส่งมอบงานได้ตั้งแต่สัญญายังเป็นร่าง
+- **บทบาท** `isMarketingStaff()` และ `isOperationsStaff()` ใน [MarketingWorkflowLogService](../../docker-php-server/project/app/Services/Marketing/MarketingWorkflowLogService.php) เป็นจุดเดียวที่ตัดสินว่าใครทำได้ ทั้งในหน้าจอและ [MarketingWorkflowController](../../docker-php-server/project/app/Http/Controllers/Marketing/MarketingWorkflowController.php) บทบาทผิดได้ 403 `manager` นับเป็นฝ่ายปฏิบัติการ เจ้าของระบบทำได้ทุกคำสั่ง การส่งตรวจ บันทึกผลลูกค้า สร้างสัญญาจากใบเสนอราคา และบันทึกการลงนามเป็นของฝ่ายการตลาดเท่านั้น
+- **สถานะ** ตรวจผลสำรวจได้หลังสายตรวจส่งผล เปลี่ยนผลตอบรับลูกค้าไม่ได้เมื่อมีสัญญาที่ยังใช้งาน วางบิล ขอกำลังพล และเบิกอุปกรณ์ได้หลังลูกค้าลงนาม กฎนี้ใช้กับ `site-survey-info.accept-schedule`, `submit-result` และใบขอกำลังพลที่ผูกสัญญาด้วย
+- **สำรวจใหม่** ฟอร์มสำรวจรับ `quotation_id` เฉพาะใบเสนอราคาที่ `needs_resurvey` เมื่อฝ่ายปฏิบัติการอนุมัติผล ใบเสนอราคาเดิมจะเปลี่ยนไปอ้างอิงใบสำรวจใหม่ ถ้ายังแก้ไขได้และไม่มีสัญญา
+- **หน้าต่างยืนยัน** include [confirm-submit-modal](../../docker-php-server/project/resources/views/marketing/partials/confirm-submit-modal.blade.php) แล้วใส่ `data-confirm-title`, `-desc`, `-label`, `-class` ที่แท็ก form
+- **การตรวจสอบ** [MarketingWorkflowRoleGuardTest](../../docker-php-server/project/tests/Feature/MarketingWorkflowRoleGuardTest.php) ยิงทุกคำสั่งข้างต้นด้วย 8 บทบาท ชุด Marketing, SiteSurvey และ PatrolSiteSurvey ผ่านในเครื่อง และลองหน้าต่างยืนยันบนเบราว์เซอร์แล้วที่หน้ามอบหมายสายตรวจและใบเบิกอุปกรณ์ ไม่มี migration
+- **งานต่อ** ขึ้น Production ตามรอบถัดไปเมื่อได้รับอนุมัติ
+
 ### 2026-12-28 — กันบัญชีลูกค้าออกจากหน้าภายในของฝ่ายการตลาดและฝ่ายปฏิบัติการ
 
 - **เหตุผล** บัญชีลูกค้าใช้ `parent_id` เดียวกับบริษัท จึงเปิดเอกสารของลูกค้ารายอื่น ข้อตกลงค่าแรง บันทึกแนบท้าย และรายชื่อลูกค้าได้จากลิงก์

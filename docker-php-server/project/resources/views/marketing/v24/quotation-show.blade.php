@@ -28,6 +28,7 @@
             || (method_exists($u, 'hasAnyRole') && $u->hasAnyRole(['CEO', 'Test - CEO']))
             || $isExec
         );
+        $canMarketing = \App\Services\Marketing\MarketingWorkflowLogService::isMarketingStaff($u);
         $isMkMgrOnly = !$isAdmin && $isMkMgr
             && $uType !== 'marketing'
             && !(method_exists($u, 'hasAnyRole') && $u->hasAnyRole(['Marketing', 'Test - Marketing (MK)']));
@@ -249,7 +250,19 @@
                     <div class="card-body d-grid gap-2">
                         {{-- CMK-18: Customer Rejected -> MK Revise & Resubmit --}}
                         @if ($custStatus === 'rejected')
-                            @if (!$isCeoOnly)
+                            @if ($canMarketing)
+                                @if ($quotation->needs_resurvey)
+                                    @if ($pendingResurvey)
+                                        <div class="alert alert-info py-2 small mb-0">
+                                            {{ __('อยู่ระหว่างสำรวจหน้างานใหม่') }}:
+                                            <a href="{{ route('marketing.v24.survey.show', $pendingResurvey->id) }}">{{ $pendingResurvey->survey_no ?: ('SUR-' . $pendingResurvey->id) }}</a>
+                                        </div>
+                                    @else
+                                        <a href="{{ route('site-survey-info.create', ['quotation_id' => $quotation->id]) }}" class="btn btn-primary w-100">
+                                            <i class="ti ti-map-pin me-1"></i> {{ __('จัดทำใบสำรวจหน้างานใหม่') }}
+                                        </a>
+                                    @endif
+                                @endif
                                 <p class="small text-muted mb-1">{{ __('ลูกค้าไม่ยอมรับข้อเสนอฉบับนี้ สามารถเปิดฉบับแก้ไขเพื่อปรับปรุงราคาหรือเงื่อนไขและส่งอนุมัติใหม่ได้') }}</p>
                                 <button type="button"
                                     class="btn btn-warning w-100"
@@ -274,7 +287,7 @@
 
                         {{-- State 1: Draft or Returned -> MK Submit to Marketing Manager (NEVER skip H-MK after rejection; NEVER show to CEO or H-MK-only after rejection) --}}
                         @elseif (in_array($appStatus, ['draft', 'mk_manager_rejected', 'executive_rejected', 'rejected', 'revision_requested'], true))
-                            @if ($isCeoOnly)
+                            @if (!$canMarketing)
                                 <div class="alert alert-info py-2 small mb-0">
                                     {{ $isReturnedStatus
                                         ? __('เอกสารถูกส่งกลับให้ฝ่ายการตลาดแก้ไข รอฝ่ายการตลาดแก้ไขและส่งผ่านหัวหน้าฝ่ายการตลาดใหม่')
@@ -414,7 +427,7 @@
                                 </a>
                             @endif
 
-                            @if (!$isCeoOnly)
+                            @if ($canMarketing && ($custStatus === 'accepted' || !$linkedContract))
                                 @if ($custStatus !== 'accepted')
                                     <button type="button"
                                         class="btn btn-outline-success w-100"

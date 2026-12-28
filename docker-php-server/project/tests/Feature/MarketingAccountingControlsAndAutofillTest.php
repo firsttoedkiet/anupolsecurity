@@ -370,6 +370,7 @@ class MarketingAccountingControlsAndAutofillTest extends TestCase
 
         $client = $this->makeClient('PR');
         $contract = $this->makeContract($client, 0, 0, 114400.00);
+        $contract->forceFill(['customer_sign_status' => 'signed'])->save();
         \App\Models\SiteSurveyInfo::create([
             'parent_id' => $this->owner->id,
             'client_id' => $client->id,

@@ -11,6 +11,7 @@
 @endsection
 
 @section('content')
+    @php $canOperateSurvey = \App\Services\Marketing\MarketingWorkflowLogService::isOperationsStaff(auth()->user()); @endphp
 <style>
     .mkt-sticky-table-wrap {
         max-height: 62vh;
@@ -335,13 +336,13 @@
                                         </td>
                                         <td>
                                             <div class="d-flex align-items-center gap-1 flex-wrap">
-                                                @if ($svStatus === 'requested')
+                                                @if ($canOperateSurvey && $svStatus === 'requested')
                                                     <form method="POST" action="{{ route('site-survey-info.accept-schedule', $sv->id) }}" class="d-flex align-items-center gap-1">
                                                         @csrf
                                                         <input type="datetime-local" name="appointment_at" class="form-control form-control-sm" required style="max-width: 190px;">
                                                         <button type="submit" class="btn btn-primary btn-sm">{{ __('Schedule') }}</button>
                                                     </form>
-                                                @elseif ($svStatus === 'scheduled' && (!$sv->patrol_user_id || (int) $sv->patrol_user_id === (int) auth()->id()))
+                                                @elseif ($canOperateSurvey && $svStatus === 'scheduled' && !$sv->patrol_user_id)
                                                     <form method="POST" action="{{ route('site-survey-info.submit-result', $sv->id) }}" class="d-flex align-items-center gap-1 flex-wrap">
                                                         @csrf
                                                         <input type="number" name="guard_headcount" class="form-control form-control-sm" placeholder="{{ __('Guards') }}" min="0" style="max-width: 85px;">

@@ -10,6 +10,7 @@
 @endsection
 @section('content')
     @php
+        $canOperate = \App\Services\Marketing\MarketingWorkflowLogService::isOperationsStaff(auth()->user());
         $stMap = [
             'draft' => [__('ฉบับร่าง'), 'mkt-pill-muted'],
             'requested' => [__('รอฝ่ายปฏิบัติการมอบหมายสายตรวจ'), 'mkt-pill-warning'],
@@ -219,9 +220,12 @@
                         </h6>
                     </div>
                     <div class="card-body">
-                        @if (in_array($survey->status, ['draft', 'requested', 'scheduled'], true))
+                        @if (!$canOperate && $survey->status !== 'returned')
+                            <div class="alert alert-info py-2 small mb-0">{{ __('ขั้นตอนนี้ดำเนินการโดยฝ่ายปฏิบัติการ') }}</div>
+                        @endif
+                        @if ($canOperate && in_array($survey->status, ['draft', 'requested', 'scheduled'], true))
                             <h6 class="fw-bold small text-primary mb-2">{{ __('มอบหมายสายตรวจในพื้นที่ใกล้เคียง') }}</h6>
-                            <form method="POST" action="{{ route('marketing.workflow.survey.assign-patrol', $survey->id) }}">
+                            <form method="POST" action="{{ route('marketing.workflow.survey.assign-patrol', $survey->id) }}" data-confirm-title="{{ __('ยืนยันมอบหมายสายตรวจ') }}" data-confirm-desc="{{ __('ระบบจะส่งงานสำรวจนี้และแจ้งเตือนไปยังสายตรวจที่เลือก') }}" data-confirm-label="{{ __('ยืนยันมอบหมาย') }}" data-confirm-class="btn-primary">
                                 @csrf
                                 <div class="mb-2">
                                     <label class="form-label small">{{ __('เลือกสายตรวจ') }} <span class="text-danger">*</span></label>
@@ -271,7 +275,7 @@
                             </form>
                         @endif
 
-                        @if ($survey->status === 'patrol_assigned')
+                        @if ($canOperate && $survey->status === 'patrol_assigned')
                             <div class="mkt-section-box-muted mb-2">
                                 <div class="small fw-bold text-dark mb-1"><i class="ti ti-user-check me-1 text-primary"></i> {{ __('มอบหมายสายตรวจเรียบร้อยแล้ว') }}</div>
                                 <div class="small text-muted">{{ __('ผู้รับผิดชอบ') }}: <strong>{{ $survey->patrolUser->name ?? '-' }}</strong></div>
@@ -281,7 +285,7 @@
                             </div>
                             <details class="small mt-2">
                                 <summary class="text-muted" style="cursor:pointer;">{{ __('เปลี่ยนสายตรวจที่มอบหมาย') }}</summary>
-                                <form method="POST" action="{{ route('marketing.workflow.survey.assign-patrol', $survey->id) }}" class="mt-2 pt-2 border-top">
+                                <form method="POST" action="{{ route('marketing.workflow.survey.assign-patrol', $survey->id) }}" class="mt-2 pt-2 border-top" data-confirm-title="{{ __('ยืนยันมอบหมายสายตรวจ') }}" data-confirm-desc="{{ __('ระบบจะส่งงานสำรวจนี้และแจ้งเตือนไปยังสายตรวจที่เลือก') }}" data-confirm-label="{{ __('ยืนยันมอบหมาย') }}" data-confirm-class="btn-primary">
                                     @csrf
                                     <div class="mb-2">
                                         <select name="patrol_user_id" class="form-control form-control-sm" required>
@@ -327,7 +331,7 @@
                             </details>
                         @endif
 
-                        @if ($survey->status === 'patrol_completed')
+                        @if ($canOperate && $survey->status === 'patrol_completed')
                             <h6 class="fw-bold small text-success mb-2">{{ __('ตรวจสอบความครบถ้วนของผลสำรวจ') }}</h6>
                             <p class="small text-muted mb-3">
                                 {{ __('ฝ่ายปฏิบัติการสามารถตรวจสอบผลสำรวจที่สายตรวจส่งมา และเลือกยืนยันส่งกลับฝ่ายการตลาด หรือตีกลับให้สายตรวจแก้ไขเพิ่มเติมได้') }}
@@ -342,7 +346,7 @@
                             </div>
                         @endif
 
-                        @if ($survey->status === 'in_progress' || $survey->status === 'patrol_returned')
+                        @if ($canOperate && in_array($survey->status, ['in_progress', 'patrol_returned'], true))
                             <div class="alert alert-warning py-2 small mb-0">
                                 {{ __('รอสายตรวจบันทึกและส่งผลสำรวจกลับมาให้ตรวจสอบ') }} (<strong>{{ $survey->patrolUser->name ?? '-' }}</strong>)
                             </div>
@@ -362,7 +366,7 @@
     </div>
     </div>
 
-    @if ($survey->status === 'patrol_completed')
+    @if ($canOperate && $survey->status === 'patrol_completed')
         {{-- CMK-14: Approve Survey Confirmation Modal --}}
         <div class="modal fade" id="opApproveSurveyModal" tabindex="-1" aria-labelledby="opApproveSurveyModalLabel" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
@@ -425,6 +429,7 @@
             </div>
         </div>
     @endif
+    @include('marketing.partials.confirm-submit-modal')
 @endsection
 @push('script-page')
 <script>

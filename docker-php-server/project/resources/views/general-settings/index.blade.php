@@ -8,6 +8,12 @@
 @endsection
 
 @section('content')
+    @if (session('error'))
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            {{ session('error') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
     @if (session('success'))
         <div class="alert alert-success alert-dismissible fade show" role="alert">
             {{ session('success') }}
@@ -116,11 +122,11 @@
                         @foreach ($holidayRows as $row)
                             <div class="row g-2 mb-2 catalog-row">
                                 <div class="col-md-3">
-                                    <input type="date" name="holidays_rows[][date]" value="{{ $row['date'] ?? '' }}" class="form-control">
+                                    <input type="date" name="holidays_rows[][date]" value="{{ $row['date'] ?? '' }}" class="form-control" required>
                                 </div>
                                 <div class="col-md-7">
                                     <input type="text" name="holidays_rows[][name]" value="{{ $row['name'] ?? '' }}"
-                                        class="form-control" placeholder="เช่น วันขึ้นปีใหม่" maxlength="80">
+                                        class="form-control" placeholder="เช่น วันขึ้นปีใหม่ (จำเป็น)" maxlength="80" required>
                                 </div>
                                 <div class="col-md-2 d-grid">
                                     <button type="button" class="btn btn-outline-danger btn-sm catalog-remove">{{ __('ลบ') }}</button>
@@ -397,8 +403,8 @@
                             + '<button type="button" class="btn btn-outline-danger btn-sm catalog-remove flex-shrink-0">ลบ</button>';
                     } else if (tpl.type === 'holiday') {
                         row.className = 'row g-2 mb-2 catalog-row';
-                        row.innerHTML = '<div class="col-md-3"><input type="date" name="holidays_rows[][date]" class="form-control"></div>'
-                            + '<div class="col-md-7"><input type="text" name="holidays_rows[][name]" class="form-control" placeholder="เช่น วันหยุดบริษัท" maxlength="80"></div>'
+                        row.innerHTML = '<div class="col-md-3"><input type="date" name="holidays_rows[][date]" class="form-control" required></div>'
+                            + '<div class="col-md-7"><input type="text" name="holidays_rows[][name]" class="form-control" placeholder="เช่น วันหยุดบริษัท (จำเป็น)" maxlength="80" required></div>'
                             + '<div class="col-md-2 d-grid"><button type="button" class="btn btn-outline-danger btn-sm catalog-remove">ลบ</button></div>';
                     } else {
                         row.className = 'row g-2 mb-2 catalog-row';

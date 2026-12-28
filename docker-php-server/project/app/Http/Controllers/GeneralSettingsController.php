@@ -126,9 +126,13 @@ class GeneralSettingsController extends Controller
         }
 
         // TOR SYS-05: รายการวันหยุด — ล้างทั้งหมด = ไม่มีวันหยุดตั้งไว้
+        $holidayIncomplete = 0;
         if ($request->has('holidays_rows')) {
             $rows = $request->input('holidays_rows');
-            $clean = \App\Support\HolidayCatalog::normalizeRows(is_array($rows) ? $rows : []);
+            $rows = is_array($rows) ? $rows : [];
+            $clean = \App\Support\HolidayCatalog::normalizeRows($rows);
+            $sent = count(array_filter($rows, fn ($r) => is_array($r) && (($r['date'] ?? '') !== '' || ($r['name'] ?? '') !== '')));
+            $holidayIncomplete = max(0, $sent - count($clean));
             $data['holidays'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
         }
 
@@ -172,7 +176,12 @@ class GeneralSettingsController extends Controller
             }
         }
 
-        return redirect()->route('general-settings.index')
+        $redirect = redirect()->route('general-settings.index')
             ->with('success', __('General setting successfully saved.'));
+        if ($holidayIncomplete > 0) {
+            $redirect = $redirect->with('error', __('มีวันหยุด !n รายการที่ไม่ครบ (ต้องกรอกทั้งวันที่และชื่อ) — ไม่ได้ถูกบันทึก', ['n' => $holidayIncomplete]));
+        }
+
+        return $redirect;
     }
 }

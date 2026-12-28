@@ -26,6 +26,7 @@
 @endsection
 
 @section('content')
+@include('leave.limits',['person'=>auth()->user()])
 <a class="btn btn-primary mb-2" href="{{ route('hr.index') }}">ศูนย์งาน HR</a>
 @if(auth()->user()->type === 'owner')
     <a class="btn btn-outline-primary mb-2" href="{{ route('leave.routing') }}">ตั้งสายอนุมัติใบลา</a>

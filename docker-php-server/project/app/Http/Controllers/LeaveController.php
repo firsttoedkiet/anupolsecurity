@@ -125,7 +125,7 @@ class LeaveController extends Controller
                 $leave->attachment = $fileName;
             }
 
-            $leave->save();
+            app(\App\Services\LeaveLimits::class)->save($leave);
             app(\App\Services\LeaveReviewService::class)->notify($leave);
 
             $module = 'leave_create';
@@ -247,7 +247,7 @@ class LeaveController extends Controller
             \DB::transaction(function () use ($leave, $pid) {
                 $locked = Leave::where('parent_id', $pid)->lockForUpdate()->findOrFail($leave->id);
                 abort_unless($locked->status === 'Pending' && !$locked->review_log, 409);
-                $leave->save();
+                app(\App\Services\LeaveLimits::class)->save($leave);
             });
 
             return redirect()->route('leave.index')->with('success', __('Leave successfully updated.'));

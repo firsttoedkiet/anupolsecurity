@@ -75,6 +75,16 @@ class HrOperationsController extends Controller
         };
         $average = ($countAt(Carbon::parse($from)->subDay()->toDateString()) + $countAt($to))/2;
         $turnover = $average ? round(100*$exits/$average,2) : null;
+        if ($request->input('export') === 'csv') {
+            abort_unless($manager, 403);
+            return response()->streamDownload(function () use ($from,$to,$hires,$exits,$turnover,$cost,$fill) {
+                $out = fopen('php://output','w');
+                fwrite($out,"\xEF\xBB\xBF");
+                fputcsv($out,['ตั้งแต่','ถึง','รับเข้า','ออก','อัตราออก (%)','ต้นทุนรวม','ต้นทุนต่อคน','วันเติมอัตราเฉลี่ย']);
+                fputcsv($out,[$from,$to,$hires,$exits,$turnover,$cost,$hires ? round($cost/$hires,2) : null,$fill===null ? null : round($fill,1)]);
+                fclose($out);
+            }, "hr-$from-$to.csv", ['Content-Type'=>'text/csv; charset=UTF-8','Cache-Control'=>'private, no-store']);
+        }
         return view('hr.index',compact('inbox','from','to','manager','owner','records','alerts','people','rates','leaves','hires','exits','cost','fill','turnover'));
     }
 
@@ -91,6 +101,10 @@ class HrOperationsController extends Controller
             'note'=>'required_if:kind,hold,consent,discipline,handoff,exit|nullable|string|max:2000',
             'payroll_id'=>'required_if:kind,hold|nullable|integer',
             'attendance_id'=>'required_if:kind,discipline|nullable|integer',
+            'notice_days'=>'nullable|integer|min:0|max:3650',
+            'subtype'=>'nullable|string|max:80',
+            'consent_version'=>'nullable|string|max:60',
+            'damage'=>'nullable|numeric|min:0|max:999999999',
         ]);
         $employee = $data['employee_id'] ?? null;
         if ($employee) {
@@ -121,8 +135,15 @@ class HrOperationsController extends Controller
             'kind'=>$kind,'employee_id'=>$employee,'parent_id'=>parentId(),'created_by'=>auth()->id(),
             'title'=>$data['title'],'starts'=>$data['starts'],'due'=>$kind === 'vacancy' ? null : ($data['due'] ?? null),
             'amount'=>in_array($kind,['hire','hold','holiday']) ? $data['amount'] : null,
-            'details'=>array_filter(['note'=>$data['note'] ?? null,'payroll_id'=>$kind === 'hold' ? (int)$data['payroll_id'] : null,
-                'attendance_id'=>$kind === 'discipline' ? (int)$data['attendance_id'] : null]),
+            'details'=>array_filter([
+                'note'=>$data['note'] ?? null,
+                'payroll_id'=>$kind === 'hold' ? (int)$data['payroll_id'] : null,
+                'attendance_id'=>$kind === 'discipline' ? (int)$data['attendance_id'] : null,
+                'notice_days'=>$kind === 'license' ? (int)($data['notice_days'] ?? 60) : null,
+                'subtype'=>in_array($kind,['license','exit','discipline','consent']) ? ($data['subtype'] ?? null) : null,
+                'damage'=>$kind === 'exit' ? ($data['damage'] ?? null) : null,
+                'consent_version'=>$kind === 'consent' ? ($data['consent_version'] ?? null) : null,
+            ],fn($v)=>$v!==null),
             'state'=>$state,'history'=>[$this->event($state)],
         ]);
         return back()->with('success','บันทึกรายการแล้ว');
@@ -173,9 +194,15 @@ class HrOperationsController extends Controller
                 $label = 'HR HOLD #'.$id;
                 $lines = array_values(array_filter($slip->slip_extra_deductions ?? [],fn ($line) => ($line['label'] ?? '') !== $label));
                 if ($next === 'held') {
-                    $held = app(HrPayrollPolicy::class)->held(parentId(),$slip->id);
-                    abort_if($held + $row->amount > $slip->salary,422);
+                    abort_if($row->amount > $slip->salary,422);
                     $lines[] = ['label'=>$label,'amount'=>(float)$row->amount];
+                    $row->details = array_merge($row->details,['net_adjusted'=>true]);
+                    $slip->salary = round($slip->salary - $row->amount,2);
+                } else {
+                    abort_unless(count($lines)+1 === count($slip->slip_extra_deductions ?? []),409);
+                    if ($row->details['net_adjusted'] ?? false) {
+                        $slip->salary = round($slip->salary + $row->amount,2);
+                    }
                 }
                 $slip->slip_extra_deductions = $lines;
                 $slip->save();
@@ -207,6 +234,9 @@ class HrOperationsController extends Controller
         abort_unless(auth()->user()->type === 'owner',403);
         $data = $request->validate([
             'effective'=>['required','date_format:Y-m-d',Rule::unique('hr_rates')->where('parent_id',parentId())],
+            'daily_default'=>'nullable|numeric|min:0|max:99999999.99|decimal:0,2',
+            'ot_hour_default'=>'nullable|numeric|min:0|max:99999999.99|decimal:0,2',
+            'grace_minutes'=>'nullable|integer|between:0,1440',
             'social'=>'required|numeric|between:0,100','tax'=>'required|numeric|between:0,100',
         ]);
         $policy->addRate(parentId(),auth()->id(),$data);

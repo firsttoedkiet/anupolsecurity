@@ -51,6 +51,58 @@ class HrLeaveReviewTest extends TestCase
         return Leave::where('guard_id', $person->id)->sole();
     }
 
+    public function test_limit_reservation_and_release(): void
+    {
+        $guard=$this->people['security guard'];
+        $data=['guard_id'=>$guard->id,'year'=>2027,'kind'=>'sick','days'=>1,'minutes_per_day'=>480,'notice_days'=>0];
+        $this->actingAs($guard)->postJson('/leave-limits',$data)->assertForbidden();
+        $this->actingAs($this->people['owner'])->post('/leave-limits',$data)->assertRedirect()->assertSessionHasNoErrors();
+        $rule=DB::table('leave_limits')->where('guard_id',$guard->id)->first();
+        $limits=app(\App\Services\LeaveLimits::class);
+        $leave=$this->submit('security guard',['patrol','operations','hr']);
+        $this->assertSame(0,$limits->remaining($rule));
+        $this->postJson('/api/leave/submit',['leave_type'=>'sick','leave_unit'=>'day','reason'=>'QA','start_date'=>'2027-01-11','end_date'=>'2027-01-11',
+            'signature_applicant'=>'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='])->assertJsonValidationErrors('end_date');
+        $this->actingAs($this->people['patrol'])->putJson('/api/leave/'.$leave->id.'/reject',['rejection_reason'=>'QA'])->assertOk();
+        $this->assertSame(480,$limits->remaining($rule));
+    }
+
+    public function test_company_holiday_charge_and_policy_boundaries(): void
+    {
+        $owner=$this->people['owner'];
+        $person=$this->people['employee'];
+        $this->actingAs($owner);
+        $limits=app(\App\Services\LeaveLimits::class);
+        $limits->configure($owner->id,$owner->id,[
+            'guard_id'=>$person->id,'kind'=>'emergency_personal','year'=>2031,
+            'minutes_per_day'=>480,'notice_days'=>7,'days'=>1,'skip_holidays'=>true,
+        ]);
+        $rule=DB::table('leave_limits')->where('guard_id',$person->id)->sole();
+        $this->assertEquals(0,$rule->notice_days);
+        $this->post('/hr/records',['kind'=>'holiday','title'=>'QA day','starts'=>'2031-01-01','amount'=>50])->assertSessionHasNoErrors();
+        $leave=new Leave();
+        $leave->guard_id=$person->id;
+        $leave->parent_id=$owner->id;
+        $leave->leave_type='emergency_personal';
+        $leave->leave_unit='day';
+        $leave->start_date='2031-01-01';
+        $leave->end_date='2031-01-02';
+        $leave->total_days=2;
+        $leave->reason='QA';
+        $leave->status='Pending';
+        $limits->save($leave);
+        $this->assertSame(0,$limits->remaining($rule));
+        $this->assertEquals(50,app(\App\Services\HrPayrollPolicy::class)->holidayExtra($owner->id,['2031-01-01']));
+    }
+
+    public function test_report_export_access(): void
+    {
+        $this->actingAs($this->people['employee'])->get('/hr?export=csv')->assertForbidden();
+        $response=$this->actingAs($this->people['owner'])->get('/hr?export=csv&from=2027-01-01&to=2027-01-31');
+        $response->assertOk();
+        $this->assertStringContainsString('2027-01-01,2027-01-31',$response->streamedContent());
+    }
+
     public function test_guard_chain_and_replay(): void
     {
         $steps = ['patrol','operations','hr'];
@@ -134,7 +186,7 @@ class HrLeaveReviewTest extends TestCase
         $this->actingAs($this->people['owner']);
         $service = app(\App\Services\EmployeePerformanceFormService::class);
         $this->assertSame(86.0, $service::weightedPercent([80, 90], [40, 60]));
-        foreach ([90, 119, 120] as $days) {
+        foreach ([89, 90, 91, 119, 120] as $days) {
             $record = $service->createForParent(parentId(), [
                 'probation_from'=>'2026-01-01',
                 'probation_to'=>now()->parse('2026-01-01')->addDays($days-1)->toDateString(),
@@ -149,6 +201,31 @@ class HrLeaveReviewTest extends TestCase
         }
         $this->expectException(\Illuminate\Validation\ValidationException::class);
         $service->createForParent(parentId(), ['probation_from'=>'2026-01-01','probation_to'=>'2026-05-01']);
+    }
+
+    public function test_slip_preview_and_versioned_response(): void
+    {
+        $guard=$this->people['security guard'];
+        $id=DB::table('pay_rolls')->insertGetId([
+            'guard_id'=>$guard->id,'parent_id'=>$guard->parent_id,'payroll_id'=>1001,
+            'start_date'=>today()->subDays(10),'end_date'=>today(),'payment_date'=>today()->addDay(),
+            'payroll_kind'=>'guard','status'=>'Unpaid','salary'=>500,
+        ]);
+        $this->actingAs($this->people['employee'])->get('/hr/my-slip')->assertForbidden();
+        $page=$this->actingAs($guard)->get('/hr/my-slip')->assertOk();
+        $key=$page->viewData('slips')[0]['key'];
+        $form=['id'=>$id,'revision'=>$key['revision'],'decision'=>'dispute'];
+        $this->postJson('/hr/my-slip',['decision'=>'confirm']+$form)->assertStatus(422);
+        $this->postJson('/hr/my-slip',$form)->assertStatus(422);
+        $this->post('/hr/my-slip',$form+['reason'=>'QA'])->assertRedirect();
+        $this->post('/hr/my-slip',$form+['reason'=>'QA'])->assertStatus(409);
+        DB::table('pay_rolls')->where('id',$id)->update(['salary'=>550,'slip_bonus'=>550]);
+        $form['decision']='confirm';
+        $this->post('/hr/my-slip',$form)->assertStatus(409);
+        $form['revision']=$this->get('/hr/my-slip')->viewData('slips')[0]['key']['revision'];
+        $this->post('/hr/my-slip',$form)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('hr_slip_responses',['payroll_id'=>$id,'decision'=>'confirm']);
+        $this->assertDatabaseHas('pay_rolls',['id'=>$id,'status'=>'Unpaid']);
     }
 
     public function test_slip_history_and_details_are_limited_to_next_payment(): void
@@ -215,5 +292,6 @@ class HrLeaveReviewTest extends TestCase
             $this->assertSame('accepted',$job->refresh()->status);
         }
         $this->actingAs($this->people['employee'])->postJson('/rehire/check',['number'=>$number])->assertForbidden();
+        $this->assertSame(4,DB::table('hr_lookup_events')->where('actor_id',$this->people['owner']->id)->count());
     }
 }

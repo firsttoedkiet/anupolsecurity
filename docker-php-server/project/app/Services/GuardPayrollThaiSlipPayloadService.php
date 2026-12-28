@@ -57,8 +57,10 @@ final class GuardPayrollThaiSlipPayloadService
         $sumIncome = round($grossSalary + $otPay + $manualEarnTotal, 2);
         $whtShow = $deductWithholdingTax ? $withheldTax : 0.0;
         $ssShow = $deductSocialSecurity ? $socialSecurity : 0.0;
+        $earlyFine = (float) ($salaryData['total_early_checkout_fine'] ?? 0);
         $sumDed = round(
             $totalLateFine
+            + $earlyFine
             + (float) $withdrawData['total']
             + (float) $acceptTheDebtData['total']
             + (float) $stockRequisitionData['total']
@@ -117,6 +119,9 @@ final class GuardPayrollThaiSlipPayloadService
         $deductionRows[] = ['label' => __('Withholding tax slip'), 'amount' => $this->nullableAmount($whtShow), 'raw' => $whtShow > 0 ? round($whtShow, 2) : null];
         $deductionRows[] = ['label' => __('Social security 5 slip'), 'amount' => $this->nullableAmount($ssShow), 'raw' => $ssShow > 0 ? round($ssShow, 2) : null];
         $deductionRows[] = ['label' => __('Late deduction slip'), 'amount' => $this->nullableAmount($totalLateFine), 'raw' => $totalLateFine > 0 ? round($totalLateFine, 2) : null];
+        if ($earlyFine > 0) {
+            $deductionRows[] = ['label'=>'หักออกก่อนเวลา','amount'=>round($earlyFine,2),'raw'=>round($earlyFine,2)];
+        }
         $deductionRows[] = ['label' => __('Absence deduction'), 'amount' => $this->nullableAmount($slipAbsence), 'raw' => $this->rawDed($slipAbsence)];
 
         $withdrawLines = $withdrawData['items']->map(fn ($w) => [

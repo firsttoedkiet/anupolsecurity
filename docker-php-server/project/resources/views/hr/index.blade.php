@@ -1,6 +1,16 @@
 @extends('layouts.app')
 @section('page-title','ศูนย์งาน HR')
 @section('content')
+@if(auth()->user()->type==='security guard')
+<a href="{{ route('hr.slip') }}" class="btn btn-primary mb-2">ตรวจสอบสลิปงวดถัดไป</a>
+@endif
+@if(auth()->user()->type==='owner' || auth()->user()->can('manage payroll'))
+<details class="mb-3"><summary>ประวัติยืนยันและทักท้วงสลิป 50 รายการล่าสุด</summary>
+@foreach(DB::table('hr_slip_responses')->where('parent_id',parentId())->latest('id')->limit(50)->get() as $reply)
+<div>#{{ $reply->payroll_id }} • พนักงาน #{{ $reply->employee_id }} • {{ $reply->created_at }} • {{ $reply->decision==='confirm' ? 'ยืนยัน' : 'ทักท้วง' }} {{ $reply->reason }}</div>
+@endforeach
+</details>
+@endif
 @php
     $labels = \App\Models\HrRecord::LABELS;
     $states = \App\Models\HrRecord::STATES;
@@ -59,6 +69,7 @@
 <label>ตั้งแต่<input class="form-control" type="date" name="from" value="{{ $from }}"></label>
 <label>ถึง<input class="form-control" type="date" name="to" value="{{ $to }}"></label>
 <button class="btn btn-outline-primary">ดูรายงาน</button>
+<button class="btn btn-outline-success" name="export" value="csv">ส่งออก CSV</button>
 </form>
 <div class="fields">
 @foreach(['รับเข้า / ออก'=>$hires.' / '.$exits,'อัตราออก'=>$turnover === null ? '—' : $turnover.'%','ต้นทุนรวม (บาท)'=>number_format($cost,2),'ต้นทุนต่อคน'=>$hires ? number_format($cost/$hires,2) : '—','วันเติมอัตราเฉลี่ย'=>$fill === null ? '—' : round($fill,1)] as $name=>$value)
@@ -89,6 +100,11 @@
 <label data-kinds="license training hold consent card probation">วันที่ครบกำหนด<input type="date" name="due" class="form-control" value="{{ old('due') }}"></label>
 <label data-kinds="hire hold holiday">ต้นทุน / ยอดกัน / เงินเพิ่มต่อวัน<input type="number" min="0" step=".01" class="form-control" name="amount" value="{{ old('amount') }}"></label>
 <label data-kinds="hold">ID งวดเงินเดือน<input type="number" class="form-control" name="payroll_id"></label>
+<label data-kinds="license">เตือนล่วงหน้า (วัน)<input name="notice_days" type="number" min="0" max="3650" value="{{ old('notice_days',60) }}" class="form-control"></label>
+<label data-kinds="license discipline exit consent">ประเภทเอกสาร / เหตุพ้นสภาพ<input class="form-control" name="subtype" maxlength="80" list="hr-subtypes" required></label>
+<datalist id="hr-subtypes">@foreach(['ท.พ. 7','ท.พ. 12','พ.ร.บ. รถยนต์','ภาษีรถยนต์','ใบเตือน','ใบกล่าวโทษ','คำสั่งพักงาน','ลาออกปกติ','ลาออกผิดระเบียบ','เลิกจ้าง','ข้อมูลผู้สมัคร','ข้อมูลพนักงาน'] as $option)<option value="{{ $option }}">@endforeach</datalist>
+<label data-kinds="exit">ความเสียหาย (บาท)<input class="form-control" type="number" min="0" step=".01" name="damage"></label>
+<label data-kinds="consent">เวอร์ชันข้อความยินยอม<input class="form-control" name="consent_version" maxlength="60" required></label>
 <label data-kinds="discipline">ID รายการลงเวลา<input class="form-control" type="number" name="attendance_id"></label>
 <label>รายละเอียด / เหตุผล / เลขอ้างอิง<textarea name="note" class="form-control" rows="2">{{ old('note') }}</textarea></label>
 <button class="btn btn-primary">บันทึกรายการ</button>
@@ -114,9 +130,13 @@
 <label>วันที่มีผล<input type="date" class="form-control" required name="effective"></label>
 <label>ประกันสังคม (%)<input class="form-control" type="number" step=".001" min="0" max="100" required name="social"></label>
 <label>ภาษีหัก ณ ที่จ่าย (%)<input class="form-control" type="number" step=".001" min="0" max="100" required name="tax"></label>
+<label>ค่าแรงต่อวันเมื่อไม่มีเรทรายคน<input name="daily_default" type="number" step=".01" min="0" class="form-control"></label>
+<label>OT ต่อชั่วโมงเมื่อไม่มีเรทรายคน<input name="ot_hour_default" type="number" step=".01" min="0" class="form-control"></label>
+<label>อนุโลมสาย ณ วันลงเวลา (นาที)<input name="grace_minutes" type="number" min="0" max="1440" class="form-control"></label>
+<small>ช่องที่เว้นว่างจะใช้ค่าตั้งต้นระบบ ไม่คัดลอกจากแถวก่อนหน้า</small>
 <button class="btn btn-primary">เพิ่มอัตรา</button>
 </form>
-@foreach($rates as $r)<div>{{ $r->effective }} · ประกันสังคม {{ $r->social }}% · ภาษี {{ $r->tax }}%</div>@endforeach
+@foreach($rates as $r)<div>{{ $r->effective }} · ประกันสังคม {{ $r->social }}% · ภาษี {{ $r->tax }}% · ค่าแรง {{ $r->daily_default ?? 'ระบบ' }} · OT {{ $r->ot_hour_default ?? 'ระบบ' }} · อนุโลม {{ $r->grace_minutes ?? 'ระบบ' }}</div>@endforeach
 @foreach(\App\Models\PayRoll::where('parent_id',parentId())->where('status','Unpaid')->orderByDesc('id')->limit(50)->get() as $slip)
 <form method="post" action="{{ route('hr.holiday',$slip->id) }}" class="my-2">@csrf
 #{{ $slip->id }} {{ $people[$slip->guard_id] ?? '' }} · {{ $slip->start_date }} — {{ $slip->end_date }}

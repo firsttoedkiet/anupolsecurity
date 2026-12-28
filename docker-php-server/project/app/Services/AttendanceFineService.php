@@ -88,7 +88,7 @@ final class AttendanceFineService
             if ($lateNotifyHi !== '' && ($fromTimeHi === '' || $lateNotifyHi >= $fromTimeHi)) {
                 $lateThresholdHi = $lateNotifyHi;
             } else {
-                $grace = max(0, (int) config('attendance.late_grace_minutes', 6));
+                $grace = $this->graceMinutes($parentId, $attendanceDate);
                 $lateThreshold = Carbon::parse($duty->from_time)->addMinutes($grace);
                 $lateThresholdHi = GeneralSettingShiftNotification::normalizeTime($lateThreshold->format('H:i'));
             }
@@ -148,6 +148,12 @@ final class AttendanceFineService
         ];
     }
 
+    private function graceMinutes(int $parentId, string $date): int
+    {
+        $policy = app(HrPayrollPolicy::class)->rates($parentId, $date);
+        return max(0, (int)($policy->grace_minutes ?? config('attendance.late_grace_minutes', 6)));
+    }
+
     public function calculateLateFine(
         int $parentId,
         Scheduling $scheduling,
@@ -189,7 +195,7 @@ final class AttendanceFineService
             if ($lateNotifyHi !== '' && ($fromTimeHi === '' || $lateNotifyHi >= $fromTimeHi)) {
                 $lateThresholdHi = $lateNotifyHi;
             } else {
-                $grace = max(0, (int) config('attendance.late_grace_minutes', 6));
+                $grace = $this->graceMinutes($parentId, $attendanceDate);
                 $lateThreshold = Carbon::parse($dutyWorking->from_time)->addMinutes($grace);
                 $lateThresholdHi = GeneralSettingShiftNotification::normalizeTime($lateThreshold->format('H:i'));
             }

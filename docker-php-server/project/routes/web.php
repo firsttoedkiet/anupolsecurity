@@ -367,6 +367,7 @@ Route::group(
         Route::get('leave-export-excel', [LeaveController::class, 'exportExcel'])->name('leave.export-excel');
         Route::get('leave/{id}/print', [LeaveController::class, 'print'])->name('leave.print');
         Route::post('leave/{id}/signatures', [LeaveController::class, 'saveSignatures'])->name('leave.signatures');
+        Route::match(['get','post'],'hr/my-slip', [\App\Http\Controllers\HrSlipController::class, 'preview'])->name('hr.slip');
         Route::prefix('hr')->name('hr.')->controller(\App\Http\Controllers\HrOperationsController::class)->group(function () {
             Route::get('/', 'index')->name('index');
             Route::post('records', 'store')->name('store');
@@ -375,6 +376,7 @@ Route::group(
             Route::get('records/{id}/print', 'document')->name('print');
             Route::post('payroll/{id}/holiday', 'holiday')->name('holiday');
         });
+        Route::post('leave-limits', [\App\Http\Controllers\LeaveRoutingController::class, 'limits'])->name('leave.limits');
         Route::get('leave-routing', [\App\Http\Controllers\LeaveRoutingController::class, 'index'])->name('leave.routing');
         Route::post('leave-routing', [\App\Http\Controllers\LeaveRoutingController::class, 'store'])->name('leave.routing.store');
         Route::post('leave/{id}/decision', [\App\Http\Controllers\LeaveRoutingController::class, 'decide'])->name('leave.decide');

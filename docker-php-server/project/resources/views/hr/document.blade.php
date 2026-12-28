@@ -13,6 +13,9 @@ small{color:#006c65}button{padding:10px 20px} @media print{button{display:none}b
 <div>{{ $record->starts->format('d/m/Y') }} @if($record->due) — {{ $record->due->format('d/m/Y') }} @endif</div>
 @if($record->kind==='card')บัตรพนักงานชั่วคราว
 @else
+@if(isset($record->details['subtype']))<p>ประเภท • {{ $record->details['subtype'] }}</p>@endif
+@if(isset($record->details['damage']))<p>ความเสียหาย {{ number_format($record->details['damage'],2) }} บาท</p>@endif
+@if(isset($record->details['consent_version']))<p>ข้อความยินยอมรุ่น {{ $record->details['consent_version'] }}</p>@endif
 <p>{{ $record->details['note'] ?? '' }}</p>
 @if($attendance)<p>ลงเวลา #{{ $attendance->id }} • {{ $attendance->date }} {{ $attendance->start_time }} — {{ $attendance->end_time }}</p>@endif
 @if($record->amount !== null)<p>{{ number_format($record->amount,2) }} บาท</p>@endif

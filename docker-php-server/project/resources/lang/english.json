@@ -6842,5 +6842,12 @@
     "เช่น regulation": "e.g. regulation",
     "ชื่อที่แสดง เช่น ระเบียบ": "Display name, e.g. Regulation",
     "เช่น วันหยุดบริษัท (จำเป็น)": "e.g. Company holiday (required)",
-    "มีวันหยุด :count รายการที่ไม่ครบ (ต้องกรอกทั้งวันที่และชื่อ) — ไม่ได้ถูกบันทึก": ":count holiday rows were incomplete (both date and name are required) and were NOT saved"
+    "มีวันหยุด :count รายการที่ไม่ครบ (ต้องกรอกทั้งวันที่และชื่อ) — ไม่ได้ถูกบันทึก": ":count holiday rows were incomplete (both date and name are required) and were NOT saved",
+    "มีวันหยุดที่ไม่ถูกบันทึก :n รายการ — :detail": ":n holiday row(s) were NOT saved — :detail",
+    "ลงวันที่ซ้ำ :n รายการ (หนึ่งวันตั้งได้ 1 ชื่อ — ระบบใช้ชื่อแรกของวัน)": ":n row(s) duplicate a date - only one name per day is kept",
+    "ยังไม่มีวันที่ :n รายการ": ":n row(s) missing the date",
+    "ยังไม่มีชื่อวันหยุด :n รายการ": ":n row(s) missing the holiday name",
+    "ชื่อยาวเกิน 80 ตัวอักษร :n รายการ": ":n row(s) with a name longer than 80 characters",
+    "เกินเพดาน 200 รายการ :n รายการ": ":n row(s) beyond the 200-row limit",
+    "มีวันหยุด :n รายการที่ไม่ครบ (ต้องกรอกทั้งวันที่และชื่อ)": ":n holiday row(s) were incomplete (both date and name are required)"
 }

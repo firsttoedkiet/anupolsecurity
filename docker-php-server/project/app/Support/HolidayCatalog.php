@@ -156,6 +156,54 @@ class HolidayCatalog
         return $clean;
     }
 
+    /**
+     * batch 7.3c: วิเคราะห์ว่าทำไม normalizeRows ทิ้งบางแถว (ตัดสินตามลำดับเดียวกับ normalizeRows)
+     * แถวว่างเปล่าทั้งสองช่องไม่นับเป็นปัญหา (ผู้ใช้กด + แล้วไม่กรอก)
+     *
+     * @param  array<int|string, mixed>  $rows  input ฟอร์ม holidays_rows
+     * @return array{no_date:int,no_name:int,too_long:int,dup:int,over:int}
+     */
+    public static function droppedReasons(array $rows): array
+    {
+        $out = ['no_date' => 0, 'no_name' => 0, 'too_long' => 0, 'dup' => 0, 'over' => 0];
+        $seen = [];
+        $accepted = 0;
+        foreach ($rows as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $date = trim((string) ($row['date'] ?? ''));
+            $name = trim((string) ($row['name'] ?? ''));
+            if ($date === '' && $name === '') {
+                continue;
+            }
+            if (! self::validDate($date)) {
+                $out['no_date']++;
+                continue;
+            }
+            if ($name === '') {
+                $out['no_name']++;
+                continue;
+            }
+            if (mb_strlen($name) > 80) {
+                $out['too_long']++;
+                continue;
+            }
+            if (isset($seen[$date])) {
+                $out['dup']++;
+                continue;
+            }
+            if ($accepted >= self::MAX_ROWS) {
+                $out['over']++;
+                continue;
+            }
+            $seen[$date] = true;
+            $accepted++;
+        }
+
+        return $out;
+    }
+
     private static function validDate(string $date): bool
     {
         if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date) !== 1) {

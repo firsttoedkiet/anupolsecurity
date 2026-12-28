@@ -133,6 +133,7 @@ class GeneralSettingsController extends Controller
             $clean = \App\Support\HolidayCatalog::normalizeRows($rows);
             $sent = count(array_filter($rows, fn ($r) => is_array($r) && (($r['date'] ?? '') !== '' || ($r['name'] ?? '') !== '')));
             $holidayIncomplete = max(0, $sent - count($clean));
+            $holidayReasons = $holidayIncomplete > 0 ? \App\Support\HolidayCatalog::droppedReasons($rows) : [];
             $data['holidays'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
         }
 
@@ -179,7 +180,24 @@ class GeneralSettingsController extends Controller
         $redirect = redirect()->route('general-settings.index')
             ->with('success', __('General setting successfully saved.'));
         if ($holidayIncomplete > 0) {
-            $redirect = $redirect->with('error', __('มีวันหยุด :count รายการที่ไม่ครบ (ต้องกรอกทั้งวันที่และชื่อ) — ไม่ได้ถูกบันทึก', ['count' => $holidayIncomplete]));
+            $parts = [];
+            if (($holidayReasons['dup'] ?? 0) > 0) {
+                $parts[] = __('ลงวันที่ซ้ำ :n รายการ (หนึ่งวันตั้งได้ 1 ชื่อ — ระบบใช้ชื่อแรกของวัน)', ['n' => $holidayReasons['dup']]);
+            }
+            if (($holidayReasons['no_date'] ?? 0) > 0) {
+                $parts[] = __('ยังไม่มีวันที่ :n รายการ', ['n' => $holidayReasons['no_date']]);
+            }
+            if (($holidayReasons['no_name'] ?? 0) > 0) {
+                $parts[] = __('ยังไม่มีชื่อวันหยุด :n รายการ', ['n' => $holidayReasons['no_name']]);
+            }
+            if (($holidayReasons['too_long'] ?? 0) > 0) {
+                $parts[] = __('ชื่อยาวเกิน 80 ตัวอักษร :n รายการ', ['n' => $holidayReasons['too_long']]);
+            }
+            if (($holidayReasons['over'] ?? 0) > 0) {
+                $parts[] = __('เกินเพดาน 200 รายการ :n รายการ', ['n' => $holidayReasons['over']]);
+            }
+            $detail = $parts !== [] ? implode(' · ', $parts) : __('มีวันหยุด :n รายการที่ไม่ครบ (ต้องกรอกทั้งวันที่และชื่อ)', ['n' => $holidayIncomplete]);
+            $redirect = $redirect->with('error', __('มีวันหยุดที่ไม่ถูกบันทึก !n รายการ — :detail', ['n' => $holidayIncomplete, 'detail' => $detail]));
         }
 
         return $redirect;

@@ -462,8 +462,8 @@
     (function() {
         var spotQrModal = null;
         var spotQrUi = @json([
-            'orderLabel' => 'ลำดับจุด',
-            'nameLabel' => 'ชื่อจุด',
+            'orderLabel' => __('ลำดับจุด'),
+            'nameLabel' => __('ชื่อจุด'),
         ]);
         function spotQrDownloadComposite(body, spotOrder, spotName, loc, sub, labels) {
             var canvas = body.querySelector('canvas');

@@ -301,6 +301,18 @@ class MarketingWorkflowRoleGuardTest extends TestCase
         }
     }
 
+    public function test_client_pages_have_an_english_text_for_every_label(): void
+    {
+        $english = json_decode(file_get_contents(resource_path('lang/english.json')), true);
+        foreach (glob(resource_path('views/clients/*.blade.php')) as $file) {
+            preg_match_all("/__\\('([^']*[ก-๙][^']*)'/u", file_get_contents($file), $matches);
+            foreach ($matches[1] as $text) {
+                $this->assertArrayHasKey($text, $english, basename($file));
+                $this->assertDoesNotMatchRegularExpression('/[ก-๙]/u', $english[$text], $text);
+            }
+        }
+    }
+
     public function test_login_page_requests_only_scripts_that_exist(): void
     {
         $html = $this->get(route('login'))->assertOk()->getContent();

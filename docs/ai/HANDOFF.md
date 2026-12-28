@@ -4,6 +4,14 @@
 
 ## รายการล่าสุด
 
+### 2026-12-28 — ปิดการเผยแพร่สัญญาจากฟอร์ม และซ่อนราคาจากฝ่ายที่ไม่เกี่ยวข้อง
+
+- **สถานะ** ทดสอบในเครื่องแล้ว ไม่มี migration
+- **การเผยแพร่** ผู้ใช้ตัดสินให้เผยแพร่ได้หลังผู้บริหารอนุมัติและลูกค้าลงนามเท่านั้น [SecurityEmploymentContractController](../../docker-php-server/project/app/Http/Controllers/SecurityEmploymentContractController.php) ปฏิเสธสถานะเผยแพร่จากฟอร์มสร้างและแก้ไขตาม `canBePublished()` สัญญาใหม่จึงเป็นร่างเสมอและไม่สร้างใบวางบิลอัตโนมัติ การเงินออกใบจากหน้าออกใบวางบิล สัญญาเดิมที่เผยแพร่แล้วแก้ไขได้ตามปกติ
+- **ราคา** `canViewDocumentPrices()` ใน [User](../../docker-php-server/project/app/Models/User.php) กำหนดผู้เห็นราคาในหน้าใบเสนอราคาและสัญญาของการตลาด HR คลัง และสายตรวจเห็นข้อมูลอื่นแต่ไม่เห็นราคา การเงินยังเห็นเพื่อวางบิล ฝ่ายปฏิบัติการยังเห็นเพราะมีสิทธิ์ดูสัญญา
+- **การตรวจสอบ** ชุด Marketing, SiteSurvey และ PatrolSiteSurvey ผ่านในเครื่อง รวมกรณีใหม่ใน [MarketingSignatureListAndPreviewTest](../../docker-php-server/project/tests/Feature/MarketingSignatureListAndPreviewTest.php)
+- **งานต่อ** ตรวจว่าบัญชีลูกค้าควรเปิดหน้า `marketing/quotation/{id}` และ `marketing/contract/{id}` ได้หรือไม่ ปัจจุบันสองหน้านี้กรองเฉพาะ `parent_id`
+
 ### 2026-12-28 — ลายเซ็นผู้อนุมัติ รายการใบเสนอราคา ตัวอย่างเอกสารอ้างอิง (CMK-10, 11, 13) และปิดช่องว่างการเผยแพร่สัญญา
 
 - **สถานะ** เสร็จ ขึ้น Dev แล้วที่ commit `5de0519a` ยังไม่ขึ้น Production
@@ -13,7 +21,7 @@
 - **รายการใบเสนอราคา** [quotation/index](../../docker-php-server/project/resources/views/quotation/index.blade.php) ค้นหา กรองวันที่ และแบ่งหน้าที่เซิร์ฟเวอร์ กลุ่มสถานะใช้ `listStatusKey()` ใน [Quotation](../../docker-php-server/project/app/Models/Quotation.php) ใบเก่าไม่มีผู้สร้าง จึงแสดงผู้ส่งตรวจคนแรกหรือ `-`
 - **ตัวอย่างเอกสาร** ใส่ `data-ref-preview` ที่ลิงก์และ include [reference-preview-modal](../../docker-php-server/project/resources/views/marketing/partials/reference-preview-modal.blade.php) ข้อมูลมาจาก [ReferencePreviewController](../../docker-php-server/project/app/Http/Controllers/Marketing/ReferencePreviewController.php)
 - **การตรวจสอบ** ชุด Marketing, SiteSurvey และ PatrolSiteSurvey ผ่านในเครื่อง รวม [MarketingSignatureListAndPreviewTest](../../docker-php-server/project/tests/Feature/MarketingSignatureListAndPreviewTest.php) เปิดหน้าหลักครบ 8 บทบาท และดูรายการ ตัวอย่างเอกสาร กับหน้าลายเซ็นบนเบราว์เซอร์ภาษาไทยแล้ว บน Dev เปิดหน้าที่แก้ด้วยบัญชีทดสอบ 8 บทบาทได้ผลตามสิทธิ์และไม่มี error ใหม่ใน log ยังไม่ได้ดูหน้าจอภาษาอังกฤษและ PDF ที่ประทับลายเซ็น
-- **งานต่อ** ฟอร์มสัญญายังเลือกสถานะเผยแพร่ได้โดยไม่ผ่านการอนุมัติและสร้างใบวางบิลอัตโนมัติ รอผู้ใช้ตัดสิน หน้าเต็มของใบเสนอราคาและสัญญาเปิดได้ทุกบทบาทภายใน ขณะที่หน้าต่างตัวอย่างตรวจสิทธิ์ดูเอกสาร
+- **งานต่อ** ทำต่อแล้วในรายการด้านบน
 
 ### 2026-12-28 — ปิดช่องว่างกฎอนุมัติการตลาด (CMK-07, 18, 19, 20) และล็อกสัญญาที่อนุมัติแล้ว
 

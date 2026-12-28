@@ -7695,5 +7695,8 @@
     "ลบลายเซ็นของคุณใช่หรือไม่": "Delete your signature?",
     "เอกสารที่อนุมัติไปแล้วจะไม่เปลี่ยน": "Documents you already approved will not change",
     "วาดลายเซ็นใหม่": "Draw a new signature",
-    "หรือเลือกไฟล์ PNG พื้นหลังโปร่งใส (ไม่เกิน 512 KB)": "Or choose a PNG file with a transparent background (up to 512 KB)"
+    "หรือเลือกไฟล์ PNG พื้นหลังโปร่งใส (ไม่เกิน 512 KB)": "Or choose a PNG file with a transparent background (up to 512 KB)",
+    "เผยแพร่สัญญาได้เมื่อผู้บริหารอนุมัติและลูกค้าลงนามแล้ว กรุณาบันทึกเป็นร่างแล้วส่งอนุมัติ": "A contract can be published once the executive has approved it and the customer has signed it. Please save it as a draft and submit it for approval.",
+    "สัญญาจะเผยแพร่เองเมื่อผู้บริหารอนุมัติและบันทึกว่าลูกค้าลงนามแล้ว": "The contract is published automatically once the executive approves it and the customer signature is recorded.",
+    "ตำแหน่งและจำนวนกำลังพล": "Positions and Headcount"
 }

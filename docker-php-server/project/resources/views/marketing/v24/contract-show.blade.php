@@ -199,6 +199,7 @@
                         </div>
                     </div>
 
+                    @if (auth()->user()->canViewDocumentPrices())
                     <div class="mkt-doc-section">
                         <div class="mkt-doc-heading"><i class="ti ti-receipt-2"></i> {{ __('สรุปอัตราค่าบริการตามสัญญา') }}</div>
                         <div class="border rounded p-3 bg-light bg-opacity-50">
@@ -216,6 +217,7 @@
                             </div>
                         </div>
                     </div>
+                    @endif
                 </div>
             </div>
 

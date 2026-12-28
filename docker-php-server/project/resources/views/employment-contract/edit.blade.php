@@ -47,11 +47,18 @@
                         {{ Form::number('liability_cap_amount', null, ['class' => 'form-control', 'step' => '0.01', 'min' => 0]) }}
                     </div>
                     <div class="form-group mb-3">
+                        @if ($contract->canBePublished())
                         {{ Form::label('status', __('สถานะ'), ['class' => 'form-label']) }}
                         {{ Form::select('status', ['draft' => __('ร่าง'), 'published' => __('เผยแพร่')], null, ['class' => 'form-control form-select', 'required' => true]) }}
                         @can('create invoice-new')
                             <small class="text-muted d-block mt-1">{{ __('ระบบจะสร้างใบวางบิล / แจ้งหนี้ (invoice-new) อัตโนมัติเมื่อบันทึกเป็นสถานะเผยแพร่เท่านั้น (ถ้ายังไม่มีใบที่ผูกกับสัญญานี้)') }}</small>
                         @endcan
+                        @else
+                        <div class="form-label">{{ __('สถานะ') }}</div>
+                        <input type="hidden" name="status" value="draft">
+                        <div><span class="badge bg-secondary">{{ __('ร่าง') }}</span></div>
+                        <small class="text-muted d-block mt-1">{{ __('สัญญาจะเผยแพร่เองเมื่อผู้บริหารอนุมัติและบันทึกว่าลูกค้าลงนามแล้ว') }}</small>
+                        @endif
                     </div>
                     <div class="form-group mb-3">
                         {{ Form::label('invoice_note', __('เงื่อนไขเพิ่มเติม / หมายเหตุสัญญาและใบวางบิล (ถ้ามี)'), ['class' => 'form-label']) }}

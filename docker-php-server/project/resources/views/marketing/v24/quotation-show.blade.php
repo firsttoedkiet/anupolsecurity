@@ -181,8 +181,9 @@
                         </div>
                     </div>
 
+                    @php $showPrices = auth()->user()->canViewDocumentPrices(); @endphp
                     <div class="mkt-doc-section">
-                        <div class="mkt-doc-heading"><i class="ti ti-list-details"></i> {{ __('รายการอัตราค่าบริการ') }}</div>
+                        <div class="mkt-doc-heading"><i class="ti ti-list-details"></i> {{ $showPrices ? __('รายการอัตราค่าบริการ') : __('ตำแหน่งและจำนวนกำลังพล') }}</div>
                         <div class="table-responsive">
                             <table class="table table-bordered align-middle mb-0 mkt-table-compact">
                                 <thead class="table-light">
@@ -191,8 +192,10 @@
                                         <th class="text-center">{{ __('กะกลางวัน') }}</th>
                                         <th class="text-center">{{ __('กะกลางคืน') }}</th>
                                         <th class="text-center">{{ __('รวม (นาย)') }}</th>
+                                        @if ($showPrices)
                                         <th class="text-end">{{ __('ราคา/คน') }}</th>
                                         <th class="text-end">{{ __('รวมต่อเดือน') }}</th>
+                                        @endif
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -202,11 +205,14 @@
                                             <td class="text-center">{{ $it->day_shift_count }}</td>
                                             <td class="text-center">{{ $it->night_shift_count }}</td>
                                             <td class="text-center fw-bold">{{ $it->total_count }}</td>
+                                            @if ($showPrices)
                                             <td class="text-end">{{ number_format((float) $it->price_per_person, 2) }}</td>
                                             <td class="text-end fw-bold">{{ number_format((float) $it->price_per_month, 2) }}</td>
+                                            @endif
                                         </tr>
                                     @endforeach
                                 </tbody>
+                                @if ($showPrices)
                                 <tfoot class="table-light">
                                     <tr>
                                         <td colspan="5" class="text-end text-muted">{{ __('รวมก่อนภาษีมูลค่าเพิ่ม') }}</td>
@@ -223,6 +229,7 @@
                                         <td class="text-end text-primary fs-6">{{ number_format((float) $quotation->grand_total, 2) }} {{ __('บาท') }}</td>
                                     </tr>
                                 </tfoot>
+                                @endif
                             </table>
                         </div>
                     </div>

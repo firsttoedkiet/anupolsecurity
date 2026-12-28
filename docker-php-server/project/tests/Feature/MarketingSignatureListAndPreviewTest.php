@@ -208,6 +208,46 @@ class MarketingSignatureListAndPreviewTest extends TestCase
         $this->assertSame('pending', $contract->fresh()->customer_sign_status);
     }
 
+    public function test_contract_form_cannot_publish_before_approval_and_signature(): void
+    {
+        $this->actingAs($this->mk);
+        $before = SecurityEmploymentContract::count();
+        $this->post(route('security-employment-contract.store'), ['status' => 'published'])->assertSessionHas('error');
+        $this->assertSame($before, SecurityEmploymentContract::count());
+        $this->get(route('security-employment-contract.create'))->assertOk()->assertDontSee('value="published"', false);
+
+        $draft = $this->contract(['executive_approval_status' => 'draft']);
+        $editUrl = route('security-employment-contract.edit', encrypt($draft->id));
+        $this->get($editUrl)->assertOk()->assertDontSee('value="published"', false);
+        $this->put(route('security-employment-contract.update', encrypt($draft->id)), ['status' => 'published'])
+            ->assertSessionHas('error', __('เผยแพร่สัญญาได้เมื่อผู้บริหารอนุมัติและลูกค้าลงนามแล้ว กรุณาบันทึกเป็นร่างแล้วส่งอนุมัติ'));
+        $this->assertSame('draft', $draft->fresh()->status);
+
+        // สัญญาเดิมที่เผยแพร่ไว้แล้วยังแก้ไขโดยคงสถานะได้
+        $draft->forceFill(['status' => 'published'])->save();
+        $this->get($editUrl)->assertOk()->assertSee('value="published"', false);
+    }
+
+    public function test_document_prices_are_hidden_from_roles_that_do_not_need_them(): void
+    {
+        $quotation = $this->quotation();
+        QuotationItem::where('quotation_id', $quotation->id)->update(['price_per_month' => 73456.78]);
+        $contract = $this->contract(['quotation_id' => $quotation->id]);
+        $contract->forceFill(['subtotal_amount' => 73456.78, 'total_amount' => 73456.78])->save();
+        $urls = [
+            route('marketing.v24.quotation.show', $quotation->id),
+            route('marketing.v24.contract.show', $contract->id),
+        ];
+
+        foreach (['hr' => false, 'wh' => false, 'patrol' => false, 'finance' => true, 'mk' => true, 'op' => true, 'ceo' => true] as $name => $visible) {
+            $this->actingAs(User::where('email', "test.{$name}@anupol.local")->firstOrFail());
+            foreach ($urls as $url) {
+                $response = $this->get($url)->assertOk();
+                $visible ? $response->assertSee('73,456.78') : $response->assertDontSee('73,456.78')->assertDontSee('2,000.00');
+            }
+        }
+    }
+
     public function test_quotation_list_tabs_search_and_dates(): void
     {
         $this->actingAs($this->mk);

@@ -169,6 +169,14 @@ class SecurityEmploymentContract extends Model
         return in_array($this->executive_approval_status, ['pending_mk_manager', 'pending_executive'], true);
     }
 
+    /**
+     * สัญญาที่เผยแพร่ไว้แล้วคงสถานะเดิมได้ ส่วนฉบับร่างต้องอนุมัติและลงนามครบก่อน
+     */
+    public function canBePublished(): bool
+    {
+        return $this->status === self::STATUS_PUBLISHED || $this->canOpenSite();
+    }
+
     public function canOpenSite(): bool
     {
         return $this->executive_approval_status === 'approved' && $this->customer_sign_status === 'signed';

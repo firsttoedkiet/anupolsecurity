@@ -446,4 +446,24 @@ class User extends Authenticatable
     {
         return $this->hasMany(AssetIncidentReport::class, 'reporter_user_id');
     }
+
+    /**
+     * ราคาในใบเสนอราคาและสัญญา: เฉพาะผู้ที่มีสิทธิ์เอกสารนั้นหรืองานวางบิล
+     */
+    public function canViewDocumentPrices(): bool
+    {
+        if ($this->type === 'client') {
+            return false;
+        }
+
+        return in_array($this->type, ['owner', 'super admin'], true) || $this->canAny([
+            'manage marketing workspace',
+            'manage quotation',
+            'show quotation',
+            'manage security employment contract',
+            'show security employment contract',
+            'manage invoice-new',
+            'show invoice-new',
+        ]);
+    }
 }

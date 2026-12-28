@@ -85,6 +85,7 @@
                                     @endif
                                     <th>{{ __('จำนวนที่รับ') }}</th>
                                     <th>{{ __('เคลม') }}</th>
+                                    <th>{{ __('แยกกัก (ไม่ผ่าน)') }}</th>
                                     <th>{{ __('ราคา/หน่วย') }}</th>
                                     <th>{{ __('จำนวนเงิน') }}</th>
                                     <th width="40"></th>
@@ -111,6 +112,7 @@
                                             @endif
                                             <td><input type="number" name="items[{{ $idx }}][received_quantity]" class="form-control qty-input" min="0" step="0.01" max="{{ $remaining }}" value="{{ $remaining }}" required style="width:90px" data-max="{{ $remaining }}"></td>
                                             <td><input type="number" name="items[{{ $idx }}][claim_qty]" class="form-control" min="0" step="1" value="0" style="width:75px"></td>
+                                            <td><input type="number" name="items[{{ $idx }}][quarantine_qty]" class="form-control" min="0" step="1" value="0" style="width:75px"></td>
                                             <td><input type="number" name="items[{{ $idx }}][unit_price]" class="form-control price-input" min="0" step="0.01" value="{{ $item->unit_price }}" style="width:100px"></td>
                                             <td class="row-total">{{ number_format($remaining * $item->unit_price, 2) }}</td>
                                             <td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td>
@@ -124,6 +126,7 @@
                                         <td><input type="number" name="items[0][order_quantity]" class="form-control" min="0" step="0.01" value="0" style="width:90px"></td>
                                         <td><input type="number" name="items[0][received_quantity]" class="form-control qty-input" min="0" step="0.01" value="1" required style="width:90px"></td>
                                         <td><input type="number" name="items[0][claim_qty]" class="form-control" min="0" step="1" value="0" style="width:75px"></td>
+                                        <td><input type="number" name="items[0][quarantine_qty]" class="form-control" min="0" step="1" value="0" style="width:75px"></td>
                                         <td><input type="number" name="items[0][unit_price]" class="form-control price-input" min="0" step="0.01" value="0" style="width:100px"></td>
                                         <td class="row-total">0.00</td>
                                         <td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td>

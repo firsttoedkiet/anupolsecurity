@@ -2674,7 +2674,7 @@ if (!function_exists('NewPermission')) {
             ['name' => 'view stock cost price', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'count stock', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'verify stock count', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
-            ['name' => 'allow negative stock', 'guard_name' => 'web', 'roles' => ['owner']],
+            ['name' => 'allow negative stock', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
 
             // Stock Category Permissions
             ['name' => 'manage stock category', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
@@ -2698,6 +2698,7 @@ if (!function_exists('NewPermission')) {
             ['name' => 'edit stock requisition', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'delete stock requisition', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'approve stock requisition', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
+            ['name' => 'executive approve stock requisition', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'disburse stock requisition', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
 
             // Purchase Request Permissions
@@ -2713,7 +2714,10 @@ if (!function_exists('NewPermission')) {
             ['name' => 'edit purchase order', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'delete purchase order', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'approve purchase order', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
-            ['name' => 'approve emergency purchase order', 'guard_name' => 'web', 'roles' => ['owner']],
+            ['name' => 'executive approve purchase order', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
+            ['name' => 'approve emergency purchase order', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
+            ['name' => 'verify 3way match', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
+            ['name' => 'approve uniform buyback', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
 
             // Goods Receipt Permissions
             ['name' => 'manage goods receipt', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],

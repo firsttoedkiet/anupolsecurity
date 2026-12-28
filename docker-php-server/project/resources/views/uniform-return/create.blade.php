@@ -17,8 +17,9 @@
                 <div class="card-header">
                     <h5 class="mb-0">{{ __('บันทึกรับคืนชุดมือสอง') }}</h5>
                 </div>
-                <form method="POST" action="{{ route('uniform-return.store') }}">
+                <form method="POST" id="uniformReturnForm" action="{{ route('uniform-return.submit-buyback') }}">
                     @csrf
+                    <input type="hidden" name="source_requisition_id" id="source_requisition_id" value="{{ old('source_requisition_id') }}">
                     <div class="card-body">
                         @if ($minMonths > 0)
                             <div class="alert alert-info mb-3">
@@ -35,6 +36,8 @@
                                     'selected' => old('guard_user_id'),
                                     'required' => true,
                                 ])
+                                <button type="button" id="btnLoadHistory" class="btn btn-outline-info btn-sm mt-2">{{ __('ดึงประวัติการเบิกเดิมของพนักงาน') }}</button>
+                                <div id="historyBox" class="mt-2 small" style="display:none;"></div>
                             </div>
                             <div class="col-md-6">
                                 <label for="stock_item_id" class="form-label">{{ __('รายการชุด (ต้นทาง)') }} <span class="text-danger">*</span></label>
@@ -59,9 +62,28 @@
                                 <label for="returned_at" class="form-label">{{ __('วันที่รับคืน') }} <span class="text-danger">*</span></label>
                                 <input type="date" id="returned_at" name="returned_at" class="form-control" value="{{ old('returned_at', date('Y-m-d')) }}" required>
                             </div>
-                            <div class="col-md-6">
+                            <div class="col-md-4">
                                 <label for="original_price" class="form-label">{{ __('ราคาเต็มตั้งต้น (เว้นว่างเพื่อใช้ราคาหักค่าชุด)') }}</label>
                                 <input type="number" step="0.01" min="0" id="original_price" name="original_price" class="form-control" value="{{ old('original_price') }}">
+                            </div>
+                            <div class="col-md-4">
+                                <label for="condition_status" class="form-label">{{ __('ผลตรวจสภาพชุด') }} <span class="text-danger">*</span></label>
+                                <select name="condition_status" id="condition_status" class="form-select form-control" style="white-space: nowrap;" required>
+                                    <option value="usable" @selected(old('condition_status', 'usable') === 'usable')>{{ __('ผ่านการตรวจสภาพ (เสนอรับซื้อคืน)') }}</option>
+                                    <option value="rejected" @selected(old('condition_status') === 'rejected')>{{ __('ไม่ผ่านสภาพ (ไม่รับซื้อคืน)') }}</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4" id="repairCostWrap">
+                                <label for="repair_cost" class="form-label">{{ __('ต้นทุนซ่อม/ทำความสะอาด (ถ้ามี)') }}</label>
+                                <input type="number" step="0.01" min="0" id="repair_cost" name="repair_cost" class="form-control" value="{{ old('repair_cost', 0) }}">
+                            </div>
+                            <div class="col-md-6" id="rejectionReasonWrap" style="display:none;">
+                                <label for="rejection_reason" class="form-label">{{ __('เหตุผลไม่รับซื้อคืน') }} <span class="text-danger">*</span></label>
+                                <input type="text" id="rejection_reason" name="rejection_reason" class="form-control" value="{{ old('rejection_reason') }}" placeholder="{{ __('เช่น ชำรุด ขาด หรือสีซีดเกินเกณฑ์') }}">
+                            </div>
+                            <div class="col-md-6" id="dispositionNotesWrap" style="display:none;">
+                                <label for="disposition_notes" class="form-label">{{ __('วิธีจัดการสินค้า') }}</label>
+                                <input type="text" id="disposition_notes" name="disposition_notes" class="form-control" value="{{ old('disposition_notes') }}" placeholder="{{ __('เช่น ส่งคืนพนักงาน หรือทำลาย') }}">
                             </div>
                             <div class="col-12">
                                 <label for="notes" class="form-label">{{ __('หมายเหตุ') }}</label>
@@ -71,10 +93,75 @@
                     </div>
                     <div class="card-footer d-flex justify-content-end gap-2">
                         <a href="{{ route('uniform-return.index') }}" class="btn btn-outline-secondary">{{ __('ยกเลิก') }}</a>
-                        <button type="submit" class="btn btn-secondary">{{ __('บันทึกรับคืน') }}</button>
+                        <button type="submit" id="btnSubmitBuyback" class="btn btn-primary">{{ __('ส่งคำขอรับซื้อคืน (รออนุมัติเครดิต)') }}</button>
                     </div>
                 </form>
             </div>
         </div>
     </div>
+    <script>
+        (function () {
+            const condEl = document.getElementById('condition_status');
+            const repairWrap = document.getElementById('repairCostWrap');
+            const rejWrap = document.getElementById('rejectionReasonWrap');
+            const dispWrap = document.getElementById('dispositionNotesWrap');
+            const submitBtn = document.getElementById('btnSubmitBuyback');
+
+            function syncConditionUI() {
+                const isRejected = condEl && condEl.value === 'rejected';
+                if (repairWrap) repairWrap.style.display = isRejected ? 'none' : '';
+                if (rejWrap) rejWrap.style.display = isRejected ? '' : 'none';
+                if (dispWrap) dispWrap.style.display = isRejected ? '' : 'none';
+                if (submitBtn) {
+                    submitBtn.textContent = isRejected
+                        ? '{{ __("บันทึกผลไม่รับซื้อคืน") }}'
+                        : '{{ __("ส่งคำขอรับซื้อคืน (รออนุมัติเครดิต)") }}';
+                }
+            }
+            condEl?.addEventListener('change', syncConditionUI);
+            syncConditionUI();
+
+            document.getElementById('btnLoadHistory')?.addEventListener('click', async function () {
+                const uid = document.getElementById('guard_user_id')?.value;
+                const box = document.getElementById('historyBox');
+                if (!uid) { alert('{{ __("กรุณาเลือกพนักงานก่อน") }}'); return; }
+                box.style.display = 'block';
+                box.innerHTML = '<span class="text-muted">{{ __("กำลังโหลดประวัติการเบิก...") }}</span>';
+                try {
+                    const res = await fetch(`{{ url('uniform-return/employee-history') }}/${uid}`);
+                    const json = await res.json();
+                    const rows = json.data || [];
+                    if (!rows.length) {
+                        box.innerHTML = '<span class="text-muted">{{ __("ไม่พบประวัติการเบิกชุดของพนักงานรายนี้") }}</span>';
+                        return;
+                    }
+                    const list = document.createElement('div');
+                    list.className = 'wh-history-list';
+                    rows.forEach((r) => {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'wh-history-chip';
+                        btn.textContent = `${r.requisition_no} • ${r.item_name} (${Number(r.original_price).toLocaleString()} บาท)`;
+                        btn.addEventListener('click', () => {
+                            list.querySelectorAll('.wh-history-chip').forEach(el => el.classList.remove('is-selected'));
+                            btn.classList.add('is-selected');
+                            document.getElementById('source_requisition_id').value = r.requisition_id || '';
+                            const itemSel = document.getElementById('stock_item_id');
+                            if (itemSel) {
+                                itemSel.value = r.stock_item_id;
+                                if (window.jQuery) window.jQuery(itemSel).trigger('change');
+                            }
+                            const priceEl = document.getElementById('original_price');
+                            if (priceEl) priceEl.value = r.original_price;
+                        });
+                        list.appendChild(btn);
+                    });
+                    box.innerHTML = '';
+                    box.appendChild(list);
+                } catch (e) {
+                    box.innerHTML = '<span class="text-danger">{{ __("ไม่สามารถโหลดประวัติได้ กรุณาลองใหม่") }}</span>';
+                }
+            });
+        })();
+    </script>
 @endsection

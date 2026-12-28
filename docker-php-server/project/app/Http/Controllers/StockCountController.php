@@ -66,6 +66,7 @@ class StockCountController extends Controller
             'warehouse_id' => 'required|exists:warehouses,id',
             'count_date' => 'required|date',
             'warehouse_keeper_id' => 'nullable|exists:users,id',
+            'freeze_stock_movements' => 'sometimes|boolean',
         ]);
 
         $count = $this->stockCountService->createCount(
@@ -73,7 +74,8 @@ class StockCountController extends Controller
             $validated['count_date'],
             isset($validated['warehouse_keeper_id']) ? (int) $validated['warehouse_keeper_id'] : null,
             (int) parentId(),
-            (int) Auth::id()
+            (int) Auth::id(),
+            $request->boolean('freeze_stock_movements')
         );
 
         return redirect()->route('stock-count.show', $count->id)->with('success', __('สร้างใบตรวจนับสต็อกเรียบร้อยแล้ว'));
@@ -104,7 +106,7 @@ class StockCountController extends Controller
             ->where('parent_id', parentId())
             ->findOrFail($id);
 
-        if (!in_array($stockCount->status, ['draft', 'rejected'], true)) {
+        if (!in_array($stockCount->status, ['draft', 'recount', 'rejected'], true)) {
             return redirect()->route('stock-count.show', $stockCount->id)->with('error', __('ใบตรวจนับนี้ไม่อยู่ในสถานะให้นับสินค้า'));
         }
 
@@ -122,6 +124,7 @@ class StockCountController extends Controller
         $validated = $request->validate([
             'items' => 'required|array',
             'items.*.counted_qty' => 'required|integer|min:0',
+            'items.*.item_condition' => 'nullable|in:new,second_hand,repair',
             'items.*.adjustment_reason' => 'nullable|string|max:1000',
         ]);
 

@@ -66,8 +66,17 @@ class UnitAssetRegisterController extends Controller
         }
 
         $register = $this->unitAssetRegisterRepository->findForParentOrFail($unit_asset_register, parentId());
+        $transfers = \App\Models\AssetTransfer::with(['fromLocation', 'toLocation'])
+            ->where('unit_asset_register_id', $register->id)
+            ->orderByDesc('id')
+            ->get();
+        $locations = \App\Models\ClientLocation::where('parent_id', parentId())
+            ->orderBy('site_name')
+            ->get()
+            ->mapWithKeys(fn ($loc) => [$loc->id => $loc->site_name ?: ($loc->location ?: ('#' . $loc->id))])
+            ->toArray();
 
-        return view('asset-register.show', compact('register'));
+        return view('asset-register.show', compact('register', 'transfers', 'locations'));
     }
 
     public function edit(int $unit_asset_register): View|RedirectResponse

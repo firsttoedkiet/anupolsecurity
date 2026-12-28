@@ -119,7 +119,21 @@
                                 @foreach ($applications as $application)
                                     <tr>
                                         <td>{{ $application->application_number }}</td>
-                                        <td>{{ $application->applicant_name }}</td>
+                                        <td>{{ $application->applicant_name }}
+                                            @if(auth()->user()->type === 'owner' && $application->status === 'accepted' && $application->id_card_number)
+                                                <details><summary>สถานะตรวจประวัติ</summary>
+                                                    <form method="post" action="{{ route('rehire.record', $application->id) }}">@csrf
+                                                        <select name="flag" class="form-select">
+                                                            <option value="">ไม่มีรายการ</option>
+                                                            @foreach(\App\Http\Controllers\RehireReviewController::FLAGS as $code => $label)
+                                                                <option value="{{ $code }}" @selected($application->rehire_review === $code)>{{ $label }}</option>
+                                                            @endforeach
+                                                        </select>
+                                                        <button class="btn btn-sm btn-primary">บันทึก</button>
+                                                    </form>
+                                                </details>
+                                            @endif
+                                        </td>
                                         <td>{{ $application->email }}</td>
                                         <td>{{ $formatPhone($application->phone_number) }}</td>
                                         <td>{{ $guardTypes[$application->position] ?? $application->position }}</td>
@@ -169,7 +183,10 @@
                                                         <i data-feather="trash-2"></i>
                                                     </a>
                                                 @endcan
-                                                @if (\Auth::user()->canApproveJobApplication())
+                                                @if ($application->nextScreeningStage())
+                                                    <small>รอ {{ $application->nextScreeningStage() }}</small>
+                                                @endif
+                                                @if ($application->mayReview(auth()->user()))
                                                     @if ($application->status == 'pending')
                                                         <a class="avtar avtar-xs btn-link-success text-success approve-application"
                                                             data-bs-toggle="tooltip"

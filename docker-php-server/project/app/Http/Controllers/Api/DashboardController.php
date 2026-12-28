@@ -9,60 +9,124 @@ use App\Models\Incident;
 use App\Models\Leave;
 use App\Models\NoticeBoard;
 use App\Models\Scheduling;
+use App\Models\SiteSurveyInfo;
 use App\Models\User;
+use App\Services\Marketing\MarketingWorkflowLogService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Storage;
 
 class DashboardController extends Controller
 {
+    private function canViewExpense($user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+        $type = strtolower(trim((string) ($user->type ?? '')));
+        return in_array($type, ['owner', 'ceo', 'super admin'], true)
+            || MarketingWorkflowLogService::isExecutive($user);
+    }
+
+    private function isPatrolOnly($user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+        $type = strtolower(trim((string) ($user->type ?? '')));
+        return ($type === 'patrol' || $user->hasRole('Patrol') || $user->hasRole('Test - Patrol'))
+            && !in_array($type, ['super admin', 'owner', 'manager', 'operations'], true)
+            && !$user->can('manage user')
+            && !$user->can('manage op site survey');
+    }
+
     public function stats(): JsonResponse
     {
         $user = auth()->user();
         $pid = $this->getParentId($user);
+        $showExpense = $this->canViewExpense($user);
+        $isPatrolOnly = $this->isPatrolOnly($user);
+        $type = strtolower(trim((string) ($user->type ?? '')));
 
         $today = Carbon::today()->toDateString();
 
-        $totalGuards = User::where('parent_id', $pid)
+        $totalGuards = $isPatrolOnly ? 0 : User::where('parent_id', $pid)
             ->where('type', 'security guard')
             ->count();
 
-        $totalClients = User::where('parent_id', $pid)
+        $totalClients = $isPatrolOnly ? 0 : User::where('parent_id', $pid)
             ->where('type', 'client')
             ->count();
 
-        $todayLeaves = Leave::where('parent_id', $pid)
+        $todayLeaves = $isPatrolOnly ? 0 : Leave::where('parent_id', $pid)
             ->where('start_date', '<=', $today)
             ->where('end_date', '>=', $today)
             ->count();
 
-        $pendingLeaves = Leave::where('parent_id', $pid)
+        $pendingLeaves = $isPatrolOnly ? 0 : Leave::where('parent_id', $pid)
             ->where('status', 'Pending')
             ->count();
 
-        $totalExpense = Expense::where('parent_id', $pid)->sum('amount');
+        $totalExpense = $showExpense
+            ? (float) Expense::where('parent_id', $pid)->sum('amount')
+            : 0;
 
-        $todaySchedules = Scheduling::where('parent_id', $pid)
+        $todaySchedules = $isPatrolOnly ? 0 : Scheduling::where('parent_id', $pid)
             ->where('start_date', '<=', $today)
             ->where('end_date', '>=', $today)
             ->count();
 
-        $todayAttendance = Attendance::where('parent_id', $pid)
+        $todayAttendance = $isPatrolOnly ? 0 : Attendance::where('parent_id', $pid)
             ->where('date', $today)
             ->count();
 
-        $todayCheckedIn = Attendance::where('parent_id', $pid)
+        $todayCheckedIn = $isPatrolOnly ? 0 : Attendance::where('parent_id', $pid)
             ->where('date', $today)
             ->whereNotNull('start_time')
             ->whereNull('end_time')
             ->count();
 
-        $totalIncidents = Incident::where('parent_id', $pid)->count();
+        $totalIncidents = $isPatrolOnly ? 0 : Incident::where('parent_id', $pid)->count();
 
-        $recentIncidents = Incident::where('parent_id', $pid)
+        $recentIncidents = $isPatrolOnly ? collect() : Incident::where('parent_id', $pid)
             ->orderBy('created_at', 'desc')
             ->limit(2)
             ->get(['id', 'name', 'severity', 'date_time', 'incident_location', 'created_at']);
+
+        $pendingPatrolSurveys = 0;
+        $patrolSurveySummary = null;
+        try {
+            $canSurvey = $isPatrolOnly
+                || in_array($type, ['operations', 'manager', 'owner', 'super admin'], true)
+                || $user->can('manage patrol site survey')
+                || $user->can('manage op site survey')
+                || $user->can('manage patrol work');
+
+            if ($canSurvey) {
+                $svBase = SiteSurveyInfo::where('parent_id', $pid);
+                if ($isPatrolOnly) {
+                    $svBase->where('patrol_user_id', (int) $user->id);
+                    $pendingCount = (clone $svBase)->whereIn('status', ['patrol_assigned', 'in_progress', 'patrol_returned'])->count();
+                    $submittedCount = (clone $svBase)->where('status', 'patrol_completed')->count();
+                    $completedCount = (clone $svBase)->where('status', 'returned')->count();
+                    $totalCount = (clone $svBase)->count();
+                    $pendingPatrolSurveys = $pendingCount;
+                    $patrolSurveySummary = [
+                        'pending' => $pendingCount,
+                        'submitted' => $submittedCount,
+                        'completed' => $completedCount,
+                        'total' => $totalCount,
+                    ];
+                } else {
+                    $pendingPatrolSurveys = (clone $svBase)
+                        ->whereIn('status', ['patrol_assigned', 'in_progress', 'patrol_returned'])
+                        ->whereNotNull('patrol_user_id')
+                        ->count();
+                }
+            }
+        } catch (\Throwable $e) {
+            $pendingPatrolSurveys = 0;
+        }
 
         $totalNotes = NoticeBoard::where('parent_id', $pid)->count();
 
@@ -91,6 +155,11 @@ class DashboardController extends Controller
         return response()->json([
             'success' => true,
             'data' => [
+                'show_expense' => $showExpense,
+                'show_company_stats' => !$isPatrolOnly,
+                'is_patrol_only' => $isPatrolOnly,
+                'pending_patrol_surveys' => $pendingPatrolSurveys,
+                'patrol_survey_summary' => $patrolSurveySummary,
                 'total_guards' => $totalGuards,
                 'total_clients' => $totalClients,
                 'today_leaves' => $todayLeaves,
@@ -110,6 +179,17 @@ class DashboardController extends Controller
     public function expenseByMonth(): JsonResponse
     {
         $user = auth()->user();
+        if (!$this->canViewExpense($user)) {
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'show_expense' => false,
+                    'labels' => [],
+                    'expenses' => [],
+                ],
+            ]);
+        }
+
         $pid = $this->getParentId($user);
 
         $labels = [];
@@ -126,6 +206,7 @@ class DashboardController extends Controller
         return response()->json([
             'success' => true,
             'data' => [
+                'show_expense' => true,
                 'labels' => $labels,
                 'expenses' => $expenses,
             ],

@@ -53,19 +53,7 @@ class PayRollController extends Controller
         $perPage = (int) $request->input('per_page', 10);
         $status = $request->input('status', '');
 
-        if ($this->isGuardMobileUser($user)) {
-            $query = PayRoll::where('guard_id', $user->id)
-                ->where(function ($q) {
-                    $q->where('payroll_kind', 'guard')->orWhereNull('payroll_kind');
-                });
-        } elseif ($this->isPatrolStaffUser($user)) {
-            $query = PayRoll::where('guard_id', $user->id)
-                ->where('payroll_kind', 'user');
-        } else {
-            return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
-        }
-
-        $query->orderBy('created_at', 'desc');
+        $query = $this->upcomingSlips($user);
 
         if ($status) {
             $query->where('status', $status);
@@ -108,19 +96,7 @@ class PayRollController extends Controller
     {
         $user = $request->user();
 
-        if ($this->isGuardMobileUser($user)) {
-            $payroll = PayRoll::where('guard_id', $user->id)
-                ->where(function ($q) {
-                    $q->where('payroll_kind', 'guard')->orWhereNull('payroll_kind');
-                })
-                ->findOrFail($id);
-        } elseif ($this->isPatrolStaffUser($user)) {
-            $payroll = PayRoll::where('guard_id', $user->id)
-                ->where('payroll_kind', 'user')
-                ->findOrFail($id);
-        } else {
-            return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
-        }
+        $payroll = $this->upcomingSlips($user)->findOrFail($id);
 
         $isUserPayroll = (($payroll->payroll_kind ?? 'guard') === 'user');
         if (!$isUserPayroll) {
@@ -264,6 +240,23 @@ class PayRollController extends Controller
                 'thai_slip' => $thaiSlip,
             ],
         ]);
+    }
+
+    private function upcomingSlips(User $user): \Illuminate\Database\Eloquent\Builder
+    {
+        $query = PayRoll::where('guard_id', $user->id)
+            ->where('parent_id', $user->parent_id)
+            ->where('status', 'Unpaid')
+            ->where('payment_date', '>=', today()->toDateString());
+        if ($this->isGuardMobileUser($user)) {
+            $query->where(fn ($q) => $q->where('payroll_kind', 'guard')->orWhereNull('payroll_kind'));
+        } elseif ($this->isPatrolStaffUser($user)) {
+            $query->where('payroll_kind', 'user');
+        } else {
+            abort(403);
+        }
+        $next = (clone $query)->min('payment_date');
+        return $next ? $query->where('payment_date', $next)->orderByDesc('id') : $query->whereRaw('1 = 0');
     }
 
     private function isGuardMobileUser(User $user): bool

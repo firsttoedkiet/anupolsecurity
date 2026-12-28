@@ -869,7 +869,10 @@ const HomeGuard = () => {
   }, [auth?.status, auth?.user, Get, ErrorResponse]);
 
   useEffect(() => {
-    if (!auth?.status) return;
+    if (!auth?.status || !auth.user || isPatrolRoleUser) {
+      setSpotCheckSummary(null);
+      return;
+    }
     const fetchSpotCheck = async () => {
       try {
         const [spotsRes, checksRes] = await Promise.all([
@@ -900,10 +903,13 @@ const HomeGuard = () => {
       }
     };
     fetchSpotCheck();
-  }, [auth?.status, Get]);
+  }, [auth?.status, auth?.user, isPatrolRoleUser, Get]);
 
   useEffect(() => {
-    if (!auth?.status) return;
+    if (!auth?.status || !auth.user || isPatrolRoleUser) {
+      setCheckInLocationsCount(0);
+      return;
+    }
     const fetchCheckInAccess = async () => {
       try {
         const [locRes, totalsRes] = await Promise.all([
@@ -920,7 +926,7 @@ const HomeGuard = () => {
       }
     };
     fetchCheckInAccess();
-  }, [auth?.status, Get]);
+  }, [auth?.status, auth?.user, isPatrolRoleUser, Get]);
 
   useEffect(() => {
     if (!auth?.status || !auth?.user) return;

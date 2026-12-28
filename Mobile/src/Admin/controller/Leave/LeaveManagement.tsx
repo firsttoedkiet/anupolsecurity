@@ -48,6 +48,7 @@ interface LeaveItem {
   end_date: string;
   duration: number;
   reason: string;
+  rejection_reason?: string;
   status: string;
   attachment: string | null;
   parent_id: number;
@@ -140,7 +141,7 @@ const LeaveManagement = () => {
       if (res?.data?.status === "success") {
         setSnackbar({
           open: true,
-          message: "อนุมัติใบลาเรียบร้อย",
+          message: res.data.message || "บันทึกผลแล้ว",
           severity: "success",
         });
         setSelectedLeave(null);
@@ -156,11 +157,13 @@ const LeaveManagement = () => {
 
   const handleReject = async () => {
     if (!selectedLeave) return;
+    const reason = window.prompt("กรุณาระบุเหตุผลไม่อนุมัติ")?.trim();
+    if (!reason) return;
     setActionLoading(true);
     try {
       const res = await Put(
         `super-admin/leave/${selectedLeave.id}/reject`,
-        {}
+        { rejection_reason: reason }
       );
       if (res?.data?.status === "success") {
         setSnackbar({

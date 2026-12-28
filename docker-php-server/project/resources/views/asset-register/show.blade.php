@@ -92,6 +92,222 @@
                     </div>
                 </div>
             </div>
+
+            {{-- Flow 04: OP Asset Return & Transfer Workflow --}}
+            @php
+                $whCondLabels = ['available' => __('พร้อมใช้งาน'), 'repair' => __('รอซ่อม')];
+                $latestTransfer = collect($transfers ?? [])->first();
+                $trStage = match ($latestTransfer?->status) {
+                    'requested', 'scheduled' => 1,
+                    'handed_over' => 2,
+                    'exception' => 3,
+                    'completed' => 4,
+                    default => 0,
+                };
+            @endphp
+            <div class="card mt-3">
+                <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <h5 class="mb-0">{{ __('การคืนและย้ายอุปกรณ์ประจำหน้างาน') }}</h5>
+                    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createTransferRequestModal">
+                        + {{ __('สร้างคำขอคืน/ย้ายอุปกรณ์') }}
+                    </button>
+                </div>
+                <div class="card-body">
+                    <div class="wh-stepper">
+                        <div class="wh-step {{ $trStage > 1 ? 'is-done' : ($trStage === 1 ? 'is-active' : '') }}"><span class="wh-step-dot">1</span>{{ __('สร้างคำขอและนัดหมาย') }}</div>
+                        <span class="wh-step-sep"></span>
+                        <div class="wh-step {{ $trStage > 2 ? 'is-done' : ($trStage === 2 ? 'is-active' : '') }}"><span class="wh-step-dot">2</span>{{ __('หน้างานส่งมอบ') }}</div>
+                        <span class="wh-step-sep"></span>
+                        <div class="wh-step {{ $trStage === 4 ? 'is-done' : ($trStage === 3 ? 'is-alert' : '') }}"><span class="wh-step-dot">3</span>{{ __('คลังตรวจรับ/พิจารณา') }}</div>
+                        <span class="wh-step-sep"></span>
+                        <div class="wh-step {{ $trStage === 4 ? 'is-done' : '' }}"><span class="wh-step-dot">4</span>{{ __('อัปเดตทะเบียนและปิดรายการ') }}</div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-sm align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>{{ __('เลขที่คำขอ') }}</th>
+                                    <th>{{ __('ปลายทาง') }}</th>
+                                    <th>{{ __('วันนัด') }}</th>
+                                    <th>{{ __('เลขอุปกรณ์ / สภาพ') }}</th>
+                                    <th>{{ __('สถานะ') }}</th>
+                                    <th>{{ __('ดำเนินการ') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse ($transfers ?? [] as $tr)
+                                    <tr>
+                                        <td class="wh-num">{{ $tr->request_no ?: ('#' . $tr->id) }}</td>
+                                        <td>
+                                            @if ($tr->destination_type === 'warehouse')
+                                                {{ __('รับเข้าคลัง') }}
+                                                @if ($tr->warehouse_condition)
+                                                    <span class="badge bg-light text-dark border ms-1">{{ $whCondLabels[$tr->warehouse_condition] ?? $tr->warehouse_condition }}</span>
+                                                @endif
+                                            @else
+                                                {{ $tr->toLocation?->site_name ?: ($tr->toLocation?->location ?: __('ย้ายจุดปฏิบัติงาน')) }}
+                                            @endif
+                                        </td>
+                                        <td>{{ $tr->scheduled_date?->format('d/m/Y') ?? $tr->transfer_date?->format('d/m/Y') ?? '—' }}</td>
+                                        <td>
+                                            <div>{{ $tr->serial_numbers ?: '—' }}</div>
+                                            @if ($tr->condition_notes)<small class="text-muted">{{ $tr->condition_notes }}</small>@endif
+                                            @if ($tr->exception_notes)<div class="text-danger small">{{ __('ผิดปกติ') }}: {{ $tr->exception_notes }}</div>@endif
+                                            @if ($tr->exception_resolution)<div class="text-success small">{{ __('ผลพิจารณา') }}: {{ $tr->exception_resolution }}</div>@endif
+                                        </td>
+                                        <td><span class="badge bg-{{ $tr->status === 'completed' ? 'success' : ($tr->status === 'exception' ? 'danger' : 'warning') }}">{{ \App\Models\AssetTransfer::$statuses[$tr->status] ?? $tr->status }}</span></td>
+                                        <td class="d-flex flex-wrap gap-1">
+                                            @if (in_array($tr->status, ['requested', 'scheduled'], true))
+                                                <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#handoverModal{{ $tr->id }}">{{ __('OP ส่งมอบ') }}</button>
+                                            @elseif ($tr->status === 'handed_over')
+                                                <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#verifyReceiveModal{{ $tr->id }}">{{ __('คลังตรวจรับ') }}</button>
+                                            @elseif ($tr->status === 'exception')
+                                                <button type="button" class="btn btn-outline-warning btn-sm" data-bs-toggle="modal" data-bs-target="#resolveExceptionModal{{ $tr->id }}">{{ __('บันทึกผลพิจารณา') }}</button>
+                                            @else
+                                                <span class="text-muted small">—</span>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr><td colspan="6" class="text-center text-muted">{{ __('ยังไม่มีคำขอคืนหรือย้ายอุปกรณ์') }}</td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
+
+    {{-- Modal: Create Transfer/Return Request --}}
+    <div class="modal fade" id="createTransferRequestModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form method="POST" action="{{ route('unit-asset-register.transfer-request', $register->id) }}">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title">{{ __('สร้างคำขอคืนหรือย้ายอุปกรณ์หน้างาน') }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label">{{ __('ปลายทาง') }}</label>
+                            <select name="destination_type" id="transferDestType" class="form-select" required>
+                                <option value="warehouse">{{ __('คืนเข้าคลังสินค้า') }}</option>
+                                <option value="site">{{ __('ย้ายไปจุดปฏิบัติงานใหม่') }}</option>
+                            </select>
+                        </div>
+                        <div class="mb-3" id="transferToSiteWrap" style="display:none;">
+                            <label class="form-label">{{ __('จุดปฏิบัติงานปลายทาง') }}</label>
+                            <select name="to_client_location_id" class="form-select basic-select">
+                                <option value="">{{ __('-- เลือกหน่วยงาน --') }}</option>
+                                @foreach ($locations ?? [] as $locId => $locName)
+                                    <option value="{{ $locId }}">{{ $locName }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">{{ __('วันนัดรับส่งอุปกรณ์') }}</label>
+                            <input type="date" name="scheduled_date" class="form-control" value="{{ now()->format('Y-m-d') }}">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">{{ __('เหตุผล') }}</label>
+                            <textarea name="reason" rows="2" class="form-control"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+                        <button type="submit" class="btn btn-primary">{{ __('ส่งคำขอ') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    @foreach ($transfers ?? [] as $tr)
+        @if (in_array($tr->status, ['requested', 'scheduled'], true))
+        <div class="modal fade" id="handoverModal{{ $tr->id }}" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form method="POST" action="{{ route('asset-transfer.handover', $tr->id) }}">
+                        @csrf
+                        <div class="modal-header"><h5 class="modal-title">{{ __('OP บันทึกการส่งมอบอุปกรณ์') }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                        <div class="modal-body">
+                            <div class="mb-3"><label class="form-label">{{ __('เลขประจำอุปกรณ์ (Serial No.)') }}</label><input type="text" name="serial_numbers" class="form-control" required></div>
+                            <div class="mb-3"><label class="form-label">{{ __('สภาพอุปกรณ์ตอนส่งมอบ') }}</label><textarea name="condition_notes" rows="2" class="form-control" required></textarea></div>
+                        </div>
+                        <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button><button type="submit" class="btn btn-primary">{{ __('ยืนยันส่งมอบ') }}</button></div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        @endif
+
+        @if ($tr->status === 'handed_over')
+        <div class="modal fade" id="verifyReceiveModal{{ $tr->id }}" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form method="POST" action="{{ route('asset-transfer.verify-receive', $tr->id) }}">
+                        @csrf
+                        <div class="modal-header"><h5 class="modal-title">{{ __('คลังตรวจรับเลขอุปกรณ์และสภาพ') }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                        <div class="modal-body">
+                            <div class="mb-3">
+                                <label class="form-label">{{ __('ผลการตรวจเทียบรายการและสภาพ') }}</label>
+                                <select name="is_matched" class="form-select" required>
+                                    <option value="1">{{ __('ตรงตามรายการและสภาพที่แจ้ง') }}</option>
+                                    <option value="0">{{ __('ไม่ตรง / ขาด / ชำรุด (เปิดเคสพิจารณา)') }}</option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">{{ __('สถานะเข้าคลัง (กรณีคืนคลัง)') }}</label>
+                                <select name="warehouse_condition" class="form-select">
+                                    <option value="available">{{ __('พร้อมใช้งาน') }}</option>
+                                    <option value="repair">{{ __('รอซ่อม') }}</option>
+                                </select>
+                            </div>
+                            <div class="mb-3"><label class="form-label">{{ __('รายละเอียดอุปกรณ์ขาด/ชำรุด (กรณีไม่ตรง)') }}</label><textarea name="exception_notes" rows="2" class="form-control"></textarea></div>
+                        </div>
+                        <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button><button type="submit" class="btn btn-success">{{ __('บันทึกผลตรวจรับ') }}</button></div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        @endif
+
+        @if ($tr->status === 'exception')
+        <div class="modal fade" id="resolveExceptionModal{{ $tr->id }}" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form method="POST" action="{{ route('asset-transfer.resolve-exception', $tr->id) }}">
+                        @csrf
+                        <div class="modal-header"><h5 class="modal-title">{{ __('บันทึกผลพิจารณาอุปกรณ์ขาด/ชำรุด') }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                        <div class="modal-body">
+                            <div class="mb-3"><label class="form-label">{{ __('ผลการพิจารณาจัดการ') }}</label><textarea name="exception_resolution" rows="3" class="form-control" required></textarea></div>
+                            <div class="mb-3">
+                                <label class="form-label">{{ __('สถานะเข้าคลัง') }}</label>
+                                <select name="warehouse_condition" class="form-select">
+                                    <option value="available">{{ __('พร้อมใช้งาน') }}</option>
+                                    <option value="repair">{{ __('รอซ่อม') }}</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button><button type="submit" class="btn btn-warning">{{ __('บันทึกและปิดรายการ') }}</button></div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        @endif
+    @endforeach
+    <script>
+        (function () {
+            const destSel = document.getElementById('transferDestType');
+            const siteWrap = document.getElementById('transferToSiteWrap');
+            function syncDest() {
+                if (!destSel || !siteWrap) return;
+                siteWrap.style.display = destSel.value === 'site' ? '' : 'none';
+            }
+            destSel?.addEventListener('change', syncDest);
+            syncDest();
+        })();
+    </script>
 @endsection

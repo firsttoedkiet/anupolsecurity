@@ -66,6 +66,17 @@
                             {{ Form::label('requisition_date', __('วันเบิก'), ['class' => 'form-label']) }}
                             {{ Form::date('requisition_date', old('requisition_date', now()->format('Y-m-d')), ['class' => 'form-control', 'required' => true]) }}
                         </div>
+                        <div class="form-group col-md-6 mt-2">
+                            {{ Form::label('delivery_method', __('ช่องทางจัดส่ง'), ['class' => 'form-label']) }}
+                            {{ Form::select('delivery_method', ['' => __('Select')] + \App\Models\StockRequisition::$deliveryMethods, old('delivery_method'), ['class' => 'form-control form-select basic-select']) }}
+                        </div>
+                        <div class="form-group col-md-6 mt-2 d-flex align-items-end">
+                            <div class="form-check mb-2">
+                                <input type="hidden" name="allow_partial_issue" value="0">
+                                <input class="form-check-input" type="checkbox" name="allow_partial_issue" id="allow_partial_issue" value="1" {{ old('allow_partial_issue') ? 'checked' : '' }}>
+                                <label class="form-check-label" for="allow_partial_issue">{{ __('อนุญาตให้จ่ายสินค้าบางส่วนได้หากสต็อกไม่ครบ') }}</label>
+                            </div>
+                        </div>
                         <div class="form-group col-md-12 mt-2">
                             <input type="hidden" name="is_payroll_deductible" value="0">
                             <div class="form-check">

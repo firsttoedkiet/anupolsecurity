@@ -58,6 +58,16 @@ import {
 import { drawAttendancePhotoTimestamp } from "@/utils/stampAttendancePhotoTimestamp";
 
 interface DashboardStats {
+  show_expense?: boolean;
+  show_company_stats?: boolean;
+  is_patrol_only?: boolean;
+  pending_patrol_surveys?: number;
+  patrol_survey_summary?: {
+    pending: number;
+    submitted: number;
+    completed: number;
+    total: number;
+  } | null;
   total_guards: number;
   total_clients: number;
   today_leaves: number;
@@ -891,19 +901,61 @@ const Home = () => {
     }
   };
 
-  const statCards = [
-    { label: "พนักงานรักษาความปลอดภัย", value: stats?.total_guards ?? 0, icon: <Security /> },
-    { label: "ลูกค้า", value: stats?.total_clients ?? 0, icon: <People /> },
-    { label: "ตารางงานวันนี้", value: stats?.today_schedules ?? 0, icon: <CalendarMonth /> },
-    { label: "เข้าเวรวันนี้", value: stats?.today_attendance ?? 0, icon: <HowToReg /> },
-    { label: "ลาวันนี้", value: stats?.today_leaves ?? 0, icon: <EventBusy /> },
-    {
-      label: "ค่าใช้จ่ายรวม",
-      value: formatCurrency(stats?.total_expense ?? 0),
-      icon: <AttachMoney />,
-      isText: true,
-    },
-  ];
+  const isPatrolOnly = Boolean(stats?.is_patrol_only);
+  const canViewExpense = Boolean(stats?.show_expense);
+
+  const statCards: {
+    label: string;
+    value: number | string;
+    icon: React.ReactNode;
+    isText?: boolean;
+    notify?: boolean;
+    path?: string;
+  }[] = isPatrolOnly
+    ? [
+        {
+          label: "งานสำรวจรอรับ / ลงพื้นที่",
+          value: stats?.patrol_survey_summary?.pending ?? stats?.pending_patrol_surveys ?? 0,
+          icon: <Description />,
+          notify: (stats?.patrol_survey_summary?.pending ?? stats?.pending_patrol_surveys ?? 0) > 0,
+          path: "/patrol-surveys",
+        },
+        {
+          label: "ส่งผลรอ OP ตรวจ",
+          value: stats?.patrol_survey_summary?.submitted ?? 0,
+          icon: <Schedule />,
+          path: "/patrol-surveys",
+        },
+        {
+          label: "สำรวจเสร็จสิ้นแล้ว",
+          value: stats?.patrol_survey_summary?.completed ?? 0,
+          icon: <HowToReg />,
+          path: "/patrol-surveys",
+        },
+        {
+          label: "งานสำรวจทั้งหมด",
+          value: stats?.patrol_survey_summary?.total ?? 0,
+          icon: <Place />,
+          path: "/patrol-surveys",
+        },
+      ]
+    : [
+        { label: "พนักงานรักษาความปลอดภัย", value: stats?.total_guards ?? 0, icon: <Security /> },
+        { label: "ลูกค้า", value: stats?.total_clients ?? 0, icon: <People /> },
+        { label: "ตารางงานวันนี้", value: stats?.today_schedules ?? 0, icon: <CalendarMonth /> },
+        { label: "เข้าเวรวันนี้", value: stats?.today_attendance ?? 0, icon: <HowToReg /> },
+        { label: "ลาวันนี้", value: stats?.today_leaves ?? 0, icon: <EventBusy /> },
+        ...(canViewExpense
+          ? [
+              {
+                label: "ค่าใช้จ่ายรวม",
+                value: formatCurrency(stats?.total_expense ?? 0),
+                icon: <AttachMoney />,
+                isText: true,
+              },
+            ]
+          : []),
+      ];
 
   /** สิทธิ์จาก Backoffice (Role edit) — ถ้า API ส่ง permissions มาใช้กรองเมนูตามนี้ ไม่ใช่ใช้ role เฉยๆ */
   const userPermissions: string[] = Array.isArray(auth?.user?.permissions) ? auth.user.permissions : [];
@@ -923,6 +975,7 @@ const Home = () => {
     path?: string;
     permissions?: string[];
     requireCheckInLocations?: boolean;
+    badgeCount?: number;
   }[] = [
     {
       label: "อบรมออนไลน์",
@@ -1039,7 +1092,8 @@ const Home = () => {
       iconBg: "#ccfbf1",
       iconColor: "#0f766e",
       path: "/patrol-surveys",
-      permissions: ["manage patrol work", "manage site survey info"],
+      permissions: ["manage patrol site survey", "manage op site survey", "manage patrol work"],
+      badgeCount: stats?.pending_patrol_surveys ?? 0,
     },
     {
       label: "การเบิกของ",
@@ -1470,8 +1524,11 @@ const Home = () => {
                       <Card
                         key={item.label}
                         elevation={0}
+                        onClick={item.path ? () => navigate(item.path!) : undefined}
                         sx={{
                           p: 2,
+                          position: "relative",
+                          cursor: item.path ? "pointer" : "default",
                           borderRadius: "16px",
                           border: "1px solid",
                           borderColor: "rgba(44,165,141,0.2)",
@@ -1479,6 +1536,29 @@ const Home = () => {
                           boxShadow: isDark ? "none" : "0 4px 20px rgba(10,35,66,0.06)",
                         }}
                       >
+                        {item.notify && (
+                          <Box
+                            sx={{
+                              position: "absolute",
+                              top: 8,
+                              right: 8,
+                              minWidth: 20,
+                              height: 20,
+                              px: 0.6,
+                              borderRadius: "999px",
+                              bgcolor: "#dc2626",
+                              color: "#ffffff",
+                              fontSize: "11px",
+                              fontWeight: 700,
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              boxShadow: "0 2px 6px rgba(220,38,38,0.35)",
+                            }}
+                          >
+                            {item.value}
+                          </Box>
+                        )}
                         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 1 }}>
                           <Box
                             sx={{
@@ -1536,6 +1616,7 @@ const Home = () => {
                         }}
                         sx={{
                           p: 2,
+                          position: "relative",
                           display: "flex",
                           flexDirection: "column",
                           alignItems: "center",
@@ -1555,6 +1636,29 @@ const Home = () => {
                           "&:active": isClickable ? { transform: "scale(0.98)" } : {},
                         }}
                       >
+                        {(item.badgeCount ?? 0) > 0 && (
+                          <Box
+                            sx={{
+                              position: "absolute",
+                              top: 6,
+                              right: 6,
+                              minWidth: 20,
+                              height: 20,
+                              px: 0.6,
+                              borderRadius: "999px",
+                              bgcolor: "#dc2626",
+                              color: "#ffffff",
+                              fontSize: "11px",
+                              fontWeight: 700,
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              boxShadow: "0 2px 6px rgba(220,38,38,0.35)",
+                            }}
+                          >
+                            {item.badgeCount}
+                          </Box>
+                        )}
                         <Box
                           sx={{
                             width: 48,
@@ -1595,7 +1699,7 @@ const Home = () => {
                 </Box>
 
                 {/* ค่าใช้จ่ายรายเดือน - แบบ Home-Owner */}
-                {expenseChart && (
+                {canViewExpense && expenseChart && expenseChart.expenses.length > 0 && (
                   <Box sx={{ mt: 3 }}>
                     <Card
                       elevation={0}

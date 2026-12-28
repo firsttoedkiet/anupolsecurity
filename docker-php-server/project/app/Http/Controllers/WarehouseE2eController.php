@@ -1,0 +1,850 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AssetTransfer;
+use App\Models\GoodsReceipt;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseRequest;
+use App\Models\StockCount;
+use App\Models\StockRequisition;
+use App\Models\UniformReturn;
+use App\Models\UnitAssetRegister;
+use App\Services\AssetTransferWorkflowService;
+use App\Services\StockCountService;
+use App\Services\StockRequisitionE2eService;
+use App\Services\UniformReturnService;
+use App\Services\Warehouse\FinanceThreeWayMatchService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use InvalidArgumentException;
+
+class WarehouseE2eController extends Controller
+{
+    public function __construct(
+        protected StockRequisitionE2eService $reqE2e,
+        protected UniformReturnService $uniformReturnService,
+        protected AssetTransferWorkflowService $assetTransferWorkflow,
+        protected StockCountService $stockCountService,
+        protected FinanceThreeWayMatchService $threeWayMatchService
+    ) {
+    }
+
+    // ==================== FLOW 01: Stock Requisition E2E ====================
+
+    public function headApproveRequisition(Request $request, $id)
+    {
+        if (!Auth::user()->can('approve stock requisition')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $req = StockRequisition::where('parent_id', parentId())->findOrFail($this->resolveId($id));
+
+        try {
+            $updated = $this->reqE2e->headApprove($req, (int) Auth::id(), $request->input('head_signature'));
+            $msg = $updated->status === 'pending_executive_approval'
+                ? __('หัวหน้าคลังอนุมัติแล้ว — ยอดเกินวงเงิน ส่งต่อรอผู้บริหารอนุมัติ')
+                : __('หัวหน้าคลังอนุมัติใบเบิกเรียบร้อยแล้ว');
+            return redirect()->route('stock-requisition.show', encrypt($updated->id))->with('success', $msg);
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function executiveApproveRequisition(Request $request, $id)
+    {
+        if (!Auth::user()->can('executive approve stock requisition')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $req = StockRequisition::where('parent_id', parentId())->findOrFail($this->resolveId($id));
+
+        try {
+            $updated = $this->reqE2e->executiveApprove($req, (int) Auth::id(), $request->input('executive_signature'));
+            return redirect()->route('stock-requisition.show', encrypt($updated->id))->with('success', __('ผู้บริหารอนุมัติใบเบิกเรียบร้อยแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function confirmReceiptRequisition(Request $request, $id)
+    {
+        $req = StockRequisition::where('parent_id', parentId())->findOrFail($this->resolveId($id));
+
+        try {
+            $updated = $this->reqE2e->confirmReceipt($req, (int) Auth::id());
+            return redirect()->route('stock-requisition.show', encrypt($updated->id))->with('success', __('ยืนยันรับสินค้าเรียบร้อยแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function rejectRequisition(Request $request, int $id)
+    {
+        if (!Auth::user()->can('approve stock requisition')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $validated = $request->validate(['rejection_reason' => 'required|string|max:2000']);
+        $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
+
+        if ((int) $req->created_by === (int) Auth::id() || (int) $req->user_id === (int) Auth::id()) {
+            return redirect()->back()->with('error', __('ผู้ขอเบิกไม่สามารถอนุมัติหรือปฏิเสธคำขอเบิกของตนเองได้'));
+        }
+
+        try {
+            $this->reqE2e->reject($req, (int) Auth::id(), $validated['rejection_reason']);
+            return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', __('ปฏิเสธและส่งกลับใบเบิกให้ผู้ขอแก้ไขแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function disburseRequisition(Request $request, int $id)
+    {
+        if (!Auth::user()->can('disburse stock requisition') && !Auth::user()->can('manage stock')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $validated = $request->validate([
+            'delivery_method' => 'nullable|in:office,post,courier',
+            'items' => 'nullable|array',
+            'items.*' => 'integer|min:0',
+        ]);
+        $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
+
+        try {
+            $this->reqE2e->disburse(
+                $req,
+                (int) Auth::id(),
+                $validated['items'] ?? null,
+                $validated['delivery_method'] ?? null
+            );
+            return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', __('บันทึกการจ่ายสินค้าเรียบร้อยแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function reportDiscrepancy(Request $request, int $id)
+    {
+        $validated = $request->validate([
+            'discrepancy_type' => 'required|in:short,shortage,wrong_item,both',
+            'discrepancy_notes' => 'required|string|max:2000',
+            'received_qty' => 'nullable|array',
+            'received_qty.*' => 'integer|min:0',
+            'discrepancy_received_items' => 'nullable',
+        ]);
+        $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
+
+        try {
+            $this->reqE2e->reportDiscrepancy(
+                $req,
+                (int) Auth::id(),
+                $validated['discrepancy_type'],
+                $validated['received_qty'] ?? [],
+                $validated['discrepancy_notes'],
+                $request->input('discrepancy_received_items')
+            );
+            return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', __('บันทึกแจ้งรับสินค้าไม่ครบ/ไม่ถูกต้องและแจ้งคลังแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function resolveDiscrepancy(Request $request, int $id)
+    {
+        if (!Auth::user()->can('manage stock')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $validated = $request->validate([
+            'resolution_action' => 'required|string|max:50',
+            'resolution_notes' => 'nullable|string|max:2000',
+        ]);
+        $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
+
+        try {
+            $this->reqE2e->resolveDiscrepancy($req, (int) Auth::id(), $validated['resolution_action'], $validated['resolution_notes'] ?? null);
+            return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', __('บันทึกการแก้ไขรายการไม่ถูกต้องเรียบร้อยแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function createShortagePr(int $id)
+    {
+        if (!Auth::user()->can('manage stock') && !Auth::user()->can('manage purchase request')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
+
+        try {
+            $pr = $this->reqE2e->createShortagePrFromRequisition($req, (int) Auth::id());
+            return redirect()->route('purchase-request.show', encrypt($pr->id))->with('success', __('สร้างใบขอซื้อเฉพาะส่วนที่ขาดจากใบเบิกเรียบร้อยแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function confirmPayrollDeduction(Request $request, int $id)
+    {
+        if (!$this->canVerifyFinance(Auth::user())) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $validated = $request->validate(['payroll_period' => 'required|string|max:50']);
+        $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
+
+        try {
+            $this->reqE2e->confirmPayrollDeductionAndNotify($req, (int) Auth::id(), $validated['payroll_period']);
+            return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', __('ยืนยันผลหักเงินเดือน คำนวณกำไร และแจ้งเตือนผู้เบิกแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    // ==================== FLOW 02: PR / PO Revise & Cancel ====================
+
+    public function revisePurchaseRequest(int $id)
+    {
+        $pr = PurchaseRequest::where('parent_id', parentId())->findOrFail($id);
+        if ($pr->status !== 'rejected') {
+            return redirect()->back()->with('error', __('สามารถส่งแก้ไขได้เฉพาะใบขอซื้อที่ถูกปฏิเสธเท่านั้น'));
+        }
+        $pr->status = 'draft';
+        $pr->save();
+        return redirect()->route('purchase-request.edit', encrypt($pr->id))->with('success', __('เปิดใบขอซื้อกลับเป็นแบบร่างเพื่อแก้ไขแล้ว'));
+    }
+
+    public function cancelPurchaseRequest(Request $request, int $id)
+    {
+        $validated = $request->validate(['cancel_reason' => 'required|string|max:2000']);
+        $pr = PurchaseRequest::where('parent_id', parentId())->findOrFail($id);
+        $pr->status = 'cancelled';
+        $pr->cancel_reason = $validated['cancel_reason'];
+        $pr->cancelled_by = (int) Auth::id();
+        $pr->cancelled_at = now();
+        $pr->save();
+        return redirect()->route('purchase-request.show', encrypt($pr->id))->with('success', __('ยกเลิกใบขอซื้อเรียบร้อยแล้ว'));
+    }
+
+    public function revisePurchaseOrder(int $id)
+    {
+        $po = PurchaseOrder::where('parent_id', parentId())->findOrFail($id);
+        if ($po->status !== 'rejected') {
+            return redirect()->back()->with('error', __('สามารถส่งแก้ไขได้เฉพาะใบสั่งซื้อที่ถูกปฏิเสธเท่านั้น'));
+        }
+        $po->status = 'draft';
+        $po->save();
+        return redirect()->route('purchase-order.edit', encrypt($po->id))->with('success', __('เปิดใบสั่งซื้อกลับเป็นแบบร่างเพื่อแก้ไขแล้ว'));
+    }
+
+    public function cancelPurchaseOrder(Request $request, int $id)
+    {
+        $validated = $request->validate(['cancel_reason' => 'required|string|max:2000']);
+        $po = PurchaseOrder::where('parent_id', parentId())->findOrFail($id);
+        $po->status = 'cancelled';
+        $po->cancel_reason = $validated['cancel_reason'];
+        $po->cancelled_by = (int) Auth::id();
+        $po->cancelled_at = now();
+        $po->save();
+        return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ยกเลิกใบสั่งซื้อเรียบร้อยแล้ว'));
+    }
+
+    public function headApprovePurchaseOrder(Request $request, $id)
+    {
+        if (!Auth::user()->can('approve purchase order')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $po = PurchaseOrder::where('parent_id', parentId())->findOrFail($this->resolveId($id));
+        if (!in_array($po->status, ['draft', 'pending'], true)) {
+            return redirect()->back()->with('error', __('ใบสั่งซื้อไม่ได้อยู่ในสถานะรอหัวหน้าคลังอนุมัติ'));
+        }
+        if ((int) $po->created_by === (int) Auth::id()) {
+            return redirect()->back()->with('error', __('ผู้สร้างใบสั่งซื้อไม่สามารถอนุมัติใบสั่งซื้อของตนเองได้'));
+        }
+
+        $po->head_approved_by = (int) Auth::id();
+        $po->head_approved_at = now();
+        if ($request->filled('head_approver_signature')) {
+            $po->head_approver_signature = $request->input('head_approver_signature');
+        }
+        $po->status = 'pending_executive_approval';
+        $po->save();
+
+        return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('หัวหน้าคลังอนุมัติใบสั่งซื้อแล้ว ส่งต่อรอผู้บริหารอนุมัติ'));
+    }
+
+    public function executiveApprovePurchaseOrder(Request $request, $id)
+    {
+        if (!Auth::user()->can('executive approve purchase order')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $po = PurchaseOrder::where('parent_id', parentId())->findOrFail($this->resolveId($id));
+        if ($po->status !== 'pending_executive_approval') {
+            return redirect()->back()->with('error', __('ใบสั่งซื้อไม่ได้อยู่ในสถานะรอผู้บริหารอนุมัติ'));
+        }
+        if ((int) $po->created_by === (int) Auth::id()) {
+            return redirect()->back()->with('error', __('ผู้สร้างใบสั่งซื้อไม่สามารถอนุมัติใบสั่งซื้อของตนเองได้'));
+        }
+
+        $po->executive_approved_by = (int) Auth::id();
+        $po->executive_approved_at = now();
+        if ($request->filled('executive_approver_signature')) {
+            $po->executive_approver_signature = $request->input('executive_approver_signature');
+        }
+        $po->status = 'submitted';
+        $po->save();
+
+        return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ผู้บริหารอนุมัติใบสั่งซื้อเรียบร้อยแล้ว พร้อมส่งผู้ขาย'));
+    }
+
+    public function vendorReplacementGoodsReceipt(Request $request, $id)
+    {
+        if (!$this->canResubmitInvoice(Auth::user())) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $validator = \Validator::make($request->all(), [
+            'action' => 'required|in:contact_vendor,mark_reshipped',
+            'vendor_replacement_notes' => 'nullable|string|max:2000',
+        ]);
+        if ($validator->fails()) {
+            return redirect()->back()->with('error', $validator->getMessageBag()->first())->withInput();
+        }
+
+        $gr = GoodsReceipt::where('parent_id', parentId())->findOrFail($this->resolveId($id));
+        $action = (string) $request->input('action');
+
+        if ($action === 'contact_vendor') {
+            $gr->vendor_replacement_status = 'purchasing_contacted';
+        } else {
+            $gr->vendor_replacement_status = 'vendor_reshipped';
+            $gr->vendor_reshipped_at = now();
+        }
+        if ($request->filled('vendor_replacement_notes')) {
+            $gr->vendor_replacement_notes = $request->input('vendor_replacement_notes');
+        }
+        $gr->save();
+
+        $msg = $action === 'contact_vendor'
+            ? __('บันทึกการประสานผู้ขายเพื่อส่งคืน/เปลี่ยนสินค้าแล้ว')
+            : __('บันทึกผู้ขายจัดส่งสินค้าทดแทนแล้ว พร้อมสร้างใบรับของทดแทน');
+
+        return redirect()->route('goods-receipt.show', encrypt($gr->id))->with('success', $msg);
+    }
+
+    // ==================== FLOW 03: Uniform Buyback E2E ====================
+
+    public function employeeUniformHistory(int $guardUserId)
+    {
+        if (!Auth::user()->can('manage stock')) {
+            return response()->json(['message' => 'Permission Denied.'], 403);
+        }
+        $history = $this->uniformReturnService->getEmployeeRequisitionHistory($guardUserId, (int) parentId());
+        return response()->json(['data' => $history]);
+    }
+
+    public function submitBuyback(Request $request)
+    {
+        if (!Auth::user()->can('manage stock')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $validated = $request->validate([
+            'guard_user_id' => 'required|exists:users,id',
+            'source_requisition_id' => 'nullable|exists:stock_requisitions,id',
+            'stock_item_id' => 'required|exists:stock_items,id',
+            'quantity' => 'required|integer|min:1',
+            'condition_status' => 'required|in:usable,rejected',
+            'original_price' => 'nullable|numeric|min:0',
+            'refund_rate' => 'nullable|numeric|min:0|max:1',
+            'resale_price' => 'nullable|numeric|min:0',
+            'repair_cost' => 'nullable|numeric|min:0',
+            'rejection_reason' => 'nullable|string|max:2000',
+            'disposition_notes' => 'nullable|string|max:2000',
+            'notes' => 'nullable|string|max:2000',
+        ]);
+
+        try {
+            $return = $this->uniformReturnService->submitBuybackRequest($validated, (int) parentId(), (int) Auth::id());
+            return redirect()->route('uniform-return.show', $return->id)->with('success', __('บันทึกคำขอรับซื้อคืนชุดเรียบร้อยแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage())->withInput();
+        }
+    }
+
+    public function approveBuyback(Request $request, int $id)
+    {
+        if (!Auth::user()->can('approve uniform buyback')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $validated = $request->validate([
+            'refund_rate' => 'nullable|numeric|min:0|max:1',
+            'resale_price' => 'nullable|numeric|min:0',
+            'repair_cost' => 'nullable|numeric|min:0',
+            'approval_signature' => 'nullable|string|max:2000',
+        ]);
+        $return = UniformReturn::where('parent_id', parentId())->findOrFail($id);
+
+        if ((int) $return->created_by === (int) Auth::id()) {
+            return redirect()->back()->with('error', __('ผู้จัดทำรายการไม่สามารถอนุมัติหรือปฏิเสธการรับซื้อคืนของตนเองได้'));
+        }
+
+        try {
+            $this->uniformReturnService->approveBuyback(
+                $return,
+                (int) Auth::id(),
+                isset($validated['refund_rate']) ? (float) $validated['refund_rate'] : null,
+                isset($validated['resale_price']) ? (float) $validated['resale_price'] : null,
+                isset($validated['repair_cost']) ? (float) $validated['repair_cost'] : null,
+                $validated['approval_signature'] ?? null
+            );
+            return redirect()->route('uniform-return.show', $return->id)->with('success', __('อนุมัติเครดิตซื้อคืนและรับเข้าสต็อกมือสองเรียบร้อยแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function employeeAgreementBuyback(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'agreed' => 'required|boolean',
+            'notes' => 'nullable|string|max:2000',
+        ]);
+        $return = UniformReturn::where('parent_id', parentId())->findOrFail($this->resolveId($id));
+
+        try {
+            $updated = $this->uniformReturnService->recordEmployeeAgreement(
+                $return,
+                (bool) $validated['agreed'],
+                $validated['notes'] ?? null
+            );
+            $msg = $updated->employee_agreed
+                ? __('บันทึกพนักงานตกลงขายคืนแล้ว ส่งต่อรออนุมัติเครดิต')
+                : __('บันทึกพนักงานไม่ตกลงขายคืน และคืนชุดให้พนักงานแล้ว');
+            return redirect()->route('uniform-return.show', $updated->id)->with('success', $msg);
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function sendBackBuyback(Request $request, $id)
+    {
+        if (!Auth::user()->can('approve uniform buyback')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $validated = $request->validate(['sendback_reason' => 'required|string|max:2000']);
+        $return = UniformReturn::where('parent_id', parentId())->findOrFail($this->resolveId($id));
+
+        try {
+            $updated = $this->uniformReturnService->sendBackBuyback($return, (int) Auth::id(), $validated['sendback_reason']);
+            return redirect()->route('uniform-return.show', $updated->id)->with('success', __('ส่งกลับรายการรับซื้อคืนให้คลังแก้ไขแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function resubmitBuyback(Request $request, $id)
+    {
+        if (!Auth::user()->can('manage stock')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $validated = $request->validate([
+            'refund_rate' => 'nullable|numeric|min:0|max:1',
+            'resale_price' => 'nullable|numeric|min:0',
+            'notes' => 'nullable|string|max:2000',
+        ]);
+        $return = UniformReturn::where('parent_id', parentId())->findOrFail($this->resolveId($id));
+
+        try {
+            $updated = $this->uniformReturnService->resubmitBuyback($return, $validated);
+            return redirect()->route('uniform-return.show', $updated->id)->with('success', __('อัปเดตมูลค่าและส่งอนุมัติใหม่เรียบร้อยแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function warehouseIntakeBuyback($id)
+    {
+        if (!Auth::user()->can('manage stock')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $return = UniformReturn::where('parent_id', parentId())->findOrFail($this->resolveId($id));
+
+        try {
+            $updated = $this->uniformReturnService->warehouseIntake($return, (int) Auth::id());
+            return redirect()->route('uniform-return.show', $updated->id)->with('success', __('ตรวจนับและรับเข้าสต็อกมือสอง (-2ND) เรียบร้อยแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function financePayoutBuyback(Request $request, $id)
+    {
+        if (!$this->canVerifyFinance(Auth::user())) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $validator = \Validator::make($request->all(), [
+            'action' => 'required|in:fix_required,payment_pending,paid',
+            'finance_payment_info' => 'nullable|string|max:2000',
+            'finance_payment_proof' => 'nullable|file|mimes:jpg,jpeg,png,pdf,webp|max:5120',
+        ]);
+        if ($validator->fails()) {
+            return redirect()->back()->with('error', $validator->getMessageBag()->first())->withInput();
+        }
+        $return = UniformReturn::where('parent_id', parentId())->findOrFail($this->resolveId($id));
+
+        try {
+            $updated = $this->uniformReturnService->processFinancePayout(
+                $return,
+                (string) $request->input('action'),
+                $request->input('finance_payment_info'),
+                $request->file('finance_payment_proof'),
+                (int) Auth::id()
+            );
+            return redirect()->route('uniform-return.show', $updated->id)->with('success', __('บันทึกสถานะการจ่ายเงินคืนชุดพนักงานเรียบร้อยแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function rejectBuyback(Request $request, int $id)
+    {
+        if (!Auth::user()->can('approve uniform buyback')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $validated = $request->validate(['rejection_reason' => 'required|string|max:2000']);
+        $return = UniformReturn::where('parent_id', parentId())->findOrFail($id);
+
+        if ((int) $return->created_by === (int) Auth::id()) {
+            return redirect()->back()->with('error', __('ผู้จัดทำรายการไม่สามารถอนุมัติหรือปฏิเสธการรับซื้อคืนของตนเองได้'));
+        }
+
+        try {
+            $this->uniformReturnService->rejectBuyback($return, (int) Auth::id(), $validated['rejection_reason']);
+            return redirect()->route('uniform-return.show', $return->id)->with('success', __('ปฏิเสธการรับซื้อคืนชุดเรียบร้อยแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function applyBuybackCredit(int $id)
+    {
+        if (!Auth::user()->can('manage stock')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $return = UniformReturn::where('parent_id', parentId())->findOrFail($id);
+
+        try {
+            $this->uniformReturnService->applyCreditToPayroll($return);
+            return redirect()->route('uniform-return.show', $return->id)->with('success', __('นำเครดิตซื้อคืนไปหักกลบยอด/ส่งบัญชีเรียบร้อยแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    // ==================== FLOW 04: Asset Transfer OP Workflow ====================
+
+    public function createAssetTransferRequest(Request $request, int $id)
+    {
+        $validated = $request->validate([
+            'destination_type' => 'required|in:warehouse,site',
+            'transfer_type' => 'nullable|in:move,withdraw,swap',
+            'to_client_location_id' => 'nullable|exists:client_locations,id',
+            'scheduled_date' => 'nullable|date',
+            'reason' => 'nullable|string|max:2000',
+        ]);
+        $register = UnitAssetRegister::where('parent_id', parentId())->findOrFail($id);
+
+        try {
+            $this->assetTransferWorkflow->createRequest($register, $validated, (int) parentId(), (int) Auth::id());
+            return redirect()->route('unit-asset-register.show', $register->id)->with('success', __('สร้างคำขอคืน/ย้ายอุปกรณ์ประจำหน้างานเรียบร้อยแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function handOverAssetTransfer(Request $request, int $id)
+    {
+        $validated = $request->validate([
+            'serial_numbers' => 'nullable|string|max:2000',
+            'condition_notes' => 'nullable|string|max:2000',
+        ]);
+        $transfer = AssetTransfer::where('parent_id', parentId())->findOrFail($id);
+
+        try {
+            $this->assetTransferWorkflow->handOver($transfer, $validated, (int) Auth::id());
+            return redirect()->back()->with('success', __('บันทึกการส่งมอบอุปกรณ์จากหน้างานแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function receiveAssetTransfer(Request $request, int $id)
+    {
+        $validated = $request->validate([
+            'is_matched' => 'required|boolean',
+            'warehouse_condition' => 'nullable|in:available,repair',
+            'exception_notes' => 'nullable|string|max:2000',
+        ]);
+        $transfer = AssetTransfer::where('parent_id', parentId())->findOrFail($id);
+
+        try {
+            $this->assetTransferWorkflow->receiveAndVerify($transfer, $validated, (int) Auth::id());
+            return redirect()->back()->with('success', __('บันทึกผลการตรวจรับอุปกรณ์เรียบร้อยแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function resolveAssetTransferException(Request $request, int $id)
+    {
+        $validated = $request->validate([
+            'exception_resolution' => 'required|string|max:2000',
+            'warehouse_condition' => 'nullable|in:available,repair',
+        ]);
+        $transfer = AssetTransfer::where('parent_id', parentId())->findOrFail($id);
+
+        try {
+            $this->assetTransferWorkflow->resolveException(
+                $transfer,
+                $validated['exception_resolution'],
+                $validated['warehouse_condition'] ?? null,
+                (int) Auth::id()
+            );
+            return redirect()->back()->with('success', __('บันทึกผลพิจารณาและปิดรายการเรียบร้อยแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    // ==================== FLOW 05: Stock Count 3-Stage + Recount ====================
+
+    public function verifyStockCountStep2(int $id)
+    {
+        if (!Auth::user()->can('verify stock count')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $count = StockCount::where('parent_id', parentId())->findOrFail($id);
+
+        try {
+            $this->stockCountService->verifyStep2($count, (int) Auth::id());
+            return redirect()->route('stock-count.show', $count->id)->with('success', __('บันทึกผลการทวนสอบโดยผู้ตรวจคนที่สองเรียบร้อยแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function approveStockCountAdjustment(int $id)
+    {
+        if (!Auth::user()->can('verify stock count')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $count = StockCount::where('parent_id', parentId())->findOrFail($id);
+
+        try {
+            $this->stockCountService->approveAdjustment($count, (int) Auth::id());
+            return redirect()->route('stock-count.show', $count->id)->with('success', __('อนุมัติปรับยอดสต็อกเรียบร้อยแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function requestStockCountRecount(Request $request, int $id)
+    {
+        if (!Auth::user()->can('verify stock count')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $validated = $request->validate(['reject_reason' => 'required|string|max:2000']);
+        $count = StockCount::where('parent_id', parentId())->findOrFail($id);
+
+        try {
+            $this->stockCountService->requestRecount($count, (int) Auth::id(), $validated['reject_reason']);
+            return redirect()->route('stock-count.show', $count->id)->with('success', __('ส่งกลับใบตรวจนับเพื่อให้นับซ้ำเรียบร้อยแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function holdStockCountAdjustment(Request $request, $id)
+    {
+        if (!Auth::user()->can('verify stock count') && !Auth::user()->can('approve stock count')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $validated = $request->validate(['hold_reason' => 'required|string|max:2000']);
+        $count = StockCount::where('parent_id', parentId())->findOrFail($this->resolveId($id));
+
+        try {
+            $this->stockCountService->holdAdjustment($count, (int) Auth::id(), $validated['hold_reason']);
+            return redirect()->route('stock-count.show', $count->id)->with('success', __('พักรายการตรวจนับ (On Hold) เรียบร้อยแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    // ==================== FLOW 02: Finance 3-Way Match (Wave 5) ====================
+
+    public function verifyThreeWayMatch(Request $request, $id)
+    {
+        if (!$this->canVerifyFinance(Auth::user())) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $validator = \Validator::make($request->all(), [
+            'invoice_no' => 'required|string|max:100',
+            'invoice_amount' => 'required|numeric|min:0',
+            'action' => 'required|in:match,hold',
+            'hold_reason' => 'nullable|string|max:2000',
+            'finance_notes' => 'nullable|string|max:2000',
+        ]);
+        if ($validator->fails()) {
+            return redirect()->back()->with('error', $validator->getMessageBag()->first())->withInput();
+        }
+
+        $gr = GoodsReceipt::where('parent_id', parentId())->findOrFail($this->resolveId($id));
+
+        try {
+            $updated = $this->threeWayMatchService->verifyMatch($gr, $request->only([
+                'invoice_no',
+                'invoice_amount',
+                'action',
+                'hold_reason',
+                'finance_notes',
+            ]), (int) Auth::id());
+
+            $message = $updated->three_way_match_status === 'matched'
+                ? __('ยืนยันการตรวจสอบ 3-Way Match เรียบร้อย')
+                : __('ระงับจ่าย (On Hold) และแจ้งจัดซื้อเรียบร้อย');
+
+            return redirect()
+                ->route('goods-receipt.show', encrypt($updated->id))
+                ->with('success', $message);
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage())->withInput();
+        }
+    }
+
+    public function resubmitThreeWayInvoice(Request $request, $id)
+    {
+        if (!$this->canResubmitInvoice(Auth::user())) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $validator = \Validator::make($request->all(), [
+            'invoice_no' => 'required|string|max:100',
+            'invoice_amount' => 'required|numeric|min:0',
+            'finance_notes' => 'nullable|string|max:2000',
+        ]);
+        if ($validator->fails()) {
+            return redirect()->back()->with('error', $validator->getMessageBag()->first())->withInput();
+        }
+
+        $gr = GoodsReceipt::where('parent_id', parentId())->findOrFail($this->resolveId($id));
+
+        try {
+            $updated = $this->threeWayMatchService->resubmitInvoice($gr, $request->only([
+                'invoice_no',
+                'invoice_amount',
+                'finance_notes',
+            ]), (int) Auth::id());
+
+            return redirect()
+                ->route('goods-receipt.show', encrypt($updated->id))
+                ->with('success', __('ส่งใบแจ้งหนี้ฉบับแก้ไขให้ฝ่ายการเงินตรวจสอบเรียบร้อย'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage())->withInput();
+        }
+    }
+
+    public function recordAp(Request $request, $id)
+    {
+        if (!$this->canVerifyFinance(Auth::user())) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $validator = \Validator::make($request->all(), [
+            'ap_due_date' => 'required|date',
+            'finance_notes' => 'nullable|string|max:2000',
+        ]);
+        if ($validator->fails()) {
+            return redirect()->back()->with('error', $validator->getMessageBag()->first())->withInput();
+        }
+
+        $gr = GoodsReceipt::where('parent_id', parentId())->findOrFail($this->resolveId($id));
+
+        try {
+            $updated = $this->threeWayMatchService->recordAp(
+                $gr,
+                (string) $request->input('ap_due_date'),
+                $request->input('finance_notes'),
+                (int) Auth::id()
+            );
+
+            return redirect()
+                ->route('goods-receipt.show', encrypt($updated->id))
+                ->with('success', __('บันทึกตั้งเจ้าหนี้ (AP) เรียบร้อย'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage())->withInput();
+        }
+    }
+
+    public function confirmPayment(Request $request, $id)
+    {
+        if (!$this->canVerifyFinance(Auth::user())) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $validator = \Validator::make($request->all(), [
+            'payment_proof' => 'nullable|file|mimes:jpg,jpeg,png,pdf,webp|max:5120',
+            'finance_notes' => 'nullable|string|max:2000',
+        ]);
+        if ($validator->fails()) {
+            return redirect()->back()->with('error', $validator->getMessageBag()->first())->withInput();
+        }
+
+        $gr = GoodsReceipt::where('parent_id', parentId())->findOrFail($this->resolveId($id));
+
+        try {
+            $updated = $this->threeWayMatchService->confirmPayment(
+                $gr,
+                $request->file('payment_proof'),
+                $request->input('finance_notes'),
+                (int) Auth::id()
+            );
+
+            return redirect()
+                ->route('goods-receipt.show', encrypt($updated->id))
+                ->with('success', __('บันทึกการชำระเงินเรียบร้อย'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage())->withInput();
+        }
+    }
+
+    private function canVerifyFinance($user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        // Strict Draw.io Finance Swimlane: only Finance/Accounting permissions
+        return $user->can('verify 3way match')
+            || $user->can('manage expense')
+            || $user->can('manage purchase tax report');
+    }
+
+    private function canResubmitInvoice($user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        // Strict Draw.io Purchasing Swimlane: only Purchasing permissions
+        return $user->can('manage purchase order')
+            || $user->can('edit purchase order')
+            || $user->can('create purchase order');
+    }
+
+    private function resolveId($id): int
+    {
+        if (is_numeric($id)) {
+            return (int) $id;
+        }
+
+        return (int) decrypt($id);
+    }
+}

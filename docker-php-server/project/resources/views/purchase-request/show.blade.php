@@ -155,10 +155,50 @@
                             @endif
                         </tfoot>
                     </table>
+                    {{-- Flow 02: Revise / Cancel PR Action Dock --}}
+                    @if (in_array($pr->status, ['draft', 'pending', 'rejected'], true) && Gate::check('edit purchase request'))
+                    <div class="wh-action-dock">
+                        <div class="wh-action-dock-group">
+                            @if ($pr->status === 'rejected')
+                                <form method="POST" action="{{ route('purchase-request.revise', $pr->id) }}" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-warning btn-sm">{{ __('นำกลับไปแก้ไขใบขอซื้อ') }}</button>
+                                </form>
+                            @endif
+                        </div>
+                        <div class="wh-action-dock-group">
+                            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#cancelPrModal">{{ __('ยกเลิกใบขอซื้อ') }}</button>
+                        </div>
+                    </div>
+                    @endif
                 </div>
             </div>
         </div>
     </div>
+
+    @if (in_array($pr->status, ['draft', 'pending', 'rejected'], true) && Gate::check('edit purchase request'))
+    <div class="modal fade" id="cancelPrModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form method="POST" action="{{ route('purchase-request.cancel', $pr->id) }}">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title">{{ __('ยกเลิกใบขอซื้อ (PR)') }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <label class="form-label">{{ __('เหตุผลการยกเลิก') }}</label>
+                        <textarea name="cancel_reason" rows="3" class="form-control" required></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+                        <button type="submit" class="btn btn-danger">{{ __('ยืนยันยกเลิก') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    @endif
 
     @if (in_array($pr->status, ['draft', 'pending']) && Gate::check('edit purchase request'))
     <div class="modal fade" id="rejectModal" tabindex="-1">

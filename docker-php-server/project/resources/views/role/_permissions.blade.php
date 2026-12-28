@@ -242,6 +242,12 @@
         if ($modName === 'stock' && (str_contains($permName, 'count stock') || str_contains($permName, 'stock count'))) {
             $matches = false;
         }
+        if ($modName === 'stock' && str_contains($permName, 'uniform buyback')) {
+            $matches = true;
+        }
+        if ($modName === 'goods receipt' && str_contains($permName, '3way match')) {
+            $matches = true;
+        }
         if ($modName === 'stock count') {
             $matches = str_contains($permName, 'count stock') || str_contains($permName, 'stock count');
         }

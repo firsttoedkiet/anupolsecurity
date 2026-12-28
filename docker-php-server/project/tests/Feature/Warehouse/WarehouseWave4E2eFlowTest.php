@@ -1,0 +1,406 @@
+<?php
+
+namespace Tests\Feature\Warehouse;
+
+use App\Models\AssetTransfer;
+use App\Models\GoodsReceipt;
+use App\Models\GoodsReceiptItem;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseOrderItem;
+use App\Models\PurchaseRequest;
+use App\Models\StockCount;
+use App\Models\StockItem;
+use App\Models\StockRequisition;
+use App\Models\StockRequisitionItem;
+use App\Models\UnitAssetRegister;
+use App\Models\Warehouse;
+use App\Services\AssetTransferWorkflowService;
+use App\Services\GoodsReceiptService;
+use App\Services\StockCountService;
+use App\Services\StockRequisitionE2eService;
+use App\Services\UniformReturnService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
+use InvalidArgumentException;
+use Tests\TestCase;
+
+class WarehouseWave4E2eFlowTest extends TestCase
+{
+    public function test_flow01_reject_loop_partial_disburse_discrepancy_shortage_pr_and_payroll_profit(): void
+    {
+        DB::beginTransaction();
+        try {
+            $item = StockItem::create([
+                'equipment_code' => 'EQ-F01-' . uniqid(),
+                'name' => 'Uniform Shirt F01',
+                'quantity' => 5,
+                'unit_price' => 200,
+                'selling_price' => 350,
+                'guard_deduct_price' => 350,
+                'parent_id' => 1,
+            ]);
+
+            $req = StockRequisition::create([
+                'requisition_no' => 'REQ-F01-' . uniqid(),
+                'requester_id' => 1,
+                'requester_name' => 'Guard A',
+                'purpose' => 'operational',
+                'requisition_date' => now()->toDateString(),
+                'status' => 'submitted',
+                'allow_partial_issue' => true,
+                'payroll_deduction_mode' => 'single',
+                'parent_id' => 1,
+                'created_by' => 1,
+            ]);
+
+            $reqItem = StockRequisitionItem::create([
+                'stock_requisition_id' => $req->id,
+                'stock_item_id' => $item->id,
+                'quantity' => 10,
+                'unit' => 'ชิ้น',
+                'unit_price' => 350,
+            ]);
+
+            $svc = app(StockRequisitionE2eService::class);
+
+            // 1. Reject loop (X) -> editable again
+            $rejected = $svc->reject($req, 2, 'ระบุไซส์ไม่ครบ');
+            $this->assertSame('rejected', $rejected->status);
+            $this->assertTrue($rejected->canEdit());
+
+            // 2. Re-approve and partial disburse (3 of 10 via post)
+            $rejected->status = 'approved';
+            $rejected->save();
+
+            $partial = $svc->disburse($rejected, 2, [$reqItem->id => 3], 'post');
+            $this->assertSame('partially_disbursed', $partial->status);
+            $this->assertSame('post', $partial->delivery_method);
+            $this->assertSame(2, (int) StockItem::findOrFail($item->id)->quantity); // 5 - 3
+            $this->assertSame(600.0, (float) $partial->total_cost_amount);   // 3 * 200
+            $this->assertSame(450.0, (float) $partial->total_profit_amount); // 3 * (350 - 200)
+
+            // 3. Recipient reports discrepancy (received 2 instead of 3)
+            $reported = $svc->reportDiscrepancy($partial, 1, 'short', [$reqItem->id => 2], 'ได้รับเพียง 2 ตัว ขาด 1 ตัว');
+            $this->assertSame('reported', $reported->discrepancy_status);
+            $this->assertSame(1, (int) $reported->items->first()->shortage_qty);
+
+            // 4. Create Shortage PR directly from requisition (Flow 01 -> Flow 02)
+            $pr = $svc->createShortagePrFromRequisition($reported, 2);
+            $this->assertSame($reported->id, (int) $pr->stock_requisition_id);
+            $this->assertSame(1, (int) $pr->items->first()->quantity);
+
+            // 5. Resolve discrepancy & confirm payroll deduction + profit
+            $resolved = $svc->resolveDiscrepancy($reported, 2, 'create_shortage_pr', 'เปิด PR แล้ว');
+            $this->assertSame('resolved', $resolved->discrepancy_status);
+
+            $paid = $svc->confirmPayrollDeductionAndNotify($resolved, 2, '2026-12');
+            $this->assertSame('2026-12', $paid->payroll_period);
+            $this->assertNotNull($paid->payroll_notified_at);
+            $this->assertSame(450.0, (float) $paid->total_profit_amount);
+        } finally {
+            DB::rollBack();
+        }
+    }
+
+    public function test_flow02_quarantine_does_not_enter_stock_and_full_po_notifies_requisition(): void
+    {
+        DB::beginTransaction();
+        try {
+            $item = StockItem::create([
+                'equipment_code' => 'EQ-F02-' . uniqid(),
+                'name' => 'Boots F02',
+                'quantity' => 10,
+                'unit_price' => 400,
+                'parent_id' => 1,
+            ]);
+
+            $req = StockRequisition::create([
+                'requisition_no' => 'REQ-F02-' . uniqid(),
+                'requester_id' => 1,
+                'requester_name' => 'Guard B',
+                'purpose' => 'operational',
+                'requisition_date' => now()->toDateString(),
+                'status' => 'approved',
+                'parent_id' => 1,
+                'created_by' => 1,
+            ]);
+
+            $pr = PurchaseRequest::create([
+                'document_no' => 'FM-F02-' . uniqid(),
+                'reference_no' => 'PR-F02-' . uniqid(),
+                'department' => 'คลังสินค้า',
+                'requester_id' => 1,
+                'stock_requisition_id' => $req->id,
+                'requester_name' => 'Warehouse',
+                'request_date' => now()->toDateString(),
+                'status' => 'submitted',
+                'parent_id' => 1,
+                'created_by' => 1,
+            ]);
+
+            $po = PurchaseOrder::create([
+                'document_no' => 'FM-PO-' . uniqid(),
+                'reference_no' => 'PO-F02-' . uniqid(),
+                'to' => 'Vendor X',
+                'order_date' => now()->toDateString(),
+                'status' => 'submitted',
+                'purchase_request_id' => $pr->id,
+                'parent_id' => 1,
+                'created_by' => 1,
+            ]);
+
+            $poItem = PurchaseOrderItem::create([
+                'purchase_order_id' => $po->id,
+                'stock_item_id' => $item->id,
+                'item_name' => $item->name,
+                'quantity' => 5,
+                'unit' => 'คู่',
+                'unit_price' => 400,
+            ]);
+
+            $gr = GoodsReceipt::create([
+                'reference_no' => 'GR-F02-' . uniqid(),
+                'purchase_order_id' => $po->id,
+                'receipt_date' => now()->toDateString(),
+                'received_by' => 1,
+                'status' => 'draft',
+                'parent_id' => 1,
+                'created_by' => 1,
+            ]);
+
+            GoodsReceiptItem::create([
+                'goods_receipt_id' => $gr->id,
+                'purchase_order_item_id' => $poItem->id,
+                'stock_item_id' => $item->id,
+                'item_name' => $item->name,
+                'unit' => 'คู่',
+                'order_quantity' => 5,
+                'received_quantity' => 5,
+                'quarantine_qty' => 2,
+                'inspection_status' => 'partial',
+                'unit_price' => 400,
+            ]);
+
+            app(GoodsReceiptService::class)->confirmReceipt($gr, 1);
+
+            // Only received_quantity (5) added to stock, NOT quarantine_qty (2)
+            $this->assertSame(15, (int) StockItem::findOrFail($item->id)->quantity);
+            $this->assertTrue($po->fresh('items')->isFullyReceived());
+        } finally {
+            DB::rollBack();
+        }
+    }
+
+    public function test_flow03_uniform_buyback_inspection_approval_maker_ne_approver_and_credit(): void
+    {
+        DB::beginTransaction();
+        try {
+            $item = StockItem::create([
+                'equipment_code' => 'EQ-F03-' . uniqid(),
+                'name' => 'Uniform Pants F03',
+                'quantity' => 10,
+                'unit_price' => 300,
+                'selling_price' => 500,
+                'guard_deduct_price' => 500,
+                'parent_id' => 1,
+            ]);
+
+            $svc = app(UniformReturnService::class);
+
+            // 1. Condition rejected -> no credit, no -2ND stock
+            $rejectedCond = $svc->submitBuybackRequest([
+                'guard_user_id' => 1,
+                'stock_item_id' => $item->id,
+                'quantity' => 1,
+                'condition_status' => 'rejected',
+                'rejection_reason' => 'ขาดชำรุดไม่สามารถใช้งานต่อได้',
+                'disposition_notes' => 'ส่งคืนพนักงาน',
+            ], 1, 10);
+            $this->assertSame('rejected', $rejectedCond->approval_status);
+            $this->assertSame(0.0, (float) $rejectedCond->credit_amount);
+            $this->assertNull($rejectedCond->second_hand_stock_item_id);
+
+            // 2. Usable -> pending approval
+            $pending = $svc->submitBuybackRequest([
+                'guard_user_id' => 1,
+                'stock_item_id' => $item->id,
+                'quantity' => 2,
+                'condition_status' => 'usable',
+                'original_price' => 500,
+                'refund_rate' => 0.5,
+                'resale_price' => 300,
+            ], 1, 10);
+            $this->assertSame('pending', $pending->approval_status);
+
+            // Same proposer cannot approve (Maker != Approver)
+            $blocked = false;
+            try {
+                $svc->approveBuyback($pending, 10);
+            } catch (InvalidArgumentException $e) {
+                $blocked = true;
+            }
+            $this->assertTrue($blocked);
+
+            // Different approver approves -> credit 500, -2ND stock +2 with unit cost = 250
+            $approved = $svc->approveBuyback($pending, 20);
+            $this->assertSame('approved', $approved->approval_status);
+            $this->assertSame(500.0, (float) $approved->credit_amount);
+            $secondHand = StockItem::findOrFail($approved->second_hand_stock_item_id);
+            $this->assertSame(2, (int) $secondHand->quantity);
+            $this->assertSame(250.0, (float) $secondHand->unit_price);
+            $this->assertSame(300.0, (float) $secondHand->selling_price);
+
+            // Apply credit to payroll
+            $applied = $svc->applyCreditToPayroll($approved);
+            $this->assertTrue($applied->credit_applied_to_payroll);
+            $this->assertSame('settled', $applied->accounting_status);
+        } finally {
+            DB::rollBack();
+        }
+    }
+
+    public function test_flow04_asset_transfer_op_workflow_exception_and_warehouse_repair(): void
+    {
+        DB::beginTransaction();
+        try {
+            $reg = UnitAssetRegister::create([
+                'parent_id' => 1,
+                'company_name' => 'Client Co.',
+                'unit_name' => 'Site A',
+                'check_date' => now()->toDateString(),
+            ]);
+
+            $svc = app(AssetTransferWorkflowService::class);
+
+            $req = $svc->createRequest($reg, [
+                'destination_type' => 'warehouse',
+                'transfer_type' => AssetTransfer::TYPE_WITHDRAW,
+                'scheduled_date' => now()->addDay()->toDateString(),
+                'reason' => 'ปิดหน่วยงาน Site A',
+            ], 1, 10);
+            $this->assertSame('requested', $req->status);
+            $this->assertStringStartsWith('ATR-', $req->request_no);
+
+            $handed = $svc->handOver($req, [
+                'serial_numbers' => 'SN-001, SN-002',
+                'condition_notes' => 'วิทยุ 2 เครื่อง หน้าจอร้าว 1 เครื่อง',
+            ], 11);
+            $this->assertSame('handed_over', $handed->status);
+
+            // Warehouse reports mismatch -> exception
+            $exc = $svc->receiveAndVerify($handed, [
+                'is_matched' => false,
+                'exception_notes' => 'พบวิทยุชำรุด 1 เครื่อง ต้องส่งซ่อม',
+            ], 12);
+            $this->assertSame('exception', $exc->status);
+
+            // Management resolves -> enters warehouse as 'repair'
+            $done = $svc->resolveException($exc, 'รับเข้าคลังสถานะรอซ่อม', 'repair', 13);
+            $this->assertSame('completed', $done->status);
+            $this->assertSame('repair', $done->warehouse_condition);
+        } finally {
+            DB::rollBack();
+        }
+    }
+
+    public function test_flow05_stock_count_3stage_roles_recount_loop_and_stock_adjustment(): void
+    {
+        DB::beginTransaction();
+        try {
+            $wh = Warehouse::create([
+                'name' => 'WH-F05-' . uniqid(),
+                'code' => 'WF5-' . substr(uniqid(), -4),
+                'parent_id' => 1,
+            ]);
+
+            $item = StockItem::create([
+                'equipment_code' => 'EQ-F05-' . uniqid(),
+                'name' => 'Flashlight F05',
+                'quantity' => 20,
+                'unit_price' => 150,
+                'warehouse_id' => $wh->id,
+                'parent_id' => 1,
+            ]);
+
+            $svc = app(StockCountService::class);
+            $count = $svc->createCount($wh->id, now()->toDateString(), 100, 1, 100);
+            $countItem = $count->items->first();
+
+            // Counter (200) counts 18 (diff -2) with condition 'repair'
+            $counted = $svc->recordCount($count, [
+                $countItem->id => [
+                    'counted_qty' => 18,
+                    'item_condition' => 'repair',
+                    'adjustment_reason' => 'ชำรุด 2 ชิ้น',
+                ],
+            ], 200);
+            $this->assertSame('counted', $counted->status);
+            $this->assertSame('repair', $counted->items->first()->item_condition);
+
+            // Verifier (300) requests recount -> status 'recount', recount_count = 1
+            $recount = $svc->requestRecount($counted, 300, 'ขอนับซ้ำชั้น B');
+            $this->assertSame('recount', $recount->status);
+            $this->assertSame(1, (int) $recount->recount_count);
+
+            // Counter (200) recounts 19 (diff -1)
+            $recounted = $svc->recordCount($recount, [
+                $countItem->id => ['counted_qty' => 19, 'adjustment_reason' => 'พบเพิ่ม 1 ชิ้น หาย 1 ชิ้น'],
+            ], 200);
+            $this->assertSame('counted', $recounted->status);
+
+            // Step 2: Verifier (300) confirms -> moves to verified_pending_approval (stock still 20!)
+            $step2 = $svc->verifyStep2($recounted, 300);
+            $this->assertSame('verified_pending_approval', $step2->status);
+            $this->assertSame(20, (int) StockItem::findOrFail($item->id)->quantity);
+
+            // Verifier (300) cannot be Final Approver
+            $sameBlocked = false;
+            try {
+                $svc->approveAdjustment($step2, 300);
+            } catch (InvalidArgumentException $e) {
+                $sameBlocked = true;
+            }
+            $this->assertTrue($sameBlocked);
+
+            // Step 3: Final Approver (400) approves -> stock adjusted to 19
+            $final = $svc->approveAdjustment($step2, 400);
+            $this->assertSame('verified', $final->status);
+            $this->assertSame(400, (int) $final->approved_by);
+            $this->assertSame(19, (int) StockItem::findOrFail($item->id)->quantity);
+        } finally {
+            DB::rollBack();
+        }
+    }
+
+    public function test_wave4_routes_are_registered(): void
+    {
+        $routes = [
+            'stock-requisition.reject',
+            'stock-requisition.disburse-partial',
+            'stock-requisition.report-discrepancy',
+            'stock-requisition.resolve-discrepancy',
+            'stock-requisition.shortage-pr',
+            'stock-requisition.confirm-payroll',
+            'purchase-request.revise',
+            'purchase-request.cancel',
+            'purchase-order.revise',
+            'purchase-order.cancel',
+            'uniform-return.employee-history',
+            'uniform-return.submit-buyback',
+            'uniform-return.approve-buyback',
+            'uniform-return.reject-buyback',
+            'uniform-return.apply-credit',
+            'unit-asset-register.transfer-request',
+            'asset-transfer.handover',
+            'asset-transfer.verify-receive',
+            'asset-transfer.resolve-exception',
+            'stock-count.verify-step2',
+            'stock-count.approve-adjustment',
+            'stock-count.recount',
+        ];
+
+        foreach ($routes as $name) {
+            $this->assertTrue(Route::has($name), "Route {$name} should be registered.");
+        }
+    }
+}

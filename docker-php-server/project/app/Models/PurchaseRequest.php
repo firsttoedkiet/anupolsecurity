@@ -15,6 +15,7 @@ class PurchaseRequest extends Model
         'reference_no',
         'department',
         'requester_id',
+        'stock_requisition_id',
         'requester_name',
         'request_date',
         'is_vat_applicable',
@@ -24,6 +25,9 @@ class PurchaseRequest extends Model
         'reviewer_signature',
         'approver_signature',
         'reject_reason',
+        'cancel_reason',
+        'cancelled_by',
+        'cancelled_at',
         'parent_id',
         'created_by',
     ];
@@ -31,6 +35,7 @@ class PurchaseRequest extends Model
     protected $casts = [
         'request_date' => 'date',
         'is_vat_applicable' => 'boolean',
+        'cancelled_at' => 'datetime',
     ];
 
     public static $statuses = [
@@ -38,7 +43,13 @@ class PurchaseRequest extends Model
         'pending' => 'รอเอกสารที่เซ็นแล้ว',
         'submitted' => 'ส่งแล้ว',
         'rejected' => 'ปฏิเสธ',
+        'cancelled' => 'ยกเลิก',
     ];
+
+    public function stockRequisition()
+    {
+        return $this->belongsTo(StockRequisition::class);
+    }
 
     public function requester()
     {

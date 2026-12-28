@@ -149,11 +149,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/stock-requisition/{id}', [ApiStockRequisitionController::class, 'show']);
     Route::post('/stock-requisition/{id}/upload-received', [ApiStockRequisitionController::class, 'uploadReceived']);
     Route::post('/stock-requisition/{id}/receive', [ApiStockRequisitionController::class, 'receive']);
+    Route::post('/stock-requisition/{id}/confirm-receipt', [ApiStockRequisitionController::class, 'confirmReceipt']);
+    Route::post('/stock-requisition/{id}/report-discrepancy', [ApiStockRequisitionController::class, 'reportDiscrepancy']);
 
     Route::get('/stock-requisition/manager/list', [ApiStockRequisitionController::class, 'managerList']);
     Route::get('/stock-requisition/manager/{id}', [ApiStockRequisitionController::class, 'managerShow']);
     Route::post('/stock-requisition/manager/{id}/upload-signed', [ApiStockRequisitionController::class, 'managerUploadSigned']);
     Route::post('/stock-requisition/manager/{id}/disburse', [ApiStockRequisitionController::class, 'managerDisburse']);
+    Route::post('/stock-requisition/manager/{id}/confirm-receipt', [ApiStockRequisitionController::class, 'confirmReceipt']);
+    Route::post('/stock-requisition/manager/{id}/report-discrepancy', [ApiStockRequisitionController::class, 'reportDiscrepancy']);
 
     Route::get('/stock-barcode/lookup', [ApiStockBarcodeController::class, 'lookup']);
     Route::post('/stock-barcode/action', [ApiStockBarcodeController::class, 'scanAction']);

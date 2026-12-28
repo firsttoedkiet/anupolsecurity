@@ -72,16 +72,21 @@
                                 $poBadgeClass = match($po->status) {
                                     'submitted' => 'primary',
                                     'pending' => 'warning',
+                                    'pending_executive_approval' => 'info',
                                     'emergency_pending_approval' => 'danger',
                                     'closed' => 'dark',
                                     'rejected' => 'danger',
                                     default => 'secondary',
                                 };
                                 $poStatusLabel = \App\Models\PurchaseOrder::$statuses[$po->status] ?? match($po->status) {
+                                    'pending_executive_approval' => __('รอผู้บริหารอนุมัติ'),
                                     'emergency_pending_approval' => __('รอการอนุมัติย้อนหลัง'),
                                     'closed' => __('ปิดใบสั่งซื้อ (รับไม่ครบ)'),
                                     default => $po->status,
                                 };
+                                $isPoMaker = (int) $po->created_by === (int) Auth::id();
+                                $canHeadApprovePo = Gate::check('approve purchase order') && !$isPoMaker;
+                                $canExecApprovePo = Gate::check('executive approve purchase order') && !$isPoMaker;
                             @endphp
                             <span class="badge bg-{{ $poBadgeClass }}">
                                 {{ $poStatusLabel }}
@@ -94,6 +99,22 @@
                                 <button type="submit" class="btn btn-primary btn-sm">{{ __('ส่งใบสั่งซื้อ') }}</button>
                                 {!! \Collective\Html\FormFacade::close() !!}
                                 <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectModal">{{ __('ปฏิเสธ') }}</button>
+                            @endif
+                            @if (in_array($po->status, ['draft', 'pending'], true) && $canHeadApprovePo)
+                                <form method="POST" action="{{ route('purchase-order.head-approve', $po->id) }}" class="d-inline" onsubmit="return confirm('{{ __('ยืนยันการอนุมัติใบสั่งซื้อโดยหัวหน้าคลังและส่งต่อผู้บริหาร?') }}');">
+                                    @csrf
+                                    <button type="submit" class="btn btn-primary btn-sm">
+                                        <i class="ti ti-check me-1"></i>{{ __('หัวหน้าคลังอนุมัติ') }}
+                                    </button>
+                                </form>
+                            @endif
+                            @if ($po->status === 'pending_executive_approval' && $canExecApprovePo)
+                                <form method="POST" action="{{ route('purchase-order.executive-approve', $po->id) }}" class="d-inline" onsubmit="return confirm('{{ __('ยืนยันการอนุมัติใบสั่งซื้อขั้นสุดท้ายโดยผู้บริหาร?') }}');">
+                                    @csrf
+                                    <button type="submit" class="btn btn-success btn-sm">
+                                        <i class="ti ti-shield-check me-1"></i>{{ __('ผู้บริหารอนุมัติ') }}
+                                    </button>
+                                </form>
                             @endif
                             @if ($po->status === 'pending' && Gate::check('edit purchase order'))
                                 <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectModal">{{ __('ปฏิเสธ') }}</button>
@@ -122,6 +143,35 @@
                     </div>
                 </div>
                 <div class="card-body">
+                    {{-- Flow 02: 2-Tier PO Approval Stepper --}}
+                    @php
+                        $poStage = match ($po->status) {
+                            'draft' => 1,
+                            'pending' => 2,
+                            'pending_executive_approval' => 3,
+                            'submitted', 'closed', 'emergency_pending_approval' => 4,
+                            'rejected' => -1,
+                            default => 1,
+                        };
+                    @endphp
+                    <div class="wh-stepper mb-3">
+                        <div class="wh-step {{ $poStage >= 2 ? 'is-done' : ($poStage === 1 ? 'is-active' : 'is-alert') }}">
+                            <span class="wh-step-dot">1</span>{{ __('จัดทำ PO') }}
+                        </div>
+                        <span class="wh-step-sep"></span>
+                        <div class="wh-step {{ $poStage >= 3 ? 'is-done' : ($poStage === 2 ? 'is-active' : ($poStage === -1 ? 'is-alert' : '')) }}">
+                            <span class="wh-step-dot">2</span>{{ __('หัวหน้าคลังอนุมัติ') }}
+                        </div>
+                        <span class="wh-step-sep"></span>
+                        <div class="wh-step {{ $poStage >= 4 ? 'is-done' : ($poStage === 3 ? 'is-active' : '') }}">
+                            <span class="wh-step-dot">3</span>{{ __('ผู้บริหารอนุมัติ') }}
+                        </div>
+                        <span class="wh-step-sep"></span>
+                        <div class="wh-step {{ $poStage >= 4 ? 'is-done' : '' }}">
+                            <span class="wh-step-dot">4</span>{{ __('ส่งผู้ขาย') }}
+                        </div>
+                    </div>
+
                     @if ($po->purchaseRequest)
                     <div class="alert alert-info mb-3">
                         <i class="ti ti-link"></i> {{ __('อ้างอิงจากใบขอสั่งซื้อ') }}:
@@ -163,11 +213,27 @@
                         <div class="col-md-4"><strong>{{ __('ผู้เสนอการสั่งซื้อ') }}:</strong> {{ $po->proposer ?? '-' }}</div>
                     </div>
                     <div class="row mb-3">
-                        <div class="col-md-12">
+                        <div class="col-md-6">
                             <strong>{{ __('ภาษีมูลค่าเพิ่ม (VAT)') }}:</strong>
                             {{ $po->is_vat_applicable ? __('มี VAT') : __('ไม่มี VAT') }}
                             @if ($po->is_vat_applicable)
                                 <span class="text-muted">({{ number_format((float) config('vat.rate', 0.07) * 100, 0) }}%)</span>
+                            @endif
+                        </div>
+                        <div class="col-md-6">
+                            @php
+                                $poTermType = $po->payment_term_type ?? 'credit';
+                            @endphp
+                            <strong>{{ __('ประเภทการชำระเงิน') }}:</strong>
+                            @if ($poTermType === 'cod')
+                                <span class="badge bg-warning text-dark ms-1">{{ __('ชำระเมื่อรับสินค้า (COD)') }}</span>
+                            @else
+                                <span class="badge bg-info text-dark ms-1">
+                                    {{ __('เครดิต (วางบิล / AP)') }}
+                                    @if (!empty($po->credit_days))
+                                        ({{ $po->credit_days }} {{ __('วัน') }})
+                                    @endif
+                                </span>
                             @endif
                         </div>
                     </div>
@@ -239,6 +305,21 @@
                             @endif
                         </tfoot>
                     </table>
+                    @if (in_array($po->status, ['draft', 'pending', 'rejected'], true) && Gate::check('edit purchase order'))
+                    <div class="wh-action-dock">
+                        <div class="wh-action-dock-group">
+                            @if ($po->status === 'rejected')
+                                <form method="POST" action="{{ route('purchase-order.revise', $po->id) }}" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-warning btn-sm">{{ __('นำกลับไปแก้ไขใบสั่งซื้อ') }}</button>
+                                </form>
+                            @endif
+                        </div>
+                        <div class="wh-action-dock-group">
+                            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#cancelPoModal">{{ __('ยกเลิกใบสั่งซื้อ') }}</button>
+                        </div>
+                    </div>
+                    @endif
                 </div>
             </div>
         </div>
@@ -284,6 +365,29 @@
                     <button type="submit" class="btn btn-dark">{{ __('ยืนยันปิดใบสั่งซื้อ') }}</button>
                 </div>
                 {{ \Collective\Html\FormFacade::close() }}
+            </div>
+        </div>
+    </div>
+    @endif
+    @if (in_array($po->status, ['draft', 'pending', 'rejected'], true) && Gate::check('edit purchase order'))
+    <div class="modal fade" id="cancelPoModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form method="POST" action="{{ route('purchase-order.cancel', $po->id) }}">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title">{{ __('ยกเลิกใบสั่งซื้อ (PO)') }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <label class="form-label">{{ __('เหตุผลการยกเลิก') }}</label>
+                        <textarea name="cancel_reason" rows="3" class="form-control" required></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+                        <button type="submit" class="btn btn-danger">{{ __('ยืนยันยกเลิก') }}</button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>

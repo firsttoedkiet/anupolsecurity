@@ -309,13 +309,14 @@ class LeaveService
             $leave->hourly_leave_date = $request->hourly_leave_date;
             $leave->hourly_from_time = $request->hourly_from_time;
             $leave->hourly_to_time = $request->hourly_to_time;
-            $leave->hourly_hours = $request->hourly_hours;
+            $leave->hourly_hours = round(\Carbon\Carbon::parse($request->hourly_from_time)
+                ->diffInMinutes(\Carbon\Carbon::parse($request->hourly_to_time)) / 60, 2);
             $leave->total_days = 0;
             $leave->return_to_work_date = null;
         } else {
             $leave->start_date = $request->start_date;
             $leave->end_date = $request->end_date;
-            $leave->total_days = \Carbon\Carbon::parse($request->start_date)->diffInDays(\Carbon\Carbon::parse($request->end_date)) + 1;
+            $leave->total_days = $leave->leave_unit === 'half_day' ? 0.5 : \Carbon\Carbon::parse($request->start_date)->diffInDays(\Carbon\Carbon::parse($request->end_date)) + 1;
             $leave->return_to_work_date = $request->return_to_work_date;
             $leave->hourly_leave_date = $leave->hourly_from_time = $leave->hourly_to_time = $leave->hourly_hours = null;
         }
@@ -327,18 +328,20 @@ class LeaveService
     public function storeValidationRules(Request $request): array
     {
         $rules = [
-            'reason' => 'required',
+            'reason' => 'required|string|max:1000',
             // TOR SYS-17: in ตาม catalog ของ tenant (เดิม web ไม่ validate field นี้เลย)
-            'leave_type' => 'nullable|in:' . implode(',', LeaveTypeCatalog::values()),
+            'leave_type' => 'required|in:' . implode(',', LeaveTypeCatalog::values()),
+            'leave_unit' => 'sometimes|in:day,half_day,hour',
         ];
 
-        if ($request->input('leave_unit') === 'hour') {
+        $leaveUnit = $request->input('leave_unit', 'day');
+        if ($leaveUnit === 'hour') {
             $rules['hourly_leave_date'] = 'required|date';
-            $rules['hourly_from_time'] = 'required';
-            $rules['hourly_to_time'] = 'required';
+            $rules['hourly_from_time'] = 'required|date_format:H:i';
+            $rules['hourly_to_time'] = 'required|date_format:H:i|after:hourly_from_time';
         } else {
             $rules['start_date'] = 'required|date';
-            $rules['end_date'] = 'required|date|after_or_equal:start_date';
+            $rules['end_date'] = $leaveUnit === 'half_day' ? 'required|date|same:start_date' : 'required|date|after_or_equal:start_date';
         }
 
         return $rules;
@@ -351,17 +354,18 @@ class LeaveService
     {
         $rules = [
             'leave_type' => 'required|in:' . implode(',', LeaveTypeCatalog::values((int) $user->parent_id)),
+            'leave_unit' => 'sometimes|in:day,half_day,hour',
             'reason' => 'required|string|max:1000',
             'attachment' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:' . fileMaxKb('document'),
         ];
 
         if ($leaveUnit === 'hour') {
             $rules['hourly_leave_date'] = 'required|date';
-            $rules['hourly_from_time'] = 'required';
-            $rules['hourly_to_time'] = 'required';
+            $rules['hourly_from_time'] = 'required|date_format:H:i';
+            $rules['hourly_to_time'] = 'required|date_format:H:i|after:hourly_from_time';
         } else {
             $rules['start_date'] = 'required|date';
-            $rules['end_date'] = 'required|date|after_or_equal:start_date';
+            $rules['end_date'] = $leaveUnit === 'half_day' ? 'required|date|same:start_date' : 'required|date|after_or_equal:start_date';
         }
 
         $rules['signature_applicant'] = 'required|string|max:750000';

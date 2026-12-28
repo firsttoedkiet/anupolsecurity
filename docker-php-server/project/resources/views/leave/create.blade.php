@@ -72,6 +72,7 @@
                 <div class="col-md-6">
                     <label class="form-label small text-muted">{{ __('รูปแบบการลา') }}</label>
                     {!! Form::select('leave_unit', [
+                        'half_day' => __('ครึ่งวัน'),
                         'day' => __('ลาวัน'),
                         'hour' => __('ลาชั่วโมง'),
                     ], 'day', ['class' => 'form-select', 'id' => 'leave_unit']) !!}
@@ -149,10 +150,7 @@
             <div class="row g-3">
                 <div class="col-md-6">
                     <label class="form-label small text-muted">{{ __('Status') }}</label>
-                    {!! Form::select('status', leaveStatus(), null, [
-                        'class' => 'form-select basic-select hidesearch',
-                        'required' => 'required',
-                    ]) !!}
+                    {{ __($leave->status ?? "Pending") }}
                 </div>
             </div>
         </div>

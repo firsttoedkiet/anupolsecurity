@@ -5,6 +5,8 @@
 2. `2026_12_25_030000_add_holidays_and_min_profit_to_general_settings` — general_settings: holidays, min_profit_percent
 3. `2026_12_25_031000_add_cost_per_month_to_quotation_items` — quotation_items: cost_per_month
 4. `2026_12_25_040000_add_dashboard_widgets_to_users` — users: dashboard_widgets
+5. `2026_12_28_100000_add_holiday_work_positions_to_general_settings` — (batch 7.3) general_settings: holiday_work_positions
+6. `2026_12_28_100100_add_open_on_public_holidays_to_client_locations` — (batch 7.3) client_locations: open_on_public_holidays (default 1 = เปิด)
 
 ## หลัง deploy
 - `php artisan config:clear && php artisan route:clear && php artisan view:clear`
@@ -21,8 +23,16 @@
   โดยคงรูป string เดิม (แอป display ตรง ๆ ไม่ต้องแก้แอป) — **field machine-readable**
   (`Y-m-d`, `_ymd`, `today`, ISO ใน raw model) **คง ค.ศ. ตาม contract เดิม** เพราะแอปอาจ
   parse/sendกลับ หรือคำนวณต่อ — ถ้าทีม mobile จะให้อันใดเป็น พ.ศ. เพิ่ม แจ้งมาเป็นราย field
-- **วันหยุด**: catalog + จอตั้งค่าแล้ว แต่ logic ผู้ใช้ (ใครได้หยุดจริง — ออฟฟิต/รปภ.)
-  รอ owner decision ตามที่ flag ไว้ใน HelpRegistry/code comment
+- **วันหยุด (ปิดแล้วใน batch 7.3)**: owner decision 2026-12-28 — ครอบคลุมทั้งออฟฟิศ+หน้างาน,
+  รปภ. ทำงานปกติที่ site "เปิดทำการวันหยุด" (toggle ใหม่ในจอ client, default เปิด = พฤติกรรมเดิม),
+  site ปิด = วันหยุด, ออฟฟิศหยุดอัตโนมัติยกเว้น type ที่ติ๊กใน General Settings (คอลัมน์ใหม่
+  holiday_work_positions) — logic ผูกแล้วกับ: รายงานสาย-ขาด รปภ. (web+API managerTracking),
+  assignment tracking (web), flags in UserTimeAttendanceMobileService (+field is_holiday/holiday_name
+  ใน response — แอปเก่า ignore ได้), LINE notify (late/absent/lineup), ป้าย 🏷 ในตารางสเวด
+  (ไม่บล็อก ตามคำสั่ง) — **ขั้น 2 ค่าจ้างทำงานวันหยุด ยังรอสูตร owner** (สังเกต: HrRecord kind='holiday'
+  + payrolls.slip_holiday_pay มีอยู่ก่อนแล้ว คนละ concept — ควร reconcile ตอนทำขั้น 2)
+  - ⚠️ deploy: รัน migration ทั้ง 2 ตัวก่อน — ถ้าโค้ดนำหน้า migration query ไม่ crash
+    (HolidayPolicy::siteSelectColumns เช็ค hasColumn) แต่ toggle จะยังไม่มีผลจนกว่าจะรัน (ตัดสินตาม type ไปก่อน)
 
 ### 6.16 — SYS-19 uptime hardening (compose + health)
 - **`GET /up`** (HealthController, public ไม่มี auth): ตรวจ DB `select 1` + storageWritable →

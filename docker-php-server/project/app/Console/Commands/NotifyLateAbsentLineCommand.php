@@ -189,7 +189,7 @@ class NotifyLateAbsentLineCommand extends Command
             ->select(
                 'schedulings.guard_id',
                 'user_guards.type as guard_type',
-                'client_locations.open_on_public_holidays as site_open_holiday'
+                ...HolidayPolicy::siteSelectColumns()
             )
             ->join('duty_working_times', function ($join) use ($dayName, $parentId, $dutyTimeId) {
                 $join->on('duty_working_times.duty_time_id', '=', 'schedulings.duty_time')
@@ -313,8 +313,8 @@ class NotifyLateAbsentLineCommand extends Command
                 'user_clients.name as client_name',
                 'client_locations.site_name',
                 'client_locations.location as location_name',
-                'client_locations.open_on_public_holidays as site_open_holiday',
-                'duty_working_times.from_time'
+                'duty_working_times.from_time',
+                ...HolidayPolicy::siteSelectColumns()
             )
             ->leftJoin('users as user_clients', 'user_clients.id', '=', 'schedulings.client')
             ->leftJoin('client_locations', 'client_locations.id', '=', 'schedulings.location')

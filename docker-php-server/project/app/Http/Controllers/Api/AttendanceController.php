@@ -749,10 +749,10 @@ class AttendanceController extends Controller
                 'user_clients.name as client_name',
                 'client_locations.site_name',
                 'client_locations.location as location_name',
-                'client_locations.open_on_public_holidays as site_open_holiday',
                 'duty_times.title as duty_name',
                 'duty_working_times.from_time',
-                'duty_working_times.to_time'
+                'duty_working_times.to_time',
+                ...\App\Support\HolidayPolicy::siteSelectColumns()
             )
             ->join('duty_working_times', function ($join) use ($dayName, $pid) {
                 $join->on('duty_working_times.duty_time_id', '=', 'schedulings.duty_time')

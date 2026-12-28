@@ -266,7 +266,7 @@ class StockRequisitionController extends Controller
 
             $redirect = redirect()->route('stock-requisition.edit', encrypt($req->id))->with('success', __('สร้างใบเบิกเรียบร้อย'));
             if ($shortageWarnings !== []) {
-                $redirect->with('warning', __('สินค้าบางรายการสต็อกไม่เพียงพอ: :items — สามารถกดเปิดใบขอซื้อเฉพาะส่วนขาด (Flow 02) ได้จากหน้ารายละเอียดใบเบิก', [
+                $redirect->with('warning', __('ของในคลังไม่พอ: :items เมื่อส่งใบเบิกแล้ว ระบบจะแจ้งจัดซื้อให้', [
                     'items' => implode(', ', $shortageWarnings),
                 ]));
             }
@@ -283,7 +283,12 @@ class StockRequisitionController extends Controller
             $req = StockRequisition::with(['requester', 'warehouse', 'items.stockItem', 'approver', 'disburser', 'receiver'])
                 ->where('parent_id', parentId())
                 ->findOrFail($id);
-            return view('stock-requisition.show', compact('req'));
+            // ยอดคงเหลือแสดงเฉพาะผู้ที่ต้องตัดสินใจเรื่องของขาด
+            $stockShortages = in_array($req->status, ['pending', 'submitted'], true)
+                && \Auth::user()->canAny(['manage stock', 'approve stock requisition', 'create purchase request'])
+                    ? app(\App\Services\StockRequisitionE2eService::class)->stockShortages($req)
+                    : [];
+            return view('stock-requisition.show', compact('req', 'stockShortages'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
     }
@@ -439,7 +444,7 @@ class StockRequisitionController extends Controller
                 ? __('แก้ไขใบเบิกแล้ว ต้องอนุมัติใหม่ก่อนจ่ายสินค้า')
                 : __('แก้ไขใบเบิกเรียบร้อย'));
             if ($shortageWarnings !== []) {
-                $redirect->with('warning', __('สินค้าบางรายการสต็อกไม่เพียงพอ: :items — สามารถกดเปิดใบขอซื้อเฉพาะส่วนขาด (Flow 02) ได้จากหน้ารายละเอียดใบเบิก', [
+                $redirect->with('warning', __('ของในคลังไม่พอ: :items เมื่อส่งใบเบิกแล้ว ระบบจะแจ้งจัดซื้อให้', [
                     'items' => implode(', ', $shortageWarnings),
                 ]));
             }
@@ -858,7 +863,10 @@ class StockRequisitionController extends Controller
                 ->first();
             if ($stockItem && (int) $stockItem->quantity < $totalQty) {
                 $name = $stockItem->name . ($stockItem->size ? ' (' . $stockItem->size . ')' : '');
-                $warnings[] = sprintf('%s (มี %d / ขอเบิก %d)', $name, (int) $stockItem->quantity, (int) $totalQty);
+                // WH-03.3: ผู้เบิกต้องไม่เห็นยอดคงเหลือ
+                $warnings[] = \Auth::user()->can('manage stock')
+                    ? sprintf('%s (มี %d / ขอเบิก %d)', $name, (int) $stockItem->quantity, (int) $totalQty)
+                    : $name;
             }
         }
         return $warnings;

@@ -317,6 +317,12 @@
                             || (in_array($req->status, ['draft', 'pending', 'submitted', 'approved', 'partially_disbursed'], true) && ($canDisburseReq || $currentUser->can('create purchase request')))
                             || $canReportDiscrepancyWeb;
                     @endphp
+                    @if (!empty($stockShortages))
+                        <div class="alert alert-warning mb-3">
+                            <strong>{{ __('ของในคลังไม่พอ') }}:</strong> {{ implode(', ', $stockShortages) }}<br>
+                            {{ $req->allow_partial_issue ? __('ใบนี้จ่ายบางส่วนได้ อนุมัติแล้วจ่ายเท่าที่มีก่อน') : __('ขอซื้อของที่ขาดก่อน แล้วอนุมัติเมื่อของเข้าคลัง') }}
+                        </div>
+                    @endif
                     @if ($hasPrimaryActions || $hasSecondaryActions)
                     <div class="wh-action-dock">
                         <div class="wh-action-dock-group">

@@ -193,7 +193,10 @@ class StockRequisitionController extends Controller
                 'requisition_no' => $req->requisition_no,
                 'status' => $req->status,
                 'has_shortage' => $hasShortage,
-                'shortage_items' => $shortageItems,
+                // WH-03.3: ผู้เบิกต้องไม่เห็นยอดคงเหลือ
+                'shortage_items' => $request->user()->can('manage stock')
+                    ? $shortageItems
+                    : array_map(fn ($row) => \Illuminate\Support\Arr::only($row, ['stock_item_id', 'name', 'requested_qty']), $shortageItems),
             ],
         ]);
     }

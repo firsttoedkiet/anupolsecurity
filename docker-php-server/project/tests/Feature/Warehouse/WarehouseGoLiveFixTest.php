@@ -531,6 +531,23 @@ class WarehouseGoLiveFixTest extends TestCase
         $this->assertSame('approved', $req->fresh()->status);
     }
 
+    public function test_wh03_3_requester_is_warned_without_seeing_the_balance(): void
+    {
+        $item = $this->item(2, $this->warehouse()->id);
+        $payload = fn (User $u) => ['requester_id' => $u->id, 'purpose' => 'operational', 'warehouse_id' => $item->warehouse_id, 'requisition_date' => now()->toDateString(), 'delivery_method' => 'office', 'items' => [['stock_item_id' => $item->id, 'quantity' => 3, 'unit' => 'ตัว']]];
+        $permissions = ['manage stock requisition', 'create stock requisition', 'edit stock requisition'];
+
+        $op = $this->user($permissions);
+        $this->actingAs($op)->post(route('stock-requisition.store'), $payload($op));
+        $this->assertNull(session('error'));
+        $this->assertStringContainsString($item->name, (string) session('warning'));
+        $this->assertStringNotContainsString('มี 2', (string) session('warning'));
+
+        $staff = $this->user([...$permissions, 'manage stock']);
+        $this->actingAs($staff)->post(route('stock-requisition.store'), $payload($staff));
+        $this->assertStringContainsString('มี 2', (string) session('warning'));
+    }
+
     public function test_flow01_short_stock_goes_to_purchasing_before_approval(): void
     {
         $item = $this->item(2);
@@ -538,10 +555,14 @@ class WarehouseGoLiveFixTest extends TestCase
         $head = $this->user(['approve stock requisition']);
         $approve = fn (StockRequisition $r) => $this->actingAs($head)->post(route('stock-requisition.head-approve', $r->id), ['signature_head' => $this->png()]);
 
+        $viewer = $this->user(['approve stock requisition', 'manage stock requisition']);
+        $this->actingAs($viewer)->get(route('stock-requisition.show', encrypt($req->id)))->assertOk()->assertSee('มี 2 / ขอเบิก 3');
         $approve($req)->assertSessionHas('error');
         $this->assertSame('submitted', $req->fresh()->status);
 
+        session()->forget('error');
         $item->update(['quantity' => 3]);
+        $this->actingAs($viewer)->get(route('stock-requisition.show', encrypt($req->id)))->assertOk()->assertDontSee('ของในคลังไม่พอ');
         $approve($req)->assertSessionHas('success');
         $this->assertSame('approved', $req->fresh()->status);
 

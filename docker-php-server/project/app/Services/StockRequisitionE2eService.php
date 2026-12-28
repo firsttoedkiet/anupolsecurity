@@ -460,7 +460,11 @@ class StockRequisitionE2eService
             $this->notifyUser(
                 $locked->disbursed_by ?: $locked->created_by,
                 'แจ้งรับสินค้าไม่ครบ/ไม่ถูกต้อง',
-                'ใบเบิก ' . $locked->requisition_no . ' มีการแจ้งความไม่ถูกต้อง (' . $discrepancyType . '): ' . $trimmed,
+                'ใบเบิก ' . $locked->requisition_no . ' ' . match ($discrepancyType) {
+                    'wrong_item' => 'ได้รับผิดรายการหรือผิดรุ่น',
+                    'both' => 'ได้รับไม่ครบและผิดรายการ',
+                    default => 'ได้รับไม่ครบ',
+                } . ': ' . $trimmed,
                 ['stock_requisition_id' => $locked->id]
             );
 
@@ -868,15 +872,27 @@ class StockRequisitionE2eService
             return;
         }
 
+        $short = $this->stockShortages($requisition);
+        if ($short !== []) {
+            throw new InvalidArgumentException(__('ของในคลังไม่พอ ยังอนุมัติไม่ได้: :items กรุณาขอซื้อของที่ขาดก่อน แล้วอนุมัติเมื่อของเข้าคลัง', ['items' => implode(', ', $short)]));
+        }
+    }
+
+    /**
+     * รายการที่คลังมีไม่พอตามใบเบิก
+     *
+     * @return array<int, string>
+     */
+    public function stockShortages(StockRequisition $requisition): array
+    {
         $requisition->loadMissing('items.stockItem');
-        $short = $requisition->items
+
+        return $requisition->items
             ->filter(fn ($item) => $item->stockItem !== null)
             ->groupBy('stock_item_id')
             ->filter(fn ($rows) => (int) $rows->sum('quantity') > (int) $rows->first()->stockItem->quantity)
-            ->map(fn ($rows) => sprintf('%s (มี %d / ขอเบิก %d)', $rows->first()->stockItem->name, (int) $rows->first()->stockItem->quantity, (int) $rows->sum('quantity')));
-
-        if ($short->isNotEmpty()) {
-            throw new InvalidArgumentException(__('ของในคลังไม่พอ ยังอนุมัติไม่ได้: :items กรุณาขอซื้อของที่ขาดก่อน แล้วอนุมัติเมื่อของเข้าคลัง', ['items' => $short->implode(', ')]));
-        }
+            ->map(fn ($rows) => sprintf('%s (มี %d / ขอเบิก %d)', $rows->first()->stockItem->name, (int) $rows->first()->stockItem->quantity, (int) $rows->sum('quantity')))
+            ->values()
+            ->all();
     }
 }

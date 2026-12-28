@@ -200,14 +200,18 @@
                     </div>
                     <div class="card-body">
                         <div class="table-responsive mb-2">
+                            <style>
+                                #patrolEquipTable th, #patrolEquipTable td, #patrolEquipTable .badge { white-space: normal; padding: .5rem; }
+                                #patrolEquipTable .badge { padding: .25rem .4rem; line-height: 1.4; }
+                            </style>
                             <table class="table table-bordered table-sm align-middle mb-0" id="patrolEquipTable">
                                 <thead class="table-light">
                                     <tr>
-                                        <th>{{ __('รหัส / ชื่ออุปกรณ์') }}</th>
-                                        <th style="width: 110px;" class="text-center">{{ __('คงเหลือในคลัง') }}</th>
-                                        <th style="width: 100px;" class="text-center">{{ __('จำนวน') }}</th>
-                                        <th style="width: 90px;" class="text-center">{{ __('หน่วย') }}</th>
-                                        <th style="width: 210px;" class="text-center">{{ __('สถานะสต็อก') }}</th>
+                                        <th style="min-width: 180px;">{{ __('รหัส / ชื่ออุปกรณ์') }}</th>
+                                        <th style="min-width: 90px; width: 90px;" class="text-center">{{ __('คงเหลือในคลัง') }}</th>
+                                        <th style="min-width: 100px; width: 100px;" class="text-center">{{ __('จำนวน') }}</th>
+                                        <th style="min-width: 90px; width: 90px;" class="text-center">{{ __('หน่วย') }}</th>
+                                        <th style="min-width: 150px; width: 170px;" class="text-center">{{ __('สถานะสต็อก') }}</th>
                                         <th style="width: 48px;"></th>
                                     </tr>
                                 </thead>

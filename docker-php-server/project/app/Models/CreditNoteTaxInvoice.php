@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AuditableChanges;
+use App\Models\Concerns\Voidable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CreditNoteTaxInvoice extends Model
 {
+    use AuditableChanges, Voidable;
+
     public const STATUS_PENDING = 'pending';
     public const STATUS_COMPLETED = 'completed';
 
@@ -36,6 +40,7 @@ class CreditNoteTaxInvoice extends Model
         'sign_recipient',
         'sign_authorized_signatory',
         'sign_customer',
+        'created_by',
     ];
 
     protected $casts = [

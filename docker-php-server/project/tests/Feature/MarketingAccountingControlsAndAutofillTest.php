@@ -262,16 +262,19 @@ class MarketingAccountingControlsAndAutofillTest extends TestCase
 
         $template->update(['current_version_id' => $version->id]);
 
-        $this->post(route('quotation.store'), [
+        $res = $this->post(route('quotation.store'), [
             'quotation_date' => now()->toDateString(),
             'client_id' => $client->user_id,
             'customer_name' => 'Quotation Test Co.',
             'company_profile_version_id' => $version->id,
             'vat_included' => 1,
-        ])->assertRedirect()->assertSessionHas('success');
+        ]);
+        $res->assertSessionHas('success');
 
         $quotation = Quotation::where('customer_name', 'Quotation Test Co.')->latest('id')->first();
         $this->assertNotNull($quotation);
+        // store() redirects to the v24 show page when marketing routes are loaded
+        $res->assertRedirect(route('marketing.v24.quotation.show', $quotation->id));
         $this->assertSame((int) $version->id, (int) $quotation->company_profile_version_id);
 
         $this->get(route('quotation.show', Crypt::encrypt($quotation->id)))

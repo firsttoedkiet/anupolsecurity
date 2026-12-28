@@ -6,8 +6,11 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
+use App\Models\Concerns\AuditableChanges;
+
 class Vendor extends Model
 {
+    use AuditableChanges;
     protected $fillable = [
         'parent_id',
         'code',

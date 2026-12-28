@@ -2,8 +2,15 @@ services:
   nginx:
     image: nginx:latest
     container_name: anupolsecurity-nginx
-    # restart: always
-    restart: no
+    # TOR SYS-19: ของเดิม restart: no — web ตายแล้วไม่กลับเอง
+    restart: unless-stopped
+    # ตรวจทั้งเส้น nginx→fpm→Laravel→DB ผ่าน /up (503/failed = unhealthy)
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/up"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
     ports:
       - "8001:8000" 
     networks: 

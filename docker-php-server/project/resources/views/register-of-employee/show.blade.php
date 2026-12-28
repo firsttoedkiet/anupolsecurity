@@ -47,7 +47,7 @@
                         <dt class="col-sm-4">{{ __('permanent employee register field source') }}</dt>
                         <dd class="col-sm-8">{{ $entry->displaySourceLabel() }}</dd>
                         <dt class="col-sm-4">{{ __('permanent employee register field date joined') }}</dt>
-                        <dd class="col-sm-8">{{ $entry->date_joined?->format('d/m/Y') ?? '-' }}</dd>
+                        <dd class="col-sm-8">{{ btDate($entry->date_joined, 'd/m/Y') ?? '-' }}</dd>
                         <dt class="col-sm-4">{{ __('permanent employee register field employee code') }}</dt>
                         <dd class="col-sm-8">{{ $entry->employee_code }}</dd>
                         <dt class="col-sm-4">{{ __('permanent employee register field full name') }}</dt>
@@ -63,7 +63,7 @@
                         <dt class="col-sm-4">{{ __('permanent employee register field phone') }}</dt>
                         <dd class="col-sm-8">{{ $entry->phone ?: '-' }}</dd>
                         <dt class="col-sm-4">{{ __('permanent employee register field date left') }}</dt>
-                        <dd class="col-sm-8">{{ $entry->date_left?->format('d/m/Y') ?? '-' }}</dd>
+                        <dd class="col-sm-8">{{ btDate($entry->date_left, 'd/m/Y') ?? '-' }}</dd>
                     </dl>
                 </div>
             </div>

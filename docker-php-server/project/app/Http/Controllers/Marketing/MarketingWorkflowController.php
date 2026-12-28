@@ -284,6 +284,11 @@ class MarketingWorkflowController extends Controller
         $parentId = (int) parentId();
         $survey = SiteSurveyInfo::query()->where('parent_id', $parentId)->findOrFail($id);
 
+        // TOR SYS-02: ห้ามผู้จัดทำอนุมัติผลสำรวจของตนเอง (ใช้ requested_by เป็นผู้จัดทำ)
+        if ($survey->requested_by !== null && (int) $survey->requested_by === (int) Auth::id()) {
+            return redirect()->back()->with('error', __('ไม่สามารถอนุมัติผลสำรวจที่ตนเองจัดทำได้'));
+        }
+
         $data = $request->validate([
             'decision' => 'required|in:approve,return',
             'op_review_note' => 'required_if:decision,return|nullable|string|max:2000',
@@ -1109,6 +1114,11 @@ class MarketingWorkflowController extends Controller
             return redirect()->back()->with('error', __('เอกสารนี้ไม่ได้อยู่ในขั้นรอผู้บริหารอนุมัติ'));
         }
 
+        // SYS-02: ห้ามผู้จัดทำอนุมัติสัญญาของตนเอง
+        if ($contract->created_by !== null && (int) $contract->created_by === (int) Auth::id()) {
+            return redirect()->back()->with('error', __('ไม่สามารถอนุมัติสัญญาที่ตนเองจัดทำได้'));
+        }
+
         $data = $request->validate([
             'decision' => 'required|in:approve,reject',
             'executive_note' => 'required_if:decision,reject|nullable|string|max:2000',
@@ -1232,7 +1242,7 @@ class MarketingWorkflowController extends Controller
         $data = $request->validate([
             'decision' => 'required|in:signed,revision_requested',
             'customer_revision_note' => 'required_if:decision,revision_requested|nullable|string|max:2000',
-            'signed_attachment' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:10240',
+            'signed_attachment' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('document'),
         ]);
 
         $fromStatus = (string) ($contract->customer_sign_status ?? 'sent_to_client');

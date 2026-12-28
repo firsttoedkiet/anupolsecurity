@@ -8,9 +8,6 @@
 @endsection
 
 @section('content')
-    @php
-        $canDelete = Auth::user()->type === 'super admin';
-    @endphp
     <div class="row">
         <div class="col-sm-12">
             <div class="card table-card">
@@ -18,6 +15,11 @@
                     <div class="row align-items-center g-2">
                         <div class="col">
                             <h5>{{ __('Usage History List') }}</h5>
+                        </div>
+                        <div class="col-auto">
+                            <a href="{{ route('model-audits.index') }}" class="btn btn-sm btn-outline-primary">
+                                {{ __('Data Change Audit') }}
+                            </a>
                         </div>
                     </div>
                 </div>
@@ -81,28 +83,10 @@
                         </div>
                     </div>
                     {{ Form::close() }}
-                    @if ($canDelete)
-                        <form id="usage-history-bulk-form" action="{{ route('logged.history.bulk-destroy') }}" method="POST"
-                            class="mb-3 d-flex flex-wrap align-items-center gap-2"
-                            onsubmit="return confirm(@json(__('Usage history bulk delete confirm')));">
-                            @csrf
-                            <span class="text-muted small">{{ __('Usage history bulk hint') }}</span>
-                            <button type="submit" class="btn btn-outline-danger btn-sm">
-                                <i class="ti ti-trash"></i> {{ __('Usage history bulk delete selected') }}
-                            </button>
-                        </form>
-                    @endif
                     <div class="dt-responsive table-responsive">
                         <table class="table table-hover advance-datatable-laravel-page">
                             <thead>
                                 <tr>
-                                    @if ($canDelete)
-                                        <th class="text-center" style="width: 1%">
-                                            <input type="checkbox" id="usage-history-bulk-select-all" class="form-check-input"
-                                                title="{{ __('Usage history bulk select all') }}"
-                                                aria-label="{{ __('Usage history bulk select all') }}">
-                                        </th>
-                                    @endif
                                     <th>{{ __('User') }}</th>
                                     <th>{{ __('Email') }}</th>
                                     <th>{{ __('Usage Date') }}</th>
@@ -111,9 +95,6 @@
                                     <th>{{ __('Usage Description') }}</th>
                                     <th>{{ __('System IP') }}</th>
                                     <th>{{ __('System') }}</th>
-                                    @if ($canDelete)
-                                        <th>{{ __('Action') }}</th>
-                                    @endif
                                 </tr>
                             </thead>
                             <tbody>
@@ -132,13 +113,6 @@
                                         }
                                     @endphp
                                     <tr>
-                                        @if ($canDelete)
-                                            <td class="text-center">
-                                                <input type="checkbox" form="usage-history-bulk-form" name="ids[]"
-                                                    value="{{ encrypt($history->id) }}" class="form-check-input usage-history-bulk-cb"
-                                                    aria-label="{{ __('Delete') }}">
-                                            </td>
-                                        @endif
                                         <td>{{ $history->user->name ?? '-' }}</td>
                                         <td>{{ $history->user->email ?? '-' }}</td>
                                         <td>{{ $history->created_at ? dateFormat($history->created_at) : '-' }}</td>
@@ -147,18 +121,6 @@
                                         <td>{{ $history->description ?: '-' }}</td>
                                         <td>{{ $history->ip ?: '-' }}</td>
                                         <td>{{ $details->os ?? '-' }}</td>
-                                        @if ($canDelete)
-                                            <td class="text-right">
-                                                <div class="cart-action">
-                                                    {!! Form::open(['method' => 'DELETE', 'route' => ['logged.history.destroy', encrypt($history->id)]]) !!}
-                                                    <a class="avtar avtar-xs btn-link-danger text-danger confirm_dialog" data-bs-toggle="tooltip"
-                                                        data-bs-original-title="{{ __('Detete') }}" href="#">
-                                                        <i data-feather="trash-2"></i>
-                                                    </a>
-                                                    {!! Form::close() !!}
-                                                </div>
-                                            </td>
-                                        @endif
                                     </tr>
                                 @endforeach
                             </tbody>
@@ -170,42 +132,3 @@
         </div>
     </div>
 @endsection
-
-@push('script-page')
-    <script>
-        (function () {
-            function initUsageHistoryBulkSelectAll() {
-                var master = document.getElementById('usage-history-bulk-select-all');
-                if (!master) {
-                    return;
-                }
-                var boxes = function () {
-                    return document.querySelectorAll('input.usage-history-bulk-cb');
-                };
-                master.addEventListener('change', function () {
-                    boxes().forEach(function (cb) {
-                        cb.checked = master.checked;
-                    });
-                });
-                boxes().forEach(function (cb) {
-                    cb.addEventListener('change', function () {
-                        var list = boxes();
-                        var allChecked = list.length > 0;
-                        list.forEach(function (b) {
-                            if (!b.checked) {
-                                allChecked = false;
-                            }
-                        });
-                        master.checked = allChecked;
-                    });
-                });
-            }
-
-            if (document.readyState === 'loading') {
-                document.addEventListener('DOMContentLoaded', initUsageHistoryBulkSelectAll);
-            } else {
-                initUsageHistoryBulkSelectAll();
-            }
-        })();
-    </script>
-@endpush

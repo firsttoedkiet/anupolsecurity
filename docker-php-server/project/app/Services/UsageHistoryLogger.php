@@ -52,16 +52,16 @@ class UsageHistoryLogger
 
     public function log(Request $request): void
     {
-        if (! Auth::check()) {
+        // TOR SYS-07: ครอบคลุมทั้ง web session และ API (sanctum) — route api ส่วนใหญ่ไม่มีชื่อ
+        $user = $request->user() ?: (\Auth::check() ? \Auth::user() : null);
+        if (! $user) {
             return;
         }
 
-        $route = $request->route();
-        if (! $route || ! $route->getName()) {
+        $routeName = $request->route()?->getName() ?: $this->synthesizeApiRouteName($request);
+        if (! $routeName) {
             return;
         }
-
-        $routeName = $route->getName();
 
         if ($this->shouldSkip($routeName, $request)) {
             return;
@@ -72,13 +72,13 @@ class UsageHistoryLogger
         $moduleLabel = $this->moduleLabel($moduleKey);
         $description = $this->resolveDescription($action, $moduleLabel);
 
-        if ($this->isDuplicateRecentLog(Auth::id(), $routeName, $action, $request)) {
+        if ($this->isDuplicateRecentLog((int) $user->id, $routeName, $action, $request)) {
             return;
         }
 
         UsageHistory::create([
-            'user_id' => Auth::id(),
-            'parent_id' => parentId(),
+            'user_id' => (int) $user->id,
+            'parent_id' => $this->resolveParentId($user),
             'action' => $action,
             'module' => $moduleKey,
             'description' => $description,
@@ -122,7 +122,10 @@ class UsageHistoryLogger
             }
         }
 
-        if ($request->ajax() && ! $this->isImportantAjax($routeName, $request)) {
+        // call จาก mobile app อาจติด header X-Requested-With — ต้อง log แม้จะเข้าข่าย ajax
+        if (! str_starts_with($routeName, 'api.')
+            && $request->ajax()
+            && ! $this->isImportantAjax($routeName, $request)) {
             return true;
         }
 
@@ -140,6 +143,15 @@ class UsageHistoryLogger
 
     protected function resolveAction(Request $request, string $routeName): string
     {
+        // TOR SYS-07: ไฟล์ที่ดาวน์โหลดต้องถูก log เป็น "download" แยกจาก view/export
+        if (str_contains($routeName, 'download') || str_contains(strtolower($request->path()), '/download')) {
+            return 'download';
+        }
+
+        if (preg_match('/(?:^|\.)(login|logout)$/', $routeName, $m)) {
+            return $m[1];
+        }
+
         if (str_contains($routeName, 'export')) {
             return 'export';
         }
@@ -204,9 +216,47 @@ class UsageHistoryLogger
         return false;
     }
 
+    protected function synthesizeApiRouteName(Request $request): ?string
+    {
+        $path = trim($request->path(), '/');
+        if ($path === '') {
+            return null;
+        }
+
+        $segments = array_map(
+            fn (string $s): string => preg_match('/^\d+$/', $s) || preg_match('/^[0-9a-f]{8,}(-[0-9a-f]+)*$/i', $s) ? 'id' : $s,
+            explode('/', $path)
+        );
+
+        return implode('.', array_slice($segments, 0, 4));
+    }
+
+    protected function resolveParentId($user): int
+    {
+        $type = (string) ($user->type ?? '');
+
+        if ($type === 'owner' && ! empty($user->tenant_root_user_id)) {
+            return (int) $user->tenant_root_user_id;
+        }
+
+        if ($type === 'owner' || $type === 'super admin') {
+            return (int) $user->id;
+        }
+
+        return (int) ($user->parent_id ?? 0);
+    }
+
     protected function resolveModuleKey(string $routeName): string
     {
-        $segment = explode('.', $routeName)[0];
+        $segments = explode('.', $routeName);
+        if (($segments[0] ?? '') === 'api' && isset($segments[1])) {
+            // route API ไม่มีชื่อ — โมดูลคือ segment แรกหลัง /api (เช่น api.attendance.check-in.view)
+            array_shift($segments);
+            if (($segments[0] ?? '') === 'id') {
+                array_shift($segments);
+            }
+        }
+        $segment = $segments[0] ?? 'api';
 
         if (isset($this->moduleAliases[$segment])) {
             return $this->moduleAliases[$segment];
@@ -259,12 +309,15 @@ class UsageHistoryLogger
             return false;
         }
 
+        // API โดนแอปมือถือ poll ถี่ — ใช้หน้าต่าง dedup กว้างกว่าฝั่ง web
+        $window = str_starts_with($routeName, 'api.') ? 300 : 30;
+
         $cacheKey = sprintf('usage_history:%d:%s:%s', $userId, $routeName, $action);
         if (Cache::has($cacheKey)) {
             return true;
         }
 
-        Cache::put($cacheKey, true, now()->addSeconds(30));
+        Cache::put($cacheKey, true, now()->addSeconds($window));
 
         return false;
     }

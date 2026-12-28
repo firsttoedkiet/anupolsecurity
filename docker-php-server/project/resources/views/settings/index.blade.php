@@ -350,7 +350,7 @@
                                             <div class="col-md-12">
                                                 <div class="form-group">
                                                     {{ Form::label('new_password', __('New Password'), ['class' => 'form-label']) }}
-                                                    {{ Form::password('new_password', ['class' => 'form-control', 'placeholder' => __('Enter your new password'), 'required' => 'required']) }}
+                                                    {{ Form::password('new_password', ['class' => 'form-control', 'placeholder' => __('Enter your new password'), 'required' => 'required', 'minlength' => '8']) }}
                                                 </div>
                                             </div>
                                             <div class="col-md-12">

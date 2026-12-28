@@ -36,7 +36,7 @@ class ReserveMoneyController extends Controller
             ],
             [
                 'type' => 'nullable|in:general,fuel',
-                'status' => 'nullable|in:pending,approved',
+                'status' => 'nullable|in:pending,approved,rejected',
                 'start_date' => 'nullable|date',
                 'end_date' => 'nullable|date|after_or_equal:start_date',
             ]
@@ -81,7 +81,7 @@ class ReserveMoneyController extends Controller
             ],
             [
                 'type' => 'nullable|in:general,fuel',
-                'status' => 'nullable|in:pending,approved',
+                'status' => 'nullable|in:pending,approved,rejected',
                 'start_date' => 'nullable|date',
                 'end_date' => 'nullable|date|after_or_equal:start_date',
             ]
@@ -114,7 +114,7 @@ class ReserveMoneyController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
-        $banks = config('thai_banks.banks', ['' => '-- เลือกธนาคาร --']);
+        $banks = \App\Support\ThaiBankCatalog::options(parentId());
         $reserveRequesters = $this->reserveMoneyService->getRequesterUsersForSelect(parentId());
 
         return view('reserve-money.create-general', compact('banks', 'reserveRequesters'));
@@ -126,7 +126,7 @@ class ReserveMoneyController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
-        $banks = config('thai_banks.banks', ['' => '-- เลือกธนาคาร --']);
+        $banks = \App\Support\ThaiBankCatalog::options(parentId());
         $reserveRequesters = $this->reserveMoneyService->getRequesterUsersForSelect(parentId());
 
         return view('reserve-money.create-fuel', compact('banks', 'reserveRequesters'));
@@ -209,9 +209,35 @@ class ReserveMoneyController extends Controller
             return redirect()->back()->with('error', __('อนุมัติแล้ว'));
         }
 
-        $this->reserveMoneyService->approve($record, \Auth::id());
+        try {
+            $this->reserveMoneyService->approve($record, \Auth::id());
+        } catch (\InvalidArgumentException $e) {
+            // TOR SYS-02: ห้ามผู้จัดทำอนุมัติเอง
+            return redirect()->back()->with('error', $e->getMessage());
+        }
 
         return redirect()->back()->with('success', __('อนุมัติสำเร็จ'));
+    }
+
+    public function reject(Request $request, $id)
+    {
+        if (!\Auth::user()->can('approve reserve money') && !\Auth::user()->can('manage reserve money')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $record = $this->reserveMoneyService->findByIdAndParent(decrypt($id), parentId());
+
+        if (!$record) {
+            return redirect()->route('reserve-money.index')->with('error', __('ไม่พบข้อมูล'));
+        }
+
+        try {
+            $this->reserveMoneyService->reject($record, \Auth::id(), trim((string) $request->input('reason')));
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->back()->with('success', __('ปฏิเสธรายการเรียบร้อย'));
     }
 
     public function bulkApprove(Request $request)
@@ -246,7 +272,13 @@ class ReserveMoneyController extends Controller
         }
 
         $message = __('Approved :count reserve money request(s).', ['count' => $result['approved']]);
-        if ($result['skipped'] > 0) {
+        if (! empty($result['self_skipped'])) {
+            // TOR SYS-02: รายงานจำนวนรายการที่ผู้จัดทำอนุมัติเองไม่ได้
+            $message = __('อนุมัติ :approved รายการ, ข้าม :skipped รายการ (ผู้จัดทำอนุมัติเองไม่ได้)', [
+                'approved' => $result['approved'],
+                'skipped' => $result['self_skipped'],
+            ]);
+        } elseif ($result['skipped'] > 0) {
             $message .= ' ' . __('Skipped :count already approved.', ['count' => $result['skipped']]);
         }
 
@@ -279,7 +311,7 @@ class ReserveMoneyController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
-        $banks = config('thai_banks.banks', ['' => '-- เลือกธนาคาร --']);
+        $banks = \App\Support\ThaiBankCatalog::options(parentId());
         if ($record->transfer_account && !isset($banks[$record->transfer_account])) {
             $banks = [$record->transfer_account => $record->transfer_account] + $banks;
         }
@@ -318,7 +350,7 @@ class ReserveMoneyController extends Controller
             'transfer_account' => 'nullable|string|max:255',
             'account_number' => 'nullable|string|max:50',
             'attachments' => 'nullable|array',
-            'attachments.*' => 'file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'attachments.*' => 'file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('upload'),
         ]);
 
         if ($validator->fails()) {
@@ -369,7 +401,16 @@ class ReserveMoneyController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
-        $this->reserveMoneyService->delete($record);
+        $reason = trim((string) request('reason'));
+        if ($reason === '') {
+            return redirect()->route('reserve-money.index')->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
+        }
+
+        try {
+            $this->reserveMoneyService->delete($record, $reason, (int) \Auth::id());
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->route('reserve-money.index')->with('error', $e->getMessage());
+        }
 
         return redirect()->route('reserve-money.index', ['type' => $record->type])
             ->with('success', __('ลบสำเร็จ'));

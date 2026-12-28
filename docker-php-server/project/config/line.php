@@ -126,4 +126,18 @@ return [
         ),
         static fn (array $perms): bool => $perms !== []
     ),
+
+    /*
+    |--------------------------------------------------------------------------
+    | LINE Budget (TOR SYS-15)
+    |--------------------------------------------------------------------------
+    | ค่าเริ่มต้นระดับระบบ — โดษเฉพาะ tenant ที่ตั้ง line_budgets.parent_id ไว้
+    | monthly_limit = จำนวนข้อความ (recipients) ต่อเดือน, NULL = ไม่จำกัด
+    */
+    'budget' => [
+        'monthly_limit' => env('LINE_MONTHLY_MESSAGE_LIMIT') !== null && env('LINE_MONTHLY_MESSAGE_LIMIT') !== ''
+            ? (int) env('LINE_MONTHLY_MESSAGE_LIMIT')
+            : null,
+        'warn_percent' => (int) env('LINE_BUDGET_WARN_PERCENT', 80),
+    ],
 ];

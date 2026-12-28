@@ -16,7 +16,7 @@ class PasswordResetLinkController extends Controller
     public function create()
     {
         $user = \App\Models\User::find(1);
-        \App::setLocale($user->lang);
+        \App::setLocale($user->lang ?? 'english');
         return view('auth.forgot-password');
     }
 

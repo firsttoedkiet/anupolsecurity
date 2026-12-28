@@ -488,6 +488,6 @@ class PatrolUserProfileService
 
     private function formatDisplayDate(mixed $value): ?string
     {
-        return $this->parseDate($value)?->format('d/m/Y');
+        return btDate($this->parseDate($value), 'd/m/Y');
     }
 }

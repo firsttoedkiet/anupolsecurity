@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @php
-    $fmtD = static fn ($d): string => $d ? \Carbon\Carbon::parse($d)->format('d/m/Y') : '';
+    $fmtD = static fn ($d): string => $d ? btDate(\Carbon\Carbon::parse($d), 'd/m/Y') : '';
     $box = static fn (bool $on): string => '<span class="fr-box">' . ($on ? '&#10003;' : '&nbsp;') . '</span>';
 @endphp
 

@@ -237,7 +237,7 @@ class WithdrawMoneyController extends Controller
      */
     private function banksForApi(): array
     {
-        $banks = config('thai_banks.banks', []);
+        $banks = \App\Support\ThaiBankCatalog::options();
         $out = [];
         foreach ($banks as $value => $label) {
             if ($value === '') {
@@ -399,7 +399,7 @@ class WithdrawMoneyController extends Controller
             $rules['tier'] = 'required|in:new,under_2_months,over_2_months';
         }
         if (in_array($withdrawalType, [WithdrawMoney::TYPE_RENT_WITHDRAW, WithdrawMoney::TYPE_FUEL_WITHDRAW], true)) {
-            $rules['request_attachment'] = 'required|file|mimes:pdf,jpg,jpeg,png|max:5120';
+            $rules['request_attachment'] = 'required|file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('upload');
         }
 
         $validator = \Validator::make($request->all(), $rules);
@@ -670,7 +670,15 @@ class WithdrawMoneyController extends Controller
             if ($record->isApproved()) {
                 return response()->json(['success' => false, 'message' => __('อนุมัติแล้ว')], 422);
             }
-            $this->reserveMoneyService->approve($record, (int) $user->id);
+            try {
+                $this->reserveMoneyService->approve($record, (int) $user->id);
+            } catch (\InvalidArgumentException $e) {
+                // TOR SYS-02: ห้ามผู้จัดทำอนุมัติเอง
+                return response()->json([
+                    'success' => false,
+                    'message' => $e->getMessage(),
+                ], 422);
+            }
 
             return response()->json([
                 'success' => true,
@@ -679,7 +687,7 @@ class WithdrawMoneyController extends Controller
         }
 
         try {
-            $this->withdrawMoneyService->updateStatus((int) $id, $pid, $request->status);
+            $this->withdrawMoneyService->updateStatus((int) $id, $pid, $request->status, (int) $user->id);
         } catch (InvalidArgumentException $e) {
             return response()->json([
                 'success' => false,
@@ -713,11 +721,11 @@ class WithdrawMoneyController extends Controller
                 'withdrawal_type_label' => $label,
                 'amount' => $row->amount,
                 'withdraw_date' => $dateStr,
-                'withdraw_date_display' => $dateStr ? Carbon::parse($dateStr)->format('d/m/Y') : '-',
+                'withdraw_date_display' => $dateStr ? btDate($dateStr) : '-',
                 'status' => $row->status,
                 'status_label' => $this->getStatusLabel($row->status),
                 'notes' => null,
-                'created_at' => $record?->created_at?->format('d/m/Y H:i') ?? '',
+                'created_at' => btDate($record?->created_at, 'd/m/Y H:i') ?? '',
                 'reserve_type' => $record?->type,
                 'item_count' => $record?->items?->count() ?? 0,
             ];
@@ -764,11 +772,11 @@ class WithdrawMoneyController extends Controller
             'withdrawal_type_label' => WithdrawMoney::withdrawalTypeLabel($item->withdrawal_type),
             'amount' => (float) $item->amount,
             'withdraw_date' => $item->withdraw_date?->format('Y-m-d'),
-            'withdraw_date_display' => $item->withdraw_date?->format('d/m/Y'),
+            'withdraw_date_display' => btDate($item->withdraw_date),
             'status' => $item->status,
             'status_label' => $this->getStatusLabel($item->status),
             'notes' => $item->notes,
-            'created_at' => $item->created_at?->format('d/m/Y H:i'),
+            'created_at' => btDate($item->created_at, 'd/m/Y H:i'),
         ];
 
         if ($includeGuard) {

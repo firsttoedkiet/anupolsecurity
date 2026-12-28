@@ -8,6 +8,7 @@ use App\Models\GeneralSettingShiftNotification;
 use App\Services\LineManagementMulticastRecipientService;
 use App\Services\LineMessagingService;
 use App\Services\LineMessageTemplateService;
+use App\Support\HolidayPolicy;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -183,20 +184,37 @@ class NotifyLateAbsentLineCommand extends Command
         $isMorning = !$firstFrom || substr($firstFrom, 0, 5) < '12:00';
 
         // --- security guard: ดึง user ที่มีกะ duty_time นี้ ---
-        $userIdsWithShift = DB::table('schedulings')
+        // TOR SYS-05b: วันหยุด — กรองคนที่ไม่ต้องเข้างานออก (หน้างานปิด/ออฟฟิศหยุด) ไม่ส่ง "ร่วมแถว"
+        $shiftRows = DB::table('schedulings')
+            ->select(
+                'schedulings.guard_id',
+                'user_guards.type as guard_type',
+                ...HolidayPolicy::siteSelectColumns()
+            )
             ->join('duty_working_times', function ($join) use ($dayName, $parentId, $dutyTimeId) {
                 $join->on('duty_working_times.duty_time_id', '=', 'schedulings.duty_time')
                     ->where('duty_working_times.duty_time_id', '=', $dutyTimeId)
                     ->where('duty_working_times.day', '=', $dayName)
                     ->where('duty_working_times.parent_id', '=', $parentId);
             })
+            ->leftJoin('users as user_guards', 'user_guards.id', '=', 'schedulings.guard_id')
+            ->leftJoin('client_locations', 'client_locations.id', '=', 'schedulings.location')
             ->where('schedulings.parent_id', $parentId)
             ->where('schedulings.duty_time', $dutyTimeId)
             ->where('schedulings.start_date', '<=', $today)
             ->where('schedulings.end_date', '>=', $today)
             ->whereNotNull('duty_working_times.from_time')
             ->where('duty_working_times.from_time', '!=', '')
-            ->pluck('schedulings.guard_id')
+            ->get();
+
+        $userIdsWithShift = $shiftRows
+            ->reject(fn ($row) => HolidayPolicy::isNonWorkingDayRaw(
+                (string) ($row->guard_type ?? ''),
+                $today,
+                isset($row->site_open_holiday) ? (bool) $row->site_open_holiday : null,
+                $parentId
+            ))
+            ->pluck('guard_id')
             ->unique()
             ->all();
 
@@ -291,10 +309,12 @@ class NotifyLateAbsentLineCommand extends Command
                 'schedulings.is_replacement',
                 'schedulings.replacement_assigned_at',
                 'user_guards.name as guard_name',
+                'user_guards.type as guard_type',
                 'user_clients.name as client_name',
                 'client_locations.site_name',
                 'client_locations.location as location_name',
-                'duty_working_times.from_time'
+                'duty_working_times.from_time',
+                ...HolidayPolicy::siteSelectColumns()
             )
             ->leftJoin('users as user_clients', 'user_clients.id', '=', 'schedulings.client')
             ->leftJoin('client_locations', 'client_locations.id', '=', 'schedulings.location')
@@ -321,6 +341,15 @@ class NotifyLateAbsentLineCommand extends Command
 
         $list = collect();
         foreach ($schedulings as $row) {
+            // TOR SYS-05b: วันหยุด — เลิกส่ง LINE สาย/ขาด ให้คนที่ต้องหยุดวันนี้
+            if (HolidayPolicy::isNonWorkingDayRaw(
+                (string) ($row->guard_type ?? ''),
+                $today,
+                isset($row->site_open_holiday) ? (bool) $row->site_open_holiday : null,
+                $parentId
+            )) {
+                continue;
+            }
             if ($status === 'late') {
                 if ($lateNotify === '' || $absentNotify === '' || $currentTime < $lateNotify || $currentTime >= $absentNotify) {
                     continue;
@@ -361,11 +390,11 @@ class NotifyLateAbsentLineCommand extends Command
         }
 
         try {
-            $todayFormatted = Carbon::now('Asia/Bangkok')->format('d/m/Y');
+            $todayFormatted = btDate(Carbon::now('Asia/Bangkok'), 'd/m/Y');
             $message = $type === 'lineup'
                 ? $this->lineMessageTemplateService->getLineupNotifyMessage($shiftLabel, $guards, $todayFormatted)
                 : $this->lineMessageTemplateService->getLateAbsentNotifyMessage($type, $shiftLabel, $guards, $todayFormatted);
-            $this->lineMessagingService->multicast($lineUserIds, $message);
+            $this->lineMessagingService->multicast($lineUserIds, $message, 'console:late-absent-notify');
         } catch (\Exception $e) {
             Log::error('Notify Late/Absent LINE Error: ' . $e->getMessage(), [
                 'parent_id' => $parentId,

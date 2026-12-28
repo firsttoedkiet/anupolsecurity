@@ -45,7 +45,7 @@
                                     <tr>
                                         <td>{{ $po->reference_no ?? $po->document_no }}</td>
                                         <td>{{ $po->to }}</td>
-                                        <td>{{ $po->order_date?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($po->order_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>{{ $po->items->count() }}</td>
                                         <td>
                                             <a href="{{ route('goods-receipt.create', ['from_po' => encrypt($po->id)]) }}" class="btn btn-sm btn-secondary">

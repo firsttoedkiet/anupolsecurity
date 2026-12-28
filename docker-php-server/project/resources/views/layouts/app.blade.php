@@ -48,6 +48,9 @@
             </div>
             <!-- [ breadcrumb ] end -->
 
+            <!-- [ Contextual Help ] start -->
+            @include('partials.contextual-help')
+            <!-- [ Contextual Help ] end -->
 
             <!-- [ Main Content ] start -->
             @include('admin.content')

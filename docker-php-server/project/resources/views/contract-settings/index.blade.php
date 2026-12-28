@@ -58,7 +58,7 @@
                                                 @endcan
                                             @endif
                                         </td>
-                                        <td>{{ $item->updated_at ? $item->updated_at->format('d/m/Y H:i') : '-' }}</td>
+                                        <td>{{ $item->updated_at ? btDate($item->updated_at, 'd/m/Y H:i') : '-' }}</td>
                                         <td>
                                             <div class="cart-action">
                                                 @canany(['show contract template', 'edit contract template', 'delete contract template'])

@@ -7,7 +7,7 @@
     <ul class="breadcrumb mb-0">
         <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">{{ __('Dashboard') }}</a></li>
         <li class="breadcrumb-item"><a href="{{ route('asset-inspection.index') }}">{{ __('ใบตรวจอุปกรณ์') }}</a></li>
-        <li class="breadcrumb-item active">{{ $ins->inspected_at->format('d/m/Y') }}</li>
+        <li class="breadcrumb-item active">{{ btDate($ins->inspected_at, 'd/m/Y') }}</li>
     </ul>
 @endsection
 
@@ -53,7 +53,7 @@
                 <div class="card-body">
                     <div class="row mb-3">
                         <div class="col-md-4"><strong>{{ __('สังกัด') }}:</strong> {{ $ins->requester_affiliation ?? '-' }}</div>
-                        <div class="col-md-4"><strong>{{ __('วันที่ตรวจ') }}:</strong> {{ $ins->inspected_at->format('d/m/Y') }}</div>
+                        <div class="col-md-4"><strong>{{ __('วันที่ตรวจ') }}:</strong> {{ btDate($ins->inspected_at, 'd/m/Y') }}</div>
                         <div class="col-md-4"><strong>{{ __('ผู้ตรวจสอบ') }}:</strong> {{ $ins->inspector?->name ?? '-' }}</div>
                         <div class="col-md-4"><strong>{{ __('ฝ่ายจัดซื้อ') }}:</strong> {{ $ins->purchaser?->name ?? '-' }}</div>
                     </div>

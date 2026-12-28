@@ -503,8 +503,16 @@ class InvoiceNewController extends Controller
             return redirect()->route('invoice-new.index')->with('error', __('Approved invoices cannot be edited or deleted.'));
         }
 
-        $this->invoiceNewSignatureImageService->deleteSignatureFiles($invoice);
-        $this->service->delete($invoice);
+        $reason = trim((string) request('reason'));
+        if ($reason === '') {
+            return redirect()->back()->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
+        }
+
+        try {
+            $invoice->void($reason, (int) \Auth::id());
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
 
         return redirect()->route('invoice-new.index')->with('success', __('Invoice successfully deleted.'));
     }
@@ -556,6 +564,16 @@ class InvoiceNewController extends Controller
             }
 
             return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        // TOR SYS-02: ห้ามผู้จัดทำอนุมัติเอง (เฉพาะแถวที่บันทึกผู้จัดทำไว้)
+        if ($invoice->created_by !== null && (int) $invoice->created_by === (int) \Auth::id()) {
+            $message = __('ไม่สามารถอนุมัติเอกสารที่ตนเองจัดทำได้');
+            if (request()->ajax() || request()->wantsJson()) {
+                return response()->json(['status' => 'error', 'message' => $message], 403);
+            }
+
+            return redirect()->back()->with('error', $message);
         }
 
         if (!$this->service->approveInvoice($invoice)) {
@@ -642,7 +660,7 @@ class InvoiceNewController extends Controller
         }
 
         $request->validate([
-            'attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('upload'),
         ]);
 
         if ($invoice->attachment) {

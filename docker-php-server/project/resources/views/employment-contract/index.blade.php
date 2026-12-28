@@ -120,8 +120,8 @@ use Collective\Html\FormFacade as Form;
                                                 <span class="text-muted">—</span>
                                             @endif
                                         </td>
-                                        <td class="text-nowrap">{{ $row->contract_date?->format('d/m/Y') }}</td>
-                                        <td class="text-nowrap">{{ $row->contract_end_date?->format('d/m/Y') }}</td>
+                                        <td class="text-nowrap">{{ btDate($row->contract_date, 'd/m/Y') }}</td>
+                                        <td class="text-nowrap">{{ btDate($row->contract_end_date, 'd/m/Y') }}</td>
                                         <td>
                                             <span class="badge bg-{{ $row->status === 'published' ? 'success' : 'secondary' }}">
                                                 {{ $row->status === 'published' ? __('เผยแพร่') : __('ร่าง') }}
@@ -134,7 +134,7 @@ use Collective\Html\FormFacade as Form;
                                                 <a href="{{ route('security-employment-contract.edit', encrypt($row->id)) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('Edit') }}"><i data-feather="edit"></i></a>
                                             @endif
                                             @if ($row->status === 'draft' && !$row->isPendingApproval() && !$row->isApprovalLocked() && Gate::check('delete security employment contract'))
-                                                {!! Form::open(['method' => 'DELETE', 'route' => ['security-employment-contract.destroy', encrypt($row->id)], 'class' => 'd-inline']) !!}
+                                                {!! Form::open(['method' => 'DELETE', 'route' => ['security-employment-contract.destroy', encrypt($row->id)], 'class' => 'd-inline js-void-form']) !!}
                                                 <a href="#" class="avtar avtar-xs btn-link-danger confirm_dialog" title="{{ __('Delete') }}"><i data-feather="trash-2"></i></a>
                                                 {!! Form::close() !!}
                                             @endif

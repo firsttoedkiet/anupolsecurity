@@ -133,6 +133,7 @@ class MarketingClientAndContractTest extends TestCase
 
         $quotation = Quotation::where('parent_id', $this->owner->id)->latest('id')->first();
         $this->assertNotNull($quotation);
+        // store() redirects to the v24 show page when marketing routes are loaded
         $res->assertRedirect(route('marketing.v24.quotation.show', $quotation->id));
         $this->assertSame($user->id, (int) $quotation->client_id);
         $this->assertNotSame(0, (int) $quotation->client_id);

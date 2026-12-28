@@ -70,7 +70,7 @@
                                         <td>{{ \Illuminate\Support\Str::limit($row->company_name, 40) }}</td>
                                         <td>{{ $row->phone }}</td>
                                         <td>{{ filled($row->place_type) ? \Illuminate\Support\Str::limit(__($row->place_type), 36) : '-' }}</td>
-                                        <td>{{ $row->created_at?->format('d/m/Y H:i') ?? '-' }}</td>
+                                        <td>{{ btDate($row->created_at, 'd/m/Y H:i') ?: '-' }}</td>
                                         <td>
                                             <div class="d-flex flex-wrap gap-1 align-items-center">
                                                 @can('show website quote request')

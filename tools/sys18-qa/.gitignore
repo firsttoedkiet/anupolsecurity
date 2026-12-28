@@ -1,0 +1,5 @@
+node_modules/
+shots/
+state.json
+results.json
+package-lock.json

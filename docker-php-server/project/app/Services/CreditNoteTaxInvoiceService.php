@@ -174,10 +174,13 @@ class CreditNoteTaxInvoiceService
     public function create(array $data, int $parentId): CreditNoteTaxInvoice
     {
         $data['parent_id'] = $parentId;
-        $data['credit_note_prefix_id'] = CreditNoteTaxInvoice::where('parent_id', $parentId)->count() + 1;
+        // TOR MK-06: จองเลขด้วย lock ป้องกันรันชนกันแล้วชน unique index
+        $data['credit_note_prefix_id'] = nextNumericSequenceValue(CreditNoteTaxInvoice::class, 'credit_note_prefix_id', $parentId);
         $data['book_no'] = $data['book_no'] ?? '001';
         $data['ref_no'] = $data['ref_no'] ?? getCreditNoteTaxInvoiceRefNo();
         $data['status'] = CreditNoteTaxInvoice::STATUS_PENDING;
+        // TOR SYS-02: บันทึกผู้จัดทำเพื่อกันการอนุมัติเอกสารของตนเอง
+        $data['created_by'] = \Auth::check() ? \Auth::id() : null;
 
         if (!empty($data['groups'])) {
             $locId = $data['client_location_id'] ?? null;

@@ -1207,12 +1207,13 @@ if (!function_exists('userPayrollRateUnit')) {
 if (!function_exists('getPayrollPrefix')) {
     function getPayrollPrefix()
     {
-        $latestinvoice = PayRoll::where('parent_id', parentId())->latest()->first();
-        if ($latestinvoice == null) {
-            return 1;
-        } else {
-            return $latestinvoice->payroll_id + 1;
-        }
+        return DB::transaction(function () {
+            $max = PayRoll::where('parent_id', parentId())
+                ->lockForUpdate()
+                ->max('payroll_id');
+
+            return $max === null ? 1 : ((int) $max) + 1;
+        }, 3);
     }
 }
 
@@ -1227,12 +1228,13 @@ if (!function_exists('invoicePrefix')) {
 if (!function_exists('getInvoicePrefix')) {
     function getInvoicePrefix()
     {
-        $latestinvoice = Invoice::where('parent_id', parentId())->latest()->first();
-        if ($latestinvoice == null) {
-            return 1;
-        } else {
-            return $latestinvoice->invoice_prefix_id + 1;
-        }
+        return DB::transaction(function () {
+            $max = Invoice::where('parent_id', parentId())
+                ->lockForUpdate()
+                ->max('invoice_prefix_id');
+
+            return $max === null ? 1 : ((int) $max) + 1;
+        }, 3);
     }
 }
 
@@ -1247,8 +1249,13 @@ if (!function_exists('invoiceNewPrefix')) {
 if (!function_exists('getInvoiceNewPrefix')) {
     function getInvoiceNewPrefix()
     {
-        $latest = \App\Models\InvoiceNew::where('parent_id', parentId())->latest()->first();
-        return $latest ? $latest->invoice_prefix_id + 1 : 1;
+        return DB::transaction(function () {
+            $max = \App\Models\InvoiceNew::where('parent_id', parentId())
+                ->lockForUpdate()
+                ->max('invoice_prefix_id');
+
+            return $max === null ? 1 : ((int) $max) + 1;
+        }, 3);
     }
 }
 
@@ -1278,18 +1285,21 @@ if (!function_exists('getInvoiceNewRefNo')) {
         $month = (int) $date->format('m');
         $prefix = sprintf('%02d%02d-', $yearShort, $month);
 
-        $invoices = \App\Models\InvoiceNew::where('parent_id', parentId())
-            ->where('ref_no', 'like', $prefix.'%')
-            ->pluck('ref_no');
+        return DB::transaction(function () use ($prefix) {
+            $invoices = \App\Models\InvoiceNew::where('parent_id', parentId())
+                ->where('ref_no', 'like', $prefix.'%')
+                ->lockForUpdate()
+                ->pluck('ref_no');
 
-        $maxSeq = 0;
-        foreach ($invoices as $refNo) {
-            if (preg_match('#^'.preg_quote($prefix, '#').'(\d+)$#', $refNo, $m)) {
-                $maxSeq = max($maxSeq, (int) $m[1]);
+            $maxSeq = 0;
+            foreach ($invoices as $refNo) {
+                if (preg_match('#^'.preg_quote($prefix, '#').'(\d+)$#', $refNo, $m)) {
+                    $maxSeq = max($maxSeq, (int) $m[1]);
+                }
             }
-        }
 
-        return $prefix.str_pad((string) ($maxSeq + 1), 3, '0', STR_PAD_LEFT);
+            return $prefix.str_pad((string) ($maxSeq + 1), 3, '0', STR_PAD_LEFT);
+        }, 3);
     }
 }
 
@@ -1330,18 +1340,21 @@ if (!function_exists('getReceiptRefNo')) {
         $month = (int) $date->format('m');
         $prefix = 'R' . sprintf('%02d%02d-', $yearShort, $month);
 
-        $receipts = \App\Models\Receipt::where('parent_id', parentId())
-            ->where('ref_no', 'like', $prefix.'%')
-            ->pluck('ref_no');
+        return DB::transaction(function () use ($prefix) {
+            $receipts = \App\Models\Receipt::where('parent_id', parentId())
+                ->where('ref_no', 'like', $prefix.'%')
+                ->lockForUpdate()
+                ->pluck('ref_no');
 
-        $maxSeq = 0;
-        foreach ($receipts as $refNo) {
-            if (preg_match('#^'.preg_quote($prefix, '#').'(\d+)$#', $refNo, $m)) {
-                $maxSeq = max($maxSeq, (int) $m[1]);
+            $maxSeq = 0;
+            foreach ($receipts as $refNo) {
+                if (preg_match('#^'.preg_quote($prefix, '#').'(\d+)$#', $refNo, $m)) {
+                    $maxSeq = max($maxSeq, (int) $m[1]);
+                }
             }
-        }
 
-        return $prefix.str_pad((string) ($maxSeq + 1), 3, '0', STR_PAD_LEFT);
+            return $prefix.str_pad((string) ($maxSeq + 1), 3, '0', STR_PAD_LEFT);
+        }, 3);
     }
 }
 
@@ -1352,18 +1365,21 @@ if (!function_exists('getCreditNoteTaxInvoiceRefNo')) {
         $yearShort = $buddhistYear % 100;
         $prefix = 'CN' . sprintf('%02d-', $yearShort);
 
-        $docs = \App\Models\CreditNoteTaxInvoice::where('parent_id', parentId())
-            ->where('ref_no', 'like', $prefix . '%')
-            ->pluck('ref_no');
+        return DB::transaction(function () use ($prefix) {
+            $docs = \App\Models\CreditNoteTaxInvoice::where('parent_id', parentId())
+                ->where('ref_no', 'like', $prefix . '%')
+                ->lockForUpdate()
+                ->pluck('ref_no');
 
-        $maxSeq = 0;
-        foreach ($docs as $refNo) {
-            if (preg_match('#^CN\d+-(\d+)$#', $refNo, $m)) {
-                $maxSeq = max($maxSeq, (int) $m[1]);
+            $maxSeq = 0;
+            foreach ($docs as $refNo) {
+                if (preg_match('#^'.preg_quote($prefix, '#').'(\d+)$#', $refNo, $m)) {
+                    $maxSeq = max($maxSeq, (int) $m[1]);
+                }
             }
-        }
 
-        return $prefix . ($maxSeq + 1);
+            return $prefix . ($maxSeq + 1);
+        }, 3);
     }
 }
 
@@ -1390,15 +1406,22 @@ if (!function_exists('getQuotationPrefix')) {
         }
 
         $prefix = $buddhistYear . '/';
-        $latest = \App\Models\Quotation::where('parent_id', $parentId)
-            ->where('quotation_prefix_id', 'like', $prefix . '%')
-            ->orderBy('id', 'desc')
-            ->first();
-        $nextSeq = 1;
-        if ($latest && preg_match('#^(\d+)/(\d+)$#', $latest->quotation_prefix_id, $m)) {
-            $nextSeq = (int) $m[2] + 1;
-        }
-        return $buddhistYear . '/' . str_pad((string) $nextSeq, 5, '0', STR_PAD_LEFT);
+
+        return DB::transaction(function () use ($parentId, $prefix) {
+            $values = \App\Models\Quotation::where('parent_id', $parentId)
+                ->where('quotation_prefix_id', 'like', $prefix . '%')
+                ->lockForUpdate()
+                ->pluck('quotation_prefix_id');
+
+            $maxSeq = 0;
+            foreach ($values as $value) {
+                if (preg_match('#^'.preg_quote($prefix, '#').'(\d+)$#', (string) $value, $m)) {
+                    $maxSeq = max($maxSeq, (int) $m[1]);
+                }
+            }
+
+            return $prefix . str_pad((string) ($maxSeq + 1), 5, '0', STR_PAD_LEFT);
+        }, 3);
     }
 }
 
@@ -1539,7 +1562,7 @@ if (!function_exists('setup')) {
 if (!function_exists('userLoggedHistory')) {
     function userLoggedHistory()
     {
-        $serverip = $_SERVER['REMOTE_ADDR'];
+        $serverip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
 
         // Initialize basic data
         $data = [
@@ -1560,16 +1583,19 @@ if (!function_exists('userLoggedHistory')) {
         ];
 
         // Try to get IP details, but don't stop if it fails
-        try {
-            $ipData = @unserialize(file_get_contents('http://ip-api.com/php/' . $serverip));
-            if ($ipData && is_array($ipData) && isset($ipData['status']) && $ipData['status'] == 'success') {
-                $data = array_merge($data, $ipData);
+        // เฉพาะ IP สาธารณะ: local/CI ไม่ต้องรอ HTTP หมดอายุ + ไม่เรียก API ให้เปลือง
+        if (filter_var($serverip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+            try {
+                $ipData = @unserialize(file_get_contents('http://ip-api.com/php/' . $serverip));
+                if ($ipData && is_array($ipData) && isset($ipData['status']) && $ipData['status'] == 'success') {
+                    $data = array_merge($data, $ipData);
+                }
+            } catch (\Exception $e) {
+                // Ignore API failures
             }
-        } catch (\Exception $e) {
-            // Ignore API failures
         }
 
-        $browser = new \WhichBrowser\Parser($_SERVER['HTTP_USER_AGENT']);
+        $browser = new \WhichBrowser\Parser((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''));
         if ($browser->device->type == 'bot') {
             return redirect()->intended(RouteServiceProvider::HOME);
         }
@@ -1578,7 +1604,7 @@ if (!function_exists('userLoggedHistory')) {
         $data['browser'] = $browser->browser->name ?? null;
         $data['os'] = $browser->os->name ?? null;
         $data['language'] = isset($_SERVER['HTTP_ACCEPT_LANGUAGE']) ? mb_substr($_SERVER['HTTP_ACCEPT_LANGUAGE'], 0, 2) : null;
-        $data['device'] = User::getDevice($_SERVER['HTTP_USER_AGENT']);
+        $data['device'] = User::getDevice($_SERVER['HTTP_USER_AGENT'] ?? '');
         $data['referrer_host'] = !empty($referrerData['host']);
         $data['referrer_path'] = !empty($referrerData['path']);
 
@@ -1613,6 +1639,9 @@ if (!function_exists('defaultClientCreate')) {
             ['name' => 'edit note'],
             ['name' => 'delete note'],
         ];
+        foreach ($systemClientPermissions as $permissionData) {
+            Permission::firstOrCreate(['name' => $permissionData['name']]);
+        }
         $systemClientRole->givePermissionTo($systemClientPermissions);
         return $systemClientRole;
     }
@@ -1639,6 +1668,9 @@ if (!function_exists('defaultGuardCreate')) {
             ['name' => 'edit daily incident report'],
             ['name' => 'delete daily incident report'],
         ];
+        foreach ($systemGuardPermissions as $permissionData) {
+            Permission::firstOrCreate(['name' => $permissionData['name']]);
+        }
         $systemGuardRole->givePermissionTo($systemGuardPermissions);
         return $systemGuardRole;
     }
@@ -3152,5 +3184,144 @@ if (!function_exists('bahtText')) {
             $result .= 'ถ้วน';
         }
         return $result;
+    }
+}
+
+if (! function_exists('nextNumericSequenceValue')) {
+    /**
+     * จองเลข running แบบ atomic (TOR SYS-01/MK-06): SELECT MAX(...) FOR UPDATE
+     * ภายใน transaction + retry กัน deadlock — ใช้แทน count()+1 / latest()+1
+     *
+     * @param  class-string<\Illuminate\Database\Eloquent\Model>  $modelClass
+     */
+    function nextNumericSequenceValue(string $modelClass, string $column, int $parentId): int
+    {
+        return \DB::transaction(function () use ($modelClass, $column, $parentId) {
+            $max = $modelClass::where('parent_id', $parentId)
+                ->whereNotNull($column)
+                ->lockForUpdate()
+                ->max($column);
+
+            return ((int) $max) + 1;
+        }, 3);
+    }
+}
+
+if (!function_exists('btDate')) {
+    /**
+     * แสดงวันที่แบบ พ.ศ. (TOR SYS-20) — รับ string|DateTime|null แปลงปี +543 แล้ว format
+     * ใช้ใน view แทน ->format('d/m/Y') เพื่อให้จอ list/report ตรงกันทั้งระบบ
+     */
+    function btDate($date = null, string $format = 'd/m/Y'): string
+    {
+        if ($date === null || $date === '') {
+            return '';
+        }
+
+        try {
+            $carbon = $date instanceof DateTimeInterface ? Carbon::instance($date) : Carbon::parse($date);
+
+            return $carbon->copy()->addYears(543)->format($format);
+        } catch (\Throwable $e) {
+            if ($date instanceof DateTimeInterface) {
+                return $date->format($format);
+            }
+
+            // object ที่ไม่ใช่ชนิดวันที่ (เช่น Optional wrapper จาก optional()) — คืนค่าว่างเหมือนพฤติกรรมเดิม
+            if (is_object($date)) {
+                return method_exists($date, '__toString') ? (string) $date : '';
+            }
+
+            return (string) $date;
+        }
+    }
+}
+
+if (!function_exists('fileMaxKb')) {
+    /**
+     * TOR SYS-12: เพดานขนาดไฟล์ KB รวมศูนย์ — ยึด min(config, php ini) กันตั้ง config เกิน limit ของ php
+     * $kind: upload|document|image
+     */
+    function fileMaxKb(string $kind = 'document'): int
+     {
+        $map = [
+            'upload' => 'max_upload_kb',
+            'document' => 'max_document_kb',
+            'image' => 'max_image_kb',
+            'large' => 'max_large_kb',
+        ];
+        $kb = (int) config('uploads.' . ($map[$kind] ?? 'max_document_kb'), 10240);
+
+        $ini = strtolower(trim((string) ini_get('upload_max_filesize')));
+        if ($ini !== '') {
+            $unit = substr($ini, -1);
+            $num = (int) $ini;
+            $iniKb = match ($unit) {
+                'g', 'G' => $num * 1024 * 1024,
+                'm', 'M' => $num * 1024,
+                'k', 'K' => $num,
+                default => $num, // bytes
+            };
+            if ($iniKb > 0) {
+                $kb = min($kb, $iniKb);
+            }
+        }
+
+        return max(64, $kb);
+    }
+}
+
+if (!function_exists('signedDownloadUrl')) {
+    /**
+     * TOR SYS-12: ลิงก์ดาวน์โหลดไฟล์อ่อนไหวแบบ signed URL อายุสั้น (default ตาม config uploads.signed_url_minutes)
+     * ฝั่ง route ต้องมี middleware 'signed' — ดู web.php / marketing_client.php / marketing_templates.php
+     */
+    function signedDownloadUrl(string $routeName, $parameters = [], ?int $minutes = null): string
+    {
+        $minutes = $minutes ?? max(1, (int) config('uploads.signed_url_minutes', 15));
+
+        return \Illuminate\Support\Facades\URL::temporarySignedRoute(
+            $routeName,
+            \Illuminate\Support\Carbon::now()->addMinutes($minutes),
+            $parameters
+        );
+    }
+}
+
+if (! function_exists('applyListSearchSort')) {
+    /**
+     * TOR SYS-06: ค้นหา/เรียงลำดับ server-side สำหรับตารางรายการ (ใช้กับ paginate เดิม)
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder|\Illuminate\Database\Query\Builder  $query
+     * @param  array<string|int, mixed>  $searchable  คอลัมน์ => true หรือ callable($q,$term) สำหรับ whereHas/พิเศษ
+     * @param  array<int, string>  $sortable  คอลัมน์ที่อนุญาตใน ?sort=
+     * @return mixed
+     */
+    function applyListSearchSort($query, $request, array $searchable, array $sortable, ?string $defaultSort = null, string $defaultDir = 'desc')
+    {
+        $term = trim((string) $request->input('search', ''));
+        if ($term !== '' && $searchable) {
+            $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $term).'%';
+            $query->where(function ($q) use ($searchable, $like, $term) {
+                foreach ($searchable as $col => $handler) {
+                    if (is_callable($handler)) {
+                        $handler($q, $term);
+                    } else {
+                        $q->orWhere($col, 'like', $like);
+                    }
+                }
+            });
+        }
+
+        $sort = (string) $request->input('sort', '');
+        $dir = strtolower((string) $request->input('dir', '')) === 'asc' ? 'asc' : 'desc';
+
+        if ($sort !== '' && in_array($sort, $sortable, true)) {
+            $query->orderBy($sort, $dir);
+        } elseif ($defaultSort !== null) {
+            $query->orderBy($defaultSort, $defaultDir === 'asc' ? 'asc' : 'desc');
+        }
+
+        return $query;
     }
 }

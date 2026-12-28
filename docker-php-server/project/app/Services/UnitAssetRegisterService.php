@@ -98,7 +98,7 @@ class UnitAssetRegisterService
             'lines.*.qty_lost' => 'required|integer|min:0',
             'lines.*.remarks' => 'nullable|string|max:5000',
             'attachments' => 'nullable|array|max:20',
-            'attachments.*' => 'file|image|mimes:jpeg,png,jpg,webp|max:5120',
+            'attachments.*' => 'file|image|mimes:jpeg,png,jpg,webp|max:' . fileMaxKb('upload'),
             'delete_images' => 'nullable|array',
             'delete_images.*' => 'string|max:512',
         ]);

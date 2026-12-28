@@ -130,6 +130,7 @@ class AttendanceController extends Controller
         $lateCheckInList = $pageData['lateCheckInList'];
         $earlyCheckoutList = $pageData['earlyCheckoutList'];
         $today = $pageData['today'];
+        $holidayName = $pageData['holidayName'] ?? null;
 
         $clients = collect();
         if (! in_array(auth()->user()->type, ['client'])) {
@@ -143,6 +144,7 @@ class AttendanceController extends Controller
             'lateCheckInList',
             'earlyCheckoutList',
             'today',
+            'holidayName',
             'clients',
             'dutyTimes'
         ));
@@ -442,7 +444,7 @@ class AttendanceController extends Controller
             try {
                 $lineService = app(LineMessagingService::class);
                 $templateService = app(LineMessageTemplateService::class);
-                $dateFormatted = Carbon::parse($date, config('app.timezone'))->format('d/m/Y');
+                $dateFormatted = btDate(Carbon::parse($date, config('app.timezone')), 'd/m/Y');
                 $message = $templateService->getReplacementAssignmentMessage($scheduling, $fromTime, $toTime, $dateFormatted);
                 $lineService->pushForSecurityGuard($guard->line_user_id, $message);
             } catch (\Exception $e) {
@@ -538,7 +540,7 @@ class AttendanceController extends Controller
         $request->validate([
             'date_from' => 'required|date',
             'date_to' => 'required|date|after_or_equal:date_from',
-            'signed_attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'signed_attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('upload'),
         ]);
 
         $pid = parentId();
@@ -595,7 +597,7 @@ class AttendanceController extends Controller
 
         $request->validate([
             'inspection_date' => 'required|date',
-            'signed_attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'signed_attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('upload'),
         ]);
 
         $pid = parentId();
@@ -668,7 +670,21 @@ class AttendanceController extends Controller
             $attendances_query->where('attendances.guard_id', $request->guard_id);
         }
 
-        $attendances = $attendances_query->orderBy('attendances.id', 'desc')->paginate(datatableListPerPage())->withQueryString();
+        // TOR SYS-06: ค้น/เรียง server-side ทั้งตาราง (คิวรี join — ใช้คอลัมน์ qualify)
+        $attendances = applyListSearchSort(
+            $attendances_query,
+            $request,
+            [
+                static function ($q, string $t): void {
+                    $like = '%'.addcslashes($t, '%_\\').'%';
+                    $q->orWhere('user_guards.name', 'like', $like)
+                        ->orWhere('user_clients.name', 'like', $like)
+                        ->orWhere('client_locations.location', 'like', $like);
+                },
+            ],
+            ['attendances.date', 'attendances.check_in', 'attendances.check_out', 'user_guards.name', 'user_clients.name', 'attendances.id'],
+            'attendances.id', 'desc'
+        )->paginate(datatableListPerPage())->withQueryString();
 
         $attendanceModels = Attendance::query()
             ->whereIn('id', $attendances->getCollection()->pluck('id'))
@@ -801,12 +817,14 @@ class AttendanceController extends Controller
                 $file = $request->file('check_in_photo');
                 $fileName = 'checkin_' . $request->guard_id . '_' . time() . '.' . $file->getClientOriginalExtension();
                 $file->storeAs('upload/attendance', $fileName, 'public');
+                \App\Jobs\OptimizeCheckInPhoto::dispatch('public', 'upload/attendance/' . $fileName);
                 $attendance->check_in_photo = $fileName;
             }
             if ($request->hasFile('check_out_photo')) {
                 $file = $request->file('check_out_photo');
                 $fileName = 'checkout_' . $request->guard_id . '_' . time() . '.' . $file->getClientOriginalExtension();
                 $file->storeAs('upload/attendance', $fileName, 'public');
+                \App\Jobs\OptimizeCheckInPhoto::dispatch('public', 'upload/attendance/' . $fileName);
                 $attendance->check_out_photo = $fileName;
             }
 
@@ -930,12 +948,14 @@ class AttendanceController extends Controller
                 $file = $request->file('check_in_photo');
                 $fileName = 'checkin_' . $request->guard_id . '_' . time() . '.' . $file->getClientOriginalExtension();
                 $file->storeAs('upload/attendance', $fileName, 'public');
+                \App\Jobs\OptimizeCheckInPhoto::dispatch('public', 'upload/attendance/' . $fileName);
                 $attendance->check_in_photo = $fileName;
             }
             if ($request->hasFile('check_out_photo')) {
                 $file = $request->file('check_out_photo');
                 $fileName = 'checkout_' . $request->guard_id . '_' . time() . '.' . $file->getClientOriginalExtension();
                 $file->storeAs('upload/attendance', $fileName, 'public');
+                \App\Jobs\OptimizeCheckInPhoto::dispatch('public', 'upload/attendance/' . $fileName);
                 $attendance->check_out_photo = $fileName;
             }
 

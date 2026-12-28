@@ -7,7 +7,7 @@ use App\Models\ComplainantattAchment;
 use App\Services\ComplainantService;
 use Illuminate\Http\Request;
 
-class complainantController extends Controller
+class ComplainantController extends Controller
 {
     public function __construct(
         protected ComplainantService $complainantService,

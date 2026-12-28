@@ -154,7 +154,7 @@
                                         </td>
                                         <td style="text-align: center;">
                                             <div class="cart-action">
-                                                {!! Form::open(['method' => 'DELETE', 'route' => ['job-application.destroy', $application->id]]) !!}
+                                                {!! Form::open(['method' => 'DELETE', 'route' => ['job-application.destroy', $application->id], 'class' => 'js-void-form']) !!}
                                                 @can('show job application')
                                                     <a class="avtar avtar-xs btn-link-warning text-warning"
                                                         data-bs-toggle="tooltip" data-bs-original-title="{{ __('Detail') }}"
@@ -306,9 +306,13 @@
             var url = "{{ route('job-application.reject', ':id') }}".replace(':id', id);
 
             Swal.fire({
-                title: '{{ __('Are you sure?') }}',
-                text: '{{ __('Are you sure you want to reject this application?') }}',
+                title: '{{ __('Are you sure you want to reject this application?') }}',
                 icon: 'warning',
+                input: 'textarea',
+                inputPlaceholder: '{{ __('เหตุผลการปฏิเสธ (บังคับ)') }}',
+                inputValidator: function (value) {
+                    return (value && value.trim()) ? null : '{{ __('กรุณาระบุเหตุผลการปฏิเสธ') }}';
+                },
                 showCancelButton: true,
                 confirmButtonColor: '#d33',
                 cancelButtonColor: '#3085d6',
@@ -325,7 +329,8 @@
                         type: 'POST',
                         data: {
                             _token: '{{ csrf_token() }}',
-                            _method: 'PUT'
+                            _method: 'PUT',
+                            reject_reason: result.value
                         },
                         success: function(response) {
                             if (response.status == 'success') {

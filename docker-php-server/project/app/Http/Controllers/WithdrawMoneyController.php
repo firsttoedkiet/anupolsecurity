@@ -259,7 +259,7 @@ class WithdrawMoneyController extends Controller
         $todayYmd = Carbon::today()->format('Y-m-d');
         $canCreateReserve = \Auth::user()->can('create reserve money');
         $banks = $canCreateReserve
-            ? config('thai_banks.banks', ['' => '-- เลือกธนาคาร --'])
+            ? \App\Support\ThaiBankCatalog::options(parentId())
             : [];
         $reserveRequesters = $canCreateReserve
             ? $this->reserveMoneyService->getRequesterUsersForSelect(parentId())
@@ -394,7 +394,7 @@ class WithdrawMoneyController extends Controller
             $rules['tier'] = 'required|in:new,under_2_months,over_2_months';
         }
         if (in_array($withdrawalType, [WithdrawMoney::TYPE_RENT_WITHDRAW, WithdrawMoney::TYPE_FUEL_WITHDRAW], true)) {
-            $rules['request_attachment'] = 'required|file|mimes:pdf,jpg,jpeg,png|max:5120';
+            $rules['request_attachment'] = 'required|file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('upload');
         }
         $validator = \Validator::make($request->all(), $rules);
 
@@ -574,8 +574,13 @@ class WithdrawMoneyController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
+        $reason = trim((string) request('reason'));
+        if ($reason === '') {
+            return redirect()->route('withdraw-money.index')->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
+        }
+
         try {
-            $this->withdrawMoneyService->deleteWithdraw(decrypt($id), parentId());
+            $this->withdrawMoneyService->deleteWithdraw(decrypt($id), parentId(), $reason, (int) \Auth::id());
         } catch (InvalidArgumentException $e) {
             return redirect()->route('withdraw-money.index')->with('error', $e->getMessage());
         }
@@ -600,7 +605,12 @@ class WithdrawMoneyController extends Controller
             return redirect()->back()->with('error', $validator->getMessageBag()->first());
         }
 
-        $this->withdrawMoneyService->updateStatus(decrypt($id), parentId(), $request->status);
+        try {
+            $this->withdrawMoneyService->updateStatus(decrypt($id), parentId(), $request->status, (int) \Auth::id());
+        } catch (\InvalidArgumentException $e) {
+            // TOR SYS-02: ห้ามผู้จัดทำอนุมัติเอง
+            return redirect()->back()->with('error', $e->getMessage());
+        }
 
         return redirect()->back()->with('success', __('อัปเดตสถานะเรียบร้อยแล้ว'));
     }
@@ -731,7 +741,7 @@ class WithdrawMoneyController extends Controller
         }
 
         $validator = \Validator::make($request->all(), [
-            'signed_attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'signed_attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('upload'),
         ]);
         if ($validator->fails()) {
             return redirect()->back()->with('error', $validator->errors()->first());

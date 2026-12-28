@@ -45,7 +45,7 @@
                                     <tr>
                                         <td>{{ $records->firstItem() + $idx }}</td>
                                         <td>{{ $row->customer_name }}</td>
-                                        <td>{{ $row->cancellation_date?->format('d/m/Y') }}</td>
+                                        <td>{{ btDate($row->cancellation_date, 'd/m/Y') }}</td>
                                         <td>{{ $row->employee_name }}</td>
                                         <td class="text-end">
                                             @if (Gate::check('manage asset handover'))

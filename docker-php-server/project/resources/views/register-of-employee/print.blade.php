@@ -106,7 +106,7 @@
                         @foreach ($entries as $row)
                             <tr>
                                 <td class="c-no">{{ $loop->iteration }}</td>
-                                <td class="c-dt">{{ $row->date_joined?->format('d/m/Y') ?? '' }}</td>
+                                <td class="c-dt">{{ btDate($row->date_joined, 'd/m/Y') ?? '' }}</td>
                                 <td class="c-code">{{ $row->employee_code }}</td>
                                 <td class="c-name">{{ $row->full_name }}</td>
                                 <td class="c-addr">{{ $row->domicile }}</td>
@@ -114,7 +114,7 @@
                                 <td class="c-pos">{{ $row->position_department }}</td>
                                 <td class="c-unit">{{ $row->work_unit }}</td>
                                 <td class="c-phone">{{ $row->phone }}</td>
-                                <td class="c-left">{{ $row->date_left?->format('d/m/Y') ?? '' }}</td>
+                                <td class="c-left">{{ btDate($row->date_left, 'd/m/Y') ?? '' }}</td>
                             </tr>
                         @endforeach
                         @for ($i = 0; $i < $pad; $i++)

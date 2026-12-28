@@ -38,7 +38,7 @@
                         <dt class="col-sm-3">{{ __('car corrective request log field car no') }}</dt>
                         <dd class="col-sm-9">{{ $correctiveActionRequestLog->car_no }}</dd>
                         <dt class="col-sm-3">{{ __('car corrective request log field issue date') }}</dt>
-                        <dd class="col-sm-9">{{ $correctiveActionRequestLog->car_issue_date?->format('d/m/Y') ?? '—' }}</dd>
+                        <dd class="col-sm-9">{{ btDate($correctiveActionRequestLog->car_issue_date, 'd/m/Y') ?? '—' }}</dd>
                         <dt class="col-sm-3">{{ __('car corrective request log field issuer') }}</dt>
                         <dd class="col-sm-9">{{ $correctiveActionRequestLog->car_issuer }}</dd>
                         <dt class="col-sm-3">{{ __('car corrective request log field details') }}</dt>
@@ -48,7 +48,7 @@
                         <dt class="col-sm-3">{{ __('car corrective request log field department') }}</dt>
                         <dd class="col-sm-9">{{ $correctiveActionRequestLog->department ?? '—' }}</dd>
                         <dt class="col-sm-3">{{ __('car corrective request log field closure date') }}</dt>
-                        <dd class="col-sm-9">{{ $correctiveActionRequestLog->car_target_closure_date?->format('d/m/Y') ?? '—' }}</dd>
+                        <dd class="col-sm-9">{{ btDate($correctiveActionRequestLog->car_target_closure_date, 'd/m/Y') ?? '—' }}</dd>
                         <dt class="col-sm-3">{{ __('car corrective request log field status') }}</dt>
                         <dd class="col-sm-9">{{ $correctiveActionRequestLog->is_closed ? __('car corrective request log status closed') : __('car corrective request log status open') }}</dd>
                         <dt class="col-sm-3">{{ __('car corrective request log field remarks') }}</dt>

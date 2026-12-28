@@ -40,12 +40,12 @@
                                 @php
                                     $revParts = array_filter([
                                         $row->revision_no,
-                                        $row->revision_date?->format('d/m/Y'),
+                                        btDate($row->revision_date, 'd/m/Y'),
                                     ], static fn ($v) => $v !== null && $v !== '');
                                 @endphp
                                 {{ $revParts ? implode(' / ', $revParts) : '' }}
                             </td>
-                            <td>{{ $row->effective_date?->format('d/m/Y') }}</td>
+                            <td>{{ btDate($row->effective_date, 'd/m/Y') }}</td>
                         </tr>
                     @endforeach
                     @for ($i = $rows->count(); $i < 20; $i++)

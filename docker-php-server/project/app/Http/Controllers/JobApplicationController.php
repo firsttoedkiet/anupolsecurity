@@ -452,23 +452,17 @@ class JobApplicationController extends Controller
         if (\Auth::user()->can('delete job application')) {
             $application = JobApplication::where('parent_id', parentId())->findOrFail($id);
 
-            // Delete files if exist
-            if ($application->photo && \Storage::disk('public')->exists($application->photo)) {
-                \Storage::disk('public')->delete($application->photo);
+            $reason = trim((string) request('reason'));
+            if ($reason === '') {
+                return redirect()->back()->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
             }
 
-            // Delete other_documents if exist
-            if (!empty($application->other_documents)) {
-                foreach ($application->other_documents as $doc) {
-                    if (\Storage::disk('public')->exists($doc['path'])) {
-                        \Storage::disk('public')->delete($doc['path']);
-                    }
-                }
+            try {
+                // ยกเลิกแบบ soft delete — คงไฟล์เอกสาร/ลายเซ็นไว้เพื่อให้กู้คืนได้ (บันทึกเหตุผลใน void_histories)
+                $application->void($reason, (int) \Auth::id());
+            } catch (\InvalidArgumentException $e) {
+                return redirect()->back()->with('error', $e->getMessage());
             }
-
-            $this->jobApplicationSignatureImageService->deleteSignatureFiles($application);
-
-            $application->delete();
 
             return redirect()->route('job-application.index')->with('success', __('Job application deleted successfully.'));
         } else {
@@ -612,11 +606,24 @@ class JobApplicationController extends Controller
         });
     }
 
-    public function reject($id)
+    public function reject(Request $request, $id)
     {
-        return \DB::transaction(function () use ($id) {
+        return \DB::transaction(function () use ($id, $request) {
             $application = JobApplication::where('parent_id', parentId())->lockForUpdate()->findOrFail($id);
             abort_unless($application->mayReview(auth()->user()), 403);
+
+            $reason = trim((string) $request->input('reject_reason'));
+            if ($reason === '') {
+                if (request()->ajax() || request()->expectsJson()) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => __('กรุณาระบุเหตุผลการปฏิเสธ'),
+                    ], 422);
+                }
+
+                return redirect()->back()->with('error', __('กรุณาระบุเหตุผลการปฏิเสธ'));
+            }
+
             $stage = $application->nextScreeningStage();
             if ($stage !== null) {
                 $log = json_decode($application->screening_log ?? '[]', true);
@@ -628,6 +635,7 @@ class JobApplicationController extends Controller
             $application->status = 'rejected';
             $application->rejected_by = \Auth::id();
             $application->rejected_at = now();
+            $application->reject_reason = $reason;
             $application->approved_by = null;
             $application->approved_at = null;
             $application->save();

@@ -60,6 +60,7 @@
     @else
         <link rel="stylesheet" id="Pstylesheet" href="{{ asset('assets/css/style-preset.css') }}" />
     @endif
+    <link rel="stylesheet" href="{{ asset('assets/css/sys-layout-fixes.css') }}?v={{ file_exists(public_path('assets/css/sys-layout-fixes.css')) ? filemtime(public_path('assets/css/sys-layout-fixes.css')) : time() }}" />
 
     @stack('css-page')
     <link href="{{ asset('css/custom.css') }}?v={{ file_exists(public_path('css/custom.css')) ? filemtime(public_path('css/custom.css')) : time() }}" rel="stylesheet">

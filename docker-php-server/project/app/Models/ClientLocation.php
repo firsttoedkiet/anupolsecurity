@@ -23,12 +23,22 @@ class ClientLocation extends Model
         'handoff_status',
         'op_scheduled_at',
         'op_scheduled_by',
+        'open_on_public_holidays',
     ];
 
     protected $casts = [
         'sub_sites' => 'array',
         'op_scheduled_at' => 'datetime',
+        'open_on_public_holidays' => 'boolean',
     ];
+
+    /**
+     * TOR SYS-05b: หน้างานนี้เปิดทำการวันนักขัตฤกษ์ของบริษัทไหม (default = เปิด = พฤติกรรมเดิม)
+     */
+    public function openOnPublicHolidays(): bool
+    {
+        return (bool) ($this->open_on_public_holidays ?? true);
+    }
 
     public function client(): BelongsTo
     {

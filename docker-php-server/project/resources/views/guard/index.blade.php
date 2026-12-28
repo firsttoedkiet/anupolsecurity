@@ -114,9 +114,9 @@
                         <table class="table table-hover advance-datatable-laravel-page">
                             <thead>
                                 <tr>
-                                    <th>{{ __('Guard') }}</th>
-                                    <th>{{ __('Email') }}</th>
-                                    <th>{{ __('Phone Number') }}</th>
+                                    @include('partials.sortable-th', ['col' => 'name', 'label' => __('Guard')])
+                                    @include('partials.sortable-th', ['col' => 'email', 'label' => __('Email')])
+                                    @include('partials.sortable-th', ['col' => 'phone_number', 'label' => __('Phone Number')])
                                     <th>{{ __('Guard Type') }}</th>
                                     <th>{{ __('Organization') }}</th>
                                     <th>{{ __('City') }}</th>
@@ -173,7 +173,7 @@
                                         </td>
                                         <td>
                                             <div class="cart-action">
-                                                <form method="post" action="{{ route('guard.destroy', encrypt($guard->id)) }}">
+                                                <form method="post" action="{{ route('guard.destroy', encrypt($guard->id)) }}" class="js-void-form">
                                                     @csrf
                                                     @method('DELETE')
                                                     @can('show guard')

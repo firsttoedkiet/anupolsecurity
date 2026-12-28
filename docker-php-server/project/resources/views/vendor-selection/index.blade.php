@@ -72,7 +72,7 @@
                                         <td>{{ $r->document_no }}</td>
                                         <td>{{ \Illuminate\Support\Str::limit($r->company_name, 80) }}</td>
                                         <td>{{ $r->informant_name }}</td>
-                                        <td>{{ $r->informant_date?->format('d/m/Y') ?? '—' }}</td>
+                                        <td>{{ btDate($r->informant_date, 'd/m/Y') ?? '—' }}</td>
                                         <td>
                                             <div class="cart-action">
                                                 <a href="{{ route('vendor-selection.show', encrypt($r->id)) }}"

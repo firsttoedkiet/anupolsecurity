@@ -99,7 +99,7 @@
                                         @if (Gate::check('edit stock') || Gate::check('delete stock'))
                                             <td>
                                                 <div class="cart-action wh-actions">
-                                                    {!! Form::open(['method' => 'DELETE', 'route' => ['stock.destroy', encrypt($item->id)]]) !!}
+                                                    {!! Form::open(['method' => 'DELETE', 'route' => ['stock.destroy', encrypt($item->id)], 'class' => 'js-void-form']) !!}
                                                     @if (Gate::check('edit stock'))
                                                         <a class="avtar avtar-xs btn-link-secondary text-secondary customModal"
                                                             data-bs-toggle="tooltip" data-bs-original-title="{{ __('Edit') }}"

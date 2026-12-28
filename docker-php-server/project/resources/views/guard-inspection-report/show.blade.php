@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('page-title')
-    {{ __('ใบรายงานการตรวจ') }} - {{ $report->inspection_date?->format('d/m/Y') }}
+    {{ __('ใบรายงานการตรวจ') }} - {{ btDate($report->inspection_date, 'd/m/Y') }}
 @endsection
 @section('breadcrumb')
     <ul class="breadcrumb mb-0">
@@ -35,7 +35,7 @@
                     <div class="row mb-3">
                         <div class="col-md-4"><strong>{{ __('เจ้าหน้าที่ฝ่ายปฏิบัติการ') }}:</strong> {{ $report->operationsOfficerName() ?: '-' }}</div>
                         <div class="col-md-4"><strong>{{ __('หน่วยงาน') }}:</strong> {{ $report->areaDisplay() ?: '-' }}</div>
-                        <div class="col-md-4"><strong>{{ __('วันที่') }}:</strong> {{ $report->inspection_date?->format('d/m/Y') ?? '-' }}</div>
+                        <div class="col-md-4"><strong>{{ __('วันที่') }}:</strong> {{ btDate($report->inspection_date, 'd/m/Y') ?? '-' }}</div>
                     </div>
                     <div class="table-responsive">
                         <table class="table table-bordered table-sm">

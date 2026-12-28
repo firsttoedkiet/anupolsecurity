@@ -44,16 +44,17 @@
                 </div>
                 <div class="card-body pt-0">
                     <div class="table-responsive">
+                        @include('partials.list-search-form', ['action' => route('purchase-order.index'), 'placeholder' => 'เลขเอกสาร / ผู้ขาย', 'keep' => array_filter(['status' => request('status')])])
                         <table class="table table-hover">
                             <thead>
                                 <tr>
-                                    <th>{{ __('เลขที่') }}</th>
-                                    <th>{{ __('เลขเอกสาร') }}</th>
-                                    <th>{{ __('ถึง') }}</th>
-                                    <th>{{ __('วันที่') }}</th>
+                                    @include('partials.sortable-th', ['col' => 'id', 'label' => __('เลขที่')])
+                                    @include('partials.sortable-th', ['col' => 'document_no', 'label' => __('เลขเอกสาร')])
+                                    @include('partials.sortable-th', ['col' => 'to', 'label' => __('ถึง')])
+                                    @include('partials.sortable-th', ['col' => 'order_date', 'label' => __('วันที่')])
                                     <th>{{ __('จำนวนรายการ') }}</th>
-                                    <th>{{ __('จำนวนเงินสุทธิ') }}</th>
-                                    <th>{{ __('สถานะ') }}</th>
+                                    @include('partials.sortable-th', ['col' => 'sub_total', 'label' => __('จำนวนเงินสุทธิ')])
+                                    @include('partials.sortable-th', ['col' => 'status', 'label' => __('สถานะ')])
                                     <th>{{ __('Action') }}</th>
                                 </tr>
                             </thead>
@@ -63,7 +64,7 @@
                                         <td>{{ $po->reference_no ?? $po->document_no }}</td>
                                         <td>{{ $po->document_no }}</td>
                                         <td>{{ $po->to }}</td>
-                                        <td>{{ $po->order_date?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($po->order_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>{{ $po->items->count() }}</td>
                                         <td>{{ priceFormat(formatDecimalDisplay($po->net_amount)) }}</td>
                                         <td>
@@ -78,7 +79,7 @@
                                                 <a href="{{ route('purchase-order.edit', encrypt($po->id)) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('Edit') }}"><i data-feather="edit"></i></a>
                                             @endif
                                             @if (Gate::check('delete purchase order'))
-                                                {!! Form::open(['method' => 'DELETE', 'route' => ['purchase-order.destroy', encrypt($po->id)], 'class' => 'd-inline']) !!}
+                                                {!! Form::open(['method' => 'DELETE', 'route' => ['purchase-order.destroy', encrypt($po->id)], 'class' => 'd-inline js-void-form']) !!}
                                                 <a href="#" class="avtar avtar-xs btn-link-danger text-danger confirm_dialog" title="{{ __('Delete') }}"><i data-feather="trash-2"></i></a>
                                                 {!! Form::close() !!}
                                             @endif

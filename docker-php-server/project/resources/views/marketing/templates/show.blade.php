@@ -37,7 +37,7 @@
                             <i class="ti ti-arrow-left align-text-bottom"></i> {{ __('Back') }}
                         </a>
                         @if($template->currentVersion && $template->currentVersion->file_path)
-                            <a href="{{ route('marketing.templates.versions.download', $template->currentVersion->id) }}" class="btn btn-primary btn-sm">
+                            <a href="{{ signedDownloadUrl('marketing.templates.versions.download', $template->currentVersion->id) }}" class="btn btn-primary btn-sm">
                                 <i class="ti ti-download align-text-bottom"></i> {{ __('Download Current') }}
                             </a>
                         @endif
@@ -129,10 +129,10 @@
                                         <td>{{ $version->change_note ?: '-' }}</td>
                                         <td>{{ $version->file_path ? basename($version->file_path) : '-' }}</td>
                                         <td>{{ $version->creator?->name ?? '-' }}</td>
-                                        <td>{{ $version->created_at ? $version->created_at->format('d/m/Y H:i') : '-' }}</td>
+                                        <td>{{ $version->created_at ? btDate($version->created_at, 'd/m/Y H:i') : '-' }}</td>
                                         <td>
                                             @if($version->file_path)
-                                                <a href="{{ route('marketing.templates.versions.download', $version->id) }}" class="btn btn-outline-primary btn-sm">
+                                                <a href="{{ signedDownloadUrl('marketing.templates.versions.download', $version->id) }}" class="btn btn-outline-primary btn-sm">
                                                     <i class="ti ti-download align-text-bottom"></i> {{ __('Download') }}
                                                 </a>
                                             @else

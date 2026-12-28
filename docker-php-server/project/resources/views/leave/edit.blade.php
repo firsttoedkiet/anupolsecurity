@@ -64,11 +64,7 @@
                     <label class="form-label small text-muted">{{ __('ประเภทการลา') }}</label>
                     {!! Form::select('leave_type', [
                         '' => __('เลือกประเภทการลา'),
-                        'personal' => __('ลากิจ'),
-                        'emergency_personal' => __('ลากิจฉุกเฉิน'),
-                        'vacation' => __('ลาพักร้อน'),
-                        'sick' => __('ลาป่วย'),
-                    ], null, [
+                    ] + \App\Support\LeaveTypeCatalog::options(), null, [
                         'class' => 'form-select basic-select hidesearch',
                         'required' => 'required',
                     ]) !!}

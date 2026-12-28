@@ -49,7 +49,7 @@
                                         <td>{{ $r->document_no }}</td>
                                         <td>{{ $r->requester_name }}</td>
                                         <td class="small">{{ \Illuminate\Support\Str::limit($r->course_name, 50) }}</td>
-                                        <td>{{ $r->request_date?->format('d/m/Y') ?? '—' }}</td>
+                                        <td>{{ btDate($r->request_date, 'd/m/Y') ?? '—' }}</td>
                                         <td>
                                             <div class="cart-action">
                                                 <a href="{{ route('external-training-request.show', encrypt($r->id)) }}"

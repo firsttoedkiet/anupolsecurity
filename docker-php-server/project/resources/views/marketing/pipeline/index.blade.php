@@ -194,7 +194,7 @@
                                 </td>
                                 <td>
                                     @if ($lead->follow_up_date)
-                                        {{ $lead->follow_up_date->format('d/m/Y') }}
+                                        {{ btDate($lead->follow_up_date, 'd/m/Y') }}
                                     @else
                                         <span class="text-muted">-</span>
                                     @endif

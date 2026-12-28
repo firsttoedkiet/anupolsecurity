@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('page-title')
-    {{ __('Performance Assessment') }} - {{ $assessment->assessment_date->format('d/m/Y') }}
+    {{ __('Performance Assessment') }} - {{ btDate($assessment->assessment_date, 'd/m/Y') }}
 @endsection
 
 @section('breadcrumb')
@@ -131,7 +131,7 @@
                         <span class="paper-label ms-3">{{ __('Position') }}</span>
                         <div class="paper-input fixed-small">{{ $assessment->position ?? '' }}</div>
                         <span class="paper-label ms-3">{{ __('Date') }}</span>
-                        <div class="paper-input fixed-small">{{ $assessment->assessment_date->format('d/m/Y') }}</div>
+                        <div class="paper-input fixed-small">{{ btDate($assessment->assessment_date, 'd/m/Y') }}</div>
                     </div>
 
                     @php $resultsByItem = $assessment->results->keyBy('assessment_form_item_id'); @endphp

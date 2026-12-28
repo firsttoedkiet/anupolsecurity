@@ -69,7 +69,7 @@ class Pnd3Service
                 'district' => $guard?->district ?? '',
                 'province' => $guard?->province ?? '',
                 'zip_code' => $guard?->zip_code ?? '',
-                'payment_date' => $endDate->format('d/m/Y'),
+                'payment_date' => btDate($endDate, 'd/m/Y'),
                 'income_type' => 'ค่าจ้างรับทำงานให้',
                 'tax_rate_4_2' => self::formatPnd3Number(self::WITHHOLDING_RATE),
                 'tax_rate_15_2' => self::formatPnd3Number($taxableBase),

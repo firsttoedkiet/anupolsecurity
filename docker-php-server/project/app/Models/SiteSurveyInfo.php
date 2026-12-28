@@ -2,10 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AuditableChanges;
+use App\Models\Concerns\Voidable;
 use Illuminate\Database\Eloquent\Model;
 
 class SiteSurveyInfo extends Model
 {
+    use AuditableChanges, Voidable;
+
     public const STATUS_REQUESTED = 'requested';
 
     public const STATUS_SCHEDULED = 'scheduled';

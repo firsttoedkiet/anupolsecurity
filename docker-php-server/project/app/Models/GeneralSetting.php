@@ -5,8 +5,11 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Schema;
 
+use App\Models\Concerns\AuditableChanges;
+
 class GeneralSetting extends Model
 {
+    use AuditableChanges;
     protected $table = 'general_settings';
 
     protected $fillable = [
@@ -26,6 +29,16 @@ class GeneralSetting extends Model
         'check_spot_max_minutes',
         'check_spot_min_interval_minutes',
         'replacement_grace_minutes',
+        'withdraw_office_monthly_max',
+        'withdraw_new_weekly_max',
+        'withdraw_new_phase_max',
+        'expiry_warn_days',
+        'leave_types',
+        'banks',
+        'document_types',
+        'holidays',
+        'holiday_work_positions',
+        'min_profit_percent',
     ];
 
     protected $casts = [
@@ -75,6 +88,16 @@ class GeneralSetting extends Model
             'check_spot_max_minutes' => '30',
             'check_spot_min_interval_minutes' => '60',
             'replacement_grace_minutes' => '60',
+            'withdraw_office_monthly_max' => '4',
+            'withdraw_new_weekly_max' => '7',
+            'withdraw_new_phase_max' => '7',
+            'expiry_warn_days' => '7',
+            'leave_types' => null,
+            'banks' => null,
+            'document_types' => null,
+            'holidays' => null,
+            'holiday_work_positions' => null,
+            'min_profit_percent' => null,
         ];
     }
 }

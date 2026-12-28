@@ -8,9 +8,18 @@ use Spatie\Permission\Models\Role;
 
 class PermissionController extends Controller
 {
+    /**
+     * การสร้าง/ลบ permission definitions เป็นงานระดับแพลตฟอร์ม (ข้ามทุก tenant)
+     * จึงจำกัดเฉพาะ super admin เท่านั้น — TOR SYS-02
+     */
+    private function authorizeSuperAdmin(): void
+    {
+        abort_unless(\Auth::check() && \Auth::user()->type === 'super admin', 403);
+    }
 
     public function index()
     {
+        $this->authorizeSuperAdmin();
         $permissionData = Permission::orderBy('id')->paginate(datatableListPerPage())->withQueryString();
 
         return view('user_permission.index', compact('permissionData'));
@@ -19,13 +28,15 @@ class PermissionController extends Controller
 
     public function create()
     {
-        $userRoles = Role::get()->pluck('name','id');
+        $this->authorizeSuperAdmin();
+        $userRoles = Role::get()->pluck('name', 'id');
         return view('user_permission.create', compact('userRoles'));
     }
 
 
     public function store(Request $request)
     {
+        $this->authorizeSuperAdmin();
 
         $validator = \Validator::make(
             $request->all(), [
@@ -55,7 +66,11 @@ class PermissionController extends Controller
 
     public function destroy($id)
     {
+        $this->authorizeSuperAdmin();
         $permission = Permission::find($id);
+        if (! $permission) {
+            return redirect()->back()->with('error', 'Permission not found.');
+        }
         $permission->delete();
         return redirect()->back()->with('success', 'Permission successfully deleted.');
     }

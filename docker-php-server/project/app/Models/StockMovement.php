@@ -4,8 +4,11 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+use App\Models\Concerns\AuditableChanges;
+
 class StockMovement extends Model
 {
+    use AuditableChanges;
     protected $fillable = [
         'type',
         'stock_item_id',

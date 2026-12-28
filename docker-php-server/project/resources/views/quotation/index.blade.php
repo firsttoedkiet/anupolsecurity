@@ -127,7 +127,7 @@
                                                         <a class="dropdown-item" href="{{ route('quotation.edit', encrypt($item->id)) }}"><i class="ti ti-edit me-2"></i>{{ __('Edit') }}</a>
                                                     @endif
                                                     @if ($canDeleteRow)
-                                                        {!! Form::open(['method' => 'DELETE', 'route' => ['quotation.destroy', encrypt($item->id)]]) !!}
+                                                        {!! Form::open(['method' => 'DELETE', 'class' => 'd-inline js-void-form', 'route' => ['quotation.destroy', encrypt($item->id)]]) !!}
                                                         <a class="dropdown-item text-danger confirm_dialog" href="#"><i class="ti ti-trash me-2"></i>{{ __('Delete') }}</a>
                                                         {!! Form::close() !!}
                                                     @endif

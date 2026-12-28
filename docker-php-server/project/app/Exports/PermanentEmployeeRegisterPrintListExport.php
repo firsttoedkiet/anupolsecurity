@@ -53,7 +53,7 @@ class PermanentEmployeeRegisterPrintListExport implements FromArray, WithTitle
         foreach ($this->entries as $index => $row) {
             $dataRows[] = [
                 $index + 1,
-                $row->date_joined?->format('d/m/Y') ?? '',
+                btDate($row->date_joined, 'd/m/Y') ?? '',
                 $row->employee_code,
                 $row->full_name,
                 $row->domicile ?? '',
@@ -61,7 +61,7 @@ class PermanentEmployeeRegisterPrintListExport implements FromArray, WithTitle
                 $row->position_department ?? '',
                 $row->work_unit ?? '',
                 $row->phone ?? '',
-                $row->date_left?->format('d/m/Y') ?? '',
+                btDate($row->date_left, 'd/m/Y') ?? '',
             ];
         }
 

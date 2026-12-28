@@ -257,7 +257,7 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 });
 
-Route::prefix('internal')->group(function () {
+Route::prefix('internal')->middleware('internal.token')->group(function () {
     Route::match(['get', 'post'], '/health', [InternalController::class, 'health']);
     Route::match(['get', 'post'], '/attendance-reminder', [InternalController::class, 'attendanceReminder']);
     Route::match(['get', 'post'], '/late-absent-notify', [InternalController::class, 'lateAbsentNotify']);

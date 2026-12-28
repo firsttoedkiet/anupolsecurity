@@ -85,7 +85,7 @@ class InternalController extends Controller
                         $fromTime,
                         $toTime
                     );
-                    $this->lineMessagingService->pushForSecurityGuard($guard->line_user_id, $message);
+                    $this->lineMessagingService->pushForSecurityGuard($guard->line_user_id, $message, 'cron:scheduling-reminder');
                     Cache::put($cacheKey, true, now()->addMinutes(self::REMINDER_CACHE_TTL_MINUTES));
                     $sent++;
                 } catch (\Exception $e) {

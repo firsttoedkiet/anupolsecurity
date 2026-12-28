@@ -129,7 +129,7 @@ class SpotCheckReportService
             $att = $sc->attendance;
             $shiftText = '-';
             if ($att) {
-                $d = $att->date ? Carbon::parse($att->date)->format('d/m/Y') : '';
+                $d = $att->date ? btDate(Carbon::parse($att->date), 'd/m/Y') : '';
                 $s = $att->start_time ? Carbon::parse($att->start_time)->format('H:i') : '';
                 $e = $att->end_time ? Carbon::parse($att->end_time)->format('H:i') : '';
                 $shiftText = $d . ($s ? ' ' . $s : '') . ($e ? ' - ' . $e : '');
@@ -159,7 +159,7 @@ class SpotCheckReportService
                 'client_location_id' => $sc->client_location_id,
                 'site_name' => $loc->site_name ?? '-',
                 'date' => $reportDay,
-                'date_display' => $reportDay !== '' ? Carbon::parse($reportDay)->format('d/m/Y') : ($sc->checked_at ? $sc->checked_at->format('d/m/Y') : '-'),
+                'date_display' => $reportDay !== '' ? btDate(Carbon::parse($reportDay), 'd/m/Y') : ($sc->checked_at ? btDate($sc->checked_at, 'd/m/Y') : '-'),
                 'shift_text' => $shiftText,
                 'total_points' => count($subSites),
                 'checked_count' => $checkedCount,
@@ -226,7 +226,7 @@ class SpotCheckReportService
                 $buckets[$key] = [
                     'client_location_id' => $sc->client_location_id,
                     'date' => $dateStr,
-                    'date_display' => Carbon::parse($dateStr)->format('d/m/Y'),
+                    'date_display' => btDate(Carbon::parse($dateStr), 'd/m/Y'),
                     'site_name' => $loc->site_name ?? '-',
                     'client_name' => $clientName !== '' ? $clientName : '-',
                     'total_points_on_site' => count($subSites),
@@ -318,7 +318,7 @@ class SpotCheckReportService
             [
                 'client_location_id' => $locId,
                 'date' => $from,
-                'date_display' => Carbon::parse($from)->format('d/m/Y'),
+                'date_display' => btDate(Carbon::parse($from), 'd/m/Y'),
                 'site_name' => (string) ($loc->site_name ?? '-'),
                 'client_name' => $clientName !== '' ? $clientName : '-',
                 'total_points_on_site' => count($subSites),

@@ -221,15 +221,15 @@
                         </li>
                         <li class="list-group-item d-flex justify-content-between">
                             <span class="text-muted">{{ __('วันที่ทำสัญญา') }}</span>
-                            <span>{{ $contract->contract_date?->format('d/m/Y') }}</span>
+                            <span>{{ btDate($contract->contract_date, 'd/m/Y') }}</span>
                         </li>
                         <li class="list-group-item d-flex justify-content-between">
                             <span class="text-muted">{{ __('วันเริ่มสัญญา') }}</span>
-                            <span>{{ $contract->contract_start_date?->format('d/m/Y') }}</span>
+                            <span>{{ btDate($contract->contract_start_date, 'd/m/Y') }}</span>
                         </li>
                         <li class="list-group-item d-flex justify-content-between">
                             <span class="text-muted">{{ __('วันสิ้นสุดสัญญา') }}</span>
-                            <span>{{ $contract->contract_end_date?->format('d/m/Y') }}</span>
+                            <span>{{ btDate($contract->contract_end_date, 'd/m/Y') }}</span>
                         </li>
                         <li class="list-group-item d-flex justify-content-between">
                             <span class="text-muted">{{ __('ต่ออายุคราวละ') }}</span>
@@ -266,7 +266,7 @@
                         <div class="d-flex justify-content-between align-items-center mb-1">
                             <small class="text-muted">{{ __('ไฟล์ร่างสัญญา (PDF)') }}</small>
                             @if (!empty($contract->client_draft_pdf_path))
-                                <a href="{{ route('security-employment-contract.attachments.download', [encrypt($contract->id), 'draft']) }}" class="btn btn-sm btn-outline-info">
+                                <a href="{{ signedDownloadUrl('security-employment-contract.attachments.download', [encrypt($contract->id), 'draft']) }}" class="btn btn-sm btn-outline-info">
                                     <i class="ti ti-download me-1"></i> {{ __('ดาวน์โหลด') }}
                                 </a>
                             @endif
@@ -274,7 +274,7 @@
                         <div class="d-flex justify-content-between align-items-center">
                             <small class="text-muted">{{ __('ไฟล์สัญญาฉบับลงนาม (PDF)') }}</small>
                             @if (!empty($contract->signed_attachment))
-                                <a href="{{ route('security-employment-contract.attachments.download', [encrypt($contract->id), 'signed']) }}" class="btn btn-sm btn-outline-success">
+                                <a href="{{ signedDownloadUrl('security-employment-contract.attachments.download', [encrypt($contract->id), 'signed']) }}" class="btn btn-sm btn-outline-success">
                                     <i class="ti ti-download me-1"></i> {{ __('ดาวน์โหลด') }}
                                 </a>
                             @endif
@@ -392,7 +392,7 @@
                         @endif
                     @endif
                     @if ($canDeleteContract)
-                        {!! Form::open(['method' => 'DELETE', 'route' => ['security-employment-contract.destroy', encrypt($contract->id)], 'class' => 'd-grid']) !!}
+                        {!! Form::open(['method' => 'DELETE', 'route' => ['security-employment-contract.destroy', encrypt($contract->id)], 'class' => 'd-grid js-void-form']) !!}
                         <a href="#" class="btn btn-outline-danger confirm_dialog">
                             <i class="ti ti-trash me-1"></i> {{ __('ลบ') }}
                         </a>

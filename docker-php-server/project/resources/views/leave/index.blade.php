@@ -147,12 +147,12 @@
                                     @if ($showApplicantColumn)
                                         <th>{{ __('พนักงาน') }}</th>
                                         <th>{{ __('Type') }}</th>
-                                        <th>{{ __('หน่วยงาน') }}</th>
+                                        @include('partials.sortable-th', ['col' => 'department', 'label' => __('หน่วยงาน')])
                                     @endif
-                                    <th>{{ __('Leave Type') }}</th>
+                                    @include('partials.sortable-th', ['col' => 'leave_type', 'label' => __('Leave Type')])
                                     @if (!$isTodayLeave)
-                                        <th>{{ __('Start Date') }}</th>
-                                        <th>{{ __('End Date') }}</th>
+                                        @include('partials.sortable-th', ['col' => 'start_date', 'label' => __('Start Date')])
+                                        @include('partials.sortable-th', ['col' => 'end_date', 'label' => __('End Date')])
                                     @endif
                                     <th>{{ __('Reason') }}</th>
                                     <th>{{ __('Attachment') }}</th>
@@ -172,16 +172,18 @@
                                         @endif
 
                                         <td>
-                                            @if ($leave->leave_type == 'personal')
-                                                <span class="badge bg-primary">{{ __('ลากิจ') }}</span>
-                                            @elseif ($leave->leave_type == 'emergency_personal')
-                                                <span class="badge bg-warning text-dark">{{ __('ลากิจฉุกเฉิน') }}</span>
-                                            @elseif ($leave->leave_type == 'sick')
-                                                <span class="badge bg-danger">{{ __('ลาป่วย') }}</span>
-                                            @elseif ($leave->leave_type == 'vacation' || $leave->leave_type == 'other')
-                                                <span class="badge bg-info">{{ $leave->leave_type == 'vacation' ? __('ลาพักผ่อน') : __('ลาอื่นๆ') }}</span>
-                                            @elseif (!empty($leave->leave_type))
-                                                <span class="badge bg-secondary">{{ $leave->leave_type }}</span>
+                                            @php
+                                                $ltType = (string) $leave->leave_type;
+                                                $ltBadge = match ($ltType) {
+                                                    'personal' => 'bg-primary',
+                                                    'emergency_personal' => 'bg-warning text-dark',
+                                                    'sick' => 'bg-danger',
+                                                    'vacation', 'other' => 'bg-info',
+                                                    default => 'bg-secondary',
+                                                };
+                                            @endphp
+                                            @if ($ltType !== '')
+                                                <span class="badge {{ $ltBadge }}">{{ \App\Support\LeaveTypeCatalog::label($ltType) }}</span>
                                             @elseif (!empty($leave->reason))
                                                 <span class="text-muted" title="{{ $leave->reason }}">{{ Str::limit($leave->reason, 20) }}</span>
                                             @else
@@ -281,7 +283,7 @@
                                                             </button>
                                                         @endif
                                                     @endif
-                                                    {!! Form::open(['method' => 'DELETE', 'route' => ['leave.destroy', encrypt($leave->id)]]) !!}
+                                                    {!! Form::open(['method' => 'DELETE', 'class' => 'js-void-form', 'route' => ['leave.destroy', encrypt($leave->id)]]) !!}
                                                     <a href="{{ route('leave.print', encrypt($leave->id)) }}" target="_blank"
                                                         class="btn btn-sm btn-outline-info" data-bs-toggle="tooltip"
                                                         data-bs-original-title="{{ __('พิมพ์ใบลา') }}">

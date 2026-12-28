@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('page-title')
-    {{ __('รายงานเหตุการณ์ประจำวัน') }} - {{ $report->report_date?->format('d/m/Y') }}
+    {{ __('รายงานเหตุการณ์ประจำวัน') }} - {{ btDate($report->report_date, 'd/m/Y') }}
 @endsection
 
 @section('breadcrumb')
@@ -133,7 +133,7 @@
                             @if ($report->entries && count($report->entries) > 0)
                                 @foreach ($report->entries as $item)
                                 <tr>
-                                    <td class="text-center" style="height: 22px;">{{ $item->incident_date?->format('d/m/Y') ?? '' }}</td>
+                                    <td class="text-center" style="height: 22px;">{{ btDate($item->incident_date, 'd/m/Y') ?? '' }}</td>
                                     <td class="text-center">{{ $item->incident_time ?? '' }}</td>
                                     <td>{{ $item->description ?? '' }}</td>
                                 </tr>

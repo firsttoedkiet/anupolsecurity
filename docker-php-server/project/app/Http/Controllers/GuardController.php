@@ -99,7 +99,7 @@ class GuardController extends Controller
             $namePrefixes = Guard::getNamePrefixesForForm();
             $guardType = GuardType::where('parent_id', parentId())->get()->pluck('name', 'id');
             $contract = getSettingsValByName('contract');
-            $banks = config('thai_banks.banks', ['' => '-- เลือกธนาคาร --']);
+            $banks = \App\Support\ThaiBankCatalog::options(parentId());
             return view('guard.create', compact('guardNumber', 'gender', 'namePrefixes', 'guardType', 'contract', 'banks'));
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));
@@ -306,7 +306,7 @@ class GuardController extends Controller
             $gender = Guard::$gender;
             $namePrefixes = Guard::getNamePrefixesForForm();
             $guardType = GuardType::where('parent_id', parentId())->get()->pluck('name', 'id');
-            $banks = config('thai_banks.banks', ['' => '-- เลือกธนาคาร --']);
+            $banks = \App\Support\ThaiBankCatalog::options(parentId());
             $guardBank = !empty($guard->guards) ? $guard->guards->bank_name : '';
             if ($guardBank && !isset($banks[$guardBank])) {
                 $banks = [$guardBank => $guardBank] + $banks;
@@ -358,7 +358,7 @@ class GuardController extends Controller
                     'language' => 'required|in:thai,english',
                     'join_date' => 'nullable|date',
                     'ot_pay_per_day' => 'nullable|numeric|min:0',
-                    'password' => 'nullable|string|min:6|confirmed',
+                    'password' => 'nullable|string|min:8|confirmed',
                 ]
             );
             if ($validator->fails()) {
@@ -450,8 +450,25 @@ class GuardController extends Controller
             if ($replacementGuardAvailabilityService->guardHasActiveOrFutureWorkAssignments(parentId(), (int) $guard->id)) {
                 return redirect()->back()->with('error', __('Cannot delete guard: there are active or future rows in scheduling for this guard.'));
             }
-            Guard::where('user_id', $guard->id)->delete();
-            $guard->delete();
+
+            $reason = trim((string) request('reason'));
+            if ($reason === '') {
+                return redirect()->back()->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
+            }
+
+            $guardDetail = Guard::where('parent_id', parentId())->where('user_id', $guard->id)->first();
+            try {
+                if ($guardDetail) {
+                    $guardDetail->void($reason, (int) \Auth::id());
+                }
+            } catch (\InvalidArgumentException $e) {
+                return redirect()->back()->with('error', $e->getMessage());
+            }
+
+            // ปิดการใช้งานบัญชีและตัดสิทธิ์ token แต่ไม่ลบ users row
+            $guard->is_active = 0;
+            $guard->save();
+            $guard->tokens()->delete();
 
             return redirect()->route('guard.index')->with('success', __('Guard successfully deleted.'));
         } else {
@@ -496,12 +513,13 @@ class GuardController extends Controller
 
     public function guardNumber()
     {
-        $latestGuard = Guard::where('parent_id', parentId())->latest()->first();
-        if ($latestGuard == null) {
-            return 1;
-        } else {
-            return $latestGuard->guard_id + 1;
-        }
+        return \Illuminate\Support\Facades\DB::transaction(function () {
+            $max = Guard::where('parent_id', parentId())
+                ->lockForUpdate()
+                ->max('guard_id');
+
+            return $max === null ? 1 : ((int) $max) + 1;
+        }, 3);
     }
 
     public function importTemplate()
@@ -519,7 +537,7 @@ class GuardController extends Controller
         }
 
         $request->validate([
-            'import_file' => 'required|file|mimes:csv,txt,xlsx|max:5120',
+            'import_file' => 'required|file|mimes:csv,txt,xlsx|max:' . fileMaxKb('upload'),
         ]);
 
         $deductionDefaultBatch = [false, false];

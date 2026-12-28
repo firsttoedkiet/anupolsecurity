@@ -38,17 +38,18 @@
                 </div>
                 <div class="card-body pt-0">
                     <div class="table-responsive">
+                        @include('partials.list-search-form', ['action' => route('purchase-request.index'), 'placeholder' => 'เลขเอกสาร / ผู้ขอซื้อ / แผนก', 'keep' => array_filter(['status' => request('status')])])
                         <table class="table table-hover">
                             <thead>
                                 <tr>
-                                    <th>{{ __('เลขที่') }}</th>
-                                    <th>{{ __('เลขเอกสาร') }}</th>
-                                    <th>{{ __('แผนกที่ขอซื้อ') }}</th>
-                                    <th>{{ __('ผู้ขอซื้อ') }}</th>
-                                    <th>{{ __('วันที่ขอซื้อ') }}</th>
+                                    @include('partials.sortable-th', ['col' => 'id', 'label' => __('เลขที่')])
+                                    @include('partials.sortable-th', ['col' => 'document_no', 'label' => __('เลขเอกสาร')])
+                                    @include('partials.sortable-th', ['col' => 'department', 'label' => __('แผนกที่ขอซื้อ')])
+                                    @include('partials.sortable-th', ['col' => 'requester_name', 'label' => __('ผู้ขอซื้อ')])
+                                    @include('partials.sortable-th', ['col' => 'request_date', 'label' => __('วันที่ขอซื้อ')])
                                     <th>{{ __('จำนวนรายการ') }}</th>
-                                    <th>{{ __('รวมเงิน') }}</th>
-                                    <th>{{ __('สถานะ') }}</th>
+                                    @include('partials.sortable-th', ['col' => 'total_amount', 'label' => __('รวมเงิน')])
+                                    @include('partials.sortable-th', ['col' => 'status', 'label' => __('สถานะ')])
                                     <th>{{ __('Action') }}</th>
                                 </tr>
                             </thead>
@@ -59,7 +60,7 @@
                                         <td>{{ $pr->document_no }}</td>
                                         <td>{{ $pr->department }}</td>
                                         <td>{{ $pr->requester_name ?? $pr->requester?->name }}</td>
-                                        <td>{{ $pr->request_date?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($pr->request_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>{{ $pr->items->count() }}</td>
                                         <td>{{ priceFormat(formatDecimalDisplay($pr->grand_total)) }}</td>
                                         <td>
@@ -72,7 +73,7 @@
                                             <a href="{{ route('purchase-request.show', encrypt($pr->id)) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('View') }}"><i data-feather="eye"></i></a>
                                             @if ($pr->status === 'draft' && Gate::check('edit purchase request'))
                                                 <a href="{{ route('purchase-request.edit', encrypt($pr->id)) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('Edit') }}"><i data-feather="edit"></i></a>
-                                                {!! Form::open(['method' => 'DELETE', 'route' => ['purchase-request.destroy', encrypt($pr->id)], 'class' => 'd-inline']) !!}
+                                                {!! Form::open(['method' => 'DELETE', 'route' => ['purchase-request.destroy', encrypt($pr->id)], 'class' => 'd-inline js-void-form']) !!}
                                                 <a href="#" class="avtar avtar-xs btn-link-danger confirm_dialog" title="{{ __('Delete') }}"><i data-feather="trash-2"></i></a>
                                                 {!! Form::close() !!}
                                             @endif

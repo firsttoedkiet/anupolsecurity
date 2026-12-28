@@ -73,7 +73,7 @@
                                 <tr>
                                     <td><a href="{{ route('marketing.addendums.show', $item->id) }}">{{ $item->addendum_no }}</a></td>
                                     <td>{{ optional($item->contract)->contract_no ?? '-' }}</td>
-                                    <td>{{ optional($item->effective_date)->format('d/m/Y') }}</td>
+                                    <td>{{ btDate($item->effective_date, 'd/m/Y') }}</td>
                                     <td class="text-end">{{ $item->headcount_delta >= 0 ? '+' . $item->headcount_delta : $item->headcount_delta }}</td>
                                     <td class="text-end">{{ number_format((float) $item->monthly_rate_delta, 2) }}</td>
                                     <td>{{ optional($item->invoiceNew)->invoice_prefix_id ?? '-' }}</td>

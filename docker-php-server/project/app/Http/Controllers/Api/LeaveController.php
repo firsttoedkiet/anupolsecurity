@@ -45,12 +45,7 @@ class LeaveController extends Controller
         $paginated = $query->paginate($perPage);
         $leaves = $paginated->items();
 
-        $leaveTypeMap = [
-            'personal'          => 'ลากิจ',
-            'emergency_personal' => 'ลากิจฉุกเฉิน',
-            'vacation' => __('ลาพักร้อน'),
-            'sick'              => 'ลาป่วย',
-        ];
+        $leaveTypeMap = \App\Support\LeaveTypeCatalog::options();
 
         $pid = parentId();
         $data = collect($leaves)->map(function ($item) use ($pid) {
@@ -145,12 +140,7 @@ class LeaveController extends Controller
         $paginated = $query->paginate($perPage);
         $leaves = $paginated->items();
 
-        $leaveTypeMap = [
-            'personal'          => 'ลากิจ',
-            'emergency_personal' => 'ลากิจฉุกเฉิน',
-            'vacation' => __('ลาพักร้อน'),
-            'sick'              => 'ลาป่วย',
-        ];
+        $leaveTypeMap = \App\Support\LeaveTypeCatalog::options();
 
         $data = collect($leaves)->map(function ($item) use ($leaveTypeMap) {
             $start = Carbon::parse($item->start_date);
@@ -303,12 +293,7 @@ class LeaveController extends Controller
 
     private function formatLeaveResponse(Leave $item): array
     {
-        $leaveTypeMap = [
-            'personal' => 'ลากิจ',
-            'emergency_personal' => 'ลากิจฉุกเฉิน',
-            'vacation' => __('ลาพักร้อน'),
-            'sick' => 'ลาป่วย',
-        ];
+        $leaveTypeMap = \App\Support\LeaveTypeCatalog::options((int) $item->parent_id);
         $start = Carbon::parse($item->start_date);
         $end   = Carbon::parse($item->end_date);
         $days  = $item->leave_unit === 'hour' ? 0 : (float) ($item->total_days ?? ($start->diffInDays($end) + 1));
@@ -372,12 +357,7 @@ class LeaveController extends Controller
 
         $paginated = $query->paginate($perPage);
 
-        $leaveTypeMap = [
-            'personal'          => 'ลากิจ',
-            'emergency_personal' => 'ลากิจฉุกเฉิน',
-            'vacation' => __('ลาพักร้อน'),
-            'sick'              => 'ลาป่วย',
-        ];
+        $leaveTypeMap = \App\Support\LeaveTypeCatalog::options();
 
         $data = collect($paginated->items())->map(function ($item) {
             $base = $this->formatLeaveResponse($item);
@@ -387,12 +367,12 @@ class LeaveController extends Controller
             return array_merge($base, [
                 'leave_id'   => $item->id,
                 'type'       => $base['type_label'],
-                'start_date' => $start->format('d/m/Y'),
-                'end_date'   => $end->format('d/m/Y'),
+                'start_date' => btDate($start),
+                'end_date'   => btDate($end),
                 'duration'   => ($item->leave_unit ?? 'day') === 'hour'
                     ? ($item->hourly_hours ? round((float) $item->hourly_hours, 1) . ' ชม.' : '-')
                     : ($days . ' วัน'),
-                'created_at' => $item->created_at->format('d/m/Y H:i'),
+                'created_at' => btDate($item->created_at, 'd/m/Y H:i'),
             ]);
         });
 

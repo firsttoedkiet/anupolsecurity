@@ -219,7 +219,7 @@ class QuotationController extends Controller
             'company_profile_version_id' => 'nullable|integer',
             'vat_included' => 'nullable|boolean',
             'images' => 'nullable|array',
-            'images.*' => 'image|max:5120',
+            'images.*' => 'image|max:' . fileMaxKb('upload'),
         ]);
 
         if ($validator->fails()) {
@@ -294,6 +294,7 @@ class QuotationController extends Controller
                     'total_count' => $totalCount,
                     'price_per_person' => $request->price_per_person[$key] ?? 0,
                     'price_per_month' => $request->price_per_month[$key] ?? 0,
+                    'cost_per_month' => is_numeric($request->cost_per_month[$key] ?? null) && (float) $request->cost_per_month[$key] > 0 ? round((float) $request->cost_per_month[$key], 2) : null,
                 ]);
             }
         }
@@ -449,7 +450,7 @@ class QuotationController extends Controller
             'company_profile_version_id' => 'nullable|integer',
             'vat_included' => 'nullable|boolean',
             'images' => 'nullable|array',
-            'images.*' => 'image|max:5120',
+            'images.*' => 'image|max:' . fileMaxKb('upload'),
         ]);
 
         if ($validator->fails()) {
@@ -517,6 +518,7 @@ class QuotationController extends Controller
                     'total_count' => $totalCount,
                     'price_per_person' => $request->price_per_person[$key] ?? 0,
                     'price_per_month' => $request->price_per_month[$key] ?? 0,
+                    'cost_per_month' => is_numeric($request->cost_per_month[$key] ?? null) && (float) $request->cost_per_month[$key] > 0 ? round((float) $request->cost_per_month[$key], 2) : null,
                 ]);
             }
         }
@@ -565,15 +567,25 @@ class QuotationController extends Controller
         }
 
         $id = Crypt::decrypt($id);
-        $quotation = Quotation::find($id);
+        $quotation = Quotation::where('parent_id', parentId())->find($id);
 
         if ($quotation) {
             if ($lockError = $this->quotationDeleteLockMessage($quotation)) {
                 return redirect()->back()->with('error', $lockError);
             }
-            $this->quotationSignatureImageService->deleteSignatureFiles($quotation);
-            QuotationItem::where('quotation_id', $id)->delete();
-            $quotation->delete();
+
+            $reason = trim((string) request('reason'));
+            if ($reason === '') {
+                return redirect()->back()->with('error', __('กรุณาระบุเหตุผลการยกเลิก'));
+            }
+
+            try {
+                // SYS-03/16: ลบ = ยกเลิก (void) — ประวัติ+ลายเซ็นคงอยู่ ไม่ใช่ hard delete
+                $quotation->void($reason, (int) \Auth::id());
+            } catch (\InvalidArgumentException $e) {
+                return redirect()->back()->with('error', $e->getMessage());
+            }
+
             return redirect()->route('quotation.index')->with('success', __('Quotation successfully deleted.'));
         }
 

@@ -30,6 +30,12 @@
                                 @csrf
                                 <button type="submit" class="btn btn-success btn-sm"><i class="ti ti-check"></i> {{ __('อนุมัติ') }}</button>
                             </form>
+                            <form action="{{ route('reserve-money.reject', encrypt($record->id)) }}" method="POST" class="d-inline"
+                                  onsubmit="var r = prompt('{{ __('เหตุผลการปฏิเสธ (บังคับ)') }}'); if (!r || !r.trim()) { alert('{{ __('กรุณาระบุเหตุผลการปฏิเสธ') }}'); return false; } this.querySelector('input[name=reason]').value = r.trim(); return true;">
+                                @csrf
+                                <input type="hidden" name="reason" value="">
+                                <button type="submit" class="btn btn-outline-danger btn-sm"><i class="ti ti-x"></i> {{ __('ปฏิเสธ') }}</button>
+                            </form>
                             @endif
                             @if ($record->isPending() && Gate::check('edit reserve money'))
                                 <a href="{{ route('reserve-money.edit', encrypt($record->id)) }}" class="btn btn-secondary btn-sm">
@@ -37,7 +43,7 @@
                                 </a>
                             @endif
                             @if (Gate::check('delete reserve money'))
-                                <form action="{{ route('reserve-money.destroy', encrypt($record->id)) }}" method="POST" class="d-inline" onsubmit="return confirm('{{ __('Are you sure?') }}')">
+                                <form action="{{ route('reserve-money.destroy', encrypt($record->id)) }}" method="POST" class="d-inline js-void-form" onsubmit="return confirm('{{ __('Are you sure?') }}')">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="btn btn-outline-danger btn-sm"><i class="ti ti-trash"></i> {{ __('Delete') }}</button>
@@ -58,11 +64,21 @@
                         @endif
                         @endif
                     </div>
+                    @elseif ($record->isRejected())
+                    <div class="alert alert-danger mb-4 py-2">
+                        {{ __('ปฏิเสธแล้ว') }}
+                        @if ($record->rejected_at)
+                        - {{ dateFormatWithEra($record->rejected_at) }}
+                        @endif
+                        @if ($record->reject_reason)
+                        <br>{{ __('เหตุผล') }}: {{ $record->reject_reason }}
+                        @endif
+                    </div>
                     @endif
                     <div class="row mb-4">
                         <div class="col-md-6">
                             <p><strong>{{ __('ชื่อผู้ขอเบิก') }}:</strong> {{ $record->requesterDisplayName() }}</p>
-                            <p><strong>{{ __('วันที่') }}:</strong> {{ $record->reserve_date?->format('d/m/Y') ?? '-' }}</p>
+                            <p><strong>{{ __('วันที่') }}:</strong> {{ btDate($record->reserve_date, 'd/m/Y') ?? '-' }}</p>
                         </div>
                         <div class="col-md-6">
                             <p><strong>{{ __('โอนเงินเข้าบัญชี') }}:</strong> {{ $record->transfer_account ?? '-' }}</p>
@@ -86,7 +102,7 @@
                                 @foreach ($record->items as $idx => $item)
                                 <tr>
                                     <td>{{ $idx + 1 }}</td>
-                                    <td>{{ $item->item_date?->format('d/m/Y') ?? '-' }}</td>
+                                    <td>{{ btDate($item->item_date, 'd/m/Y') ?? '-' }}</td>
                                     <td>{{ $item->item_name ?? '-' }}</td>
                                     <td class="text-end">{{ number_format($item->amount ?? 0, 2) }}</td>
                                     <td>{{ $item->notes ?? '-' }}</td>

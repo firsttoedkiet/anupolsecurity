@@ -41,7 +41,7 @@
                             <p><strong>{{ __('เลขที่เอกสาร') }}:</strong> {{ $record->document_no ?? '-' }}</p>
                         </div>
                         <div class="col-md-4">
-                            <p><strong>{{ __('วันที่เอกสาร') }}:</strong> {{ $record->document_date?->format('d/m/Y') ?? '-' }}</p>
+                            <p><strong>{{ __('วันที่เอกสาร') }}:</strong> {{ btDate($record->document_date, 'd/m/Y') ?? '-' }}</p>
                         </div>
                     </div>
 
@@ -54,7 +54,7 @@
                             <p><strong>{{ __('รหัสพนักงาน') }}:</strong> {{ $record->employee_code ?? '-' }}</p>
                         </div>
                         <div class="col-md-4">
-                            <p><strong>{{ __('วันเริ่มงาน') }}:</strong> {{ $record->start_date?->format('d/m/Y') ?? '-' }}</p>
+                            <p><strong>{{ __('วันเริ่มงาน') }}:</strong> {{ btDate($record->start_date, 'd/m/Y') ?? '-' }}</p>
                         </div>
                     </div>
                     <div class="row mb-4">
@@ -72,7 +72,7 @@
                             <p><strong>{{ __('เรื่อง') }}:</strong> {{ $record->description ?? '-' }}</p>
                         </div>
                         <div class="col-md-4">
-                            <p><strong>{{ __('เหตุเกิดเมื่อวันที่') }}:</strong> {{ $record->incident_date?->format('d/m/Y') ?? '-' }}</p>
+                            <p><strong>{{ __('เหตุเกิดเมื่อวันที่') }}:</strong> {{ btDate($record->incident_date, 'd/m/Y') ?? '-' }}</p>
                         </div>
                         <div class="col-md-4">
                             <p><strong>{{ __('ค่าเสียหายที่ต้องรับผิดชอบเป็นเงิน') }}:</strong> {{ number_format($record->amount ?? 0, 2) }} {{ __('บาท') }}</p>
@@ -97,7 +97,7 @@
                                 @foreach ($record->installments as $idx => $item)
                                 <tr>
                                     <td class="text-center">{{ $idx + 1 }}</td>
-                                    <td>{{ $item->installment_date?->format('d/m/Y') ?? '-' }}</td>
+                                    <td>{{ btDate($item->installment_date, 'd/m/Y') ?? '-' }}</td>
                                     <td class="text-end">{{ number_format($item->amount ?? 0, 2) }}</td>
                                 </tr>
                                 @endforeach

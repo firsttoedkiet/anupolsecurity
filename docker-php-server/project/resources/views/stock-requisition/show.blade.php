@@ -77,7 +77,7 @@
                             @endif
                             @can('delete stock requisition')
                                 @if ($req->canDelete())
-                                    {!! \Collective\Html\FormFacade::open(['method' => 'DELETE', 'route' => ['stock-requisition.destroy', encrypt($req->id)], 'class' => 'd-inline']) !!}
+                                    {!! \Collective\Html\FormFacade::open(['method' => 'DELETE', 'route' => ['stock-requisition.destroy', encrypt($req->id)], 'class' => 'd-inline js-void-form']) !!}
                                     <button type="submit" class="btn btn-danger btn-sm confirm_dialog">{{ __('Delete') }}</button>
                                     {!! \Collective\Html\FormFacade::close() !!}
                                 @endif
@@ -170,7 +170,7 @@
                         <div class="col-md-6"><strong>{{ __('คลัง') }}:</strong> {{ $req->warehouse?->name ?? '-' }}</div>
                     </div>
                     <div class="row mb-3">
-                        <div class="col-md-6"><strong>{{ __('วันเบิก') }}:</strong> {{ ($req->requisition_date ?? $req->created_at)->format('d/m/Y') }}</div>
+                        <div class="col-md-6"><strong>{{ __('วันเบิก') }}:</strong> {{ btDate($req->requisition_date ?? $req->created_at, 'd/m/Y') }}</div>
                         <div class="col-md-6"><strong>{{ __('หักค่าชุดพนักงาน') }}:</strong>
                             @if ($req->is_payroll_deductible ?? ($req->purpose !== 'new_unit'))
                                 <span class="badge bg-info">{{ __('หักเงินเดือน') }}</span>
@@ -262,7 +262,7 @@
                     <div class="row mt-4 small">
                         <div class="col-md-6">
                             @if ($req->disbursed_at)
-                                <p class="mb-1"><strong>{{ __('ผู้อนุมัติจ่าย') }}:</strong> {{ $req->disburser?->name }} ({{ $req->disbursed_at->format('d/m/Y H:i') }})</p>
+                                <p class="mb-1"><strong>{{ __('ผู้อนุมัติจ่าย') }}:</strong> {{ $req->disburser?->name }} ({{ btDate($req->disbursed_at, 'd/m/Y H:i') }})</p>
                             @endif
                             @if ($req->delivery_method)
                                 <p class="mb-1"><strong>{{ __('ช่องทางจัดส่ง') }}:</strong> {{ \App\Models\StockRequisition::$deliveryMethods[$req->delivery_method] ?? $req->delivery_method }}</p>
@@ -273,7 +273,7 @@
                         </div>
                         <div class="col-md-6">
                             @if ($req->received_at)
-                                <p class="mb-1"><strong>{{ __('ผู้รับวัสดุ') }}:</strong> {{ $req->receiver?->name }} ({{ $req->received_at->format('d/m/Y H:i') }})</p>
+                                <p class="mb-1"><strong>{{ __('ผู้รับวัสดุ') }}:</strong> {{ $req->receiver?->name }} ({{ btDate($req->received_at, 'd/m/Y H:i') }})</p>
                             @endif
                             @if (in_array($req->discrepancy_status, ['open', 'reported'], true))
                                 <div class="alert alert-warning py-2 px-3 mb-2">

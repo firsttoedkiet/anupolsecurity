@@ -61,7 +61,7 @@
                                     <tr>
                                         <td>{{ $gr->reference_no }}</td>
                                         <td>{{ $gr->purchaseOrder?->reference_no ?? $gr->purchaseOrder?->document_no ?? '-' }}</td>
-                                        <td>{{ $gr->receipt_date?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($gr->receipt_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>{{ $gr->receivedByUser?->name ?? '-' }}</td>
                                         <td>{{ $gr->items->count() }}</td>
                                         <td>
@@ -74,7 +74,7 @@
                                             <a href="{{ route('goods-receipt.show', encrypt($gr->id)) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('View') }}"><i data-feather="eye"></i></a>
                                             @if ($gr->status === 'draft' && Gate::check('edit goods receipt'))
                                                 <a href="{{ route('goods-receipt.edit', encrypt($gr->id)) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('Edit') }}"><i data-feather="edit"></i></a>
-                                                {!! Form::open(['method' => 'DELETE', 'route' => ['goods-receipt.destroy', encrypt($gr->id)], 'class' => 'd-inline']) !!}
+                                                {!! Form::open(['method' => 'DELETE', 'route' => ['goods-receipt.destroy', encrypt($gr->id)], 'class' => 'd-inline js-void-form']) !!}
                                                 <a href="#" class="avtar avtar-xs btn-link-danger confirm_dialog" title="{{ __('Delete') }}"><i data-feather="trash-2"></i></a>
                                                 {!! Form::close() !!}
                                             @endif

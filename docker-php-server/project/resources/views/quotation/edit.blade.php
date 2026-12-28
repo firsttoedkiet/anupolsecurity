@@ -22,6 +22,7 @@
         clone.find('input[name="total_count[]"]').val('0');
         clone.find('input[name="price_per_person[]"]').val('0');
         clone.find('input[name="price_per_month[]"]').val('0');
+        clone.find('input[name="cost_per_month[]"]').val('');
         clone.find('.working-day-select').val('จันทร์ - อาทิตย์');
         clone.find('.working-hours-select').val('07.00-19.00 น. และ 19.00-07.00 น.');
         clone.find('.working-day-custom, .working-hours-custom').hide().val('');
@@ -228,7 +229,7 @@
                             <p class="text-muted small mb-2">{{ __('ลงลายเซ็นในส่วน “ลายเซ็นในเอกสาร” ด้านล่างหน้านี้ — เมื่อบันทึกลายเซ็นในระบบแล้ว ไฟล์ PDF เซ็นแล้วเดิมจะถูกลบออก (ถ้ามี)') }}</p>
                             @if($quotation->signed_document)
                             <div class="d-flex align-items-center gap-2 mb-2">
-                                <a href="{{ route('quotation.signed-document.download', encrypt($quotation->id)) }}" class="btn btn-sm btn-outline-primary" target="_blank"><i class="ti ti-file-text"></i> {{ __('ดาวน์โหลดไฟล์ PDF เดิม') }}</a>
+                                <a href="{{ signedDownloadUrl('quotation.signed-document.download', encrypt($quotation->id)) }}" class="btn btn-sm btn-outline-primary" target="_blank"><i class="ti ti-file-text"></i> {{ __('ดาวน์โหลดไฟล์ PDF เดิม') }}</a>
                                 <a href="{{ route('quotation.signed-document.delete', encrypt($quotation->id)) }}" class="btn btn-sm btn-outline-danger" onclick="return confirm('{{ __('คุณแน่ใจหรือไม่?') }}')"><i class="ti ti-trash"></i> {{ __('ลบ') }}</a>
                             </div>
                             @endif
@@ -256,6 +257,7 @@
                                 <th>{{ __('ยอดรวม') }}</th>
                                 <th>{{ __('ราคา/คน') }}</th>
                                 <th>{{ __('ราคา/ต่อเดือน') }}</th>
+                                <th>{{ __('Cost/Month') }}</th>
                                 <th width="50"></th>
                             </tr>
                         </thead>
@@ -275,6 +277,7 @@
                                 <td>{!! Form::number('total_count[]', $item->total_count, ['class' => 'form-control form-control-sm', 'readonly' => true]) !!}</td>
                                 <td>{!! Form::number('price_per_person[]', $item->price_per_person, ['class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => 0]) !!}</td>
                                 <td>{!! Form::number('price_per_month[]', $item->price_per_month, ['class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => 0, 'readonly' => true]) !!}</td>
+                                <td>{!! Form::number('cost_per_month[]', $item->cost_per_month, ['class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => 0]) !!}</td>
                                 <td><a href="#!" class="text-danger item_remove"><i data-feather="trash-2"></i></a></td>
                             </tr>
                             @empty
@@ -287,6 +290,7 @@
                                 <td>{!! Form::number('total_count[]', 0, ['class' => 'form-control form-control-sm', 'readonly' => true]) !!}</td>
                                 <td>{!! Form::number('price_per_person[]', 0, ['class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => 0]) !!}</td>
                                 <td>{!! Form::number('price_per_month[]', 0, ['class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => 0, 'readonly' => true]) !!}</td>
+                                <td>{!! Form::number('cost_per_month[]', null, ['class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => 0, 'placeholder' => __('เว้นว่าง')]) !!}</td>
                                 <td><a href="#!" class="text-danger item_remove"><i data-feather="trash-2"></i></a></td>
                             </tr>
                             @endforelse

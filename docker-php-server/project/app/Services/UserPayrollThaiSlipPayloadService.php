@@ -125,7 +125,7 @@ final class UserPayrollThaiSlipPayloadService
         $deductionRows[] = ['label' => 'หักขาดงาน', 'amount' => $this->nullableAmount($slipAbsence), 'raw' => $this->rawDed($slipAbsence)];
 
         $withdrawLines = $withdrawData['items']->map(fn ($w) => [
-            'date' => $w->withdraw_date?->format('d/m/Y'),
+            'date' => btDate($w->withdraw_date, 'd/m/Y'),
             'amount' => round((float) $w->amount, 2),
             'type_label' => WithdrawMoney::withdrawalTypeLabel($w->withdrawal_type),
         ])->values()->all();
@@ -140,7 +140,7 @@ final class UserPayrollThaiSlipPayloadService
 
         $acceptLines = $acceptTheDebtData['items']->map(fn ($i) => [
             'document_no' => $i->acceptTheDebt->document_no ?? null,
-            'date' => $i->installment_date?->format('d/m/Y'),
+            'date' => btDate($i->installment_date, 'd/m/Y'),
             'amount' => round((float) $i->amount, 2),
         ])->values()->all();
         $deductionRows[] = [
@@ -152,7 +152,7 @@ final class UserPayrollThaiSlipPayloadService
 
         $stockLines = $stockRequisitionData['items']->map(fn ($sr) => [
             'requisition_no' => $sr->requisition_no ?? null,
-            'date' => $sr->disbursed_at?->format('d/m/Y'),
+            'date' => btDate($sr->disbursed_at, 'd/m/Y'),
             'amount' => round((float) ($sr->payroll_period_deduction ?? $sr->total_amount), 2),
         ])->values()->all();
         $deductionRows[] = [
@@ -177,10 +177,10 @@ final class UserPayrollThaiSlipPayloadService
 
         return [
             'period' => [
-                'start_date' => $payroll->start_date ? \Carbon\Carbon::parse((string) $payroll->start_date)->format('d/m/Y') : null,
-                'end_date' => $payroll->end_date ? \Carbon\Carbon::parse((string) $payroll->end_date)->format('d/m/Y') : null,
+                'start_date' => $payroll->start_date ? btDate(\Carbon\Carbon::parse((string) $payroll->start_date), 'd/m/Y') : null,
+                'end_date' => $payroll->end_date ? btDate(\Carbon\Carbon::parse((string) $payroll->end_date), 'd/m/Y') : null,
                 'month_year_label' => $monthYearLabel,
-                'payment_date' => $payroll->payment_date ? $payroll->payment_date->format('d/m/Y') : null,
+                'payment_date' => $payroll->payment_date ? btDate($payroll->payment_date, 'd/m/Y') : null,
             ],
             'employee' => [
                 'name' => $userData?->name,

@@ -185,7 +185,7 @@ class StockController extends Controller
             'min_stock' => 'nullable|integer|min:0',
             'brand_model' => 'nullable|string|max:255',
             'description' => 'nullable|string|max:1000',
-            'image' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:2048',
+            'image' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:' . fileMaxKb('image'),
         ]);
         if ($validator->fails()) {
             return response()->json(['success' => false, 'message' => $validator->getMessageBag()->first()], 422);
@@ -236,7 +236,18 @@ class StockController extends Controller
         if (\Auth::user()->can('delete stock')) {
             $id = decrypt($id);
             $item = StockItem::where('parent_id', parentId())->findOrFail($id);
-            $item->delete();
+
+            $reason = trim((string) request('reason'));
+            if ($reason === '') {
+                return redirect()->back()->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
+            }
+
+            try {
+                $item->void($reason, (int) \Auth::id());
+            } catch (\InvalidArgumentException $e) {
+                return redirect()->back()->with('error', $e->getMessage());
+            }
+
             return redirect()->route('stock.index')->with('success', __('Stock item successfully deleted.'));
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));

@@ -86,7 +86,7 @@ class SendMarketingFollowupAlertsCommand extends Command
                 foreach ($dueFollowUps as $lead) {
                     $actionUrl = $this->leadUrl((int) $lead->id);
                     $title = __('Follow-up Due') . ': ' . ($lead->company_name ?: $lead->name);
-                    $body = __('Scheduled follow-up date') . ': ' . $lead->follow_up_date?->format('d/m/Y');
+                    $body = __('Scheduled follow-up date') . ': ' . btDate($lead->follow_up_date, 'd/m/Y');
 
                     if ($this->dispatchLeadAlert(
                         $notificationService,
@@ -114,7 +114,7 @@ class SendMarketingFollowupAlertsCommand extends Command
                 foreach ($dueVisits as $lead) {
                     $actionUrl = $this->leadUrl((int) $lead->id);
                     $title = __('Client Visit Due') . ': ' . ($lead->company_name ?: $lead->name);
-                    $body = __('Scheduled visit date') . ': ' . $lead->visit_date?->format('d/m/Y');
+                    $body = __('Scheduled visit date') . ': ' . btDate($lead->visit_date, 'd/m/Y');
 
                     if ($this->dispatchLeadAlert(
                         $notificationService,
@@ -157,7 +157,7 @@ class SendMarketingFollowupAlertsCommand extends Command
                 $contractLabel = $contract->contract_no ?: ('#' . $contract->id);
                 $clientName = $contract->employer_company_name ?: '';
                 $title = __('Contract Expiring Soon') . ': ' . $contractLabel;
-                $body = trim($clientName . ' | ' . __('Expires on') . ': ' . $contract->contract_end_date?->format('d/m/Y'));
+                $body = trim($clientName . ' | ' . __('Expires on') . ': ' . btDate($contract->contract_end_date, 'd/m/Y'));
 
                 $notificationService->sendToRole(
                     $parentId,

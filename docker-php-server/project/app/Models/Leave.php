@@ -3,6 +3,9 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Concerns\AuditableChanges;
+use App\Models\Concerns\RecordsApprovalDecisions;
+use App\Models\Concerns\Voidable;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -44,7 +47,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Leave extends Model
 {
-    use HasFactory;
+    use HasFactory, AuditableChanges, Voidable, RecordsApprovalDecisions;
     protected $fillable = [
         'guard_id',
         'position',
@@ -72,6 +75,8 @@ class Leave extends Model
         'sign_approver_level3',
         'sign_approver_level4',
         'status',
+        'approved_by',
+        'reject_reason',
         'document_number',
         'received_by',
         'received_at',

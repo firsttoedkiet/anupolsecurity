@@ -2,10 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AuditableChanges;
+use App\Models\Concerns\Voidable;
 use Illuminate\Database\Eloquent\Model;
 
 class ContractUser extends Model
 {
+    use AuditableChanges, Voidable;
+
     protected $table = 'contract_users';
 
     protected $fillable = [

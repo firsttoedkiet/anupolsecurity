@@ -50,8 +50,8 @@ class ResignationFormService
                 $form->position ?: '-',
                 $form->department ?: '-',
                 $form->phone ?: '-',
-                $form->form_date?->format('d/m/Y') ?? '-',
-                $form->resign_effective_date?->format('d/m/Y') ?? '-',
+                btDate($form->form_date, 'd/m/Y') ?? '-',
+                btDate($form->resign_effective_date, 'd/m/Y') ?? '-',
                 $form->resignation_reason ?: '-',
                 $mdLabel !== '' ? $mdLabel : '-',
             ];

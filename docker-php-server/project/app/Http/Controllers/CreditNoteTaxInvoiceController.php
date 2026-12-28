@@ -203,12 +203,16 @@ class CreditNoteTaxInvoiceController extends Controller
             return redirect()->route('credit-note-tax-invoice.index')->with('error', __('Approved credit notes cannot be edited or deleted.'));
         }
 
-        if ($creditNote->attachment) {
-            \Illuminate\Support\Facades\Storage::disk('public')->delete('upload/credit-note-tax-invoice/' . $creditNote->attachment);
+        $reason = trim((string) request('reason'));
+        if ($reason === '') {
+            return redirect()->back()->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
         }
 
-        $this->creditNoteTaxInvoiceSignatureImageService->deleteSignatureFiles($creditNote);
-        $this->service->delete($creditNote);
+        try {
+            $creditNote->void($reason, (int) \Auth::id());
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
 
         return redirect()->route('credit-note-tax-invoice.index')->with('success', __('Document deleted.'));
     }
@@ -363,6 +367,16 @@ class CreditNoteTaxInvoiceController extends Controller
             return redirect()->route('credit-note-tax-invoice.index')->with('error', __('Document not found.'));
         }
 
+        // TOR SYS-02: ห้ามผู้จัดทำอนุมัติเอง (เฉพาะแถวที่บันทึกผู้จัดทำไว้)
+        if ($creditNote->created_by !== null && (int) $creditNote->created_by === (int) \Auth::id()) {
+            $message = __('ไม่สามารถอนุมัติเอกสารที่ตนเองจัดทำได้');
+            if (request()->ajax() || request()->wantsJson()) {
+                return response()->json(['status' => 'error', 'message' => $message], 403);
+            }
+
+            return redirect()->back()->with('error', $message);
+        }
+
         if (!$this->service->approveCreditNote($creditNote)) {
             if (request()->ajax() || request()->wantsJson()) {
                 return response()->json([
@@ -402,7 +416,7 @@ class CreditNoteTaxInvoiceController extends Controller
         }
 
         $request->validate([
-            'attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('upload'),
         ]);
 
         if ($creditNote->attachment) {

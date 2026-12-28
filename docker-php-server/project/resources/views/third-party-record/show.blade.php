@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('page-title')
-    {{ __('บันทึกบุคคลภายนอก') }} - {{ $record->record_date?->format('d/m/Y') }}
+    {{ __('บันทึกบุคคลภายนอก') }} - {{ btDate($record->record_date, 'd/m/Y') }}
 @endsection
 @section('breadcrumb')
     <ul class="breadcrumb mb-0">
@@ -53,7 +53,7 @@
 
                     <div class="row mb-4">
                         <div class="col-md-4">
-                            <p><strong>{{ __('วันที่') }}:</strong> {{ $record->record_date?->format('d/m/Y') ?? '-' }}</p>
+                            <p><strong>{{ __('วันที่') }}:</strong> {{ btDate($record->record_date, 'd/m/Y') ?? '-' }}</p>
                         </div>
                         <div class="col-md-8">
                             <p><strong>{{ __('หัวข้อ') }}:</strong> {{ $record->title ?? '-' }}</p>
@@ -85,7 +85,7 @@
                                 @foreach ($record->entries as $idx => $item)
                                 <tr>
                                     <td class="text-center">{{ $idx + 1 }}</td>
-                                    <td>{{ $item->entry_date?->format('d/m/Y') ?? '-' }}</td>
+                                    <td>{{ btDate($item->entry_date, 'd/m/Y') ?? '-' }}</td>
                                     <td>{{ $item->full_name ?? '-' }}</td>
                                     <td>{{ $item->id_card ?? '-' }}</td>
                                     <td class="text-center">{{ $item->vehicle_type ?? '-' }}</td>

@@ -20,7 +20,8 @@ class AuthenticationTest extends TestCase
 
     public function test_users_can_authenticate_using_the_login_screen()
     {
-        $user = User::factory()->create();
+        // LINE binding already present, so login lands on the intended home (see store())
+        $user = User::factory()->create(['line_user_id' => 'test-line-uid']);
 
         $response = $this->post('/login', [
             'email' => $user->email,

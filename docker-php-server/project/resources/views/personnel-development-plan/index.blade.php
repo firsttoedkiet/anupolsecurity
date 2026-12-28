@@ -50,8 +50,8 @@
                                         <td>{{ $records->firstItem() + $loop->index }}</td>
                                         <td>{{ $row->plan_year ?: '—' }}</td>
                                         <td>{{ $row->revision_no ?: '—' }}</td>
-                                        <td>{{ $row->revision_date?->format('d/m/Y') ?? '—' }}</td>
-                                        <td>{{ $row->updated_at?->format('d/m/Y H:i') ?? '—' }}</td>
+                                        <td>{{ btDate($row->revision_date, 'd/m/Y') ?? '—' }}</td>
+                                        <td>{{ btDate($row->updated_at, 'd/m/Y H:i') ?? '—' }}</td>
                                         <td>
                                             <a href="{{ route('personnel-development-plan.show', $row->id) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('View') }}"><i data-feather="eye"></i></a>
                                             <a href="{{ route('personnel-development-plan.print', ['personnel_development_plan' => $row->id]) }}" target="_blank" class="avtar avtar-xs btn-link-secondary" title="{{ __('Print') }}"><i data-feather="printer"></i></a>

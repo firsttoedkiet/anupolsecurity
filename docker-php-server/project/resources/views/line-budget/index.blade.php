@@ -1,0 +1,146 @@
+@extends('layouts.app')
+
+@section('page-title')
+    {{ __('Line Budget') }}
+@endsection
+
+@section('breadcrumb')
+    <ul class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">{{ __('Dashboard') }}</a></li>
+        <li class="breadcrumb-item active">{{ __('Line Budget') }}</li>
+    </ul>
+@endsection
+
+@section('content')
+    @if (session('success'))
+        <div class="alert alert-success">{{ session('success') }}</div>
+    @endif
+    @if (session('error'))
+        <div class="alert alert-danger">{{ session('error') }}</div>
+    @endif
+
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <div class="card mb-3">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        {{ __('การใช้ LINE เดือนนี้') }}
+                        @if ($isGlobal)
+                            <span class="badge bg-secondary">{{ __('ค่ากลางทั้งระบบ') }}</span>
+                        @endif
+                    </h5>
+                    @if (!$isGlobal && \Auth::user()->type === 'super admin')
+                        <a href="{{ route('line-budget.index', ['global' => 1]) }}" class="btn btn-sm btn-outline-secondary">
+                            {{ __('ดูค่ากลางทั้งระบบ') }}
+                        </a>
+                    @endif
+                </div>
+                <div class="card-body">
+                    @if ($limit === null)
+                        <div class="alert alert-info py-2">{{ __('ไม่ตั้งค่าเพดาน — ส่งได้ตามปกติ (แนะนำให้ตั้งเพดานรายเดือน)') }}</div>
+                    @else
+                        <div class="d-flex justify-content-between mb-1">
+                            <span>{{ number_format($used) }} / {{ number_format($limit) }} {{ __('ข้อความ') }}</span>
+                            <span class="fw-semibold">{{ $percent }}%</span>
+                        </div>
+                        <div class="progress mb-3" style="height: 12px;">
+                            <div class="progress-bar {{ $percent >= 100 ? 'bg-danger' : ($percent >= $warnPercent ? 'bg-warning' : 'bg-success') }}"
+                                 style="width: {{ $percent }}%"></div>
+                        </div>
+                        <p class="text-muted small mb-0">
+                            {{ __('เตือนที่') }} {{ $warnPercent }}% · {{ __('หยุดส่งอัตโนมัติเมื่อครบ 100%') }}
+                        </p>
+                    @endif
+                </div>
+            </div>
+
+            <div class="card mb-3">
+                <div class="card-header"><h5 class="mb-0">{{ __('ย้อนหลัง 3 เดือน') }}</h5></div>
+                <div class="card-body p-0 table-responsive">
+                    <table class="table mb-0">
+                        <thead>
+                            <tr>
+                                <th>{{ __('เดือน') }}</th>
+                                <th class="text-end">{{ __('ส่งแล้ว (ข้อความ)') }}</th>
+                                <th class="text-end">{{ __('ถูกบล็อก') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($stats as $stat)
+                                <tr>
+                                    <td>{{ $stat['month'] }}</td>
+                                    <td class="text-end">{{ number_format($stat['used']) }}</td>
+                                    <td class="text-end">
+                                        @if ($stat['blocked'] > 0)
+                                            <span class="badge bg-danger">{{ $stat['blocked'] }}</span>
+                                        @else
+                                            —
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            @if ($blockedRecent->isNotEmpty())
+                <div class="card">
+                    <div class="card-header"><h5 class="mb-0">{{ __('รายการที่ถูกหยุดส่งล่าสุด') }}</h5></div>
+                    <div class="card-body p-0 table-responsive">
+                        <table class="table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>{{ __('เวลา') }}</th>
+                                    <th>{{ __('ช่อง') }}</th>
+                                    <th>{{ __('แหล่งที่ส่ง') }}</th>
+                                    <th class="text-end">{{ __('ผู้รับ') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($blockedRecent as $log)
+                                    <tr>
+                                        <td class="small">{{ btDate($log->created_at, 'd/m/Y H:i') }}</td>
+                                        <td>{{ $log->channel === 'main_oa' ? 'Main OA' : 'Guard Bot' }}</td>
+                                        <td>{{ $log->source ?? '—' }}</td>
+                                        <td class="text-end">{{ $log->recipients }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            @endif
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card">
+                <div class="card-header"><h5 class="mb-0">{{ __('ตั้งค่าเพดาน') }}</h5></div>
+                <div class="card-body">
+                    <form method="POST" action="{{ route('line-budget.update') }}">
+                        @csrf
+                        @if ($isGlobal)
+                            <input type="hidden" name="global" value="1">
+                        @endif
+                        <div class="mb-3">
+                            <label class="form-label">{{ __('โควตารายเดือน (จำนวนข้อความ/ผู้รับ)') }}</label>
+                            <input type="number" name="monthly_limit" class="form-control" min="1" max="100000000"
+                                   value="{{ $row->monthly_limit ?? '' }}" placeholder="{{ __('เว้นว่าง = ไม่จำกัด (ตามค่า env)') }}">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">{{ __('เปอร์เซ็นต์เตือน') }}</label>
+                            <input type="number" name="warn_percent" class="form-control" min="1" max="99"
+                                   value="{{ $row->warn_percent ?? $warnPercent }}">
+                        </div>
+                        <button type="submit" class="btn btn-primary">{{ __('บันทึก') }}</button>
+                        @if (!$isGlobal)
+                            <a href="{{ route('line-budget.index', ['global' => 1]) }}" class="btn btn-link d-inline-block mt-2">
+                                {{ __('ตั้งเป็นค่ากลางทั้งระบบ (super admin)') }}
+                            </a>
+                        @endif
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+@endsection

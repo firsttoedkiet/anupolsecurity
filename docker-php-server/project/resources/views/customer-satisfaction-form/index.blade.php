@@ -49,7 +49,7 @@
                                     <tr>
                                         <td>{{ $records->firstItem() + $loop->index }}</td>
                                         <td>{{ $row->customer_name ?: '—' }}</td>
-                                        <td>{{ $row->assessment_date?->format('d/m/Y') ?? '—' }}</td>
+                                        <td>{{ btDate($row->assessment_date, 'd/m/Y') ?? '—' }}</td>
                                         <td>
                                             @if ($row->total_score !== null)
                                                 {{ $row->total_score }} / {{ $row->grade ?: '—' }}
@@ -57,7 +57,7 @@
                                                 —
                                             @endif
                                         </td>
-                                        <td>{{ $row->updated_at?->format('d/m/Y H:i') ?? '—' }}</td>
+                                        <td>{{ btDate($row->updated_at, 'd/m/Y H:i') ?? '—' }}</td>
                                         <td>
                                             <a href="{{ route('customer-satisfaction-form.show', $row->id) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('View') }}"><i data-feather="eye"></i></a>
                                             <a href="{{ route('customer-satisfaction-form.print', ['customer_satisfaction_form' => $row->id]) }}" target="_blank" class="avtar avtar-xs btn-link-secondary" title="{{ __('Print') }}"><i data-feather="printer"></i></a>

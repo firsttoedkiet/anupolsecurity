@@ -113,8 +113,8 @@ class NoticeBoardController extends Controller
             'title' => 'required|string|max:255',
             'type' => 'nullable|in:urgent,announcement',
             'description' => 'required|string',
-            'attachment' => 'nullable|file|max:10240',
-            'thumbnail' => 'nullable|image|max:5120',
+            'attachment' => 'nullable|file|max:' . fileMaxKb('document'),
+            'thumbnail' => 'nullable|image|max:' . fileMaxKb('upload'),
         ]);
 
         if ($validator->fails()) {
@@ -181,8 +181,8 @@ class NoticeBoardController extends Controller
             'title' => 'required|string|max:255',
             'type' => 'nullable|in:urgent,announcement',
             'description' => 'required|string',
-            'attachment' => 'nullable|file|max:10240',
-            'thumbnail' => 'nullable|image|max:5120',
+            'attachment' => 'nullable|file|max:' . fileMaxKb('document'),
+            'thumbnail' => 'nullable|image|max:' . fileMaxKb('upload'),
         ]);
 
         if ($validator->fails()) {
@@ -278,8 +278,8 @@ class NoticeBoardController extends Controller
             'title' => 'required|string|max:255',
             'type' => 'nullable|in:urgent,announcement',
             'description' => 'required|string',
-            'attachment' => 'nullable|file|max:10240',
-            'thumbnail' => 'nullable|image|max:5120',
+            'attachment' => 'nullable|file|max:' . fileMaxKb('document'),
+            'thumbnail' => 'nullable|image|max:' . fileMaxKb('upload'),
         ]);
 
         if ($validator->fails()) {
@@ -340,8 +340,8 @@ class NoticeBoardController extends Controller
             'title' => 'required|string|max:255',
             'type' => 'nullable|in:urgent,announcement',
             'description' => 'required|string',
-            'attachment' => 'nullable|file|max:10240',
-            'thumbnail' => 'nullable|image|max:5120',
+            'attachment' => 'nullable|file|max:' . fileMaxKb('document'),
+            'thumbnail' => 'nullable|image|max:' . fileMaxKb('upload'),
         ]);
 
         if ($validator->fails()) {

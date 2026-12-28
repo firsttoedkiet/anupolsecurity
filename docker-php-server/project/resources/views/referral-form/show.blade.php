@@ -45,8 +45,8 @@
                             <p class="mb-0 small" style="white-space: pre-wrap;"><strong>{{ __('เรียน') }}</strong><br>{{ $form->recipientClient?->name ?? $form->recipient_line }}</p>
                         </div>
                         <div class="col-md-6 mb-3">
-                            <p class="mb-1"><strong>{{ __('วันที่เอกสาร') }}</strong> {{ $form->document_date?->format('d/m/Y') ?? '-' }}</p>
-                            <p class="mb-1"><strong>{{ __('วันมีผล') }}</strong> {{ $form->effective_date?->format('d/m/Y') ?? '-' }}</p>
+                            <p class="mb-1"><strong>{{ __('วันที่เอกสาร') }}</strong> {{ btDate($form->document_date, 'd/m/Y') ?? '-' }}</p>
+                            <p class="mb-1"><strong>{{ __('วันมีผล') }}</strong> {{ btDate($form->effective_date, 'd/m/Y') ?? '-' }}</p>
                             @if ($form->attachments->isNotEmpty())
                                 <p class="mb-0 small"><strong>{{ __('สิ่งที่ส่งมาด้วย') }}</strong></p>
                                 <ol class="small mb-0 ps-3">

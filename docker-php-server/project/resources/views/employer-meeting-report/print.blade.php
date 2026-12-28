@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('page-title')
-    {{ __('รายงานการพบผู้ว่าจ้าง') }} - {{ $report->meeting_date?->format('d/m/Y') }}
+    {{ __('รายงานการพบผู้ว่าจ้าง') }} - {{ btDate($report->meeting_date, 'd/m/Y') }}
 @endsection
 
 @section('breadcrumb')
@@ -102,7 +102,7 @@
                     <div class="d-flex justify-content-center mb-4">
                         <div class="d-flex align-items-baseline" style="width: 60%;">
                             <span class="paper-label">{{ __('วันที่') }}</span>
-                            <div class="paper-input text-center" style="flex: 2; font-weight: 500;">{{ $report->meeting_date?->format('d/m/Y') ?? '' }}</div>
+                            <div class="paper-input text-center" style="flex: 2; font-weight: 500;">{{ btDate($report->meeting_date, 'd/m/Y') ?? '' }}</div>
                             <span class="paper-label ms-3">{{ __('เวลา') }}</span>
                             <div class="paper-input text-center" style="flex: 1; font-weight: 500;">{{ $report->meeting_time ?? '' }}</div>
                             <span class="paper-label">น.</span>

@@ -54,7 +54,7 @@ class UserTimeAttendanceMobileController extends Controller
             'assignment_id' => 'nullable|integer|required_without:user_time_attendance_id',
             'latitude' => 'required|numeric|between:-90,90',
             'longitude' => 'required|numeric|between:-180,180',
-            'photo' => 'nullable|image|max:5120',
+            'photo' => 'nullable|image|max:' . fileMaxKb('upload'),
         ]);
 
         try {
@@ -85,7 +85,7 @@ class UserTimeAttendanceMobileController extends Controller
             'user_time_attendance_id' => 'required|integer',
             'latitude' => 'required|numeric|between:-90,90',
             'longitude' => 'required|numeric|between:-180,180',
-            'photo' => 'nullable|image|max:5120',
+            'photo' => 'nullable|image|max:' . fileMaxKb('upload'),
         ]);
 
         try {

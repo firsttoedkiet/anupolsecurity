@@ -103,7 +103,7 @@
                         </div>
                         <div class="wh-kv-item">
                             <div class="wh-kv-label">{{ __('วันที่รับคืน') }}</div>
-                            <div class="wh-kv-value wh-num">{{ $uniformReturn->returned_at?->format('d/m/Y') ?? '-' }}</div>
+                            <div class="wh-kv-value wh-num">{{ btDate($uniformReturn->returned_at, 'd/m/Y') ?? '-' }}</div>
                         </div>
                         <div class="wh-kv-item">
                             <div class="wh-kv-label">{{ __('สินค้าต้นทาง') }}</div>

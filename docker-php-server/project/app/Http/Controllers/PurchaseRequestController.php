@@ -30,7 +30,14 @@ class PurchaseRequestController extends Controller
             if ($request->filled('status')) {
                 $query->where('status', $request->status);
             }
-            $purchaseRequests = $query->orderBy('created_at', 'desc')->paginate(20);
+            // TOR SYS-06: ค้น/เรียง server-side ทั้งตาราง
+            $purchaseRequests = applyListSearchSort(
+                $query,
+                $request,
+                ['document_no' => true, 'reference_no' => true, 'requester_name' => true, 'department' => true],
+                ['document_no', 'reference_no', 'department', 'requester_name', 'request_date', 'total_amount', 'status', 'created_at', 'id'],
+                'created_at', 'desc'
+            )->paginate(20)->withQueryString();
             return view('purchase-request.index', compact('purchaseRequests'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
@@ -213,7 +220,15 @@ class PurchaseRequestController extends Controller
             if ($pr->status !== 'draft') {
                 return redirect()->back()->with('error', __('สามารถลบเฉพาะใบขอสั่งซื้อแบบร่างเท่านั้น'));
             }
-            $pr->delete();
+            $reason = trim((string) request('reason'));
+            if ($reason === '') {
+                return redirect()->back()->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
+            }
+            try {
+                $pr->void($reason, (int) \Auth::id());
+            } catch (\InvalidArgumentException $e) {
+                return redirect()->back()->with('error', $e->getMessage());
+            }
             return redirect()->route('purchase-request.index')->with('success', __('ลบใบขอสั่งซื้อเรียบร้อย'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));

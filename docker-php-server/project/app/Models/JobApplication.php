@@ -3,12 +3,14 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Concerns\AuditableChanges;
+use App\Models\Concerns\Voidable;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\User;
 
 class JobApplication extends Model
 {
-    use HasFactory;
+    use HasFactory, AuditableChanges, Voidable;
 
     public function nextScreeningStage(): ?string
     {
@@ -136,7 +138,12 @@ class JobApplication extends Model
         'sign_applicant',
     ];
 
+    use \App\Models\Concerns\LenientEncryptedAttributes;
+
+    protected array $lenientEncrypted = ['id_card_number'];
+
     protected $casts = [
+        'id_card_number' => 'encrypted',
         'application_date' => 'date',
         'date_of_birth' => 'date',
         'available_start_date' => 'date',

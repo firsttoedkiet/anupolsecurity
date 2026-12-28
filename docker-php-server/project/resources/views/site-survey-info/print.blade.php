@@ -147,7 +147,7 @@
                                             <span class="me-2">{{ __('ssi_field_establishment_name') }}</span>
                                             <span class="flex-grow-1 text-center dotted-ans">{{ $record->establishment_name }}</span>
                                             <span class="ms-3 me-2">{{ __('ssi_field_survey_date') }}</span>
-                                            <span class="text-center dotted-ans" style="width: 150px;">{{ $record->survey_date?->format('d/m/Y') }}</span>
+                                            <span class="text-center dotted-ans" style="width: 150px;">{{ btDate($record->survey_date, 'd/m/Y') }}</span>
                                         </div>
                                         <div class="d-flex align-items-baseline" style="margin-bottom: 4px;">
                                             <span class="me-2">{{ __('ssi_field_location') }}</span>

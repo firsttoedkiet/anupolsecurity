@@ -124,7 +124,7 @@
                                                 <span class="badge bg-secondary">{{ __('หักเต็มจำนวน') }}</span>
                                             @endif
                                         </td>
-                                        <td>{{ ($r->requisition_date ?? $r->created_at)->format('d/m/Y') }}</td>
+                                        <td>{{ btDate($r->requisition_date ?? $r->created_at, 'd/m/Y') }}</td>
                                         <td>
                                             <div class="d-inline-flex align-items-center flex-wrap gap-2">
                                                 <a href="{{ route('stock-requisition.show', encrypt($r->id)) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('View') }}"><i data-feather="eye"></i></a>
@@ -143,7 +143,7 @@
                                                 @endcan
                                                 @can('delete stock requisition')
                                                     @if ($r->canDelete())
-                                                        {!! \Collective\Html\FormFacade::open(['method' => 'DELETE', 'route' => ['stock-requisition.destroy', encrypt($r->id)], 'class' => 'd-inline m-0']) !!}
+                                                        {!! \Collective\Html\FormFacade::open(['method' => 'DELETE', 'route' => ['stock-requisition.destroy', encrypt($r->id)], 'class' => 'd-inline m-0 js-void-form']) !!}
                                                         <a href="#" class="avtar avtar-xs btn-link-danger text-danger confirm_dialog" title="{{ __('Delete') }}"><i data-feather="trash-2"></i></a>
                                                         {!! \Collective\Html\FormFacade::close() !!}
                                                     @endif

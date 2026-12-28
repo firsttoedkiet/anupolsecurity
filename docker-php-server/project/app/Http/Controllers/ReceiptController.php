@@ -287,8 +287,16 @@ class ReceiptController extends Controller
             return redirect()->route('receipt.index')->with('error', __('Approved receipts cannot be edited or deleted.'));
         }
 
-        $this->receiptSignatureImageService->deleteSignatureFiles($receipt);
-        $this->service->delete($receipt);
+        $reason = trim((string) request('reason'));
+        if ($reason === '') {
+            return redirect()->back()->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
+        }
+
+        try {
+            $receipt->void($reason, (int) \Auth::id());
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
 
         return redirect()->route('receipt.index')->with('success', __('Receipt successfully deleted.'));
     }
@@ -340,6 +348,16 @@ class ReceiptController extends Controller
             }
 
             return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        // TOR SYS-02: ห้ามผู้จัดทำอนุมัติเอง (เฉพาะแถวที่บันทึกผู้จัดทำไว้)
+        if ($receiptModel->created_by !== null && (int) $receiptModel->created_by === (int) \Auth::id()) {
+            $message = __('ไม่สามารถอนุมัติเอกสารที่ตนเองจัดทำได้');
+            if (request()->ajax() || request()->wantsJson()) {
+                return response()->json(['status' => 'error', 'message' => $message], 403);
+            }
+
+            return redirect()->back()->with('error', $message);
         }
 
         if ($receiptModel->actual_received_amount === null || (float) $receiptModel->actual_received_amount <= 0 || empty($receiptModel->payment_received_date)) {
@@ -430,6 +448,16 @@ class ReceiptController extends Controller
             return redirect()->route('receipt.index')->with('error', __('Receipt not found.'));
         }
 
+        // TOR SYS-02: ห้ามผู้จัดทำอนุมัติ/ปิดรายการเอง (เฉพาะแถวที่บันทึกผู้จัดทำไว้)
+        if ($receipt->created_by !== null && (int) $receipt->created_by === (int) \Auth::id()) {
+            $message = __('ไม่สามารถอนุมัติเอกสารที่ตนเองจัดทำได้');
+            if ($request->expectsJson() || $request->ajax() || $request->wantsJson()) {
+                return response()->json(['status' => 'error', 'message' => $message], 403);
+            }
+
+            return redirect()->back()->with('error', $message);
+        }
+
         if ($receipt->isCompleted()) {
             return redirect()->route('receipt.index')->with('error', __('Approved receipts cannot be edited or deleted.'));
         }
@@ -444,7 +472,7 @@ class ReceiptController extends Controller
         }
 
         $request->validate([
-            'attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('upload'),
         ]);
 
         if ($receipt->attachment) {

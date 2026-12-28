@@ -98,7 +98,7 @@
                         <span class="paper-label">{{ __('ถึง') }}</span>
                         <div class="paper-input">{{ $po->to }}</div>
                         <span class="paper-label ms-2">{{ __('วันที่') }}</span>
-                        <div class="paper-input" style="max-width: 120px;">{{ $po->order_date?->format('d/m/Y') }}</div>
+                        <div class="paper-input" style="max-width: 120px;">{{ btDate($po->order_date, 'd/m/Y') }}</div>
                     </div>
 
                     <div class="paper-row">
@@ -143,7 +143,7 @@
                                 <td colspan="4" style="border-left: none !important; border-bottom: none !important; border-right: none !important; padding: 6px 0; vertical-align: bottom;">
                                     <div class="d-flex align-items-end pe-3">
                                         <span class="paper-label">{{ __('กำหนดส่งสินค้า') }}</span>
-                                        <span class="paper-dots">{{ $po->delivery_date?->format('d/m/Y') ?? '' }}</span>
+                                        <span class="paper-dots">{{ btDate($po->delivery_date, 'd/m/Y') ?? '' }}</span>
                                         <span class="paper-label ms-3">{{ __('สถานที่ส่งสินค้า') }}</span>
                                         <span class="paper-dots">{{ $po->delivery_location ?? '' }}</span>
                                     </div>

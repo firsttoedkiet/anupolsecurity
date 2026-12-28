@@ -173,7 +173,7 @@ class UserTimeAttendanceService
             if (!$f->isValid()) {
                 throw ValidationException::withMessages([$key => [__('Invalid file upload.')]]);
             }
-            Validator::make([$key => $f], [$key => ['image', 'max:5120']])->validate();
+            Validator::make([$key => $f], [$key => ['image', 'max:' . fileMaxKb('upload')]])->validate();
         }
     }
 

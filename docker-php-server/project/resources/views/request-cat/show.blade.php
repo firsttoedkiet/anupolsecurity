@@ -45,7 +45,7 @@
                 <div class="card-body">
                     <dl class="row mb-0">
                         <dt class="col-sm-3">{{ __('cvr_field_request_date') }}</dt>
-                        <dd class="col-sm-9">{{ $record->request_date?->format('d/m/Y') }}</dd>
+                        <dd class="col-sm-9">{{ btDate($record->request_date, 'd/m/Y') }}</dd>
                         <dt class="col-sm-3">{{ __('cvr_field_address_to') }}</dt>
                         <dd class="col-sm-9">{{ $record->address_to ?: '—' }}</dd>
                         <dt class="col-sm-3">{{ __('cvr_field_address_via') }}</dt>
@@ -68,13 +68,13 @@
                         <dd class="col-sm-9">{{ $record->passenger_count ?? '—' }}</dd>
                         <dt class="col-sm-3">{{ __('cvr_section_travel_out') }}</dt>
                         <dd class="col-sm-9">
-                            {{ __('cvr_field_date') }}: {{ $record->depart_date?->format('d/m/Y') ?? '—' }} —
+                            {{ __('cvr_field_date') }}: {{ btDate($record->depart_date, 'd/m/Y') ?? '—' }} —
                             {{ __('cvr_field_time') }}: {{ $fmtTime($record->depart_time) }} —
                             {{ __('cvr_field_odometer_km') }}: {{ $fmtKm($record->depart_odometer_km === null ? null : (float) $record->depart_odometer_km) }}
                         </dd>
                         <dt class="col-sm-3">{{ __('cvr_section_travel_back') }}</dt>
                         <dd class="col-sm-9">
-                            {{ __('cvr_field_date') }}: {{ $record->return_date?->format('d/m/Y') ?? '—' }} —
+                            {{ __('cvr_field_date') }}: {{ btDate($record->return_date, 'd/m/Y') ?? '—' }} —
                             {{ __('cvr_field_time') }}: {{ $fmtTime($record->return_time) }} —
                             {{ __('cvr_field_odometer_km') }}: {{ $fmtKm($record->return_odometer_km === null ? null : (float) $record->return_odometer_km) }}
                         </dd>
@@ -96,7 +96,7 @@
                                 <p class="mb-1"><img src="{{ $u }}" alt="" class="border rounded bg-white" style="max-height:72px;"></p>
                             @endif
                             <p class="small mb-0">{{ __('cvr_sign_name_printed') }} {{ $record->signer_requester_name ?: '—' }}</p>
-                            <p class="small">{{ __('cvr_field_sign_date') }} {{ $record->signer_requester_date?->format('d/m/Y') ?: '—' }}</p>
+                            <p class="small">{{ __('cvr_field_sign_date') }} {{ btDate($record->signer_requester_date, 'd/m/Y') ?: '—' }}</p>
                         </div>
                         <div class="col-md-6">
                             <p class="mb-1 fw-semibold">{{ __('cvr_sign_driver') }}</p>
@@ -105,7 +105,7 @@
                             @endif
                             <p class="small mb-0">{{ __('cvr_sign_name_printed') }} {{ $record->signer_driver_name ?: '—' }}</p>
                             <p class="small mb-0">{{ __('cvr_sign_position') }} {{ $record->signer_driver_position ?: '—' }}</p>
-                            <p class="small">{{ __('cvr_field_sign_date') }} {{ $record->signer_driver_date?->format('d/m/Y') ?: '—' }}</p>
+                            <p class="small">{{ __('cvr_field_sign_date') }} {{ btDate($record->signer_driver_date, 'd/m/Y') ?: '—' }}</p>
                         </div>
                         <div class="col-md-6">
                             <p class="mb-1 fw-semibold">{{ __('cvr_sign_supervisor') }}</p>
@@ -114,7 +114,7 @@
                             @endif
                             <p class="small mb-0">{{ __('cvr_sign_name_printed') }} {{ $record->signer_supervisor_name ?: '—' }}</p>
                             <p class="small mb-0">{{ __('cvr_sign_position') }} {{ $record->signer_supervisor_position ?: '—' }}</p>
-                            <p class="small">{{ __('cvr_field_sign_date') }} {{ $record->signer_supervisor_date?->format('d/m/Y') ?: '—' }}</p>
+                            <p class="small">{{ __('cvr_field_sign_date') }} {{ btDate($record->signer_supervisor_date, 'd/m/Y') ?: '—' }}</p>
                         </div>
                         <div class="col-md-6">
                             <p class="mb-1 fw-semibold">{{ __('cvr_sign_md') }}</p>
@@ -124,7 +124,7 @@
                             <p class="small mb-0">{{ __('cvr_sign_name_printed') }} {{ $record->signer_md_name ?: '—' }}</p>
                             <p class="small mb-0">{{ __('cvr_sign_position') }} {{ $record->signer_md_position ?: '—' }}</p>
                             <p class="small mb-0">{{ __('cvr_sign_company') }} {{ $record->signer_md_company_line ?: '—' }}</p>
-                            <p class="small">{{ __('cvr_field_sign_date') }} {{ $record->signer_md_date?->format('d/m/Y') ?: '—' }}</p>
+                            <p class="small">{{ __('cvr_field_sign_date') }} {{ btDate($record->signer_md_date, 'd/m/Y') ?: '—' }}</p>
                         </div>
                     </div>
                 </div>

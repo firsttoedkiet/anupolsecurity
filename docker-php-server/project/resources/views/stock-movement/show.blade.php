@@ -38,7 +38,7 @@
                 <div class="card-body">
                     <dl class="row mb-0">
                         <dt class="col-sm-3">{{ __('วันที่') }}</dt>
-                        <dd class="col-sm-9">{{ $movement->created_at->format('d/m/Y H:i') }}</dd>
+                        <dd class="col-sm-9">{{ btDate($movement->created_at, 'd/m/Y H:i') }}</dd>
 
                         <dt class="col-sm-3">{{ __('ประเภท') }}</dt>
                         <dd class="col-sm-9">

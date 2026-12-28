@@ -1,7 +1,7 @@
 {{-- cspell:ignore endsection --}}
 @extends('layouts.app')
 @section('page-title')
-    {{ __('รายงานการพบผู้ว่าจ้าง') }} - {{ $report->meeting_date?->format('d/m/Y') }}
+    {{ __('รายงานการพบผู้ว่าจ้าง') }} - {{ btDate($report->meeting_date, 'd/m/Y') }}
 @endsection
 @section('breadcrumb')
     <ul class="breadcrumb mb-0">
@@ -46,7 +46,7 @@
                             <p><strong>{{ __('หน่วยงาน') }}:</strong> {{ $report->department ?? '-' }}</p>
                         </div>
                         <div class="col-md-4">
-                            <p><strong>{{ __('วันที่') }}:</strong> {{ $report->meeting_date?->format('d/m/Y') ?? '-' }}</p>
+                            <p><strong>{{ __('วันที่') }}:</strong> {{ btDate($report->meeting_date, 'd/m/Y') ?? '-' }}</p>
                         </div>
                         <div class="col-md-4">
                             <p><strong>{{ __('เวลา') }}:</strong> {{ $report->meeting_time ?? '-' }} น.</p>

@@ -293,9 +293,18 @@ class LeaveController extends Controller
             if ($this->leaveApplicantService->restrictsToOwnLeavesOnly(auth()->user())) {
                 return redirect()->back()->with('error', __('Permission Denied.'));
             }
-            abort_unless(Leave::whereKey($leave->id)->where('parent_id', parentId())
-                ->where('status', 'Pending')->whereNull('review_log')->delete(), 409);
-            $this->leaveSignatureImageService->deleteSignatureFiles($leave);
+
+            $reason = trim((string) request('reason'));
+            if ($reason === '') {
+                return redirect()->back()->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
+            }
+
+            try {
+                $leave->void($reason, (int) \Auth::id());
+            } catch (\InvalidArgumentException $e) {
+                return redirect()->back()->with('error', $e->getMessage());
+            }
+
             return redirect()->route('leave.index')->with('success', __('Leave successfully deleted.'));
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));
@@ -320,6 +329,7 @@ class LeaveController extends Controller
             $query->where('start_date', '<=', $today)->where('end_date', '>=', $today);
         }
         $this->leaveService->applyIndexFilters($query, $validated);
+        $this->leaveService->applyIndexSort($query, $validated);
 
         $leaves = $query->paginate(datatableListPerPage())->withQueryString();
         $this->injectLeaveHasReplacement($leaves);
@@ -599,7 +609,7 @@ class LeaveController extends Controller
         try {
             $lineService = app(LineMessagingService::class);
             $templateService = app(LineMessageTemplateService::class);
-            $dateFormatted = \Carbon\Carbon::parse($date, config('app.timezone') ?: 'Asia/Bangkok')->format('d/m/Y');
+            $dateFormatted = btDate(\Carbon\Carbon::parse($date, config('app.timezone') ?: 'Asia/Bangkok'), 'd/m/Y');
             $message = $templateService->getReplacementAssignmentMessage($scheduling, $fromTime, $toTime, $dateFormatted);
             $lineService->pushForSecurityGuard($guard->line_user_id, $message);
         } catch (\Exception $e) {

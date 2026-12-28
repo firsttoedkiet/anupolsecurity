@@ -63,6 +63,7 @@
                                     <option value="">{{ __('ทั้งหมด') }}</option>
                                     <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>{{ __('รออนุมัติ') }}</option>
                                     <option value="approved" {{ request('status') == 'approved' ? 'selected' : '' }}>{{ __('อนุมัติแล้ว') }}</option>
+                                    <option value="rejected" {{ request('status') == 'rejected' ? 'selected' : '' }}>{{ __('ปฏิเสธแล้ว') }}</option>
                                 </select>
                             </div>
                             <div class="col-auto">
@@ -127,12 +128,14 @@
                                                 @endif
                                             </td>
                                         @endif
-                                        <td>{{ $record->reserve_date?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($record->reserve_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>{{ $record->requesterDisplayName() }}</td>
                                         <td>{{ \App\Models\ReserveMoney::$typeLabels[$record->type] ?? $record->type }}</td>
                                         <td>
                                             @if ($record->isApproved())
                                             <span class="badge bg-success">{{ __('อนุมัติแล้ว') }}</span>
+                                            @elseif ($record->isRejected())
+                                            <span class="badge bg-danger" title="{{ $record->reject_reason }}">{{ __('ปฏิเสธแล้ว') }}</span>
                                             @else
                                             <span class="badge bg-warning text-dark">{{ __('รออนุมัติ') }}</span>
                                             @endif
@@ -151,6 +154,14 @@
                                                     <i class="ti ti-check"></i>
                                                 </button>
                                             </form>
+                                            <form action="{{ route('reserve-money.reject', encrypt($record->id)) }}" method="POST" class="d-inline"
+                                                  onsubmit="var r = prompt('{{ __('เหตุผลการปฏิเสธ (บังคับ)') }}'); if (!r || !r.trim()) { alert('{{ __('กรุณาระบุเหตุผลการปฏิเสธ') }}'); return false; } this.querySelector('input[name=reason]').value = r.trim(); return true;">
+                                                @csrf
+                                                <input type="hidden" name="reason" value="">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger" data-bs-toggle="tooltip" title="{{ __('ปฏิเสธ') }}">
+                                                    <i class="ti ti-x"></i>
+                                                </button>
+                                            </form>
                                             @endif
                                             @if ($record->isPending() && Gate::check('edit reserve money'))
                                                 <a href="{{ route('reserve-money.edit', encrypt($record->id)) }}" class="btn btn-sm btn-outline-secondary" data-bs-toggle="tooltip" title="{{ __('Edit') }}">
@@ -158,7 +169,7 @@
                                                 </a>
                                             @endif
                                             @if (Gate::check('delete reserve money'))
-                                                <form action="{{ route('reserve-money.destroy', encrypt($record->id)) }}" method="POST" class="d-inline" onsubmit="return confirm('{{ __('Are you sure?') }}')">
+                                                <form action="{{ route('reserve-money.destroy', encrypt($record->id)) }}" method="POST" class="d-inline js-void-form" onsubmit="return confirm('{{ __('Are you sure?') }}')">
                                                     @csrf
                                                     @method('DELETE')
                                                     <button type="submit" class="btn btn-sm btn-outline-danger" data-bs-toggle="tooltip" title="{{ __('Delete') }}">

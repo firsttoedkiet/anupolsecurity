@@ -107,6 +107,13 @@
                         <span class="pc-mtext">{{ __('Dashboard') }}</span>
                     </a>
                 </li>
+                @php
+                    // ค่าตั้งต้น: ใช้ร่วมกันนอก branch (super admin ไม่ได้เข้า @else ด้านล่าง)
+                    $isPatrolOnlyMenu = false;
+                    $navPendingOpSurveys = 0;
+                    $navPendingPatrolSurveys = 0;
+                    $navPendingMkWorkspace = 0;
+                @endphp
                 @if (\Auth::user()->type == 'super admin')
                     @if (Gate::check('manage user'))
                         <li class="pc-item {{ in_array($routeName, ['users.index', 'users.show']) ? 'active' : '' }}">
@@ -148,6 +155,11 @@
                                 @if ($canShowLoggedHistory)
                                     <li class="pc-item  {{ in_array($routeName, ['logged.history']) ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('logged.history') }}">{{ __('Logged History') }}</a>
+                                    </li>
+                                @endif
+                                @if (Gate::check('manage leave') || Gate::check('manage withdraw money') || Gate::check('manage security employment contract'))
+                                    <li class="pc-item  {{ in_array($routeName, ['documents.index']) ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('documents.index') }}">{{ __('Document Center') }}</a>
                                     </li>
                                 @endif
                             </ul>
@@ -456,6 +468,64 @@
                             <a href="{{ route('performance-assessment.index') }}" class="pc-link">
                                 <span class="pc-micon"><i class="ti ti-clipboard-check"></i></span>
                                 <span class="pc-mtext">{{ __('Performance Assessment (Menu)') }}</span>
+                            </a>
+                        </li>
+                    @endif
+                    @php
+                        $approvalUser = \Auth::user();
+                        $canUseApprovalInbox = $approvalUser !== null && (
+                            in_array($approvalUser->type, ['super admin', 'owner'], true)
+                            || $approvalUser->canApproveJobApplication()
+                            || Gate::check('leave approve')
+                            || Gate::check('approve reserve money')
+                            || Gate::check('approve withdraw money')
+                            || Gate::check('approve expense')
+                            || Gate::check('manage expense')
+                        );
+                        $approvalActive = in_array($routeName, ['approval-inbox.index', 'approval-matrix.index', 'approval-delegate.index']);
+                    @endphp
+                    @if ($canUseApprovalInbox)
+                        <li class="pc-item pc-hasmenu {{ $approvalActive ? 'pc-trigger active' : '' }}">
+                            <a href="#!" class="pc-link">
+                                <span class="pc-micon"><i class="ti ti-inbox"></i></span>
+                                <span class="pc-mtext">{{ __('กล่องรออนุมัติ') }}</span>
+                                <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
+                            </a>
+                            <ul class="pc-submenu" style="display: {{ $approvalActive ? 'block' : 'none' }}">
+                                <li class="pc-item {{ $routeName === 'approval-inbox.index' ? 'active' : '' }}">
+                                    <a class="pc-link" href="{{ route('approval-inbox.index') }}">{{ __('รายการรออนุมัติ') }}</a>
+                                </li>
+                                <li class="pc-item {{ $routeName === 'approval-delegate.index' ? 'active' : '' }}">
+                                    <a class="pc-link" href="{{ route('approval-delegate.index') }}">{{ __('มอบหมายชั่วคราว') }}</a>
+                                </li>
+                                @if ($approvalUser->type === 'super admin' || $approvalUser->type === 'owner' || Gate::check('manage approval matrix'))
+                                    <li class="pc-item {{ $routeName === 'approval-matrix.index' ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('approval-matrix.index') }}">{{ __('Approval Matrix') }}</a>
+                                    </li>
+                                @endif
+                            </ul>
+                        </li>
+                    @endif
+                    @php
+                        $lineBudgetUser = \Auth::user();
+                        $canManageLineBudget = $lineBudgetUser !== null && (
+                            in_array($lineBudgetUser->type, ['super admin', 'owner'], true)
+                            || Gate::check('manage line budget')
+                        );
+                    @endphp
+                    @if ($canManageLineBudget)
+                        <li class="pc-item {{ $routeName === 'line-budget.index' ? 'active' : '' }}">
+                            <a href="{{ route('line-budget.index') }}" class="pc-link">
+                                <span class="pc-micon"><i class="ti ti-chart-pie"></i></span>
+                                <span class="pc-mtext">{{ __('โควต้าข้อความ LINE') }}</span>
+                            </a>
+                        </li>
+                    @endif
+                    @if (Gate::check('manage attendance') || Gate::check('manage user time attendance') || Gate::check('show attendance missing checkin') || Gate::check('show attendance late absent report'))
+                        <li class="pc-item {{ $routeName === 'exports.index' ? 'active' : '' }}">
+                            <a href="{{ route('exports.index') }}" class="pc-link">
+                                <span class="pc-micon"><i class="ti ti-file-import"></i></span>
+                                <span class="pc-mtext">{{ __('รายการส่งออก') }}</span>
                             </a>
                         </li>
                     @endif

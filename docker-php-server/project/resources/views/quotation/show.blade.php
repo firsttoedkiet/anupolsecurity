@@ -26,10 +26,10 @@
                     @can('show quotation')
                         <a href="{{ route('quotation.document', encrypt($quotation->id)) }}" class="btn btn-sm btn-info" target="_blank"><i class="ti ti-file-text"></i> {{ __('Document') }}</a>
                         @if($quotation->signed_document)
-                        <a href="{{ route('quotation.signed-document.download', encrypt($quotation->id)) }}" class="btn btn-sm btn-success" target="_blank"><i class="ti ti-file-check"></i> {{ __('Signed document') }}</a>
+                        <a href="{{ signedDownloadUrl('quotation.signed-document.download', encrypt($quotation->id)) }}" class="btn btn-sm btn-success" target="_blank"><i class="ti ti-file-check"></i> {{ __('Signed document') }}</a>
                         @endif
                         @if(!empty($quotation->company_profile_version_id))
-                        <a href="{{ route('marketing.templates.versions.download', $quotation->company_profile_version_id) }}" class="btn btn-sm btn-outline-primary" target="_blank"><i class="ti ti-download"></i> {{ __('Company Profile') }}</a>
+                        <a href="{{ signedDownloadUrl('marketing.templates.versions.download', $quotation->company_profile_version_id) }}" class="btn btn-sm btn-outline-primary" target="_blank"><i class="ti ti-download"></i> {{ __('Company Profile') }}</a>
                         @endif
                         @php
                             $qAnySig = collect([
@@ -94,6 +94,28 @@
                 @include('quotation.partials.customer-info-block', ['quotation' => $quotation])
 
                 @include('quotation.partials.pricing-table', ['quotation' => $quotation])
+
+                @php
+                    // TOR SYS-05: ตัวชี้วัดภายใน — ต้นทุน/กำไร ไม่แสดงบนเอกสารที่ลูกค้าเห็น (d-print-none)
+                    $quotationProfit = $quotation->profit_percent;
+                    $minProfitCfg = null;
+                    if ($quotationProfit !== null) {
+                        try {
+                            $minProfitCfg = \App\Models\GeneralSetting::getForParent(parentId())['min_profit_percent'] ?? null;
+                        } catch (\Throwable $e) {
+                            $minProfitCfg = null;
+                        }
+                    }
+                @endphp
+                @if($quotationProfit !== null)
+                    <div class="alert {{ $minProfitCfg !== null && $minProfitCfg !== '' && $quotationProfit < (float) $minProfitCfg ? 'alert-warning' : 'alert-light border' }} d-print-none py-2 small">
+                        {{ __('ต้นทุนรวม/เดือน') }}: {{ number_format((float) $quotation->total_cost, 2) }} ฿
+                        · {{ __('กำไร') }}: {{ number_format($quotationProfit, 2) }} %
+                        @if($minProfitCfg !== null && $minProfitCfg !== '' && $quotationProfit < (float) $minProfitCfg)
+                            <strong class="ms-2">{{ __('ต่ำกว่ากำไรขั้นต่ำที่ตั้งไว้') }} ({{ rtrim(rtrim(number_format((float) $minProfitCfg, 2), '0'), '.') }} %) {{ __('— ควรทบทวนราคา') }}</strong>
+                        @endif
+                    </div>
+                @endif
 
                 @include('quotation.partials.contact-block', ['quotation' => $quotation, 'settings' => $settings])
 

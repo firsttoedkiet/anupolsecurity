@@ -304,10 +304,13 @@ class ReceiptService
     public function create(array $data, int $parentId): Receipt
     {
         $data['parent_id'] = $parentId;
-        $data['receipt_prefix_id'] = Receipt::where('parent_id', $parentId)->count() + 1;
+        // TOR MK-06: จองเลขด้วย lock ป้องกันรันชนกันแล้วชน unique index
+        $data['receipt_prefix_id'] = nextNumericSequenceValue(Receipt::class, 'receipt_prefix_id', $parentId);
         $data['book_no'] = $data['book_no'] ?? '001';
         $data['ref_no'] = $data['ref_no'] ?? $this->resolveReceiptRefNo($data, $parentId);
         $data['status'] = Receipt::STATUS_PENDING;
+        // TOR SYS-02: บันทึกผู้จัดทำเพื่อกันการอนุมัติเอกสารของตนเอง
+        $data['created_by'] = \Auth::check() ? \Auth::id() : null;
 
         if (!empty($data['groups'])) {
             $locId = $data['client_location_id'] ?? null;
@@ -455,6 +458,12 @@ class ReceiptService
 
             if ($clientUserId !== null && (int) $receipt->client_id !== $clientUserId) {
                 $errors[] = __('Permission Denied.');
+                continue;
+            }
+
+            // TOR SYS-02: ห้ามผู้จัดทำอนุมัติเอง (ข้ามเฉพาะแถวที่บันทึกผู้จัดทำไว้)
+            if ($receipt->created_by !== null && (int) $receipt->created_by === (int) \Auth::id()) {
+                $skipped++;
                 continue;
             }
 

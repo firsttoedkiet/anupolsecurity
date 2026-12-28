@@ -188,8 +188,8 @@ class WebsiteQuoteRequestService
                     $row->subject,
                     $row->message,
                     $row->ip_address,
-                    $row->created_at?->format('d/m/Y H:i'),
-                    $row->updated_at?->format('d/m/Y H:i'),
+                    btDate($row->created_at, 'd/m/Y H:i'),
+                    btDate($row->updated_at, 'd/m/Y H:i'),
                 ];
             })
             ->all();

@@ -134,7 +134,7 @@
                         </div>
                         <div class="wh-kv-item">
                             <div class="wh-kv-label">{{ __('วันที่นับ') }}</div>
-                            <div class="wh-kv-value wh-num">{{ $stockCount->count_date?->format('d/m/Y') ?? '-' }}</div>
+                            <div class="wh-kv-value wh-num">{{ btDate($stockCount->count_date, 'd/m/Y') ?? '-' }}</div>
                         </div>
                         <div class="wh-kv-item">
                             <div class="wh-kv-label">{{ __('ผู้ดูแลคลัง') }}</div>

@@ -262,7 +262,7 @@ class IncidentController extends Controller
             'conversion_with_person' => 'required|string',
             'severity' => 'nullable|in:general,urgent,emergency',
             'incident_photo' => 'nullable|array',
-            'incident_photo.*' => 'image|max:5120',
+            'incident_photo.*' => 'image|max:' . fileMaxKb('upload'),
         ]);
 
         if ($validator->fails()) {
@@ -370,7 +370,7 @@ class IncidentController extends Controller
                 'client_name' => $item->clients ? $item->clients->name : '-',
                 'incident_location' => $item->incident_location,
                 'severity' => $item->severity ?? 'general',
-                'date_time' => $item->date_time ? Carbon::parse($item->date_time)->format('d/m/Y H:i') : '-',
+                'date_time' => $item->date_time ? btDate($item->date_time, 'd/m/Y H:i') : '-',
             ];
         })->values()->all();
 

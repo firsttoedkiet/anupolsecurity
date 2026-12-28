@@ -135,7 +135,7 @@
                                             </td>
                                             <td>
                                                 @if ($pc && $pc->checked_at)
-                                                    {{ $pc->checked_at->format('d/m/Y H:i') }}
+                                                    {{ btDate($pc->checked_at, 'd/m/Y H:i') }}
                                                 @else
                                                     -
                                                 @endif

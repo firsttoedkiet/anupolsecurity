@@ -30,7 +30,7 @@
                         <dt class="col-sm-3">{{ __('Actual check-in time') }}</dt>
                         <dd class="col-sm-9">
                             @if ($record->check_in_at)
-                                {{ $record->check_in_at->timezone(config('app.timezone', 'Asia/Bangkok'))->format('d/m/Y H:i') }}
+                                {{ btDate($record->check_in_at->timezone(config('app.timezone', 'Asia/Bangkok')), 'd/m/Y H:i') }}
                             @else
                                 <span class="text-muted">—</span>
                             @endif
@@ -38,7 +38,7 @@
                         <dt class="col-sm-3">{{ __('Actual check-out time') }}</dt>
                         <dd class="col-sm-9">
                             @if ($record->check_out_at)
-                                {{ $record->check_out_at->timezone(config('app.timezone', 'Asia/Bangkok'))->format('d/m/Y H:i') }}
+                                {{ btDate($record->check_out_at->timezone(config('app.timezone', 'Asia/Bangkok')), 'd/m/Y H:i') }}
                             @else
                                 <span class="text-muted">—</span>
                             @endif
@@ -67,7 +67,7 @@
                             <dl class="row mb-0">
                                 @if ($record->check_in_at)
                                     <dt class="col-sm-4">{{ __('Time') }}</dt>
-                                    <dd class="col-sm-8">{{ $record->check_in_at->timezone(config('app.timezone', 'Asia/Bangkok'))->format('d/m/Y H:i:s') }}</dd>
+                                    <dd class="col-sm-8">{{ btDate($record->check_in_at->timezone(config('app.timezone', 'Asia/Bangkok')), 'd/m/Y H:i:s') }}</dd>
                                 @endif
                                 <dt class="col-sm-4">{{ __('Check-In Latitude') }}</dt>
                                 <dd class="col-sm-8">{{ $record->check_in_latitude ?? '—' }}</dd>
@@ -86,7 +86,7 @@
                             <dl class="row mb-0">
                                 @if ($record->check_out_at)
                                     <dt class="col-sm-4">{{ __('Time') }}</dt>
-                                    <dd class="col-sm-8">{{ $record->check_out_at->timezone(config('app.timezone', 'Asia/Bangkok'))->format('d/m/Y H:i:s') }}</dd>
+                                    <dd class="col-sm-8">{{ btDate($record->check_out_at->timezone(config('app.timezone', 'Asia/Bangkok')), 'd/m/Y H:i:s') }}</dd>
                                 @endif
                                 <dt class="col-sm-4">{{ __('Check-Out Latitude') }}</dt>
                                 <dd class="col-sm-8">{{ $record->check_out_latitude ?? '—' }}</dd>

@@ -9,6 +9,7 @@ use App\Models\DocumentTemplateVersion;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
@@ -125,7 +126,12 @@ class MarketingDocumentTemplateTest extends TestCase
         ]);
         $template->update(['current_version_id' => $version->id]);
 
-        $downloadResponse = $this->get(route('marketing.templates.versions.download', $version->id));
+        $downloadUrl = URL::temporarySignedRoute(
+            'marketing.templates.versions.download',
+            now()->addMinutes(15),
+            ['version' => $version->id]
+        );
+        $downloadResponse = $this->get($downloadUrl);
         $downloadResponse->assertOk();
 
         $this->assertTrue($repo->delete($storedPath));

@@ -50,8 +50,8 @@
                                         <td>{{ $records->firstItem() + $loop->index }}</td>
                                         <td>{{ \Illuminate\Support\Str::limit($row->agency_name ?? '—', 64) }}</td>
                                         <td>{{ $row->employer_representative_name ?: '—' }}</td>
-                                        <td>{{ $row->surveyed_date?->format('d/m/Y') ?? '—' }}</td>
-                                        <td>{{ $row->updated_at?->format('d/m/Y H:i') ?? '—' }}</td>
+                                        <td>{{ btDate($row->surveyed_date, 'd/m/Y') ?? '—' }}</td>
+                                        <td>{{ btDate($row->updated_at, 'd/m/Y H:i') ?? '—' }}</td>
                                         <td>
                                             <a href="{{ route('customer-information.show', $row->id) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('View') }}"><i data-feather="eye"></i></a>
                                             <a href="{{ route('customer-information.print', $row->id) }}" target="_blank" class="avtar avtar-xs btn-link-secondary" title="{{ __('Print') }}"><i data-feather="printer"></i></a>

@@ -300,9 +300,17 @@ class SiteSurveyInfoController extends Controller
         }
 
         $record = $this->siteSurveyInfoRepository->findForParentOrFail($site_survey_info, parentId());
-        $this->siteSurveyInfoSignatureImageService->deleteStoredSignatures($record);
-        $this->siteSurveyInfoService->deleteAttachments($record);
-        $this->siteSurveyInfoRepository->delete($record);
+
+        $reason = trim((string) request('reason'));
+        if ($reason === '') {
+            return redirect()->back()->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
+        }
+
+        try {
+            $record->void($reason, (int) \Auth::id());
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
 
         return redirect()->route('site-survey-info.index')->with('success', __('site survey info deleted'));
     }

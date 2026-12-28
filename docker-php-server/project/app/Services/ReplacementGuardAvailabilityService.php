@@ -495,14 +495,14 @@ class ReplacementGuardAvailabilityService
                 $siteName = $s->site_name !== null ? (string) $s->site_name : null;
                 $out[$gid][] = [
                     'date' => $dateStr,
-                    'date_display' => $d->format('d/m/Y'),
+                    'date_display' => btDate($d, 'd/m/Y'),
                     'scheduling_id' => (int) $s->scheduling_id,
                     'duty_title' => $dutyTitle,
                     'from_time' => $from,
                     'to_time' => $to,
                     'client_name' => $clientName,
                     'site_name' => $siteName,
-                    'label' => $d->format('d/m/Y') . ' ' . $this->buildShiftLabel($dutyTitle, $from, $to, $clientName, $siteName),
+                    'label' => btDate($d, 'd/m/Y') . ' ' . $this->buildShiftLabel($dutyTitle, $from, $to, $clientName, $siteName),
                 ];
             }
         }

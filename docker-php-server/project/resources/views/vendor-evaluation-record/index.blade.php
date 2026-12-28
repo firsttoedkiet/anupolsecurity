@@ -47,8 +47,8 @@
                                 @forelse ($records as $r)
                                     <tr>
                                         <td>{{ $r->document_no }}</td>
-                                        <td>{{ $r->period_from?->format('d/m/Y') ?? '—' }}</td>
-                                        <td>{{ $r->period_to?->format('d/m/Y') ?? '—' }}</td>
+                                        <td>{{ btDate($r->period_from, 'd/m/Y') ?? '—' }}</td>
+                                        <td>{{ btDate($r->period_to, 'd/m/Y') ?? '—' }}</td>
                                         <td>{{ $r->report_year_label ?: '—' }}</td>
                                         <td>
                                             <div class="cart-action">

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Data\WithdrawMoneyUnifiedIndexRow;
+use App\Models\GeneralSetting;
 use App\Models\ReserveMoney;
 use App\Models\WithdrawMoney;
 use App\Models\User;
@@ -210,13 +211,14 @@ class WithdrawMoneyService
             ];
         }
 
+        $officeMax = $this->maxWithdrawals('withdraw_office_monthly_max', self::OFFICE_MAX_WITHDRAWALS_PER_MONTH, (int) ($user->parent_id ?? 0));
         $used = $this->repository->countNonSecurityGuardWithdrawalsInCalendarMonth($userId, $scheduled);
-        if ($used >= self::OFFICE_MAX_WITHDRAWALS_PER_MONTH) {
+        if ($used >= $officeMax) {
             return [
                 'eligible' => false,
                 'tier' => 'non_security_guard',
                 'amount' => self::OFFICE_WITHDRAW_FIXED_AMOUNT,
-                'message' => 'ครบจำนวนครั้งเบิกต่อเดือนแล้ว (สูงสุด ' . self::OFFICE_MAX_WITHDRAWALS_PER_MONTH . ' ครั้ง)',
+                'message' => 'ครบจำนวนครั้งเบิกต่อเดือนแล้ว (สูงสุด ' . $officeMax . ' ครั้ง)',
             ];
         }
 
@@ -375,8 +377,9 @@ class WithdrawMoneyService
         $inputDate = Carbon::parse($requestDate ?: Carbon::today()->format('Y-m-d'))->startOfDay();
         $scheduled = $this->normalizeOfficeScheduledDate($inputDate);
 
-        if ($this->repository->countNonSecurityGuardWithdrawalsInCalendarMonth($userId, $scheduled) >= self::OFFICE_MAX_WITHDRAWALS_PER_MONTH) {
-            throw new InvalidArgumentException('เบิกได้ไม่เกิน ' . self::OFFICE_MAX_WITHDRAWALS_PER_MONTH . ' ครั้งต่อเดือน');
+        $officeMax = $this->maxWithdrawals('withdraw_office_monthly_max', self::OFFICE_MAX_WITHDRAWALS_PER_MONTH, $parentId);
+        if ($this->repository->countNonSecurityGuardWithdrawalsInCalendarMonth($userId, $scheduled) >= $officeMax) {
+            throw new InvalidArgumentException('เบิกได้ไม่เกิน ' . $officeMax . ' ครั้งต่อเดือน');
         }
 
         $dateStr = $scheduled->format('Y-m-d');
@@ -762,7 +765,7 @@ class WithdrawMoneyService
      * - เปลี่ยนเป็นอนุมัติ: บวก expense ตามวันเบิก
      * - เลิกอนุมัติ (อนุมัติ→ไม่อนุมัติ): หัก expense ตามวันเบิก
      */
-    public function updateStatus(int $id, int $parentId, string $status): void
+    public function updateStatus(int $id, int $parentId, string $status, ?int $actorId = null): void
     {
         $withdrawal = $this->repository->findById($id, $parentId);
         if (!$withdrawal) {
@@ -777,6 +780,12 @@ class WithdrawMoneyService
 
         if (! in_array($newStatus, ['Approved', 'Rejected', 'Pending'], true)) {
             throw new InvalidArgumentException(__('สถานะไม่ถูกต้อง'));
+        }
+
+        // TOR SYS-02: ห้ามผู้จัดทำอนุมัติเอง (ตารางนี้ไม่มี created_by ใช้ guard_id ผู้ขอเบิก)
+        $actorId = $actorId ?? (int) \Auth::id();
+        if ($newStatus === 'Approved' && $actorId > 0 && (int) $withdrawal->guard_id === $actorId) {
+            throw new InvalidArgumentException('ไม่สามารถอนุมัติรายการเบิกเงินของตนเองได้');
         }
 
         $date = $withdrawal->withdraw_date ? Carbon::parse($withdrawal->withdraw_date)->format('Y-m-d') : null;
@@ -813,8 +822,13 @@ class WithdrawMoneyService
             if (! $withdrawal || $withdrawal->status !== 'Pending') {
                 continue;
             }
-            $this->updateStatus($id, $parentId, $status);
-            $processed++;
+            try {
+                $this->updateStatus($id, $parentId, $status);
+                $processed++;
+            } catch (InvalidArgumentException $e) {
+                // TOR SYS-02: ข้ามรายการที่ผู้จัดทำอนุมัติเอง
+                continue;
+            }
         }
 
         return $processed;
@@ -872,9 +886,10 @@ class WithdrawMoneyService
     }
 
     /**
-     * ลบรายการเบิก — ถ้าอนุมัติแล้วจะหักยอดจาก expense หมวด «เบิกเงิน» ตามวันเดิม
+     * ยกเลิกเอกสารเบิก (soft delete พร้อมบันทึกเหตุผล) —
+     * ถ้าอนุมัติแล้วจะหักยอดจาก expense หมวด «เบิกเงิน» ตามวันเดิม
      */
-    public function deleteWithdraw(int $id, int $parentId): void
+    public function deleteWithdraw(int $id, int $parentId, string $reason, int $userId): void
     {
         $withdrawal = $this->repository->findById($id, $parentId);
         if (! $withdrawal) {
@@ -894,8 +909,8 @@ class WithdrawMoneyService
             }
         }
 
-        $this->deleteRequestAttachmentFile($withdrawal->request_attachment);
-        $withdrawal->delete();
+        // ยกเลิกแบบ soft delete — คงไฟล์แนบไว้เพื่อให้กู้คืนได้
+        $withdrawal->void($reason, $userId);
     }
 
     /**
@@ -1307,7 +1322,8 @@ class WithdrawMoneyService
             $joinStart->copy()->addDays(6)->format('Y-m-d')
         );
 
-        if ($scheduled->lte($firstWeekEndDay) && $countFirstWeek < self::NEW_PHASE_MAX_WITHDRAWALS) {
+        $phaseMax = $this->maxWithdrawals('withdraw_new_phase_max', self::NEW_PHASE_MAX_WITHDRAWALS, $this->parentOfUser($guardId));
+        if ($scheduled->lte($firstWeekEndDay) && $countFirstWeek < $phaseMax) {
             return self::TIER_NEW;
         }
 
@@ -1367,6 +1383,29 @@ class WithdrawMoneyService
     /**
      * พนักงานออฟฟิต: วันจันทร์จ่าย — เสาร์/อาทิตย์ก่อนจันทร์ถือเป็นการเบิกล่วงหน้า (วันที่บันทึกเป็นวันจันทร์)
      */
+    /**
+     * TOR SYS-05: เพดานจำนวนครั้งเบิกตั้งราย tenant (general settings) — ค่าว่าง/0 = default เดิม
+     */
+    private function maxWithdrawals(string $key, int $default, int $parentId): int
+    {
+        try {
+            $value = (int) (GeneralSetting::getForParent($parentId)[$key] ?? 0);
+        } catch (\Throwable $e) {
+            return $default;
+        }
+
+        return $value > 0 ? $value : $default;
+    }
+
+    private function parentOfUser(int $userId): int
+    {
+        try {
+            return (int) (User::query()->whereKey($userId)->value('parent_id') ?? 0);
+        } catch (\Throwable $e) {
+            return 0;
+        }
+    }
+
     private function normalizeOfficeScheduledDate(Carbon $input): Carbon
     {
         $d = $input->copy()->startOfDay();
@@ -1401,9 +1440,10 @@ class WithdrawMoneyService
                 }
 
                 $weekCount = $this->repository->countNormalWithdrawalsInIsoWeek($guardId, $scheduled, $excludeWithdrawId);
-                if ($weekCount >= self::NEW_MAX_WITHDRAWALS_PER_ISO_WEEK) {
+                $weeklyMax = $this->maxWithdrawals('withdraw_new_weekly_max', self::NEW_MAX_WITHDRAWALS_PER_ISO_WEEK, $this->parentOfUser($guardId));
+                if ($weekCount >= $weeklyMax) {
                     throw new InvalidArgumentException(
-                        'ช่วงพนักงานใหม่เบิกได้ไม่เกิน ' . self::NEW_MAX_WITHDRAWALS_PER_ISO_WEEK . ' ครั้งต่อสัปดาห์'
+                        'ช่วงพนักงานใหม่เบิกได้ไม่เกิน ' . $weeklyMax . ' ครั้งต่อสัปดาห์'
                     );
                 }
 

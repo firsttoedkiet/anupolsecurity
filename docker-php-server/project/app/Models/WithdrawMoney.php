@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Concerns\AuditableChanges;
+use App\Models\Concerns\RecordsApprovalDecisions;
+use App\Models\Concerns\Voidable;
 use Illuminate\Database\Eloquent\Model;
 
 class WithdrawMoney extends Model
 {
-    use HasFactory;
+    use HasFactory, AuditableChanges, Voidable, RecordsApprovalDecisions;
 
     protected $table = 'withdraw_money';
 
@@ -50,6 +53,9 @@ class WithdrawMoney extends Model
         'notes',
         'request_attachment',
         'request_attachment_original',
+        'approved_by',
+        'approved_at',
+        'reject_reason',
     ];
 
     protected $casts = [

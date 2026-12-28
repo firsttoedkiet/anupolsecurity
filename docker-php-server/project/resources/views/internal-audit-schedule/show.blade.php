@@ -48,9 +48,9 @@
                     </p>
                     <div class="row g-3 mb-4">
                         <div class="col-md-3"><strong>{{ __('internal auditor list prepared by') }}</strong><br>{{ $schedule->prepared_by ?: '—' }}</div>
-                        <div class="col-md-3"><strong>{{ __('internal audit schedule footer date prepared') }}</strong><br>{{ $schedule->prepared_date?->format('d/m/Y') ?? '—' }}</div>
+                        <div class="col-md-3"><strong>{{ __('internal audit schedule footer date prepared') }}</strong><br>{{ btDate($schedule->prepared_date, 'd/m/Y') ?? '—' }}</div>
                         <div class="col-md-3"><strong>{{ __('internal auditor list approved by') }}</strong><br>{{ $schedule->approved_by ?: '—' }}</div>
-                        <div class="col-md-3"><strong>{{ __('internal audit schedule footer date approved') }}</strong><br>{{ $schedule->approval_date?->format('d/m/Y') ?? '—' }}</div>
+                        <div class="col-md-3"><strong>{{ __('internal audit schedule footer date approved') }}</strong><br>{{ btDate($schedule->approval_date, 'd/m/Y') ?? '—' }}</div>
                     </div>
                     <div class="table-responsive">
                         <table class="table table-bordered table-sm">
@@ -84,7 +84,7 @@
                                             $dDisp = '';
                                             if (! empty($row['audit_date'])) {
                                                 try {
-                                                    $dDisp = \Carbon\Carbon::parse($row['audit_date'])->format('d/m/Y');
+                                                    $dDisp = btDate(\Carbon\Carbon::parse($row['audit_date']), 'd/m/Y');
                                                 } catch (\Throwable $e) {
                                                     $dDisp = (string) $row['audit_date'];
                                                 }

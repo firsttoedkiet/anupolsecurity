@@ -333,7 +333,7 @@ class AuthController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => 'sometimes|string|max:255',
             'phone_number' => 'sometimes|nullable|string|max:50',
-            'profile' => 'sometimes|nullable|image|mimes:jpeg,png,jpg,gif|max:5120',
+            'profile' => 'sometimes|nullable|image|mimes:jpeg,png,jpg,gif|max:' . fileMaxKb('upload'),
         ]);
 
         if ($validator->fails()) {

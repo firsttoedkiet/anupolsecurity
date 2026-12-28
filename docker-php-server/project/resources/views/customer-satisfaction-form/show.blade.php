@@ -63,7 +63,7 @@
                                 ชื่อลูกค้า <span class="line-fill" style="min-width: 250px;">{{ $form->customer_name ?: '' }}</span>
                             </div>
                             <div class="header-col right">
-                                วันที่ประเมิน <span class="line-fill" style="min-width: 200px;">{{ $form->assessment_date?->format('d/m/Y') ?: '' }}</span>
+                                วันที่ประเมิน <span class="line-fill" style="min-width: 200px;">{{ btDate($form->assessment_date, 'd/m/Y') ?: '' }}</span>
                             </div>
                         </div>
 

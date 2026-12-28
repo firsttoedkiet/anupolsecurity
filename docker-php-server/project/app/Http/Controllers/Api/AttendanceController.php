@@ -123,6 +123,7 @@ class AttendanceController extends Controller
             $file = $request->file('photo');
             $fileName = 'checkin_' . $user->id . '_' . time() . '.' . $file->getClientOriginalExtension();
             $file->storeAs('upload/attendance', $fileName, 'public');
+            \App\Jobs\OptimizeCheckInPhoto::dispatch('public', 'upload/attendance/' . $fileName);
             $attendance->check_in_photo = $fileName;
         }
 
@@ -239,6 +240,7 @@ class AttendanceController extends Controller
             $file = $request->file('photo');
             $fileName = 'checkout_' . $user->id . '_' . time() . '.' . $file->getClientOriginalExtension();
             $file->storeAs('upload/attendance', $fileName, 'public');
+            \App\Jobs\OptimizeCheckInPhoto::dispatch('public', 'upload/attendance/' . $fileName);
             $attendance->check_out_photo = $fileName;
         }
 
@@ -369,7 +371,7 @@ class AttendanceController extends Controller
                 'id' => $row->id,
                 'client_name' => $row->client_name ?? '-',
                 'location' => $row->site_name ?? $row->location_name ?? '-',
-                'date' => $row->date ? Carbon::parse($row->date)->format('d/m/Y') : null,
+                'date' => $row->date ? btDate($row->date) : null,
                 'date_raw' => $row->date,
                 'start_time' => $row->start_time ? substr($row->start_time, 0, 5) : null,
                 'end_time' => $row->end_time ? substr($row->end_time, 0, 5) : null,
@@ -458,7 +460,7 @@ class AttendanceController extends Controller
                 'guard_name' => $user->name ?? '-',
                 'client_name' => $client?->name ?? '-',
                 'location' => $locationLabel,
-                'date' => $attendance->date ? Carbon::parse($attendance->date)->format('d/m/Y') : null,
+                'date' => $attendance->date ? btDate($attendance->date) : null,
                 'start_time' => $attendance->start_time ? substr($attendance->start_time, 0, 5) : null,
                 'end_time' => $attendance->end_time ? substr($attendance->end_time, 0, 5) : null,
                 'working_duration' => $workingDuration,
@@ -589,7 +591,7 @@ class AttendanceController extends Controller
                 'guard_name' => $row->guard_name ?? '-',
                 'client_name' => $row->client_name ?? '-',
                 'location' => $locationLabel,
-                'date' => $row->date ? Carbon::parse($row->date)->format('d/m/Y') : null,
+                'date' => $row->date ? btDate($row->date) : null,
                 'start_time' => $row->start_time ? substr($row->start_time, 0, 5) : null,
                 'end_time' => $row->end_time ? substr($row->end_time, 0, 5) : null,
                 'status' => $status,
@@ -695,7 +697,7 @@ class AttendanceController extends Controller
                 'guard_name' => $guard?->name ?? '-',
                 'client_name' => $client?->name ?? '-',
                 'location' => $locationLabel,
-                'date' => $attendance->date ? Carbon::parse($attendance->date)->format('d/m/Y') : null,
+                'date' => $attendance->date ? btDate($attendance->date) : null,
                 'start_time' => $attendance->start_time ? substr($attendance->start_time, 0, 5) : null,
                 'end_time' => $attendance->end_time ? substr($attendance->end_time, 0, 5) : null,
                 'working_duration' => $workingDuration,
@@ -743,12 +745,14 @@ class AttendanceController extends Controller
                 'schedulings.replacement_assigned_at',
                 'user_guards.name as guard_name',
                 'user_guards.phone_number as guard_phone',
+                'user_guards.type as guard_type',
                 'user_clients.name as client_name',
                 'client_locations.site_name',
                 'client_locations.location as location_name',
                 'duty_times.title as duty_name',
                 'duty_working_times.from_time',
-                'duty_working_times.to_time'
+                'duty_working_times.to_time',
+                ...\App\Support\HolidayPolicy::siteSelectColumns()
             )
             ->join('duty_working_times', function ($join) use ($dayName, $pid) {
                 $join->on('duty_working_times.duty_time_id', '=', 'schedulings.duty_time')
@@ -775,12 +779,21 @@ class AttendanceController extends Controller
 
         $notCheckedInRows = $query->orderBy('duty_working_times.from_time')->get();
 
-        $notCheckedInRows = $notCheckedInRows->filter(function ($row) use ($graceMinutes, $today) {
+        $notCheckedInRows = $notCheckedInRows->filter(function ($row) use ($graceMinutes, $today, $pid) {
             if ($row->is_replacement && $row->replacement_assigned_at) {
                 $graceEnd = Carbon::parse($row->replacement_assigned_at, config('app.timezone'))->addMinutes($graceMinutes);
                 if (Carbon::now(config('app.timezone'))->lte($graceEnd)) {
                     return false;
                 }
+            }
+            // TOR SYS-05b: วันหยุด — หน้างานปิด/คนที่ไม่ต้องทำงาน วันนี้ไม่ขึ้น "ยังไม่เช็คอิน"
+            if (\App\Support\HolidayPolicy::isNonWorkingDayRaw(
+                (string) ($row->guard_type ?? ''),
+                $today,
+                isset($row->site_open_holiday) ? (bool) $row->site_open_holiday : null,
+                $pid
+            )) {
+                return false;
             }
             return true;
         })->values();
@@ -857,7 +870,7 @@ class AttendanceController extends Controller
                 'guard_phone' => $row->guard_phone ?? null,
                 'client_name' => $row->client_name ?? '-',
                 'location' => $locationLabel,
-                'date' => $row->date ? Carbon::parse($row->date)->format('d/m/Y') : null,
+                'date' => $row->date ? btDate($row->date) : null,
                 'start_time' => $row->start_time ? substr($row->start_time, 0, 5) : null,
                 'end_time' => $row->end_time ? substr($row->end_time, 0, 5) : null,
                 'late_fine' => (float) $row->late_fine,
@@ -867,7 +880,8 @@ class AttendanceController extends Controller
         return response()->json([
             'success' => true,
             'data' => [
-                'date' => Carbon::parse($today)->format('d/m/Y'),
+                'date' => btDate($today),
+                'holiday_name' => \App\Support\HolidayCatalog::name($today, $pid),
                 'not_checked_in' => $notCheckedInOnly,
                 'late' => $late,
                 'absent' => $absent,

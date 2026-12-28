@@ -121,9 +121,9 @@
                                         </td>
                                         <td>
                                             @if ($sig->start_date || $sig->end_date)
-                                                {{ $sig->start_date ? $sig->start_date->format('d/m/Y') : '-' }}
+                                                {{ $sig->start_date ? btDate($sig->start_date, 'd/m/Y') : '-' }}
                                                 -
-                                                {{ $sig->end_date ? $sig->end_date->format('d/m/Y') : '-' }}
+                                                {{ $sig->end_date ? btDate($sig->end_date, 'd/m/Y') : '-' }}
                                             @else
                                                 -
                                             @endif
@@ -161,7 +161,7 @@
                                             @endif
                                         </td>
                                         <td>{{ $sig->signed_attachment ? ($sig->original_filename ?? $sig->signed_attachment) : '-' }}</td>
-                                        <td>{{ $sig->created_at ? $sig->created_at->format('d/m/Y H:i') : '-' }}</td>
+                                        <td>{{ $sig->created_at ? btDate($sig->created_at, 'd/m/Y H:i') : '-' }}</td>
                                         <td class="text-end">
                                             @if ($sig->signed_attachment)
                                                 <a href="{{ Storage::url('upload/withdraw-money-report/' . $sig->signed_attachment) }}"

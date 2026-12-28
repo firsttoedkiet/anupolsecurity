@@ -15,7 +15,7 @@
             <span class="gir-meta-label">{{ __('หน่วยงาน') }}</span>
             <span class="gir-meta-value">{{ $report->areaDisplay() }}</span>
             <span class="gir-meta-label">{{ __('วันที่') }}</span>
-            <span class="gir-meta-value">{{ $report->inspection_date?->format('d/m/Y') ?? '' }}</span>
+            <span class="gir-meta-value">{{ btDate($report->inspection_date, 'd/m/Y') ?? '' }}</span>
         </div>
     </div>
 

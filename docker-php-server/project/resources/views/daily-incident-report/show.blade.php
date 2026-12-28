@@ -1,7 +1,7 @@
 {{-- cspell:ignore endsection --}}
 @extends('layouts.app')
 @section('page-title')
-    {{ __('รายงานเหตุการณ์ประจำวัน') }} - {{ $report->report_date?->format('d/m/Y') }}
+    {{ __('รายงานเหตุการณ์ประจำวัน') }} - {{ btDate($report->report_date, 'd/m/Y') }}
 @endsection
 @section('breadcrumb')
     <ul class="breadcrumb mb-0">
@@ -46,7 +46,7 @@
                             <p><strong>{{ __('หน่วยงาน') }}:</strong> {{ $report->unit_name ?? '-' }}</p>
                         </div>
                         <div class="col-md-4">
-                            <p><strong>{{ __('วันที่รายงาน') }}:</strong> {{ $report->report_date?->format('d/m/Y') ?? '-' }}</p>
+                            <p><strong>{{ __('วันที่รายงาน') }}:</strong> {{ btDate($report->report_date, 'd/m/Y') ?? '-' }}</p>
                         </div>
                         @if (Gate::check('manage daily incident report'))
                         <div class="col-md-4">
@@ -86,7 +86,7 @@
                                 @foreach ($report->entries as $idx => $item)
                                 <tr>
                                     <td class="text-center">{{ $idx + 1 }}</td>
-                                    <td>{{ $item->incident_date?->format('d/m/Y') ?? '-' }}</td>
+                                    <td>{{ btDate($item->incident_date, 'd/m/Y') ?? '-' }}</td>
                                     <td>{{ $item->incident_time ?? '-' }}</td>
                                     <td>{{ $item->description ?: '-' }}</td>
                                 </tr>

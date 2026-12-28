@@ -46,8 +46,8 @@
                                 @forelse ($reports as $row)
                                     <tr>
                                         <td>{{ $row->id }}</td>
-                                        <td>{{ $row->report_date?->format('d/m/Y') ?? '-' }}</td>
-                                        <td>{{ $row->incident_date?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($row->report_date, 'd/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($row->incident_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>{{ \Illuminate\Support\Str::limit($row->building_area, 40) }}</td>
                                         <td>
                                             @can('show abnormal incident report')

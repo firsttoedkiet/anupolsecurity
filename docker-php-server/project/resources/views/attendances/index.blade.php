@@ -62,6 +62,18 @@
                                 <i class="ti ti-file-export align-text-bottom"></i>
                                 {{ __('Export Excel') }}
                             </a>
+                            @if (Gate::check('manage attendance'))
+                                <form method="POST" action="{{ route('exports.start', 'attendance') }}" class="d-inline">
+                                    @csrf
+                                    @foreach (array_filter(['date_from' => request('date_from'), 'date_to' => request('date_to'), 'client' => request('client'), 'guard_id' => request('guard_id')]) as $fk => $fv)
+                                        <input type="hidden" name="{{ $fk }}" value="{{ $fv }}">
+                                    @endforeach
+                                    <button type="submit" class="btn btn-outline-success" title="ให้ระบบสร้างไฟล์ในเบื้องหลัง เหมาะกับช่วงข้อมูลมาก">
+                                        <i class="ti ti-loader align-text-bottom"></i>
+                                        {{ __('Export เบื้องหลัง') }}
+                                    </button>
+                                </form>
+                            @endif
                             <a class="btn btn-primary"
                                 href="{{ route('attendance.report', array_filter(['date_from' => request('date_from'), 'date_to' => request('date_to'), 'client' => request('client'), 'guard_id' => request('guard_id')])) }}">
                                 <i class="ti ti-report align-text-bottom"></i>
@@ -126,16 +138,17 @@
                     {{ Form::close() }}
 
                     <div class="dt-responsive table-responsive">
+                        @include('partials.list-search-form', ['action' => route('attendance.index'), 'placeholder' => 'ชื่อพนักงาน / ลูกค้า / สถานที่', 'keep' => array_filter(['date_from' => request('date_from'), 'date_to' => request('date_to'), 'client' => request('client'), 'guard_id' => request('guard_id')])])
                         <table class="table table-hover advance-datatable-laravel-page">
                             <thead>
                                 <tr>
-                                    <th>{{ __('Guard Name') }}</th>
-                                    <th>{{ __('Client Name') }}</th>
+                                    @include('partials.sortable-th', ['col' => 'user_guards.name', 'label' => __('Guard Name')])
+                                    @include('partials.sortable-th', ['col' => 'user_clients.name', 'label' => __('Client Name')])
                                     <th>{{ __('Client Location') }}</th>
-                                    <th>{{ __('Date') }}</th>
-                                    <th>{{ __('Start Time') }}</th>
+                                    @include('partials.sortable-th', ['col' => 'attendances.date', 'label' => __('Date')])
+                                    @include('partials.sortable-th', ['col' => 'attendances.check_in', 'label' => __('Start Time')])
                                     <th>{{ __('Working Duration') }}</th>
-                                    <th>{{ __('End Time') }}</th>
+                                    @include('partials.sortable-th', ['col' => 'attendances.check_out', 'label' => __('End Time')])
                                     <th>{{ __('Fine status') }}</th>
                                     @if (Gate::check('edit attendance') || Gate::check('delete attendance'))
                                         <th>{{ __('Action') }}</th>
@@ -286,7 +299,7 @@
                                         <tr>
                                             <td>{{ dateFormat($sig->inspection_date ?? $sig->date_from) }}</td>
                                             <td>{{ $sig->original_filename ?? $sig->signed_attachment }}</td>
-                                            <td>{{ $sig->created_at ? $sig->created_at->format('d/m/Y H:i') : '-' }}</td>
+                                            <td>{{ $sig->created_at ? btDate($sig->created_at, 'd/m/Y H:i') : '-' }}</td>
                                             <td class="text-end">
                                                 <a href="{{ Storage::url('upload/attendance-report/' . $sig->signed_attachment) }}"
                                                     target="_blank" class="btn btn-sm btn-link">

@@ -56,12 +56,12 @@
                                 @forelse ($rows as $row)
                                     <tr>
                                         <td>{{ $row->car_no }}</td>
-                                        <td>{{ $row->car_issue_date?->format('d/m/Y') ?? '—' }}</td>
+                                        <td>{{ btDate($row->car_issue_date, 'd/m/Y') ?? '—' }}</td>
                                         <td>{{ \Illuminate\Support\Str::limit($row->car_issuer, 24) }}</td>
                                         <td>{{ \Illuminate\Support\Str::limit($row->details, 80) }}</td>
                                         <td>{{ $row->car_recipient ? \Illuminate\Support\Str::limit($row->car_recipient, 20) : '—' }}</td>
                                         <td>{{ $row->department ? \Illuminate\Support\Str::limit($row->department, 16) : '—' }}</td>
-                                        <td>{{ $row->car_target_closure_date?->format('d/m/Y') ?? '—' }}</td>
+                                        <td>{{ btDate($row->car_target_closure_date, 'd/m/Y') ?? '—' }}</td>
                                         <td>{{ $row->is_closed ? __('car corrective request log status closed') : __('car corrective request log status open') }}</td>
                                         <td>
                                             <a href="{{ route('register-of-application-forms.show', $row->id) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('View') }}"><i data-feather="eye"></i></a>

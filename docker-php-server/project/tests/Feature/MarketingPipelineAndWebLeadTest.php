@@ -315,12 +315,15 @@ class MarketingPipelineAndWebLeadTest extends TestCase
             'status' => SecurityEmploymentContract::STATUS_PUBLISHED,
         ]);
 
-        // First call via internal API (used by node-scheduler)
-        $res1 = $this->postJson('/api/internal/marketing-followup-alerts');
+        // First call via internal API (used by node-scheduler) — ต้องมี shared token (VerifyInternalToken)
+        $res1 = $this->withHeader('X-Internal-Token', 'testing-internal-token')->postJson('/api/internal/marketing-followup-alerts');
         $res1->assertOk()->assertJson(['ok' => true]);
 
+        // Wrong token must be rejected
+        $this->withHeader('X-Internal-Token', 'wrong-token')->postJson('/api/internal/marketing-followup-alerts')->assertUnauthorized();
+
         // Second call on the same day must NOT create duplicate notifications
-        $res2 = $this->postJson('/api/internal/marketing-followup-alerts');
+        $res2 = $this->withHeader('X-Internal-Token', 'testing-internal-token')->postJson('/api/internal/marketing-followup-alerts');
         $res2->assertOk()->assertJson(['ok' => true]);
 
         $this->assertSame(

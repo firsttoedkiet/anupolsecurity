@@ -343,7 +343,7 @@ class PatrolWorkService
             $clientName = $loc?->client?->users?->name ?? '—';
             $siteLabel = $loc ? $loc->mainSiteShortLabel() : '—';
             $visitDay = $visit->check_in_at
-                ? $visit->check_in_at->timezone($tz)->format('d/m/Y')
+                ? btDate($visit->check_in_at->timezone($tz), 'd/m/Y')
                 : '—';
 
             $rows[] = [
@@ -352,8 +352,8 @@ class PatrolWorkService
                 $visit->user?->name ?? '—',
                 $clientName,
                 $siteLabel,
-                $visit->check_in_at?->timezone($tz)->format('d/m/Y H:i') ?? '—',
-                $visit->check_out_at?->timezone($tz)->format('d/m/Y H:i') ?? '—',
+                ($visit->check_in_at ? btDate($visit->check_in_at->timezone($tz), 'd/m/Y H:i') : '—'),
+                ($visit->check_out_at ? btDate($visit->check_out_at->timezone($tz), 'd/m/Y H:i') : '—'),
                 $this->formatVisitDurationForExport($visit),
                 $visit->notes ?? '—',
                 $this->formatCoordinateForExport($visit->check_in_latitude),

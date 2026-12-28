@@ -183,11 +183,11 @@ class DefaultDataUsersTableSeeder extends Seeder
                 ],
                 [
                     'name' => 'manage notification',
-                    'gaurd_name' => 'web',
+                    'guard_name' => 'web',
                 ],
                 [
                     'name' => 'edit notification',
-                    'gaurd_name' => 'web',
+                    'guard_name' => 'web',
                 ],
                 [
                     'name' => 'manage FAQ',
@@ -748,7 +748,7 @@ class DefaultDataUsersTableSeeder extends Seeder
             ];
             foreach ($allPermission as $p) {
                 Permission::firstOrCreate(
-                    ['name' => $p['name'], 'guard_name' => $p['guard_name']],
+                    ['name' => $p['name'], 'guard_name' => $p['guard_name'] ?? 'web'],
                     array_merge($p, ['created_at' => now(), 'updated_at' => now()])
                 );
             }
@@ -809,6 +809,9 @@ class DefaultDataUsersTableSeeder extends Seeder
 
 
             ];
+            foreach ($systemSuperAdminPermission as $prePerm) {
+                Permission::firstOrCreate(['name' => $prePerm['name'], 'guard_name' => 'web']);
+            }
             $systemSuperAdminRole->givePermissionTo($systemSuperAdminPermission);
             // Default Super Admin
             $superAdminData =     [
@@ -992,6 +995,9 @@ class DefaultDataUsersTableSeeder extends Seeder
                 ['name' => 'show attendance missing checkin'],
                 ['name' => 'show attendance late absent report'],
             ];
+            foreach ($systemOwnerPermission as $prePerm) {
+                Permission::firstOrCreate(['name' => $prePerm['name'], 'guard_name' => 'web']);
+            }
             $systemOwnerRole->givePermissionTo($systemOwnerPermission);
 
             // Default Owner Create
@@ -1162,6 +1168,9 @@ class DefaultDataUsersTableSeeder extends Seeder
                 ['name' => 'show attendance missing checkin'],
                 ['name' => 'show attendance late absent report'],
             ];
+            foreach ($systemManagerPermission as $prePerm) {
+                Permission::firstOrCreate(['name' => $prePerm['name'], 'guard_name' => 'web']);
+            }
             $systemManagerRole->givePermissionTo($systemManagerPermission);
 
             // Default Manager Create

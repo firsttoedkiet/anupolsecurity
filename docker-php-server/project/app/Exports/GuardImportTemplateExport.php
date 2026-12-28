@@ -89,8 +89,7 @@ class GuardImportTemplateExport implements FromArray, WithHeadings, WithEvents
                 $sheet = $event->sheet->getDelegate();
                 $spreadsheet = $sheet->getParent();
 
-                $banks = config('thai_banks.banks', []);
-                $validBanks = array_values(array_filter(array_keys($banks), fn ($k) => $k !== ''));
+                $validBanks = \App\Support\ThaiBankCatalog::names();
                 $bankCount = count($validBanks);
 
                 $namePrefixes = array_values(Guard::$namePrefixes);

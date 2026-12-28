@@ -37,6 +37,10 @@ return [
         'redirect' => env('LINE_REDIRECT_URI'),
     ],
 
+    'internal_api' => [
+        'token' => env('INTERNAL_API_TOKEN'),
+    ],
+
     'client_portal' => [
         'contract_print_signed_ttl_minutes' => (int) env('CLIENT_PORTAL_CONTRACT_PRINT_SIGNED_TTL_MINUTES', 60 * 24 * 7),
     ],

@@ -41,9 +41,14 @@ class PermanentEmployeeRegister extends Model
         'date_left',
     ];
 
+    use \App\Models\Concerns\LenientEncryptedAttributes;
+
+    protected array $lenientEncrypted = ['national_id'];
+
     protected $casts = [
         'date_joined' => 'date',
         'date_left' => 'date',
+        'national_id' => 'encrypted',
     ];
 
     public function parameterZone(): BelongsTo

@@ -23,15 +23,25 @@ use Spatie\Permission\Models\Role;
 class UserController extends Controller
 {
 
-    public function index()
+    public function index(Request $request)
     {
         if (\Auth::user()->can('manage user')) {
+            // TOR SYS-06: ค้น/เรียง server-side ทั้งตาราง (name/email/phone, sort whitelist)
+            $sortable = ['name', 'email', 'type', 'is_active', 'created_at', 'id'];
+            $searchable = ['name' => true, 'email' => true, 'phone_number' => true];
+
             if (\Auth::user()->type == 'super admin') {
-                $users = User::where('parent_id', parentId())->where('type', 'owner')->orderBy('id', 'desc')->paginate(datatableListPerPage())->withQueryString();
+                $users = applyListSearchSort(
+                    User::where('parent_id', parentId())->where('type', 'owner'),
+                    $request, $searchable, $sortable, 'id'
+                )->paginate(datatableListPerPage())->withQueryString();
 
                 return view('user.index', compact('users'));
             } else {
-                $users = User::where('parent_id', '=', parentId())->whereNotIn('type', ['client', 'security guard'])->with('roles')->orderBy('id', 'desc')->paginate(datatableListPerPage())->withQueryString();
+                $users = applyListSearchSort(
+                    User::where('parent_id', '=', parentId())->whereNotIn('type', ['client', 'security guard'])->with('roles'),
+                    $request, $searchable, $sortable, 'id'
+                )->paginate(datatableListPerPage())->withQueryString();
 
                 return view('user.index', compact('users'));
             }
@@ -72,7 +82,7 @@ class UserController extends Controller
                     [
                         'name' => 'required',
                         'email' => 'required|email|unique:users',
-                        'password' => 'required|min:6',
+                        'password' => 'required|min:8',
                         'bank_account_number' => 'nullable|string|max:32',
                         'bank_account_holder' => 'nullable|string|max:191',
                     ]
@@ -100,7 +110,7 @@ class UserController extends Controller
                 $user->deduct_social_security = $request->boolean('deduct_social_security');
                 $user->deduct_withholding_tax = $request->boolean('deduct_withholding_tax');
                 $user->save();
-                $userRole = Role::findByName('owner');
+                $userRole = Role::where('name', 'owner')->first() ?? Role::create(['name' => 'owner']);
                 $user->assignRole($userRole);
                 defaultClientCreate($user->id);
                 defaultGuardCreate($user->id);
@@ -131,7 +141,7 @@ class UserController extends Controller
                     [
                         'name' => 'required',
                         'email' => 'required|email|unique:users',
-                        'password' => 'required|min:6',
+                        'password' => 'required|min:8',
                         'role' => 'required',
                         'bank_account_number' => 'nullable|string|max:32',
                         'bank_account_holder' => 'nullable|string|max:191',
@@ -271,6 +281,9 @@ class UserController extends Controller
                 $userData['deduct_social_security'] = $request->boolean('deduct_social_security');
                 $userData['deduct_withholding_tax'] = $request->boolean('deduct_withholding_tax');
                 $user->fill($userData)->save();
+                if (empty($userData['is_active'])) {
+                    $user->tokens()->delete(); // ตัดสิทธิ์ token ทันทีเมื่อระงับบัญชี (TOR SYS-02)
+                }
 
                 return redirect()->route('users.index')->with('success', 'User successfully updated.');
             } else {
@@ -305,6 +318,9 @@ class UserController extends Controller
                 $user->deduct_social_security = $request->boolean('deduct_social_security');
                 $user->deduct_withholding_tax = $request->boolean('deduct_withholding_tax');
                 $user->save();
+                if ((int) $user->is_active === 0) {
+                    $user->tokens()->delete(); // ตัดสิทธิ์ token ทันทีเมื่อระงับบัญชี (TOR SYS-02)
+                }
                 $user->roles()->sync($userRole);
                 return redirect()->route('users.index')->with('success', 'User successfully updated.');
             }
@@ -327,6 +343,7 @@ class UserController extends Controller
             if ($blockReason !== null) {
                 return redirect()->back()->with('error', $blockReason);
             }
+            $user->tokens()->delete();
             $user->delete();
 
             return redirect()->route('users.index')->with('success', __('User successfully deleted.'));
@@ -362,7 +379,7 @@ class UserController extends Controller
         }
 
         $request->validate([
-            'import_file' => 'required|file|mimes:csv,txt,xlsx,xls|max:5120',
+            'import_file' => 'required|file|mimes:csv,txt,xlsx,xls|max:' . fileMaxKb('upload'),
         ]);
 
         $result = $userImportService->import($request->file('import_file'), parentId());
@@ -516,6 +533,14 @@ class UserController extends Controller
         $user = \Auth::user();
         $id = decrypt($id);
 
+        // TOR SYS-07: audit log ต้องไม่ลบได้ผ่านหน้าจอ (immutable) — เปิดเฉพาะ env เป็น case-by-case
+        if (! filter_var(env('AUDIT_LOG_DELETION', false), FILTER_VALIDATE_BOOLEAN)) {
+            \Log::warning('Blocked audit-log delete attempt', [
+                'by_user' => $user->id, 'target' => $id, 'bulk' => false,
+            ]);
+            return redirect()->back()->with('error', __('Audit history cannot be deleted. Use export for retention.'));
+        }
+
         if ($user->type === 'super admin') {
             $history = UsageHistory::find($id);
             $successMessage = __('Usage history successfully hidden.');
@@ -538,6 +563,15 @@ class UserController extends Controller
     public function loggedHistoryBulkDestroy(Request $request)
     {
         $user = \Auth::user();
+
+        // TOR SYS-07: ห้ามลบ audit log ถอนเป็นชุด — ดูหมายเหตุใน loggedHistoryDestroy
+        if (! filter_var(env('AUDIT_LOG_DELETION', false), FILTER_VALIDATE_BOOLEAN)) {
+            \Log::warning('Blocked audit-log bulk delete attempt', [
+                'by_user' => $user->id, 'count' => count((array) $request->input('ids', [])),
+            ]);
+            return redirect()->back()->with('error', __('Audit history cannot be deleted. Use export for retention.'));
+        }
+
         $isSuperAdmin = $user->type === 'super admin';
         $canDelete = $isSuperAdmin || $user->can('delete logged history');
 

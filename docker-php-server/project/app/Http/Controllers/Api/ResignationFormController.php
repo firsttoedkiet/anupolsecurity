@@ -126,7 +126,7 @@ class ResignationFormController extends Controller
             $base = $this->formatMobileResponse($item);
 
             return array_merge($base, [
-                'created_at' => $item->created_at?->format('d/m/Y H:i') ?? '',
+                'created_at' => btDate($item->created_at, 'd/m/Y H:i') ?? '',
             ]);
         });
 
@@ -187,7 +187,7 @@ class ResignationFormController extends Controller
             'resign_effective_date_display' => $this->formatThaiDate($form->resign_effective_date),
             'applicant_signature_path' => $form->applicant_signature,
             'applicant_signature_url' => $this->signaturePublicUrl($form->applicant_signature),
-            'created_at' => $form->created_at?->format('d/m/Y H:i') ?? '',
+            'created_at' => btDate($form->created_at, 'd/m/Y H:i') ?? '',
         ]);
     }
 

@@ -33,7 +33,14 @@ class PurchaseOrderController extends Controller
             if ($request->filled('status')) {
                 $query->where('status', $request->status);
             }
-            $purchaseOrders = $query->orderBy('created_at', 'desc')->paginate(20);
+            // TOR SYS-06: ค้น/เรียง server-side ทั้งตาราง
+            $purchaseOrders = applyListSearchSort(
+                $query,
+                $request,
+                ['document_no' => true, 'reference_no' => true, 'to' => true],
+                ['document_no', 'reference_no', 'to', 'order_date', 'sub_total', 'status', 'created_at', 'id'],
+                'created_at', 'desc'
+            )->paginate(20)->withQueryString();
             return view('purchase-order.index', compact('purchaseOrders'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
@@ -432,7 +439,21 @@ class PurchaseOrderController extends Controller
         }
 
         try {
-            $this->purchaseOrderService->deletePurchaseOrder(decrypt($id), parentId());
+            $id = decrypt($id);
+            $po = PurchaseOrder::where('parent_id', parentId())->find($id);
+            if ($po === null) {
+                throw new InvalidArgumentException(__('ไม่พบข้อมูล'));
+            }
+            if (\App\Models\GoodsReceipt::where('purchase_order_id', $po->id)->exists()) {
+                throw new InvalidArgumentException(__('ไม่สามารถลบได้ เนื่องจากมีใบรับของที่เกี่ยวข้อง'));
+            }
+
+            $reason = trim((string) request('reason'));
+            if ($reason === '') {
+                return redirect()->back()->with('error', 'กรุณาระบุเหตุผลการยกเลิก');
+            }
+
+            $po->void($reason, (int) \Auth::id());
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
@@ -523,6 +544,11 @@ class PurchaseOrderController extends Controller
 
         $id = decrypt($id);
         $po = PurchaseOrder::with('items')->where('parent_id', parentId())->findOrFail($id);
+
+        // TOR WH-08: ห้ามผู้จัดทำ PO ยืนยันรับของจากใบสั่งซื้อของตนเอง
+        if ($po->created_by !== null && (int) $po->created_by === (int) \Auth::id()) {
+            return redirect()->back()->with('error', __('ผู้จัดทำเอกสารไม่สามารถยืนยันการรับของเองได้'));
+        }
 
         try {
             $gr = $this->goodsReceiptService->confirmFromPurchaseOrder($po, (int) \Auth::id());

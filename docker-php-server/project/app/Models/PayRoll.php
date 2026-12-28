@@ -12,8 +12,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+use App\Models\Concerns\AuditableChanges;
+
 class PayRoll extends Model
 {
+    use AuditableChanges;
     use HasFactory;
     use SoftDeletes;
 

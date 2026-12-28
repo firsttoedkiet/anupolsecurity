@@ -134,7 +134,7 @@
                     </div>
                     <div class="doc-header-cell">
                         <span class="lbl">{{ __('internal auditor list document date') }}</span>
-                        <div class="val">{{ $document_date instanceof \Carbon\CarbonInterface ? $document_date->format('d/m/Y') : ($document_date ?: '') }}</div>
+                        <div class="val">{{ $document_date instanceof \Carbon\CarbonInterface ? btDate($document_date, 'd/m/Y') : ($document_date ?: '') }}</div>
                     </div>
                 </div>
 
@@ -156,7 +156,7 @@
                                 $certCell = '';
                                 if ($certRaw !== '') {
                                     try {
-                                        $certCell = \Carbon\Carbon::parse($certRaw)->format('d/m/Y');
+                                        $certCell = btDate(\Carbon\Carbon::parse($certRaw), 'd/m/Y');
                                     } catch (\Throwable $e) {
                                         $certCell = (string) $certRaw;
                                     }

@@ -51,7 +51,7 @@
                             <tbody>
                                 @forelse ($inspections as $ins)
                                     <tr>
-                                        <td>{{ $ins->inspected_at->format('d/m/Y') }}</td>
+                                        <td>{{ btDate($ins->inspected_at, 'd/m/Y') }}</td>
                                         <td>{{ $ins->requester_affiliation ?? '-' }}</td>
                                         <td>{{ $ins->inspector?->name ?? '-' }}</td>
                                         <td>{{ $ins->purchaser?->name ?? '-' }}</td>

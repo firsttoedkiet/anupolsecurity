@@ -171,9 +171,9 @@
                             <div class="col-md-6">
                                 <div class="mkt-kv-label">{{ __('วันเวลานัด / ส่งผลสำรวจ') }}</div>
                                 <div class="mkt-kv-value">
-                                    {{ __('นัด') }}: {{ $survey->appointment_at?->format('d/m/Y H:i') ?: ($survey->survey_date ? dateFormatThaiBuddhist($survey->survey_date->format('Y-m-d')) : '-') }}
+                                    {{ __('นัด') }}: {{ btDate($survey->appointment_at, 'd/m/Y H:i') ?: ($survey->survey_date ? dateFormatThaiBuddhist($survey->survey_date->format('Y-m-d')) : '-') }}
                                     <span class="text-muted mx-1">|</span>
-                                    {{ __('ส่งผล') }}: {{ $survey->patrol_submitted_at?->format('d/m/Y H:i') ?: '-' }}
+                                    {{ __('ส่งผล') }}: {{ btDate($survey->patrol_submitted_at, 'd/m/Y H:i') ?: '-' }}
                                 </div>
                             </div>
                             <div class="col-12">

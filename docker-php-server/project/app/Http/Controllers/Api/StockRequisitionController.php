@@ -239,8 +239,8 @@ class StockRequisitionController extends Controller
                 'total_amount' => $totalAmount,
                 'status' => $item->status,
                 'status_label' => StockRequisition::$statuses[$item->status] ?? $item->status,
-                'requisition_date' => ($item->requisition_date ?? $item->created_at)->format('d/m/Y'),
-                'created_at' => $item->created_at->format('d/m/Y'),
+                'requisition_date' => btDate(($item->requisition_date ?? $item->created_at)),
+                'created_at' => btDate($item->created_at),
             ];
         });
 
@@ -309,7 +309,7 @@ class StockRequisitionController extends Controller
         }
 
         $validator = \Validator::make($request->all(), [
-            'received_attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'received_attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('upload'),
         ]);
 
         if ($validator->fails()) {
@@ -520,8 +520,8 @@ class StockRequisitionController extends Controller
                 'total_amount' => $totalAmount,
                 'status' => $item->status,
                 'status_label' => StockRequisition::$statuses[$item->status] ?? $item->status,
-                'requisition_date' => ($item->requisition_date ?? $item->created_at)->format('d/m/Y'),
-                'created_at' => $item->created_at->format('d/m/Y'),
+                'requisition_date' => btDate(($item->requisition_date ?? $item->created_at)),
+                'created_at' => btDate($item->created_at),
             ];
         });
 
@@ -569,7 +569,7 @@ class StockRequisitionController extends Controller
         }
 
         $validator = \Validator::make($request->all(), [
-            'signed_attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'signed_attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('upload'),
         ]);
         if ($validator->fails()) {
             return response()->json(['success' => false, 'message' => $validator->errors()->first()], 422);
@@ -577,6 +577,12 @@ class StockRequisitionController extends Controller
 
         $pid = $user->type === 'owner' ? $user->id : ($user->parent_id ?? $user->id);
         $req = StockRequisition::where('parent_id', $pid)->findOrFail($id);
+
+        // SYS-02: ห้ามผู้จัดทำอนุมัติเอง
+        if ((int) $req->requester_id === (int) $user->id
+            || ($req->created_by !== null && (int) $req->created_by === (int) $user->id)) {
+            return response()->json(['success' => false, 'message' => 'ไม่สามารถอนุมัติใบเบิกที่ตนเองจัดทำได้'], 403);
+        }
 
         if (!in_array($req->status, ['submitted', 'pending'], true)) {
             return response()->json(['success' => false, 'message' => 'สถานะไม่ถูกต้อง'], 400);
@@ -618,7 +624,13 @@ class StockRequisitionController extends Controller
         }
 
         $pid = $user->type === 'owner' ? $user->id : ($user->parent_id ?? $user->id);
-        $req = StockRequisition::with('items.stockItem')->where('parent_id', $pid)->findOrFail($id);
+        $req = StockRequisition::where('parent_id', $pid)->findOrFail($id);
+
+        // TOR SYS-02: ห้ามผู้จัดทำ/ผู้ขอจ่ายสินค้าใบเบิกของตนเอง
+        if ((int) $req->requester_id === (int) $user->id
+            || ($req->created_by !== null && (int) $req->created_by === (int) $user->id)) {
+            return response()->json(['success' => false, 'message' => 'ไม่สามารถจ่ายสินค้าใบเบิกที่ตนเองจัดทำหรือเป็นผู้ขอได้'], 403);
+        }
 
         if (!in_array($req->status, ['approved', 'partially_disbursed'], true)) {
             return response()->json([
@@ -628,6 +640,7 @@ class StockRequisitionController extends Controller
         }
 
         try {
+            // E2eService (dev) ครอบ transaction+lockForUpdate ครบแล้ว (StockRequisitionE2eService:10 จุด)
             $updated = $this->requisitionE2eService->disburse(
                 $req,
                 (int) $user->id,
@@ -749,8 +762,8 @@ class StockRequisitionController extends Controller
             'payroll_deduction_status' => $req->payroll_deduction_status ?? 'none',
             'requires_executive_approval' => (bool) ($req->requires_executive_approval ?? false),
             'rejection_reason' => $req->rejection_reason,
-            'rejected_at' => $req->rejected_at?->format('d/m/Y H:i'),
-            'requisition_date' => ($req->requisition_date ?? $req->created_at)->format('d/m/Y'),
+            'rejected_at' => $req->rejected_at ? btDate($req->rejected_at, 'd/m/Y H:i') : null,
+            'requisition_date' => btDate($req->requisition_date ?? $req->created_at),
             'signed_attachment_url' => $req->signed_attachment
                 ? asset('storage/upload/stock-requisition/' . $req->signed_attachment)
                 : null,
@@ -759,10 +772,10 @@ class StockRequisitionController extends Controller
                 : null,
             'items' => $items,
             'total_amount' => $totalAmount,
-            'disbursed_at' => $req->disbursed_at?->format('d/m/Y H:i'),
+            'disbursed_at' => btDate($req->disbursed_at, 'd/m/Y H:i'),
             'disburser_name' => $req->disburser?->name,
-            'received_at' => $req->received_at?->format('d/m/Y H:i'),
-            'receipt_confirmed_at' => $req->received_at?->format('d/m/Y H:i'),
+            'received_at' => $req->received_at ? btDate($req->received_at, 'd/m/Y H:i') : null,
+            'receipt_confirmed_at' => $req->received_at ? btDate($req->received_at, 'd/m/Y H:i') : null,
             'is_receipt_confirmed' => $req->status === 'completed' && $req->received_at !== null,
             'receiver_name' => $req->receiver?->name,
             'discrepancy_status' => $req->discrepancy_status,
@@ -771,13 +784,13 @@ class StockRequisitionController extends Controller
                 ? (StockRequisitionE2eService::$discrepancyTypeLabels[$req->discrepancy_type] ?? $req->discrepancy_type)
                 : null,
             'discrepancy_notes' => $req->discrepancy_notes,
-            'discrepancy_reported_at' => $req->discrepancy_reported_at?->format('d/m/Y H:i'),
-            'discrepancy_resolved_at' => $req->discrepancy_resolved_at?->format('d/m/Y H:i'),
+            'discrepancy_reported_at' => $req->discrepancy_reported_at ? btDate($req->discrepancy_reported_at, 'd/m/Y H:i') : null,
+            'discrepancy_resolved_at' => $req->discrepancy_resolved_at ? btDate($req->discrepancy_resolved_at, 'd/m/Y H:i') : null,
             'can_confirm_receipt' => in_array($req->status, ['disbursed', 'partially_disbursed'], true)
                 && !in_array($req->discrepancy_status, ['open', 'reported'], true),
             'can_report_discrepancy' => in_array($req->status, ['disbursed', 'partially_disbursed'], true)
                 && !in_array($req->discrepancy_status, ['open', 'reported'], true),
-            'created_at' => $req->created_at->format('d/m/Y'),
+            'created_at' => btDate($req->created_at),
         ];
     }
 

@@ -48,7 +48,7 @@
                                     <tr>
                                         <td>{{ $r->company_name }}</td>
                                         <td>{{ $r->unit_name }}</td>
-                                        <td>{{ $r->check_date?->format('d/m/Y') ?? '—' }}</td>
+                                        <td>{{ btDate($r->check_date, 'd/m/Y') ?? '—' }}</td>
                                         <td>{{ $r->inspector_name ?: '—' }}</td>
                                         <td>
                                             <div class="cart-action">

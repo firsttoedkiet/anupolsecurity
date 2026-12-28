@@ -48,11 +48,11 @@
                         <dt class="col-sm-3">{{ __('epf_field_education') }}</dt><dd class="col-sm-9">{{ $form->education ?: '—' }}</dd>
                         <dt class="col-sm-3">{{ __('epf_field_position') }}</dt><dd class="col-sm-9">{{ $form->position ?: '—' }}</dd>
                         <dt class="col-sm-3">{{ __('epf_field_department') }}</dt><dd class="col-sm-9">{{ $form->department ?: '—' }}</dd>
-                        <dt class="col-sm-3">{{ __('epf_field_job_start_date') }}</dt><dd class="col-sm-9">{{ $form->job_start_date?->format('d/m/Y') ?? '—' }}</dd>
+                        <dt class="col-sm-3">{{ __('epf_field_job_start_date') }}</dt><dd class="col-sm-9">{{ btDate($form->job_start_date, 'd/m/Y') ?? '—' }}</dd>
                         <dt class="col-sm-3">{{ __('epf_field_supervisor_name') }}</dt><dd class="col-sm-9">{{ $form->supervisor_name ?: '—' }}</dd>
-                        <dt class="col-sm-3">{{ __('epf_field_probation_between') }}</dt><dd class="col-sm-9">{{ $form->probation_from?->format('d/m/Y') ?? '—' }} – {{ $form->probation_to?->format('d/m/Y') ?? '—' }}</dd>
-                        <dt class="col-sm-3">{{ __('epf_field_probation_end') }}</dt><dd class="col-sm-9">{{ $form->probation_end_date?->format('d/m/Y') ?? '—' }}</dd>
-                        <dt class="col-sm-3">{{ __('epf_field_permanent_scheduled') }}</dt><dd class="col-sm-9">{{ $form->permanent_appointment_scheduled_date?->format('d/m/Y') ?? '—' }}</dd>
+                        <dt class="col-sm-3">{{ __('epf_field_probation_between') }}</dt><dd class="col-sm-9">{{ btDate($form->probation_from, 'd/m/Y') ?? '—' }} – {{ btDate($form->probation_to, 'd/m/Y') ?? '—' }}</dd>
+                        <dt class="col-sm-3">{{ __('epf_field_probation_end') }}</dt><dd class="col-sm-9">{{ btDate($form->probation_end_date, 'd/m/Y') ?? '—' }}</dd>
+                        <dt class="col-sm-3">{{ __('epf_field_permanent_scheduled') }}</dt><dd class="col-sm-9">{{ btDate($form->permanent_appointment_scheduled_date, 'd/m/Y') ?? '—' }}</dd>
                     </dl>
 
                     <h6>{{ __('epf_attendance_title') }}</h6>

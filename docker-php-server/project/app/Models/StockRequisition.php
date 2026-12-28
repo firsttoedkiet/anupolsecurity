@@ -2,10 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AuditableChanges;
+use App\Models\Concerns\Voidable;
 use Illuminate\Database\Eloquent\Model;
 
 class StockRequisition extends Model
 {
+    use AuditableChanges, Voidable;
+
     protected $fillable = [
         'requisition_no',
         'requester_id',
@@ -199,9 +203,23 @@ class StockRequisition extends Model
 
     public static function generateRequisitionNo(int $parentId): string
     {
-        $count = static::where('parent_id', $parentId)->count();
-        $next = $count + 1;
-        $year = date('Y') + 543; // พ.ศ.
-        return 'REQ-' . $year . '-' . str_pad((string) $next, 5, '0', STR_PAD_LEFT);
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($parentId) {
+            $year = date('Y') + 543; // พ.ศ.
+            $prefix = 'REQ-' . $year . '-';
+
+            $values = static::where('parent_id', $parentId)
+                ->where('requisition_no', 'like', $prefix . '%')
+                ->lockForUpdate()
+                ->pluck('requisition_no');
+
+            $max = 0;
+            foreach ($values as $value) {
+                if (preg_match('#^' . preg_quote($prefix, '#') . '(\d+)$#', (string) $value, $m)) {
+                    $max = max($max, (int) $m[1]);
+                }
+            }
+
+            return $prefix . str_pad((string) ($max + 1), 5, '0', STR_PAD_LEFT);
+        }, 3);
     }
 }

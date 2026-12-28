@@ -55,7 +55,7 @@
                     @endif
                     <div class="row mb-3">
                         <div class="col-md-4"><strong>{{ __('เลขที่') }}:</strong> {{ $gr->reference_no }}</div>
-                        <div class="col-md-4"><strong>{{ __('วันที่รับของ') }}:</strong> {{ $gr->receipt_date?->format('d/m/Y') ?? '-' }}</div>
+                        <div class="col-md-4"><strong>{{ __('วันที่รับของ') }}:</strong> {{ btDate($gr->receipt_date, 'd/m/Y') ?? '-' }}</div>
                         <div class="col-md-4"><strong>{{ __('ผู้รับของ') }}:</strong> {{ $gr->receivedByUser?->name ?? '-' }}</div>
                     </div>
                     <div class="row mb-3">

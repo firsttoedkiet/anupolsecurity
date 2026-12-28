@@ -111,7 +111,7 @@
                             </div>
                             <div class="d-flex align-items-baseline" style="width: 35%;">
                                 <span class="me-2 fw-bold">{{ __('Assessment Date') }}</span>
-                                <span class="flex-grow-1 text-center" style="border: none; border-bottom: 1px dotted #333;">{{ $assessment->assessment_date?->format('d/m/Y') }}</span>
+                                <span class="flex-grow-1 text-center" style="border: none; border-bottom: 1px dotted #333;">{{ btDate($assessment->assessment_date, 'd/m/Y') }}</span>
                             </div>
                         </div>
                         <table class="form-table">

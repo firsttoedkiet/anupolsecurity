@@ -1,4 +1,6 @@
 /vendor/srmklive
 /.idea
 /.vscode
-node_modules/
+node_modules
+.phpunit.result.cache
+tests/phpunit-run.txt

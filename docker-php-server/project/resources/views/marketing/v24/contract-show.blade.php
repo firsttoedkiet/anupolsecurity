@@ -113,7 +113,7 @@
                             <span class="mkt-pill {{ $execStatusPill }}">{{ $execStatusLabel }}</span>
                             <span class="mkt-pill {{ $signStatusPill }}">{{ $signStatusLabel }}</span>
                         </div>
-                        <small class="text-muted">{{ $contract->employer_company_name ?: '-' }} | {{ $contract->contract_start_date?->format('d/m/Y') }} – {{ $contract->contract_end_date?->format('d/m/Y') }}</small>
+                        <small class="text-muted">{{ $contract->employer_company_name ?: '-' }} | {{ btDate($contract->contract_start_date, 'd/m/Y') }} – {{ btDate($contract->contract_end_date, 'd/m/Y') }}</small>
                     </div>
                     <div class="d-flex gap-2 align-items-center flex-wrap">
                         @if ($canEditContract)

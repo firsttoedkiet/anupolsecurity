@@ -518,8 +518,8 @@ class JobApplicationController extends Controller
             'criminal_details' => 'nullable|string|max:65535|required_if:criminal_record,yes',
             'social_security' => ['required', Rule::in(['yes', 'no'])],
             'social_security_hospital' => 'nullable|string|max:255|required_if:social_security,yes',
-            'photo' => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
-            'other_documents.*' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'photo' => 'nullable|image|mimes:jpeg,png,jpg|max:' . fileMaxKb('image'),
+            'other_documents.*' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('upload'),
             'signature_applicant' => 'required|string|max:750000',
         ]);
 

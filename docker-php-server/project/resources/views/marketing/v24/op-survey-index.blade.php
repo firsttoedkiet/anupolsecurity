@@ -116,7 +116,7 @@
                                             @endif
                                         </div>
                                         <small class="text-muted d-block text-nowrap">
-                                            <i class="ti ti-clock me-1"></i>{{ $apptDisplay }}
+                                            <i class="ti ti-clock me-1"></i>{{ btDate($sv->appointment_at, 'd/m/Y H:i') ?: __('ยังไม่ระบุวันนัด') }}
                                         </small>
                                     </td>
                                     <td class="text-nowrap"><span class="mkt-pill {{ $sPill }}">{{ $sText }}</span></td>

@@ -3,12 +3,14 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Concerns\AuditableChanges;
+use App\Models\Concerns\Voidable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Receipt extends Model
 {
-    use HasFactory;
+    use HasFactory, AuditableChanges, Voidable;
 
     protected $table = 'receipts';
 
@@ -45,6 +47,7 @@ class Receipt extends Model
         'sign_recipient',
         'sign_authorized_signatory',
         'sign_customer',
+        'created_by',
     ];
 
     protected $casts = [

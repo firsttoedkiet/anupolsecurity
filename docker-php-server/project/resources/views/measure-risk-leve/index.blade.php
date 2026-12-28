@@ -56,7 +56,7 @@
                                 @forelse ($records as $record)
                                     <tr>
                                         <td>{{ $record->organization_name ?? '-' }}</td>
-                                        <td>{{ $record->survey_date?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($record->survey_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>{{ $record->total_score ?? '-' }}</td>
                                         <td>{{ $record->risk_percentage ? $record->risk_percentage . '%' : '-' }}</td>
                                         <td>

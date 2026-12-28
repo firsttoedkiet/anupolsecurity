@@ -157,8 +157,8 @@
                             <td>
                                 @if ($r)
                                     @php
-                                        $rd = $r->receive_date?->format('d/m/Y');
-                                        $rt = $r->return_date?->format('d/m/Y');
+                                        $rd = btDate($r->receive_date, 'd/m/Y');
+                                        $rt = btDate($r->return_date, 'd/m/Y');
                                     @endphp
                                     @if ($rd || $rt)
                                         {{ $rd ?: ' ' }} / {{ $rt ?: ' ' }}

@@ -4,6 +4,7 @@ use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\AuthPageController;
 use App\Http\Controllers\ClientController;
+use App\Http\Controllers\VoidManageController;
 use App\Http\Controllers\OverviewMapController;
 use App\Http\Controllers\ComplainantattAchmentController;
 use App\Http\Controllers\ComplainantController;
@@ -31,6 +32,11 @@ use App\Http\Controllers\GuardController;
 use App\Http\Controllers\GuardTypeController;
 use App\Http\Controllers\HomePageController;
 use App\Http\Controllers\IncidentController;
+use App\Http\Controllers\ApprovalDelegateController;
+use App\Http\Controllers\ApprovalInboxController;
+use App\Http\Controllers\ApprovalMatrixController;
+use App\Http\Controllers\LineBudgetController;
+use App\Http\Controllers\ExportController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\InvoiceNewController;
 use App\Http\Controllers\ReceiptController;
@@ -117,16 +123,23 @@ Route::get('/', function () {
 Route::get('home', [HomeController::class, 'index'])->name('home')->middleware(['XSS']);
 Route::get('dashboard', [HomeController::class, 'index'])->name('dashboard')->middleware(['XSS']);
 
+// TOR SYS-19: health endpoint (public, ไม่มี auth/XSS middleware — ให้ container healthcheck ยิงตรง)
+Route::get('up', \App\Http\Controllers\HealthController::class)->name('health');
+
 Route::middleware(['auth', 'XSS'])->group(function (): void {
     Route::get('global-search', [GlobalSearchController::class, 'index'])->name('global-search.index');
     Route::get('global-search.json', [GlobalSearchController::class, 'json'])->name('global-search.json');
 });
 
+// สลับบัญชีชั่วคราวสำหรับ super admin เท่านั้น (ทางลัด support — ใช้ route('impersonate') ของ lab404 เป็นหลักได้)
 Route::get('setauth/{id}', function ($id) {
-    $user = App\Models\User::find($id);
+    abort_unless(\Auth::check() && \Auth::user()->canImpersonate(), 403);
+    $user = App\Models\User::where('is_active', 1)->find($id);
+    abort_unless($user !== null, 404);
     \Auth::login($user);
+
     return redirect()->route('home');
-});
+})->middleware(['auth', 'XSS'])->name('setauth');
 
 //-------------------------------User-------------------------------------------
 
@@ -134,13 +147,6 @@ Route::get('users/import/template', [UserController::class, 'importTemplate'])->
 Route::post('users/import', [UserController::class, 'import'])->middleware(['auth', 'XSS'])->name('users.import');
 Route::get('users/export/excel', [UserController::class, 'exportExcel'])->middleware(['auth', 'XSS'])->name('users.export.excel');
 Route::resource('users', UserController::class)->middleware(['auth', 'XSS']);
-
-Route::get('setauth/{id}', function ($id) {
-    $user = User::find($id);
-    \Auth::login($user);
-    return redirect()->route('home');
-});
-
 
 Route::get('login/otp', [OTPController::class, 'show'])->name('otp.show')->middleware(['XSS']);
 Route::post('login/otp', [OTPController::class, 'check'])->name('otp.check')->middleware(['XSS']);
@@ -247,11 +253,39 @@ Route::group(
         //-------------------------------Contact-------------------------------------------
         Route::resource('contact', ContactController::class);
 
+        //-------------------------------Void / Restore (TOR SYS-03)-------------------------------------------
+        Route::get('void-manage', [VoidManageController::class, 'index'])->name('void-manage.index');
+        Route::post('void-manage/{module}/{id}/void', [VoidManageController::class, 'void'])->name('void-manage.void');
+        Route::post('void-manage/{module}/{id}/restore', [VoidManageController::class, 'restore'])->name('void-manage.restore');
+
+        //-------------------------------Approval engine (TOR SYS-04)-------------------------------------------
+        Route::get('approval-inbox', [ApprovalInboxController::class, 'index'])->name('approval-inbox.index');
+        Route::post('approval-inbox/{module}/{id}/decision', [ApprovalInboxController::class, 'decide'])->name('approval-inbox.decide');
+        Route::get('approval-matrix', [ApprovalMatrixController::class, 'index'])->name('approval-matrix.index');
+        Route::post('approval-matrix', [ApprovalMatrixController::class, 'store'])->name('approval-matrix.store');
+        Route::delete('approval-matrix/{id}', [ApprovalMatrixController::class, 'destroy'])->name('approval-matrix.destroy');
+        Route::get('approval-delegate', [ApprovalDelegateController::class, 'index'])->name('approval-delegate.index');
+        Route::post('approval-delegate', [ApprovalDelegateController::class, 'store'])->name('approval-delegate.store');
+        Route::delete('approval-delegate/{id}', [ApprovalDelegateController::class, 'destroy'])->name('approval-delegate.destroy');
+
+        //-------------------------------LINE Budget (TOR SYS-15)-------------------------------------------
+        Route::get('line-budget', [LineBudgetController::class, 'index'])->name('line-budget.index');
+        Route::post('line-budget', [LineBudgetController::class, 'update'])->name('line-budget.update');
+
+        //-------------------------------Background export (TOR SYS-06)-------------------------------------
+        Route::post('dashboard/widgets', [HomeController::class, 'saveWidgets'])->name('dashboard.widgets.save');
+        Route::get('exports', [ExportController::class, 'index'])->name('exports.index');
+        Route::post('exports/{module}', [ExportController::class, 'start'])->name('exports.start');
+        Route::get('exports/{id}/download', [ExportController::class, 'download'])->middleware('signed')->name('exports.download');
+
         //-------------------------------logged History-------------------------------------------
+        // Audit logs are immutable (TOR SYS-07): delete routes intentionally removed.
         Route::get('logged/history', [UserController::class, 'loggedHistory'])->name('logged.history');
         Route::get('logged/{id}/history/show', [UserController::class, 'loggedHistoryShow'])->name('logged.history.show');
-        Route::delete('logged/{id}/history', [UserController::class, 'loggedHistoryDestroy'])->name('logged.history.destroy');
-        Route::post('logged/history/bulk-destroy', [UserController::class, 'loggedHistoryBulkDestroy'])->name('logged.history.bulk-destroy');
+        Route::get('logged/model-audits', [\App\Http\Controllers\ModelAuditController::class, 'index'])->name('model-audits.index');
+        Route::get('logged/model-audits/{id}', [\App\Http\Controllers\ModelAuditController::class, 'show'])->where('id', '[0-9]+')->name('model-audits.show');
+        Route::get('documents', [\App\Http\Controllers\DocumentCenterController::class, 'index'])->name('documents.index');
+        Route::get('documents/file', [\App\Http\Controllers\DocumentCenterController::class, 'download'])->middleware('signed')->name('documents.download');
 
         //-------------------------------Plan Payment-------------------------------------------
         Route::post('subscription/{id}/bank-transfer', [PaymentController::class, 'subscriptionBankTransfer'])->name('subscription.bank.transfer');
@@ -878,6 +912,7 @@ Route::group(
         Route::get('reserve-money/create-fuel', [ReserveMoneyController::class, 'createFuel'])->name('reserve-money.create-fuel');
         Route::post('reserve-money', [ReserveMoneyController::class, 'store'])->name('reserve-money.store');
         Route::post('reserve-money/{id}/approve', [ReserveMoneyController::class, 'approve'])->name('reserve-money.approve');
+        Route::post('reserve-money/{id}/reject', [ReserveMoneyController::class, 'reject'])->name('reserve-money.reject');
         Route::post('reserve-money-bulk-approve', [ReserveMoneyController::class, 'bulkApprove'])->name('reserve-money.bulk-approve');
         Route::get('reserve-money/{id}/print', [ReserveMoneyController::class, 'print'])->name('reserve-money.print');
         Route::get('reserve-money/{id}', [ReserveMoneyController::class, 'show'])->name('reserve-money.show');
@@ -962,7 +997,7 @@ Route::group(
         Route::get('quotation/{id}/pdf', [QuotationController::class, 'pdf'])->name('quotation.pdf');
         Route::get('quotation/{id}/image/{filename}/delete', [QuotationController::class, 'deleteImage'])->name('quotation.image.delete');
         Route::get('quotation/{id}/signed-document/delete', [QuotationController::class, 'deleteSignedDocument'])->name('quotation.signed-document.delete');
-        Route::get('quotation/{id}/signed-document', [QuotationController::class, 'downloadSignedDocument'])->name('quotation.signed-document.download');
+        Route::get('quotation/{id}/signed-document', [QuotationController::class, 'downloadSignedDocument'])->middleware('signed')->name('quotation.signed-document.download');
         Route::get('quotation/{id}/edit', [QuotationController::class, 'edit'])->name('quotation.edit');
         Route::put('quotation/{id}', [QuotationController::class, 'update'])->name('quotation.update');
         Route::delete('quotation/{id}', [QuotationController::class, 'destroy'])->name('quotation.destroy');

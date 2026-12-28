@@ -256,7 +256,7 @@
 
                 <div class="sr-row">
                     <span class="sr-label">{{ __('วันเบิก') }}</span>
-                    <span class="sr-value w-sm">{{ ($req->requisition_date ?? $req->created_at)->format('d/m/Y') }}</span>
+                    <span class="sr-value w-sm">{{ btDate($req->requisition_date ?? $req->created_at, 'd/m/Y') }}</span>
                     <span class="sr-label">{{ __('เลขที่') }}</span>
                     <span class="sr-value w-md">{{ $req->requisition_no }}</span>
                 </div>

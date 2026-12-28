@@ -35,7 +35,7 @@
                         </div>
                         <div class="col-md-6">
                             <p><strong>{{ __('Position') }}:</strong> {{ $assessment->position ?? '-' }}</p>
-                            <p><strong>{{ __('Date') }}:</strong> {{ $assessment->assessment_date->format('d/m/Y') }}</p>
+                            <p><strong>{{ __('Date') }}:</strong> {{ btDate($assessment->assessment_date, 'd/m/Y') }}</p>
                         </div>
                     </div>
 

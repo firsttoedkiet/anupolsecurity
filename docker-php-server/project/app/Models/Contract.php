@@ -3,10 +3,14 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Concerns\AuditableChanges;
+use App\Models\Concerns\Voidable;
 use Illuminate\Database\Eloquent\Model;
 
 class Contract extends Model
 {
+    use AuditableChanges, Voidable;
+
     protected $fillable = [
         'user_id',
         'contract',

@@ -31,13 +31,15 @@ class LateAbsentReportRepository
                 'schedulings.guard_id',
                 'user_guards.name as guard_name',
                 'user_guards.phone_number as guard_phone',
+                'user_guards.type as guard_type',
                 'user_clients.name as client_name',
                 'parameter_zones.name as client_zone_name',
                 'client_locations.site_name',
                 'client_locations.location as location_name',
                 'duty_times.title as duty_name',
                 'duty_working_times.from_time',
-                'duty_working_times.to_time'
+                'duty_working_times.to_time',
+                ...\App\Support\HolidayPolicy::siteSelectColumns()
             )
             ->join('duty_working_times', function ($join) use ($dayName, $parentId) {
                 $join->on('duty_working_times.duty_time_id', '=', 'schedulings.duty_time')
@@ -98,13 +100,15 @@ class LateAbsentReportRepository
                 'attendances.late_fine',
                 'user_guards.name as guard_name',
                 'user_guards.phone_number as guard_phone',
+                'user_guards.type as guard_type',
                 'user_clients.name as client_name',
                 'parameter_zones.name as client_zone_name',
                 'client_locations.site_name',
                 'client_locations.location as location_name',
                 'duty_times.title as duty_name',
                 'duty_working_times.from_time',
-                'duty_working_times.to_time'
+                'duty_working_times.to_time',
+                ...\App\Support\HolidayPolicy::siteSelectColumns()
             )
             ->join('users as user_guards', 'user_guards.id', '=', 'attendances.guard_id')
             ->leftJoin('users as user_clients', 'user_clients.id', '=', 'attendances.client')

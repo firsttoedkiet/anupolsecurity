@@ -82,7 +82,7 @@
                                                 <span class="text-muted">—</span>
                                             @endif
                                         </td>
-                                        <td class="text-nowrap">{{ $row->survey_date?->format('d/m/Y') ?? '—' }}</td>
+                                        <td class="text-nowrap">{{ btDate($row->survey_date, 'd/m/Y') ?: '—' }}</td>
                                         <td>
                                             @if (filled($row->location))
                                                 <div class="ssi-clamp-2" title="{{ $row->location }}" tabindex="0">
@@ -92,7 +92,7 @@
                                                 <span class="text-muted">—</span>
                                             @endif
                                         </td>
-                                        <td class="text-nowrap">{{ $row->updated_at?->format('d/m/Y H:i') ?? '—' }}</td>
+                                        <td class="text-nowrap">{{ btDate($row->updated_at, 'd/m/Y H:i') ?: '—' }}</td>
                                         <td class="text-nowrap">
                                             <a href="{{ route('site-survey-info.show', $row->id) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('View') }}"><i data-feather="eye"></i></a>
                                             <a href="{{ route('site-survey-info.print', ['site_survey_info' => $row->id]) }}" target="_blank" class="avtar avtar-xs btn-link-secondary" title="{{ __('Print') }}"><i data-feather="printer"></i></a>
@@ -100,7 +100,7 @@
                                                 <a href="{{ route('site-survey-info.edit', $row->id) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('Edit') }}"><i data-feather="edit"></i></a>
                                             @endif
                                             @if (Gate::check('delete site survey info'))
-                                                {!! Form::open(['method' => 'DELETE', 'route' => ['site-survey-info.destroy', $row->id], 'class' => 'd-inline']) !!}
+                                                {!! Form::open(['method' => 'DELETE', 'route' => ['site-survey-info.destroy', $row->id], 'class' => 'd-inline js-void-form']) !!}
                                                 <a href="#" class="avtar avtar-xs btn-link-danger confirm_dialog" title="{{ __('Delete') }}"><i data-feather="trash-2"></i></a>
                                                 {!! Form::close() !!}
                                             @endif

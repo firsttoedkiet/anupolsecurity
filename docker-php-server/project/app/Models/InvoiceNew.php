@@ -3,11 +3,13 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Concerns\AuditableChanges;
+use App\Models\Concerns\Voidable;
 use Illuminate\Database\Eloquent\Model;
 
 class InvoiceNew extends Model
 {
-    use HasFactory;
+    use HasFactory, AuditableChanges, Voidable;
 
     protected $table = 'invoice_new';
 
@@ -42,6 +44,7 @@ class InvoiceNew extends Model
         'sign_invoice_receiver',
         'sign_invoice_submitter',
         'sign_authorized_signatory',
+        'created_by',
     ];
 
     protected $casts = [

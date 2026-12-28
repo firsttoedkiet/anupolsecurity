@@ -41,7 +41,7 @@
                                     <tr>
                                         <td><span class="fw-semibold">{{ $count->count_no }}</span></td>
                                         <td>{{ $count->warehouse?->name ?? '-' }}</td>
-                                        <td>{{ $count->count_date?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($count->count_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>{{ $count->warehouseKeeper?->name ?? '-' }}</td>
                                         <td>{{ $count->counter?->name ?? '-' }}</td>
                                         <td>{{ $count->verifier?->name ?? '-' }}</td>

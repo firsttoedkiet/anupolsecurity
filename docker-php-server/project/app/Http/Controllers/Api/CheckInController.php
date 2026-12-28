@@ -206,7 +206,7 @@ class CheckInController extends Controller
 
         $request->validate([
             'location_id' => 'required|integer|exists:check_in_locations,id',
-            'photo' => 'required|image|max:5120',
+            'photo' => 'required|image|max:' . fileMaxKb('upload'),
         ]);
 
         $pid = $this->resolveParentId($user);

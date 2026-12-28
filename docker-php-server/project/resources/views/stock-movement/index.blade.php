@@ -103,7 +103,7 @@
                             <tbody>
                                 @forelse ($movements as $m)
                                     <tr>
-                                        <td>{{ $m->created_at->format('d/m/Y H:i') }}</td>
+                                        <td>{{ btDate($m->created_at, 'd/m/Y H:i') }}</td>
                                         <td>
                                             @if ($m->type === 'receive')
                                                 <span class="badge bg-success">{{ \App\Models\StockMovement::$types[$m->type] ?? $m->type }}</span>

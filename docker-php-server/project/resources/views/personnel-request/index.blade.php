@@ -47,9 +47,9 @@
                                 @forelse ($personnelRequests as $row)
                                     <tr>
                                         <td>{{ $row->id }}</td>
-                                        <td>{{ $row->document_date?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($row->document_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>{{ \Illuminate\Support\Str::limit(trim($row->requester_first_name . ' ' . $row->requester_last_name), 40) }}</td>
-                                        <td>{{ $row->required_date?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($row->required_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>
                                             @can('show personnel request')
                                                 <a href="{{ route('personnel-request.show', $row->id) }}"
@@ -65,7 +65,7 @@
                                                         data-feather="edit"></i></a>
                                             @endcan
                                             @can('delete personnel request')
-                                                {!! Form::open(['method' => 'DELETE', 'route' => ['personnel-request.destroy', $row->id], 'class' => 'd-inline']) !!}
+                                                {!! Form::open(['method' => 'DELETE', 'route' => ['personnel-request.destroy', $row->id], 'class' => 'd-inline js-void-form']) !!}
                                                 <a href="#" class="avtar avtar-xs btn-link-danger confirm_dialog"
                                                     title="{{ __('Delete') }}"><i data-feather="trash-2"></i></a>
                                                 {!! Form::close() !!}

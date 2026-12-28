@@ -87,7 +87,7 @@
                                         @if ($canViewCost)
                                             <td class="text-end wh-num">{{ number_format((float) $price->unit_price, 2) }}</td>
                                         @endif
-                                        <td>{{ $price->effective_date?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($price->effective_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>{{ $price->note ?? '-' }}</td>
                                     </tr>
                                 @empty
@@ -128,7 +128,7 @@
                                                 {{ $po->reference_no ?? $po->document_no }}
                                             </a>
                                         </td>
-                                        <td>{{ $po->order_date?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($po->order_date, 'd/m/Y') ?? '-' }}</td>
                                         @if ($canViewCost)
                                             <td class="text-end wh-num">{{ number_format((float) $po->net_amount, 2) }}</td>
                                         @endif

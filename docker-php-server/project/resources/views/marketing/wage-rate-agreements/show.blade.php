@@ -57,7 +57,7 @@
                 <div class="col-md-4"><strong>{{ __('ผลัดงาน') }}:</strong> {{ $agreement->shift_info ?? '-' }}</div>
                 <div class="col-md-4"><strong>{{ __('อัตรา/คน/เดือน') }}:</strong> {{ number_format((float) $agreement->monthly_rate_per_guard, 2) }} {{ __('บาท') }}</div>
                 <div class="col-md-4"><strong>{{ __('ยอดรวม/เดือน') }}:</strong> <span class="text-primary fw-bold">{{ number_format((float) $agreement->total_monthly_amount, 2) }} {{ __('บาท') }}</span></div>
-                <div class="col-md-4"><strong>{{ __('วันที่มีผล') }}:</strong> {{ optional($agreement->effective_date)->format('d/m/Y') ?? '-' }}</div>
+                <div class="col-md-4"><strong>{{ __('วันที่มีผล') }}:</strong> {{ btDate($agreement->effective_date, 'd/m/Y') ?: '-' }}</div>
                 <div class="col-12"><strong>{{ __('หมายเหตุ') }}:</strong> {{ $agreement->notes ?? '-' }}</div>
             </div>
         </div>

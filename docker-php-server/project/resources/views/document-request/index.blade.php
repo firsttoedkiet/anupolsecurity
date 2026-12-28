@@ -46,11 +46,11 @@
                                     <tr>
                                         <td>{{ $records->firstItem() + $idx }}</td>
                                         <td>{{ $row->dar_no ?: '—' }}</td>
-                                        <td>{{ $row->request_date?->format('d/m/Y') }}</td>
+                                        <td>{{ btDate($row->request_date, 'd/m/Y') }}</td>
                                         <td class="text-muted">
                                             {{ \Illuminate\Support\Str::limit(strip_tags((string) ($row->original_document_name ?: $row->revision_details)), 96) ?: '—' }}
                                         </td>
-                                        <td>{{ $row->updated_at?->format('d/m/Y H:i') }}</td>
+                                        <td>{{ btDate($row->updated_at, 'd/m/Y H:i') }}</td>
                                         <td class="text-end">
                                             @if (Gate::check('manage document request'))
                                                 <a href="{{ route('document-request.show', $encId) }}" class="avtar avtar-xs btn-link-secondary"

@@ -385,6 +385,7 @@
 </script>
 <script src="{{ asset('js/custom.js') }}?v={{ file_exists(public_path('js/custom.js')) ? filemtime(public_path('js/custom.js')) : time() }}"></script>
 <script src="{{ asset('js/theme-color.js') }}"></script>
+<script src="{{ asset('js/sys-header-offset.js') }}?v={{ file_exists(public_path('js/sys-header-offset.js')) ? filemtime(public_path('js/sys-header-offset.js')) : time() }}"></script>
 @stack('script-page')
 @if (file_exists(public_path('js/backend-font.js')))
     <script src="{{ asset('js/backend-font.js') }}?v={{ filemtime(public_path('js/backend-font.js')) }}"></script>
@@ -407,4 +408,148 @@
             errorImg, 8000);
     </script>
 @endif
+
+@include('partials.void-reason-modal')
+<script>
+    (function () {
+        'use strict';
+        if (window.__voidReasonModalInit) {
+            return;
+        }
+        window.__voidReasonModalInit = true;
+
+        var pendingForm = null;
+
+        function getModal() {
+            return document.getElementById('voidReasonModal');
+        }
+
+        function getTextarea() {
+            return document.getElementById('voidReasonInput');
+        }
+
+        function showError(show) {
+            var textarea = getTextarea();
+            var error = document.getElementById('voidReasonError');
+            if (!textarea || !error) {
+                return;
+            }
+            textarea.classList.toggle('is-invalid', show);
+            error.classList.toggle('d-none', !show);
+        }
+
+        function isVoidForm(form) {
+            if (!form || form.tagName !== 'FORM') {
+                return false;
+            }
+            if (form.hasAttribute('data-void-inline')) {
+                return false;
+            }
+            if ((form.getAttribute('method') || 'get').toLowerCase() === 'get') {
+                return false;
+            }
+            if (form.classList.contains('js-void-form')) {
+                return true;
+            }
+            return (form.getAttribute('action') || '').indexOf('/void') !== -1;
+        }
+
+        function submitWithReason(form, reason) {
+            var input = form.querySelector('input[name="reason"]');
+            if (!input) {
+                input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'reason';
+                form.appendChild(input);
+            }
+            input.value = reason;
+            form.setAttribute('data-void-confirmed', '1');
+            if (typeof form.requestSubmit === 'function') {
+                form.requestSubmit();
+            } else {
+                form.submit();
+            }
+        }
+
+        function openFor(form) {
+            var modal = getModal();
+            if (!modal || typeof bootstrap === 'undefined') {
+                // Fallback so the reason is never silently lost.
+                var reason = window.prompt(@json(__('กรุณาระบุเหตุผลการยกเลิก')));
+                if (reason !== null && reason.trim() !== '') {
+                    submitWithReason(form, reason.trim());
+                }
+                return;
+            }
+            pendingForm = form;
+            var textarea = getTextarea();
+            if (textarea) {
+                textarea.value = '';
+            }
+            showError(false);
+            bootstrap.Modal.getOrCreateInstance(modal).show();
+        }
+
+        document.addEventListener('submit', function (event) {
+            var form = event.target;
+            if (!isVoidForm(form)) {
+                return;
+            }
+            if (form.getAttribute('data-void-confirmed') === '1') {
+                return;
+            }
+            event.preventDefault();
+            openFor(form);
+        }, true);
+
+        document.addEventListener('click', function (event) {
+            if (!event.target || typeof event.target.closest !== 'function') {
+                return;
+            }
+            var trigger = event.target.closest('.js-void-form .confirm_dialog, .js-void-form [data-void-trigger]');
+            if (!trigger) {
+                return;
+            }
+            var form = trigger.closest('form');
+            if (!isVoidForm(form)) {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            openFor(form);
+        }, true);
+
+        function stripLegacyConfirm() {
+            document.querySelectorAll('form.js-void-form .confirm_dialog').forEach(function (el) {
+                el.classList.remove('confirm_dialog');
+                el.setAttribute('data-void-trigger', '1');
+            });
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', stripLegacyConfirm);
+        } else {
+            stripLegacyConfirm();
+        }
+
+        document.addEventListener('click', function (event) {
+            if (!event.target || event.target.id !== 'voidReasonConfirm') {
+                return;
+            }
+            var textarea = getTextarea();
+            var reason = textarea ? textarea.value.trim() : '';
+            if (reason === '' || !pendingForm) {
+                showError(true);
+                return;
+            }
+            var form = pendingForm;
+            pendingForm = null;
+            var modal = getModal();
+            if (modal && typeof bootstrap !== 'undefined') {
+                bootstrap.Modal.getOrCreateInstance(modal).hide();
+            }
+            submitWithReason(form, reason);
+        });
+    })();
+</script>
 

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Leave;
 use App\Models\User;
+use App\Support\LeaveTypeCatalog;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
@@ -41,13 +42,33 @@ class LeaveService
             'department' => ['nullable', 'string', 'max:255'],
             'date_from' => ['nullable', 'date'],
             'date_to' => ['nullable', 'date'],
+            'sort' => ['nullable', 'string', 'max:50'],
+            'dir' => ['nullable', 'in:asc,desc'],
         ];
     }
 
     /**
      * @param  array<string, mixed>  $validated
      */
-    public function applyIndexFilters(Builder $query, array $validated): Builder
+    /**
+     * TOR SYS-06: เรียงลำดับ server-side ตาม whitelist (tumble override จาก listQueryForUser)
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    public function applyIndexSort(Builder $query, array $validated): Builder
+    {
+        $sortable = ['department', 'leave_type', 'start_date', 'end_date', 'status', 'document_number', 'created_at', 'id'];
+        $sort = (string) ($validated['sort'] ?? '');
+        $dir = strtolower((string) ($validated['dir'] ?? '')) === 'asc' ? 'asc' : 'desc';
+
+        if (in_array($sort, $sortable, true)) {
+            return $query->reorder($sort, $dir);
+        }
+
+        return $query;
+    }
+
+        public function applyIndexFilters(Builder $query, array $validated): Builder
     {
         $q = trim((string) ($validated['q'] ?? ''));
         if ($q !== '') {
@@ -188,25 +209,12 @@ class LeaveService
      */
     public function leaveTypeOptions(): array
     {
-        return [
-            'personal' => __('ลากิจ'),
-            'emergency_personal' => __('ลากิจฉุกเฉิน'),
-            'sick' => __('ลาป่วย'),
-            'vacation' => __('ลาพักผ่อน'),
-            'other' => __('ลาอื่นๆ'),
-        ];
+        return LeaveTypeCatalog::options();
     }
 
     public function formatLeaveTypeLabel(?string $leaveType): string
     {
-        return match ($leaveType) {
-            'personal' => __('ลากิจ'),
-            'emergency_personal' => __('ลากิจฉุกเฉิน'),
-            'sick' => __('ลาป่วย'),
-            'vacation' => __('ลาพักผ่อน'),
-            'other' => __('ลาอื่นๆ'),
-            default => $leaveType ?: '-',
-        };
+        return LeaveTypeCatalog::label($leaveType);
     }
 
     /**
@@ -321,7 +329,8 @@ class LeaveService
     {
         $rules = [
             'reason' => 'required|string|max:1000',
-            'leave_type' => 'required|in:personal,emergency_personal,sick,vacation,other',
+            // TOR SYS-17: in ตาม catalog ของ tenant (เดิม web ไม่ validate field นี้เลย)
+            'leave_type' => 'required|in:' . implode(',', LeaveTypeCatalog::values()),
             'leave_unit' => 'sometimes|in:day,half_day,hour',
         ];
 
@@ -344,10 +353,10 @@ class LeaveService
     public function mobileSubmitValidationRules(User $user, string $leaveUnit): array
     {
         $rules = [
-            'leave_type' => 'required|in:personal,emergency_personal,sick,vacation,other',
+            'leave_type' => 'required|in:' . implode(',', LeaveTypeCatalog::values((int) $user->parent_id)),
             'leave_unit' => 'sometimes|in:day,half_day,hour',
             'reason' => 'required|string|max:1000',
-            'attachment' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:10240',
+            'attachment' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:' . fileMaxKb('document'),
         ];
 
         if ($leaveUnit === 'hour') {

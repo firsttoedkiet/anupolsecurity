@@ -127,6 +127,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Trusted Proxies
+    |--------------------------------------------------------------------------
+    |
+    | Comma-separated proxy IPs/CIDRs allowed to set X-Forwarded-* headers.
+    | Default '*' keeps current behaviour; once TLS/LB is in front, list only
+    | the real proxy addresses (e.g. "127.0.0.1,172.18.0.2") via TRUSTED_PROXIES.
+    |
+    */
+
+    'trusted_proxies' => array_values(array_filter(array_map('trim', explode(',', (string) env('TRUSTED_PROXIES', '*'))))),
+
+    /*
+    |--------------------------------------------------------------------------
     | Security guard ID card (Blade <x-security-guard-id-card> defaults)
     |--------------------------------------------------------------------------
     |

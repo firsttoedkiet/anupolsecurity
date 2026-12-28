@@ -26,6 +26,7 @@ async function callInternal(endpoint, body = {}, timeout = DEFAULT_TIMEOUT_MS) {
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
+        "X-Internal-Token": process.env.INTERNAL_API_TOKEN || "",
       },
     });
 

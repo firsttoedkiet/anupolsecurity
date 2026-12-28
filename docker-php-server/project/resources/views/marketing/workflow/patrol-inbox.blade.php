@@ -78,7 +78,7 @@
                                                     <div><strong class="text-dark">{{ __('สายตรวจ') }}:</strong> {{ $sv->patrolUser->name }}</div>
                                                 @endif
                                                 @if ($sv->appointment_at)
-                                                    <div><strong class="text-dark">{{ __('เวลานัด') }}:</strong> {{ $sv->appointment_at->format('d/m/Y H:i') }}</div>
+                                                    <div><strong class="text-dark">{{ __('เวลานัด') }}:</strong> {{ btDate($sv->appointment_at, 'd/m/Y H:i') }}</div>
                                                 @endif
                                             </div>
                                             @if ($sv->op_review_status === 'rejected' && $sv->op_review_note)

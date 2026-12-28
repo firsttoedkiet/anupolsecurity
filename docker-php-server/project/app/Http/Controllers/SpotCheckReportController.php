@@ -186,7 +186,7 @@ class SpotCheckReportController extends Controller
         } else {
             $summaryRow = $this->spotCheckReportService->getMergedSiteDaySummaryForSiteDay($filters);
         }
-        $dateDisplay = Carbon::parse($date)->format('d/m/Y');
+        $dateDisplay = btDate(Carbon::parse($date), 'd/m/Y');
 
         return view('spot_check.site_day', compact('location', 'date', 'dateDisplay', 'timeline', 'summaryRow', 'filters', 'roundByCheckId', 'dutyTimeId'));
     }
@@ -267,7 +267,7 @@ class SpotCheckReportController extends Controller
         }
 
         $request->validate([
-            'import_file' => 'required|file|mimes:csv,txt,xlsx,xls|max:10240',
+            'import_file' => 'required|file|mimes:csv,txt,xlsx,xls|max:' . fileMaxKb('document'),
             'default_guard_id' => 'nullable|integer|exists:users,id',
             'skip_duplicate_import' => 'nullable|boolean',
         ]);

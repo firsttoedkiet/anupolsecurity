@@ -15,11 +15,34 @@ class GuardRepository
      */
     public function paginateForIndex(int $parentId, array $filters, ?array $restrictUserIds, int $perPage): LengthAwarePaginator
     {
-        return $this->queryGuardsForIndex($parentId, $filters, $restrictUserIds)
-            ->with($this->indexEagerLoads($parentId))
-            ->orderBy('id', 'desc')
+        return $this->applyIndexSort(
+            $this->queryGuardsForIndex($parentId, $filters, $restrictUserIds)
+                ->with($this->indexEagerLoads($parentId)),
+            $filters
+        )
             ->paginate($perPage)
             ->withQueryString();
+
+    }
+
+    /**
+     * TOR SYS-06: เรียงลำดับ server-side ตาม whitelist (filters['sort']/['dir'])
+     *
+     * @param  \Illuminate\Contracts\Database\Eloquent\Builder|\Illuminate\Database\Eloquent\Builder  $query
+     * @param  array<string, mixed>  $filters
+     * @return mixed
+     */
+    private function applyIndexSort($query, array $filters)
+    {
+        $sortable = ['name', 'email', 'phone_number', 'is_active', 'created_at', 'id'];
+        $sort = (string) ($filters['sort'] ?? '');
+        $dir = strtolower((string) ($filters['dir'] ?? '')) === 'asc' ? 'asc' : 'desc';
+
+        if (in_array($sort, $sortable, true)) {
+            return $query->orderBy($sort, $dir);
+        }
+
+        return $query->orderBy('id', 'desc');
     }
 
     /**

@@ -48,9 +48,9 @@
                         <dt class="col-sm-3">{{ __('รายละเอียดเพิ่มเติม') }}</dt>
                         <dd class="col-sm-9">{!! nl2br(e($quoteRequest->message ?? '')) ?: '-' !!}</dd>
                         <dt class="col-sm-3">{{ __('สร้างเมื่อ') }}</dt>
-                        <dd class="col-sm-9">{{ $quoteRequest->created_at?->format('d/m/Y H:i:s') ?? '-' }}</dd>
+                        <dd class="col-sm-9">{{ btDate($quoteRequest->created_at, 'd/m/Y H:i:s') ?? '-' }}</dd>
                         <dt class="col-sm-3">{{ __('อัปเดตล่าสุด') }}</dt>
-                        <dd class="col-sm-9">{{ $quoteRequest->updated_at?->format('d/m/Y H:i:s') ?? '-' }}</dd>
+                        <dd class="col-sm-9">{{ btDate($quoteRequest->updated_at, 'd/m/Y H:i:s') ?? '-' }}</dd>
                     </dl>
                 </div>
             </div>

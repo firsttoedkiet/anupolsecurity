@@ -11,6 +11,13 @@ services:
       - mariadb_data:/var/lib/mysql # Persist data
     networks:
       - webnet
+    # TOR SYS-19: db ไม่ตอบ = unhealthy (mariadb image มี mariadb-admin ในตัว)
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb-admin ping -h localhost -uroot -p\"$$MARIADB_ROOT_PASSWORD\" --silent"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
 
 
   # phpmyadmin:
@@ -25,17 +32,31 @@ services:
   #   volumes:
   #     - ./custom-php.ini:/usr/local/etc/php/conf.d/custom-php.ini
 
-  # redis:
-  #   image: redis:latest
-  #   restart: always
-  #   ports:
-  #     - 6379:6379 # Expose Redis port
-  #   volumes:
-  #     - redis_data:/data # Persist data
+  # TOR SYS-19: Redis แบบ opt-in — `docker compose --profile redis up -d`
+  # แล้วตั้งใน project/.env: SESSION_DRIVER=redis, CACHE_STORE=redis, QUEUE_CONNECTION=redis, REDIS_HOST=redis
+  # ไม่เปิด port 6379 ออก host (ใช้เฉพาะใน webnet) — ของเดิมเป็น comment ที่เปิด port
+  # noeviction: session/queue ห้ามถูกไล่ทิ้ง — เต็มแล้วให้ error เห็นจะๆ ดีกว่าเงียบ
+  redis:
+    image: redis:7-alpine
+    container_name: anupolsecurity-redis
+    restart: unless-stopped
+    profiles: ["redis"]
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy noeviction
+    volumes:
+      - redis_data:/data
+    networks:
+      webnet:
+        aliases:
+          - redis
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
 
 volumes:
   mariadb_data: # This named volume will store the MariaDB database data
-  #  redis_data: # This named volume will store the Redis database data
+  redis_data: # Redis (session/cache/queue) — ใช้เมื่อเปิด --profile redis
 
 networks:
   webnet:

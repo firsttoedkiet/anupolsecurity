@@ -48,7 +48,14 @@ class GeneralSettingsController extends Controller
             }
         }
 
-        return view('general-settings.index', compact('settings', 'dutyTimes', 'shiftNotifications', 'dutyTimeNotifyDefaults'));
+        // TOR SYS-05b: ตำแหน่งที่ต้องทำงานวันหยุด — decode ให้ blade ใช้ตรง ๆ
+        $holidayWorkPositions = \App\Support\HolidayPolicy::normalizeWorkPositions(
+            is_string($settings['holiday_work_positions'] ?? null)
+                ? (array) (json_decode((string) $settings['holiday_work_positions'], true) ?: [])
+                : []
+        );
+
+        return view('general-settings.index', compact('settings', 'dutyTimes', 'shiftNotifications', 'dutyTimeNotifyDefaults', 'holidayWorkPositions'));
     }
 
     public function store(Request $request)
@@ -59,9 +66,11 @@ class GeneralSettingsController extends Controller
 
         $parentId = parentId();
         $fillable = (new GeneralSetting)->getFillable();
+        // คอลัมน์ JSON catalog ตั้งตรงไม่ได้ — ให้ผ่าน *_rows ด้านล่างเท่านั้น (กัน POST ค่ามั่วเข้า DB)
+        $catalogKeys = ['leave_types', 'banks', 'document_types', 'holidays', 'holiday_work_positions'];
         $data = [];
         foreach ($fillable as $key) {
-            if ($key === 'parent_id') {
+            if ($key === 'parent_id' || in_array($key, $catalogKeys, true)) {
                 continue;
             }
             if ($request->has($key) && Schema::hasColumn('general_settings', $key)) {
@@ -69,10 +78,78 @@ class GeneralSettingsController extends Controller
             }
         }
 
+        // TOR SYS-05: ตัวนับเพดานเบิก/วันเตือน — clamp ช่วงกันค่ามั่ว (NULL = ใช้ default ระบบ)
+        $countBounds = [
+            'withdraw_office_monthly_max' => [0, 31],
+            'withdraw_new_weekly_max' => [0, 7],
+            'withdraw_new_phase_max' => [0, 7],
+            'expiry_warn_days' => [0, 180],
+        ];
+        $decimalBounds = [
+            'min_profit_percent' => [0, 99],
+        ];
+        foreach ($countBounds as $key => [$lo, $hi]) {
+            if (array_key_exists($key, $data)) {
+                $raw = (string) $data[$key];
+                $data[$key] = ($raw === '' || !is_numeric($raw)) ? null : max($lo, min($hi, (int) $raw));
+            }
+        }
+        foreach ($decimalBounds as $key => [$lo, $hi]) {
+            if (array_key_exists($key, $data)) {
+                $raw = (string) $data[$key];
+                $data[$key] = ($raw === '' || !is_numeric($raw)) ? null : max($lo, min($hi, round((float) $raw, 2)));
+            }
+        }
+
+        // TOR SYS-17: catalog ประเภทการลา — ล้างทั้งหมด/null = คืน default ของระบบ
+        if ($request->has('leave_types_rows')) {
+            $rows = $request->input('leave_types_rows');
+            $clean = \App\Support\LeaveTypeCatalog::normalizeRows(is_array($rows) ? $rows : []);
+            $data['leave_types'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
+        }
+
+        // TOR SYS-17: catalog ประเภทเอกสาร (ต้องเหลือ 'other' ไว้เสมอ — ข้อมูลเก่าอ้างอิง)
+        if ($request->has('document_types_rows')) {
+            $rows = $request->input('document_types_rows');
+            $clean = \App\Support\DocumentTypeCatalog::normalizeRows(is_array($rows) ? $rows : []);
+            if ($clean !== [] && ! in_array('other', array_column($clean, 'value'), true)) {
+                $clean[] = ['value' => 'other', 'label' => __('document registration type other')];
+            }
+            $data['document_types'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
+        }
+
+        // TOR SYS-17: catalog รายการธนาคาร
+        if ($request->has('banks_rows')) {
+            $rows = $request->input('banks_rows');
+            $clean = \App\Support\ThaiBankCatalog::normalizeNames(is_array($rows) ? $rows : []);
+            $data['banks'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
+        }
+
+        // TOR SYS-05: รายการวันหยุด — ล้างทั้งหมด = ไม่มีวันหยุดตั้งไว้
+        $holidayIncomplete = 0;
+        if ($request->has('holidays_rows')) {
+            $rows = $request->input('holidays_rows');
+            $rows = is_array($rows) ? $rows : [];
+            $clean = \App\Support\HolidayCatalog::normalizeRows($rows);
+            $sent = count(array_filter($rows, fn ($r) => is_array($r) && (($r['date'] ?? '') !== '' || ($r['name'] ?? '') !== '')));
+            $holidayIncomplete = max(0, $sent - count($clean));
+            $holidayReasons = $holidayIncomplete > 0 ? \App\Support\HolidayCatalog::droppedReasons($rows) : [];
+            $data['holidays'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
+        }
+
+        // TOR SYS-05b: ตำแหน่งที่ต้องทำงานวันนักขัตฤกษ์ (users.type) — owner decision 2026-12-28
+        if ($request->has('holiday_work_positions')) {
+            $types = \App\Support\HolidayPolicy::normalizeWorkPositions((array) $request->input('holiday_work_positions'));
+            $data['holiday_work_positions'] = $types !== [] ? json_encode($types, JSON_UNESCAPED_UNICODE) : null;
+        }
+
         GeneralSetting::updateOrCreate(
             ['parent_id' => $parentId],
             $data
         );
+
+        // catalog เปลี่ยนแล้ว — ล้าง request-cache กันหน้าเดิมอ่านค่าเก่า
+        \App\Support\HolidayCatalog::flushCache();
 
         $shiftNotify = $request->input('shift_notify', []);
         if (is_array($shiftNotify)) {
@@ -100,7 +177,29 @@ class GeneralSettingsController extends Controller
             }
         }
 
-        return redirect()->route('general-settings.index')
+        $redirect = redirect()->route('general-settings.index')
             ->with('success', __('General setting successfully saved.'));
+        if ($holidayIncomplete > 0) {
+            $parts = [];
+            if (($holidayReasons['dup'] ?? 0) > 0) {
+                $parts[] = __('ลงวันที่ซ้ำ :n รายการ (หนึ่งวันตั้งได้ 1 ชื่อ — ระบบใช้ชื่อแรกของวัน)', ['n' => $holidayReasons['dup']]);
+            }
+            if (($holidayReasons['no_date'] ?? 0) > 0) {
+                $parts[] = __('วันที่ไม่ถูกต้องหรือยังว่าง :n รายการ (ต้องเลือกจากปฏิทิน)', ['n' => $holidayReasons['no_date']]);
+            }
+            if (($holidayReasons['no_name'] ?? 0) > 0) {
+                $parts[] = __('ยังไม่มีชื่อวันหยุด :n รายการ', ['n' => $holidayReasons['no_name']]);
+            }
+            if (($holidayReasons['too_long'] ?? 0) > 0) {
+                $parts[] = __('ชื่อยาวเกิน 80 ตัวอักษร :n รายการ', ['n' => $holidayReasons['too_long']]);
+            }
+            if (($holidayReasons['over'] ?? 0) > 0) {
+                $parts[] = __('เกินเพดาน 200 รายการ :n รายการ', ['n' => $holidayReasons['over']]);
+            }
+            $detail = $parts !== [] ? implode(' · ', $parts) : __('มีวันหยุด :n รายการที่ไม่ครบ (ต้องกรอกทั้งวันที่และชื่อ)', ['n' => $holidayIncomplete]);
+            $redirect = $redirect->with('error', __('มีวันหยุดที่ไม่ถูกบันทึก :n รายการ — :detail', ['n' => $holidayIncomplete, 'detail' => $detail]));
+        }
+
+        return $redirect;
     }
 }

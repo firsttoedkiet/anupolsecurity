@@ -273,7 +273,7 @@ class ReserveMoneyService
             'transfer_account' => 'nullable|string|max:255',
             'account_number' => 'nullable|string|max:50',
             'attachments' => 'nullable|array',
-            'attachments.*' => 'file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'attachments.*' => 'file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('upload'),
         ];
         $validator = Validator::make($request->all(), $rules);
         if ($validator->fails()) {
@@ -445,6 +445,12 @@ class ReserveMoneyService
 
     public function approve(ReserveMoney $record, int $userId): ReserveMoney
     {
+        // TOR SYS-02: ห้ามผู้จัดทำอนุมัติเอง
+        if ((int) $record->created_by === $userId
+            || ($record->requester_user_id !== null && (int) $record->requester_user_id === $userId)) {
+            throw new InvalidArgumentException('ไม่สามารถอนุมัติรายการที่ตนเองจัดทำหรือเป็นผู้ขอได้');
+        }
+
         $record->update([
             'status' => ReserveMoney::STATUS_APPROVED,
             'approved_by' => $userId,
@@ -457,12 +463,41 @@ class ReserveMoneyService
     }
 
     /**
-     * @return array{approved: int, skipped: int, errors: list<string>}
+     * ปฏิเสธใบเงินสำรอง (SYS-04: ต้องมีเหตุผล และห้ามผู้จัดทำ/ผู้ขอปฏิเสธเอง)
+     */
+    public function reject(ReserveMoney $record, int $userId, string $reason): ReserveMoney
+    {
+        if (trim($reason) === '') {
+            throw new InvalidArgumentException('กรุณาระบุเหตุผลการปฏิเสธ');
+        }
+
+        if ((int) $record->created_by === $userId
+            || ($record->requester_user_id !== null && (int) $record->requester_user_id === $userId)) {
+            throw new InvalidArgumentException('ไม่สามารถปฏิเสธรายการที่ตนเองจัดทำหรือเป็นผู้ขอได้');
+        }
+
+        if ($record->status !== ReserveMoney::STATUS_PENDING) {
+            throw new InvalidArgumentException('รายการไม่อยู่ในสถานะรออนุมัติ');
+        }
+
+        $record->update([
+            'status' => ReserveMoney::STATUS_REJECTED,
+            'rejected_by' => $userId,
+            'rejected_at' => now(),
+            'reject_reason' => trim($reason),
+        ]);
+
+        return $record;
+    }
+
+    /**
+     * @return array{approved: int, skipped: int, self_skipped: int, errors: list<string>}
      */
     public function bulkApproveRecords(array $encryptedIds, int $parentId, int $userId): array
     {
         $approved = 0;
         $skipped = 0;
+        $selfSkipped = 0;
         $errors = [];
 
         foreach ($encryptedIds as $encId) {
@@ -489,13 +524,19 @@ class ReserveMoneyService
                 continue;
             }
 
-            $this->approve($record, $userId);
-            $approved++;
+            try {
+                $this->approve($record, $userId);
+                $approved++;
+            } catch (InvalidArgumentException $e) {
+                // TOR SYS-02: ข้ามรายการที่ผู้จัดทำอนุมัติเอง
+                $selfSkipped++;
+            }
         }
 
         return [
             'approved' => $approved,
             'skipped' => $skipped,
+            'self_skipped' => $selfSkipped,
             'errors' => array_values(array_unique($errors)),
         ];
     }
@@ -582,22 +623,16 @@ class ReserveMoneyService
         return $amountByDate;
     }
 
-    public function delete(ReserveMoney $record): bool
+    /**
+     * ยกเลิกเอกสารเงินสำรอง (soft delete พร้อมบันทึกเหตุผล) —
+     * หักยอด expense ที่เกิดขึ้นแล้วตามวันเดิม แต่คงไฟล์ภาพ/เอกสารแนบไว้เพื่อให้กู้คืนได้
+     */
+    public function delete(ReserveMoney $record, string $reason, int $userId): void
     {
         $record->loadMissing('items');
         $this->subtractExpenseOnDelete($record);
 
-        foreach ($record->items as $item) {
-            if ($item->odometer_photo) {
-                Storage::disk('public')->delete(self::UPLOAD_PATH . '/' . $item->odometer_photo);
-            }
-        }
-
-        foreach ($record->attachments ?? [] as $filename) {
-            Storage::disk('public')->delete(self::UPLOAD_PATH . '/' . $filename);
-        }
-
-        return $record->delete();
+        $record->void($reason, $userId);
     }
 
     public function storeEvidenceFile(UploadedFile $file): string

@@ -49,7 +49,7 @@
                                         <td>{{ $pr->reference_no ?? $pr->document_no }}</td>
                                         <td>{{ $pr->department }}</td>
                                         <td>{{ $pr->requester_name ?? $pr->requester?->name }}</td>
-                                        <td>{{ $pr->request_date?->format('d/m/Y') ?? '-' }}</td>
+                                        <td>{{ btDate($pr->request_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>{{ $pr->items->count() }}</td>
                                         <td>{{ $pr->is_vat_applicable ? __('มี') : __('ไม่มี') }}</td>
                                         <td>{{ priceFormat($pr->grand_total) }}</td>

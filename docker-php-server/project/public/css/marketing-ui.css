@@ -851,3 +851,11 @@
     background-color: var(--bs-btn-hover-bg);
     border-color: var(--bs-btn-hover-border-color);
 }
+
+/* On phones a long breadcrumb squeezes the page title into a narrow column;
+   reserve most of the row for the title so the breadcrumb moves below it. */
+@media (max-width: 767.98px) {
+    .pc-content:has(.mkt-page) > .page-header .page-block > .row > .col {
+        flex: 1 0 60%;
+    }
+}

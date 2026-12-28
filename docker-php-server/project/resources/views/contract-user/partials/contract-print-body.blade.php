@@ -33,7 +33,7 @@
             {{ $contractUser->start_date ? $contractUser->start_date->copy()->addYears(543)->format('Y') : '...............' }}
         </p>
 
-        <p class="mb-4" style="text-indent: 50px; text-align: justify; word-spacing: 2px;">
+        <p class="mb-4" style="text-indent: 50px;{{ $pdfMode ? '' : ' text-align: justify; word-spacing: 2px;' }}">
             สัญญาฉบับนี้ทำขึ้นระหว่าง บริษัท รักษาความปลอดภัย อนุพล อินเตอร์กรุ๊ป จำกัด
             ซึ่งต่อไปในสัญญานี้เรียกว่า "นายจ้าง" ฝ่ายหนึ่งกับ
             {{ $contractUser->title_prefix ?? 'นาย/นาง/นางสาว' }}
@@ -155,7 +155,7 @@
                 @endforeach
             @endif
 
-            <p class="mb-2 mt-4" style="text-indent: 50px; text-align: justify; word-spacing: 2px;">
+            <p class="mb-2 mt-4" style="text-indent: 50px;{{ $pdfMode ? '' : ' text-align: justify; word-spacing: 2px;' }}">
                 เงื่อนไขอื่นใดที่ไม่ได้ระบุไว้ในสัญญาจ้างฉบับนี้
                 ให้มีผลบังคับใช้ได้ตามที่ได้ระบุไว้ในคู่มือพนักงาน กฎระเบียบข้อบังคับที่มีอยู่ก่อน
                 และหลังการทำสัญญานี้ ข้อปฏิบัติและกฎระเบียบของการจ้างงานที่กล่าวมานี้

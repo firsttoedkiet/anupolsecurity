@@ -263,6 +263,11 @@ class MarketingSignatureListAndPreviewTest extends TestCase
         $this->assertStringContainsString("ที\u{F70A}", $html);
         $this->assertStringContainsString("ต\u{F70A}ำ", $service->prepareText('ต่ำ'));
         $this->assertStringContainsString('ผู้', $html);
+
+        // เซิร์ฟเวอร์ที่ไม่มี intl
+        $fallback = new \ReflectionMethod($service, 'segmentBySyllable');
+        $fallback->setAccessible(true);
+        $this->assertSame("รักษาความปลอดภัย|เป็นระยะเวลา", str_replace("\u{200B}", '|', $fallback->invoke($service, 'รักษาความปลอดภัยเป็นระยะเวลา')));
     }
 
     public function test_unapproved_contract_cannot_be_sent_or_signed(): void

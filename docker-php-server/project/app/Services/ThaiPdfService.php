@@ -63,14 +63,19 @@ class ThaiPdfService
     private function segment(string $text): string
     {
         if (!class_exists(\IntlBreakIterator::class)) {
-            // ไม่มี intl: ตัดหน้าสระนำ ซึ่งเป็นต้นพยางค์เสมอ
-            return preg_replace('/(?<!^)(?=[เแโใไ])/u', self::ZERO_WIDTH_SPACE, $text);
+            return $this->segmentBySyllable($text);
         }
 
         $iterator = \IntlBreakIterator::createWordInstance('th');
         $iterator->setText($text);
 
         return implode(self::ZERO_WIDTH_SPACE, iterator_to_array($iterator->getPartsIterator(), false));
+    }
+
+    /** ใช้เมื่อเซิร์ฟเวอร์ไม่มี intl: ตัดหน้าสระนำซึ่งเป็นต้นพยางค์เสมอ ยกเว้นหลัง ะ ที่มักอยู่กลางคำ เช่น ประเภท */
+    private function segmentBySyllable(string $text): string
+    {
+        return preg_replace('/(?<!^)(?<![เแโใไะ])(?=[เแโใไ])/u', self::ZERO_WIDTH_SPACE, $text);
     }
 
     /** วรรณยุกต์และการันต์ที่อยู่บนสระบน หรืออยู่หน้าสระอำ */

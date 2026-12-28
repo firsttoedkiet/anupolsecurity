@@ -12,13 +12,13 @@
         .header { display: table; width: 100%; margin-bottom: 6px; padding-bottom: 4px; border-bottom: 2px solid #000; }
         .header-cell { display: table-cell; vertical-align: top; }
         .doc-title { text-align: center; font-weight: bold; font-size: 18pt; margin: 6px 0; }
-        .quotation-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 5px 0; }
-        .quotation-table col.col-w-day { width: 11%; }
-        .quotation-table col.col-w-hours { width: 21%; }
-        .quotation-table col.col-w-position { width: 15%; }
-        .quotation-table col.col-w-shift { width: 7%; }
-        .quotation-table col.col-w-price { width: 13%; }
-        .quotation-table col.col-w-month { width: 19%; }
+        /* dompdf ไม่อ่านความกว้างจาก <col> จึงกำหนดที่ช่องข้อมูลแทน */
+        .quotation-table { width: 100%; border-collapse: collapse; margin: 5px 0; }
+        .quotation-cell-day { width: 12.5%; }
+        .quotation-cell-hours { width: 25.6%; }
+        .quotation-cell-position { width: 12.9%; }
+        .quotation-table tbody .quotation-cell-num { width: 9%; }
+        .quotation-table tbody .quotation-cell-money { width: 11%; }
         .quotation-table th, .quotation-table td { border: 1px solid #000; padding: 1px 4px 3px; font-size: 13pt; vertical-align: middle; }
         .text-center { text-align: center; }
         .text-end { text-align: right; }

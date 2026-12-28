@@ -157,6 +157,23 @@ class ThaiPdfDocumentsTest extends TestCase
         }
     }
 
+    public function test_quotation_with_five_items_and_a_note_fits_on_one_page(): void
+    {
+        $quotation = new \App\Models\Quotation([
+            'quotation_prefix_id' => 'TEST', 'quotation_date' => '2026-12-28', 'customer_name' => 'บริษัท ตัวอย่าง จำกัด',
+            'office_address' => '99/9 ถนนตัวอย่าง', 'work_location' => '99/9 ถนนตัวอย่าง', 'location_type' => 'head_office',
+            'vat_included' => 1, 'notes' => implode("\n", array_fill(0, 5, 'หมายเหตุตัวอย่าง')),
+        ]);
+        $quotation->setRelation('items', collect(range(1, 5))->map(fn () => new \App\Models\QuotationItem([
+            'working_day' => 'จันทร์ - อาทิตย์', 'position' => 'security guard', 'working_hours' => '07.00-19.00 น. และ 19.00-07.00 น.',
+            'day_shift_count' => 12, 'night_shift_count' => 12, 'total_count' => 24, 'price_per_person' => 19000, 'price_per_month' => 456000,
+        ])));
+
+        $pdf = app(\App\Services\ThaiPdfService::class)->fromView('quotation.document-pdf', ['quotation' => $quotation, 'settings' => settings()]);
+        $this->assertThaiPdf($pdf->output());
+        $this->assertSame(1, $pdf->getDomPDF()->getCanvas()->get_page_count());
+    }
+
     public function test_employee_contract_pdf_is_attached_after_signing(): void
     {
         ContractSetting::where('parent_id', $this->owner->id)->update(['is_default' => false]);

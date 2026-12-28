@@ -38,7 +38,7 @@
             @foreach($quotation->items as $item)
             <tr>
                 <td class="quotation-cell-day">{{ $item->working_day }}</td>
-                <td class="quotation-cell-hours">{!! preg_replace('/\s+(และ)\s+/u', '<br>$1 ', e($item->working_hours)) !!}</td>
+                <td class="quotation-cell-hours">{!! ($isPdf ?? false) ? preg_replace('/ (?=น\.)/u', '&nbsp;', e($item->working_hours)) : preg_replace('/\s+(และ)\s+/u', '<br>$1 ', e($item->working_hours)) !!}</td>
                 <td class="quotation-cell-position">{{ $item->position }}</td>
                 <td class="quotation-cell-num text-center">{{ $item->day_shift_count ?: '' }}</td>
                 <td class="quotation-cell-num text-center">{{ $item->night_shift_count ?: '' }}</td>

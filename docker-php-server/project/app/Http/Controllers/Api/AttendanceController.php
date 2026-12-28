@@ -745,9 +745,11 @@ class AttendanceController extends Controller
                 'schedulings.replacement_assigned_at',
                 'user_guards.name as guard_name',
                 'user_guards.phone_number as guard_phone',
+                'user_guards.type as guard_type',
                 'user_clients.name as client_name',
                 'client_locations.site_name',
                 'client_locations.location as location_name',
+                'client_locations.open_on_public_holidays as site_open_holiday',
                 'duty_times.title as duty_name',
                 'duty_working_times.from_time',
                 'duty_working_times.to_time'
@@ -777,12 +779,21 @@ class AttendanceController extends Controller
 
         $notCheckedInRows = $query->orderBy('duty_working_times.from_time')->get();
 
-        $notCheckedInRows = $notCheckedInRows->filter(function ($row) use ($graceMinutes, $today) {
+        $notCheckedInRows = $notCheckedInRows->filter(function ($row) use ($graceMinutes, $today, $pid) {
             if ($row->is_replacement && $row->replacement_assigned_at) {
                 $graceEnd = Carbon::parse($row->replacement_assigned_at, config('app.timezone'))->addMinutes($graceMinutes);
                 if (Carbon::now(config('app.timezone'))->lte($graceEnd)) {
                     return false;
                 }
+            }
+            // TOR SYS-05b: วันหยุด — หน้างานปิด/คนที่ไม่ต้องทำงาน วันนี้ไม่ขึ้น "ยังไม่เช็คอิน"
+            if (\App\Support\HolidayPolicy::isNonWorkingDayRaw(
+                (string) ($row->guard_type ?? ''),
+                $today,
+                isset($row->site_open_holiday) ? (bool) $row->site_open_holiday : null,
+                $pid
+            )) {
+                return false;
             }
             return true;
         })->values();
@@ -870,6 +881,7 @@ class AttendanceController extends Controller
             'success' => true,
             'data' => [
                 'date' => btDate($today),
+                'holiday_name' => \App\Support\HolidayCatalog::name($today, $pid),
                 'not_checked_in' => $notCheckedInOnly,
                 'late' => $late,
                 'absent' => $absent,

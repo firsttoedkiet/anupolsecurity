@@ -7,6 +7,8 @@ use App\Models\GeneralSetting;
 use App\Models\GeneralSettingShiftNotification;
 use App\Models\User;
 use App\Repositories\LateAbsentReportRepository;
+use App\Support\HolidayCatalog;
+use App\Support\HolidayPolicy;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
@@ -42,6 +44,7 @@ class LateAbsentReportService
             'lateCheckInList' => $this->filterRowsByLateFine($checkedInWithFines),
             'earlyCheckoutList' => $this->filterRowsByEarlyCheckoutFine($checkedInWithFines),
             'today' => $today,
+            'holidayName' => HolidayCatalog::name($today, $parentId),
         ];
     }
 
@@ -77,6 +80,10 @@ class LateAbsentReportService
             $absentNotify = $this->normalizeNotifyTime($notifyTimes['absent_notify'] ?? '');
 
             if ($lateNotify === '' || $absentNotify === '' || $compareHi < $lateNotify || $compareHi >= $absentNotify) {
+                continue;
+            }
+            // TOR SYS-05b: วันหยุด (หน้างานปิด/ออฟฟิศหยุด) — ไม่นับสาย
+            if ($this->rowOnHolidayBreak($row, $today, $parentId)) {
                 continue;
             }
             if ($row->is_replacement && $row->replacement_assigned_at) {
@@ -128,6 +135,10 @@ class LateAbsentReportService
             $absentNotify = $this->normalizeNotifyTime($notifyTimes['absent_notify'] ?? '');
 
             if ($absentNotify === '' || $compareHi < $absentNotify) {
+                continue;
+            }
+            // TOR SYS-05b: วันหยุด (หน้างานปิด/ออฟฟิศหยุด) — ไม่นับขาด
+            if ($this->rowOnHolidayBreak($row, $today, $parentId)) {
                 continue;
             }
             if ($row->is_replacement && $row->replacement_assigned_at) {
@@ -229,6 +240,20 @@ class LateAbsentReportService
         return $rows->filter(function ($row) {
             return (float) ($row->resolved_early_checkout_fine ?? 0) > 0;
         })->values();
+    }
+
+    /**
+     * TOR SYS-05b: แถวรายงาน (raw row จาก LateAbsentReportRepository) ตรงกติกาวันหยุดไหม
+     * คอลัมน์ site_open_holiday ไม่มี → ตัดสินตาม type (หลัง migrate ก่อน deploy ปลอดภัย)
+     */
+    private function rowOnHolidayBreak(object $row, string $today, int $parentId): bool
+    {
+        return HolidayPolicy::isNonWorkingDayRaw(
+            (string) ($row->guard_type ?? ''),
+            $today,
+            isset($row->site_open_holiday) ? (bool) $row->site_open_holiday : null,
+            $parentId
+        );
     }
 
     private function normalizeNotifyTime(?string $t): string

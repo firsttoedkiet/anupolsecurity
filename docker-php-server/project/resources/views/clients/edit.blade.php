@@ -186,6 +186,13 @@
                                         <input type="number" name="radius[]" class="form-control" placeholder="100" min="1" step="1" value="100" disabled>
                                         <small class="form-text text-muted">{{ __('Check-in allowed within this radius in meters') }}</small>
                                     </div>
+                                    <div class="form-group col">
+                                        {{ Form::label('open_holiday_tpl', __('วันหยุดบริษัท — หน้างานนี้'), ['class' => 'form-label fw-semibold']) }}
+                                        <select name="open_holiday[]" class="form-select" disabled>
+                                            <option value="1" selected>{{ __('เปิดทำการ (รปภ. ลงสเวดปกติ)') }}</option>
+                                            <option value="0">{{ __('ปิด (นับเป็นวันหยุด)') }}</option>
+                                        </select>
+                                    </div>
                                     <a href="javascript:void(0)" class="col-auto m-auto text-danger location_list_remove f-20" data-bs-toggle="tooltip" title="{{ __('Remove site') }}">
                                         <i class="ti ti-trash"></i>
                                     </a>
@@ -256,6 +263,10 @@
                                             {{ Form::label('radius', __('Radius (m)'), ['class' => 'form-label fw-semibold']) }}
                                             {{ Form::number('radius[]', $location->radius ?? 100, ['class' => 'form-control', 'placeholder' => '100', 'min' => '1', 'step' => '1']) }}
                                             <small class="form-text text-muted">{{ __('Check-in allowed within this radius in meters') }}</small>
+                                        </div>
+                                        <div class="form-group col">
+                                            {{ Form::label('open_holiday', __('วันหยุดบริษัท — หน้างานนี้'), ['class' => 'form-label fw-semibold']) }}
+                                            {{ Form::select('open_holiday[]', ['1' => __('เปิดทำการ (รปภ. ลงสเวดปกติ)'), '0' => __('ปิด (นับเป็นวันหยุด)')], $location->open_on_public_holidays ?? true ? '1' : '0', ['class' => 'form-select']) }}
                                         </div>
                                         <a href="javascript:void(0)" class="col-auto m-auto text-danger location_list_remove f-20" data-bs-toggle="tooltip" title="{{ __('Remove site') }}">
                                             <i class="ti ti-trash"></i>
@@ -567,6 +578,7 @@
                 var newIdx = $blocks.length;
                 $clone.attr('data-site-index', newIdx).removeAttr('id').removeClass('d-none');
                 $clone.find('input, textarea').val('').prop('disabled', false);
+                $clone.find('select').prop('disabled', false); // open_holiday[] ต้อง submit เสมอ ไม่งั้น array ขยับเพี้ยน
                 $clone.find('button').prop('disabled', false);
                 $clone.find('input[name="id[]"]').remove();
                 $clone.find('input[name*="sub_site_name"], textarea[name*="sub_site_instruction"], input[name*="sub_latitude"], input[name*="sub_longitude"], input[name*="sub_radius"]').each(function() {

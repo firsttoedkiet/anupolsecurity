@@ -130,6 +130,7 @@ class AttendanceController extends Controller
         $lateCheckInList = $pageData['lateCheckInList'];
         $earlyCheckoutList = $pageData['earlyCheckoutList'];
         $today = $pageData['today'];
+        $holidayName = $pageData['holidayName'] ?? null;
 
         $clients = collect();
         if (! in_array(auth()->user()->type, ['client'])) {
@@ -143,6 +144,7 @@ class AttendanceController extends Controller
             'lateCheckInList',
             'earlyCheckoutList',
             'today',
+            'holidayName',
             'clients',
             'dutyTimes'
         ));

@@ -98,6 +98,13 @@ class SchedulingController extends Controller
                     'today_schedules' => $schedules,
                     'no_schedule_image_url' => $noScheduleImageUrl,
                     'guard_check_in_early_minutes' => $guardCheckInEarlyMinutes,
+                    'holiday_name' => $this->holidayNameFor($user, $calendarDayStr),
+                    'is_non_working_holiday' => \App\Support\HolidayPolicy::isNonWorkingDayRaw(
+                        (string) $user->type,
+                        $calendarDayStr,
+                        null,
+                        (int) ($user->parent_id ?: $user->id)
+                    ),
                 ], $tomorrowPayload),
             ], 200);
         }
@@ -151,8 +158,17 @@ class SchedulingController extends Controller
                 'today_schedules' => $todaySchedulesAll,
                 'no_schedule_image_url' => $noScheduleImageUrl,
                 'guard_check_in_early_minutes' => $guardCheckInEarlyMinutes,
+                'holiday_name' => $this->holidayNameFor($user, $calendarDayStr),
             ], $tomorrowPayload),
         ], 200);
+    }
+
+    /**
+     * TOR SYS-05b: ชื่อวันหยุดของวันใน tenant ของ user (null เมื่อไม่ใช่วันหยุด)
+     */
+    private function holidayNameFor(User $user, string $date): ?string
+    {
+        return \App\Support\HolidayCatalog::name($date, (int) ($user->parent_id ?: $user->id));
     }
 
     /**

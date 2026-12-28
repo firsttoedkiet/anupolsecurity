@@ -31,6 +31,7 @@ class UserAssignmentAttendanceTrackingController extends Controller
             'lateRows' => $report['late'],
             'absentRows' => $report['absent'],
             'selectedDate' => $report['date'],
+            'holidayName' => $report['holiday_name'] ?? null,
         ]);
     }
 }

@@ -103,7 +103,7 @@
             <div class="card">
                 <div class="card-header">
                     <h5>{{ __('วันหยุด (Holidays)') }}</h5>
-                    <small class="text-muted">{{ __('รายชื่อวันหยุดนักขัตฤกษ์/หยุดบริษัท ตั้งได้สูงสุด 200 รายการ — ระบบยังไม่ผูก logic สายตรวจลงเวลาจนกว่าจะยืนยันขอบเขต (ออฟฟิต/รปภ.)') }}</small>
+                    <small class="text-muted">{{ __('รายชื่อวันหยุดนักขัตฤกษ์/หยุดบริษัท ตั้งได้สูงสุด 200 รายการ — ผูกกับใบลงเวลา/ตารางสาย-ขาด แล้ว: ออฟฟิศหยุดอัตโนมัติ, หน้างาน รปภ. ดูตามปุ่ม "เปิดทำการวันหยุด" ของ client แต่ละที่') }}</small>
                 </div>
                 <div class="card-body">
                     @php
@@ -132,6 +132,32 @@
                         data-row-template='{"name":"holidays_rows","type":"holiday"}'>
                         <i class="ti ti-plus align-text-bottom"></i> {{ __('เพิ่มวันหยุด') }}
                     </button>
+
+                    <hr class="my-3">
+                    <div class="fw-bold mb-1">{{ __('ตำแหน่งที่ต้องทำงานวันหยุด') }}</div>
+                    <small class="text-muted d-block mb-2">{{ __('ติ๊กเฉพาะตำแหน่งที่อยากให้ "ทำงานต่อ" ในวันหยุด — ตำแหน่งอื่นของออฟฟิศจะหยุดอัตโนมัติ (ไม่คิดสาย/ขาด ไม่ตัดวันลา) และได้รับค่าจ้าง') }}</small>
+                    <input type="hidden" name="holiday_work_positions[]" value="">
+                    <div class="row g-2">
+                        @foreach (\App\Support\HolidayPolicy::CHOICES_OFFICE as $type)
+                            <div class="col-md-4 col-6">
+                                <label class="form-check small mb-0">
+                                    <input type="checkbox" name="holiday_work_positions[]" value="{{ $type }}"
+                                        class="form-check-input" @checked(in_array($type, $holidayWorkPositions, true))>
+                                    {{ $type }}
+                                </label>
+                            </div>
+                        @endforeach
+                        <div class="col-12 mt-2 mb-1 text-muted small">{{ __('สายหน้างาน (ถ้าติ๊ก = ต้องทำงานทุกหน้างาน แม้ที่ที่ปิดวันหยุด)') }}</div>
+                        @foreach (\App\Support\HolidayPolicy::CHOICES_FIELD as $type)
+                            <div class="col-md-4 col-6">
+                                <label class="form-check small mb-0">
+                                    <input type="checkbox" name="holiday_work_positions[]" value="{{ $type }}"
+                                        class="form-check-input" @checked(in_array($type, $holidayWorkPositions, true))>
+                                    {{ $type }}
+                                </label>
+                            </div>
+                        @endforeach
+                    </div>
                 </div>
             </div>
         </div>

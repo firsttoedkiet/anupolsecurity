@@ -184,6 +184,8 @@ class ClientController extends Controller
                         $clientLocation->latitude = $request->latitude[$key] ?? null;
                         $clientLocation->longitude = $request->longitude[$key] ?? null;
                         $clientLocation->radius = isset($request->radius[$key]) && $request->radius[$key] !== '' ? (int) $request->radius[$key] : null;
+                        // TOR SYS-05b: toggle เปิด/ปิดหน้างานวันนักขัตฤกษ์ (default เปิด = พฤติกรรมเดิม)
+                        $clientLocation->open_on_public_holidays = (string) ($request->input('open_holiday')[$key] ?? '1') === '1';
                         $clientLocation->sub_sites = $this->buildSubSitesFromRequest($request, $key);
                         $clientLocation->save();
                     }

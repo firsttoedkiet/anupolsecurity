@@ -16,12 +16,33 @@ class HolidayCatalog
 {
     public const MAX_ROWS = 200;
 
+    /** @var array<int, list<array{date: string, name: string}>> */
+    private static array $cache = [];
+
+    /** ล้าง request-cache — เรียกหลัง save general_settings (tests/หน้าจอแก้ค่าแล้วอ่านต่อทันที) */
+    public static function flushCache(): void
+    {
+        self::$cache = [];
+    }
+
     /**
      * @return list<array{date: string, name: string}> เรียงตามวันที่
      */
     public static function rows(?int $parentId = null): array
     {
         $parentId = $parentId ?? self::currentParentId();
+
+        if (isset(self::$cache[$parentId])) {
+            return self::$cache[$parentId];
+        }
+
+        self::$cache[$parentId] = $loaded = self::loadRows($parentId);
+
+        return $loaded;
+    }
+
+    private static function loadRows(int $parentId): array
+    {
 
         try {
             $raw = GeneralSetting::getForParent($parentId)['holidays'] ?? null;
@@ -158,7 +179,7 @@ class HolidayCatalog
         return $ts === false ? null : date('Y-m-d', $ts);
     }
 
-    private static function currentParentId(): int
+    public static function currentParentId(): int
     {
         foreach (['web', 'sanctum', 'api'] as $guard) {
             try {
@@ -166,9 +187,17 @@ class HolidayCatalog
             } catch (\Throwable $e) {
                 continue;
             }
-            if ($u && isset($u->parent_id)) {
-                return (int) $u->parent_id;
+            if (! $u) {
+                continue;
             }
+
+            // ตรง semanticsเดียวกับ parentId() helper (helper.php) — จอ General Settings
+            // บันทึกรายการใต้ id ตาม helper นี้ ถ้า อ่านด้วย raw parent_id เจ้าของ (owner) จะไม่เห็นของตัว
+            if (in_array($u->type ?? '', ['owner', 'super admin'], true)) {
+                return (int) (($u->tenant_root_user_id ?? null) ?: $u->id);
+            }
+
+            return (int) ($u->parent_id ?? 0);
         }
 
         return 0;

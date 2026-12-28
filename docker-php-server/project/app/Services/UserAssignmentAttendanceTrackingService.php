@@ -6,13 +6,15 @@ use App\Models\ClientUserAssignment;
 use App\Models\DutyTime;
 use App\Models\GeneralSettingShiftNotification;
 use App\Models\UserTimeAttendance;
+use App\Support\HolidayCatalog;
+use App\Support\HolidayPolicy;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
 class UserAssignmentAttendanceTrackingService
 {
     /**
-     * @return array{late: Collection<int, object>, absent: Collection<int, object>, date: string}
+     * @return array{late: Collection<int, object>, absent: Collection<int, object>, date: string, holiday_name: string|null}
      */
     public function buildReport(int $parentId, string $dateYmd): array
     {
@@ -43,6 +45,11 @@ class UserAssignmentAttendanceTrackingService
         $absentList = collect();
 
         foreach ($assignments as $asg) {
+            // TOR SYS-05b: วันหยุด — ออฟฟิศหยุดอัตโนมัติ/หน้างานปิด = ไม่นับสาย-ขาดวันนี้
+            if (HolidayPolicy::isNonWorkingDay($asg->assigneeUser, $date, $asg->clientLocation, $parentId)) {
+                continue;
+            }
+
             $dutyTimeId = (int) $asg->duty_time;
             [$dutyStart] = $this->resolveDutyTimesForDate($dutyTimeId, $dayName);
             $timeStartHi = substr($dutyStart, 0, 5);
@@ -113,6 +120,7 @@ class UserAssignmentAttendanceTrackingService
         return [
             'late' => $lateList,
             'absent' => $absentList,
+            'holiday_name' => HolidayCatalog::name($date, $parentId),
             'date' => $date,
         ];
     }

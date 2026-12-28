@@ -43,6 +43,12 @@
                         </div>
                     </div>
                 </div>
+                @if (! empty($holidayName))
+                    <div class="alert alert-info py-2 mb-0">
+                        <i class="ti ti-calendar-off align-text-bottom"></i>
+                        {{ __('วันหยุด:') }} {{ $holidayName }} — {{ __('รายชื่อข้างล่างตัดคนที่ไม่ต้องเข้างานวันนี้แล้ว (หน้างานปิด/ออฟฟิศหยุด)') }}
+                    </div>
+                @endif
                 <div class="card-body pt-0">
                     {{ Form::open(['route' => 'attendance.late-absent-report', 'method' => 'get', 'class' => 'mb-4']) }}
                     @if (request('tab'))

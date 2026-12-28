@@ -37,6 +37,7 @@ class GeneralSetting extends Model
         'banks',
         'document_types',
         'holidays',
+        'holiday_work_positions',
         'min_profit_percent',
     ];
 
@@ -95,6 +96,7 @@ class GeneralSetting extends Model
             'banks' => null,
             'document_types' => null,
             'holidays' => null,
+            'holiday_work_positions' => null,
             'min_profit_percent' => null,
         ];
     }

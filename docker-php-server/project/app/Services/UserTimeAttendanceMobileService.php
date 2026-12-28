@@ -9,6 +9,8 @@ use App\Models\GeneralSettingShiftNotification;
 use App\Models\User;
 use App\Models\UserTimeAttendance;
 use App\Repositories\UserTimeAttendanceRepository;
+use App\Support\HolidayCatalog;
+use App\Support\HolidayPolicy;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -118,7 +120,9 @@ class UserTimeAttendanceMobileService
                 (int) $asg->duty_time,
                 $timeStartHi,
                 $timeStartHi,
-                $timeEndHi
+                $timeEndHi,
+                $asg->assigneeUser,
+                $asg->clientLocation
             );
 
             $items[] = array_merge([
@@ -143,7 +147,11 @@ class UserTimeAttendanceMobileService
             ], $this->siteMetaFromLocation($asg->clientLocation));
         }
 
-        return ['date' => $today, 'items' => $items];
+        return [
+            'date' => $today,
+            'items' => $items,
+            'holiday_name' => HolidayCatalog::name($today, $parentId),
+        ];
     }
 
     /**
@@ -266,12 +274,15 @@ class UserTimeAttendanceMobileService
             $dutyId,
             $fromHi,
             $fromHi,
-            $row->time_end ? substr((string) $row->time_end, 0, 5) : null
+            $row->time_end ? substr((string) $row->time_end, 0, 5) : null,
+            $row->user,
+            $loc
         );
 
         return [
             'is_late' => $flags['is_late'],
             'is_absent' => $flags['is_absent'],
+            'is_holiday' => HolidayCatalog::isHoliday($row->attendance_date, $parentId),
             'check_in_at' => $row->check_in_at?->toIso8601String(),
         ];
     }
@@ -426,7 +437,9 @@ class UserTimeAttendanceMobileService
             $dutyTimeId,
             $fromHi,
             $fromHi,
-            $row->time_end ? substr((string) $row->time_end, 0, 5) : null
+            $row->time_end ? substr((string) $row->time_end, 0, 5) : null,
+            $row->user,
+            $row->clientLocation
         );
 
         return array_merge([
@@ -452,6 +465,7 @@ class UserTimeAttendanceMobileService
             'check_out_at' => $row->check_out_at?->toIso8601String(),
             'is_late' => $flags['is_late'],
             'is_absent' => $flags['is_absent'],
+            'is_holiday' => HolidayCatalog::isHoliday($dateStr, $parentId),
         ], $this->siteMetaFromLocation($row->clientLocation));
     }
 
@@ -471,8 +485,15 @@ class UserTimeAttendanceMobileService
         int $dutyTimeId,
         ?string $fromTimeForNotifyLookup,
         ?string $timeStartHiFallback,
-        ?string $timeEndHiFallback
+        ?string $timeEndHiFallback,
+        ?object $actorUser = null,
+        ?ClientLocation $location = null
     ): array {
+        // TOR SYS-05b: วันหยุด (ออฟฟิศหยุด/หน้างานปิด/ไม่ยกเว้นตำแหน่ง) — ไม่คิดสาย-ขาด
+        if (HolidayPolicy::isNonWorkingDay($actorUser, $attendanceDateYmd, $location, $parentId)) {
+            return ['is_late' => false, 'is_absent' => false];
+        }
+
         $notify = GeneralSettingShiftNotification::getNotifyTimesForDutyTime(
             $dutyTimeId > 0 ? $dutyTimeId : 0,
             $parentId,

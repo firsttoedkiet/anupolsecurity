@@ -48,7 +48,14 @@ class GeneralSettingsController extends Controller
             }
         }
 
-        return view('general-settings.index', compact('settings', 'dutyTimes', 'shiftNotifications', 'dutyTimeNotifyDefaults'));
+        // TOR SYS-05b: ตำแหน่งที่ต้องทำงานวันหยุด — decode ให้ blade ใช้ตรง ๆ
+        $holidayWorkPositions = \App\Support\HolidayPolicy::normalizeWorkPositions(
+            is_string($settings['holiday_work_positions'] ?? null)
+                ? (array) (json_decode((string) $settings['holiday_work_positions'], true) ?: [])
+                : []
+        );
+
+        return view('general-settings.index', compact('settings', 'dutyTimes', 'shiftNotifications', 'dutyTimeNotifyDefaults', 'holidayWorkPositions'));
     }
 
     public function store(Request $request)
@@ -60,7 +67,7 @@ class GeneralSettingsController extends Controller
         $parentId = parentId();
         $fillable = (new GeneralSetting)->getFillable();
         // คอลัมน์ JSON catalog ตั้งตรงไม่ได้ — ให้ผ่าน *_rows ด้านล่างเท่านั้น (กัน POST ค่ามั่วเข้า DB)
-        $catalogKeys = ['leave_types', 'banks', 'document_types', 'holidays'];
+        $catalogKeys = ['leave_types', 'banks', 'document_types', 'holidays', 'holiday_work_positions'];
         $data = [];
         foreach ($fillable as $key) {
             if ($key === 'parent_id' || in_array($key, $catalogKeys, true)) {
@@ -125,10 +132,19 @@ class GeneralSettingsController extends Controller
             $data['holidays'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
         }
 
+        // TOR SYS-05b: ตำแหน่งที่ต้องทำงานวันนักขัตฤกษ์ (users.type) — owner decision 2026-12-28
+        if ($request->has('holiday_work_positions')) {
+            $types = \App\Support\HolidayPolicy::normalizeWorkPositions((array) $request->input('holiday_work_positions'));
+            $data['holiday_work_positions'] = $types !== [] ? json_encode($types, JSON_UNESCAPED_UNICODE) : null;
+        }
+
         GeneralSetting::updateOrCreate(
             ['parent_id' => $parentId],
             $data
         );
+
+        // catalog เปลี่ยนแล้ว — ล้าง request-cache กันหน้าเดิมอ่านค่าเก่า
+        \App\Support\HolidayCatalog::flushCache();
 
         $shiftNotify = $request->input('shift_notify', []);
         if (is_array($shiftNotify)) {

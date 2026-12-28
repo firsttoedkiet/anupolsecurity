@@ -177,7 +177,17 @@
                                 </tr>
                             </thead>
                             <tbody>
+                                @php $holidayList = \App\Support\HolidayCatalog::rows(parentId()); @endphp
                                 @foreach ($schedulings as $scheduling)
+                                    @php
+                                        // TOR SYS-05b: ติดป้ายวันหยุดที่ทับช่วงสเวด (owner: ป้ายเตือนอย่างเดียว ไม่บล็อก)
+                                        $rangeHolidays = [];
+                                        if ($holidayList !== [] && $scheduling->start_date && $scheduling->end_date) {
+                                            $sd = \Carbon\Carbon::parse($scheduling->start_date)->toDateString();
+                                            $ed = \Carbon\Carbon::parse($scheduling->end_date)->toDateString();
+                                            $rangeHolidays = array_values(array_filter($holidayList, fn ($h) => $h['date'] >= $sd && $h['date'] <= $ed));
+                                        }
+                                    @endphp
                                     <tr>
                                         @if ($schedulingShowBulkDelete)
                                             <td class="text-center">
@@ -190,7 +200,14 @@
                                         <td>{{ $scheduling->guard_name }} </td>
                                         <td>{{ $scheduling->client_name }} </td>
                                         <td>{{ $scheduling->location }} </td>
-                                        <td>{{ $scheduling->duty_name }} </td>
+                                        <td>{{ $scheduling->duty_name }}
+                                            @foreach (array_slice($rangeHolidays, 0, 2) as $h)
+                                                <span class="badge bg-info-subtle text-info ms-1" title="{{ __('วันหยุดบริษัท — ทำงานปกติ/หยุดตาม setting หน้างาน') }}">🏷 {{ $h['name'] }}</span>
+                                            @endforeach
+                                            @if (count($rangeHolidays) > 2)
+                                                <span class="text-info small">+{{ count($rangeHolidays) - 2 }}</span>
+                                            @endif
+                                        </td>
                                         @if (!request()->is('schedulings/today'))
                                             <td>{{ dateFormat($scheduling->start_date) }} </td>
                                             <td>{{ dateFormat($scheduling->end_date) }} </td>

@@ -7,12 +7,55 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
-use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 
 class RoleController extends Controller
 {
+    /** ซ่อนปุ่มบนหน้าจออย่างเดียวไม่พอ ต้องกั้นที่เซิร์ฟเวอร์ด้วย (WH-08) */
+    private const ABILITIES = [
+        'index' => ['manage role', 'create role', 'edit role', 'delete role'],
+        'create' => ['create role'],
+        'store' => ['create role'],
+        'edit' => ['edit role'],
+        'update' => ['edit role'],
+        'destroy' => ['delete role'],
+    ];
+
+    public function __construct()
+    {
+        $this->middleware(function (Request $request, \Closure $next) {
+            $abilities = self::ABILITIES[$request->route()->getActionMethod()] ?? null;
+            if ($abilities !== null && !Gate::any($abilities)) {
+                return redirect()->back()->with('error', __('Permission Denied.'));
+            }
+
+            return $next($request);
+        });
+    }
+
+    /** สิทธิ์ที่ผู้ใช้คนนี้มอบต่อได้ คือสิทธิ์ของบทบาทตนเองเท่านั้น */
+    private function grantablePermissions(): Collection
+    {
+        $permissions = new Collection();
+        foreach (\Auth::user()->roles as $role) {
+            $permissions = $permissions->merge($role->permissions);
+        }
+
+        return $permissions->unique('id')->values();
+    }
+
+    private function ownRole(string $encryptedId): Role
+    {
+        try {
+            $id = decrypt($encryptedId);
+        } catch (\Throwable $e) {
+            abort(404);
+        }
+
+        return Role::where('parent_id', parentId())->where('id', $id)->firstOrFail();
+    }
+
 
     public function index()
     {
@@ -24,11 +67,8 @@ class RoleController extends Controller
 
     public function create()
     {
-        $permissionList = new Collection();
-        foreach (\Auth::user()->roles as $role) {
-            $permissionList = $permissionList->merge($role->permissions);
-        }
-        $permissionList = $permissionList->unique('id')->values();
+        $permissionList = $this->grantablePermissions();
+
         return view('role.create', compact('permissionList'));
     }
 
@@ -50,10 +90,7 @@ class RoleController extends Controller
             $userRole->name = $request->title;
             $userRole->parent_id = parentId();
             $userRole->save();
-            foreach ($request->user_permission as $permission) {
-                $result = Permission::find($permission);
-                $userRole->givePermissionTo($result);
-            }
+            $userRole->syncPermissions($this->grantablePermissions()->whereIn('id', (array) $request->user_permission));
             return redirect()->route('role.index')->with('success', __('Role successfully created.'));
 
     }
@@ -87,14 +124,8 @@ class RoleController extends Controller
 
     public function edit($id)
     {
-        $id = decrypt($id);
-
-        $role = Role::find($id);
-        $permissionList = new Collection();
-        foreach (\Auth::user()->roles as $userRole) {
-            $permissionList = $permissionList->merge($userRole->permissions);
-        }
-        $permissionList = $permissionList->unique('id')->values();
+        $role = $this->ownRole($id);
+        $permissionList = $this->grantablePermissions();
 
         $assignPermission = $role->permissions;
         $assignPermission = $assignPermission->pluck('id')->toArray();
@@ -105,9 +136,7 @@ class RoleController extends Controller
 
     public function update(Request $request, $id)
     {
-        $id = decrypt($id);
-
-       $userRole = Role::find($id);
+            $userRole = $this->ownRole($id);
             $validator = \Validator::make(
                 $request->all(), [
                     'title' => 'required|unique:roles,name,' . $userRole->id . ',id,parent_id,' . parentId(),
@@ -118,18 +147,12 @@ class RoleController extends Controller
                 $messages = $validator->getMessageBag();
                 return redirect()->route('role.index')->with('error', $messages->first());
             }
-            $permissionData = $request->except(['permissions']);
-            $assignPermissions = $request->user_permission;
-            $userRole->fill($permissionData)->save();
-
-            $permissionList = Permission::all();
-            foreach ($permissionList as $revokePermission) {
-                $userRole->revokePermissionTo($revokePermission);
-            }
-            foreach ($assignPermissions as $assignPermission) {
-                $assign = Permission::find($assignPermission);
-                $userRole->givePermissionTo($assign);
-            }
+            // สิทธิ์ที่ผู้แก้ไขมองไม่เห็นในฟอร์มต้องคงไว้ตามเดิม
+            $grantable = $this->grantablePermissions();
+            $userRole->syncPermissions(
+                $userRole->permissions->whereNotIn('id', $grantable->pluck('id'))
+                    ->merge($grantable->whereIn('id', (array) $request->user_permission))
+            );
             return redirect()->route('role.index')->with('success', __('Role successfully updated.'));
 
     }
@@ -137,9 +160,7 @@ class RoleController extends Controller
 
     public function destroy($id)
     {
-        $id = decrypt($id);
-
-       $userRole = Role::find($id);
+            $userRole = $this->ownRole($id);
             $userRole->delete();
             return redirect()->route('role.index')->with('success', 'Role successfully deleted.');
     }

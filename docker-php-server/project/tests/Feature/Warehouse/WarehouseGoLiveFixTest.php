@@ -31,6 +31,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /**
@@ -1192,5 +1193,39 @@ class WarehouseGoLiveFixTest extends TestCase
         $done = $flow->confirmReceipt($req->fresh(), (int) $req->requester_id);
         $this->assertSame(7, $this->qty($item));
         $this->assertSame([300.0, 200.0], [(float) $done->total_cost_amount, (float) $done->total_profit_amount]);
+    }
+
+    public function test_wh08_only_role_managers_can_change_permissions(): void
+    {
+        $perm = fn (string $n) => Permission::firstOrCreate(['name' => $n, 'guard_name' => 'web']);
+        $role = fn (string $n, array $p, int $tenant = 1) => tap(Role::create(['name' => $n . uniqid(), 'guard_name' => 'web', 'parent_id' => $tenant]), fn ($r) => $r->syncPermissions(array_map($perm, $p)));
+        $target = $role('target', ['approve purchase order']);
+        $has = fn (string $n) => $target->fresh()->permissions->contains('name', $n);
+        $body = fn (array $names) => ['title' => $target->name, 'user_permission' => array_map(fn ($n) => $perm($n)->id, $names)];
+
+        // ผู้ใช้ทั่วไปส่งคำขอตรงเพื่อเพิ่มสิทธิ์ไม่ได้
+        $clerk = $this->user(['view stock requisition']);
+        $url = route('role.update', encrypt($target->id));
+        $this->actingAs($clerk)->put($url, $body(['manage stock']))->assertSessionHas('error');
+        $this->actingAs($clerk)->delete(route('role.destroy', encrypt($target->id)))->assertSessionHas('error');
+        $this->actingAs($clerk)->post(route('role.store'), ['title' => 'x' . uniqid(), 'user_permission' => [$perm('manage stock')->id]])->assertSessionHas('error');
+        $this->actingAs($clerk)->get(route('role.edit', encrypt($target->id)))->assertSessionHas('error');
+        $count = Permission::count();
+        $this->actingAs($clerk)->post(route('permission.store'), ['title' => 'x' . uniqid(), 'user_roles' => [$target->id]])->assertSessionHas('error');
+        $this->assertSame($count, Permission::count());
+        $this->assertFalse($has('manage stock'));
+        $this->assertTrue($has('approve purchase order'));
+
+        // ผู้ดูแลบทบาทมอบได้เฉพาะสิทธิ์ที่ตนมี และไม่ลบสิทธิ์ที่ตนมองไม่เห็น
+        $admin = $this->user();
+        $admin->assignRole($role('admin', ['edit role', 'manage stock']));
+        $this->actingAs($admin)->put($url, $body(['manage stock', 'approve stock requisition']))->assertSessionHas('success');
+        $this->assertTrue($has('manage stock'));
+        $this->assertFalse($has('approve stock requisition'));
+        $this->assertTrue($has('approve purchase order'));
+
+        // บทบาทของบริษัทอื่นแก้ไม่ได้
+        $other = $role('other', ['approve purchase order'], 999999);
+        $this->actingAs($admin)->put(route('role.update', encrypt($other->id)), $body(['manage stock']))->assertNotFound();
     }
 }

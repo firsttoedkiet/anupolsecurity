@@ -8,6 +8,17 @@ use Spatie\Permission\Models\Role;
 
 class PermissionController extends Controller
 {
+    /** รายการสิทธิ์ใช้ร่วมกันทั้งระบบ จัดการได้เฉพาะผู้ดูแลระบบ */
+    public function __construct()
+    {
+        $this->middleware(function (Request $request, \Closure $next) {
+            if (\Auth::user()->type !== 'super admin') {
+                return redirect()->back()->with('error', __('Permission Denied.'));
+            }
+
+            return $next($request);
+        });
+    }
 
     public function index()
     {

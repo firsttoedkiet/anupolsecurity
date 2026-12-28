@@ -10,6 +10,7 @@ use App\Models\QuotationItem;
 use App\Models\SecurityEmploymentContract;
 use App\Models\SiteSurveyInfo;
 use App\Models\User;
+use App\Services\Marketing\UserNotificationService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
@@ -171,6 +172,33 @@ class MarketingWorkflowRoleGuardTest extends TestCase
         $this->assertOnlyRolesCan(self::MARKETING, fn () => $this->contract($approved), 'marketing.workflow.contract.send-to-client');
         $this->assertOnlyRolesCan(self::MARKETING, fn () => $this->contract($approved), 'marketing.workflow.contract.customer-sign', ['decision' => 'signed']);
         $this->assertOnlyRolesCan(self::MARKETING, fn () => $this->signedContract(), 'marketing.workflow.contract.handoff-billing');
+    }
+
+    public function test_contract_returned_by_executive_goes_back_to_marketing_and_must_pass_the_manager_again(): void
+    {
+        $contract = $this->contract(['executive_approval_status' => 'pending_executive', 'created_by' => $this->users['mk']->id]);
+        $editUrl = route('security-employment-contract.edit', encrypt($contract->id));
+        $this->actingAs($this->users['mk'])->get($editUrl)->assertRedirect()->assertSessionHas('error');
+
+        $this->actingAs($this->users['ceo'])->post(route('marketing.workflow.contract.executive-review', $contract->id), [
+            'decision' => 'reject',
+            'executive_note' => 'ปรับวันเริ่มสัญญา',
+        ])->assertRedirect();
+        $this->assertSame('executive_rejected', $contract->fresh()->executive_approval_status);
+        $this->assertSame(2, (int) $contract->fresh()->revision_no);
+        foreach (['mk', 'mk_manager'] as $role) {
+            $this->assertTrue(
+                app(UserNotificationService::class)->unreadForUser($this->users[$role])
+                    ->contains(fn ($n) => $n->type === 'contract_executive_rejected' && (int) $n->related_id === (int) $contract->id),
+                "{$role} should be notified"
+            );
+        }
+
+        // ฝ่ายการตลาดแก้ไขได้จริง แต่ส่งข้ามหัวหน้าไปหาผู้บริหารไม่ได้
+        $this->actingAs($this->users['mk'])->get($editUrl)->assertOk();
+        $this->assertStatusRejected('mk', $contract, 'marketing.workflow.contract.submit-executive');
+        $this->actingAs($this->users['mk'])->post(route('marketing.workflow.contract.submit-mk-manager', $contract->id))->assertRedirect();
+        $this->assertSame('pending_mk_manager', $contract->fresh()->executive_approval_status);
     }
 
     public function test_customer_response_is_locked_once_a_contract_exists(): void

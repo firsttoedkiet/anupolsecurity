@@ -82,13 +82,14 @@ class StockRequisitionE2eService
         string $discrepancyType,
         string $discrepancyNotes,
         int $userId,
-        $discrepancyReceivedItems = null
+        $discrepancyReceivedItems = null,
+        array $receivedQtyByItemId = []
     ): StockRequisition {
         return $this->coreService->reportDiscrepancy(
             $requisition,
             $userId,
             $discrepancyType,
-            [],
+            $receivedQtyByItemId,
             $discrepancyNotes,
             $discrepancyReceivedItems
         );

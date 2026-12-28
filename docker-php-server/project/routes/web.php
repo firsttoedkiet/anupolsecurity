@@ -405,6 +405,7 @@ Route::group(
         Route::post('stock-count/{id}/count', [\App\Http\Controllers\StockCountController::class, 'count'])->name('stock-count.count');
         Route::post('stock-count/{id}/verify', [\App\Http\Controllers\StockCountController::class, 'verify'])->name('stock-count.verify');
         Route::post('stock-count/{id}/reject', [\App\Http\Controllers\StockCountController::class, 'reject'])->name('stock-count.reject');
+        Route::post('stock-count/{id}/cancel', [\App\Http\Controllers\StockCountController::class, 'cancel'])->name('stock-count.cancel');
         Route::post('stock-count/{id}/verify-step2', [\App\Http\Controllers\WarehouseE2eController::class, 'verifyStockCountStep2'])->name('stock-count.verify-step2');
         Route::post('stock-count/{id}/approve-adjustment', [\App\Http\Controllers\WarehouseE2eController::class, 'approveStockCountAdjustment'])->name('stock-count.approve-adjustment');
         Route::post('stock-count/{id}/recount', [\App\Http\Controllers\WarehouseE2eController::class, 'requestStockCountRecount'])->name('stock-count.recount');
@@ -436,7 +437,6 @@ Route::group(
         Route::post('uniform-return/{id}/finance-payout', [\App\Http\Controllers\WarehouseE2eController::class, 'financePayoutBuyback'])->name('uniform-return.finance-payout');
         Route::post('uniform-return/{id}/approve-buyback', [\App\Http\Controllers\WarehouseE2eController::class, 'approveBuyback'])->name('uniform-return.approve-buyback');
         Route::post('uniform-return/{id}/reject-buyback', [\App\Http\Controllers\WarehouseE2eController::class, 'rejectBuyback'])->name('uniform-return.reject-buyback');
-        Route::post('uniform-return/{id}/apply-credit', [\App\Http\Controllers\WarehouseE2eController::class, 'applyBuybackCredit'])->name('uniform-return.apply-credit');
         Route::post('unit-asset-register/{id}/transfer-request', [\App\Http\Controllers\WarehouseE2eController::class, 'createAssetTransferRequest'])->name('unit-asset-register.transfer-request');
         Route::post('asset-transfer/{id}/handover', [\App\Http\Controllers\WarehouseE2eController::class, 'handOverAssetTransfer'])->name('asset-transfer.handover');
         Route::post('asset-transfer/{id}/verify-receive', [\App\Http\Controllers\WarehouseE2eController::class, 'receiveAssetTransfer'])->name('asset-transfer.verify-receive');

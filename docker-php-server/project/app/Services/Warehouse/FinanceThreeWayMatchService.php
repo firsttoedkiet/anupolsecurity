@@ -168,6 +168,26 @@ class FinanceThreeWayMatchService
     }
 
     /**
+     * ใบรับของใบอื่นของผู้ขายเดียวกันที่ใช้เลขใบแจ้งหนี้นี้แล้ว (หนึ่งใบแจ้งหนี้อาจครอบคลุมหลายใบรับ จึงใช้เตือน ไม่ห้าม)
+     *
+     * @return list<string>
+     */
+    public function duplicateInvoiceReceipts(GoodsReceipt $gr): array
+    {
+        $vendor = $gr->purchaseOrder?->to;
+        if (!$gr->invoice_no || !$vendor) {
+            return [];
+        }
+
+        return GoodsReceipt::where('parent_id', $gr->parent_id)
+            ->where('id', '!=', $gr->id)
+            ->where('invoice_no', $gr->invoice_no)
+            ->whereHas('purchaseOrder', fn ($q) => $q->where('to', $vendor))
+            ->pluck('reference_no')
+            ->all();
+    }
+
+    /**
      * Purchasing resubmits a revised invoice for an On-Hold GR so Finance can re-verify.
      *
      * @param  array{invoice_no: string, invoice_amount: float|int|string, finance_notes?: ?string}  $data
@@ -204,6 +224,17 @@ class FinanceThreeWayMatchService
     }
 
     /**
+     * PO ฉุกเฉินรับของก่อนได้ แต่ต้องอนุมัติย้อนหลังก่อนตั้งหนี้หรือจ่ายเงิน
+     */
+    protected function assertPurchaseOrderApproved(GoodsReceipt $gr): void
+    {
+        $po = $gr->purchaseOrder;
+        if ($po && ($po->status === 'emergency_pending_approval' || ($po->is_emergency && empty($po->emergency_approved_by)))) {
+            throw new InvalidArgumentException(__('ใบสั่งซื้อฉุกเฉินต้องได้รับอนุมัติก่อนตั้งหนี้หรือจ่ายเงิน'));
+        }
+    }
+
+    /**
      * Record Accounts Payable (AP) for a matched Credit GR.
      */
     public function recordAp(GoodsReceipt $gr, string $apDueDate, ?string $notes, int $userId): GoodsReceipt
@@ -216,6 +247,8 @@ class FinanceThreeWayMatchService
             if ($lockedGr->three_way_match_status !== 'matched') {
                 throw new InvalidArgumentException(__('ต้องผ่านการตรวจสอบ 3-Way Match ก่อนบันทึกตั้งเจ้าหนี้ (AP)'));
             }
+
+            $this->assertPurchaseOrderApproved($lockedGr);
 
             $termType = $this->resolvePaymentTermType($lockedGr);
             if ($termType !== 'credit') {
@@ -256,9 +289,15 @@ class FinanceThreeWayMatchService
                 throw new InvalidArgumentException(__('ใบรับของนี้ชำระเงินเรียบร้อยแล้ว'));
             }
 
+            $this->assertPurchaseOrderApproved($lockedGr);
+
             $termType = $this->resolvePaymentTermType($lockedGr);
             if ($termType === 'credit' && $lockedGr->payment_status !== 'ap_recorded') {
                 throw new InvalidArgumentException(__('เงื่อนไขการชำระเงินแบบเครดิตต้องบันทึกตั้งเจ้าหนี้ (AP) ก่อนยืนยันการชำระเงิน'));
+            }
+
+            if (!$proof && !$lockedGr->payment_proof) {
+                throw new InvalidArgumentException(__('กรุณาแนบหลักฐานการจ่ายเงิน'));
             }
 
             $lockedGr->payment_term_type = $termType;

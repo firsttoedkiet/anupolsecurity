@@ -152,15 +152,9 @@ class StockRequisitionController extends Controller
         $req->warehouse_id = $request->input('warehouse_id');
         $req->requisition_date = $request->input('requisition_date') ?: now()->toDateString();
         $req->status = 'draft';
-        $isPayrollDeductible = $request->has('is_payroll_deductible')
-            ? $request->boolean('is_payroll_deductible')
-            : ($request->input('purpose') !== 'new_unit');
-        if ($request->filled('billing_type') && in_array($request->input('billing_type'), ['chargeable', 'no_charge'], true)) {
-            $billingType = (string) $request->input('billing_type');
-            $isPayrollDeductible = $billingType !== 'no_charge';
-        } else {
-            $billingType = $isPayrollDeductible ? 'chargeable' : 'no_charge';
-        }
+        // ผู้ขอเลือกเองไม่ได้ว่าจะคิดเงินหรือไม่ ระบบกำหนดจากวัตถุประสงค์
+        $isPayrollDeductible = $request->input('purpose') !== 'new_unit';
+        $billingType = $isPayrollDeductible ? 'chargeable' : 'no_charge';
         if (Schema::hasColumn('stock_requisitions', 'is_payroll_deductible')) {
             $req->is_payroll_deductible = $isPayrollDeductible;
         }
@@ -277,6 +271,8 @@ class StockRequisitionController extends Controller
             'name' => $i->stockItem?->name,
             'size' => $i->stockItem?->size,
             'quantity' => $i->quantity,
+            'disbursed_qty' => $req->issuedQtyFor($i),
+            'received_qty' => $i->received_qty,
             'unit' => $i->unit ?? 'ชิ้น',
             'unit_price' => (float) $i->unit_price,
             'total_amount' => $i->quantity * $i->unit_price,
@@ -424,6 +420,8 @@ class StockRequisitionController extends Controller
         $validator = \Validator::make($request->all(), [
             'discrepancy_type' => 'required|in:short,shortage,wrong_item,both',
             'discrepancy_notes' => 'required|string|max:2000',
+            'received_qty' => 'nullable|array',
+            'received_qty.*' => 'integer|min:0',
         ], [
             'discrepancy_type.required' => 'กรุณาเลือกประเภทปัญหาที่พบ',
             'discrepancy_type.in' => 'ประเภทปัญหาไม่ถูกต้อง (ต้องเป็น shortage หรือ wrong_item)',
@@ -443,7 +441,8 @@ class StockRequisitionController extends Controller
                 (string) $request->input('discrepancy_type'),
                 (string) $request->input('discrepancy_notes'),
                 (int) $user->id,
-                $request->input('discrepancy_received_items')
+                $request->input('discrepancy_received_items'),
+                array_map('intval', (array) $request->input('received_qty', []))
             );
 
             return response()->json([
@@ -564,7 +563,7 @@ class StockRequisitionController extends Controller
     public function managerUploadSigned(Request $request, $id)
     {
         $user = $request->user();
-        if (!in_array($user->type, ['owner', 'manager'])) {
+        if (!$user->can('approve stock requisition')) {
             return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
         }
 
@@ -613,7 +612,7 @@ class StockRequisitionController extends Controller
     public function managerDisburse(Request $request, $id)
     {
         $user = $request->user();
-        if (!in_array($user->type, ['owner', 'manager']) && !$user->can('disburse stock requisition')) {
+        if (!$user->can('disburse stock requisition') && !$user->can('manage stock')) {
             return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
         }
 
@@ -721,6 +720,8 @@ class StockRequisitionController extends Controller
             'name' => $i->stockItem?->name,
             'size' => $i->stockItem?->size,
             'quantity' => $i->quantity,
+            'disbursed_qty' => $req->issuedQtyFor($i),
+            'received_qty' => $i->received_qty,
             'unit' => $i->unit ?? 'ชิ้น',
             'unit_price' => (float) $i->unit_price,
             'total_amount' => $i->quantity * $i->unit_price,
@@ -773,10 +774,8 @@ class StockRequisitionController extends Controller
             'discrepancy_notes' => $req->discrepancy_notes,
             'discrepancy_reported_at' => $req->discrepancy_reported_at?->format('d/m/Y H:i'),
             'discrepancy_resolved_at' => $req->discrepancy_resolved_at?->format('d/m/Y H:i'),
-            'can_confirm_receipt' => in_array($req->status, ['disbursed', 'partially_disbursed'], true)
-                && !in_array($req->discrepancy_status, ['open', 'reported'], true),
-            'can_report_discrepancy' => in_array($req->status, ['disbursed', 'partially_disbursed'], true)
-                && !in_array($req->discrepancy_status, ['open', 'reported'], true),
+            'can_confirm_receipt' => $req->awaitsReceiptConfirmation(),
+            'can_report_discrepancy' => $req->awaitsReceiptConfirmation(),
             'created_at' => $req->created_at->format('d/m/Y'),
         ];
     }

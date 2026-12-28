@@ -143,6 +143,8 @@
                             <div class="wh-kv-value">
                                 @if ($reqPayrollStatus === 'deducted')
                                     <span class="badge bg-success">{{ __('หักเงินเดือนแล้ว') }}</span>
+                                @elseif ($reqPayrollStatus === 'pending_deduction' && $req->isPayrollVerifiedByFinance())
+                                    <span class="badge bg-info text-dark">{{ __('การเงินตรวจแล้ว รอยืนยันรับของ') }}</span>
                                 @elseif ($reqPayrollStatus === 'pending_deduction')
                                     <span class="badge bg-warning text-dark">{{ __('รอหักเงินเดือน') }}</span>
                                 @else
@@ -295,17 +297,14 @@
                         $isRequester = (int) $req->requester_id === (int) Auth::id();
                         $isDisburser = $req->disbursed_by !== null && (int) $req->disbursed_by === (int) Auth::id();
                         $canApproveReq = $currentUser->can('approve stock requisition') && !$isReqMaker;
-                        $canExecutiveApproveReq = $currentUser->can('executive approve stock requisition') && !$isReqMaker;
+                        $canExecutiveApproveReq = $currentUser->can('executive approve stock requisition') && !$isReqMaker
+                            && (int) $req->head_approved_by !== (int) Auth::id();
                         $canDisburseReq = $currentUser->can('disburse stock requisition') || $currentUser->can('manage stock');
                         $canFinancePayroll = ($currentUser->can('verify 3way match') || $currentUser->can('manage expense') || $currentUser->can('manage purchase tax report'))
                             && $reqBillingType !== 'no_charge';
                         $canActOnReceiptWeb = ($isRequester || $currentUser->can('manage stock requisition')) && !$isDisburser;
-                        $canConfirmReceiptWeb = in_array($req->status, ['disbursed', 'partially_disbursed'], true)
-                            && !in_array($req->discrepancy_status, ['reported', 'open'], true)
-                            && $canActOnReceiptWeb;
-                        $canReportDiscrepancyWeb = in_array($req->status, ['disbursed', 'partially_disbursed'], true)
-                            && !in_array($req->discrepancy_status, ['reported', 'open'], true)
-                            && $canActOnReceiptWeb;
+                        $canConfirmReceiptWeb = $req->awaitsReceiptConfirmation() && $canActOnReceiptWeb;
+                        $canReportDiscrepancyWeb = $canConfirmReceiptWeb;
                         $canRejectReqWeb = (in_array($req->status, ['draft', 'pending', 'submitted'], true) && $canApproveReq)
                             || ($req->status === 'pending_executive_approval' && $canExecutiveApproveReq);
                         $hasPrimaryActions = (in_array($req->status, ['pending', 'submitted'], true) && $canApproveReq)
@@ -313,7 +312,7 @@
                             || (in_array($req->status, ['approved', 'partially_disbursed'], true) && $canDisburseReq)
                             || $canConfirmReceiptWeb
                             || (in_array($req->discrepancy_status, ['reported', 'open'], true) && $canDisburseReq)
-                            || (in_array($req->status, ['disbursed', 'completed'], true) && !$req->payroll_notified_at && $canFinancePayroll);
+                            || ($req->canFinanceVerifyPayroll() && $canFinancePayroll);
                         $hasSecondaryActions = $canRejectReqWeb
                             || (in_array($req->status, ['draft', 'pending', 'submitted', 'approved', 'partially_disbursed'], true) && $canDisburseReq)
                             || $canReportDiscrepancyWeb;
@@ -322,20 +321,14 @@
                     <div class="wh-action-dock">
                         <div class="wh-action-dock-group">
                             @if (in_array($req->status, ['pending', 'submitted'], true) && $canApproveReq)
-                                <form method="POST" action="{{ route('stock-requisition.head-approve', $req->id) }}" class="d-inline" onsubmit="return confirm('{{ __('ยืนยันการอนุมัติใบเบิกโดยหัวหน้าคลัง?') }}');">
-                                    @csrf
-                                    <button type="submit" class="btn btn-primary btn-sm">
-                                        <i class="ti ti-check me-1"></i>{{ __('หัวหน้าคลังอนุมัติ') }}
-                                    </button>
-                                </form>
+                                <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#approveReqModal">
+                                    <i class="ti ti-check me-1"></i>{{ __('หัวหน้าคลังอนุมัติ') }}
+                                </button>
                             @endif
                             @if ($req->status === 'pending_executive_approval' && $canExecutiveApproveReq)
-                                <form method="POST" action="{{ route('stock-requisition.executive-approve', $req->id) }}" class="d-inline" onsubmit="return confirm('{{ __('ยืนยันการอนุมัติใบเบิกเกินวงเงินโดยผู้บริหาร?') }}');">
-                                    @csrf
-                                    <button type="submit" class="btn btn-primary btn-sm">
-                                        <i class="ti ti-shield-check me-1"></i>{{ __('ผู้บริหารอนุมัติ') }}
-                                    </button>
-                                </form>
+                                <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#approveReqModal">
+                                    <i class="ti ti-shield-check me-1"></i>{{ __('ผู้บริหารอนุมัติ') }}
+                                </button>
                             @endif
                             @if (in_array($req->status, ['approved', 'partially_disbursed'], true) && $canDisburseReq)
                                 <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#partialDisburseModal">{{ __('บันทึกจ่ายสินค้าและวิธีจัดส่ง') }}</button>
@@ -359,8 +352,8 @@
                                     <button type="submit" class="btn btn-success btn-sm">{{ __('ปิดรายการแจ้งของไม่ครบ/ผิด') }}</button>
                                 </form>
                             @endif
-                            @if (in_array($req->status, ['disbursed', 'completed'], true) && !$req->payroll_notified_at && $canFinancePayroll)
-                                <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#confirmPayrollModal">{{ __('ยืนยันหักเงินเดือนและแจ้งผู้เบิก') }}</button>
+                            @if ($req->canFinanceVerifyPayroll() && $canFinancePayroll)
+                                <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#confirmPayrollModal">{{ __('ตรวจสอบยอดหักเงินเดือน') }}</button>
                             @endif
                         </div>
                         <div class="wh-action-dock-group">
@@ -383,6 +376,35 @@
             </div>
         </div>
     </div>
+
+    @php
+        $approveTier = in_array($req->status, ['pending', 'submitted'], true) && $canApproveReq
+            ? 'head'
+            : ($req->status === 'pending_executive_approval' && $canExecutiveApproveReq ? 'executive' : null);
+    @endphp
+    @if ($approveTier)
+    <div class="modal fade wh-modal-safe" id="approveReqModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form method="POST" action="{{ route('stock-requisition.' . $approveTier . '-approve', $req->id) }}">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title">{{ $approveTier === 'head' ? __('หัวหน้าคลังอนุมัติ') : __('ผู้บริหารอนุมัติ') }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <label class="form-label">{{ __('ลายเซ็นผู้อนุมัติ') }}</label>
+                        @include('partials.signature-pad-inline', ['roleKey' => $approveTier])
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+                        <button type="submit" class="btn btn-primary">{{ __('อนุมัติ') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    @endif
 
     @if ($canRejectReqWeb)
     <div class="modal fade wh-modal-safe" id="rejectReqModal" tabindex="-1">
@@ -462,19 +484,24 @@
     </div>
     @endif
 
-    @if (in_array($req->status, ['disbursed', 'completed'], true) && !$req->payroll_notified_at && $canFinancePayroll)
+    @if ($req->canFinanceVerifyPayroll() && $canFinancePayroll)
     <div class="modal fade" id="confirmPayrollModal" tabindex="-1">
         <div class="modal-dialog">
             <div class="modal-content">
                 <form method="POST" action="{{ route('stock-requisition.confirm-payroll', $req->id) }}">
                     @csrf
                     <div class="modal-header">
-                        <h5 class="modal-title">{{ __('ยืนยันผลหักเงินเดือนและคำนวณกำไร') }}</h5>
+                        <h5 class="modal-title">{{ __('ตรวจสอบยอดหักเงินเดือน') }}</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                     </div>
                     <div class="modal-body">
-                        <label class="form-label">{{ __('รอบเงินเดือน (เช่น 2026-12)') }}</label>
-                        <input type="text" name="payroll_period" class="form-control" value="{{ now()->format('Y-m') }}" required>
+                        <p class="mb-3">{{ __('ยอดที่จะหัก') }}: <strong class="wh-num">{{ number_format($req->chargeableAmount(), 2) }} {{ __('บาท') }}</strong></p>
+                        <label class="form-label" for="payroll_period">{{ __('รอบเงินเดือน') }}</label>
+                        <input type="month" id="payroll_period" name="payroll_period" class="form-control" value="{{ now()->format('Y-m') }}" pattern="\d{4}-\d{2}" placeholder="2026-12" required>
+                        <div class="form-text">{{ __('ถ้าจ่ายเดือนละสองงวด ระบบจะหักในงวดครึ่งเดือนหลัง') }}</div>
+                        @if ($req->status !== 'completed')
+                            <div class="form-text">{{ __('ระบบจะบันทึกหักเงินเดือนเมื่อผู้เบิกยืนยันรับของแล้ว') }}</div>
+                        @endif
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>

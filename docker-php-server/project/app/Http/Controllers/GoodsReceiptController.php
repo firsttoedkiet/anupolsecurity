@@ -149,22 +149,10 @@ class GoodsReceiptController extends Controller
         }
 
         $receivedByPoItem = GoodsReceiptItem::getReceivedByPoItem($po->id);
-        foreach ($request->items as $row) {
-            $poItemId = $row['purchase_order_item_id'] ?? null;
-            if (!$poItemId) {
-                continue;
-            }
-            $poItem = $po->items->firstWhere('id', $poItemId);
-            if (!$poItem) {
-                continue;
-            }
-            $orderQty = (float) $poItem->quantity;
-            $alreadyReceived = (float) ($receivedByPoItem[$poItemId] ?? 0);
-            $remaining = max(0, $orderQty - $alreadyReceived);
-            $receivedQty = (float) ($row['received_quantity'] ?? 0);
-            if ($receivedQty > $remaining) {
-                return redirect()->back()->with('error', __('รายการ :item รับได้สูงสุด :max :unit', ['item' => $poItem->item_name, 'max' => number_format($remaining, 2), 'unit' => $poItem->unit]))->withInput();
-            }
+        try {
+            $this->goodsReceiptService->assertWithinPurchaseOrder($po, $request->items);
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage())->withInput();
         }
 
         $gr = new GoodsReceipt();
@@ -369,22 +357,10 @@ class GoodsReceiptController extends Controller
                     ->pluck('total', 'purchase_order_item_id')
                     ->toArray();
 
-                foreach ($request->items as $row) {
-                    $poItemId = $row['purchase_order_item_id'] ?? null;
-                    if (!$poItemId) {
-                        continue;
-                    }
-                    $poItem = $po->items->firstWhere('id', $poItemId);
-                    if (!$poItem) {
-                        continue;
-                    }
-                    $orderQty = (float) $poItem->quantity;
-                    $alreadyReceived = (float) ($receivedByPoItem[$poItemId] ?? 0);
-                    $remaining = max(0, $orderQty - $alreadyReceived);
-                    $receivedQty = (float) ($row['received_quantity'] ?? 0);
-                    if ($receivedQty > $remaining) {
-                        return redirect()->back()->with('error', __('รายการ :item รับได้สูงสุด :max :unit', ['item' => $poItem->item_name, 'max' => number_format($remaining, 2), 'unit' => $poItem->unit]))->withInput();
-                    }
+                try {
+                    $this->goodsReceiptService->assertWithinPurchaseOrder($po, $request->items);
+                } catch (InvalidArgumentException $e) {
+                    return redirect()->back()->with('error', $e->getMessage())->withInput();
                 }
             }
         }

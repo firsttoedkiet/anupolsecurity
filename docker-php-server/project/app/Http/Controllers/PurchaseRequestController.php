@@ -236,7 +236,7 @@ class PurchaseRequestController extends Controller
 
     public function saveSignatures(Request $request, $id)
     {
-        if (!\Auth::user()->can('edit purchase request')) {
+        if (!\Auth::user()->can('edit purchase request') && !\Auth::user()->can('approve purchase request')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
@@ -257,9 +257,20 @@ class PurchaseRequestController extends Controller
                 $signingSlots[] = $slot;
             }
         }
+        foreach (['preparer', 'reviewer', 'approver'] as $slot) {
+            $permission = $slot === 'approver' ? 'approve purchase request' : 'edit purchase request';
+            if ($request->input('signature_clear_' . $slot) === '1' && !\Auth::user()->can($permission)) {
+                return redirect()->back()->with('error', __('Permission Denied.'));
+            }
+        }
         foreach ($signingSlots as $slot) {
             try {
-                $this->approvalGuardService->assertCanSign($pr, $slot, (int) \Auth::id());
+                $this->approvalGuardService->assertCanSign(
+                    $pr,
+                    $slot,
+                    (int) \Auth::id(),
+                    $slot === 'approver' ? 'approve purchase request' : 'edit purchase request'
+                );
             } catch (InvalidArgumentException $e) {
                 return redirect()->back()->with('error', $e->getMessage())->withInput();
             }
@@ -277,7 +288,9 @@ class PurchaseRequestController extends Controller
         }
         if (!$this->purchaseRequestSignatureImageService->hasAllSignatures($pr)) {
             $pr->save();
-            return redirect()->back()->with('error', __('กรุณาลงลายเซ็นครบทุกช่อง'))->withInput();
+            return $signingSlots === []
+                ? redirect()->back()->with('error', __('กรุณาลงลายเซ็นครบทุกช่อง'))->withInput()
+                : redirect()->back()->with('success', __('บันทึกลายเซ็นแล้ว รอลายเซ็นช่องที่เหลือ'));
         }
         $pr->status = 'submitted';
         $pr->save();

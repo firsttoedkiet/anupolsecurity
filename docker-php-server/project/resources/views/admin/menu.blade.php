@@ -34,7 +34,8 @@
         || Gate::check('manage purchase tax report')
         || Gate::check('manage expense')
         || Gate::check('count stock')
-        || Gate::check('verify stock count');
+        || Gate::check('verify stock count')
+        || Gate::any(['approve stock requisition', 'executive approve stock requisition', 'disburse stock requisition', 'approve purchase request', 'approve purchase order', 'executive approve purchase order', 'approve emergency purchase order', 'approve uniform buyback', 'approve stock count']);
     $canShowStockMenu = $canShowWarehouseDashboard
         || Gate::check('manage stock category')
         || Gate::check('manage stock movement')
@@ -601,7 +602,7 @@
                                         <a class="pc-link" href="{{ route('uniform-return.index') }}">{{ __('รับคืนชุดมือสอง') }}</a>
                                     </li>
                                 @endif
-                                @if (Gate::check('manage stock') || Gate::check('count stock') || Gate::check('verify stock count'))
+                                @if (Gate::check('manage stock') || Gate::check('count stock') || Gate::check('verify stock count') || Gate::check('approve stock count'))
                                     <li
                                         class="pc-item {{ in_array($routeName, ['stock-count.index', 'stock-count.create', 'stock-count.count-form', 'stock-count.show']) ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('stock-count.index') }}">{{ __('ตรวจนับสินค้า') }}</a>

@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasRunningNumber;
 use Illuminate\Database\Eloquent\Model;
 
 class GoodsReceipt extends Model
 {
+    use HasRunningNumber;
+
     protected $fillable = [
         'reference_no',
         'purchase_order_id',
@@ -106,12 +109,8 @@ class GoodsReceipt extends Model
 
     public static function generateReferenceNo(int $parentId): string
     {
-        $month = date('m');
-        $count = static::where('parent_id', $parentId)
-            ->whereMonth('created_at', (int) $month)
-            ->whereYear('created_at', date('Y'))
-            ->count();
-        $running = $count + 1;
-        return 'GRPC-' . $month . '-' . str_pad((string) $running, 4, '0', STR_PAD_LEFT);
+        $prefix = 'GRPC-' . date('m') . '-';
+
+        return $prefix . str_pad((string) static::nextRunningNumber('reference_no', $prefix, $parentId), 4, '0', STR_PAD_LEFT);
     }
 }

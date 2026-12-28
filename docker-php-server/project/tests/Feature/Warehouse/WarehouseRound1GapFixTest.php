@@ -31,6 +31,12 @@ use Tests\TestCase;
 
 class WarehouseRound1GapFixTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        \Illuminate\Support\Facades\Storage::fake('public');
+    }
+
     private function createUserWithPermissions(array $permissions = [], string $type = 'manager'): User
     {
         $user = User::create([
@@ -181,7 +187,7 @@ class WarehouseRound1GapFixTest extends TestCase
 
             // Tier 1 Head approves
             $this->actingAs($headAndExec)
-                ->post(route('purchase-order.head-approve', $poVat->id))
+                ->post(route('purchase-order.head-approve', $poVat->id), ['head_approver_signature' => 'data:image/png;base64,' . base64_encode("\x89PNG\r\n\x1a\n")])
                 ->assertRedirect();
             $poVat->refresh();
             $this->assertSame('pending_executive_approval', $poVat->status);
@@ -279,7 +285,7 @@ class WarehouseRound1GapFixTest extends TestCase
             $this->assertSame('sent_back', $discrepancy->approval_status);
             $this->assertSame(0, (int) StockItem::findOrFail($secondHandId)->quantity);
 
-            // Resubmit with changed refund_rate -> resets employee_agreed -> re-agree -> Approve -> Re-intake -> Apply credit -> Finance payout must be mutually excluded
+            // Resubmit with changed refund_rate -> resets employee_agreed -> re-agree -> Approve -> Re-intake -> Finance payout
             $resubmitted = $svc->resubmitBuyback($discrepancy, ['refund_rate' => 0.4, 'resale_price' => 200]);
             $this->assertNull($resubmitted->employee_agreed);
             $reagreed = $svc->recordEmployeeAgreement($resubmitted, true, 'Employee agreed to revised 40% rate');
@@ -287,15 +293,26 @@ class WarehouseRound1GapFixTest extends TestCase
             $reintaken = $svc->warehouseIntake($reapproved, 30);
             $this->assertSame(2, (int) StockItem::findOrFail($reintaken->second_hand_stock_item_id)->quantity);
 
-            $credited = $svc->applyCreditToPayroll($reintaken);
-            $this->assertTrue((bool) $credited->credit_applied_to_payroll);
-
+            // รายการเก่าที่เคยกดหักกลบ ต้องระบุรายละเอียดก่อนจ่าย และจ่ายซ้ำไม่ได้
+            $reintaken->credit_applied_to_payroll = true;
+            $reintaken->save();
             try {
-                $svc->processFinancePayout($credited, 'paid', 'Duplicate payout', null, 40);
-                $this->fail('Expected Finance payout to be blocked once credit is applied to payroll');
+                $svc->processFinancePayout($reintaken, 'paid', null, null, 40);
+                $blocked = false;
             } catch (InvalidArgumentException $e) {
-                $this->assertNotSame('paid', $credited->fresh()->finance_review_status);
+                $blocked = true;
             }
+            $this->assertTrue($blocked);
+
+            $paid = $svc->processFinancePayout($reintaken, 'paid', 'ตรวจแล้วยังไม่ได้รับเงิน', UploadedFile::fake()->create('slip.pdf', 10), 40, false, (float) $reintaken->credit_amount);
+            $this->assertSame('paid', $paid->finance_review_status);
+            try {
+                $svc->processFinancePayout($paid, 'paid', 'Duplicate payout', null, 40);
+                $blocked = false;
+            } catch (InvalidArgumentException $e) {
+                $blocked = true;
+            }
+            $this->assertTrue($blocked);
         } finally {
             DB::rollBack();
         }

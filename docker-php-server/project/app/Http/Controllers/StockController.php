@@ -124,7 +124,6 @@ class StockController extends Controller
                 'category_id' => 'required|exists:stock_categories,id',
                 'type' => 'required|in:reusable,consumable',
                 'warehouse_id' => 'nullable|exists:warehouses,id',
-                'quantity' => 'required|integer|min:0',
                 'unit_price' => $canViewCost ? 'required|numeric|min:0' : 'nullable|numeric|min:0',
                 'selling_price' => 'nullable|numeric|min:0',
                 'guard_deduct_price' => 'nullable|numeric|min:0',
@@ -141,8 +140,11 @@ class StockController extends Controller
             $item->category_id = $request->category_id;
             $item->type = $request->type;
             $item->size = $category && $category->show_size ? $request->size : null;
+            // จำนวนและคลังเปลี่ยนได้ผ่านการรับ จ่าย โอน หรือตรวจนับเท่านั้น เพื่อให้มีประวัติทุกครั้ง
+            if ($item->warehouse_id && (int) $item->quantity > 0 && (int) $request->warehouse_id !== (int) $item->warehouse_id) {
+                return redirect()->back()->with('error', __('สินค้ายังมีของคงเหลือ กรุณาย้ายคลังด้วยการโอนสต็อก'));
+            }
             $item->warehouse_id = $request->warehouse_id;
-            $item->quantity = $request->quantity;
             if ($canViewCost) {
                 $item->unit_price = $request->unit_price;
             }

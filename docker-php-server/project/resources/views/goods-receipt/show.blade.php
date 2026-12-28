@@ -492,7 +492,7 @@
                                             <div class="row g-3">
                                                 <div class="col-md-6">
                                                     <label for="cod_payment_proof" class="form-label">{{ __('แนบหลักฐานการโอน / ใบเสร็จรับเงิน') }}</label>
-                                                    <input type="file" class="form-control" id="cod_payment_proof" name="payment_proof" accept=".jpg,.jpeg,.png,.pdf">
+                                                    <input type="file" class="form-control" id="cod_payment_proof" name="payment_proof" accept=".jpg,.jpeg,.png,.pdf" required>
                                                 </div>
                                                 <div class="col-md-6">
                                                     <label for="cod_finance_notes" class="form-label">{{ __('หมายเหตุการชำระเงิน') }}</label>
@@ -523,7 +523,7 @@
                                         <div class="row g-3">
                                             <div class="col-md-6">
                                                 <label for="ap_payment_proof" class="form-label">{{ __('แนบหลักฐานการโอน / ใบเสร็จรับเงิน') }}</label>
-                                                <input type="file" class="form-control" id="ap_payment_proof" name="payment_proof" accept=".jpg,.jpeg,.png,.pdf">
+                                                <input type="file" class="form-control" id="ap_payment_proof" name="payment_proof" accept=".jpg,.jpeg,.png,.pdf" required>
                                             </div>
                                             <div class="col-md-6">
                                                 <label for="ap_close_notes" class="form-label">{{ __('หมายเหตุปิดยอดชำระ') }}</label>

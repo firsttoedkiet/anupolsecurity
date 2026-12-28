@@ -139,8 +139,13 @@ class WarehouseWave3Test extends TestCase
                 $this->assertSame(10, (int) StockItem::findOrFail($item->id)->quantity);
             }
 
-            // Level-2 Verifier (30) verifies -> ONLY now stock_items.quantity updates to 7
-            $verified = $service->verify($counted, 30);
+            // ผู้ทวนสอบ (30) ยืนยัน: มีผลต่างจึงรออนุมัติ และสต็อกยังไม่เปลี่ยน
+            $pending = $service->verify($counted, 30);
+            $this->assertSame('verified_pending_approval', $pending->status);
+            $this->assertSame(10, (int) StockItem::findOrFail($item->id)->quantity);
+
+            // ผู้อนุมัติ (40) อนุมัติ จึงปรับยอดเป็น 7
+            $verified = $service->approveAdjustment($pending, 40);
             $this->assertSame('verified', $verified->status);
             $this->assertSame(30, (int) $verified->verified_by);
             $this->assertSame(7, (int) StockItem::findOrFail($item->id)->quantity);

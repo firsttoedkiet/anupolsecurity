@@ -13,6 +13,12 @@ class StockRequisitionPayrollDeductionService
 
     public const MODE_INSTALLMENT = 'installment';
 
+    /**
+     * วันที่ใช้เลือกงวดของเดือนที่การเงินกำหนด วันที่ 25 อยู่ในงวดเต็มเดือน งวด 16–สิ้นเดือน และงวด 26–25
+     * อย่างละหนึ่งงวดเท่านั้น จึงไม่หักซ้ำเมื่อจ่ายเงินเดือนละสองงวด
+     */
+    private const PERIOD_ANCHOR_DAY = 25;
+
     protected ?bool $hasDeductibleColumn = null;
 
     protected function hasPayrollDeductibleColumn(): bool
@@ -30,6 +36,9 @@ class StockRequisitionPayrollDeductionService
     }
 
     /**
+     * ใบเบิกที่ผ่านขั้นตอนการเงินจะถูกหักเมื่อสถานะเป็น deducted ตามงวดที่การเงินเลือก
+     * ใบเก่าที่สถานะเป็น none ยังคิดตามวันที่จ่ายของ เพื่อไม่ให้ยอดในสลิปเดิมเปลี่ยน
+     *
      * @return array{items: Collection<int, StockRequisition>, total: float}
      */
     public function deductionsForUserInPeriod(int $requesterId, int $parentId, string $periodStart, string $periodEnd): array
@@ -38,8 +47,17 @@ class StockRequisitionPayrollDeductionService
             ->where('requester_id', $requesterId)
             ->where('parent_id', $parentId)
             ->whereIn('status', ['disbursed', 'completed'])
-            ->whereNotNull('disbursed_at')
-            ->whereDate('disbursed_at', '<=', $periodEnd);
+            ->whereNotNull('disbursed_at');
+
+        // ใบที่การเงินตรวจแล้วใช้งวดที่เลือก ซึ่งอาจปิดก่อนวันที่จ่ายของ เช่น งวด 26–25
+        if (Schema::hasColumn('stock_requisitions', 'payroll_deduction_status')) {
+            $query->where(function ($q) use ($periodEnd) {
+                $q->where('payroll_deduction_status', 'deducted')
+                    ->orWhereDate('disbursed_at', '<=', $periodEnd);
+            });
+        } else {
+            $query->whereDate('disbursed_at', '<=', $periodEnd);
+        }
 
         if ($this->hasPayrollDeductibleColumn()) {
             $query->where('is_payroll_deductible', true);
@@ -80,6 +98,19 @@ class StockRequisitionPayrollDeductionService
             return 0.0;
         }
 
+        $payrollStatus = (string) ($r->getAttributes()['payroll_deduction_status'] ?? 'none');
+        if ($payrollStatus === 'pending_deduction') {
+            return 0.0;
+        }
+        if ($payrollStatus === 'deducted') {
+            $month = self::parsePayrollMonth((string) $r->payroll_period);
+            if ($month !== null) {
+                return $r->status === 'completed'
+                    ? $this->verifiedAmountForPeriod($r, $month, $periodStart, $periodEnd)
+                    : 0.0;
+            }
+        }
+
         $total = (float) $r->total_amount;
         if ($total <= 0) {
             return 0.0;
@@ -113,6 +144,45 @@ class StockRequisitionPayrollDeductionService
         }
 
         return $this->installmentSliceAmount($total, $n, $k);
+    }
+
+    /**
+     * แปลงงวด YYYY-MM (ค.ศ. หรือ พ.ศ.) เป็นวันแรกของเดือน คืน null เมื่อรูปแบบไม่ถูกต้อง
+     */
+    public static function parsePayrollMonth(string $period): ?Carbon
+    {
+        if (!preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/', trim($period), $m)) {
+            return null;
+        }
+        $year = (int) $m[1];
+        if ($year >= 2400) {
+            $year -= 543;
+        }
+
+        return Carbon::create($year, (int) $m[2], 1)->startOfDay();
+    }
+
+    private function verifiedAmountForPeriod(StockRequisition $r, Carbon $month, string $periodStart, string $periodEnd): float
+    {
+        $total = $r->chargeableAmount();
+        if ($total <= 0) {
+            return 0.0;
+        }
+
+        $isInstallment = ($r->payroll_deduction_mode ?? self::MODE_FULL) === self::MODE_INSTALLMENT;
+        $n = $isInstallment ? max(1, (int) ($r->payroll_deduction_installments ?? 1)) : 1;
+        $ps = Carbon::parse($periodStart)->startOfDay();
+        $pe = Carbon::parse($periodEnd)->endOfDay();
+
+        $amount = 0.0;
+        for ($k = 0; $k < $n; $k++) {
+            $anchor = $month->copy()->addMonthsNoOverflow($k)->day(self::PERIOD_ANCHOR_DAY);
+            if ($anchor->betweenIncluded($ps, $pe)) {
+                $amount += $n === 1 ? $total : $this->installmentSliceAmount($total, $n, $k);
+            }
+        }
+
+        return round($amount, 2);
     }
 
     public function applySettings(StockRequisition $requisition, string $mode, int $installments): void

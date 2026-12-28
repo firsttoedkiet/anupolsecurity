@@ -95,7 +95,7 @@
                                                     @if ($financeStatus === 'paid')
                                                         <span class="badge bg-success">{{ __('จ่ายเงินแล้ว') }}</span>
                                                     @elseif ($ret->credit_applied_to_payroll)
-                                                        <span class="badge bg-success">{{ __('หักกลบเครดิตแล้ว') }}</span>
+                                                        <span class="badge bg-warning text-dark">{{ __('เคยหักกลบ รอการเงินตรวจ') }}</span>
                                                     @elseif ($financeStatus === 'payment_pending')
                                                         <span class="badge bg-info text-dark">{{ __('รอดำเนินการจ่ายเงิน') }}</span>
                                                     @elseif ($financeStatus === 'fix_required')

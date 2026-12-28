@@ -55,6 +55,8 @@
 
 | [WarehouseApprovalGuardService](../../docker-php-server/project/app/Services/WarehouseApprovalGuardService.php) และ [WarehousePermissionSeeder](../../docker-php-server/project/database/seeders/WarehousePermissionSeeder.php) | `assertCanSign()` ตรวจบทบาทและการแบ่งหน้าที่ตามช่องลงนาม `recordSigner()` บันทึกผู้ลงนาม เมื่อแก้ขั้นอนุมัติให้ตรวจสิทธิ์ใน controller และการแสดงสิทธิ์ใน [RoleController](../../docker-php-server/project/app/Http/Controllers/RoleController.php) ด้วย |
 | [FinanceThreeWayMatchService](../../docker-php-server/project/app/Services/Warehouse/FinanceThreeWayMatchService.php) | `calculateAcceptedAmount()` คำนวณยอดรับที่ใช้เทียบเอกสาร และ `verifyMatch()` ใช้ตัดสินผลการตรวจ เมื่อแก้ยอดให้ไล่รายการรับสินค้า จำนวนเคลม และผลต่อการตั้งหนี้ |
+| [WarehouseNotifier](../../docker-php-server/project/app/Services/Warehouse/WarehouseNotifier.php) และ [WarehouseSignatureStorage](../../docker-php-server/project/app/Services/Warehouse/WarehouseSignatureStorage.php) | ใช้ `send()` เมื่องานคลังต้องแจ้งเตือนผู้ใช้ และ `store()` เมื่อรับลายเซ็นที่วาดบนหน้าเว็บ |
+| [HasRunningNumber](../../docker-php-server/project/app/Models/Concerns/HasRunningNumber.php) | ออกเลขเอกสารคลังและจัดซื้อจากเลขสูงสุดที่ใช้แล้ว |
 | [Marketing services](../../docker-php-server/project/app/Services/Marketing/) | ใช้ `DocumentSequenceService` และ `DocumentRevisionService` สำหรับเลขและรุ่นเอกสาร `MarketingWorkflowLogService` สำหรับประวัติ workflow `ApproverSignatureService` สำหรับลายเซ็นผู้อนุมัติและการประทับลงเอกสาร และ `UserNotificationService` สำหรับแจ้งเตือนในระบบ |
 
 ## คำสั่งตรวจและเอกสารเดิม

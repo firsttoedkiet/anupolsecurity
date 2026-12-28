@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasRunningNumber;
 use Illuminate\Database\Eloquent\Model;
 
 class UniformReturn extends Model
 {
+    use HasRunningNumber;
+
     protected $fillable = [
         'parent_id',
         'return_no',
@@ -32,6 +35,9 @@ class UniformReturn extends Model
         'approved_at',
         'employee_agreed',
         'employee_agreed_at',
+        'employee_agreed_by',
+        'employee_agreement_proof',
+        'finance_paid_amount',
         'approval_signature',
         'sendback_reason',
         'warehouse_verified_at',
@@ -99,30 +105,8 @@ class UniformReturn extends Model
 
     public static function generateReturnNo(int $parentId): string
     {
-        $month = date('m');
-        $year = date('Y');
-        $prefix = 'URN-' . $month . '-';
+        $prefix = 'URN-' . date('m') . '-';
 
-        $existingNos = static::where('parent_id', $parentId)
-            ->whereYear('created_at', $year)
-            ->where('return_no', 'like', $prefix . '%')
-            ->orderByDesc('id')
-            ->lockForUpdate()
-            ->pluck('return_no');
-
-        $maxSeq = 0;
-        foreach ($existingNos as $no) {
-            if (is_string($no) && str_starts_with($no, $prefix)) {
-                $suffix = substr($no, strlen($prefix));
-                if (ctype_digit($suffix)) {
-                    $seq = (int) $suffix;
-                    if ($seq > $maxSeq) {
-                        $maxSeq = $seq;
-                    }
-                }
-            }
-        }
-
-        return $prefix . str_pad((string) ($maxSeq + 1), 4, '0', STR_PAD_LEFT);
+        return $prefix . str_pad((string) static::nextRunningNumber('return_no', $prefix, $parentId), 4, '0', STR_PAD_LEFT);
     }
 }

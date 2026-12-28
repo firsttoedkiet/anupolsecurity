@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasRunningNumber;
 use Illuminate\Database\Eloquent\Model;
 
 class StockCount extends Model
 {
+    use HasRunningNumber;
+
     protected $fillable = [
         'parent_id',
         'count_no',
@@ -55,6 +58,7 @@ class StockCount extends Model
         'on_hold' => 'พักรายการ (รอตรวจสอบ)',
         'verified' => 'ยืนยันและปรับยอดแล้ว',
         'rejected' => 'ปฏิเสธ/ให้นับใหม่',
+        'cancelled' => 'ยกเลิก',
     ];
 
     public function warehouse()
@@ -99,21 +103,8 @@ class StockCount extends Model
 
     public static function generateCountNo(int $parentId): string
     {
-        $month = date('m');
-        $prefix = 'CNT-' . $month . '-';
+        $prefix = 'CNT-' . date('m') . '-';
 
-        $latest = static::where('parent_id', $parentId)
-            ->whereYear('created_at', date('Y'))
-            ->where('count_no', 'like', $prefix . '%')
-            ->orderByDesc('id')
-            ->lockForUpdate()
-            ->value('count_no');
-
-        $nextSeq = 1;
-        if (is_string($latest) && preg_match('/-(\d+)$/', $latest, $matches)) {
-            $nextSeq = ((int) $matches[1]) + 1;
-        }
-
-        return $prefix . str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT);
+        return $prefix . str_pad((string) static::nextRunningNumber('count_no', $prefix, $parentId), 4, '0', STR_PAD_LEFT);
     }
 }

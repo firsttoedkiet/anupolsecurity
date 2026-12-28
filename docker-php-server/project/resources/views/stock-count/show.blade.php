@@ -11,6 +11,10 @@
 @endsection
 
 @section('content')
+    @php
+        $canCancelCount = !in_array($stockCount->status, ['verified', 'cancelled'], true)
+            && (Gate::check('verify stock count') || Gate::check('approve stock count'));
+    @endphp
     <div class="row">
         <div class="col-12">
             <div class="card">
@@ -96,6 +100,9 @@
                             <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#resumeRecountModal">
                                 <i class="ti ti-refresh me-1"></i>{{ __('ปลดพัก → ส่งกลับให้นับซ้ำ') }}
                             </button>
+                        @endif
+                        @if ($canCancelCount)
+                            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#cancelCountModal">{{ __('ยกเลิกใบตรวจนับ') }}</button>
                         @endif
                         <a href="{{ route('stock-count.index') }}" class="btn btn-outline-secondary btn-sm">{{ __('กลับ') }}</a>
                     </div>
@@ -312,12 +319,12 @@
                                                                     <td class="text-center wh-num fw-semibold">{{ $mv->quantity }}</td>
                                                                     <td class="small">
                                                                         @if ($mv->stock_requisition_id && $mv->stockRequisition)
-                                                                            <a href="{{ route('stock-requisition.show', $mv->stock_requisition_id) }}" class="text-decoration-none fw-semibold">
+                                                                            <a href="{{ route('stock-requisition.show', encrypt($mv->stock_requisition_id)) }}" class="text-decoration-none fw-semibold">
                                                                                 {{ $mv->stockRequisition->requisition_no ?? ('REQ #' . $mv->stock_requisition_id) }}
                                                                             </a>
                                                                             <span class="badge bg-light text-dark border ms-1">{{ $mv->stockRequisition->status ?? '' }}</span>
                                                                         @elseif ($mv->goods_receipt_id && $mv->goodsReceipt)
-                                                                            <span class="fw-semibold">{{ $mv->goodsReceipt->gr_no ?? ('GR #' . $mv->goods_receipt_id) }}</span>
+                                                                            <span class="fw-semibold">{{ $mv->goodsReceipt->reference_no ?? ('GR #' . $mv->goods_receipt_id) }}</span>
                                                                         @elseif (!empty($mv->reference))
                                                                             <span>{{ $mv->reference }}</span>
                                                                         @else
@@ -416,6 +423,30 @@
                 </div>
             </div>
         @endif
+    @endif
+    @if ($canCancelCount)
+        <div class="modal fade wh-modal-safe" id="cancelCountModal" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form method="POST" action="{{ route('stock-count.cancel', $stockCount->id) }}">
+                        @csrf
+                        <div class="modal-header">
+                            <h5 class="modal-title">{{ __('ยกเลิกใบตรวจนับ') }}</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p class="small text-muted mb-2">{{ __('ยอดสต็อกไม่เปลี่ยน และคลังที่ระงับไว้จะรับ–จ่ายได้ตามปกติ') }}</p>
+                            <label for="cancel_reason" class="form-label">{{ __('เหตุผลการยกเลิก') }}</label>
+                            <textarea name="cancel_reason" id="cancel_reason" rows="3" class="form-control" required></textarea>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+                            <button type="submit" class="btn btn-danger">{{ __('ยกเลิกใบตรวจนับ') }}</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
     @endif
     @if ($stockCount->status === 'on_hold' && $canHoldCount)
         <div class="modal fade wh-modal-safe" id="resumeApprovalModal" tabindex="-1">

@@ -16,7 +16,9 @@
         $isMaker = (int) $uniformReturn->created_by === (int) Auth::id();
         $canApproveBuyback = $urUser && $urUser->can('approve uniform buyback') && !$isMaker;
         $canWarehouse = $urUser && $urUser->can('manage stock');
-        $canEmployeeAgree = $urUser && ((int) $uniformReturn->guard_user_id === (int) Auth::id() || $canWarehouse);
+        $canEmployeeAgree = $urUser && ((int) $uniformReturn->guard_user_id === (int) Auth::id()
+            || ($canWarehouse && !in_array((int) Auth::id(), [(int) $uniformReturn->proposed_by, (int) $uniformReturn->created_by], true)));
+        $agreesOnBehalf = $urUser && (int) $uniformReturn->guard_user_id !== (int) Auth::id();
         $canFinance = $urUser && ($urUser->can('verify 3way match') || $urUser->can('manage expense') || $urUser->can('manage purchase tax report'));
 
         $empAgreed = $uniformReturn->employee_agreed;
@@ -63,12 +65,6 @@
                         @endif
                     </div>
                     <div class="d-flex flex-wrap gap-2">
-                        @if ($approvalStatus === 'approved' && $intakeStatus === 'received' && !$uniformReturn->credit_applied_to_payroll && $financeStatus !== 'paid' && (float) $uniformReturn->credit_amount > 0 && $canFinance)
-                            <form method="POST" action="{{ route('uniform-return.apply-credit', $uniformReturn->id) }}" class="d-inline">
-                                @csrf
-                                <button type="submit" class="btn btn-outline-success btn-sm">{{ __('หักกลบเครดิต/ส่งบัญชี') }}</button>
-                            </form>
-                        @endif
                         <a href="{{ route('uniform-return.index') }}" class="btn btn-outline-secondary btn-sm">{{ __('กลับ') }}</a>
                     </div>
                 </div>
@@ -161,8 +157,14 @@
                             <div class="wh-3way-form-box mb-3">
                                 <h6 class="fw-bold mb-2">{{ __('การยินยอมขายคืนของพนักงาน') }}</h6>
                                 <p class="text-muted small mb-3">{{ __('ยืนยันว่าพนักงานยอมรับราคาประเมินรับซื้อคืนก่อนส่งต่อผู้อนุมัติ') }}</p>
-                                <form method="POST" action="{{ route('uniform-return.employee-agreement', $uniformReturn->id) }}">
+                                <form method="POST" action="{{ route('uniform-return.employee-agreement', $uniformReturn->id) }}" enctype="multipart/form-data">
                                     @csrf
+                                    @if ($agreesOnBehalf)
+                                        <div class="mb-3">
+                                            <label for="agreement_proof" class="form-label">{{ __('หลักฐานการตัดสินใจของพนักงาน') }} <span class="text-danger">*</span></label>
+                                            <input type="file" class="form-control" id="agreement_proof" name="agreement_proof" accept=".jpg,.jpeg,.png,.pdf,.webp" required>
+                                        </div>
+                                    @endif
                                     <div class="mb-3">
                                         <label for="agreement_notes" class="form-label">{{ __('หมายเหตุการตกลง (ถ้ามี)') }}</label>
                                         <input type="text" class="form-control" id="agreement_notes" name="notes" placeholder="{{ __('ระบุหมายเหตุเพิ่มเติม') }}">
@@ -179,7 +181,7 @@
                             </div>
                         @else
                             <div class="alert alert-light border mb-3 text-muted small">
-                                <i class="ti ti-lock me-1"></i>{{ __('รอพนักงานหรือฝ่ายคลังบันทึกการยินยอมขายคืนก่อนส่งต่อผู้อนุมัติ') }}
+                                <i class="ti ti-lock me-1"></i>{{ __('รอพนักงานเจ้าของชุดตกลงขายคืน หรือให้เจ้าหน้าที่คลังที่ไม่ใช่ผู้ประเมินราคาบันทึกแทนพร้อมหลักฐาน') }}
                             </div>
                         @endif
                     @elseif ($empAgreed === false)
@@ -228,6 +230,10 @@
                                 <form method="POST" action="{{ route('uniform-return.resubmit', $uniformReturn->id) }}">
                                     @csrf
                                     <div class="row g-3">
+                                        <div class="col-md-4">
+                                            <label for="resubmit_quantity" class="form-label">{{ __('จำนวนที่คืน') }}</label>
+                                            <input type="number" class="form-control wh-num" id="resubmit_quantity" name="quantity" min="1" value="{{ old('quantity', $uniformReturn->quantity) }}" required>
+                                        </div>
                                         <div class="col-md-4">
                                             <label for="resubmit_refund_rate" class="form-label">{{ __('อัตราคืนเงิน (0.00 - 1.00)') }}</label>
                                             <input type="number" class="form-control wh-num" id="resubmit_refund_rate" name="refund_rate" step="0.01" min="0" max="1" value="{{ old('refund_rate', $uniformReturn->refund_rate) }}" required>
@@ -342,13 +348,6 @@
                                             @endif
                                         </div>
                                     </div>
-                                @elseif ($uniformReturn->credit_applied_to_payroll)
-                                    <div class="wh-3way-settled-box">
-                                        <div class="fw-bold text-success mb-1">
-                                            <i class="ti ti-circle-check me-1"></i>{{ __('นำเครดิตไปหักกลบยอด/ส่งบัญชีเรียบร้อยแล้ว') }}
-                                        </div>
-                                        <div class="small text-muted">{{ __('ไม่สามารถบันทึกจ่ายเงินซ้ำผ่านฝ่ายการเงินได้') }}</div>
-                                    </div>
                                 @elseif ($intakeStatus !== 'received')
                                     <div class="alert alert-light border mb-0 text-muted small">
                                         <i class="ti ti-clock me-1"></i>{{ __('รอฝ่ายคลังตรวจนับและรับเข้าสต็อกมือสอง (-2ND) ให้เรียบร้อยก่อน จึงจะดำเนินการจ่ายเงินได้') }}
@@ -357,6 +356,11 @@
                                         @endif
                                     </div>
                                 @elseif ($canFinance)
+                                    @if ($uniformReturn->credit_applied_to_payroll)
+                                        <div class="alert alert-warning mb-3">
+                                            {{ __('รายการนี้เคยกดหักกลบเครดิต แต่ยอดหักเงินเดือนไม่ได้ลดลง กรุณาตรวจว่าพนักงานได้รับเงินแล้วหรือยังก่อนจ่าย') }}
+                                        </div>
+                                    @endif
                                     @if ($financeStatus === 'fix_required' && $uniformReturn->finance_payment_info)
                                         <div class="alert alert-danger mb-3">
                                             <strong>{{ __('หมายเหตุแจ้งแก้ไขจากการเงิน') }}:</strong> {{ $uniformReturn->finance_payment_info }}
@@ -370,7 +374,11 @@
                                                 <input type="text" class="form-control" id="finance_payment_info" name="finance_payment_info" value="{{ old('finance_payment_info', $uniformReturn->finance_payment_info) }}" placeholder="{{ __('ระบุเลขบัญชี โอนเข้าบัญชี หรือรอบจ่ายเงิน') }}">
                                             </div>
                                             <div class="col-md-6">
-                                                <label for="finance_payment_proof" class="form-label">{{ __('แนบหลักฐานการโอนเงิน (ถ้ามี)') }}</label>
+                                                <label for="finance_paid_amount" class="form-label">{{ __('ยอดที่จ่ายจริง') }}</label>
+                                                <input type="number" class="form-control wh-num" id="finance_paid_amount" name="finance_paid_amount" step="0.01" min="0" value="{{ old('finance_paid_amount') }}" placeholder="{{ number_format((float) $uniformReturn->credit_amount, 2) }}">
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label for="finance_payment_proof" class="form-label">{{ __('หลักฐานการจ่ายเงิน') }}</label>
                                                 <input type="file" class="form-control" id="finance_payment_proof" name="finance_payment_proof" accept=".jpg,.jpeg,.png,.pdf,.webp">
                                             </div>
                                             <div class="col-12">

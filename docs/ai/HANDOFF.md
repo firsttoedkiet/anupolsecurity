@@ -4,6 +4,32 @@
 
 ## รายการล่าสุด
 
+### 2026-12-29 — คลัง: แก้กฎคลังก่อน Go-Live (อนุมัติใหม่ รับของตาม PO ตรวจนับ ของไม่ครบ และสิทธิ์)
+
+- **สถานะ** แก้ในเครื่องแล้ว ยังไม่ commit ยังไม่ขึ้น Dev ทำต่อจากรายการหักเงินเดือนด้านล่าง
+- **ใบเบิก** แก้ใบที่อนุมัติแล้วจะกลับไป `submitted` และล้างผลอนุมัติ อนุมัติทั้ง 2 ชั้นต้องลงลายเซ็นและเป็นคนละคน จ่ายบางส่วนต้องเปิด `allow_partial_issue` และการยืนยันรับรอบแรกไม่ปิดใบ ปุ่มจ่ายทดแทนตัดสต็อกจริง ปุ่มขอซื้อของที่ขาดสร้าง PR และคืนยอดค้างจ่าย ดู [StockRequisitionE2eService](../../docker-php-server/project/app/Services/StockRequisitionE2eService.php)
+- **จำนวนที่คิดเงิน** เปลี่ยนเป็น `disbursed_qty − shortage_qty` ใน [StockRequisition](../../docker-php-server/project/app/Models/StockRequisition.php)
+- **รับของ** [GoodsReceiptService](../../docker-php-server/project/app/Services/GoodsReceiptService.php) ล็อก PO แล้วตรวจยอดคงเหลือทุกครั้ง `received_quantity` หมายถึงของที่ผ่านตรวจเท่านั้น รวมเคลมและพักตรวจแล้วต้องไม่เกิน PO ปุ่มรับของในหน้า PO พาไปหน้าใบรับของแทนการรับเข้าทันที PO ฉุกเฉินปิดหรือจ่ายเงินไม่ได้จนกว่าจะอนุมัติ และการจ่ายเงินต้องแนบหลักฐาน
+- **ตรวจนับ** ยอดระบบอ่านใหม่ตอนบันทึกผลนับ `verify()` ไม่ปรับยอดอีกแล้ว เลือกนับเฉพาะรายการได้ และยกเลิกใบได้ (สถานะ `cancelled`)
+- **สต็อก** หน้าแก้ไขสินค้าเปลี่ยนจำนวนไม่ได้ และย้ายคลังไม่ได้ถ้ายังมีของ ต้องใช้การโอน
+- **รับซื้อคืน** พนักงานกดตกลงเอง หรือผู้อื่นที่ไม่ใช่ผู้ประเมินราคากดแทนพร้อมหลักฐาน เปลี่ยนอัตราหรือจำนวนแล้วต้องตกลงใหม่
+- **แจ้งเตือน** งานคลังส่งเข้ากระดิ่งผ่าน [WarehouseNotifier](../../docker-php-server/project/app/Services/Warehouse/WarehouseNotifier.php) เพราะตาราง `notifications` ไม่มีคอลัมน์ผู้รับ
+- **เลขเอกสาร** 6 model ใช้ [HasRunningNumber](../../docker-php-server/project/app/Models/Concerns/HasRunningNumber.php) (เลขสูงสุด + 1) ยังไม่มี unique index
+- **ตอนขึ้น Dev** รัน migration [2026_12_29_100000](../../docker-php-server/project/database/migrations/2026_12_29_100000_add_uniform_return_consent_and_paid_amount.php) (เพิ่ม 3 คอลัมน์ใน `uniform_returns`) รัน `WarehousePermissionSeeder` ซึ่งเพิ่มสิทธิ์ให้ Finance, Purchasing, Operations, CEO และ Warehouse Head โดยไม่ถอนสิทธิ์เดิม และ build แอปมือถือ ในเครื่องรันเฉพาะ migration นี้แล้ว
+- **การตรวจสอบ** เทสต์คลังผ่าน 98/98 ด้วย PHP 8.2 รวม [WarehouseGoLiveFixTest](../../docker-php-server/project/tests/Feature/Warehouse/WarehouseGoLiveFixTest.php) ชุด HR, Marketing, Patrol และ SiteSurvey ผ่าน 97 ข้าม 31 แอปมือถือ build ผ่าน ยังไม่ได้กดทดสอบบนเบราว์เซอร์และมือถือ
+- **ทำต่อ** ตรวจข้อมูลเดิมตามรายการหักเงินเดือนด้านล่าง ทดสอบทีละบทบาทบน Dev แล้วจึงเพิ่ม unique index ของเลขเอกสาร มูลค่าส่วนต่างและล็อตของการตรวจนับรอเจ้าของงานตัดสิน
+
+### 2026-12-29 — คลัง: หักเงินเดือนเมื่อการเงินตรวจและผู้เบิกยืนยันรับครบ และเลิกหักกลบค่าชุด
+
+- **สถานะ** แก้ในเครื่องแล้ว ยังไม่ commit ยังไม่ขึ้น Dev ไม่มี migration
+- **ใบเบิก** การเงินตรวจยอดแล้วใบไม่ปิด สถานะเป็น `deducted` เมื่อการเงินเลือกเดือนแล้วและผู้เบิกยืนยันรับแล้ว ทำขั้นใดก่อนก็ได้ ถ้ามีเรื่องของไม่ครบค้างอยู่ การเงินตรวจยอดไม่ได้ ดู [StockRequisitionE2eService](../../docker-php-server/project/app/Services/StockRequisitionE2eService.php)
+- **เงินเดือน** [StockRequisitionPayrollDeductionService](../../docker-php-server/project/app/Services/StockRequisitionPayrollDeductionService.php) หักเฉพาะใบ `deducted` ตาม `payroll_period` (`YYYY-MM`) และจำนวนที่ได้รับจริง ถ้าจ่ายเดือนละสองงวดจะหักในงวดที่มีวันที่ 25 มีผลกับเงินเดือนพนักงาน รปภ. และรายงานกำไรขาดทุน
+- **ใบเดิม** สถานะ `none` ยังคิดตามวันที่จ่ายของเหมือนเดิม และส่งเข้าขั้นตอนการเงินไม่ได้ เพื่อกันหักซ้ำ
+- **รับซื้อคืนชุด** ลบ route `uniform-return.apply-credit` พนักงานรับเงินผ่านการเงินทางเดียว รายการเดิมที่มี `credit_applied_to_payroll` จ่ายได้เมื่อระบุรายละเอียด ดู [UniformReturnService](../../docker-php-server/project/app/Services/UniformReturnService.php)
+- **ต้องตรวจก่อนขึ้น Dev และ Production** สลิปคำนวณยอดใหม่ทุกครั้งที่เปิด ใบ `pending_deduction` ที่เคยอยู่ในสลิปจะหายจากสลิปนั้นและอาจถูกหักซ้ำเมื่อการเงินตรวจ ส่วนใบ `deducted` เดิมจะย้ายไปอยู่เดือนตาม `payroll_period` ให้ไล่ตรวจสองกลุ่มนี้กับงวดที่จ่ายเงินไปแล้ว
+- **การตรวจสอบ** เทสต์คลังผ่านในเครื่อง 67 เทสต์ ด้วย PHP 8.2 รวม [WarehousePayrollReceiptOrderTest](../../docker-php-server/project/tests/Feature/Warehouse/WarehousePayrollReceiptOrderTest.php) ยังไม่ได้ทดสอบผ่านเบราว์เซอร์
+- **ทำต่อ** ดูรายการ "แก้กฎคลังก่อน Go-Live" ด้านบน
+
 ### 2026-12-28 — หน้าเว็บงานสำรวจของสายตรวจบนโทรศัพท์
 
 - **สถานะ** ไม่มี migration ขึ้น Dev ในรอบเดียวกับ commit นี้ ยังไม่ขึ้น Production

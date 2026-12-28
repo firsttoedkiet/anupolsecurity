@@ -165,12 +165,11 @@ const StockRequisitionForm = () => {
       const avail = getItemStockQty(overStock.stock_item_id);
       AddAlert(
         t(
-          `ขอเกินจำนวนที่มีในคลัง (${getItemName(overStock.stock_item_id)} มี ${avail} ชิ้น)`,
-          `More than available in stock (${getItemName(overStock.stock_item_id)}: ${avail} left)`
+          `ขอเกินจำนวนที่มีในคลัง (${getItemName(overStock.stock_item_id)} มี ${avail} ชิ้น) คลังจะตรวจและจัดหาเพิ่ม`,
+          `More than available in stock (${getItemName(overStock.stock_item_id)}: ${avail} left). The warehouse will review it.`
         ),
-        "error"
+        "warning"
       );
-      return;
     }
     if (purpose === "other" && !purposeOther.trim()) {
       AddAlert(t("กรุณาระบุเหตุผลที่เลือกอื่นๆ", "Please type your reason"), "error");

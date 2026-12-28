@@ -71,6 +71,7 @@ const StockRequisitionDetail = () => {
   const [discrepancyOpen, setDiscrepancyOpen] = useState(false);
   const [discrepancyType, setDiscrepancyType] = useState<"shortage" | "wrong_item">("shortage");
   const [discrepancyNotes, setDiscrepancyNotes] = useState("");
+  const [receivedQty, setReceivedQty] = useState<Record<string, string>>({});
   const [reportingDiscrepancy, setReportingDiscrepancy] = useState(false);
 
   const loadDetail = async () => {
@@ -171,6 +172,8 @@ const StockRequisitionDetail = () => {
     }
   };
 
+  const issuedItems: any[] = (detail?.items ?? []).filter((item: any) => item.disbursed_qty > 0);
+
   const handleReportDiscrepancy = async () => {
     if (!id) return;
     const trimmedNotes = discrepancyNotes.trim();
@@ -178,17 +181,29 @@ const StockRequisitionDetail = () => {
       AddAlert(t("กรุณาบอกว่าของขาดหรือได้ผิดชิ้น", "Please tell us what is missing or wrong"), "error");
       return;
     }
+    const received: Record<string, number> = {};
+    for (const item of issuedItems) {
+      const raw = receivedQty[item.id] ?? String(item.disbursed_qty);
+      const qty = Number(raw);
+      if (raw === "" || !Number.isInteger(qty) || qty < 0 || qty > item.disbursed_qty) {
+        AddAlert(t("กรุณาตรวจจำนวนที่ได้รับ", "Please check the received quantities"), "error");
+        return;
+      }
+      received[item.id] = qty;
+    }
     try {
       setReportingDiscrepancy(true);
       const res = await Post(`stock-requisition/manager/${id}/report-discrepancy`, {
         discrepancy_type: discrepancyType,
         discrepancy_notes: trimmedNotes,
+        received_qty: received,
       });
       if (res.data.success) {
         AddAlert(t("ส่งแจ้งปัญหาเรียบร้อยแล้ว", "Problem report sent"), "success");
         setDetail(res.data.data);
         setDiscrepancyOpen(false);
         setDiscrepancyNotes("");
+        setReceivedQty({});
         setDiscrepancyType("shortage");
         await loadDetail();
       } else {
@@ -753,6 +768,20 @@ const StockRequisitionDetail = () => {
               label={<Typography sx={{ fontSize: 14, color: labelColor }}>{t("ได้ของผิดชิ้น", "Wrong item received")}</Typography>}
             />
           </RadioGroup>
+          {issuedItems.map((item) => (
+            <TextField
+              key={item.id}
+              label={`${item.name ?? "-"}${item.size ? ` (${item.size})` : ""}`}
+              helperText={t(`คลังจ่าย ${item.disbursed_qty} ${item.unit} กรอกจำนวนที่ได้รับถูกต้อง`, `Issued ${item.disbursed_qty}. Enter how many you received correctly.`)}
+              type="number"
+              value={receivedQty[item.id] ?? String(item.disbursed_qty)}
+              onChange={(e) => setReceivedQty((prev) => ({ ...prev, [item.id]: e.target.value }))}
+              inputProps={{ min: 0, max: item.disbursed_qty, inputMode: "numeric" }}
+              fullWidth
+              size="small"
+              sx={{ mb: 1.5 }}
+            />
+          ))}
           <TextField
             label={t("รายละเอียดปัญหา", "What went wrong?")}
             placeholder={t("เช่น ชื่อของ จำนวนที่ขาด หรือของที่ได้ผิด", "e.g. item name, how many are missing, or what was sent instead")}

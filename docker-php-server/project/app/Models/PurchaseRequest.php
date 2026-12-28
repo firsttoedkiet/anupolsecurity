@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasRunningNumber;
 use Illuminate\Database\Eloquent\Model;
 
 class PurchaseRequest extends Model
 {
+    use HasRunningNumber;
+
     protected $fillable = [
         'document_no',
         'reference_no',
@@ -89,23 +92,15 @@ class PurchaseRequest extends Model
 
     public static function generateDocumentNo(int $parentId): string
     {
-        $month = date('m');
-        $count = static::where('parent_id', $parentId)
-            ->whereMonth('created_at', (int) $month)
-            ->whereYear('created_at', date('Y'))
-            ->count();
-        $running = $count + 1;
-        return 'FM-PC-' . $month . '-' . str_pad((string) $running, 4, '0', STR_PAD_LEFT);
+        $prefix = 'FM-PC-' . date('m') . '-';
+
+        return $prefix . str_pad((string) static::nextRunningNumber('document_no', $prefix, $parentId), 4, '0', STR_PAD_LEFT);
     }
 
     public static function generateReferenceNo(int $parentId): string
     {
-        $month = date('m');
-        $count = static::where('parent_id', $parentId)
-            ->whereMonth('created_at', (int) $month)
-            ->whereYear('created_at', date('Y'))
-            ->count();
-        $running = $count + 1;
-        return 'PRPC-' . $month . '-' . str_pad((string) $running, 4, '0', STR_PAD_LEFT);
+        $prefix = 'PRPC-' . date('m') . '-';
+
+        return $prefix . str_pad((string) static::nextRunningNumber('reference_no', $prefix, $parentId), 4, '0', STR_PAD_LEFT);
     }
 }

@@ -71,7 +71,7 @@
                         </div>
                     </div>
 
-                    @if ($pr->status === 'pending' && Gate::check('edit purchase request'))
+                    @if ($pr->status === 'pending' && (Gate::check('edit purchase request') || Gate::check('approve purchase request')))
                     <div class="card border mb-3">
                         <div class="card-header py-2"><h6 class="mb-0">{{ __('ลายเซ็นในเอกสาร') }}</h6></div>
                         <div class="card-body">
@@ -80,15 +80,27 @@
                             <div class="row g-3">
                                 <div class="col-md-4">
                                     <label class="form-label small">{{ __('ผู้จัดทำ') }}</label>
-                                    @include('partials.signature-pad-inline', ['roleKey' => 'preparer', 'existingPath' => $pr->preparer_signature])
+                                    @if (Gate::check('edit purchase request'))
+                                        @include('partials.signature-pad-inline', ['roleKey' => 'preparer', 'existingPath' => $pr->preparer_signature])
+                                    @else
+                                        <div class="text-muted small">{{ $pr->preparer_signature ? __('ลงลายเซ็นแล้ว') : __('รอลายเซ็น') }}</div>
+                                    @endif
                                 </div>
                                 <div class="col-md-4">
                                     <label class="form-label small">{{ __('ผู้ตรวจสอบ') }}</label>
-                                    @include('partials.signature-pad-inline', ['roleKey' => 'reviewer', 'existingPath' => $pr->reviewer_signature])
+                                    @if (Gate::check('edit purchase request'))
+                                        @include('partials.signature-pad-inline', ['roleKey' => 'reviewer', 'existingPath' => $pr->reviewer_signature])
+                                    @else
+                                        <div class="text-muted small">{{ $pr->reviewer_signature ? __('ลงลายเซ็นแล้ว') : __('รอลายเซ็น') }}</div>
+                                    @endif
                                 </div>
                                 <div class="col-md-4">
                                     <label class="form-label small">{{ __('ผู้อนุมัติ') }}</label>
-                                    @include('partials.signature-pad-inline', ['roleKey' => 'approver', 'existingPath' => $pr->approver_signature])
+                                    @if (Gate::check('approve purchase request'))
+                                        @include('partials.signature-pad-inline', ['roleKey' => 'approver', 'existingPath' => $pr->approver_signature])
+                                    @else
+                                        <div class="text-muted small">{{ $pr->approver_signature ? __('ลงลายเซ็นแล้ว') : __('รอลายเซ็น') }}</div>
+                                    @endif
                                 </div>
                             </div>
                             <div class="mt-3">

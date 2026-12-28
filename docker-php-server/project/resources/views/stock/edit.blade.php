@@ -31,7 +31,8 @@
         </div>
         <div class="form-group col-md-6">
             {{ Form::label('quantity', __('จำนวน'), ['class' => 'form-label']) }}
-            {{ Form::number('quantity', null, ['class' => 'form-control', 'min' => 0]) }}
+            <input type="number" id="quantity" class="form-control" value="{{ $stockItem->quantity }}" readonly>
+            <div class="form-text">{{ __('เปลี่ยนจำนวนได้จากการรับ จ่าย โอน หรือตรวจนับสต็อก') }}</div>
         </div>
         @if ($canViewCost ?? false)
             <div class="form-group col-md-6">

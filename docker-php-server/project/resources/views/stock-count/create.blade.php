@@ -45,6 +45,15 @@
                                 ])
                             </div>
                             <div class="col-12">
+                                <label for="stock_item_ids" class="form-label">{{ __('สินค้าที่จะนับ') }}</label>
+                                <select name="stock_item_ids[]" id="stock_item_ids" class="form-select" multiple size="8">
+                                    @foreach ($stockItems as $si)
+                                        <option value="{{ $si->id }}" data-warehouse="{{ $si->warehouse_id }}" @selected(in_array($si->id, (array) old('stock_item_ids', [])))>{{ $si->equipment_code }} {{ $si->name }}@if ($si->size) ({{ $si->size }})@endif</option>
+                                    @endforeach
+                                </select>
+                                <small class="text-muted">{{ __('ไม่เลือก = นับทุกรายการในคลัง') }}</small>
+                            </div>
+                            <div class="col-12">
                                 <input type="hidden" name="freeze_stock_movements" value="0">
                                 <div class="form-check form-switch">
                                     <input class="form-check-input" type="checkbox" id="freeze_stock_movements" name="freeze_stock_movements" value="1" @checked(old('freeze_stock_movements'))>
@@ -65,3 +74,19 @@
         </div>
     </div>
 @endsection
+@push('script-page')
+<script>
+    $(function () {
+        var $warehouse = $('#warehouse_id'), $items = $('#stock_item_ids'), $all = $items.find('option').clone();
+        function showItems(keepSelected) {
+            var chosen = keepSelected ? ($items.val() || []) : [];
+            $items.empty().append($all.filter(function () {
+                return String($(this).data('warehouse')) === String($warehouse.val());
+            }).clone());
+            $items.val(chosen);
+        }
+        $warehouse.on('change', function () { showItems(false); });
+        showItems(true);
+    });
+</script>
+@endpush

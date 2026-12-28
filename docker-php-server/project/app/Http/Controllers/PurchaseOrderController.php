@@ -246,6 +246,9 @@ class PurchaseOrderController extends Controller
             if ((int) $po->created_by === $userId) {
                 return redirect()->back()->with('error', __('ผู้สร้างใบสั่งซื้อไม่สามารถอนุมัติใบสั่งซื้อของตนเองได้'));
             }
+            if (!$request->filled('signature_order_approver')) {
+                return redirect()->back()->with('error', __('กรุณาลงลายเซ็นผู้อนุมัติ'))->withInput();
+            }
 
             try {
                 $this->purchaseOrderSignatureImageService->syncInlineSignatures($po, $request);
@@ -265,7 +268,11 @@ class PurchaseOrderController extends Controller
                 $po->head_approved_at = now();
             }
             if (Schema::hasColumn('purchase_orders', 'head_approver_signature') && !empty($po->order_approver_signature)) {
-                $po->head_approver_signature = $po->order_approver_signature;
+                // เก็บสำเนาแยก เพราะไฟล์เดิมจะถูกลบเมื่อผู้บริหารเซ็น
+                $copy = 'warehouse/signatures/po-head-' . $po->id . '-' . \Str::uuid() . '.png';
+                if (\Storage::disk('public')->exists($po->order_approver_signature) && \Storage::disk('public')->copy($po->order_approver_signature, $copy)) {
+                    $po->head_approver_signature = $copy;
+                }
             }
             $po->status = 'pending_executive_approval';
             $po->save();
@@ -288,6 +295,9 @@ class PurchaseOrderController extends Controller
                 $this->approvalGuardService->assertCanSign($po, 'order_approver', $userId);
             } catch (InvalidArgumentException $e) {
                 return redirect()->back()->with('error', $e->getMessage())->withInput();
+            }
+            if (!$request->filled('signature_order_approver')) {
+                return redirect()->back()->with('error', __('กรุณาลงลายเซ็นผู้อนุมัติ'))->withInput();
             }
 
             try {
@@ -511,6 +521,7 @@ class PurchaseOrderController extends Controller
         $po->save();
 
         $this->finalizeApprovedPurchaseOrder($po);
+        $this->goodsReceiptService->closeFullyReceived($po, (int) \Auth::id());
 
         return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('อนุมัติใบสั่งซื้อฉุกเฉินเรียบร้อย'));
     }
@@ -524,13 +535,8 @@ class PurchaseOrderController extends Controller
         $id = decrypt($id);
         $po = PurchaseOrder::with('items')->where('parent_id', parentId())->findOrFail($id);
 
-        try {
-            $gr = $this->goodsReceiptService->confirmFromPurchaseOrder($po, (int) \Auth::id());
-
-            return redirect()->route('goods-receipt.show', encrypt($gr->id))->with('success', __('ยืนยันรับของจากใบสั่งซื้อเรียบร้อย'));
-        } catch (InvalidArgumentException $e) {
-            return redirect()->back()->with('error', $e->getMessage());
-        }
+        // รับของต้องบันทึกผลตรวจคุณภาพในใบรับของก่อนเสมอ
+        return redirect()->route('goods-receipt.create', ['from_po' => encrypt($po->id)]);
     }
 
     public function closePartial(Request $request, $id)
@@ -550,7 +556,10 @@ class PurchaseOrderController extends Controller
 
         $id = decrypt($id);
         $po = PurchaseOrder::where('parent_id', parentId())->findOrFail($id);
-        if (!in_array($po->status, ['submitted', 'emergency_pending_approval'], true)) {
+        if ($po->status === 'emergency_pending_approval') {
+            return redirect()->back()->with('error', __('ต้องอนุมัติใบสั่งซื้อฉุกเฉินก่อนปิด'));
+        }
+        if ($po->status !== 'submitted') {
             return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
         }
 

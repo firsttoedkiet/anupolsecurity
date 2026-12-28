@@ -119,7 +119,7 @@ class UniformReturnController extends Controller
         if (
             $return->approval_status !== 'approved'
             || $return->warehouse_intake_status !== 'received'
-            || ($return->finance_review_status !== 'paid' && !$return->credit_applied_to_payroll)
+            || $return->finance_review_status !== 'paid'
         ) {
             return redirect()
                 ->route('uniform-return.show', $return->id)

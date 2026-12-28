@@ -59,7 +59,7 @@
                                         <td>{{ \Illuminate\Support\Str::limit($row->name, 40) }}</td>
                                         <td>{{ \Illuminate\Support\Str::limit($row->company_name, 40) }}</td>
                                         <td>{{ $row->phone }}</td>
-                                        <td>{{ \Illuminate\Support\Str::limit($row->place_type, 36) }}</td>
+                                        <td>{{ filled($row->place_type) ? \Illuminate\Support\Str::limit(__($row->place_type), 36) : '-' }}</td>
                                         <td>{{ $row->created_at?->format('d/m/Y H:i') ?? '-' }}</td>
                                         <td>
                                             @can('show website quote request')

@@ -21,6 +21,7 @@ import { useNavigate } from "react-router-dom";
 import { Scanner } from "@yudiel/react-qr-scanner";
 import { HttpContext, MainContext } from "@/context/Context";
 import AppLayout from "@/_layout/Applayout";
+import { useWarehouseLang } from "@/utils/warehouseI18n";
 
 // Design tokens: industrial handheld warehouse scanner
 const INK_NAVY = "#0C1B2A";
@@ -60,6 +61,7 @@ const StockScan = () => {
   const navigate = useNavigate();
   const { Get, Post } = useContext(HttpContext);
   const { AddAlert } = useContext(MainContext);
+  const { lang, setLang, t } = useWarehouseLang();
 
   const [cameraOpen, setCameraOpen] = useState(true);
   const [viewfinderExpanded, setViewfinderExpanded] = useState(true);
@@ -82,7 +84,7 @@ const StockScan = () => {
   const lookupItem = async (rawCode: string) => {
     const code = rawCode.trim();
     if (!code) {
-      setLookupError("กรุณาพิมพ์หรือสแกนรหัสสินค้าก่อนค้นหา");
+      setLookupError(t("กรุณาพิมพ์หรือสแกนรหัสของก่อนค้นหา", "Type or scan an item code first"));
       return;
     }
 
@@ -102,13 +104,19 @@ const StockScan = () => {
         setItem(null);
         setCanTransact(false);
         setLookupError(
-          res?.data?.message || `ไม่พบรหัส "${code}" ตรวจสอบรหัสแล้วลองสแกนหรือค้นหาใหม่`
+          res?.data?.message || t(
+            `ไม่พบรหัส "${code}" ลองเช็ครหัสแล้วสแกนหรือค้นหาใหม่`,
+            `Code "${code}" not found. Check the code and try again.`
+          )
         );
       }
     } catch (err: any) {
       const msg =
         err?.response?.data?.message ||
-        `ไม่พบรหัส "${code}" ตรวจสอบรหัสแล้วลองสแกนหรือค้นหาใหม่`;
+        t(
+          `ไม่พบรหัส "${code}" ลองเช็ครหัสแล้วสแกนหรือค้นหาใหม่`,
+          `Code "${code}" not found. Check the code and try again.`
+        );
       setItem(null);
       setCanTransact(false);
       setLookupError(msg);
@@ -163,11 +171,11 @@ const StockScan = () => {
         );
         AddAlert(
           action === "receive"
-            ? `บันทึกรับเข้า ${qty} ชิ้นแล้ว`
-            : `บันทึกจ่ายออก ${qty} ชิ้นแล้ว`,
+            ? t(`บันทึกรับเข้า ${qty} ชิ้นแล้ว`, `Checked in ${qty} item(s)`)
+            : t(`บันทึกเบิกออก ${qty} ชิ้นแล้ว`, `Checked out ${qty} item(s)`),
           "success"
         );
-        const nowStr = new Date().toLocaleTimeString("th-TH", {
+        const nowStr = new Date().toLocaleTimeString(lang === "en" ? "en-US" : "th-TH", {
           hour: "2-digit",
           minute: "2-digit",
           second: "2-digit",
@@ -189,11 +197,11 @@ const StockScan = () => {
         setQuantity(1);
         setNote("");
       } else {
-        AddAlert(res?.data?.message || "ไม่สามารถบันทึกรายการได้", "error");
+        AddAlert(res?.data?.message || t("บันทึกรายการไม่สำเร็จ", "Could not save"), "error");
       }
     } catch (err: any) {
       AddAlert(
-        err?.response?.data?.message || "ไม่สามารถเชื่อมต่อระบบได้ กรุณาลองอีกครั้ง",
+        err?.response?.data?.message || t("เชื่อมต่อระบบไม่ได้ กรุณาลองอีกครั้ง", "Connection failed. Please try again."),
         "error"
       );
     } finally {
@@ -227,32 +235,53 @@ const StockScan = () => {
               sx={{ px: 2, py: 1.25 }}
             >
               <Typography sx={{ fontSize: 16, fontWeight: 700, letterSpacing: "-0.01em" }}>
-                สแกน QR สินค้า
+                {t("สแกนคิวอาร์โค้ด", "Scan QR Code")}
               </Typography>
-              {viewfinderExpanded && (
-                <ButtonBase
-                  onClick={() => {
-                    setCameraError(null);
-                    setCameraOpen((prev) => !prev);
-                  }}
-                  sx={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 0.75,
-                    px: 1.5,
-                    py: 0.6,
-                    borderRadius: 99,
-                    bgcolor: STAGE_FIELD,
-                    color: "#E2E8F0",
-                    fontSize: 13,
-                    fontWeight: 600,
-                    "&:focus-visible": { outline: `2px solid ${RETICLE_CYAN}`, outlineOffset: 2 },
-                  }}
-                >
-                  {cameraOpen ? <VideocamOff sx={{ fontSize: 16 }} /> : <Videocam sx={{ fontSize: 16 }} />}
-                  <span>{cameraOpen ? "ปิดกล้อง" : "เปิดกล้อง"}</span>
-                </ButtonBase>
-              )}
+              <Stack direction="row" alignItems="center" spacing={1}>
+                <Box sx={{ display: "inline-flex", bgcolor: STAGE_FIELD, borderRadius: 99, p: "2px", border: "1px solid rgba(255,255,255,0.12)" }}>
+                  {(["th", "en"] as const).map((code) => (
+                    <ButtonBase
+                      key={code}
+                      onClick={() => setLang(code)}
+                      sx={{
+                        px: 1.1,
+                        py: 0.35,
+                        borderRadius: 99,
+                        fontSize: 11,
+                        fontWeight: 700,
+                        bgcolor: lang === code ? SIGNAL_IN : "transparent",
+                        color: lang === code ? "#FFFFFF" : "#94A3B8",
+                      }}
+                    >
+                      {code.toUpperCase()}
+                    </ButtonBase>
+                  ))}
+                </Box>
+                {viewfinderExpanded && (
+                  <ButtonBase
+                    onClick={() => {
+                      setCameraError(null);
+                      setCameraOpen((prev) => !prev);
+                    }}
+                    sx={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 0.75,
+                      px: 1.5,
+                      py: 0.6,
+                      borderRadius: 99,
+                      bgcolor: STAGE_FIELD,
+                      color: "#E2E8F0",
+                      fontSize: 13,
+                      fontWeight: 600,
+                      "&:focus-visible": { outline: `2px solid ${RETICLE_CYAN}`, outlineOffset: 2 },
+                    }}
+                  >
+                    {cameraOpen ? <VideocamOff sx={{ fontSize: 16 }} /> : <Videocam sx={{ fontSize: 16 }} />}
+                    <span>{cameraOpen ? t("ปิดกล้อง", "Camera Off") : t("เปิดกล้อง", "Camera On")}</span>
+                  </ButtonBase>
+                )}
+              </Stack>
             </Stack>
 
             {/* Collapsible Camera Viewfinder / Compact Active Strip */}
@@ -262,7 +291,10 @@ const StockScan = () => {
                   <Scanner
                     onScan={handleScanDetect}
                     onError={() =>
-                      setCameraError("เปิดกล้องไม่สำเร็จ อนุญาตสิทธิ์กล้องในเบราว์เซอร์หรือพิมพ์รหัสสินค้าด้านล่าง")
+                      setCameraError(t(
+                        "เปิดกล้องไม่ได้ กรุณาอนุญาตการใช้กล้อง หรือพิมพ์รหัสของด้านล่าง",
+                        "Camera could not open. Allow camera access or type the code below."
+                      ))
                     }
                     constraints={{ facingMode: { ideal: "environment" } }}
                     components={{ finder: false, torch: true, zoom: true }}
@@ -368,7 +400,7 @@ const StockScan = () => {
                   }}
                 >
                   <VideocamOff sx={{ fontSize: 18 }} />
-                  <Typography sx={{ fontSize: 13 }}>ปิดกล้องอยู่ กดเปิดกล้องเพื่อสแกน QR</Typography>
+                  <Typography sx={{ fontSize: 13 }}>{t("ปิดกล้องอยู่ กดเปิดกล้องเพื่อสแกนคิวอาร์โค้ด", "Camera is off. Tap Camera On to scan.")}</Typography>
                 </Box>
               )
             ) : (
@@ -392,7 +424,7 @@ const StockScan = () => {
                     pr: 1.5,
                   }}
                 >
-                  กำลังแสดง: <Box component="span" sx={{ color: "#FFFFFF", fontWeight: 700 }}>{item?.equipment_code}</Box>
+                  {t("กำลังดู:", "Showing:")} <Box component="span" sx={{ color: "#FFFFFF", fontWeight: 700 }}>{item?.equipment_code}</Box>
                 </Typography>
                 <ButtonBase
                   onClick={handleScanNext}
@@ -412,7 +444,7 @@ const StockScan = () => {
                   }}
                 >
                   <QrCodeScanner sx={{ fontSize: 16 }} />
-                  <span>สแกนชิ้นถัดไป</span>
+                  <span>{t("สแกนชิ้นถัดไป", "Scan Next")}</span>
                 </ButtonBase>
               </Stack>
             )}
@@ -431,7 +463,7 @@ const StockScan = () => {
               <TextField
                 fullWidth
                 size="small"
-                placeholder="พิมพ์รหัสสินค้า เช่น EQ-0004"
+                placeholder={t("พิมพ์รหัสของ เช่น EQ-0004", "Type item code, e.g. EQ-0004")}
                 value={codeInput}
                 onChange={(e) => setCodeInput(e.target.value)}
                 onKeyDown={(e) => {
@@ -473,7 +505,7 @@ const StockScan = () => {
                   textTransform: "none",
                 }}
               >
-                ค้นหา
+                {t("ค้นหา", "Find")}
               </Button>
             </Box>
           </Box>
@@ -524,7 +556,7 @@ const StockScan = () => {
                           fontVariantNumeric: "tabular-nums",
                         }}
                       >
-                        รหัส {item.equipment_code}
+                        {t("รหัส", "Code")} {item.equipment_code}
                       </Box>
                       {item.warehouse_name && (
                         <Box
@@ -538,7 +570,7 @@ const StockScan = () => {
                             fontWeight: 600,
                           }}
                         >
-                          คลัง {item.warehouse_name}
+                          {t("คลัง", "Warehouse")} {item.warehouse_name}
                         </Box>
                       )}
                       {item.size && (
@@ -553,7 +585,7 @@ const StockScan = () => {
                             fontWeight: 600,
                           }}
                         >
-                          ขนาด {item.size}
+                          {t("ขนาด", "Size")} {item.size}
                         </Box>
                       )}
                     </Stack>
@@ -573,7 +605,7 @@ const StockScan = () => {
                         {item.quantity}
                       </Typography>
                       <Typography sx={{ fontSize: 11, color: MUTED_INK, fontWeight: 600, mt: 0.5 }}>
-                        คงเหลือ
+                        {t("เหลืออยู่", "In Stock")}
                       </Typography>
                     </Box>
                   )}
@@ -586,7 +618,7 @@ const StockScan = () => {
                     {/* 2-Segment Receive / Issue Toggle */}
                     <Box
                       role="tablist"
-                      aria-label="ประเภทรายการ"
+                      aria-label={t("เลือกทำรายการ", "Choose action")}
                       sx={{
                         display: "grid",
                         gridTemplateColumns: "1fr 1fr",
@@ -611,7 +643,7 @@ const StockScan = () => {
                           "&:focus-visible": { outline: `2px solid ${SIGNAL_IN}`, outlineOffset: 2 },
                         }}
                       >
-                        รับเข้าคลัง
+                        {t("รับของเข้า", "Check In")}
                       </ButtonBase>
                       <ButtonBase
                         role="tab"
@@ -628,18 +660,18 @@ const StockScan = () => {
                           "&:focus-visible": { outline: `2px solid ${SIGNAL_OUT}`, outlineOffset: 2 },
                         }}
                       >
-                        จ่ายออกคลัง
+                        {t("เบิกออก", "Check Out")}
                       </ButtonBase>
                     </Box>
 
                     {/* Single-Row Quantity Stepper */}
                     <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
                       <Typography sx={{ fontSize: 15, fontWeight: 700, color: INK_NAVY }}>
-                        จำนวน
+                        {t("จำนวน", "Quantity")}
                       </Typography>
                       <Stack direction="row" alignItems="center" spacing={1}>
                         <IconButton
-                          aria-label="ลดจำนวน"
+                          aria-label={t("ลดจำนวน", "Decrease quantity")}
                           onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                           sx={{
                             minWidth: 44,
@@ -662,7 +694,7 @@ const StockScan = () => {
                           }}
                           inputProps={{
                             min: 1,
-                            "aria-label": "จำนวนชิ้น",
+                            "aria-label": t("จำนวนชิ้น", "Item count"),
                             style: {
                               textAlign: "center",
                               fontWeight: 800,
@@ -682,7 +714,7 @@ const StockScan = () => {
                           }}
                         />
                         <IconButton
-                          aria-label="เพิ่มจำนวน"
+                          aria-label={t("เพิ่มจำนวน", "Increase quantity")}
                           onClick={() => setQuantity((q) => q + 1)}
                           sx={{
                             minWidth: 44,
@@ -702,7 +734,7 @@ const StockScan = () => {
                     <TextField
                       fullWidth
                       size="small"
-                      placeholder="หมายเหตุ (ถ้ามี)"
+                      placeholder={t("หมายเหตุ (ถ้ามี)", "Note (optional)")}
                       value={note}
                       onChange={(e) => setNote(e.target.value)}
                       sx={{
@@ -738,8 +770,8 @@ const StockScan = () => {
                       }}
                     >
                       {action === "receive"
-                        ? `บันทึกรับเข้า ${quantity} ชิ้น`
-                        : `บันทึกจ่ายออก ${quantity} ชิ้น`}
+                        ? t(`บันทึกรับเข้า ${quantity} ชิ้น`, `Check In ${quantity}`)
+                        : t(`บันทึกเบิกออก ${quantity} ชิ้น`, `Check Out ${quantity}`)}
                     </Button>
                   </>
                 )}
@@ -748,7 +780,10 @@ const StockScan = () => {
               !lookupError && (
                 <Box sx={{ px: 2, py: 3.5, textAlign: "center" }}>
                   <Typography sx={{ fontSize: 14, color: MUTED_INK, lineHeight: 1.55 }}>
-                    ส่องกล้องไปที่สติกเกอร์ QR บนสินค้า หรือพิมพ์รหัสสินค้าด้านบนเพื่อเริ่มทำรายการ
+                    {t(
+                      "ส่องกล้องไปที่สติกเกอร์คิวอาร์โค้ด หรือพิมพ์รหัสของด้านบนเพื่อเริ่มทำรายการ",
+                      "Point the camera at a QR sticker, or type the item code above to start."
+                    )}
                   </Typography>
                 </Box>
               )
@@ -767,7 +802,7 @@ const StockScan = () => {
                   fontVariantNumeric: "tabular-nums",
                 }}
               >
-                รายการรอบนี้ ({scanLog.length})
+                {t(`รายการรอบนี้ (${scanLog.length})`, `Done in this session (${scanLog.length})`)}
               </Typography>
               <Box sx={{ bgcolor: "#FFFFFF", borderTop: `1px solid ${HAIRLINE}`, borderBottom: `1px solid ${HAIRLINE}` }}>
                 {scanLog.map((entry, idx) => (
@@ -795,7 +830,7 @@ const StockScan = () => {
                         </Typography>
                         {typeof entry.newStock === "number" && (
                           <Typography sx={{ fontSize: 12, color: MUTED_INK, fontVariantNumeric: "tabular-nums" }}>
-                            คงเหลือ {entry.newStock}
+                            {t("เหลือ", "Stock")} {entry.newStock}
                           </Typography>
                         )}
                       </Stack>

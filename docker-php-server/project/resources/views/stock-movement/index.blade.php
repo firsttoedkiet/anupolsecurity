@@ -194,7 +194,7 @@
                                 <div class="col-md-6">
                                     <label class="form-label">{{ __('เดือน') }}</label>
                                     <select name="month" class="form-select basic-select">
-                                        @foreach ([1=>'มกราคม',2=>'กุมภาพันธ์',3=>'มีนาคม',4=>'เมษายน',5=>'พฤษภาคม',6=>'มิถุนายน',7=>'กรกฎาคม',8=>'สิงหาคม',9=>'กันยายน',10=>'ตุลาคม',11=>'พฤศจิกายน',12=>'ธันวาคม'] as $mn => $name)
+                                        @foreach ([1=>__('มกราคม'),2=>__('กุมภาพันธ์'),3=>__('มีนาคม'),4=>__('เมษายน'),5=>__('พฤษภาคม'),6=>__('มิถุนายน'),7=>__('กรกฎาคม'),8=>__('สิงหาคม'),9=>__('กันยายน'),10=>__('ตุลาคม'),11=>__('พฤศจิกายน'),12=>__('ธันวาคม')] as $mn => $name)
                                             <option value="{{ $mn }}" {{ $scMonth === $mn ? 'selected' : '' }}>{{ $name }}</option>
                                         @endforeach
                                     </select>
@@ -203,7 +203,7 @@
                                     <label class="form-label">{{ __('ปี (ค.ศ.)') }}</label>
                                     <select name="year" class="form-select basic-select">
                                         @for ($y = now()->year + 1; $y >= now()->year - 5; $y--)
-                                            <option value="{{ $y }}" {{ $scYear === $y ? 'selected' : '' }}>{{ $y }} (พ.ศ. {{ $y + 543 }})</option>
+                                            <option value="{{ $y }}" {{ $scYear === $y ? 'selected' : '' }}>{{ $y }} ({{ __('พ.ศ.') }} {{ $y + 543 }})</option>
                                         @endfor
                                     </select>
                                 </div>

@@ -304,7 +304,7 @@
                                 <td>{{ $i->stockItem?->equipment_code }}</td>
                                 <td>{{ $i->stockItem?->name }} @if($i->stockItem?->size)({{ $i->stockItem->size }})@endif</td>
                                 <td class="sr-text-center">{{ number_format($i->quantity) }}</td>
-                                <td class="sr-text-center">{{ $i->unit ?? 'ชิ้น' }}</td>
+                                <td class="sr-text-center">{{ $i->unit ?? __('ชิ้น') }}</td>
                                 <td class="sr-text-center">{{ number_format($i->unit_price, 2) }}</td>
                                 <td class="sr-text-center">{{ number_format($i->quantity * $i->unit_price, 2) }}</td>
                                 <td>{{ $i->remark ?? '-' }}</td>
@@ -357,9 +357,9 @@
                             <td class="sr-name-cell">&nbsp;</td>
                         </tr>
                         <tr>
-                            <td class="sr-date-cell">วันที่....................</td>
-                            <td class="sr-date-cell">วันที่....................</td>
-                            <td class="sr-date-cell">วันที่....................</td>
+                            <td class="sr-date-cell">{{ __('วันที่') }}....................</td>
+                            <td class="sr-date-cell">{{ __('วันที่') }}....................</td>
+                            <td class="sr-date-cell">{{ __('วันที่') }}....................</td>
                         </tr>
                     </tbody>
                 </table>

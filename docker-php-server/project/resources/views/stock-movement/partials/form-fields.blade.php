@@ -19,7 +19,7 @@
             <option value="">{{ __('Select') }}</option>
             @foreach ($stockItems as $item)
                 <option value="{{ $item->id }}" {{ (string) old('stock_item_id', optional($movementModel)->stock_item_id) === (string) $item->id ? 'selected' : '' }} data-warehouse-id="{{ $item->warehouse_id }}" data-quantity="{{ $item->quantity }}" data-warehouse-name="{{ $item->warehouse?->name ?? '' }}">
-                    {{ $item->equipment_code }} - {{ $item->name }}@if ($item->size) ({{ $item->size }}) @endif - {{ $item->warehouse?->name ?? '-' }} (ยอด: {{ $item->quantity }})
+                    {{ $item->equipment_code }} - {{ $item->name }}@if ($item->size) ({{ $item->size }}) @endif - {{ $item->warehouse?->name ?? '-' }} ({{ __('ยอด') }}: {{ $item->quantity }})
                 </option>
             @endforeach
         </select>

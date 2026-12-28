@@ -119,7 +119,7 @@
                         var row = '<tr class="item-row">';
                         row += '<td class="row-num">' + (idx+1) + '</td>';
                         row += '<td>' + it.name + '<input type="hidden" name="items['+idx+'][stock_item_id]" value="'+it.id+'"></td>';
-                        row += '<td>' + (it.unit || 'ชิ้น') + '</td>';
+                        row += '<td>' + (it.unit || @json(__('ชิ้น'))) + '</td>';
                         row += '<td class="qty-total">' + total + '</td>';
                         row += '<td><input type="number" name="items['+idx+'][quantity_normal]" class="form-control form-control-sm qty-normal" min="0" value="'+total+'" data-total="'+total+'"></td>';
                         row += '<td><input type="number" name="items['+idx+'][quantity_damaged]" class="form-control form-control-sm qty-damaged" min="0" value="0"></td>';

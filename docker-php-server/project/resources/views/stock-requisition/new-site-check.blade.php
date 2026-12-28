@@ -85,7 +85,7 @@
                             <div class="row g-3 mb-3">
                                 <div class="col-md-5">
                                     <label class="form-label">{{ __('แผนก / หน่วยงานใหม่') }}</label>
-                                    <input type="text" name="department" class="form-control" value="เปิดหน่วยงานใหม่">
+                                    <input type="text" name="department" class="form-control" value="{{ __('เปิดหน่วยงานใหม่') }}">
                                 </div>
                             </div>
                             <div class="table-responsive">
@@ -125,7 +125,7 @@
                             @if ($hasShortage)
                                 <button type="submit" class="btn btn-warning">
                                     <i class="ti ti-file-plus align-text-bottom"></i>
-                                    {{ __('สร้างใบขอซื้อ (PR) เฉพาะส่วนที่ขาด') }}
+                                    {{ __('ขอซื้อของที่ขาดเพิ่ม') }}
                                 </button>
                             @endif
                         </form>

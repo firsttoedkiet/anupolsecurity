@@ -37,18 +37,19 @@ import {
 import { useNavigate, useParams } from "react-router-dom";
 import { HttpContext, MainContext } from "@/context/Context";
 import AppLayout from "@/_layout/Applayout";
+import { useWarehouseLang } from "@/utils/warehouseI18n";
 
-const statusConfig: Record<string, { label: string; color: string; bg: string }> = {
-  draft: { label: "แบบร่าง", color: "#757575", bg: "#e0e0e0" },
-  pending: { label: "รออนุมัติ", color: "#ed6c02", bg: "#fff3e0" },
-  submitted: { label: "รอเอกสารแนบ", color: "#e65100", bg: "#fff3e0" },
-  pending_executive_approval: { label: "รอผู้บริหารอนุมัติ", color: "#0277bd", bg: "#e1f5fe" },
-  approved: { label: "อนุมัติแล้ว", color: "#2ca58d", bg: "rgba(44,165,141,0.15)" },
-  partially_disbursed: { label: "จ่ายบางส่วน", color: "#0288d1", bg: "#e1f5fe" },
-  disbursed: { label: "จ่ายแล้ว", color: "#7b1fa2", bg: "#f3e5f5" },
-  completed: { label: "รับแล้ว", color: "#2ca58d", bg: "rgba(44,165,141,0.15)" },
-  rejected: { label: "ปฏิเสธ", color: "#c62828", bg: "#ffebee" },
-};
+const getStatusMap = (t: (th: string, en: string) => string): Record<string, { label: string; color: string; bg: string }> => ({
+  draft: { label: t("แบบร่าง", "Draft"), color: "#757575", bg: "#e0e0e0" },
+  pending: { label: t("รออนุมัติ", "Waiting for Approval"), color: "#ed6c02", bg: "#fff3e0" },
+  submitted: { label: t("รอแนบเอกสาร", "Waiting for Signed Form"), color: "#e65100", bg: "#fff3e0" },
+  pending_executive_approval: { label: t("รอผู้บริหารอนุมัติ", "Waiting for Boss Approval"), color: "#0277bd", bg: "#e1f5fe" },
+  approved: { label: t("อนุมัติแล้ว", "Approved"), color: "#2ca58d", bg: "rgba(44,165,141,0.15)" },
+  partially_disbursed: { label: t("จ่ายบางส่วนแล้ว", "Partially Handed Out"), color: "#0288d1", bg: "#e1f5fe" },
+  disbursed: { label: t("จ่ายของแล้ว", "Handed Out"), color: "#7b1fa2", bg: "#f3e5f5" },
+  completed: { label: t("รับของแล้ว", "Received"), color: "#2ca58d", bg: "rgba(44,165,141,0.15)" },
+  rejected: { label: t("ไม่อนุมัติ", "Rejected"), color: "#c62828", bg: "#ffebee" },
+});
 
 const StockRequisitionDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -56,6 +57,7 @@ const StockRequisitionDetail = () => {
   const theme = useTheme();
   const { Get, Post, PostForm } = useContext(HttpContext);
   const { AddAlert } = useContext(MainContext);
+  const { lang, setLang, t } = useWarehouseLang();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [loading, setLoading] = useState(true);
@@ -79,11 +81,11 @@ const StockRequisitionDetail = () => {
       if (res.data.success) {
         setDetail(res.data.data);
       } else {
-        AddAlert("ไม่พบข้อมูล", "error");
+        AddAlert(t("ไม่พบข้อมูลใบเบิก", "Request not found"), "error");
         navigate("/stock-requisition-management");
       }
     } catch (error) {
-      AddAlert("เกิดข้อผิดพลาดในการโหลดข้อมูล", "error");
+      AddAlert(t("โหลดข้อมูลไม่สำเร็จ", "Could not load details"), "error");
       navigate("/stock-requisition-management");
     } finally {
       setLoading(false);
@@ -98,7 +100,7 @@ const StockRequisitionDetail = () => {
     if (e.target.files?.[0]) {
       const file = e.target.files[0];
       if (file.size > 5 * 1024 * 1024) {
-        AddAlert("ไฟล์มีขนาดเกิน 5MB", "error");
+        AddAlert(t("ไฟล์ใหญ่เกิน 5MB", "File is larger than 5MB"), "error");
         return;
       }
       setSignedFile(file);
@@ -107,7 +109,7 @@ const StockRequisitionDetail = () => {
 
   const handleUploadSigned = async () => {
     if (!id || !signedFile) {
-      AddAlert("กรุณาเลือกรูปหรือไฟล์", "error");
+      AddAlert(t("กรุณาเลือกรูปหรือไฟล์", "Please choose a photo or file"), "error");
       return;
     }
     try {
@@ -116,15 +118,15 @@ const StockRequisitionDetail = () => {
       fd.append("signed_attachment", signedFile);
       const res = await PostForm(`stock-requisition/manager/${id}/upload-signed`, fd);
       if (res.data.success) {
-        AddAlert("แนบเอกสารเซ็นแล้วเรียบร้อย", "success");
+        AddAlert(t("แนบเอกสารที่เซ็นแล้วเรียบร้อย", "Signed form attached"), "success");
         setDetail(res.data.data);
         setSignedFile(null);
         if (fileInputRef.current) fileInputRef.current.value = "";
       } else {
-        AddAlert(res.data.message || "อัปโหลดไม่สำเร็จ", "error");
+        AddAlert(res.data.message || t("อัปโหลดไม่สำเร็จ", "Upload failed"), "error");
       }
     } catch (error: any) {
-      AddAlert(error?.response?.data?.message || "เกิดข้อผิดพลาด", "error");
+      AddAlert(error?.response?.data?.message || t("เกิดข้อผิดพลาด", "Something went wrong"), "error");
     } finally {
       setUploading(false);
     }
@@ -136,14 +138,14 @@ const StockRequisitionDetail = () => {
       setDisbursing(true);
       const res = await Post(`stock-requisition/manager/${id}/disburse`, {});
       if (res.data.success) {
-        AddAlert("จ่ายสินค้าเรียบร้อย", "success");
+        AddAlert(t("จ่ายของเรียบร้อยแล้ว", "Items handed out"), "success");
         setDetail(res.data.data);
         setConfirmDisburseOpen(false);
       } else {
-        AddAlert(res.data.message || "ไม่สำเร็จ", "error");
+        AddAlert(res.data.message || t("ทำรายการไม่สำเร็จ", "Action failed"), "error");
       }
     } catch (error: any) {
-      AddAlert(error?.response?.data?.message || "เกิดข้อผิดพลาด", "error");
+      AddAlert(error?.response?.data?.message || t("เกิดข้อผิดพลาด", "Something went wrong"), "error");
     } finally {
       setDisbursing(false);
     }
@@ -155,15 +157,15 @@ const StockRequisitionDetail = () => {
       setConfirmingReceipt(true);
       const res = await Post(`stock-requisition/manager/${id}/confirm-receipt`, {});
       if (res.data.success) {
-        AddAlert("ยืนยันได้รับสินค้าครบถ้วนเรียบร้อย", "success");
+        AddAlert(t("ยืนยันรับของครบเรียบร้อย", "Confirmed all items received"), "success");
         setDetail(res.data.data);
         setConfirmReceiptOpen(false);
         await loadDetail();
       } else {
-        AddAlert(res.data.message || "ไม่สามารถยืนยันการรับสินค้าได้", "error");
+        AddAlert(res.data.message || t("ยืนยันรับของไม่สำเร็จ", "Could not confirm receipt"), "error");
       }
     } catch (error: any) {
-      AddAlert(error?.response?.data?.message || "เกิดข้อผิดพลาดในการยืนยันรับสินค้า", "error");
+      AddAlert(error?.response?.data?.message || t("เกิดข้อผิดพลาดในการยืนยันรับของ", "Could not confirm receipt"), "error");
     } finally {
       setConfirmingReceipt(false);
     }
@@ -173,7 +175,7 @@ const StockRequisitionDetail = () => {
     if (!id) return;
     const trimmedNotes = discrepancyNotes.trim();
     if (!trimmedNotes) {
-      AddAlert("กรุณาระบุรายละเอียดสินค้าที่ไม่ครบหรือผิดรายการ", "error");
+      AddAlert(t("กรุณาบอกว่าของขาดหรือได้ผิดชิ้น", "Please tell us what is missing or wrong"), "error");
       return;
     }
     try {
@@ -183,17 +185,17 @@ const StockRequisitionDetail = () => {
         discrepancy_notes: trimmedNotes,
       });
       if (res.data.success) {
-        AddAlert("ส่งรายงานปัญหาการรับสินค้าเรียบร้อย", "success");
+        AddAlert(t("ส่งแจ้งปัญหาเรียบร้อยแล้ว", "Problem report sent"), "success");
         setDetail(res.data.data);
         setDiscrepancyOpen(false);
         setDiscrepancyNotes("");
         setDiscrepancyType("shortage");
         await loadDetail();
       } else {
-        AddAlert(res.data.message || "ไม่สามารถส่งรายงานปัญหาได้", "error");
+        AddAlert(res.data.message || t("ส่งแจ้งปัญหาไม่สำเร็จ", "Could not send report"), "error");
       }
     } catch (error: any) {
-      AddAlert(error?.response?.data?.message || "เกิดข้อผิดพลาดในการแจ้งปัญหา", "error");
+      AddAlert(error?.response?.data?.message || t("เกิดข้อผิดพลาดในการแจ้งปัญหา", "Could not send report"), "error");
     } finally {
       setReportingDiscrepancy(false);
     }
@@ -215,6 +217,7 @@ const StockRequisitionDetail = () => {
       ? detail.can_report_discrepancy
       : canConfirmReceiptAction;
 
+  const statusConfig = getStatusMap(t);
   const getStatusConfig = (status: string) =>
     statusConfig[status] || { label: status, color: "#757575", bg: "#e0e0e0" };
 
@@ -241,7 +244,7 @@ const StockRequisitionDetail = () => {
         showHeader={true}
         showBackButton={true}
         onBackClick={() => navigate(-1)}
-        title="รายละเอียดใบเบิก"
+        title={t("รายละเอียดใบเบิก", "Request Details")}
         containerSx={{ backgroundColor: isDarkLoading ? "#10221e" : "#f6f8f8" }}
       >
         <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: 200 }}>
@@ -265,7 +268,7 @@ const StockRequisitionDetail = () => {
       showBottomNav={true}
       showBackButton={true}
       onBackClick={() => navigate(-1)}
-      title="รายละเอียดใบเบิก"
+      title={t("รายละเอียดใบเบิก", "Request Details")}
       containerSx={{ backgroundColor: isDark ? "#10221e" : "#f6f8f8" }}
       contentSx={{
         pt: 1,
@@ -275,6 +278,32 @@ const StockRequisitionDetail = () => {
       }}
     >
       <Box sx={{ px: 2 }}>
+        <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 1 }}>
+          <Box sx={{ display: "inline-flex", bgcolor: isDark ? "rgba(255,255,255,0.08)" : "rgba(10,35,66,0.06)", borderRadius: "99px", p: "2px", border: "1px solid rgba(44,165,141,0.25)" }}>
+            {(["th", "en"] as const).map((code) => (
+              <Box
+                key={code}
+                component="button"
+                type="button"
+                onClick={() => setLang(code)}
+                sx={{
+                  border: "none",
+                  cursor: "pointer",
+                  px: 1.25,
+                  py: 0.35,
+                  borderRadius: "99px",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  bgcolor: lang === code ? "#2ca58d" : "transparent",
+                  color: lang === code ? "#fff" : secondaryColor,
+                  transition: "all 0.15s ease",
+                }}
+              >
+                {code.toUpperCase()}
+              </Box>
+            ))}
+          </Box>
+        </Box>
         <Paper
           elevation={0}
           sx={{
@@ -303,45 +332,45 @@ const StockRequisitionDetail = () => {
           </Box>
 
           <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-            <Typography sx={{ fontSize: 14, color: secondaryColor }}><strong>ผู้เบิก:</strong> {detail.requester_name}</Typography>
-            <Typography sx={{ fontSize: 14, color: secondaryColor }}><strong>ตำแหน่ง:</strong> {detail.requester_position || "-"}</Typography>
-            <Typography sx={{ fontSize: 14, color: secondaryColor }}><strong>สังกัด:</strong> {detail.requester_affiliation || "-"}</Typography>
-            <Typography sx={{ fontSize: 14, color: secondaryColor }}><strong>วัตถุประสงค์:</strong> {detail.purpose_label}{detail.purpose_other ? ` (${detail.purpose_other})` : ""}</Typography>
-            <Typography sx={{ fontSize: 14, color: secondaryColor }}><strong>คลัง:</strong> {detail.warehouse_name}</Typography>
+            <Typography sx={{ fontSize: 14, color: secondaryColor }}><strong>{t("ผู้เบิก:", "Requested by:")}</strong> {detail.requester_name}</Typography>
+            <Typography sx={{ fontSize: 14, color: secondaryColor }}><strong>{t("ตำแหน่ง:", "Role:")}</strong> {detail.requester_position || "-"}</Typography>
+            <Typography sx={{ fontSize: 14, color: secondaryColor }}><strong>{t("สังกัด:", "Team / Site:")}</strong> {detail.requester_affiliation || "-"}</Typography>
+            <Typography sx={{ fontSize: 14, color: secondaryColor }}><strong>{t("จุดประสงค์:", "Reason:")}</strong> {detail.purpose_label}{detail.purpose_other ? ` (${detail.purpose_other})` : ""}</Typography>
+            <Typography sx={{ fontSize: 14, color: secondaryColor }}><strong>{t("คลัง:", "Warehouse:")}</strong> {detail.warehouse_name}</Typography>
             {detail.delivery_method_label && (
-              <Typography sx={{ fontSize: 14, color: secondaryColor }}><strong>วิธีรับสินค้า:</strong> {detail.delivery_method_label}</Typography>
+              <Typography sx={{ fontSize: 14, color: secondaryColor }}><strong>{t("วิธีรับของ:", "Delivery:")}</strong> {detail.delivery_method_label}</Typography>
             )}
             {detail.billing_type && (
               <Typography sx={{ fontSize: 14, color: secondaryColor }}>
-                <strong>ประเภทใบเบิก:</strong>{" "}
+                <strong>{t("ประเภทใบเบิก:", "Charge Type:")}</strong>{" "}
                 {detail.billing_type === "no_charge"
-                  ? "ไม่หักค่าใช้จ่าย (No Charge)"
-                  : "คิดค่าใช้จ่าย / หักเงินเดือน"}
+                  ? t("ไม่คิดเงิน (No Charge)", "No Charge")
+                  : t("คิดเงิน / หักเงินเดือน", "Paid / Salary Deduction")}
               </Typography>
             )}
             {detail.payroll_deduction_status && (
               <Typography sx={{ fontSize: 14, color: secondaryColor }}>
-                <strong>สถานะหักเงินเดือน:</strong>{" "}
+                <strong>{t("สถานะหักเงินเดือน:", "Salary Deduction:")}</strong>{" "}
                 {detail.payroll_deduction_status === "deducted"
-                  ? "หักเงินเดือนแล้ว"
+                  ? t("หักเงินเดือนแล้ว", "Deducted")
                   : detail.payroll_deduction_status === "pending_deduction"
-                    ? "รอหักเงินเดือน"
-                    : "ไม่หักเงินเดือน"}
+                    ? t("รอหักเงินเดือน", "Pending")
+                    : t("ไม่หักเงินเดือน", "No Deduction")}
               </Typography>
             )}
-            <Typography sx={{ fontSize: 14, color: secondaryColor }}><strong>วันเบิก:</strong> {detail.requisition_date ?? detail.created_at}</Typography>
-            <Typography sx={{ fontSize: 13, color: secondaryColor, opacity: 0.85 }}><strong>สร้างเมื่อ:</strong> {detail.created_at}</Typography>
+            <Typography sx={{ fontSize: 14, color: secondaryColor }}><strong>{t("วันเบิก:", "Request Date:")}</strong> {detail.requisition_date ?? detail.created_at}</Typography>
+            <Typography sx={{ fontSize: 13, color: secondaryColor, opacity: 0.85 }}><strong>{t("สร้างเมื่อ:", "Created:")}</strong> {detail.created_at}</Typography>
           </Box>
 
           {(detail.status === "rejected" || detail.rejection_reason) && (
             <Alert severity="error" sx={{ mt: 2, borderRadius: "12px" }}>
-              <AlertTitle sx={{ fontWeight: 700, fontSize: 14 }}>คำขอเบิกถูกปฏิเสธ</AlertTitle>
+              <AlertTitle sx={{ fontWeight: 700, fontSize: 14 }}>{t("ใบเบิกนี้ไม่อนุมัติ", "Request Rejected")}</AlertTitle>
               <Typography sx={{ fontSize: 13 }}>
-                {detail.rejection_reason || "ไม่ได้ระบุเหตุผล"}
+                {detail.rejection_reason || t("ไม่ได้ระบุเหตุผล", "No reason given")}
               </Typography>
               {detail.rejected_at && (
                 <Typography sx={{ fontSize: 12, mt: 0.5, opacity: 0.8 }}>
-                  เมื่อ: {detail.rejected_at}
+                  {t("เมื่อ:", "When:")} {detail.rejected_at}
                 </Typography>
               )}
             </Alert>
@@ -349,10 +378,10 @@ const StockRequisitionDetail = () => {
 
           {(detail.is_receipt_confirmed || detail.status === "completed") && (
             <Alert severity="success" sx={{ mt: 2, borderRadius: "12px" }}>
-              <AlertTitle sx={{ fontWeight: 700, fontSize: 14 }}>ยืนยันได้รับสินค้าครบถ้วนแล้ว</AlertTitle>
+              <AlertTitle sx={{ fontWeight: 700, fontSize: 14 }}>{t("ยืนยันรับของครบแล้ว", "All Items Confirmed Received")}</AlertTitle>
               {(detail.receipt_confirmed_at || detail.received_at) && (
                 <Typography sx={{ fontSize: 12 }}>
-                  ยืนยันเมื่อ: {detail.receipt_confirmed_at || detail.received_at}
+                  {t("ยืนยันเมื่อ:", "Confirmed:")} {detail.receipt_confirmed_at || detail.received_at}
                 </Typography>
               )}
             </Alert>
@@ -365,27 +394,27 @@ const StockRequisitionDetail = () => {
             >
               <AlertTitle sx={{ fontWeight: 700, fontSize: 14 }}>
                 {detail.discrepancy_status === "resolved"
-                  ? "แก้ไขปัญหาการรับสินค้าแล้ว"
-                  : "แจ้งปัญหาการรับสินค้า (รอคลังตรวจสอบ)"}
+                  ? t("แก้ไขปัญหาเรียบร้อยแล้ว", "Problem Resolved")
+                  : t("แจ้งของไม่ครบ / ไม่ตรง (รอคลังตรวจสอบ)", "Reported Missing / Wrong Items (Checking)")}
               </AlertTitle>
               <Typography sx={{ fontSize: 13, fontWeight: 600 }}>
-                ประเภท:{" "}
+                {t("ปัญหาที่แจ้ง:", "Issue:")}{" "}
                 {detail.discrepancy_type_label ||
                   (detail.discrepancy_type === "wrong_item"
-                    ? "ได้รับสินค้าผิดรายการ"
+                    ? t("ได้ของผิดชิ้น", "Wrong item received")
                     : detail.discrepancy_type === "both"
-                      ? "ได้รับไม่ครบและไม่ตรงรายการ"
-                      : "ได้รับสินค้าไม่ครบตามใบเบิก")}
+                      ? t("ได้ของไม่ครบและผิดชิ้น", "Missing and wrong items")
+                      : t("ได้ของไม่ครบตามใบเบิก", "Missing items"))}
               </Typography>
               {detail.discrepancy_notes && (
                 <Typography sx={{ fontSize: 13, mt: 0.5 }}>
-                  รายละเอียด: {detail.discrepancy_notes}
+                  {t("รายละเอียด:", "Details:")} {detail.discrepancy_notes}
                 </Typography>
               )}
               {detail.discrepancy_reported_at && (
                 <Typography sx={{ fontSize: 12, mt: 0.5, opacity: 0.8 }}>
-                  แจ้งเมื่อ: {detail.discrepancy_reported_at}
-                  {detail.discrepancy_resolved_at ? ` • แก้ไขเมื่อ: ${detail.discrepancy_resolved_at}` : ""}
+                  {t("แจ้งเมื่อ:", "Reported:")} {detail.discrepancy_reported_at}
+                  {detail.discrepancy_resolved_at ? ` • ${t("แก้ไขเมื่อ:", "Resolved:")} ${detail.discrepancy_resolved_at}` : ""}
                 </Typography>
               )}
             </Alert>
@@ -409,7 +438,7 @@ const StockRequisitionDetail = () => {
                     "&:hover": { bgcolor: "#248f7a" },
                   }}
                 >
-                  ยืนยันได้รับสินค้าครบถ้วน
+                  {t("ยืนยันรับของครบ", "Confirm All Received")}
                 </Button>
               )}
               {canReportDiscrepancyAction && (
@@ -429,7 +458,7 @@ const StockRequisitionDetail = () => {
                     "&:hover": { borderWidth: 1.5 },
                   }}
                 >
-                  แจ้งได้รับสินค้าไม่ครบ / ผิดรายการ
+                  {t("แจ้งของไม่ครบ/ไม่ตรง", "Report Missing/Wrong Items")}
                 </Button>
               )}
             </Box>
@@ -437,29 +466,29 @@ const StockRequisitionDetail = () => {
 
           {detail.signed_attachment_url && (
             <Box sx={{ mt: 2, p: 1.5, bgcolor: "rgba(44,165,141,0.12)", borderRadius: 2, border: "1px solid rgba(44,165,141,0.2)" }}>
-              <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 0.5, color: "#2ca58d" }}>เอกสารที่เซ็นแล้ว</Typography>
+              <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 0.5, color: "#2ca58d" }}>{t("เอกสารที่เซ็นแล้ว", "Signed Form")}</Typography>
               <Box component="a" href={detail.signed_attachment_url} target="_blank" rel="noopener noreferrer" sx={{ display: "flex", alignItems: "center", gap: 0.5, color: "#2ca58d", textDecoration: "none" }}>
                 <AttachFile sx={{ fontSize: 16 }} />
-                <Typography sx={{ fontSize: 13 }}>ดูไฟล์</Typography>
+                <Typography sx={{ fontSize: 13 }}>{t("ดูไฟล์", "View File")}</Typography>
               </Box>
             </Box>
           )}
 
           {detail.received_attachment_url && (
             <Box sx={{ mt: 1.5, p: 1.5, bgcolor: "rgba(44,165,141,0.12)", borderRadius: 2, border: "1px solid rgba(44,165,141,0.2)" }}>
-              <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 0.5, color: "#2ca58d" }}>หลักฐานการรับสินค้า</Typography>
+              <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 0.5, color: "#2ca58d" }}>{t("หลักฐานการรับของ", "Receipt Photo / File")}</Typography>
               <Box component="a" href={detail.received_attachment_url} target="_blank" rel="noopener noreferrer" sx={{ display: "flex", alignItems: "center", gap: 0.5, color: "#2ca58d", textDecoration: "none" }}>
                 <AttachFile sx={{ fontSize: 16 }} />
-                <Typography sx={{ fontSize: 13 }}>ดูไฟล์</Typography>
+                <Typography sx={{ fontSize: 13 }}>{t("ดูไฟล์", "View File")}</Typography>
               </Box>
             </Box>
           )}
 
           {canUploadSigned && (
             <Box sx={{ mt: 2, p: 2, bgcolor: "rgba(44,165,141,0.08)", borderRadius: 3, border: "2px dashed", borderColor: "rgba(44,165,141,0.3)" }}>
-              <Typography sx={{ fontWeight: 600, fontSize: 15, mb: 1.5, color: labelColor }}>แนบเอกสารที่เซ็นแล้ว</Typography>
+              <Typography sx={{ fontWeight: 600, fontSize: 15, mb: 1.5, color: labelColor }}>{t("แนบเอกสารที่เซ็นแล้ว", "Attach Signed Form")}</Typography>
               <Typography sx={{ fontSize: 13, color: secondaryColor, mb: 1.5 }}>
-                อัปโหลดเอกสารที่เซ็นอนุมัติแล้ว (PDF, JPG, PNG สูงสุด 5MB)
+                {t("อัปโหลดรูปหรือไฟล์ที่เซ็นอนุมัติแล้ว (PDF, JPG, PNG ไม่เกิน 5MB)", "Upload the signed form (PDF, JPG, PNG up to 5MB)")}
               </Typography>
               <input
                 type="file"
@@ -502,7 +531,7 @@ const StockRequisitionDetail = () => {
                   }}
                 >
                   <CameraAlt sx={{ fontSize: 36, color: "#2ca58d", mb: 0.5, opacity: 0.7 }} />
-                  <Typography sx={{ fontSize: 14, color: secondaryColor }}>กดเพื่อถ่ายรูปหรือเลือกไฟล์</Typography>
+                  <Typography sx={{ fontSize: 14, color: secondaryColor }}>{t("กดเพื่อถ่ายรูปหรือเลือกไฟล์", "Tap to take a photo or choose a file")}</Typography>
                 </Box>
               )}
               <Button
@@ -515,7 +544,7 @@ const StockRequisitionDetail = () => {
                 {uploading ? (
                   <CircularProgress size={22} color="inherit" />
                 ) : (
-                  "อัปโหลดเอกสาร"
+                  t("อัปโหลดเอกสาร", "Upload File")
                 )}
               </Button>
             </Box>
@@ -529,13 +558,13 @@ const StockRequisitionDetail = () => {
               onClick={() => setConfirmDisburseOpen(true)}
               sx={{ mt: 2, py: 1.5, borderRadius: 3, fontSize: 16, fontWeight: 700, bgcolor: "#2ca58d", "&:hover": { bgcolor: "#248f7a" } }}
             >
-              จ่ายสินค้า
+              {t("จ่ายของ", "Hand Out Items")}
             </Button>
           )}
         </Paper>
 
         <Typography sx={{ fontWeight: 700, fontSize: 15, mb: 1.5, color: labelColor }}>
-          รายการสินค้า {detail.items?.length ? `(${detail.items.length} รายการ)` : ""}
+          {t("รายการของที่เบิก", "Items")} {detail.items?.length ? `(${detail.items.length} ${t("รายการ", "items")})` : ""}
         </Typography>
         <TableContainer
           component={Paper}
@@ -554,12 +583,12 @@ const StockRequisitionDetail = () => {
             <TableHead>
               <TableRow sx={{ bgcolor: "rgba(44,165,141,0.12)" }}>
                 <TableCell sx={{ fontWeight: 700, fontSize: 12, bgcolor: "rgba(44,165,141,0.12)", color: labelColor }}>
-                  ลำดับ
+                  {t("#", "#")}
                 </TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12, bgcolor: "rgba(44,165,141,0.12)", color: labelColor }}>รหัส/รายการ</TableCell>
-                <TableCell align="center" sx={{ fontWeight: 700, fontSize: 12, bgcolor: "rgba(44,165,141,0.12)", color: labelColor }}>จำนวน</TableCell>
-                <TableCell align="right" sx={{ fontWeight: 700, fontSize: 12, bgcolor: "rgba(44,165,141,0.12)", color: labelColor }}>ราคา/หน่วย</TableCell>
-                <TableCell align="right" sx={{ fontWeight: 700, fontSize: 12, bgcolor: "rgba(44,165,141,0.12)", color: labelColor }}>รวม</TableCell>
+                <TableCell sx={{ fontWeight: 700, fontSize: 12, bgcolor: "rgba(44,165,141,0.12)", color: labelColor }}>{t("รหัส/รายการ", "Item")}</TableCell>
+                <TableCell align="center" sx={{ fontWeight: 700, fontSize: 12, bgcolor: "rgba(44,165,141,0.12)", color: labelColor }}>{t("จำนวน", "Qty")}</TableCell>
+                <TableCell align="right" sx={{ fontWeight: 700, fontSize: 12, bgcolor: "rgba(44,165,141,0.12)", color: labelColor }}>{t("ราคา/ชิ้น", "Price")}</TableCell>
+                <TableCell align="right" sx={{ fontWeight: 700, fontSize: 12, bgcolor: "rgba(44,165,141,0.12)", color: labelColor }}>{t("รวม", "Total")}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -581,7 +610,7 @@ const StockRequisitionDetail = () => {
           </Table>
           <Box sx={{ p: 1.5, bgcolor: "rgba(44,165,141,0.08)", borderTop: "1px solid", borderColor: "rgba(44,165,141,0.2)" }}>
             <Typography sx={{ fontWeight: 700, fontSize: 14, textAlign: "right", color: labelColor }}>
-              รวมทั้งสิ้น: ฿{formatCurrency(detail.total_amount)}
+              {t("รวมทั้งหมด:", "Grand Total:")} ฿{formatCurrency(detail.total_amount)}
             </Typography>
           </Box>
         </TableContainer>
@@ -590,12 +619,12 @@ const StockRequisitionDetail = () => {
           <Paper elevation={0} sx={{ p: 2, borderRadius: "12px", bgcolor: isDark ? "rgba(10,35,66,0.4)" : "#ffffff", border: "1px solid", borderColor: "rgba(44,165,141,0.2)" }}>
             {detail.disbursed_at && (
               <Typography sx={{ fontSize: 13, color: secondaryColor, mb: 0.5 }}>
-                <strong>ผู้อนุมัติจ่าย:</strong> {detail.disburser_name} ({detail.disbursed_at})
+                <strong>{t("คนจ่ายของ:", "Handed out by:")}</strong> {detail.disburser_name} ({detail.disbursed_at})
               </Typography>
             )}
             {detail.received_at && (
               <Typography sx={{ fontSize: 13, color: secondaryColor }}>
-                <strong>ผู้รับวัสดุ:</strong> {detail.receiver_name} ({detail.received_at})
+                <strong>{t("คนรับของ:", "Received by:")}</strong> {detail.receiver_name} ({detail.received_at})
               </Typography>
             )}
           </Paper>
@@ -615,15 +644,17 @@ const StockRequisitionDetail = () => {
           },
         }}
       >
-        <DialogTitle sx={{ fontWeight: 700, color: labelColor }}>ยืนยันการจ่ายสินค้า</DialogTitle>
+        <DialogTitle sx={{ fontWeight: 700, color: labelColor }}>{t("ยืนยันจ่ายของ", "Confirm Hand Out")}</DialogTitle>
         <DialogContent>
           <Typography sx={{ color: secondaryColor, mb: 2 }}>
-            เมื่อกดจ่ายสินค้าแล้วระบบจะบันทึกการจ่ายและหักสต็อก รายการจะเปลี่ยนเป็นสถานะ
-            &quot;จ่ายแล้ว&quot; คุณต้องการดำเนินการต่อหรือไม่?
+            {t(
+              'ระบบจะบันทึกว่าจ่ายของแล้วและตัดสต็อก สถานะจะเปลี่ยนเป็น "จ่ายของแล้ว" ต้องการทำต่อไหม?',
+              'This will save the hand out and update stock. Status will change to "Handed Out". Continue?'
+            )}
           </Typography>
           <Box sx={{ display: "flex", gap: 1.5, justifyContent: "flex-end" }}>
             <Button variant="outlined" onClick={() => setConfirmDisburseOpen(false)} disabled={disbursing} sx={{ borderColor: "#2ca58d", color: "#2ca58d", "&:hover": { borderColor: "#248f7a", bgcolor: "rgba(44,165,141,0.08)" } }}>
-              ยกเลิก
+              {t("ยกเลิก", "Cancel")}
             </Button>
             <Button
               variant="contained"
@@ -632,7 +663,7 @@ const StockRequisitionDetail = () => {
               disabled={disbursing}
               sx={{ bgcolor: "#2ca58d", "&:hover": { bgcolor: "#248f7a" } }}
             >
-              ยืนยันจ่าย
+              {t("ยืนยันจ่ายของ", "Confirm")}
             </Button>
           </Box>
         </DialogContent>
@@ -653,12 +684,15 @@ const StockRequisitionDetail = () => {
         }}
       >
         <DialogTitle sx={{ fontWeight: 700, color: labelColor }}>
-          ยืนยันได้รับสินค้าครบถ้วน
+          {t("ยืนยันรับของครบ", "Confirm All Received")}
         </DialogTitle>
         <DialogContent>
           <Typography sx={{ fontSize: 14, color: secondaryColor }}>
-            คุณตรวจสอบรายการและจำนวนสินค้าตามใบเบิก <strong>{detail.requisition_no}</strong>{" "}
-            ครบถ้วนถูกต้องแล้วใช่หรือไม่?
+            {lang === "en" ? (
+              <>Have you checked that all items for request <strong>{detail.requisition_no}</strong> are correct and complete?</>
+            ) : (
+              <>คุณตรวจสอบรายการและจำนวนของตามใบเบิก <strong>{detail.requisition_no}</strong> ครบถ้วนถูกต้องแล้วใช่ไหม?</>
+            )}
           </Typography>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2.5, gap: 1 }}>
@@ -668,7 +702,7 @@ const StockRequisitionDetail = () => {
             disabled={confirmingReceipt}
             sx={{ borderRadius: "10px", color: secondaryColor, borderColor: "divider" }}
           >
-            ยกเลิก
+            {t("ยกเลิก", "Cancel")}
           </Button>
           <Button
             variant="contained"
@@ -677,7 +711,7 @@ const StockRequisitionDetail = () => {
             disabled={confirmingReceipt}
             sx={{ borderRadius: "10px", bgcolor: "#2ca58d", "&:hover": { bgcolor: "#248f7a" } }}
           >
-            ยืนยันรับสินค้า
+            {t("ยืนยันรับของครบ", "Confirm")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -697,11 +731,11 @@ const StockRequisitionDetail = () => {
         }}
       >
         <DialogTitle sx={{ fontWeight: 700, color: labelColor }}>
-          แจ้งได้รับสินค้าไม่ครบ / ผิดรายการ
+          {t("แจ้งของไม่ครบ/ไม่ตรง", "Report Missing/Wrong Items")}
         </DialogTitle>
         <DialogContent>
           <Typography sx={{ fontSize: 13, color: secondaryColor, mb: 1.5 }}>
-            เลือกประเภทปัญหาที่พบและระบุรายละเอียดเพื่อให้ฝ่ายคลังตรวจสอบแก้ไข
+            {t("เลือกปัญหาที่พบและเขียนรายละเอียดเพื่อให้คลังช่วยตรวจสอบ", "Pick the problem and describe it so the warehouse team can fix it.")}
           </Typography>
           <RadioGroup
             value={discrepancyType}
@@ -711,17 +745,17 @@ const StockRequisitionDetail = () => {
             <FormControlLabel
               value="shortage"
               control={<Radio size="small" color="error" />}
-              label={<Typography sx={{ fontSize: 14, color: labelColor }}>ได้รับสินค้าไม่ครบตามใบเบิก</Typography>}
+              label={<Typography sx={{ fontSize: 14, color: labelColor }}>{t("ได้ของไม่ครบตามใบเบิก", "Missing items")}</Typography>}
             />
             <FormControlLabel
               value="wrong_item"
               control={<Radio size="small" color="error" />}
-              label={<Typography sx={{ fontSize: 14, color: labelColor }}>ได้รับสินค้าผิดรายการ</Typography>}
+              label={<Typography sx={{ fontSize: 14, color: labelColor }}>{t("ได้ของผิดชิ้น", "Wrong item received")}</Typography>}
             />
           </RadioGroup>
           <TextField
-            label="รายละเอียดปัญหาที่พบ"
-            placeholder="ระบุชื่อรายการ จำนวนที่ขาด หรือรายการที่ได้รับผิด"
+            label={t("รายละเอียดปัญหา", "What went wrong?")}
+            placeholder={t("เช่น ชื่อของ จำนวนที่ขาด หรือของที่ได้ผิด", "e.g. item name, how many are missing, or what was sent instead")}
             value={discrepancyNotes}
             onChange={(e) => setDiscrepancyNotes(e.target.value)}
             multiline
@@ -738,7 +772,7 @@ const StockRequisitionDetail = () => {
             disabled={reportingDiscrepancy}
             sx={{ borderRadius: "10px", color: secondaryColor, borderColor: "divider" }}
           >
-            ยกเลิก
+            {t("ยกเลิก", "Cancel")}
           </Button>
           <Button
             variant="contained"
@@ -748,7 +782,7 @@ const StockRequisitionDetail = () => {
             disabled={reportingDiscrepancy || !discrepancyNotes.trim()}
             sx={{ borderRadius: "10px" }}
           >
-            ส่งแจ้งปัญหา
+            {t("ส่งแจ้งปัญหา", "Send Report")}
           </Button>
         </DialogActions>
       </Dialog>

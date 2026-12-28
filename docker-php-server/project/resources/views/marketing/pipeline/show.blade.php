@@ -21,7 +21,7 @@
                 <div class="card-body">
                     <div class="row g-2 small">
                         <div class="col-md-6"><strong>{{ __('Subject') }}:</strong> {{ $lead->subject }}</div>
-                        <div class="col-md-6"><strong>{{ __('Place Type') }}:</strong> {{ __(\Illuminate\Support\Str::headline($lead->place_type ?? '')) }}</div>
+                        <div class="col-md-6"><strong>{{ __('Place Type') }}:</strong> {{ filled($lead->place_type) ? __($lead->place_type) : '-' }}</div>
                         <div class="col-md-6"><strong>{{ __('Contact Name') }}:</strong> {{ $lead->name }}</div>
                         <div class="col-md-6"><strong>{{ __('Phone') }}:</strong> {{ $lead->phone }}</div>
                         <div class="col-md-6"><strong>{{ __('Lead Channel') }}:</strong> {{ __($channelOptions[$lead->lead_channel ?? 'website'] ?? ($lead->lead_channel ?? 'website')) }}</div>

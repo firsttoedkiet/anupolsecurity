@@ -26,12 +26,14 @@ import {
 import { useNavigate } from "react-router-dom";
 import { HttpContext, MainContext } from "@/context/Context";
 import AppLayout from "@/_layout/Applayout";
+import { useWarehouseLang } from "@/utils/warehouseI18n";
 
 const StockRequisitionHistory = () => {
   const navigate = useNavigate();
   const theme = useTheme();
   const { Get } = useContext(HttpContext);
   const { AddAlert } = useContext(MainContext);
+  const { lang, setLang, t } = useWarehouseLang();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [showFilter, setShowFilter] = useState(false);
@@ -69,10 +71,10 @@ const StockRequisitionHistory = () => {
         }
         setPagination(response.data.pagination);
       } else {
-        AddAlert("ไม่สามารถดึงรายการใบเบิกได้", "error");
+        AddAlert(t("โหลดรายการใบเบิกไม่สำเร็จ", "Could not load requests"), "error");
       }
     } catch (error) {
-      AddAlert("เกิดข้อผิดพลาดในการดึงรายการใบเบิก", "error");
+      AddAlert(t("เกิดข้อผิดพลาดในการโหลดรายการใบเบิก", "Could not load requests"), "error");
     } finally {
       setLoading(false);
       setLoadingMore(false);
@@ -111,31 +113,31 @@ const StockRequisitionHistory = () => {
 
   const statusConfig: Record<string, { label: string; color: string; bg: string; icon: any }> = {
     draft: {
-      label: "แบบร่าง",
+      label: t("แบบร่าง", "Draft"),
       color: isDark ? "#bdbdbd" : "#616161",
       bg: isDark ? "rgba(255,255,255,0.08)" : "#f5f5f5",
       icon: <Assignment sx={{ fontSize: 14 }} />,
     },
     submitted: {
-      label: "รอเอกสารแนบ",
+      label: t("รอแนบเอกสาร", "Waiting for Signed Form"),
       color: isDark ? "#ffb74d" : "#e65100",
       bg: isDark ? "rgba(255,152,0,0.2)" : "#fff3e0",
       icon: <HourglassTop sx={{ fontSize: 14 }} />,
     },
     approved: {
-      label: "อนุมัติแล้ว",
+      label: t("อนุมัติแล้ว", "Approved"),
       color: isDark ? "#fff" : "#2ca58d",
       bg: isDark ? "rgba(44,165,141,0.2)" : "rgba(44,165,141,0.15)",
       icon: <CheckCircleOutline sx={{ fontSize: 14 }} />,
     },
     disbursed: {
-      label: "จ่ายแล้ว",
+      label: t("จ่ายของแล้ว", "Handed Out"),
       color: isDark ? "#ce93d8" : "#7b1fa2",
       bg: isDark ? "rgba(156,39,176,0.2)" : "#f3e5f5",
       icon: <LocalShipping sx={{ fontSize: 14 }} />,
     },
     completed: {
-      label: "รับแล้ว",
+      label: t("รับของแล้ว", "Received"),
       color: isDark ? "#fff" : "#2ca58d",
       bg: isDark ? "rgba(44,165,141,0.25)" : "rgba(44,165,141,0.15)",
       icon: <CheckCircleOutline sx={{ fontSize: 14 }} />,
@@ -171,7 +173,7 @@ const StockRequisitionHistory = () => {
       onBackClick={() => navigate(-1)}
       showSubmitButton={false}
       showBackgroundCircles={false}
-      title="การเบิกของ"
+      title={t("การเบิกของ", "Requests")}
       containerSx={{ backgroundColor: isDark ? "#10221e" : "#f6f8f8" }}
       contentSx={{
         pt: 1,
@@ -184,9 +186,35 @@ const StockRequisitionHistory = () => {
     >
       <Box sx={{ width: "80%", maxWidth: "100%", alignSelf: "center", mx: "auto" }}>
       <Box sx={{ px: 2, pt: 1.5, pb: 2 }}>
+        <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 1 }}>
+          <Box sx={{ display: "inline-flex", bgcolor: isDark ? "rgba(255,255,255,0.08)" : "rgba(10,35,66,0.06)", borderRadius: "99px", p: "2px", border: "1px solid rgba(44,165,141,0.25)" }}>
+            {(["th", "en"] as const).map((code) => (
+              <Box
+                key={code}
+                component="button"
+                type="button"
+                onClick={() => setLang(code)}
+                sx={{
+                  border: "none",
+                  cursor: "pointer",
+                  px: 1.25,
+                  py: 0.35,
+                  borderRadius: "99px",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  bgcolor: lang === code ? "#2ca58d" : "transparent",
+                  color: lang === code ? "#fff" : secondaryColor,
+                  transition: "all 0.15s ease",
+                }}
+              >
+                {code.toUpperCase()}
+              </Box>
+            ))}
+          </Box>
+        </Box>
         <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2 }}>
           <Typography sx={{ fontWeight: 700, fontSize: 22, color: labelColor, letterSpacing: 0.2, flex: 1, textAlign: "center" }}>
-            รายการใบเบิกเครื่องแบบและอุปกรณ์
+            {t("รายการใบเบิกชุดและอุปกรณ์", "Uniform & Gear Requests")}
           </Typography>
           <Box sx={{ display: "flex", gap: 0.5 }}>
             <IconButton
@@ -215,7 +243,7 @@ const StockRequisitionHistory = () => {
 
         <TextField
           fullWidth
-          placeholder="ค้นหาเลขที่ / ผู้เบิก / วันเบิก / วัตถุประสงค์ / คลัง..."
+          placeholder={t("ค้นหาเลขที่ / ผู้เบิก / วันเบิก / จุดประสงค์ / คลัง...", "Search number / name / date / reason / warehouse...")}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           size="small"
@@ -256,7 +284,7 @@ const StockRequisitionHistory = () => {
             <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
               <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                 <Typography variant="subtitle2" fontWeight="700" sx={{ color: labelColor }}>
-                  ตัวกรองข้อมูล
+                  {t("ตัวกรอง", "Filters")}
                 </Typography>
                 {hasActiveFilter && (
                   <Button
@@ -269,7 +297,7 @@ const StockRequisitionHistory = () => {
                       "&:hover": { color: "#2ca58d", bgcolor: "rgba(44,165,141,0.08)" },
                     }}
                   >
-                    ล้างตัวกรอง
+                    {t("ล้างตัวกรอง", "Clear")}
                   </Button>
                 )}
               </Box>
@@ -277,7 +305,7 @@ const StockRequisitionHistory = () => {
                 <TextField
                   type="date"
                   size="small"
-                  label="ตั้งแต่"
+                  label={t("ตั้งแต่", "From")}
                   value={dateFrom}
                   onChange={(e) => setDateFrom(e.target.value)}
                   InputLabelProps={{ shrink: true }}
@@ -293,7 +321,7 @@ const StockRequisitionHistory = () => {
                 <TextField
                   type="date"
                   size="small"
-                  label="ถึง"
+                  label={t("ถึง", "To")}
                   value={dateTo}
                   onChange={(e) => setDateTo(e.target.value)}
                   InputLabelProps={{ shrink: true }}
@@ -315,7 +343,7 @@ const StockRequisitionHistory = () => {
           {["", "submitted", "approved", "disbursed", "completed"].map((s) => (
             <Chip
               key={s || "all"}
-              label={s ? (statusConfig[s]?.label ?? s) : "ทั้งหมด"}
+              label={s ? (statusConfig[s]?.label ?? s) : t("ทั้งหมด", "All")}
               size="small"
               onClick={() => setStatusFilter(s)}
               sx={{
@@ -333,7 +361,7 @@ const StockRequisitionHistory = () => {
         </Box>
 
         <Typography sx={{ fontSize: 13, color: secondaryColor, fontWeight: 500 }}>
-          ทั้งหมด {pagination.total} รายการ
+          {t(`ทั้งหมด ${pagination.total} รายการ`, `${pagination.total} requests`)}
         </Typography>
       </Box>
 
@@ -341,7 +369,7 @@ const StockRequisitionHistory = () => {
         <Box sx={{ textAlign: "center", py: 8 }}>
           <CircularProgress size={40} sx={{ color: "#2ca58d" }} />
           <Typography sx={{ mt: 2, color: secondaryColor, fontSize: 14, fontWeight: 500 }}>
-            กำลังโหลด...
+            {t("กำลังโหลด...", "Loading...")}
           </Typography>
         </Box>
       ) : filteredData.length === 0 ? (
@@ -364,10 +392,10 @@ const StockRequisitionHistory = () => {
             <Inventory2 sx={{ fontSize: 40, color: "#2ca58d", opacity: 0.6 }} />
           </Box>
           <Typography sx={{ color: labelColor, fontSize: 16, fontWeight: 600 }}>
-            {searchQuery ? "ไม่พบผลการค้นหา" : "ยังไม่มีใบเบิก"}
+            {searchQuery ? t("ไม่พบผลการค้นหา", "No matching requests") : t("ยังไม่มีใบเบิก", "No requests yet")}
           </Typography>
           <Typography sx={{ color: secondaryColor, fontSize: 14, mt: 0.5 }}>
-            {searchQuery ? "ลองเปลี่ยนคำค้นหาดูนะ" : "พนักงานจะสร้างใบเบิกผ่านแอปได้"}
+            {searchQuery ? t("ลองเปลี่ยนคำค้นหาดูนะ", "Try a different search word") : t("พนักงานจะสร้างใบเบิกผ่านแอปได้", "Staff can submit requests in the app")}
           </Typography>
         </Box>
       ) : (
@@ -417,16 +445,16 @@ const StockRequisitionHistory = () => {
                   />
                 </Box>
 
-                <Typography sx={{ fontSize: 14, color: secondaryColor, mb: 0.75 }}>ผู้เบิก: {item.requester_name}</Typography>
+                <Typography sx={{ fontSize: 14, color: secondaryColor, mb: 0.75 }}>{t("ผู้เบิก:", "By:")} {item.requester_name}</Typography>
                 <Typography sx={{ fontSize: 15, color: labelColor, lineHeight: 1.6, mb: 2.25 }}>
                   {item.purpose_label} • {item.warehouse_name}
                 </Typography>
 
                 <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <Box>
-                    <Typography sx={{ fontSize: 14, color: secondaryColor }}>{item.item_count} รายการ</Typography>
+                    <Typography sx={{ fontSize: 14, color: secondaryColor }}>{item.item_count} {t("รายการ", "items")}</Typography>
                     <Typography sx={{ fontSize: 13, color: secondaryColor, mt: 0.5, opacity: 0.85 }}>
-                      วันเบิก {item.requisition_date ?? item.created_at}
+                      {t("วันเบิก", "Date")} {item.requisition_date ?? item.created_at}
                     </Typography>
                   </Box>
                   <Typography sx={{ fontSize: 18, fontWeight: 700, color: labelColor, letterSpacing: 0.2 }}>
@@ -447,7 +475,7 @@ const StockRequisitionHistory = () => {
                   disabled={loadingMore}
                   sx={{ minWidth: 140, borderColor: "#2ca58d", color: "#2ca58d", "&:hover": { borderColor: "#248f7a", bgcolor: "rgba(44,165,141,0.08)" } }}
                 >
-                  {loadingMore ? <CircularProgress size={20} /> : `โหลดเพิ่ม (${data.length}/${pagination.total})`}
+                  {loadingMore ? <CircularProgress size={20} /> : t(`โหลดเพิ่ม (${data.length}/${pagination.total})`, `Load more (${data.length}/${pagination.total})`)}
                 </Button>
               )}
               {pagination.total_pages > 1 && (

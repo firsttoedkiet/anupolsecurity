@@ -89,7 +89,7 @@
                                 <tr>
                                     <td class="text-center">{{ $idx + 1 }}</td>
                                     <td>{{ $si->equipment_code }} - {{ $si->name }}@if($si->size) ({{ $si->size }})@endif</td>
-                                    <td class="text-center">{{ $unitMap[$si->id] ?? $si->category?->name ?? 'ชิ้น' }}</td>
+                                    <td class="text-center">{{ $unitMap[$si->id] ?? $si->category?->name ?? __('ชิ้น') }}</td>
                                     <td class="text-center">{{ $total }}</td>
                                     <td class="text-center">{{ $it->quantity_normal }}</td>
                                     <td class="text-center">{{ $it->quantity_damaged }}</td>

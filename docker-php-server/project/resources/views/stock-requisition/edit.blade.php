@@ -76,7 +76,7 @@
                             <input type="hidden" name="is_payroll_deductible" value="0">
                             <div class="form-check">
                                 <input class="form-check-input" type="checkbox" name="is_payroll_deductible" id="is-payroll-deductible" value="1" {{ old('is_payroll_deductible', ($req->is_payroll_deductible ?? ($req->purpose !== 'new_unit'))) ? 'checked' : '' }}>
-                                <label class="form-check-label" for="is-payroll-deductible">{{ __('หักค่าชุดพนักงาน (Payroll Deduction)') }}</label>
+                                <label class="form-check-label" for="is-payroll-deductible">{{ __('หักค่าชุดพนักงาน') }}</label>
                             </div>
                         </div>
                     </div>
@@ -128,7 +128,7 @@
                                         <td class="text-center stock-qty">{{ $ritem->stockItem?->quantity ?? '-' }}</td>
                                     @endif
                                     <td><input type="number" name="items[{{ $idx }}][quantity]" class="form-control qty-input" min="1" value="{{ $ritem->quantity }}" required></td>
-                                    <td><input type="text" name="items[{{ $idx }}][unit]" class="form-control" value="{{ $ritem->unit ?? 'ชิ้น' }}" style="width:70px"></td>
+                                    <td><input type="text" name="items[{{ $idx }}][unit]" class="form-control" value="{{ $ritem->unit ?? __('ชิ้น') }}" style="width:70px"></td>
                                     @php $sell = (float) ($ritem->stockItem?->effectiveGuardDeductPrice() ?? $ritem->unit_price ?? 0); @endphp
                                     <td class="selling-price">{{ number_format($sell, 2) }}</td>
                                     <td class="row-total">{{ number_format($ritem->quantity * $sell, 2) }}</td>
@@ -248,11 +248,12 @@
             $('#warehouse-id').on('change', applyWarehouseFilterToItemSelects);
             applyWarehouseFilterToItemSelects();
             $('input[name=purpose]').on('change', function(){ $('#purpose-other-group').toggle($(this).val()==='other'); });
+            var defaultUnit = @json(__('ชิ้น'));
             $('#add-item-row').on('click', function(){
                 var selPh = @json(__('Select'));
                 var html='<tr class="item-row"><td class="row-num">'+(rowIdx+1)+'</td><td><select name="items['+rowIdx+'][stock_item_id]" class="form-control form-select item-select basic-select" required><option value="">'+selPh+'</option>';
                 stockItems.forEach(function(s){ html+='<option value="'+s.id+'" data-warehouse="'+s.warehouse_id+'" data-name="'+s.name+'" data-code="'+s.code+'" data-selling-price="'+(s.selling_price||0)+'"'+(canManageStock ? ' data-quantity="'+(s.quantity||0)+'"' : '')+'>'+s.code+' - '+s.name+'</option>'; });
-                html+='</select></td><td class="item-name">-</td>'+(canManageStock ? '<td class="text-center stock-qty">-</td>' : '')+'<td><input type="number" name="items['+rowIdx+'][quantity]" class="form-control qty-input" min="1" value="1" required></td><td><input type="text" name="items['+rowIdx+'][unit]" class="form-control" value="ชิ้น" style="width:70px"></td><td class="selling-price">0</td><td class="row-total">0</td><td><input type="text" name="items['+rowIdx+'][remark]" class="form-control"></td><td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td></tr>';
+                html+='</select></td><td class="item-name">-</td>'+(canManageStock ? '<td class="text-center stock-qty">-</td>' : '')+'<td><input type="number" name="items['+rowIdx+'][quantity]" class="form-control qty-input" min="1" value="1" required></td><td><input type="text" name="items['+rowIdx+'][unit]" class="form-control" value="'+defaultUnit+'" style="width:70px"></td><td class="selling-price">0</td><td class="row-total">0</td><td><input type="text" name="items['+rowIdx+'][remark]" class="form-control"></td><td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td></tr>';
                 $('#items-tbody').append(html); rowIdx++; $('.row-num').each(function(i){ $(this).text(i+1); });
                 applyWarehouseFilterToItemSelects();
             });

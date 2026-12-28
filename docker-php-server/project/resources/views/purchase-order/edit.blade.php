@@ -146,7 +146,7 @@
                         <div class="form-group col-md-4">
                             {{ Form::label('payment_term_type', __('ประเภทการชำระเงิน'), ['class' => 'form-label']) }}
                             <select name="payment_term_type" id="po_payment_term_type" class="form-control basic-select">
-                                <option value="credit" @selected($poPaymentTermType === 'credit')>{{ __('เครดิต (วางบิล / AP)') }}</option>
+                                <option value="credit" @selected($poPaymentTermType === 'credit')>{{ __('เครดิต (วางบิลภายหลัง)') }}</option>
                                 <option value="cod" @selected($poPaymentTermType === 'cod')>{{ __('ชำระเมื่อรับสินค้า (COD)') }}</option>
                             </select>
                         </div>
@@ -304,6 +304,7 @@
             $(document).on('change input', '.qty-input, .price-input', function(){ updateRow($(this).closest('tr')); });
 
             var rowIdx = {{ $po->items->count() }};
+            var defaultUnit = @json(__('ชิ้น'));
             $('#add-item-row').on('click', function(){
                 var html = '<tr class="item-row"><td class="row-num">' + (rowIdx+1) + '</td>';
                 html += '<td class="wh-item-select-cell">';
@@ -312,7 +313,7 @@
                 html += '<input type="text" name="items['+rowIdx+'][item_name]" class="form-control form-control-sm item-name-input" required placeholder="{{ __('รายการสินค้า') }}">';
                 html += '<button type="button" class="btn btn-outline-info btn-sm btn-compare-price text-nowrap" data-stock-item-id="" title="{{ __('เปรียบเทียบราคาผู้ขาย') }}"><i class="ti ti-chart-bar"></i> {{ __('เปรียบเทียบราคา') }}</button>';
                 html += '</div></td>';
-                html += '<td><input type="text" name="items['+rowIdx+'][unit]" class="form-control" value="ชิ้น" style="width:80px" required></td>';
+                html += '<td><input type="text" name="items['+rowIdx+'][unit]" class="form-control" value="'+defaultUnit+'" style="width:80px" required></td>';
                 html += '<td><input type="number" name="items['+rowIdx+'][quantity]" class="form-control qty-input" min="0.01" step="0.01" value="1" required style="width:90px"></td>';
                 html += '<td><input type="number" name="items['+rowIdx+'][unit_price]" class="form-control price-input" min="0" step="0.01" value="0" required style="width:100px"></td>';
                 html += '<td class="row-total text-end wh-num">0.00</td>';

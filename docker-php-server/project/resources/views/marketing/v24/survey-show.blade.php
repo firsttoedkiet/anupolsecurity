@@ -115,7 +115,7 @@
                             </div>
                             <div class="col-md-6">
                                 <div class="mkt-kv-label">{{ __('ประเภทหน่วยงาน') }}</div>
-                                <div class="mkt-kv-value">{{ $survey->establishment_type ?: '-' }}</div>
+                                <div class="mkt-kv-value">{{ filled($survey->establishment_type) ? __($survey->establishment_type) : '-' }}</div>
                             </div>
                             <div class="col-md-6">
                                 <div class="mkt-kv-label">{{ __('ตัวแทนผู้ว่าจ้าง') }}</div>

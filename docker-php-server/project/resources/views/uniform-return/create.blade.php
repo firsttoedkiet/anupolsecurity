@@ -137,11 +137,12 @@
                     }
                     const list = document.createElement('div');
                     list.className = 'wh-history-list';
+                    const bahtLabel = @json(__('บาท'));
                     rows.forEach((r) => {
                         const btn = document.createElement('button');
                         btn.type = 'button';
                         btn.className = 'wh-history-chip';
-                        btn.textContent = `${r.requisition_no} • ${r.item_name} (${Number(r.original_price).toLocaleString()} บาท)`;
+                        btn.textContent = `${r.requisition_no} • ${r.item_name} (${Number(r.original_price).toLocaleString()} ${bahtLabel})`;
                         btn.addEventListener('click', () => {
                             list.querySelectorAll('.wh-history-chip').forEach(el => el.classList.remove('is-selected'));
                             btn.classList.add('is-selected');

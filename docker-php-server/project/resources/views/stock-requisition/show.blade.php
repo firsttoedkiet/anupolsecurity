@@ -132,7 +132,7 @@
                             <div class="wh-kv-label">{{ __('ประเภทใบเบิก') }}</div>
                             <div class="wh-kv-value">
                                 @if ($reqBillingType === 'no_charge')
-                                    <span class="badge bg-secondary">{{ __('ไม่หักค่าใช้จ่าย (No Charge)') }}</span>
+                                    <span class="badge bg-secondary">{{ __('ไม่หักค่าใช้จ่าย') }}</span>
                                 @else
                                     <span class="badge bg-info text-dark">{{ __('คิดค่าใช้จ่าย / หักเงินเดือน') }}</span>
                                 @endif
@@ -235,7 +235,7 @@
                                     <td>{{ $i->stockItem?->equipment_code }}</td>
                                     <td>{{ $i->stockItem?->name }} @if($i->stockItem?->size)({{ $i->stockItem->size }})@endif</td>
                                     <td class="text-center">{{ number_format($i->quantity) }}</td>
-                                    <td>{{ $i->unit ?? 'ชิ้น' }}</td>
+                                    <td>{{ $i->unit ?? __('ชิ้น') }}</td>
                                     <td class="text-end">{{ priceFormat($i->unit_price) }}</td>
                                     <td class="text-end">{{ priceFormat($i->total_amount) }}</td>
                                     <td>{{ $i->remark ?? '-' }}</td>
@@ -354,7 +354,7 @@
                                     <select name="resolution_action" class="form-select form-select-sm w-auto" required aria-label="{{ __('แนวทางการแก้ไขปัญหา') }}">
                                         <option value="resolved">{{ __('แก้ไข/ปิดปัญหาแล้ว') }}</option>
                                         <option value="reissue">{{ __('จ่ายสินค้าทดแทนเพิ่มเติม') }}</option>
-                                        <option value="shortage_pr">{{ __('เปิดใบขอซื้อทดแทน Flow 02') }}</option>
+                                        <option value="shortage_pr">{{ __('ขอซื้อของที่ขาดเพิ่ม') }}</option>
                                     </select>
                                     <button type="submit" class="btn btn-success btn-sm">{{ __('ปิดรายการแจ้งของไม่ครบ/ผิด') }}</button>
                                 </form>
@@ -367,7 +367,7 @@
                             @if (in_array($req->status, ['draft', 'pending', 'submitted', 'approved', 'partially_disbursed'], true) && $canDisburseReq)
                                 <form method="POST" action="{{ route('stock-requisition.shortage-pr', $req->id) }}" class="d-inline" onsubmit="return confirm('{{ __('สร้างใบขอซื้อเฉพาะรายการที่สต็อกไม่พอจากใบเบิกนี้?') }}');">
                                     @csrf
-                                    <button type="submit" class="btn btn-outline-warning btn-sm">{{ __('เปิดใบขอซื้อเฉพาะส่วนขาด') }}</button>
+                                    <button type="submit" class="btn btn-outline-warning btn-sm">{{ __('ขอซื้อของที่ขาดเพิ่ม') }}</button>
                                 </form>
                             @endif
                             @if ($canRejectReqWeb)

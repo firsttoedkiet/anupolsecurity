@@ -17,6 +17,7 @@ import { Add, Delete, HistoryOutlined } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
 import { HttpContext, MainContext } from "@/context/Context";
 import AppLayout from "@/_layout/Applayout";
+import { useWarehouseLang } from "@/utils/warehouseI18n";
 
 interface StockItemOption {
   id: number;
@@ -37,12 +38,12 @@ interface FormItem {
   remark: string;
 }
 
-const PURPOSES: Record<string, string> = {
-  operational: "สำหรับใช้ในการปฏิบัติงาน",
-  new_unit: "สำหรับเปิดหน่วยงาน",
-  replacement: "สำหรับทดแทนการชำรุดและเสื่อมสภาพ",
-  other: "อื่นๆ",
-};
+const getPurposes = (t: (th: string, en: string) => string): Record<string, string> => ({
+  operational: t("ใช้ในการทำงาน", "For work use"),
+  new_unit: t("เปิดจุดทำงานใหม่", "For new site"),
+  replacement: t("เปลี่ยนแทนของเก่า/ชำรุด", "Replace worn/damaged item"),
+  other: t("อื่นๆ", "Other"),
+});
 
 const localDateYmd = (): string => {
   const d = new Date();
@@ -67,6 +68,8 @@ const StockRequisitionForm = () => {
   const theme = useTheme();
   const { Get, Post } = useContext(HttpContext);
   const { AddAlert } = useContext(MainContext);
+  const { lang, setLang, t } = useWarehouseLang();
+  const PURPOSES = getPurposes(t);
 
   const [loading, setLoading] = useState(false);
   const [formDataLoading, setFormDataLoading] = useState(true);
@@ -95,7 +98,7 @@ const StockRequisitionForm = () => {
           setRequesterAffiliation(d.requester_affiliation || "");
         }
       } catch (error) {
-        AddAlert("ไม่สามารถโหลดข้อมูลได้", "error");
+        AddAlert(t("โหลดข้อมูลไม่สำเร็จ", "Could not load form data"), "error");
       } finally {
         setFormDataLoading(false);
       }
@@ -124,7 +127,7 @@ const StockRequisitionForm = () => {
 
   const getItemName = (stockItemId: number) => {
     const si = stockItems.find((s) => s.id === stockItemId);
-    return si ? `${si.equipment_code} - ${si.name}` : "เลือกรายการ";
+    return si ? `${si.equipment_code} - ${si.name}` : t("เลือกรายการ", "Choose item");
   };
 
   const getSellingPrice = (stockItemId: number) => {
@@ -146,12 +149,12 @@ const StockRequisitionForm = () => {
 
   const handleSubmit = async () => {
     if (!warehouseId) {
-      AddAlert("กรุณาเลือกคลัง", "error");
+      AddAlert(t("กรุณาเลือกคลัง", "Please choose a warehouse"), "error");
       return;
     }
     const validItems = items.filter((i) => i.stock_item_id && i.quantity >= 1);
     if (validItems.length === 0) {
-      AddAlert("กรุณาเพิ่มรายการสินค้าอย่างน้อย 1 รายการ", "error");
+      AddAlert(t("กรุณาเพิ่มของอย่างน้อย 1 รายการ", "Please add at least 1 item"), "error");
       return;
     }
     const overStock = validItems.find((i) => {
@@ -159,18 +162,22 @@ const StockRequisitionForm = () => {
       return avail !== null && i.quantity > avail;
     });
     if (overStock) {
+      const avail = getItemStockQty(overStock.stock_item_id);
       AddAlert(
-        `จำนวนที่เบิกเกินจำนวนในคลัง (${getItemName(overStock.stock_item_id)} มี ${getItemStockQty(overStock.stock_item_id)} ชิ้น)`,
+        t(
+          `ขอเกินจำนวนที่มีในคลัง (${getItemName(overStock.stock_item_id)} มี ${avail} ชิ้น)`,
+          `More than available in stock (${getItemName(overStock.stock_item_id)}: ${avail} left)`
+        ),
         "error"
       );
       return;
     }
     if (purpose === "other" && !purposeOther.trim()) {
-      AddAlert("กรุณาระบุวัตถุประสงค์เมื่อเลือกอื่นๆ", "error");
+      AddAlert(t("กรุณาระบุเหตุผลที่เลือกอื่นๆ", "Please type your reason"), "error");
       return;
     }
     if (!requisitionDate) {
-      AddAlert("กรุณาระบุวันเบิก", "error");
+      AddAlert(t("กรุณาเลือกวันเบิก", "Please choose a date"), "error");
       return;
     }
 
@@ -192,13 +199,13 @@ const StockRequisitionForm = () => {
       };
       const res = await Post("stock-requisition/submit", payload);
       if (res.data.success) {
-        AddAlert("ส่งใบเบิกเรียบร้อยแล้ว", "success");
+        AddAlert(t("ส่งใบเบิกเรียบร้อยแล้ว", "Request submitted"), "success");
         navigate("/driver/stock-requisition/history");
       } else {
-        AddAlert(res.data.message || "ไม่สามารถส่งใบเบิกได้", "error");
+        AddAlert(res.data.message || t("ส่งใบเบิกไม่สำเร็จ", "Could not submit request"), "error");
       }
     } catch (error: any) {
-      AddAlert(error?.response?.data?.message || "เกิดข้อผิดพลาดในการส่งใบเบิก", "error");
+      AddAlert(error?.response?.data?.message || t("เกิดข้อผิดพลาดในการส่งใบเบิก", "Could not submit request"), "error");
     } finally {
       setLoading(false);
     }
@@ -226,7 +233,7 @@ const StockRequisitionForm = () => {
         showHeader={true}
         showBackButton={true}
         onBackClick={() => navigate(-1)}
-        title="สร้างใบเบิก"
+        title={t("สร้างใบเบิก", "New Request")}
         contentSx={{ alignItems: "stretch", width: "100%" }}
       >
         <Box sx={FORM_PAGE_WRAPPER_SX}>
@@ -248,7 +255,7 @@ const StockRequisitionForm = () => {
       onBackClick={() => navigate(-1)}
       showSubmitButton={false}
       showBackgroundCircles={false}
-      title="สร้างใบเบิก"
+      title={t("สร้างใบเบิก", "New Request")}
       containerSx={{
         backgroundColor: isDark ? "#10221e" : "#f6f8f8",
       }}
@@ -262,9 +269,35 @@ const StockRequisitionForm = () => {
       }}
     >
       <Box sx={FORM_PAGE_WRAPPER_SX}>
+        <Box sx={{ display: "flex", justifyContent: "flex-end", pt: 0.5 }}>
+          <Box sx={{ display: "inline-flex", bgcolor: isDark ? "rgba(255,255,255,0.08)" : "rgba(10,35,66,0.06)", borderRadius: "99px", p: "2px", border: "1px solid rgba(44,165,141,0.25)" }}>
+            {(["th", "en"] as const).map((code) => (
+              <Box
+                key={code}
+                component="button"
+                type="button"
+                onClick={() => setLang(code)}
+                sx={{
+                  border: "none",
+                  cursor: "pointer",
+                  px: 1.25,
+                  py: 0.35,
+                  borderRadius: "99px",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  bgcolor: lang === code ? "#2ca58d" : "transparent",
+                  color: lang === code ? "#fff" : secondaryColor,
+                  transition: "all 0.15s ease",
+                }}
+              >
+                {code.toUpperCase()}
+              </Box>
+            ))}
+          </Box>
+        </Box>
         <Box sx={{ textAlign: "center", pt: 1, pb: 2 }}>
           <Typography sx={{ fontWeight: 700, fontSize: 20, color: labelColor }}>
-            สร้างใบเบิกเครื่องแบบและอุปกรณ์
+            {t("สร้างใบเบิกชุดและอุปกรณ์", "New Uniform & Gear Request")}
           </Typography>
         </Box>
 
@@ -285,12 +318,12 @@ const StockRequisitionForm = () => {
         }}
       >
         <Typography sx={{ fontWeight: 700, fontSize: 15, mb: 1.5, color: labelColor }}>
-          ตำแหน่ง / สังกัด
+          {t("ตำแหน่ง / สังกัด", "Role / Team")}
         </Typography>
         <TextField
           fullWidth
           size="small"
-          label="ตำแหน่ง"
+          label={t("ตำแหน่ง", "Role")}
           value={requesterPosition}
           onChange={(e) => setRequesterPosition(e.target.value)}
           sx={{ mb: 1.5, ...inputSx }}
@@ -298,20 +331,20 @@ const StockRequisitionForm = () => {
         <TextField
           fullWidth
           size="small"
-          label="สังกัด"
+          label={t("สังกัด", "Team / Site")}
           value={requesterAffiliation}
           onChange={(e) => setRequesterAffiliation(e.target.value)}
           sx={{ mb: 2, ...inputSx }}
         />
 
         <Typography sx={{ fontWeight: 700, fontSize: 15, mb: 1.5, color: labelColor }}>
-          วัตถุประสงค์การใช้งาน
+          {t("เบิกไปใช้ทำอะไร", "Reason for Request")}
         </Typography>
         <FormControl fullWidth size="small" sx={{ mb: 2, ...inputSx }}>
-          <InputLabel>วัตถุประสงค์</InputLabel>
+          <InputLabel>{t("จุดประสงค์", "Reason")}</InputLabel>
           <Select
             value={purpose}
-            label="วัตถุประสงค์"
+            label={t("จุดประสงค์", "Reason")}
             onChange={(e) => setPurpose(e.target.value)}
           >
             {Object.entries(PURPOSES).map(([k, v]) => (
@@ -325,7 +358,7 @@ const StockRequisitionForm = () => {
           <TextField
             fullWidth
             size="small"
-            label="ระบุวัตถุประสงค์"
+            label={t("ระบุเหตุผล", "Please explain")}
             value={purposeOther}
             onChange={(e) => setPurposeOther(e.target.value)}
             sx={{ mb: 2, ...inputSx }}
@@ -333,17 +366,17 @@ const StockRequisitionForm = () => {
         )}
 
         <Typography sx={{ fontWeight: 700, fontSize: 15, mb: 1.5, color: labelColor }}>
-          คลังที่เบิก
+          {t("คลังที่เบิก", "Warehouse")}
         </Typography>
         <FormControl fullWidth size="small" sx={{ mb: 2, ...inputSx }}>
-          <InputLabel>เลือกคลัง</InputLabel>
+          <InputLabel>{t("เลือกคลัง", "Choose Warehouse")}</InputLabel>
           <Select
             value={warehouseId}
-            label="เลือกคลัง"
+            label={t("เลือกคลัง", "Choose Warehouse")}
             onChange={(e) => setWarehouseId(e.target.value as number)}
           >
             <MenuItem value="">
-              <em>-- เลือกคลัง --</em>
+              <em>{t("-- เลือกคลัง --", "-- Choose Warehouse --")}</em>
             </MenuItem>
             {warehouses.map((w) => (
               <MenuItem key={w.id} value={w.id}>
@@ -354,13 +387,13 @@ const StockRequisitionForm = () => {
         </FormControl>
 
         <Typography sx={{ fontWeight: 700, fontSize: 15, mb: 1.5, color: labelColor, mt: 1 }}>
-          วันเบิก
+          {t("วันเบิก", "Request Date")}
         </Typography>
         <TextField
           fullWidth
           type="date"
           size="small"
-          label="วันเบิก"
+          label={t("วันเบิก", "Request Date")}
           value={requisitionDate}
           onChange={(e) => setRequisitionDate(e.target.value)}
           InputLabelProps={{ shrink: true }}
@@ -387,7 +420,7 @@ const StockRequisitionForm = () => {
       >
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}>
           <Typography sx={{ fontWeight: 700, fontSize: 15, color: labelColor }}>
-            รายการสินค้า
+            {t("รายการของที่เบิก", "Items")}
           </Typography>
           <Button
             size="small"
@@ -400,7 +433,7 @@ const StockRequisitionForm = () => {
               "&:hover": { bgcolor: "rgba(44,165,141,0.08)" },
             }}
           >
-            เพิ่มรายการ
+            {t("เพิ่มรายการ", "Add Item")}
           </Button>
         </Box>
 
@@ -430,17 +463,17 @@ const StockRequisitionForm = () => {
               </IconButton>
             </Box>
             <FormControl fullWidth size="small" sx={{ mb: 1, minWidth: 0, ...inputSx }}>
-              <InputLabel>เลือกรายการ</InputLabel>
+              <InputLabel>{t("เลือกรายการ", "Choose Item")}</InputLabel>
               <Select
                 value={item.stock_item_id || ""}
-                label="เลือกรายการ"
+                label={t("เลือกรายการ", "Choose Item")}
                 displayEmpty
                 onChange={(e) => updateItem(idx, "stock_item_id", Number(e.target.value))}
                 renderValue={(selected) => {
                   if (selected === "" || selected === 0) {
                     return (
                       <Typography component="span" sx={{ color: "text.secondary" }}>
-                        <em>-- เลือก --</em>
+                        <em>{t("-- เลือก --", "-- Choose --")}</em>
                       </Typography>
                     );
                   }
@@ -474,7 +507,7 @@ const StockRequisitionForm = () => {
                 }}
               >
                 <MenuItem value="">
-                  <em>-- เลือก --</em>
+                  <em>{t("-- เลือก --", "-- Choose --")}</em>
                 </MenuItem>
                 {filteredStockItems.map((si) => {
                   const sell = si.selling_price != null ? Number(si.selling_price) : Number(si.unit_price) || 0;
@@ -505,11 +538,11 @@ const StockRequisitionForm = () => {
                           }}
                         >
                           <Typography component="span" variant="caption" sx={{ color: secondaryColor, lineHeight: 1.2 }}>
-                            ราคาหักค่าชุด ฿{sell.toLocaleString()}
+                            {t("ราคา", "Price")} ฿{sell.toLocaleString()}
                           </Typography>
                           {typeof si.quantity === "number" && (
                             <Typography component="span" variant="caption" sx={{ color: secondaryColor, lineHeight: 1.2 }}>
-                              มีในคลัง: {si.quantity}
+                              {t("มีในคลัง:", "In stock:")} {si.quantity}
                             </Typography>
                           )}
                         </Box>
@@ -525,7 +558,7 @@ const StockRequisitionForm = () => {
                 <Box sx={{ display: "flex", gap: 1, width: "100%", minWidth: 0, mb: 1 }}>
                   <TextField
                     size="small"
-                    label="ราคาหักค่าชุด"
+                    label={t("ราคาต่อชิ้น", "Item price")}
                     value={`฿${getSellingPrice(item.stock_item_id).toLocaleString()}`}
                     InputProps={{ readOnly: true }}
                     sx={{ flex: 1, minWidth: 0, ...inputSx }}
@@ -533,7 +566,7 @@ const StockRequisitionForm = () => {
                   {availQty !== null && (
                     <TextField
                       size="small"
-                      label="มีในคลัง"
+                      label={t("มีในคลัง", "In stock")}
                       value={String(availQty)}
                       InputProps={{ readOnly: true }}
                       sx={{ flex: 1, minWidth: 0, ...inputSx }}
@@ -550,17 +583,17 @@ const StockRequisitionForm = () => {
                   <TextField
                     type="number"
                     size="small"
-                    label="จำนวน"
+                    label={t("จำนวน", "Qty")}
                     value={item.quantity}
                     onChange={(e) => updateItem(idx, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
                     inputProps={{ min: 1, max: availQty ?? undefined }}
                     error={isOverStock}
-                    helperText={isOverStock ? "จำนวนที่เบิกเกินจำนวนที่มีในคลัง" : ""}
+                    helperText={isOverStock ? t("เกินจำนวนที่มีในคลัง", "More than in stock") : ""}
                     sx={{ flex: 1, minWidth: 0, ...inputSx }}
                   />
                   <TextField
                     size="small"
-                    label="หน่วย"
+                    label={t("หน่วย", "Unit")}
                     value={item.unit}
                     onChange={(e) => updateItem(idx, "unit", e.target.value)}
                     sx={{ flex: 1, minWidth: 0, ...inputSx }}
@@ -571,14 +604,14 @@ const StockRequisitionForm = () => {
             <TextField
               fullWidth
               size="small"
-              label="หมายเหตุ"
+              label={t("หมายเหตุ", "Note")}
               value={item.remark}
               onChange={(e) => updateItem(idx, "remark", e.target.value)}
               sx={{ mt: 1, ...inputSx }}
             />
             {item.stock_item_id > 0 && (
               <Typography sx={{ fontSize: 12, color: "#2ca58d", mt: 0.5, fontWeight: 600 }}>
-                รวม: ฿{(item.quantity * getSellingPrice(item.stock_item_id)).toLocaleString()}
+                {t("รวม:", "Subtotal:")} ฿{(item.quantity * getSellingPrice(item.stock_item_id)).toLocaleString()}
               </Typography>
             )}
           </Box>
@@ -586,7 +619,7 @@ const StockRequisitionForm = () => {
 
         <Box sx={{ display: "flex", justifyContent: "flex-end", mt: 2 }}>
           <Typography sx={{ fontWeight: 700, fontSize: 16, color: "#2ca58d" }}>
-            รวมทั้งสิ้น: ฿{totalAmount.toLocaleString()}
+            {t("รวมทั้งหมด:", "Grand Total:")} ฿{totalAmount.toLocaleString()}
           </Typography>
         </Box>
       </Paper>
@@ -606,7 +639,7 @@ const StockRequisitionForm = () => {
             "&:hover": { bgcolor: "rgba(44,165,141,0.08)" },
           }}
         >
-          ดูประวัติการเบิก
+          {t("ดูประวัติการเบิก", "View My Requests")}
         </Button>
       </Box>
 
@@ -644,10 +677,10 @@ const StockRequisitionForm = () => {
           {loading ? (
             <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
               <CircularProgress size={20} color="inherit" />
-              กำลังส่ง...
+              {t("กำลังส่ง...", "Sending...")}
             </Box>
           ) : (
-            "ส่งใบเบิก"
+            t("ส่งใบเบิก", "Submit Request")
           )}
         </Button>
       </Box>

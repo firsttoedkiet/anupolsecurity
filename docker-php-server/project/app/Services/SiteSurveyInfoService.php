@@ -243,6 +243,7 @@ class SiteSurveyInfoService
             'contact_person' => ['nullable', 'string', 'max:255'],
             'contact_phone' => ['nullable', 'string', 'max:64'],
             'establishment_type' => ['nullable', 'string', 'max:500'],
+            'establishment_type_other' => ['required_if:establishment_type,อื่นๆ', 'nullable', 'string', 'max:500'],
             'area_size' => ['nullable', 'string', 'max:500'],
             'building_percentage_info' => ['nullable', 'string', 'max:5000'],
             'entrance_exit_info' => ['nullable', 'string', 'max:5000'],
@@ -289,7 +290,12 @@ class SiteSurveyInfoService
             'representative_phone' => $this->nullableSanitized($v['representative_phone'] ?? null, 64),
             'contact_person' => $this->nullableSanitized($v['contact_person'] ?? null, 255),
             'contact_phone' => $this->nullableSanitized($v['contact_phone'] ?? null, 64),
-            'establishment_type' => $this->nullableSanitized($v['establishment_type'] ?? null, 500),
+            'establishment_type' => $this->nullableSanitized(
+                (($v['establishment_type'] ?? null) === 'อื่นๆ' && trim((string) ($v['establishment_type_other'] ?? '')) !== '')
+                    ? (string) $v['establishment_type_other']
+                    : ($v['establishment_type'] ?? null),
+                500
+            ),
             'area_size' => $this->nullableSanitized($v['area_size'] ?? null, 500),
             'building_percentage_info' => $this->nullableSanitized($v['building_percentage_info'] ?? null, 5000),
             'entrance_exit_info' => $this->nullableSanitized($v['entrance_exit_info'] ?? null, 5000),

@@ -46,6 +46,14 @@ class WebsiteQuoteRequest extends Model
         'lost' => 'Closed Lost',
     ];
 
+    public const PLACE_TYPES = [
+        'หมู่บ้าน' => 'หมู่บ้าน',
+        'อาคารสูง' => 'อาคารสูง',
+        'โรงงาน' => 'โรงงาน',
+        'คอนโด,แมนชั่น' => 'คอนโด,แมนชั่น',
+        'อื่นๆ' => 'อื่นๆ',
+    ];
+
     protected $fillable = [
         'subject',
         'name',

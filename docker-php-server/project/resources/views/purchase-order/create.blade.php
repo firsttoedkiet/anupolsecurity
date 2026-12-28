@@ -39,7 +39,7 @@
                             {{ Form::date('order_date', $pr->request_date ?? date('Y-m-d'), ['class' => 'form-control', 'required' => true]) }}
                         </div>
                         <div class="form-group col-md-6">
-                            <label class="form-label d-block">{{ __('ใบสั่งซื้อฉุกเฉิน (Emergency PO)') }}</label>
+                            <label class="form-label d-block">{{ __('ใบสั่งซื้อฉุกเฉิน') }}</label>
                             <input type="hidden" name="is_emergency" value="0">
                             <div class="form-check form-switch">
                                 <input type="checkbox" class="form-check-input" id="po_is_emergency" name="is_emergency" value="1" @checked(old('is_emergency'))>
@@ -110,7 +110,7 @@
                                                     </button>
                                                 </div>
                                             </td>
-                                            <td><input type="text" name="items[{{ $idx }}][unit]" class="form-control" value="{{ $item->unit ?? 'ชิ้น' }}" style="width:80px" required></td>
+                                            <td><input type="text" name="items[{{ $idx }}][unit]" class="form-control" value="{{ $item->unit ?? __('ชิ้น') }}" style="width:80px" required></td>
                                             <td><input type="number" name="items[{{ $idx }}][quantity]" class="form-control qty-input" min="0.01" step="0.01" value="{{ $item->quantity }}" required style="width:90px"></td>
                                             <td><input type="number" name="items[{{ $idx }}][unit_price]" class="form-control price-input" min="0" step="0.01" value="{{ $item->unit_price }}" required style="width:100px"></td>
                                             <td class="row-total text-end wh-num">{{ number_format($item->quantity * $item->unit_price, 2) }}</td>
@@ -137,7 +137,7 @@
                                                 </button>
                                             </div>
                                         </td>
-                                        <td><input type="text" name="items[0][unit]" class="form-control" value="ชิ้น" style="width:80px" required></td>
+                                        <td><input type="text" name="items[0][unit]" class="form-control" value="{{ __('ชิ้น') }}" style="width:80px" required></td>
                                         <td><input type="number" name="items[0][quantity]" class="form-control qty-input" min="0.01" step="0.01" value="1" required style="width:90px"></td>
                                         <td><input type="number" name="items[0][unit_price]" class="form-control price-input" min="0" step="0.01" value="0" required style="width:100px"></td>
                                         <td class="row-total text-end wh-num">0.00</td>
@@ -183,7 +183,7 @@
                         <div class="form-group col-md-4">
                             {{ Form::label('payment_term_type', __('ประเภทการชำระเงิน'), ['class' => 'form-label']) }}
                             <select name="payment_term_type" id="po_payment_term_type" class="form-control basic-select">
-                                <option value="credit" @selected(old('payment_term_type', 'credit') === 'credit')>{{ __('เครดิต (วางบิล / AP)') }}</option>
+                                <option value="credit" @selected(old('payment_term_type', 'credit') === 'credit')>{{ __('เครดิต (วางบิลภายหลัง)') }}</option>
                                 <option value="cod" @selected(old('payment_term_type', 'credit') === 'cod')>{{ __('ชำระเมื่อรับสินค้า (COD)') }}</option>
                             </select>
                         </div>
@@ -346,6 +346,7 @@
             $(document).on('change input', '.qty-input, .price-input', function(){ updateRow($(this).closest('tr')); });
 
             var rowIdx = {{ $pr && $pr->items->isNotEmpty() ? $pr->items->count() : 1 }};
+            var defaultUnit = @json(__('ชิ้น'));
             $('#add-item-row').on('click', function(){
                 var html = '<tr class="item-row"><td class="row-num">' + (rowIdx+1) + '</td>';
                 html += '<td class="wh-item-select-cell">';
@@ -354,7 +355,7 @@
                 html += '<input type="text" name="items['+rowIdx+'][item_name]" class="form-control form-control-sm item-name-input" required placeholder="{{ __('รายการสินค้า') }}">';
                 html += '<button type="button" class="btn btn-outline-info btn-sm btn-compare-price text-nowrap" data-stock-item-id="" title="{{ __('เปรียบเทียบราคาผู้ขาย') }}"><i class="ti ti-chart-bar"></i> {{ __('เปรียบเทียบราคา') }}</button>';
                 html += '</div></td>';
-                html += '<td><input type="text" name="items['+rowIdx+'][unit]" class="form-control" value="ชิ้น" style="width:80px" required></td>';
+                html += '<td><input type="text" name="items['+rowIdx+'][unit]" class="form-control" value="'+defaultUnit+'" style="width:80px" required></td>';
                 html += '<td><input type="number" name="items['+rowIdx+'][quantity]" class="form-control qty-input" min="0.01" step="0.01" value="1" required style="width:90px"></td>';
                 html += '<td><input type="number" name="items['+rowIdx+'][unit_price]" class="form-control price-input" min="0" step="0.01" value="0" required style="width:100px"></td>';
                 html += '<td class="row-total text-end wh-num">0.00</td>';

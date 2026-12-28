@@ -40,10 +40,58 @@
 <hr class="my-4">
 <p class="small text-muted mb-3">{{ __('site survey info title') }}</p>
 
+@php
+    $selectedEstablishmentType = (string) old('establishment_type', $r->establishment_type ?? '');
+    $placeTypeOptions = \App\Models\WebsiteQuoteRequest::PLACE_TYPES;
+    $presetPlaceTypeOptions = array_diff_key($placeTypeOptions, ['อื่นๆ' => '']);
+    $isOtherEstablishmentType = $selectedEstablishmentType === 'อื่นๆ' || ($selectedEstablishmentType !== '' && !array_key_exists($selectedEstablishmentType, $presetPlaceTypeOptions));
+    $selectEstablishmentValue = $isOtherEstablishmentType ? 'อื่นๆ' : $selectedEstablishmentType;
+    $otherEstablishmentVal = (string) old('establishment_type_other', ($isOtherEstablishmentType && $selectedEstablishmentType !== 'อื่นๆ') ? $selectedEstablishmentType : '');
+@endphp
 <div class="mb-3">
     <label class="form-label"><span class="me-1">1.</span>{{ __('ssi_q1') }}</label>
-    {{ Form::text('establishment_type', old('establishment_type', $r->establishment_type ?? ''), ['class' => 'form-control']) }}
+    <select name="establishment_type" id="ssi_establishment_type" class="form-control basic-select" data-placeholder="{{ __('เลือกประเภทสถานที่') }}">
+        <option value="">{{ __('เลือกประเภทสถานที่') }}</option>
+        @foreach ($placeTypeOptions as $ptKey => $ptLabel)
+            <option value="{{ $ptKey }}" @selected($selectEstablishmentValue === (string) $ptKey)>{{ __($ptLabel) }}</option>
+        @endforeach
+    </select>
+    <div id="ssi_establishment_type_other_wrap" class="mt-2{{ $isOtherEstablishmentType ? '' : ' d-none' }}">
+        <input type="text" name="establishment_type_other" id="ssi_establishment_type_other"
+            class="form-control{{ $errors->has('establishment_type_other') ? ' is-invalid' : '' }}"
+            value="{{ $otherEstablishmentVal }}" maxlength="500"
+            placeholder="{{ __('ระบุประเภทสถานที่อื่นๆ') }}"
+            {{ $isOtherEstablishmentType ? 'required' : 'disabled' }}>
+        @error('establishment_type_other')
+            <div class="invalid-feedback d-block">{{ $message }}</div>
+        @enderror
+    </div>
 </div>
+<script>
+    (function () {
+        function syncSsiPlaceTypeOther() {
+            var sel = document.getElementById('ssi_establishment_type');
+            var wrap = document.getElementById('ssi_establishment_type_other_wrap');
+            var inp = document.getElementById('ssi_establishment_type_other');
+            if (!sel || !wrap || !inp) return;
+            var isOther = sel.value === 'อื่นๆ';
+            wrap.classList.toggle('d-none', !isOther);
+            inp.disabled = !isOther;
+            inp.required = isOther;
+            if (isOther && document.activeElement !== inp) {
+                setTimeout(function () { inp.focus(); }, 50);
+            }
+        }
+        document.addEventListener('DOMContentLoaded', function () {
+            var sel = document.getElementById('ssi_establishment_type');
+            if (!sel) return;
+            sel.addEventListener('change', syncSsiPlaceTypeOther);
+            if (window.jQuery) {
+                window.jQuery(sel).on('change select2:select', syncSsiPlaceTypeOther);
+            }
+        });
+    })();
+</script>
 <div class="mb-3">
     <label class="form-label"><span class="me-1">2.</span>{{ __('ssi_q2') }}</label>
     {{ Form::text('area_size', old('area_size', $r->area_size ?? ''), ['class' => 'form-control']) }}

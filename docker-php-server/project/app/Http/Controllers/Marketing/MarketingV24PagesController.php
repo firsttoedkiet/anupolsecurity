@@ -243,6 +243,7 @@ class MarketingV24PagesController extends Controller
             'request_type' => 'required|in:survey,presentation',
             'establishment_name' => 'required|string|max:255',
             'establishment_type' => 'nullable|string|max:255',
+            'establishment_type_other' => 'required_if:establishment_type,อื่นๆ|nullable|string|max:255',
             'location' => 'required|string|max:2000',
             'latitude' => 'nullable|numeric|between:-90,90',
             'longitude' => 'nullable|numeric|between:-180,180',
@@ -263,7 +264,9 @@ class MarketingV24PagesController extends Controller
             'status' => $isSubmit ? SiteSurveyInfo::STATUS_REQUESTED : 'draft',
             'requested_by' => (int) Auth::id(),
             'establishment_name' => $data['establishment_name'],
-            'establishment_type' => $data['establishment_type'] ?? null,
+            'establishment_type' => (($data['establishment_type'] ?? null) === 'อื่นๆ' && trim((string) ($data['establishment_type_other'] ?? '')) !== '')
+                ? trim((string) $data['establishment_type_other'])
+                : ($data['establishment_type'] ?? null),
             'location' => $data['location'],
             'latitude' => $data['latitude'] ?? null,
             'longitude' => $data['longitude'] ?? null,

@@ -116,7 +116,7 @@
 
                                     @php
                                         $questions1 = [
-                                            1 => ['l' => __('ssi_q1'), 'f' => $record->establishment_type],
+                                            1 => ['l' => __('ssi_q1'), 'f' => filled($record->establishment_type) ? __($record->establishment_type) : ''],
                                             2 => ['l' => __('ssi_q2'), 'f' => $record->area_size],
                                             3 => ['l' => __('ssi_q3'), 'f' => $record->building_percentage_info, 'lines' => 2],
                                             4 => ['l' => __('ssi_q4'), 'f' => $record->entrance_exit_info, 'lines' => 2],

@@ -134,6 +134,7 @@ class WebsiteQuoteRequestService
             'company_name' => 'required|string|max:200',
             'phone' => 'required|string|max:50',
             'place_type' => 'required|string|max:120',
+            'place_type_other' => 'required_if:place_type,อื่นๆ|nullable|string|max:120',
             'message' => 'nullable|string|max:65535',
             'ip_address' => 'nullable|string|max:45',
         ];
@@ -156,6 +157,11 @@ class WebsiteQuoteRequestService
 
         /** @var array<string, mixed> $data */
         $data = $validator->validated();
+
+        if (($data['place_type'] ?? null) === 'อื่นๆ' && isset($data['place_type_other']) && trim((string) $data['place_type_other']) !== '') {
+            $data['place_type'] = trim((string) $data['place_type_other']);
+        }
+        unset($data['place_type_other']);
 
         foreach (['subject', 'name', 'company_name', 'phone', 'place_type', 'message', 'ip_address', 'lead_channel', 'status', 'deal_stage'] as $key) {
             if (array_key_exists($key, $data) && $data[$key] === '') {

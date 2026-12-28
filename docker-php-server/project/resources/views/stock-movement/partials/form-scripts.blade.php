@@ -37,12 +37,14 @@
                 });
             }
 
+            var remainingLabel = @json(__('คงเหลือ'));
+
             function updateQuantityHint() {
                 var sel = stockItemEl.options[stockItemEl.selectedIndex];
                 if (sel && sel.value) {
                     var qty = parseInt(sel.dataset.quantity, 10) || 0;
                     var type = typeSelect.value;
-                    quantityHint.textContent = type === 'receive' ? '' : 'คงเหลือ: ' + qty;
+                    quantityHint.textContent = type === 'receive' ? '' : remainingLabel + ': ' + qty;
                 } else {
                     quantityHint.textContent = '';
                 }

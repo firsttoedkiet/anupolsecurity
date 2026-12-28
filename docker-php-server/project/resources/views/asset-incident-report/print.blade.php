@@ -129,39 +129,39 @@
                         <div class="col-5"></div>
                         <div class="col-7">
                             <div class="paper-row justify-content-end">
-                                <span class="paper-label">วันที่</span>
+                                <span class="paper-label">{{ __('วันที่') }}</span>
                                 <span class="paper-input fixed-sm" style="width: 50px;">{{ $bd }}</span>
-                                <span class="paper-label ms-2">เดือน</span>
+                                <span class="paper-label ms-2">{{ __('เดือน') }}</span>
                                 <span class="paper-input" style="min-width: 120px; text-align: center;">{{ $bm }}</span>
-                                <span class="paper-label ms-2">พ.ศ.</span>
+                                <span class="paper-label ms-2">{{ __('พ.ศ.') }}</span>
                                 <span class="paper-input fixed-sm" style="width: 50px;">{{ substr($by, -2) }}</span>
                             </div>
                         </div>
                     </div>
 
                     <div class="paper-row">
-                        <span class="paper-label">สถานที่เกิดเหตุ</span>
+                        <span class="paper-label">{{ __('สถานที่เกิดเหตุ') }}</span>
                         <span class="paper-input">{{ $report->incidentLocationDisplay() }}</span>
                     </div>
                     <div class="paper-row">
-                        <span class="paper-label">วันที่เกิดเหตุ</span>
+                        <span class="paper-label">{{ __('วันที่เกิดเหตุ') }}</span>
                         <span class="paper-input" style="text-align: center;">{{ $report->incident_date?->format('d/m/Y') }}</span>
-                        <span class="paper-label" style="margin-left: 15px;">เวลา</span>
+                        <span class="paper-label" style="margin-left: 15px;">{{ __('เวลา') }}</span>
                         <span class="paper-input fixed-sm" style="min-width: 150px;">{{ $report->incident_time }}</span>
-                        <span class="paper-label">น.</span>
+                        <span class="paper-label">{{ __('น.') }}</span>
                     </div>
                     <div class="paper-row">
-                        <span class="paper-label">วันที่รับแจ้งเหตุ</span>
+                        <span class="paper-label">{{ __('วันที่รับแจ้งเหตุ') }}</span>
                         <span class="paper-input" style="text-align: center;">{{ $report->notification_received_date?->format('d/m/Y') }}</span>
-                        <span class="paper-label" style="margin-left: 15px;">เวลา</span>
+                        <span class="paper-label" style="margin-left: 15px;">{{ __('เวลา') }}</span>
                         <span class="paper-input fixed-sm" style="min-width: 150px;">{{ $report->notification_received_time }}</span>
-                        <span class="paper-label">น.</span>
+                        <span class="paper-label">{{ __('น.') }}</span>
                     </div>
 
                     <div class="paper-row mt-1 mb-0">
-                        <span class="paper-label">ทรัพย์สินที่สูญหาย / เสียหาย จำนวน</span>
+                        <span class="paper-label">{{ __('ทรัพย์สินที่สูญหาย / เสียหาย จำนวน') }}</span>
                         <span class="paper-input fixed-sm" style="width: 120px;">{{ $report->lost_items_count ?? '' }}</span>
-                        <span class="paper-label">รายการ ดังนี้</span>
+                        <span class="paper-label">{{ __('รายการ ดังนี้') }}</span>
                     </div>
 
                     <div class="dotted-lines">
@@ -175,9 +175,9 @@
                     </div>
 
                     <div class="d-flex flex-wrap align-items-baseline mt-2" style="row-gap: 5px;">
-                        <span class="paper-label">รวมราคาทรัพย์สินที่สูญหาย / เสียหายเป็นเงินทั้งสิ้น</span>
+                        <span class="paper-label">{{ __('รวมราคาทรัพย์สินที่สูญหาย / เสียหายเป็นเงินทั้งสิ้น') }}</span>
                         <span class="paper-input text-center mx-1" style="flex: 1 1 100px; max-width: 150px;">{{ $report->total_amount !== null ? number_format((float) $report->total_amount, 2) : '' }}</span>
-                        <span class="paper-label me-3">บาท</span>
+                        <span class="paper-label me-3">{{ __('บาท') }}</span>
                         <div class="d-flex flex-grow-1 align-items-baseline" style="min-width: 250px;">
                             <span class="paper-label">(</span>
                             <span class="paper-input text-center mx-1">{{ $report->total_amount_thai_words }}</span>
@@ -185,28 +185,28 @@
                         </div>
                     </div>
 
-                    <p class="mt-3 mb-1" style="font-weight: bold;">รายงานการสืบสวนเบื้องต้น</p>
+                    <p class="mt-3 mb-1" style="font-weight: bold;">{{ __('รายงานการสืบสวนเบื้องต้น') }}</p>
                     <div class="paper-row">
-                        <span class="paper-label">1. ผู้เสียหาย</span>
+                        <span class="paper-label">1. {{ __('ผู้เสียหาย') }}</span>
                         <span class="paper-input px-3">{{ $report->victim_name }}</span>
-                        <span class="paper-label" style="margin-left: 15px;">เบอร์โทร</span>
+                        <span class="paper-label" style="margin-left: 15px;">{{ __('เบอร์โทร') }}</span>
                         <span class="paper-input px-3" style="max-width: 280px;">{{ $report->victim_phone }}</span>
                     </div>
                     <div class="paper-row">
-                        <span class="paper-label">2. ร้อยเวรคดี</span>
+                        <span class="paper-label">2. {{ __('ร้อยเวรคดี') }}</span>
                         <span class="paper-input px-3">{{ $report->case_officer_name }}</span>
-                        <span class="paper-label" style="margin-left: 15px;">เบอร์โทร</span>
+                        <span class="paper-label" style="margin-left: 15px;">{{ __('เบอร์โทร') }}</span>
                         <span class="paper-input px-3" style="max-width: 280px;">{{ $report->case_officer_phone }}</span>
                     </div>
 
-                    <div class="paper-row"><span class="paper-label">3. ผู้เกี่ยวข้องในเหตุการณ์</span></div>
+                    <div class="paper-row"><span class="paper-label">3. {{ __('ผู้เกี่ยวข้องในเหตุการณ์') }}</span></div>
                     @if(!$related || count($related) == 0)
                         @for($i=0; $i<3; $i++)
                         <div class="paper-row ps-4 ms-2">
                             <span class="paper-input"></span>
-                            <span class="paper-label mx-2">เบอร์โทร</span>
+                            <span class="paper-label mx-2">{{ __('เบอร์โทร') }}</span>
                             <span class="paper-input" style="max-width: 160px;"></span>
-                            <span class="paper-label mx-2">เกี่ยวข้อง</span>
+                            <span class="paper-label mx-2">{{ __('เกี่ยวข้อง') }}</span>
                             <span class="paper-input" style="max-width: 200px;"></span>
                         </div>
                         @endfor
@@ -214,57 +214,57 @@
                         @foreach ($related as $rp)
                         <div class="paper-row ps-4 ms-2">
                             <span class="paper-input px-3">{{ $rp['name'] ?? '' }}</span>
-                            <span class="paper-label mx-2">เบอร์โทร</span>
+                            <span class="paper-label mx-2">{{ __('เบอร์โทร') }}</span>
                             <span class="paper-input px-2" style="max-width: 160px;">{{ $rp['phone'] ?? '' }}</span>
-                            <span class="paper-label mx-2">เกี่ยวข้อง</span>
+                            <span class="paper-label mx-2">{{ __('เกี่ยวข้อง') }}</span>
                             <span class="paper-input px-2" style="max-width: 200px;">{{ $rp['involvement'] ?? '' }}</span>
                         </div>
                         @endforeach
                         @for($i=count($related); $i<3; $i++)
                         <div class="paper-row ps-4 ms-2">
                             <span class="paper-input"></span>
-                            <span class="paper-label mx-2">เบอร์โทร</span>
+                            <span class="paper-label mx-2">{{ __('เบอร์โทร') }}</span>
                             <span class="paper-input" style="max-width: 160px;"></span>
-                            <span class="paper-label mx-2">เกี่ยวข้อง</span>
+                            <span class="paper-label mx-2">{{ __('เกี่ยวข้อง') }}</span>
                             <span class="paper-input" style="max-width: 200px;"></span>
                         </div>
                         @endfor
                     @endif
 
-                    <div class="paper-row mt-2"><span class="paper-label">4. การแสวงหาพยานที่ต้องนำส่งดังนี้</span></div>
+                    <div class="paper-row mt-2"><span class="paper-label">4. {{ __('การแสวงหาพยานที่ต้องนำส่งดังนี้') }}</span></div>
                     <div class="d-flex flex-wrap align-items-center ms-3 mb-2" style="column-gap: 30px; row-gap: 8px;">
                         <div class="d-flex align-items-center" style="white-space: nowrap;">
-                            <span class="p-check">{!! $report->evidence_daily_report ? '&#9745;' : '&#9744;' !!}</span> รายงานประจำวัน
+                            <span class="p-check">{!! $report->evidence_daily_report ? '&#9745;' : '&#9744;' !!}</span> {{ __('รายงานประจำวัน') }}
                         </div>
                         <div class="d-flex align-items-center" style="white-space: nowrap;">
-                            <span class="p-check">{!! $report->evidence_special_report ? '&#9745;' : '&#9744;' !!}</span> รายงานพิเศษ
+                            <span class="p-check">{!! $report->evidence_special_report ? '&#9745;' : '&#9744;' !!}</span> {{ __('รายงานพิเศษ') }}
                         </div>
                         <div class="d-flex align-items-center" style="white-space: nowrap;">
-                            <span class="p-check">{!! $report->evidence_patrol_report ? '&#9745;' : '&#9744;' !!}</span> รายงานการตรวจตรา
+                            <span class="p-check">{!! $report->evidence_patrol_report ? '&#9745;' : '&#9744;' !!}</span> {{ __('รายงานการตรวจตรา') }}
                         </div>
                         <div class="d-flex align-items-center" style="white-space: nowrap;">
-                            <span class="p-check">{!! $report->evidence_entry_exit_log ? '&#9745;' : '&#9744;' !!}</span> บันทึกการผ่านเข้า-ออก
+                            <span class="p-check">{!! $report->evidence_entry_exit_log ? '&#9745;' : '&#9744;' !!}</span> {{ __('บันทึกการผ่านเข้า-ออก') }}
                         </div>
                     </div>
                     <div class="d-flex flex-wrap align-items-center ms-3 mb-2" style="column-gap: 30px; row-gap: 8px;">
                         <div class="d-flex align-items-center" style="white-space: nowrap;">
-                            <span class="paper-label mb-0" style="width: 105px;">แผนที่เกิดเหตุ</span>
+                            <span class="paper-label mb-0" style="width: 105px;">{{ __('แผนที่เกิดเหตุ') }}</span>
                         </div>
                         <div class="d-flex align-items-center" style="white-space: nowrap;">
-                            <span class="p-check">{!! $report->evidence_photos ? '&#9745;' : '&#9744;' !!}</span> ภาพถ่าย
+                            <span class="p-check">{!! $report->evidence_photos ? '&#9745;' : '&#9744;' !!}</span> {{ __('ภาพถ่าย') }}
                         </div>
                         <div class="d-flex align-items-center" style="white-space: nowrap;">
-                            <span class="p-check">{!! $report->evidence_cctv ? '&#9745;' : '&#9744;' !!}</span> ภาพจาก CCTV
+                            <span class="p-check">{!! $report->evidence_cctv ? '&#9745;' : '&#9744;' !!}</span> {{ __('ภาพจาก CCTV') }}
                         </div>
                         <div class="d-flex flex-wrap align-items-baseline" style="white-space: nowrap; flex: 1; min-width: 200px;">
                             <span class="p-check" style="margin-top: 3px;">{!! $report->evidence_other ? '&#9745;' : '&#9744;' !!}</span> 
-                            <span class="paper-label">อื่นๆ</span>
+                            <span class="paper-label">{{ __('อื่นๆ') }}</span>
                             <span class="paper-input">{{ $report->evidence_other_detail }}</span>
                         </div>
                     </div>
 
                     <div class="paper-row mt-2 mb-0">
-                        <span class="paper-label" style="font-weight: bold;">5. สรุปผลการดำเนินงานเบื้องต้น</span>
+                        <span class="paper-label" style="font-weight: bold;">5. {{ __('สรุปผลการดำเนินงานเบื้องต้น') }}</span>
                     </div>
                     <div class="dotted-lines" style="min-height: 60px; margin-bottom: 12px;">
                         <div class="dotted-lines-bg">
@@ -280,16 +280,16 @@
                     <div class="row mt-4 pt-2 pb-5">
                         <div class="col-5"></div>
                         <div class="col-7 text-center">
-                            <p class="mb-2">ขอแสดงความนับถือ</p>
+                            <p class="mb-2">{{ __('ขอแสดงความนับถือ') }}</p>
                             <div class="d-flex align-items-end justify-content-center mt-5 mb-2">
-                                <span class="paper-label mb-0">ลงชื่อ</span>
+                                <span class="paper-label mb-0">{{ __('ลงชื่อ') }}</span>
                                 <div style="width: 250px; position: relative;" class="mx-2">
                                     @if ($sigUrl)
                                         <img src="{{ $sigUrl }}" alt="" style="max-height: 50px; position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); z-index: 1;">
                                     @endif
                                     <div style="border-bottom: 1px dotted #000; width: 100%; position: relative; z-index: 0;"></div>
                                 </div>
-                                <span class="paper-label mb-0">ผู้บันทึกรายงาน</span>
+                                <span class="paper-label mb-0">{{ __('ผู้บันทึกรายงาน') }}</span>
                             </div>
                             <div class="d-flex align-items-end justify-content-center mt-3">
                                 <span class="paper-label mb-0">(</span>

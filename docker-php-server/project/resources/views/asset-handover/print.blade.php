@@ -34,7 +34,7 @@
         $ctDisp = '';
         if ($assetHandover->cancellation_time) {
             try {
-                $ctDisp = \Carbon\Carbon::parse($assetHandover->cancellation_time)->format('H:i') . ' น.';
+                $ctDisp = \Carbon\Carbon::parse($assetHandover->cancellation_time)->format('H:i') . ' ' . __('น.');
             } catch (\Throwable $e) {
                 $ctDisp = (string) $assetHandover->cancellation_time;
             }
@@ -110,67 +110,67 @@
             </style>
 
             <div class="ah-doc-view">
-                <h3 class="ah-title">หนังสือส่งมอบทรัพย์สิน</h3>
+                <h3 class="ah-title">{{ __('หนังสือส่งมอบทรัพย์สิน') }}</h3>
 
                 <div class="print-row">
-                    <div class="print-label">ชื่อลูกค้า</div>
+                    <div class="print-label">{{ __('ชื่อลูกค้า') }}</div>
                     <div class="print-dot">{{ $assetHandover->customer_name }}</div>
                 </div>
 
                 <div class="print-row">
-                    <div class="print-label">วันที่ยกเลิกสัญญา</div>
+                    <div class="print-label">{{ __('วันที่ยกเลิกสัญญา') }}</div>
                     <div class="print-dot" style="flex-grow: 2;">{{ $assetHandover->cancellation_date?->format('d/m/Y') }}</div>
-                    <div class="print-label">เวลา</div>
+                    <div class="print-label">{{ __('เวลา') }}</div>
                     <div class="print-dot">{{ $ctDisp }}</div>
                 </div>
 
                 <div class="print-row print-indent">
-                    <div class="print-label">ข้าพเจ้า นาย/นาง/นางสาว</div>
+                    <div class="print-label">{{ __('ข้าพเจ้า นาย/นาง/นางสาว') }}</div>
                     <div class="print-dot">{{ $assetHandover->employee_name }}</div>
-                    <div class="print-label">ตำแหน่ง</div>
+                    <div class="print-label">{{ __('ตำแหน่ง') }}</div>
                     <div class="print-dot">{{ $assetHandover->employee_position }}</div>
                 </div>
 
                 <div class="print-row">
-                    <div class="print-label">เป็นพนักงาน บริษัท</div>
+                    <div class="print-label">{{ __('เป็นพนักงาน บริษัท') }}</div>
                     <div class="print-dot" style="flex-grow: 2;">{{ $assetHandover->company_name }}</div>
-                    <div class="print-label">ได้ร่วมตรวจสอบและส่งมอบทรัพย์สิน</div>
+                    <div class="print-label">{{ __('ได้ร่วมตรวจสอบและส่งมอบทรัพย์สิน') }}</div>
                 </div>
 
                 <div class="print-row">
-                    <div class="print-label">ของผู้ว่าจ้างหน่วยงาน</div>
+                    <div class="print-label">{{ __('ของผู้ว่าจ้างหน่วยงาน') }}</div>
                     <div class="print-dot">{{ $assetHandover->department_unit }}</div>
                 </div>
 
-                <div class="ah-full-line">เนื่องจากได้สิ้นสุดสัญญาว่าจ้าง ซึ่งข้าพเจ้า ได้ร่วมตรวจสอบกับเจ้าหน้าที่ผู้รับผิดชอบของฝ่ายผู้ว่าจ้าง</div>
+                <div class="ah-full-line">{{ __('เนื่องจากได้สิ้นสุดสัญญาว่าจ้าง ซึ่งข้าพเจ้า ได้ร่วมตรวจสอบกับเจ้าหน้าที่ผู้รับผิดชอบของฝ่ายผู้ว่าจ้าง') }}</div>
 
                 <div class="print-row">
-                    <div class="print-label">ชื่อ นาย/นาง/นางสาว</div>
+                    <div class="print-label">{{ __('ชื่อ นาย/นาง/นางสาว') }}</div>
                     <div class="print-dot">{{ $assetHandover->receiver_officer_name }}</div>
-                    <div class="print-label">ตำแหน่ง</div>
+                    <div class="print-label">{{ __('ตำแหน่ง') }}</div>
                     <div class="print-dot">{{ $assetHandover->receiver_officer_position }}</div>
                 </div>
 
-                <div class="ah-full-line">โดยทรัพย์สินที่ได้ส่งมอบอยู่ในความเรียบร้อยทุกรายการ</div>
+                <div class="ah-full-line">{{ __('โดยทรัพย์สินที่ได้ส่งมอบอยู่ในความเรียบร้อยทุกรายการ') }}</div>
 
                 <div class="print-row print-indent">
-                    <div class="print-label">ทั้งนี้หากทรัพย์สินส่วนใด ชำรุด เสียหาย หลังจากที่ได้ส่งมอบทรัพย์สินแล้วบริษัท</div>
+                    <div class="print-label">{{ __('ทั้งนี้หากทรัพย์สินส่วนใด ชำรุด เสียหาย หลังจากที่ได้ส่งมอบทรัพย์สินแล้วบริษัท') }}</div>
                     <div class="print-dot">{{ $assetHandover->disclaimer_company_name }}</div>
                 </div>
 
                 <div class="print-row">
                     <div class="print-dot" style="margin-left: 0;"></div>
-                    <div class="print-label">จะไม่รับผิดชอบใดๆ ทั้งสิ้น</div>
+                    <div class="print-label">{{ __('จะไม่รับผิดชอบใดๆ ทั้งสิ้น') }}</div>
                 </div>
 
-                <div class="ah-full-line mt-3">ทั้ง 2 ฝ่ายได้ตรวจสอบถูกต้องแล้วจึงได้ลงลายมือชื่อไว้เป็นหลักฐาน</div>
+                <div class="ah-full-line mt-3">{{ __('ทั้ง 2 ฝ่ายได้ตรวจสอบถูกต้องแล้วจึงได้ลงลายมือชื่อไว้เป็นหลักฐาน') }}</div>
 
                 <div class="ah-sign-grid">
                     <div class="ah-sign-col">
                         <div class="print-row">
-                            <div class="print-label">ลงชื่อ</div>
+                            <div class="print-label">{{ __('ลงชื่อ') }}</div>
                             <div class="print-dot"></div>
-                            <div class="print-label" style="min-width: 100px;">ตัวแทน/ผู้ว่าจ้าง</div>
+                            <div class="print-label" style="min-width: 100px;">{{ __('ตัวแทน/ผู้ว่าจ้าง') }}</div>
                         </div>
                         <div class="print-row" style="justify-content: center; margin-bottom: 5px;">
                             <div style="display: inline-flex; align-items: flex-end;">
@@ -180,19 +180,19 @@
                             </div>
                         </div>
                         <div class="print-row">
-                            <div class="print-label">ตำแหน่ง</div>
+                            <div class="print-label">{{ __('ตำแหน่ง') }}</div>
                             <div class="print-dot">{{ $assetHandover->employer_rep_position }}</div>
                         </div>
                         <div class="print-row">
-                            <div class="print-label">วันที่</div>
+                            <div class="print-label">{{ __('วันที่') }}</div>
                             <div class="print-dot">{{ $assetHandover->employer_rep_date?->format('d/m/Y') }}</div>
                         </div>
                     </div>
                     <div class="ah-sign-col">
                         <div class="print-row">
-                            <div class="print-label">ลงชื่อ</div>
+                            <div class="print-label">{{ __('ลงชื่อ') }}</div>
                             <div class="print-dot"></div>
-                            <div class="print-label" style="min-width: 100px;">ตัวแทน/ผู้รับจ้าง</div>
+                            <div class="print-label" style="min-width: 100px;">{{ __('ตัวแทน/ผู้รับจ้าง') }}</div>
                         </div>
                         <div class="print-row" style="justify-content: center; margin-bottom: 5px;">
                             <div style="display: inline-flex; align-items: flex-end;">
@@ -202,17 +202,17 @@
                             </div>
                         </div>
                         <div class="print-row">
-                            <div class="print-label">ตำแหน่ง</div>
+                            <div class="print-label">{{ __('ตำแหน่ง') }}</div>
                             <div class="print-dot">{{ $assetHandover->contractor_rep_position }}</div>
                         </div>
                         <div class="print-row">
-                            <div class="print-label">วันที่</div>
+                            <div class="print-label">{{ __('วันที่') }}</div>
                             <div class="print-dot">{{ $assetHandover->contractor_rep_date?->format('d/m/Y') }}</div>
                         </div>
                     </div>
                 </div>
 
-                <div class="additional-notes-title">บันทึกเพิ่มเติม</div>
+                <div class="additional-notes-title">{{ __('บันทึกเพิ่มเติม') }}</div>
                 @if ($assetHandover->additional_notes)
                     <div class="mb-2" style="white-space: pre-wrap; line-height: 30px;">{{ e($assetHandover->additional_notes) }}</div>
                 @endif

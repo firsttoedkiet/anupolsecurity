@@ -21,7 +21,7 @@
                 <input type="hidden" name="parent_gr_id" value="{{ (int) $resolvedParentGrId }}">
                 <div class="alert alert-warning mb-3">
                     <i class="ti ti-truck-return me-1"></i>
-                    {{ __('ใบรับของทดแทน (Replacement GR) อ้างอิงใบรับของเดิม') }}: #{{ (int) $resolvedParentGrId }}
+                    {{ __('ใบรับของทดแทน อ้างอิงใบรับของเดิม') }}: #{{ (int) $resolvedParentGrId }}
                 </div>
             @endif
             @if ($po)
@@ -95,7 +95,7 @@
                                     @endif
                                     <th>{{ __('จำนวนที่รับ') }}</th>
                                     <th>{{ __('เคลม') }}</th>
-                                    <th>{{ __('แยกกัก (ไม่ผ่าน)') }}</th>
+                                    <th>{{ __('พักตรวจสอบ (ไม่ผ่าน)') }}</th>
                                     <th>{{ __('ราคา/หน่วย') }}</th>
                                     <th>{{ __('จำนวนเงิน') }}</th>
                                     <th width="40"></th>
@@ -114,7 +114,7 @@
                                                 <input type="hidden" name="items[{{ $idx }}][purchase_order_item_id]" value="{{ $item->id }}">
                                                 <input type="text" name="items[{{ $idx }}][item_name]" class="form-control" required value="{{ $item->item_name }}">
                                             </td>
-                                            <td><input type="text" name="items[{{ $idx }}][unit]" class="form-control" value="{{ $item->unit ?? 'ชิ้น' }}" style="width:80px" required></td>
+                                            <td><input type="text" name="items[{{ $idx }}][unit]" class="form-control" value="{{ $item->unit ?? __('ชิ้น') }}" style="width:80px" required></td>
                                             <td><input type="number" name="items[{{ $idx }}][order_quantity]" class="form-control" min="0" step="0.01" value="{{ $item->quantity }}" style="width:90px" readonly></td>
                                             @if ($po)
                                             <td class="text-center align-middle">{{ number_format($receivedSoFar, 2) }}</td>
@@ -132,7 +132,7 @@
                                     <tr class="item-row">
                                         <td class="row-num">1</td>
                                         <td><input type="text" name="items[0][item_name]" class="form-control" required placeholder="{{ __('รายการสินค้า') }}"></td>
-                                        <td><input type="text" name="items[0][unit]" class="form-control" value="ชิ้น" style="width:80px" required></td>
+                                        <td><input type="text" name="items[0][unit]" class="form-control" value="{{ __('ชิ้น') }}" style="width:80px" required></td>
                                         <td><input type="number" name="items[0][order_quantity]" class="form-control" min="0" step="0.01" value="0" style="width:90px"></td>
                                         <td><input type="number" name="items[0][received_quantity]" class="form-control qty-input" min="0" step="0.01" value="1" required style="width:90px"></td>
                                         <td><input type="number" name="items[0][claim_qty]" class="form-control" min="0" step="1" value="0" style="width:75px"></td>
@@ -180,10 +180,11 @@
             $(document).on('change input', '.qty-input, .price-input', function(){ updateRow($(this).closest('tr')); });
 
             var rowIdx = {{ $po && $po->items->isNotEmpty() ? $po->items->count() : 1 }};
+            var defaultUnit = @json(__('ชิ้น'));
             $('#add-item-row').on('click', function(){
                 var html = '<tr class="item-row"><td class="row-num">' + (rowIdx+1) + '</td>';
                 html += '<td><input type="text" name="items['+rowIdx+'][item_name]" class="form-control" required></td>';
-                html += '<td><input type="text" name="items['+rowIdx+'][unit]" class="form-control" value="ชิ้น" style="width:80px" required></td>';
+                html += '<td><input type="text" name="items['+rowIdx+'][unit]" class="form-control" value="'+defaultUnit+'" style="width:80px" required></td>';
                 html += '<td><input type="number" name="items['+rowIdx+'][order_quantity]" class="form-control" min="0" step="0.01" value="0" style="width:90px"></td>';
                 html += '<td><input type="number" name="items['+rowIdx+'][received_quantity]" class="form-control qty-input" min="0" step="0.01" value="1" required style="width:90px"></td>';
                 html += '<td><input type="number" name="items['+rowIdx+'][claim_qty]" class="form-control" min="0" step="1" value="0" style="width:75px"></td>';

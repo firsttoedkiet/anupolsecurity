@@ -81,7 +81,7 @@
                             <input type="hidden" name="is_payroll_deductible" value="0">
                             <div class="form-check">
                                 <input class="form-check-input" type="checkbox" name="is_payroll_deductible" id="is-payroll-deductible" value="1" {{ old('is_payroll_deductible', '1') == '1' ? 'checked' : '' }}>
-                                <label class="form-check-label" for="is-payroll-deductible">{{ __('หักค่าชุดพนักงาน (Payroll Deduction)') }}</label>
+                                <label class="form-check-label" for="is-payroll-deductible">{{ __('หักค่าชุดพนักงาน') }}</label>
                             </div>
                         </div>
                     </div>
@@ -138,7 +138,7 @@
                                         <td class="text-center stock-qty">-</td>
                                     @endif
                                     <td><input type="number" name="items[0][quantity]" class="form-control qty-input" min="1" value="1" required></td>
-                                    <td><input type="text" name="items[0][unit]" class="form-control" value="ชิ้น" style="width:70px"></td>
+                                    <td><input type="text" name="items[0][unit]" class="form-control" value="{{ __('ชิ้น') }}" style="width:70px"></td>
                                     <td class="selling-price">0</td>
                                     <td class="row-total">0</td>
                                     <td><input type="text" name="items[0][remark]" class="form-control"></td>
@@ -288,6 +288,7 @@
             applyWarehouseFilterToItemSelects();
 
             var rowIdx = 1;
+            var defaultUnit = @json(__('ชิ้น'));
             $('#add-item-row').on('click', function(){
                 var selPh = @json(__('Select'));
                 var html = '<tr class="item-row"><td class="row-num">' + (rowIdx+1) + '</td>';
@@ -298,7 +299,7 @@
                 });
                 html += '</select></td><td class="item-name">-</td>' + (canManageStock ? '<td class="text-center stock-qty">-</td>' : '');
                 html += '<td><input type="number" name="items['+rowIdx+'][quantity]" class="form-control qty-input" min="1" value="1" required></td>';
-                html += '<td><input type="text" name="items['+rowIdx+'][unit]" class="form-control" value="ชิ้น" style="width:70px"></td>';
+                html += '<td><input type="text" name="items['+rowIdx+'][unit]" class="form-control" value="'+defaultUnit+'" style="width:70px"></td>';
                 html += '<td class="selling-price">0</td><td class="row-total">0</td>';
                 html += '<td><input type="text" name="items['+rowIdx+'][remark]" class="form-control"></td>';
                 html += '<td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td></tr>';

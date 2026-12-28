@@ -24,12 +24,14 @@ import {
 import { useNavigate } from "react-router-dom";
 import { HttpContext, MainContext } from "@/context/Context";
 import AppLayout from "@/_layout/Applayout";
+import { useWarehouseLang } from "@/utils/warehouseI18n";
 
 const StockRequisitionHistory = () => {
   const navigate = useNavigate();
   const theme = useTheme();
   const { Get } = useContext(HttpContext);
   const { AddAlert } = useContext(MainContext);
+  const { lang, setLang, t } = useWarehouseLang();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -60,11 +62,11 @@ const StockRequisitionHistory = () => {
         }
         setPagination(response.data.pagination);
       } else {
-        AddAlert("ไม่สามารถดึงประวัติการเบิกได้", "error");
+        AddAlert(t("โหลดประวัติการเบิกไม่สำเร็จ", "Could not load history"), "error");
       }
     } catch (error) {
       console.error("Error fetching stock requisition history:", error);
-      AddAlert("เกิดข้อผิดพลาดในการดึงประวัติการเบิก", "error");
+      AddAlert(t("เกิดข้อผิดพลาดในการโหลดประวัติการเบิก", "Could not load history"), "error");
     } finally {
       setLoading(false);
       setLoadingMore(false);
@@ -92,31 +94,31 @@ const StockRequisitionHistory = () => {
   const isDark = theme.palette.mode === "dark";
   const statusConfig: Record<string, { label: string; color: string; bg: string; icon: any }> = {
     draft: {
-      label: "แบบร่าง",
+      label: t("แบบร่าง", "Draft"),
       color: isDark ? "#bdbdbd" : "#616161",
       bg: isDark ? "rgba(255,255,255,0.08)" : "#f5f5f5",
       icon: <Assignment sx={{ fontSize: 14 }} />,
     },
     submitted: {
-      label: "รอเอกสารแนบ",
+      label: t("รอแนบเอกสาร", "Waiting for Signed Form"),
       color: isDark ? "#ffb74d" : "#e65100",
       bg: isDark ? "rgba(255,152,0,0.2)" : "#fff3e0",
       icon: <HourglassTop sx={{ fontSize: 14 }} />,
     },
     approved: {
-      label: "อนุมัติแล้ว",
+      label: t("อนุมัติแล้ว", "Approved"),
       color: isDark ? "#64b5f6" : "#1565c0",
       bg: isDark ? "rgba(33,150,243,0.2)" : "#e3f2fd",
       icon: <CheckCircleOutline sx={{ fontSize: 14 }} />,
     },
     disbursed: {
-      label: "จ่ายแล้ว",
+      label: t("จ่ายของแล้ว", "Handed Out"),
       color: isDark ? "#ce93d8" : "#7b1fa2",
       bg: isDark ? "rgba(156,39,176,0.2)" : "#f3e5f5",
       icon: <LocalShipping sx={{ fontSize: 14 }} />,
     },
     completed: {
-      label: "รับแล้ว",
+      label: t("รับของแล้ว", "Received"),
       color: isDark ? "#81c784" : "#2e7d32",
       bg: isDark ? "rgba(46,125,50,0.3)" : "#e8f5e9",
       icon: <CheckCircleOutline sx={{ fontSize: 14 }} />,
@@ -154,7 +156,7 @@ const StockRequisitionHistory = () => {
       onBackClick={() => navigate(-1)}
       showSubmitButton={false}
       showBackgroundCircles={false}
-      title="ประวัติการเบิกของ"
+      title={t("ประวัติการเบิกของ", "My Requests")}
       containerSx={{
         backgroundColor: theme.palette.mode === "dark" ? "#10221e" : "#f6f8f8",
       }}
@@ -167,6 +169,32 @@ const StockRequisitionHistory = () => {
       }}
     >
       <Box sx={{ px: 2, pt: 1.5, pb: 2 }}>
+        <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 1 }}>
+          <Box sx={{ display: "inline-flex", bgcolor: isDark ? "rgba(255,255,255,0.08)" : "rgba(10,35,66,0.06)", borderRadius: "99px", p: "2px", border: "1px solid rgba(44,165,141,0.25)" }}>
+            {(["th", "en"] as const).map((code) => (
+              <Box
+                key={code}
+                component="button"
+                type="button"
+                onClick={() => setLang(code)}
+                sx={{
+                  border: "none",
+                  cursor: "pointer",
+                  px: 1.25,
+                  py: 0.35,
+                  borderRadius: "99px",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  bgcolor: lang === code ? "#2ca58d" : "transparent",
+                  color: lang === code ? "#fff" : secondaryColor,
+                  transition: "all 0.15s ease",
+                }}
+              >
+                {code.toUpperCase()}
+              </Box>
+            ))}
+          </Box>
+        </Box>
         <Typography
           sx={{
             fontWeight: 700,
@@ -177,12 +205,12 @@ const StockRequisitionHistory = () => {
             letterSpacing: 0.2,
           }}
         >
-          ประวัติการเบิกเครื่องแบบและอุปกรณ์
+          {t("ประวัติการเบิกชุดและอุปกรณ์", "Uniform & Gear Request History")}
         </Typography>
 
         <TextField
           fullWidth
-          placeholder="ค้นหาเลขที่ / วันเบิก / วัตถุประสงค์ / คลัง..."
+          placeholder={t("ค้นหาเลขที่ / วันเบิก / จุดประสงค์ / คลัง...", "Search number / date / reason / warehouse...")}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           size="small"
@@ -218,7 +246,7 @@ const StockRequisitionHistory = () => {
           {["", "draft", "submitted", "disbursed", "completed"].map((s) => (
             <Chip
               key={s || "all"}
-              label={s ? (statusConfig[s]?.label ?? s) : "ทั้งหมด"}
+              label={s ? (statusConfig[s]?.label ?? s) : t("ทั้งหมด", "All")}
               size="small"
               onClick={() => setStatusFilter(s)}
               sx={{
@@ -238,7 +266,7 @@ const StockRequisitionHistory = () => {
         </Box>
 
         <Typography sx={{ fontSize: 13, color: secondaryColor, fontWeight: 500 }}>
-          ทั้งหมด {pagination.total} รายการ
+          {t(`ทั้งหมด ${pagination.total} รายการ`, `${pagination.total} requests`)}
         </Typography>
       </Box>
 
@@ -246,7 +274,7 @@ const StockRequisitionHistory = () => {
         <Box sx={{ textAlign: "center", py: 8 }}>
           <CircularProgress size={40} sx={{ color: "#2ca58d" }} />
           <Typography sx={{ mt: 2, color: secondaryColor, fontSize: 14, fontWeight: 500 }}>
-            กำลังโหลด...
+            {t("กำลังโหลด...", "Loading...")}
           </Typography>
         </Box>
       ) : filteredData.length === 0 ? (
@@ -275,10 +303,10 @@ const StockRequisitionHistory = () => {
             <Inventory2 sx={{ fontSize: 40, color: "#2ca58d", opacity: 0.8 }} />
           </Box>
           <Typography sx={{ color: labelColor, fontSize: 16, fontWeight: 600 }}>
-            {searchQuery ? "ไม่พบผลการค้นหา" : "ยังไม่มีประวัติการเบิก"}
+            {searchQuery ? t("ไม่พบผลการค้นหา", "No matching requests") : t("ยังไม่มีประวัติการเบิก", "No requests yet")}
           </Typography>
           <Typography sx={{ color: secondaryColor, fontSize: 14, mt: 0.5 }}>
-            {searchQuery ? "ลองเปลี่ยนคำค้นหาดูนะ" : "กดปุ่ม + เพื่อสร้างใบเบิกใหม่"}
+            {searchQuery ? t("ลองเปลี่ยนคำค้นหาดูนะ", "Try a different search word") : t("กดปุ่ม + เพื่อสร้างใบเบิกใหม่", "Tap + to make a new request")}
           </Typography>
         </Box>
       ) : (
@@ -347,10 +375,10 @@ const StockRequisitionHistory = () => {
                 <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <Box>
                     <Typography sx={{ fontSize: 14, color: secondaryColor }}>
-                      {item.item_count} รายการ
+                      {item.item_count} {t("รายการ", "items")}
                     </Typography>
                     <Typography sx={{ fontSize: 13, color: secondaryColor, mt: 0.5, opacity: 0.8 }}>
-                      วันเบิก {item.requisition_date ?? item.created_at}
+                      {t("วันเบิก", "Date")} {item.requisition_date ?? item.created_at}
                     </Typography>
                   </Box>
                   <Typography
@@ -388,7 +416,7 @@ const StockRequisitionHistory = () => {
                     },
                   }}
                 >
-                  {loadingMore ? <CircularProgress size={20} sx={{ color: "#2ca58d" }} /> : `โหลดเพิ่ม (${data.length}/${pagination.total})`}
+                  {loadingMore ? <CircularProgress size={20} sx={{ color: "#2ca58d" }} /> : t(`โหลดเพิ่ม (${data.length}/${pagination.total})`, `Load more (${data.length}/${pagination.total})`)}
                 </Button>
               )}
               {pagination.total_pages > 1 && (

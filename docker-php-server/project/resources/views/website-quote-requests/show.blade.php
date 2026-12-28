@@ -42,7 +42,7 @@
                         <dt class="col-sm-3">{{ __('เบอร์โทรศัพท์') }}</dt>
                         <dd class="col-sm-9">{{ $quoteRequest->phone }}</dd>
                         <dt class="col-sm-3">{{ __('ประเภทสถานที่') }}</dt>
-                        <dd class="col-sm-9">{{ $quoteRequest->place_type }}</dd>
+                        <dd class="col-sm-9">{{ filled($quoteRequest->place_type) ? __($quoteRequest->place_type) : '-' }}</dd>
                         <dt class="col-sm-3">{{ __('IP') }}</dt>
                         <dd class="col-sm-9">{{ $quoteRequest->ip_address ?? '-' }}</dd>
                         <dt class="col-sm-3">{{ __('รายละเอียดเพิ่มเติม') }}</dt>

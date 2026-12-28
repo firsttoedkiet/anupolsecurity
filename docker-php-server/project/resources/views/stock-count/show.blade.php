@@ -45,7 +45,7 @@
                         <span class="badge bg-{{ $badge }} ms-1">{{ \App\Models\StockCount::$statuses[$stockCount->status] ?? $stockCount->status }}</span>
                         @if (!empty($stockCount->freeze_stock_movements) && $stockCount->status !== 'verified')
                             <span class="badge bg-dark ms-1">
-                                <i class="ti ti-snowflake me-1"></i>{{ __('ระงับการรับ–จ่ายระหว่างนับ') }}
+                                <i class="ti ti-snowflake me-1"></i>{{ __('ล็อกไม่ให้รับ–จ่ายของระหว่างนับ') }}
                             </span>
                         @elseif (!empty($stockCount->freeze_stock_movements) && $stockCount->status === 'verified')
                             <span class="badge bg-success-subtle text-success border border-success-subtle ms-1">
@@ -55,7 +55,7 @@
                     </h5>
                     <div class="d-flex gap-2 flex-wrap">
                         @if (in_array($stockCount->status, ['draft', 'recount', 'rejected'], true) && Auth::user()->can('count stock'))
-                            <a href="{{ route('stock-count.count-form', $stockCount->id) }}" class="btn btn-primary btn-sm">{{ __('กรอกผลนับ (Blind Count)') }}</a>
+                            <a href="{{ route('stock-count.count-form', $stockCount->id) }}" class="btn btn-primary btn-sm">{{ __('กรอกผลนับ') }}</a>
                         @endif
                         @if ($stockCount->status === 'counted' && Auth::user()->can('verify stock count'))
                             <form method="POST" action="{{ route('stock-count.verify-step2', $stockCount->id) }}" class="d-inline" onsubmit="return confirm('{{ __('ยืนยันการทวนสอบโดยผู้ตรวจคนที่สอง?') }}');">
@@ -402,10 +402,10 @@
                             </div>
                             <div class="modal-body">
                                 <p class="small text-muted mb-2">
-                                    {{ __('ระบบจะพักรายการตรวจนับนี้ (On Hold) เพื่อให้ทีมคลังตรวจสอบและแก้ไขใบเบิก/ผลรับ–จ่ายที่เกี่ยวข้องก่อนดำเนินการต่อ') }}
+                                    {{ __('ระบบจะพักรายการตรวจนับนี้ไว้ตรวจสอบ เพื่อให้ทีมคลังตรวจสอบและแก้ไขใบเบิก/ผลรับ–จ่ายที่เกี่ยวข้องก่อนดำเนินการต่อ') }}
                                 </p>
                                 <label for="disbursement_hold_reason" class="form-label">{{ __('รายละเอียดปัญหาการเบิก–จ่าย / เลขที่ใบเบิกที่ต้องตรวจสอบ') }} <span class="text-danger">*</span></label>
-                                <textarea name="hold_reason" id="disbursement_hold_reason" rows="3" class="form-control" required>[ส่งกลับงานเบิก–จ่าย] </textarea>
+                                <textarea name="hold_reason" id="disbursement_hold_reason" rows="3" class="form-control" required>{{ __('[ส่งกลับงานเบิก–จ่าย]') }} </textarea>
                             </div>
                             <div class="modal-footer">
                                 <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>

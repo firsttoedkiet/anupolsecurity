@@ -69,7 +69,7 @@
                                             <input type="hidden" name="items[{{ $idx }}][stock_item_id]" value="{{ $si->id }}">
                                             {{ $si->equipment_code }} - {{ $si->name }}@if($si->size) ({{ $si->size }})@endif
                                         </td>
-                                        <td>{{ $si->category?->name ?? 'ชิ้น' }}</td>
+                                        <td>{{ $si->category?->name ?? __('ชิ้น') }}</td>
                                         <td class="text-center qty-total">{{ $total }}</td>
                                         <td><input type="number" name="items[{{ $idx }}][quantity_normal]" class="form-control form-control-sm qty-norm" min="0" value="{{ $it->quantity_normal }}" required></td>
                                         <td><input type="number" name="items[{{ $idx }}][quantity_damaged]" class="form-control form-control-sm qty-damaged" min="0" value="{{ $it->quantity_damaged }}" required></td>

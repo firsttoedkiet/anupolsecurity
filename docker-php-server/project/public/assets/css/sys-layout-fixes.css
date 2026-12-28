@@ -1,0 +1,36 @@
+/* ============================================================
+   SYS-18 (7.3): แก้ layout กลาง — ทุกหน้าที่ใช้ layouts.app
+   1) content ติดแถบ breadcrumb — theme เผื่อระยะให้เฉพาะ
+      `.page-header + .row { padding-top }` ซึ่งหลุดเมื่อหน้ามี
+      contextual-help คั่น หรือ content ไม่เริ่มด้วย .row
+      → เลิกพึ่ง selector นั้น ใช้ margin-bottom ของแถบแทน
+      (ได้ผลกับทุก markup, ทุกหน้าจอตรงกัน)
+   2) แถบ breadcrumb ถูก navbar (fixed) ทับบนมือถือ — theme จิ้ม
+      top ค่าคงที่ 58/80px แต่ navbar จริง wrap สูง 60–168px
+      → ตัว sync ความสูงจริงอยู่ที่ js/sys-header-offset.js
+   * ไม่แตะ margin แนวนอนของ page-header — ค่า theme (0 desktop,
+     10 tablet) จัดขอบให้ตรงขอบ card อยู่แล้ว (วัดด้วย Playwright)
+   โหลดแยกไฟล์นี้เพราะ custom-color.css/style-preset.css เป็นไฟล์
+   generated (ระบบเลือกสีเขียนทับได้) — ผูกใน admin/head.blade.php
+   ============================================================ */
+.pc-container .page-header + .row,
+.pc-container .page-header + .pc-content {
+    padding-top: 0 !important;
+}
+
+.pc-container .page-header {
+    margin-bottom: 20px;
+}
+
+@media (max-width: 575.98px) {
+    .pc-container .page-header {
+        margin-bottom: 16px;
+    }
+}
+
+@media print {
+    /* offset จาก JS ไม่เอาตอน print (navbar ถูกซ่อน) */
+    .pc-container {
+        top: 0 !important;
+    }
+}

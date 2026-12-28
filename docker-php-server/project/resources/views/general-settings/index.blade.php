@@ -58,7 +58,7 @@
         <div class="col-sm-12">
             <div class="card">
                 <div class="card-header">
-                    <h5>{{ __('เพดานการเบิกเงินและการเตือน (TOR SYS-05)') }}</h5>
+                    <h5>{{ __('เพดานการเบิกเงินและการเตือน') }}</h5>
                     <small class="text-muted">{{ __('เว้นว่างหรือใส่ 0 = ใช้ค่าเริ่มต้นของระบบ (4/7/7/7)') }}</small>
                 </div>
                 <div class="card-body">

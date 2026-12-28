@@ -385,6 +385,7 @@
 </script>
 <script src="{{ asset('js/custom.js') }}?v={{ file_exists(public_path('js/custom.js')) ? filemtime(public_path('js/custom.js')) : time() }}"></script>
 <script src="{{ asset('js/theme-color.js') }}"></script>
+<script src="{{ asset('js/sys-header-offset.js') }}?v={{ file_exists(public_path('js/sys-header-offset.js')) ? filemtime(public_path('js/sys-header-offset.js')) : time() }}"></script>
 @stack('script-page')
 @if (file_exists(public_path('js/backend-font.js')))
     <script src="{{ asset('js/backend-font.js') }}?v={{ filemtime(public_path('js/backend-font.js')) }}"></script>

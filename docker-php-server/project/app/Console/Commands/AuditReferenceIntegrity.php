@@ -24,7 +24,7 @@ class AuditReferenceIntegrity extends Command
                             {--sample=200 : จำนวนค่า distinct ที่สุ่มตรวจต่อคอลัมน์}
                             {--details : แสดงตัวอย่างแถวที่ซ้ำ/กำพร้า}';
 
-    protected $description = 'TOR SYS-01: สแกนว่า client_id/guard_id/employee_code แต่ละตารางชี้ไปที่ใดจริง + หา code ซ้ำ/กำพร้า (read-only)';
+    protected $description = 'สแกนว่า client_id/guard_id/employee_code แต่ละตารางชี้ไปที่ใดจริง + หา code ซ้ำ/กำพร้า (read-only)';
 
     /** คอลัมน์ที่ควรเป็น FK อ้าง entity — (ตาราง, คอลัมน์) */
     private const REF_PROBES = [

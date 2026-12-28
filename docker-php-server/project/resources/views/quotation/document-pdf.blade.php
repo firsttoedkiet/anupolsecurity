@@ -40,6 +40,8 @@
     @include('partials.print-company-letterhead-settings', [
         'settings' => $settings,
         'letterheadSettingsLayout' => 'pdf_div',
+        // dompdf ถูกปิด enable_remote (SYS hardening) — ต้องส่งเป็น path ไฟล์ใน chroot ไม่ใช่ URL
+        'letterheadPdfMode' => true,
     ])
 
     <div class="doc-title">{{ __('Quotation') }}</div>

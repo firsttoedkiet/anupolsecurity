@@ -538,7 +538,7 @@ class UserController extends Controller
             \Log::warning('Blocked audit-log delete attempt', [
                 'by_user' => $user->id, 'target' => $id, 'bulk' => false,
             ]);
-            return redirect()->back()->with('error', __('Audit history cannot be deleted (TOR SYS-07). Use export for retention.'));
+            return redirect()->back()->with('error', __('Audit history cannot be deleted. Use export for retention.'));
         }
 
         if ($user->type === 'super admin') {
@@ -569,7 +569,7 @@ class UserController extends Controller
             \Log::warning('Blocked audit-log bulk delete attempt', [
                 'by_user' => $user->id, 'count' => count((array) $request->input('ids', [])),
             ]);
-            return redirect()->back()->with('error', __('Audit history cannot be deleted (TOR SYS-07). Use export for retention.'));
+            return redirect()->back()->with('error', __('Audit history cannot be deleted. Use export for retention.'));
         }
 
         $isSuperAdmin = $user->type === 'super admin';

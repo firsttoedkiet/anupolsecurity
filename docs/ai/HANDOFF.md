@@ -4,13 +4,20 @@
 
 ## รายการล่าสุด
 
+### 2026-12-28 — กันบัญชีลูกค้าออกจากหน้าภายในของฝ่ายการตลาดและฝ่ายปฏิบัติการ
+
+- **เหตุผล** บัญชีลูกค้าใช้ `parent_id` เดียวกับบริษัท จึงเปิดเอกสารของลูกค้ารายอื่น ข้อตกลงค่าแรง บันทึกแนบท้าย และรายชื่อลูกค้าได้จากลิงก์
+- **สิ่งที่เปลี่ยน** middleware `staff` ([StaffOnly](../../docker-php-server/project/app/Http/Middleware/StaffOnly.php)) ตอบ 403 ให้บัญชีลูกค้าใน route กลุ่ม `marketing/*` และ `operations/*` ยกเว้น `marketing/notifications` route ใหม่ในกลุ่มนี้ต้องใส่ `staff` ด้วย เทสต์จะล้มถ้าลืม
+- **การตรวจสอบ** ไล่เปิดทุกหน้า GET ในกลุ่มด้วยบัญชีลูกค้าในเครื่อง และชุด Marketing, SiteSurvey, PatrolSiteSurvey ผ่าน ไม่มี migration
+- **งานต่อ** ขึ้น Production ตามรอบถัดไปเมื่อได้รับอนุมัติ
+
 ### 2026-12-28 — ปิดการเผยแพร่สัญญาจากฟอร์ม และซ่อนราคาจากฝ่ายที่ไม่เกี่ยวข้อง
 
 - **สถานะ** ทดสอบในเครื่องแล้ว ไม่มี migration
 - **การเผยแพร่** ผู้ใช้ตัดสินให้เผยแพร่ได้หลังผู้บริหารอนุมัติและลูกค้าลงนามเท่านั้น [SecurityEmploymentContractController](../../docker-php-server/project/app/Http/Controllers/SecurityEmploymentContractController.php) ปฏิเสธสถานะเผยแพร่จากฟอร์มสร้างและแก้ไขตาม `canBePublished()` สัญญาใหม่จึงเป็นร่างเสมอและไม่สร้างใบวางบิลอัตโนมัติ การเงินออกใบจากหน้าออกใบวางบิล สัญญาเดิมที่เผยแพร่แล้วแก้ไขได้ตามปกติ
 - **ราคา** `canViewDocumentPrices()` ใน [User](../../docker-php-server/project/app/Models/User.php) กำหนดผู้เห็นราคาในหน้าใบเสนอราคาและสัญญาของการตลาด HR คลัง และสายตรวจเห็นข้อมูลอื่นแต่ไม่เห็นราคา การเงินยังเห็นเพื่อวางบิล ฝ่ายปฏิบัติการยังเห็นเพราะมีสิทธิ์ดูสัญญา
 - **การตรวจสอบ** ชุด Marketing, SiteSurvey และ PatrolSiteSurvey ผ่านในเครื่อง รวมกรณีใหม่ใน [MarketingSignatureListAndPreviewTest](../../docker-php-server/project/tests/Feature/MarketingSignatureListAndPreviewTest.php)
-- **งานต่อ** ตรวจว่าบัญชีลูกค้าควรเปิดหน้า `marketing/quotation/{id}` และ `marketing/contract/{id}` ได้หรือไม่ ปัจจุบันสองหน้านี้กรองเฉพาะ `parent_id`
+- **งานต่อ** ทำต่อแล้วในรายการด้านบน
 
 ### 2026-12-28 — ลายเซ็นผู้อนุมัติ รายการใบเสนอราคา ตัวอย่างเอกสารอ้างอิง (CMK-10, 11, 13) และปิดช่องว่างการเผยแพร่สัญญา
 

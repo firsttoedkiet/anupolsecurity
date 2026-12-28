@@ -5,7 +5,7 @@ use App\Http\Controllers\Marketing\MarketingReportController;
 use Illuminate\Support\Facades\Route;
 
 // Marketing Wave 3: Daily Dashboard & Contract/Billing Reports (MK-04, MK-09)
-Route::middleware(['auth', 'XSS'])
+Route::middleware(['auth', 'XSS', 'staff'])
     ->prefix('marketing')
     ->name('marketing.')
     ->group(function (): void {

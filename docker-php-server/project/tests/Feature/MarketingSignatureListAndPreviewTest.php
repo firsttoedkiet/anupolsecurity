@@ -248,6 +248,29 @@ class MarketingSignatureListAndPreviewTest extends TestCase
         }
     }
 
+    public function test_client_accounts_cannot_use_internal_marketing_routes(): void
+    {
+        $client = User::where('type', 'client')->where('parent_id', $this->mk->parent_id)->firstOrFail();
+        $quotation = $this->quotation();
+        $contract = $this->contract(['quotation_id' => $quotation->id]);
+
+        $this->actingAs($client);
+        $this->get(route('marketing.v24.quotation.show', $quotation->id))->assertForbidden();
+        $this->get(route('marketing.v24.contract.show', $contract->id))->assertForbidden();
+        $this->post(route('marketing.workflow.contract.customer-sign', $contract->id), ['decision' => 'signed'])->assertForbidden();
+        $this->get(route('marketing.notifications.index'))->assertOk();
+
+        // route ใหม่ในกลุ่มนี้ต้องกันบัญชีลูกค้าด้วย ยกเว้นการแจ้งเตือนที่ใช้ร่วมกัน
+        $open = collect(app('router')->getRoutes()->getRoutes())
+            ->filter(fn ($route) => preg_match('#^(marketing|operations)/#', $route->uri()))
+            ->reject(fn ($route) => str_starts_with($route->uri(), 'marketing/notifications'))
+            ->reject(fn ($route) => in_array('staff', $route->gatherMiddleware(), true))
+            ->map(fn ($route) => $route->uri())
+            ->values()
+            ->all();
+        $this->assertSame([], $open);
+    }
+
     public function test_quotation_list_tabs_search_and_dates(): void
     {
         $this->actingAs($this->mk);

@@ -4,7 +4,7 @@ use App\Http\Controllers\Marketing\MarketingReportController;
 use Illuminate\Support\Facades\Route;
 
 // Marketing Batch 3: PDF & Excel Report Exports (MK-09 AC3)
-Route::middleware(['auth', 'XSS'])
+Route::middleware(['auth', 'XSS', 'staff'])
     ->prefix('marketing/reports')
     ->name('marketing.reports.')
     ->group(function (): void {

@@ -5,7 +5,7 @@ use App\Http\Controllers\Marketing\DocumentRevisionController;
 use App\Http\Controllers\Marketing\WageRateAgreementController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth', 'XSS'])->group(function () {
+Route::middleware(['auth', 'XSS', 'staff'])->group(function () {
     // Wage Rate Agreements (MK-03 AC2)
     Route::prefix('marketing/wage-rates')->name('marketing.wage-rates.')->group(function () {
         Route::get('/', [WageRateAgreementController::class, 'index'])->name('index');

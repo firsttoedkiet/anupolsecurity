@@ -5,6 +5,7 @@ use App\Http\Controllers\SecurityEmploymentContractController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('marketing/clients/{client}/summary-json', [ClientController::class, 'summaryJson'])
+    ->middleware('staff')
     ->name('marketing.clients.summary-json');
 
 Route::post('security-employment-contract/{id}/copy-master', [SecurityEmploymentContractController::class, 'copyMaster'])

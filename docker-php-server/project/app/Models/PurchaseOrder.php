@@ -9,6 +9,8 @@ class PurchaseOrder extends Model
 {
     use HasRunningNumber;
 
+    protected static array $runningNumbers = ['document_no' => 'generateDocumentNo', 'reference_no' => 'generateReferenceNo'];
+
     protected $fillable = [
         'document_no',
         'reference_no',
@@ -59,7 +61,7 @@ class PurchaseOrder extends Model
     ];
 
     public static $paymentTermTypes = [
-        'credit' => 'เครดิต (วางบิล / AP)',
+        'credit' => 'เครดิต (วางบิล)',
         'cod' => 'ชำระเมื่อรับสินค้า (COD)',
     ];
 

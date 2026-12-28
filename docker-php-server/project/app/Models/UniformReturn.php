@@ -9,6 +9,8 @@ class UniformReturn extends Model
 {
     use HasRunningNumber;
 
+    protected static array $runningNumbers = ['return_no' => 'generateReturnNo'];
+
     protected $fillable = [
         'parent_id',
         'return_no',

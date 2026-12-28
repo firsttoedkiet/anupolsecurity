@@ -23,7 +23,6 @@ class UniformReturnController extends Controller
 
         return (bool) ($user && (
             $user->can('manage stock')
-            || $user->can('manage stock requisition')
             || $user->can('create stock movement')
             || $user->can('approve uniform buyback')
             || $user->can('verify 3way match')
@@ -45,12 +44,15 @@ class UniformReturnController extends Controller
 
     public function index()
     {
-        if (!$this->canAccess()) {
+        // Requesters only see their own returns: the list carries prices and payout details.
+        $ownOnly = !$this->canAccess();
+        if ($ownOnly && !Auth::user()?->can('manage stock requisition')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
         $returns = UniformReturn::with(['guardUser', 'stockItem', 'secondHandStockItem'])
             ->where('parent_id', parentId())
+            ->when($ownOnly, fn ($query) => $query->where('guard_user_id', Auth::id()))
             ->orderByDesc('returned_at')
             ->orderByDesc('id')
             ->paginate(20);
@@ -60,7 +62,7 @@ class UniformReturnController extends Controller
 
     public function create()
     {
-        if (!$this->canAccess()) {
+        if (!Auth::user()?->can('manage stock')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 

@@ -9,6 +9,8 @@ class PurchaseRequest extends Model
 {
     use HasRunningNumber;
 
+    protected static array $runningNumbers = ['document_no' => 'generateDocumentNo', 'reference_no' => 'generateReferenceNo'];
+
     protected $fillable = [
         'document_no',
         'reference_no',

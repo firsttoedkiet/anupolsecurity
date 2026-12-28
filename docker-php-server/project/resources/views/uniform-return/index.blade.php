@@ -81,13 +81,13 @@
 
                                                 @if ($approvalStatus === 'approved' || in_array($intakeStatus, ['received', 'discrepancy', 'returned_to_employee'], true))
                                                     @if ($intakeStatus === 'received')
-                                                        <span class="badge bg-primary">{{ __('รับเข้า -2ND แล้ว') }}</span>
+                                                        <span class="badge bg-primary">{{ __('รับเข้าสต็อกมือสองแล้ว') }}</span>
                                                     @elseif ($intakeStatus === 'discrepancy')
                                                         <span class="badge bg-danger">{{ __('ตรวจนับไม่ตรง') }}</span>
                                                     @elseif ($intakeStatus === 'returned_to_employee')
                                                         <span class="badge bg-secondary">{{ __('คืนชุดให้พนักงาน') }}</span>
                                                     @else
-                                                        <span class="badge bg-light text-dark border">{{ __('รอรับเข้า -2ND') }}</span>
+                                                        <span class="badge bg-light text-dark border">{{ __('รอรับเข้าสต็อกมือสอง') }}</span>
                                                     @endif
                                                 @endif
 
@@ -101,7 +101,7 @@
                                                     @elseif ($financeStatus === 'fix_required')
                                                         <span class="badge bg-danger">{{ __('แจ้งแก้ไขข้อมูล') }}</span>
                                                     @elseif ($ret->accounting_status === 'settled')
-                                                        <span class="badge bg-success">{{ \App\Models\UniformReturn::$accountingStatuses[$ret->accounting_status] ?? $ret->accounting_status }}</span>
+                                                        <span class="badge bg-success">{{ __(\App\Models\UniformReturn::$accountingStatuses[$ret->accounting_status] ?? $ret->accounting_status) }}</span>
                                                     @elseif ($intakeStatus === 'received')
                                                         <span class="badge bg-secondary">{{ __('รอการเงินตรวจสอบ') }}</span>
                                                     @endif

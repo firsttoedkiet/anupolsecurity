@@ -54,7 +54,7 @@
                                     <tr>
                                         <td>{{ $wh->name }}</td>
                                         <td>{{ $wh->code }}</td>
-                                        <td>{{ \App\Models\Warehouse::$types[$wh->type] ?? $wh->type }}</td>
+                                        <td>{{ __(\App\Models\Warehouse::$types[$wh->type] ?? $wh->type) }}</td>
                                         <td>{{ $wh->address ? \Str::limit($wh->address, 50) : '-' }}</td>
                                         <td>
                                             @if ($wh->is_active)

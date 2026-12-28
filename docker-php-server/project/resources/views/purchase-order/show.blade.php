@@ -34,7 +34,7 @@
                                     'rejected' => 'danger',
                                     default => 'secondary',
                                 };
-                                $poStatusLabel = \App\Models\PurchaseOrder::$statuses[$po->status] ?? match($po->status) {
+                                $poStatusLabel = isset(\App\Models\PurchaseOrder::$statuses[$po->status]) ? __(\App\Models\PurchaseOrder::$statuses[$po->status]) : match($po->status) {
                                     'pending_executive_approval' => __('รอผู้บริหารอนุมัติ'),
                                     'emergency_pending_approval' => __('รอการอนุมัติย้อนหลัง'),
                                     'closed' => __('ปิดใบสั่งซื้อ (รับไม่ครบ)'),
@@ -160,7 +160,7 @@
                     @elseif ($po->status === 'pending_executive_approval' && Gate::check('executive approve purchase order') && ($isPoMaker || $isHeadApprover))
                     <div class="alert alert-warning mb-3 small">
                         <i class="ti ti-shield-lock me-1"></i>
-                        {{ $isPoMaker ? __('ผู้สร้างใบสั่งซื้อไม่สามารถอนุมัติใบสั่งซื้อของตนเองได้ (SoD)') : __('ผู้อนุมัติระดับหัวหน้าคลังไม่สามารถอนุมัติในขั้นตอนผู้บริหารซ้ำได้ (SoD)') }}
+                        {{ $isPoMaker ? __('ผู้สร้างใบสั่งซื้อไม่สามารถอนุมัติใบสั่งซื้อของตนเองได้') : __('ผู้อนุมัติระดับหัวหน้าคลังไม่สามารถอนุมัติในขั้นตอนผู้บริหารซ้ำได้') }}
                     </div>
                     @elseif ($po->status === 'submitted' && $poHasApproverSig && $po->order_approver_signature && \Illuminate\Support\Facades\Storage::disk('public')->exists($po->order_approver_signature))
                     <div class="alert alert-success mb-3">
@@ -195,7 +195,7 @@
                                 <span class="badge bg-warning text-dark ms-1">{{ __('ชำระเมื่อรับสินค้า (COD)') }}</span>
                             @else
                                 <span class="badge bg-info text-dark ms-1">
-                                    {{ __('เครดิต (วางบิล / AP)') }}
+                                    {{ __('เครดิต (วางบิล)') }}
                                     @if (!empty($po->credit_days))
                                         ({{ $po->credit_days }} {{ __('วัน') }})
                                     @endif

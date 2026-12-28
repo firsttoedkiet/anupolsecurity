@@ -27,7 +27,7 @@
                         </div>
                         <div class="col-auto">
                             <span class="badge bg-{{ $gr->status === 'received' ? 'primary' : 'secondary' }}">
-                                {{ \App\Models\GoodsReceipt::$statuses[$gr->status] ?? $gr->status }}
+                                {{ __(\App\Models\GoodsReceipt::$statuses[$gr->status] ?? $gr->status) }}
                             </span>
                         </div>
                         <div class="col-auto">
@@ -272,21 +272,21 @@
 
                     @if ($gr->status === 'draft')
                         <div class="alert alert-info mb-0 mt-3">
-                            <i class="ti ti-info-circle me-1"></i>{{ __('กรุณายืนยันรับสินค้าเข้าคลังก่อนดำเนินการ 3-Way Match') }}
+                            <i class="ti ti-info-circle me-1"></i>{{ __('กรุณายืนยันรับสินค้าเข้าคลังก่อนตรวจเอกสาร') }}
                         </div>
                     @else
                     <div class="wh-3way-card">
                         <div class="wh-3way-header">
                             <h5 class="wh-3way-title">
                                 <i class="ti ti-file-check text-primary"></i>
-                                {{ __('การตรวจสอบ 3-Way Match และการชำระเงิน (การเงิน)') }}
+                                {{ __('การตรวจเอกสาร (ใบสั่งซื้อ ใบรับของ ใบแจ้งหนี้) และการชำระเงิน (การเงิน)') }}
                             </h5>
                             <div class="d-flex flex-wrap align-items-center gap-2">
                                 @if ($paymentTermType === 'cod')
                                     <span class="badge bg-warning text-dark">{{ __('ชำระเมื่อรับสินค้า (COD)') }}</span>
                                 @else
                                     <span class="badge bg-info text-dark">
-                                        {{ __('เครดิต (วางบิล / AP)') }}
+                                        {{ __('เครดิต (วางบิล)') }}
                                         @if (!empty($creditDays))
                                             ({{ $creditDays }} {{ __('วัน') }})
                                         @endif
@@ -296,13 +296,13 @@
                                 @if ($paymentStatus === 'paid')
                                     <span class="badge bg-success">{{ __('ชำระเงินแล้ว') }}</span>
                                 @elseif ($paymentStatus === 'ap_recorded')
-                                    <span class="badge bg-primary">{{ __('บันทึกเจ้าหนี้ (AP) แล้ว') }}</span>
+                                    <span class="badge bg-primary">{{ __('บันทึกเจ้าหนี้แล้ว') }}</span>
                                 @elseif ($matchStatus === 'matched')
-                                    <span class="badge bg-success">{{ __('3-Way Match ตรงกันแล้ว') }}</span>
+                                    <span class="badge bg-success">{{ __('เอกสารตรงกันแล้ว') }}</span>
                                 @elseif ($matchStatus === 'on_hold')
-                                    <span class="badge bg-danger">{{ __('พักการจ่าย (On Hold)') }}</span>
+                                    <span class="badge bg-danger">{{ __('พักการจ่าย') }}</span>
                                 @else
-                                    <span class="badge bg-secondary">{{ __('รอตรวจ 3-Way Match') }}</span>
+                                    <span class="badge bg-secondary">{{ __('รอตรวจเอกสาร') }}</span>
                                 @endif
                             </div>
                         </div>
@@ -312,7 +312,7 @@
                             <div class="wh-3way-stepper">
                                 <div class="wh-3way-step {{ $step1Class }}">
                                     <span class="wh-3way-step-num">1</span>
-                                    <span class="wh-3way-step-label">{{ __('รอตรวจ 3-Way Match') }}</span>
+                                    <span class="wh-3way-step-label">{{ __('รอตรวจเอกสาร') }}</span>
                                 </div>
                                 <div class="wh-3way-step {{ $step2Class }}">
                                     <span class="wh-3way-step-num">2</span>
@@ -323,7 +323,7 @@
                                 <div class="wh-3way-step {{ $step3Class }}">
                                     <span class="wh-3way-step-num">3</span>
                                     <span class="wh-3way-step-label">
-                                        {{ $paymentTermType === 'cod' ? __('พร้อมชำระเงินทันที (COD)') : __('บันทึกเจ้าหนี้ (AP)') }}
+                                        {{ $paymentTermType === 'cod' ? __('พร้อมชำระเงินทันที (COD)') : __('บันทึกเจ้าหนี้') }}
                                     </span>
                                 </div>
                                 <div class="wh-3way-step {{ $step4Class }}">
@@ -380,7 +380,7 @@
                             @if ($matchStatus === 'pending')
                                 @if ($canVerifyFinance)
                                 <div class="wh-3way-form-box">
-                                    <h6 class="fw-bold mb-3">{{ __('บันทึกผลการตรวจสอบ 3-Way Match') }}</h6>
+                                    <h6 class="fw-bold mb-3">{{ __('บันทึกผลตรวจเอกสาร') }}</h6>
                                     <form method="POST" action="{{ route('goods-receipt.3way-match', $gr->id) }}" id="gr-3way-match-form">
                                         @csrf
                                         <div class="row g-3">
@@ -403,26 +403,26 @@
                                         </div>
                                         <div class="d-flex flex-wrap gap-2 mt-3">
                                             <button type="submit" name="action" value="match" class="btn btn-success btn-sm" id="btn-3way-confirm">
-                                                <i class="ti ti-check me-1"></i>{{ __('ยืนยัน 3-Way Match') }}
+                                                <i class="ti ti-check me-1"></i>{{ __('ยืนยันว่าเอกสารตรงกัน') }}
                                             </button>
                                             <button type="button" class="btn btn-outline-danger btn-sm" id="btn-3way-toggle-hold">
                                                 <i class="ti ti-hand-stop me-1"></i>{{ __('พักการจ่ายและแจ้งจัดซื้อ') }}
                                             </button>
                                             <button type="submit" name="action" value="hold" class="btn btn-danger btn-sm d-none" id="btn-3way-submit-hold">
-                                                <i class="ti ti-alert-circle me-1"></i>{{ __('ยืนยันพักการจ่าย (On Hold)') }}
+                                                <i class="ti ti-alert-circle me-1"></i>{{ __('ยืนยันพักการจ่าย') }}
                                             </button>
                                         </div>
                                     </form>
                                 </div>
                                 @else
                                     <div class="alert alert-light border mb-0 text-muted small">
-                                        <i class="ti ti-lock me-1"></i>{{ __('รอฝ่ายการเงินดำเนินการตรวจสอบ 3-Way Match') }}
+                                        <i class="ti ti-lock me-1"></i>{{ __('รอฝ่ายการเงินตรวจเอกสาร') }}
                                     </div>
                                 @endif
                             @elseif ($matchStatus === 'on_hold')
                                 <div class="alert alert-danger mb-3">
                                     <div class="fw-bold mb-1">
-                                        <i class="ti ti-alert-triangle me-1"></i>{{ __('เอกสารอยู่ระหว่างพักการจ่าย (On Hold)') }}
+                                        <i class="ti ti-alert-triangle me-1"></i>{{ __('เอกสารอยู่ระหว่างพักการจ่าย') }}
                                     </div>
                                     <div><strong>{{ __('เหตุผลจากฝ่ายการเงิน') }}:</strong> {{ $gr->hold_reason ?? '-' }}</div>
                                 </div>
@@ -469,17 +469,17 @@
                                             @csrf
                                             <div class="row g-3">
                                                 <div class="col-md-4">
-                                                    <label for="ap_due_date" class="form-label">{{ __('วันครบกำหนดชำระ (AP Due Date)') }} <span class="text-danger">*</span></label>
+                                                    <label for="ap_due_date" class="form-label">{{ __('วันครบกำหนดชำระ') }} <span class="text-danger">*</span></label>
                                                     <input type="date" class="form-control" id="ap_due_date" name="ap_due_date" value="{{ old('ap_due_date', now()->addDays((int) ($creditDays ?? 30))->format('Y-m-d')) }}" required>
                                                 </div>
                                                 <div class="col-md-8">
-                                                    <label for="ap_finance_notes" class="form-label">{{ __('หมายเหตุบันทึก AP') }}</label>
+                                                    <label for="ap_finance_notes" class="form-label">{{ __('หมายเหตุการตั้งเจ้าหนี้') }}</label>
                                                     <input type="text" class="form-control" id="ap_finance_notes" name="finance_notes" value="{{ old('finance_notes', $gr->finance_notes) }}" placeholder="{{ __('ระบุเลขที่ใบสำคัญตั้งหนี้หรือหมายเหตุ (ถ้ามี)') }}">
                                                 </div>
                                             </div>
                                             <div class="mt-3">
                                                 <button type="submit" class="btn btn-primary btn-sm">
-                                                    <i class="ti ti-calendar-check me-1"></i>{{ __('บันทึกเจ้าหนี้ (AP)') }}
+                                                    <i class="ti ti-calendar-check me-1"></i>{{ __('บันทึกเจ้าหนี้') }}
                                                 </button>
                                             </div>
                                         </form>
@@ -511,13 +511,13 @@
                                 <div class="alert alert-info mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
                                     <div>
                                         <i class="ti ti-calendar-event me-1"></i>
-                                        <strong>{{ __('บันทึกเจ้าหนี้ (AP) แล้ว') }}</strong> —
+                                        <strong>{{ __('บันทึกเจ้าหนี้แล้ว') }}</strong> —
                                         {{ __('วันครบกำหนดชำระ') }}: <strong class="wh-num">{{ $gr->ap_due_date ? \Carbon\Carbon::parse($gr->ap_due_date)->format('d/m/Y') : '-' }}</strong>
                                     </div>
                                 </div>
                                 @if ($canVerifyFinance)
                                 <div class="wh-3way-form-box">
-                                    <h6 class="fw-bold mb-3">{{ __('แนบหลักฐานการชำระเงินและปิดยอด AP') }}</h6>
+                                    <h6 class="fw-bold mb-3">{{ __('แนบหลักฐานการชำระเงินและปิดยอดเจ้าหนี้') }}</h6>
                                     <form method="POST" action="{{ route('goods-receipt.confirm-payment', $gr->id) }}" enctype="multipart/form-data">
                                         @csrf
                                         <div class="row g-3">
@@ -532,14 +532,14 @@
                                         </div>
                                         <div class="mt-3">
                                             <button type="submit" class="btn btn-success btn-sm">
-                                                <i class="ti ti-circle-check me-1"></i>{{ __('ยืนยันการชำระเงินและปิดยอด AP') }}
+                                                <i class="ti ti-circle-check me-1"></i>{{ __('ยืนยันการชำระเงินและปิดยอดเจ้าหนี้') }}
                                             </button>
                                         </div>
                                     </form>
                                 </div>
                                 @else
                                     <div class="alert alert-light border mb-0 text-muted small">
-                                        <i class="ti ti-lock me-1"></i>{{ __('รอฝ่ายการเงินดำเนินการชำระเงินและปิดยอด AP') }}
+                                        <i class="ti ti-lock me-1"></i>{{ __('รอฝ่ายการเงินดำเนินการชำระเงินและปิดยอดเจ้าหนี้') }}
                                     </div>
                                 @endif
                             @elseif ($paymentStatus === 'paid')

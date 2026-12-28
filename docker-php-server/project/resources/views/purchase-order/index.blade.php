@@ -70,7 +70,7 @@
                                             @php
                                                 $poBadge = match($po->status) { 'submitted' => 'primary', 'pending' => 'warning', 'rejected' => 'danger', default => 'secondary' };
                                             @endphp
-                                            <span class="badge bg-{{ $poBadge }}">{{ \App\Models\PurchaseOrder::$statuses[$po->status] ?? $po->status }}</span>
+                                            <span class="badge bg-{{ $poBadge }}">{{ __(\App\Models\PurchaseOrder::$statuses[$po->status] ?? $po->status) }}</span>
                                         </td>
                                         <td>
                                             <a href="{{ route('purchase-order.show', encrypt($po->id)) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('View') }}"><i data-feather="eye"></i></a>

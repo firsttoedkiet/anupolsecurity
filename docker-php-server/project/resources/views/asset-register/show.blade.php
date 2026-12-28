@@ -157,7 +157,7 @@
                                             @if ($tr->exception_notes)<div class="text-danger small">{{ __('ผิดปกติ') }}: {{ $tr->exception_notes }}</div>@endif
                                             @if ($tr->exception_resolution)<div class="text-success small">{{ __('ผลพิจารณา') }}: {{ $tr->exception_resolution }}</div>@endif
                                         </td>
-                                        <td><span class="badge bg-{{ $tr->status === 'completed' ? 'success' : ($tr->status === 'exception' ? 'danger' : 'warning') }}">{{ \App\Models\AssetTransfer::$statuses[$tr->status] ?? $tr->status }}</span></td>
+                                        <td><span class="badge bg-{{ $tr->status === 'completed' ? 'success' : ($tr->status === 'exception' ? 'danger' : 'warning') }}">{{ __(\App\Models\AssetTransfer::$statuses[$tr->status] ?? $tr->status) }}</span></td>
                                         <td class="d-flex flex-wrap gap-1">
                                             @php
                                                 $canReceiveTransfer = Gate::check($tr->destination_type === 'warehouse' ? 'manage stock' : 'edit unit asset register')

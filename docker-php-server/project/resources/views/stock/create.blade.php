@@ -11,7 +11,7 @@
         </div>
         <div class="form-group col-md-6">
             {{ Form::label('type', __('ประเภท'), ['class' => 'form-label']) }}
-            {{ Form::select('type', \App\Models\StockItem::$types, 'reusable', ['class' => 'form-control form-select basic-select']) }}
+            {{ Form::select('type', array_map('__', \App\Models\StockItem::$types), 'reusable', ['class' => 'form-control form-select basic-select']) }}
         </div>
         <div class="form-group col-md-6 stock-size-group" style="display: none;">
             {{ Form::label('size', __('ขนาด'), ['class' => 'form-label']) }}

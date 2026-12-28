@@ -558,7 +558,7 @@ class WarehouseE2eController extends Controller
 
         try {
             $updated = $this->uniformReturnService->warehouseIntake($return, (int) Auth::id());
-            return redirect()->route('uniform-return.show', $updated->id)->with('success', __('ตรวจนับและรับเข้าสต็อกมือสอง (-2ND) เรียบร้อยแล้ว'));
+            return redirect()->route('uniform-return.show', $updated->id)->with('success', __('ตรวจนับและรับเข้าสต็อกมือสองเรียบร้อยแล้ว'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
@@ -786,7 +786,7 @@ class WarehouseE2eController extends Controller
 
         try {
             $this->stockCountService->holdAdjustment($count, (int) Auth::id(), $validated['hold_reason']);
-            return redirect()->route('stock-count.show', $count->id)->with('success', __('พักรายการตรวจนับ (On Hold) เรียบร้อยแล้ว'));
+            return redirect()->route('stock-count.show', $count->id)->with('success', __('พักรายการตรวจนับเรียบร้อยแล้ว'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
@@ -852,8 +852,8 @@ class WarehouseE2eController extends Controller
             ]), (int) Auth::id());
 
             $message = $updated->three_way_match_status === 'matched'
-                ? __('ยืนยันการตรวจสอบ 3-Way Match เรียบร้อย')
-                : __('ระงับจ่าย (On Hold) และแจ้งจัดซื้อเรียบร้อย');
+                ? __('ยืนยันว่าเอกสารตรงกันเรียบร้อย')
+                : __('ระงับจ่ายและแจ้งจัดซื้อเรียบร้อย');
 
             $redirect = redirect()
                 ->route('goods-receipt.show', encrypt($updated->id))
@@ -924,7 +924,7 @@ class WarehouseE2eController extends Controller
 
             return redirect()
                 ->route('goods-receipt.show', encrypt($updated->id))
-                ->with('success', __('บันทึกตั้งเจ้าหนี้ (AP) เรียบร้อย'));
+                ->with('success', __('บันทึกตั้งเจ้าหนี้เรียบร้อย'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage())->withInput();
         }

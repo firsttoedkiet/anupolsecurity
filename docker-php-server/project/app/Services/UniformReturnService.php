@@ -29,12 +29,12 @@ class UniformReturnService
         $minMonths = (int) config('warehouse.uniform_return_min_months', 0);
         $monthsWorked = (int) ($data['months_worked'] ?? 0);
         if ($monthsWorked < $minMonths) {
-            throw new InvalidArgumentException("อายุงานไม่ถึงเกณฑ์รับคืนชุด (ขั้นต่ำ {$minMonths} เดือน)");
+            throw new InvalidArgumentException(__('อายุงานไม่ถึงเกณฑ์รับคืนชุด (ขั้นต่ำ :months เดือน)', ['months' => $minMonths]));
         }
 
         $quantity = (int) ($data['quantity'] ?? 0);
         if ($quantity <= 0) {
-            throw new InvalidArgumentException('จำนวนที่รับคืนต้องมากกว่า 0');
+            throw new InvalidArgumentException(__('จำนวนที่รับคืนต้องมากกว่า 0'));
         }
 
         $refundRate = (float) config('warehouse.uniform_refund_rate', 0.5);
@@ -187,18 +187,18 @@ class UniformReturnService
     {
         $quantity = (int) ($data['quantity'] ?? 0);
         if ($quantity <= 0) {
-            throw new InvalidArgumentException('จำนวนที่รับคืนต้องมากกว่า 0');
+            throw new InvalidArgumentException(__('จำนวนที่รับคืนต้องมากกว่า 0'));
         }
 
         $conditionStatus = (string) ($data['condition_status'] ?? 'usable');
         if (!in_array($conditionStatus, ['usable', 'rejected'], true)) {
-            throw new InvalidArgumentException('สถานะสภาพชุดไม่ถูกต้อง');
+            throw new InvalidArgumentException(__('สถานะสภาพชุดไม่ถูกต้อง'));
         }
 
         $minMonths = (int) config('warehouse.uniform_return_min_months', 0);
         $monthsWorked = (int) ($data['months_worked'] ?? 0);
         if ($conditionStatus === 'usable' && $monthsWorked < $minMonths) {
-            throw new InvalidArgumentException("อายุงานไม่ถึงเกณฑ์รับคืนชุด (ขั้นต่ำ {$minMonths} เดือน)");
+            throw new InvalidArgumentException(__('อายุงานไม่ถึงเกณฑ์รับคืนชุด (ขั้นต่ำ :months เดือน)', ['months' => $minMonths]));
         }
 
         return DB::transaction(function () use ($data, $parentId, $proposedBy, $quantity, $conditionStatus, $monthsWorked) {
@@ -262,11 +262,11 @@ class UniformReturnService
             $locked = UniformReturn::lockForUpdate()->findOrFail($return->id);
 
             if ($locked->approval_status !== 'pending' || $locked->condition_status !== 'usable') {
-                throw new InvalidArgumentException('รายการคืนชุดนี้ไม่ได้อยู่ในสถานะรออนุมัติรับซื้อคืน');
+                throw new InvalidArgumentException(__('รายการคืนชุดนี้ไม่ได้อยู่ในสถานะรออนุมัติรับซื้อคืน'));
             }
 
             if ($locked->employee_agreed !== true) {
-                throw new InvalidArgumentException('พนักงานต้องยืนยันตกลงขายคืนในขั้นที่ 2 ก่อนจึงจะพิจารณาอนุมัติได้');
+                throw new InvalidArgumentException(__('พนักงานต้องยืนยันตกลงขายคืนในขั้นที่ 2 ก่อนจึงจะพิจารณาอนุมัติได้'));
             }
 
             $this->assertApproverSeparationOfDuties($locked, $approverId);
@@ -324,19 +324,19 @@ class UniformReturnService
             $locked = UniformReturn::lockForUpdate()->findOrFail($return->id);
 
             if ($locked->condition_status !== 'usable') {
-                throw new InvalidArgumentException('รายการที่ไม่ผ่านเกณฑ์สภาพชุดไม่สามารถบันทึกการตกลงได้');
+                throw new InvalidArgumentException(__('รายการที่ไม่ผ่านเกณฑ์สภาพชุดไม่สามารถบันทึกการตกลงได้'));
             }
 
             if ($locked->employee_agreed !== null || $locked->approval_status !== 'pending') {
-                throw new InvalidArgumentException('ไม่สามารถเปลี่ยนแปลงผลตกลงของพนักงานได้ เนื่องจากได้บันทึกผลหรือดำเนินการในขั้นถัดไปแล้ว');
+                throw new InvalidArgumentException(__('ไม่สามารถเปลี่ยนแปลงผลตกลงของพนักงานได้ เนื่องจากได้บันทึกผลหรือดำเนินการในขั้นถัดไปแล้ว'));
             }
 
             if ($actorId !== null && $actorId !== (int) $locked->guard_user_id) {
                 if (in_array($actorId, [(int) $locked->proposed_by, (int) $locked->created_by], true)) {
-                    throw new InvalidArgumentException('ผู้ประเมินราคาไม่สามารถตกลงแทนพนักงานได้');
+                    throw new InvalidArgumentException(__('ผู้ประเมินราคาไม่สามารถตกลงแทนพนักงานได้'));
                 }
                 if (!$proof) {
-                    throw new InvalidArgumentException('กรุณาแนบหลักฐานการตัดสินใจของพนักงานเมื่อบันทึกแทน');
+                    throw new InvalidArgumentException(__('กรุณาแนบหลักฐานการตัดสินใจของพนักงานเมื่อบันทึกแทน'));
                 }
             }
             $locked->employee_agreed_by = $actorId;
@@ -369,18 +369,18 @@ class UniformReturnService
     {
         $trimmed = trim($reason);
         if ($trimmed === '') {
-            throw new InvalidArgumentException('กรุณาระบุเหตุผลการส่งกลับแก้ไข');
+            throw new InvalidArgumentException(__('กรุณาระบุเหตุผลการส่งกลับแก้ไข'));
         }
 
         return DB::transaction(function () use ($return, $approverId, $trimmed) {
             $locked = UniformReturn::lockForUpdate()->findOrFail($return->id);
 
             if ($locked->approval_status !== 'pending') {
-                throw new InvalidArgumentException('สามารถส่งกลับแก้ไขได้เฉพาะรายการที่รออนุมัติเท่านั้น');
+                throw new InvalidArgumentException(__('สามารถส่งกลับแก้ไขได้เฉพาะรายการที่รออนุมัติเท่านั้น'));
             }
 
             if ($locked->employee_agreed !== true) {
-                throw new InvalidArgumentException('พนักงานต้องยืนยันตกลงขายคืนในขั้นที่ 2 ก่อนจึงจะพิจารณาอนุมัติหรือส่งกลับแก้ไขได้');
+                throw new InvalidArgumentException(__('พนักงานต้องยืนยันตกลงขายคืนในขั้นที่ 2 ก่อนจึงจะพิจารณาอนุมัติหรือส่งกลับแก้ไขได้'));
             }
 
             $this->assertApproverSeparationOfDuties($locked, $approverId);
@@ -402,7 +402,7 @@ class UniformReturnService
             $locked = UniformReturn::lockForUpdate()->findOrFail($return->id);
 
             if ($locked->approval_status !== 'sent_back') {
-                throw new InvalidArgumentException('สามารถส่งอนุมัติใหม่ได้เฉพาะรายการที่ถูกส่งกลับแก้ไขเท่านั้น');
+                throw new InvalidArgumentException(__('สามารถส่งอนุมัติใหม่ได้เฉพาะรายการที่ถูกส่งกลับแก้ไขเท่านั้น'));
             }
 
             $originalRate = round((float) $locked->refund_rate, 4);
@@ -411,7 +411,7 @@ class UniformReturnService
             $originalQuantity = (int) $locked->quantity;
             if (isset($data['quantity']) && $data['quantity'] !== '') {
                 if ((int) $data['quantity'] < 1) {
-                    throw new InvalidArgumentException('จำนวนที่รับคืนต้องมากกว่า 0');
+                    throw new InvalidArgumentException(__('จำนวนที่รับคืนต้องมากกว่า 0'));
                 }
                 $sourceItem = $locked->stockItem;
                 if ($sourceItem && (int) $data['quantity'] > $originalQuantity) {
@@ -464,7 +464,7 @@ class UniformReturnService
             ->sum('quantity');
 
         if ($sourceId && $issued === 0) {
-            throw new InvalidArgumentException('ใบเบิกที่อ้างอิงไม่ใช่ของพนักงานคนนี้ หรือไม่มีสินค้ารายการนี้');
+            throw new InvalidArgumentException(__('ใบเบิกที่อ้างอิงไม่ใช่ของพนักงานคนนี้ หรือไม่มีสินค้ารายการนี้'));
         }
         if ($issued === 0) {
             return;
@@ -479,7 +479,7 @@ class UniformReturnService
             ->where(fn ($q) => $q->whereNull('employee_agreed')->orWhere('employee_agreed', true))
             ->sum('quantity');
         if ($quantity > $issued - $returned) {
-            throw new InvalidArgumentException('จำนวนที่คืนเกินจำนวนที่พนักงานเคยเบิก คืนได้อีก ' . max(0, $issued - $returned));
+            throw new InvalidArgumentException(__('จำนวนที่คืนเกินจำนวนที่พนักงานเคยเบิก คืนได้อีก :qty', ['qty' => max(0, $issued - $returned)]));
         }
     }
 
@@ -519,11 +519,11 @@ class UniformReturnService
             $locked = UniformReturn::lockForUpdate()->findOrFail($return->id);
 
             if ($locked->approval_status !== 'approved') {
-                throw new InvalidArgumentException('รายการต้องได้รับการอนุมัติเครดิตซื้อคืนก่อนรับเข้าสต็อกมือสอง');
+                throw new InvalidArgumentException(__('รายการต้องได้รับการอนุมัติเครดิตซื้อคืนก่อนรับเข้าสต็อกมือสอง'));
             }
 
             if ($locked->warehouse_intake_status === 'received') {
-                throw new InvalidArgumentException('รายการนี้รับเข้าสต็อกมือสองเรียบร้อยแล้ว (ป้องกันการรับซ้ำ)');
+                throw new InvalidArgumentException(__('รายการนี้รับเข้าสต็อกมือสองเรียบร้อยแล้ว (ป้องกันการรับซ้ำ)'));
             }
 
             $netReceivedQty = $this->getNetReceivedQty((int) $locked->id);
@@ -584,18 +584,18 @@ class UniformReturnService
     ): UniformReturn {
         $trimmed = trim($reason);
         if ($trimmed === '') {
-            throw new InvalidArgumentException('กรุณาระบุเหตุผล/รายละเอียดความไม่ตรงของการตรวจนับ');
+            throw new InvalidArgumentException(__('กรุณาระบุเหตุผล/รายละเอียดความไม่ตรงของการตรวจนับ'));
         }
 
         return DB::transaction(function () use ($return, $userId, $trimmed, $returnToSentBack) {
             $locked = UniformReturn::lockForUpdate()->findOrFail($return->id);
 
             if ($locked->approval_status !== 'approved') {
-                throw new InvalidArgumentException('สามารถแจ้งผลตรวจนับไม่ตรงได้เฉพาะรายการที่ผ่านการอนุมัติแล้วเท่านั้น');
+                throw new InvalidArgumentException(__('สามารถแจ้งผลตรวจนับไม่ตรงได้เฉพาะรายการที่ผ่านการอนุมัติแล้วเท่านั้น'));
             }
 
             if ($locked->finance_review_status === 'paid' || $locked->credit_applied_to_payroll) {
-                throw new InvalidArgumentException('ไม่สามารถแจ้งผลตรวจนับไม่ตรงได้ เนื่องจากรายการนี้จ่ายเงิน/หักกลบเครดิตเรียบร้อยแล้ว');
+                throw new InvalidArgumentException(__('ไม่สามารถแจ้งผลตรวจนับไม่ตรงได้ เนื่องจากรายการนี้จ่ายเงิน/หักกลบเครดิตเรียบร้อยแล้ว'));
             }
 
             $netReceivedQty = $this->getNetReceivedQty((int) $locked->id);
@@ -648,35 +648,35 @@ class UniformReturnService
         ?float $paidAmount = null
     ): UniformReturn {
         if (!in_array($action, ['fix_required', 'payment_pending', 'paid'], true)) {
-            throw new InvalidArgumentException('สถานะการจ่ายเงินไม่ถูกต้อง');
+            throw new InvalidArgumentException(__('สถานะการจ่ายเงินไม่ถูกต้อง'));
         }
 
         return DB::transaction(function () use ($return, $action, $paymentInfo, $proof, $userId, $returnToWarehouse, $paidAmount) {
             $locked = UniformReturn::lockForUpdate()->findOrFail($return->id);
 
             if ($locked->approval_status !== 'approved') {
-                throw new InvalidArgumentException('รายการต้องได้รับการอนุมัติก่อนดำเนินการจ่ายเงิน');
+                throw new InvalidArgumentException(__('รายการต้องได้รับการอนุมัติก่อนดำเนินการจ่ายเงิน'));
             }
 
             if ($locked->warehouse_intake_status !== 'received') {
-                throw new InvalidArgumentException('ฝ่ายคลังต้องตรวจนับและรับเข้าสต็อกมือสอง (-2ND) ก่อนจึงจะดำเนินการจ่ายเงินได้');
+                throw new InvalidArgumentException(__('ฝ่ายคลังต้องตรวจนับและรับเข้าสต็อกมือสองก่อนจึงจะดำเนินการจ่ายเงินได้'));
             }
 
             if ($locked->finance_review_status === 'paid') {
-                throw new InvalidArgumentException('รายการนี้บันทึกการจ่ายเงินเรียบร้อยแล้ว (ป้องกันการจ่ายซ้ำ)');
+                throw new InvalidArgumentException(__('รายการนี้บันทึกการจ่ายเงินเรียบร้อยแล้ว (ป้องกันการจ่ายซ้ำ)'));
             }
 
             // รายการเก่าที่เคยกดหักกลบไม่เคยลดยอดในเงินเดือนจริง การเงินต้องระบุรายละเอียดหลังตรวจว่าพนักงานยังไม่ได้รับเงิน
             if ($locked->credit_applied_to_payroll && $action === 'paid' && trim((string) $paymentInfo) === '') {
-                throw new InvalidArgumentException('รายการนี้เคยกดหักกลบเครดิต กรุณาตรวจว่าพนักงานยังไม่ได้รับเงิน แล้วระบุรายละเอียดการจ่ายเงิน');
+                throw new InvalidArgumentException(__('รายการนี้เคยกดหักกลบเครดิต กรุณาตรวจว่าพนักงานยังไม่ได้รับเงิน แล้วระบุรายละเอียดการจ่ายเงิน'));
             }
 
             if ($action === 'paid') {
                 if (!$proof && !$locked->finance_payment_proof) {
-                    throw new InvalidArgumentException('กรุณาแนบหลักฐานการจ่ายเงิน');
+                    throw new InvalidArgumentException(__('กรุณาแนบหลักฐานการจ่ายเงิน'));
                 }
                 if ($paidAmount === null || abs($paidAmount - (float) $locked->credit_amount) > 0.009) {
-                    throw new InvalidArgumentException('ยอดที่จ่ายจริงต้องตรงกับยอดที่อนุมัติ ' . number_format((float) $locked->credit_amount, 2) . ' บาท');
+                    throw new InvalidArgumentException(__('ยอดที่จ่ายจริงต้องตรงกับยอดที่อนุมัติ :amount บาท', ['amount' => number_format((float) $locked->credit_amount, 2)]));
                 }
                 $locked->finance_paid_amount = $paidAmount;
             }
@@ -707,17 +707,17 @@ class UniformReturnService
     {
         $trimmed = trim($reason);
         if ($trimmed === '') {
-            throw new InvalidArgumentException('กรุณาระบุเหตุผลการไม่อนุมัติรับซื้อคืน');
+            throw new InvalidArgumentException(__('กรุณาระบุเหตุผลการไม่อนุมัติรับซื้อคืน'));
         }
 
         return DB::transaction(function () use ($return, $approverId, $trimmed) {
             $locked = UniformReturn::lockForUpdate()->findOrFail($return->id);
             if ($locked->approval_status !== 'pending') {
-                throw new InvalidArgumentException('รายการคืนชุดนี้ไม่ได้อยู่ในสถานะรออนุมัติ');
+                throw new InvalidArgumentException(__('รายการคืนชุดนี้ไม่ได้อยู่ในสถานะรออนุมัติ'));
             }
 
             if ($locked->employee_agreed !== true) {
-                throw new InvalidArgumentException('พนักงานต้องยืนยันตกลงขายคืนในขั้นที่ 2 ก่อนจึงจะพิจารณาอนุมัติหรือไม่อนุมัติได้');
+                throw new InvalidArgumentException(__('พนักงานต้องยืนยันตกลงขายคืนในขั้นที่ 2 ก่อนจึงจะพิจารณาอนุมัติหรือไม่อนุมัติได้'));
             }
 
             $this->assertApproverSeparationOfDuties($locked, $approverId);
@@ -745,11 +745,11 @@ class UniformReturnService
             ($locked->proposed_by !== null && (int) $locked->proposed_by === $approverId)
             || ($locked->created_by !== null && (int) $locked->created_by === $approverId)
         ) {
-            throw new InvalidArgumentException('ผู้จัดทำรายการไม่สามารถอนุมัติ ส่งกลับ หรือปฏิเสธรายการของตนเองได้');
+            throw new InvalidArgumentException(__('ผู้จัดทำรายการไม่สามารถอนุมัติ ส่งกลับ หรือปฏิเสธรายการของตนเองได้'));
         }
 
         if ($locked->guard_user_id !== null && (int) $locked->guard_user_id === $approverId) {
-            throw new InvalidArgumentException('พนักงานเจ้าของรายการไม่สามารถอนุมัติ ส่งกลับ หรือปฏิเสธคำขอรับซื้อคืนของตนเองได้');
+            throw new InvalidArgumentException(__('พนักงานเจ้าของรายการไม่สามารถอนุมัติ ส่งกลับ หรือปฏิเสธคำขอรับซื้อคืนของตนเองได้'));
         }
     }
 }

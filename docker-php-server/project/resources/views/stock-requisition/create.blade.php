@@ -50,7 +50,7 @@
                                 @foreach (\App\Models\StockRequisition::$purposes as $key => $label)
                                     <div class="form-check">
                                         {{ Form::radio('purpose', $key, $key === 'operational', ['class' => 'form-check-input', 'id' => 'purpose_' . $key]) }}
-                                        {{ Form::label('purpose_' . $key, $label, ['class' => 'form-check-label']) }}
+                                        {{ Form::label('purpose_' . $key, __($label), ['class' => 'form-check-label']) }}
                                     </div>
                                 @endforeach
                             </div>
@@ -127,7 +127,7 @@
                                                     $siSecondHand = in_array(strtolower((string) ($si->item_condition ?? '')), ['second_hand', 'secondhand', 'used'], true)
                                                         || str_ends_with(strtoupper((string) ($si->equipment_code ?? '')), '-2ND');
                                                     $siCond = $siSecondHand ? 'second_hand' : 'new';
-                                                    $siCondLabel = $siSecondHand ? __('มือสอง (-2ND)') : __('ใหม่');
+                                                    $siCondLabel = $siSecondHand ? __('ชุดมือสอง') : __('ใหม่');
                                                 @endphp
                                                 <option value="{{ $si->id }}" data-warehouse="{{ $si->warehouse_id }}" data-name="{{ $si->name }}" data-code="{{ $si->equipment_code }}" data-condition="{{ $siCond }}" data-condition-label="{{ $siCondLabel }}" data-selling-price="{{ $si->effectiveGuardDeductPrice() }}" @if($canManageStock ?? false) data-quantity="{{ $si->quantity }}" @endif>{{ $si->equipment_code }} - {{ $si->name }}@if($si->size) ({{ $si->size }})@endif [{{ $siCondLabel }}]</option>
                                             @endforeach
@@ -294,7 +294,7 @@
                 var html = '<tr class="item-row"><td class="row-num">' + (rowIdx+1) + '</td>';
                 html += '<td><select name="items['+rowIdx+'][stock_item_id]" class="form-control form-select item-select basic-select" required><option value="">' + selPh + '</option>';
                 stockItems.forEach(function(s){
-                    var condLabel = s.item_condition_label || (s.item_condition === 'second_hand' ? @json(__('มือสอง (-2ND)')) : @json(__('ใหม่')));
+                    var condLabel = s.item_condition_label || (s.item_condition === 'second_hand' ? @json(__('ชุดมือสอง')) : @json(__('ใหม่')));
                     html += '<option value="'+s.id+'" data-warehouse="'+s.warehouse_id+'" data-name="'+s.name+'" data-code="'+s.code+'" data-condition="'+(s.item_condition||'new')+'" data-condition-label="'+condLabel+'" data-selling-price="'+(s.selling_price||0)+'"'+(canManageStock ? ' data-quantity="'+(s.quantity||0)+'"' : '')+'>'+s.code+' - '+s.name+' ['+condLabel+']</option>';
                 });
                 html += '</select></td><td class="item-name">-</td>' + (canManageStock ? '<td class="text-center stock-qty">-</td>' : '');

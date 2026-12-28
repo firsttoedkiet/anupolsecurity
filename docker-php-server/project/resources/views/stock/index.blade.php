@@ -82,7 +82,7 @@
                                         <td>{{ $item->name }}</td>
                                         <td>{{ $item->warehouse?->name ?? '-' }}</td>
                                         <td>{{ $item->category?->name ?? '-' }}</td>
-                                        <td>{{ \App\Models\StockItem::$types[$item->type] ?? $item->type }}</td>
+                                        <td>{{ __(\App\Models\StockItem::$types[$item->type] ?? $item->type) }}</td>
                                         <td>{{ $item->size ?? '-' }}</td>
                                         <td>{{ $item->brand_model ?? '-' }}</td>
                                         <td class="text-end wh-num">{{ formatDecimalDisplay($item->quantity, 0) }}</td>

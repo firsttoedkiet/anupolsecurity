@@ -49,7 +49,7 @@
                                 };
                             @endphp
                             <span class="badge bg-{{ $reqStatusBadge }}">
-                                {{ \App\Models\StockRequisition::$statuses[$req->status] ?? $req->status }}
+                                {{ __(\App\Models\StockRequisition::$statuses[$req->status] ?? $req->status) }}
                             </span>
                         </div>
                         <div class="col-auto">
@@ -156,7 +156,7 @@
                             <div class="wh-kv-label">{{ __('สถานะใบเบิก') }}</div>
                             <div class="wh-kv-value">
                                 <span class="badge bg-{{ $reqStatusBadge }}">
-                                    {{ \App\Models\StockRequisition::$statuses[$req->status] ?? $req->status }}
+                                    {{ __(\App\Models\StockRequisition::$statuses[$req->status] ?? $req->status) }}
                                 </span>
                             </div>
                         </div>
@@ -168,7 +168,7 @@
                         <div class="col-md-4"><strong>{{ __('สังกัด') }}:</strong> {{ $req->requester_affiliation ?? '-' }}</div>
                     </div>
                     <div class="row mb-3">
-                        <div class="col-md-6"><strong>{{ __('วัตถุประสงค์') }}:</strong> {{ \App\Models\StockRequisition::$purposes[$req->purpose] ?? $req->purpose }} @if($req->purpose==='other') ({{ $req->purpose_other }}) @endif</div>
+                        <div class="col-md-6"><strong>{{ __('วัตถุประสงค์') }}:</strong> {{ __(\App\Models\StockRequisition::$purposes[$req->purpose] ?? $req->purpose) }} @if($req->purpose==='other') ({{ $req->purpose_other }}) @endif</div>
                         <div class="col-md-6"><strong>{{ __('คลัง') }}:</strong> {{ $req->warehouse?->name ?? '-' }}</div>
                     </div>
                     <div class="row mb-3">
@@ -267,7 +267,7 @@
                                 <p class="mb-1"><strong>{{ __('ผู้อนุมัติจ่าย') }}:</strong> {{ $req->disburser?->name }} ({{ $req->disbursed_at->format('d/m/Y H:i') }})</p>
                             @endif
                             @if ($req->delivery_method)
-                                <p class="mb-1"><strong>{{ __('ช่องทางจัดส่ง') }}:</strong> {{ \App\Models\StockRequisition::$deliveryMethods[$req->delivery_method] ?? $req->delivery_method }}</p>
+                                <p class="mb-1"><strong>{{ __('ช่องทางจัดส่ง') }}:</strong> {{ __(\App\Models\StockRequisition::$deliveryMethods[$req->delivery_method] ?? $req->delivery_method) }}</p>
                             @endif
                             @if ($req->payroll_notified_at)
                                 <p class="mb-1"><strong>{{ __('รอบหักเงินเดือน') }}:</strong> {{ $req->payroll_period }} — <span class="text-success fw-semibold wh-num">{{ __('กำไรสุทธิ') }} {{ number_format((float) $req->total_profit_amount, 2) }} {{ __('บาท') }}</span></p>

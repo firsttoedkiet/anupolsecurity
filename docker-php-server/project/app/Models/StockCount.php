@@ -9,9 +9,14 @@ class StockCount extends Model
 {
     use HasRunningNumber;
 
+    protected static array $runningNumbers = ['count_no' => 'generateCountNo'];
+
     protected $fillable = [
         'parent_id',
         'count_no',
+        'accounting_ref',
+        'accounting_recorded_by',
+        'accounting_recorded_at',
         'warehouse_id',
         'count_date',
         'status',
@@ -47,6 +52,7 @@ class StockCount extends Model
         'freeze_stock_movements' => 'boolean',
         'held_by' => 'integer',
         'held_at' => 'datetime',
+        'accounting_recorded_at' => 'datetime',
         'created_by' => 'integer',
     ];
 
@@ -89,6 +95,19 @@ class StockCount extends Model
     public function approver()
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    /** ใบที่ปรับยอดแล้วและมีมูลค่าส่วนต่าง แต่การเงินยังไม่ลงเลขอ้างอิงบัญชี */
+    public function needsAccounting(): bool
+    {
+        return $this->status === 'verified'
+            && !$this->accounting_ref
+            && $this->items->contains(fn ($item) => $item->variance_value !== null);
+    }
+
+    public function accountant()
+    {
+        return $this->belongsTo(User::class, 'accounting_recorded_by');
     }
 
     public function holder()

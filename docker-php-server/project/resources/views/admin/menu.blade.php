@@ -602,7 +602,7 @@
                                         <a class="pc-link" href="{{ route('uniform-return.index') }}">{{ __('รับคืนชุดมือสอง') }}</a>
                                     </li>
                                 @endif
-                                @if (Gate::check('manage stock') || Gate::check('count stock') || Gate::check('verify stock count') || Gate::check('approve stock count'))
+                                @if (Gate::check('manage stock') || Gate::check('count stock') || Gate::check('verify stock count') || Gate::check('approve stock count') || Gate::check('verify 3way match') || Gate::check('manage expense'))
                                     <li
                                         class="pc-item {{ in_array($routeName, ['stock-count.index', 'stock-count.create', 'stock-count.count-form', 'stock-count.show']) ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('stock-count.index') }}">{{ __('ตรวจนับสินค้า') }}</a>

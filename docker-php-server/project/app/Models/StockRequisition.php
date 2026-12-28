@@ -9,6 +9,8 @@ class StockRequisition extends Model
 {
     use HasRunningNumber;
 
+    protected static array $runningNumbers = ['requisition_no' => 'generateRequisitionNo'];
+
     protected $fillable = [
         'requisition_no',
         'requester_id',

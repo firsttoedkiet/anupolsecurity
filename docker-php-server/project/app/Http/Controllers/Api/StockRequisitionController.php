@@ -49,7 +49,7 @@ class StockRequisitionController extends Controller
         $user = $request->user();
 
         if (! $this->canMobileRequestStock($user)) {
-            return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
+            return response()->json(['success' => false, 'message' => __('Access denied.')], 403);
         }
 
         $pid = $user->parent_id ?? $user->id;
@@ -78,7 +78,7 @@ class StockRequisitionController extends Controller
                     'equipment_code' => $i->equipment_code,
                     'name' => $i->name . ($i->size ? ' (' . $i->size . ')' : ''),
                     'item_condition' => $isSecondHand ? 'second_hand' : 'new',
-                    'item_condition_label' => $isSecondHand ? __('มือสอง (-2ND)') : __('ใหม่'),
+                    'item_condition_label' => $isSecondHand ? __('ชุดมือสอง') : __('ใหม่'),
                     'unit_price' => $i->effectiveGuardDeductPrice(),
                     'selling_price' => $i->effectiveGuardDeductPrice(),
                 ];
@@ -111,7 +111,7 @@ class StockRequisitionController extends Controller
         $user = $request->user();
 
         if (! $this->canMobileRequestStock($user)) {
-            return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
+            return response()->json(['success' => false, 'message' => __('Access denied.')], 403);
         }
 
         $validator = \Validator::make($request->all(), [
@@ -171,7 +171,7 @@ class StockRequisitionController extends Controller
             $ri->stock_requisition_id = $req->id;
             $ri->stock_item_id = $row['stock_item_id'];
             $ri->quantity = $row['quantity'];
-            $ri->unit = $row['unit'] ?? 'ชิ้น';
+            $ri->unit = $row['unit'] ?? __('ชิ้น');
             $ri->unit_price = $item ? $item->effectiveGuardDeductPrice() : 0;
             $ri->remark = $row['remark'] ?? null;
             $ri->save();
@@ -185,8 +185,8 @@ class StockRequisitionController extends Controller
         return response()->json([
             'success' => true,
             'message' => $hasShortage
-                ? 'ส่งใบเบิกเรียบร้อยแล้ว (มีสินค้าบางรายการสต็อกไม่เพียงพอ ระบบส่งต่อให้คลังตรวจสอบ/จัดซื้อ)'
-                : 'ส่งใบเบิกเรียบร้อยแล้ว',
+                ? __('ส่งใบเบิกเรียบร้อยแล้ว (มีสินค้าบางรายการสต็อกไม่เพียงพอ ระบบส่งต่อให้คลังตรวจสอบ/จัดซื้อ)')
+                : __('ส่งใบเบิกเรียบร้อยแล้ว'),
             'data' => [
                 'id' => $req->id,
                 'requisition_no' => $req->requisition_no,
@@ -205,7 +205,7 @@ class StockRequisitionController extends Controller
         $user = $request->user();
 
         if (! $this->canMobileRequestStock($user)) {
-            return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
+            return response()->json(['success' => false, 'message' => __('Access denied.')], 403);
         }
 
         $perPage = (int) $request->input('per_page', 10);
@@ -258,7 +258,7 @@ class StockRequisitionController extends Controller
         $user = $request->user();
 
         if (! $this->canMobileRequestStock($user)) {
-            return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
+            return response()->json(['success' => false, 'message' => __('Access denied.')], 403);
         }
 
         $req = StockRequisition::with(['warehouse', 'items.stockItem', 'disburser', 'receiver'])
@@ -273,7 +273,7 @@ class StockRequisitionController extends Controller
             'quantity' => $i->quantity,
             'disbursed_qty' => $req->issuedQtyFor($i),
             'received_qty' => $i->received_qty,
-            'unit' => $i->unit ?? 'ชิ้น',
+            'unit' => $i->unit ?? __('ชิ้น'),
             'unit_price' => (float) $i->unit_price,
             'total_amount' => $i->quantity * $i->unit_price,
             'remark' => $i->remark,
@@ -295,13 +295,13 @@ class StockRequisitionController extends Controller
         $user = $request->user();
 
         if (! $this->canMobileRequestStock($user)) {
-            return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
+            return response()->json(['success' => false, 'message' => __('Access denied.')], 403);
         }
 
         $req = StockRequisition::where('requester_id', $user->id)->findOrFail($id);
 
         if ($req->status !== 'disbursed') {
-            return response()->json(['success' => false, 'message' => 'สถานะไม่ถูกต้อง'], 400);
+            return response()->json(['success' => false, 'message' => __('สถานะไม่ถูกต้อง')], 400);
         }
 
         $validator = \Validator::make($request->all(), [
@@ -326,7 +326,7 @@ class StockRequisitionController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'แนบหลักฐานการรับสินค้าเรียบร้อย',
+            'message' => __('แนบหลักฐานการรับสินค้าเรียบร้อย'),
             'data' => $this->formatRequisitionDetail($req),
         ]);
     }
@@ -339,21 +339,21 @@ class StockRequisitionController extends Controller
         $user = $request->user();
 
         if (! $this->canMobileRequestStock($user)) {
-            return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
+            return response()->json(['success' => false, 'message' => __('Access denied.')], 403);
         }
 
         $req = StockRequisition::where('requester_id', $user->id)->findOrFail($id);
 
         if ($req->disbursed_by !== null && (int) $req->disbursed_by === (int) $user->id) {
-            return response()->json(['success' => false, 'message' => 'ผู้จ่ายสินค้าไม่สามารถยืนยันรับสินค้าแทนผู้รับได้'], 403);
+            return response()->json(['success' => false, 'message' => __('ผู้จ่ายสินค้าไม่สามารถยืนยันรับสินค้าแทนผู้รับได้')], 403);
         }
 
         if (!in_array($req->status, ['disbursed', 'partially_disbursed'], true)) {
-            return response()->json(['success' => false, 'message' => 'สถานะไม่ถูกต้อง'], 400);
+            return response()->json(['success' => false, 'message' => __('สถานะไม่ถูกต้อง')], 400);
         }
 
         if (!$req->received_attachment) {
-            return response()->json(['success' => false, 'message' => 'กรุณาแนบหลักฐานการรับสินค้าก่อนกดรับสินค้า'], 400);
+            return response()->json(['success' => false, 'message' => __('กรุณาแนบหลักฐานการรับสินค้าก่อนกดรับสินค้า')], 400);
         }
 
         try {
@@ -361,7 +361,7 @@ class StockRequisitionController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'บันทึกการรับสินค้าเรียบร้อย',
+                'message' => __('บันทึกการรับสินค้าเรียบร้อย'),
                 'data' => $this->formatRequisitionDetail($updated),
             ]);
         } catch (InvalidArgumentException $e) {
@@ -378,11 +378,11 @@ class StockRequisitionController extends Controller
         $req = StockRequisition::find($id);
 
         if (!$req) {
-            return response()->json(['success' => false, 'message' => 'ไม่พบใบเบิกสินค้า'], 404);
+            return response()->json(['success' => false, 'message' => __('ไม่พบใบเบิกสินค้า')], 404);
         }
 
         if (!$this->canActOnRequisitionReceipt($user, $req)) {
-            return response()->json(['success' => false, 'message' => 'คุณไม่มีสิทธิ์ดำเนินการกับใบเบิกนี้'], 403);
+            return response()->json(['success' => false, 'message' => __('คุณไม่มีสิทธิ์ดำเนินการกับใบเบิกนี้')], 403);
         }
 
         try {
@@ -390,7 +390,7 @@ class StockRequisitionController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'ยืนยันได้รับสินค้าครบถ้วนเรียบร้อยแล้ว',
+                'message' => __('ยืนยันได้รับสินค้าครบถ้วนเรียบร้อยแล้ว'),
                 'data' => $this->formatRequisitionDetail($updated),
             ]);
         } catch (InvalidArgumentException $e) {
@@ -410,11 +410,11 @@ class StockRequisitionController extends Controller
         $req = StockRequisition::find($id);
 
         if (!$req) {
-            return response()->json(['success' => false, 'message' => 'ไม่พบใบเบิกสินค้า'], 404);
+            return response()->json(['success' => false, 'message' => __('ไม่พบใบเบิกสินค้า')], 404);
         }
 
         if (!$this->canActOnRequisitionReceipt($user, $req)) {
-            return response()->json(['success' => false, 'message' => 'คุณไม่มีสิทธิ์ดำเนินการกับใบเบิกนี้'], 403);
+            return response()->json(['success' => false, 'message' => __('คุณไม่มีสิทธิ์ดำเนินการกับใบเบิกนี้')], 403);
         }
 
         $validator = \Validator::make($request->all(), [
@@ -447,7 +447,7 @@ class StockRequisitionController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'บันทึกการแจ้งปัญหาสินค้าเรียบร้อยแล้ว',
+                'message' => __('บันทึกการแจ้งปัญหาสินค้าเรียบร้อยแล้ว'),
                 'data' => $this->formatRequisitionDetail($updated),
             ]);
         } catch (InvalidArgumentException $e) {
@@ -483,7 +483,7 @@ class StockRequisitionController extends Controller
     {
         $user = $request->user();
         if (!in_array($user->type, ['owner', 'manager'])) {
-            return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
+            return response()->json(['success' => false, 'message' => __('Access denied.')], 403);
         }
 
         $pid = $user->type === 'owner' ? $user->id : ($user->parent_id ?? $user->id);
@@ -543,7 +543,7 @@ class StockRequisitionController extends Controller
     {
         $user = $request->user();
         if (!in_array($user->type, ['owner', 'manager'])) {
-            return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
+            return response()->json(['success' => false, 'message' => __('Access denied.')], 403);
         }
 
         $pid = $user->type === 'owner' ? $user->id : ($user->parent_id ?? $user->id);
@@ -564,7 +564,7 @@ class StockRequisitionController extends Controller
     {
         $user = $request->user();
         if (!$user->can('approve stock requisition')) {
-            return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
+            return response()->json(['success' => false, 'message' => __('Access denied.')], 403);
         }
 
         $validator = \Validator::make($request->all(), [
@@ -578,7 +578,7 @@ class StockRequisitionController extends Controller
         $req = StockRequisition::where('parent_id', $pid)->findOrFail($id);
 
         if (!in_array($req->status, ['submitted', 'pending'], true)) {
-            return response()->json(['success' => false, 'message' => 'สถานะไม่ถูกต้อง'], 400);
+            return response()->json(['success' => false, 'message' => __('สถานะไม่ถูกต้อง')], 400);
         }
 
         try {
@@ -593,8 +593,8 @@ class StockRequisitionController extends Controller
                 ->find($updated->id);
 
             $msg = $updated->status === 'pending_executive_approval'
-                ? 'แนบเอกสารและอนุมัติขั้นที่ 1 เรียบร้อย — ยอดเกินวงเงิน ส่งต่อรอผู้บริหารอนุมัติ'
-                : 'แนบเอกสารและอนุมัติใบเบิกเรียบร้อย';
+                ? __('แนบเอกสารและอนุมัติขั้นที่ 1 เรียบร้อย — ยอดเกินวงเงิน ส่งต่อรอผู้บริหารอนุมัติ')
+                : __('แนบเอกสารและอนุมัติใบเบิกเรียบร้อย');
 
             return response()->json([
                 'success' => true,
@@ -613,7 +613,7 @@ class StockRequisitionController extends Controller
     {
         $user = $request->user();
         if (!$user->can('disburse stock requisition') && !$user->can('manage stock')) {
-            return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
+            return response()->json(['success' => false, 'message' => __('Access denied.')], 403);
         }
 
         $pid = $user->type === 'owner' ? $user->id : ($user->parent_id ?? $user->id);
@@ -622,7 +622,7 @@ class StockRequisitionController extends Controller
         if (!in_array($req->status, ['approved', 'partially_disbursed'], true)) {
             return response()->json([
                 'success' => false,
-                'message' => 'ใบเบิกต้องผ่านการอนุมัติก่อนจึงจะสามารถจ่ายสินค้าได้',
+                'message' => __('ใบเบิกต้องผ่านการอนุมัติก่อนจึงจะสามารถจ่ายสินค้าได้'),
             ], 400);
         }
 
@@ -636,7 +636,7 @@ class StockRequisitionController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'จ่ายสินค้าเรียบร้อย',
+                'message' => __('จ่ายสินค้าเรียบร้อย'),
                 'data' => $this->formatRequisitionDetail($updated),
             ]);
         } catch (InvalidArgumentException $e) {
@@ -699,7 +699,7 @@ class StockRequisitionController extends Controller
                 return __('ไม่พบอุปกรณ์ในคลังที่เลือก');
             }
             if ($stockItem->quantity < $totalQty) {
-                $unit = $stockItem->category?->name ?? 'ชิ้น';
+                $unit = $stockItem->category?->name ?? __('ชิ้น');
                 return __('จำนวน :item ในคลังไม่เพียงพอ (มี :avail :unit ขอเบิก :req)', [
                     'item' => $stockItem->name . ($stockItem->size ? ' (' . $stockItem->size . ')' : ''),
                     'avail' => $stockItem->quantity,
@@ -722,7 +722,7 @@ class StockRequisitionController extends Controller
             'quantity' => $i->quantity,
             'disbursed_qty' => $req->issuedQtyFor($i),
             'received_qty' => $i->received_qty,
-            'unit' => $i->unit ?? 'ชิ้น',
+            'unit' => $i->unit ?? __('ชิ้น'),
             'unit_price' => (float) $i->unit_price,
             'total_amount' => $i->quantity * $i->unit_price,
             'remark' => $i->remark,

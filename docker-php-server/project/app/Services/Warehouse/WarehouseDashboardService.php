@@ -38,7 +38,7 @@ class WarehouseDashboardService
 
         $flow01Query = StockRequisition::with(['requester', 'items', 'warehouse'])
             ->where('parent_id', $parentId)
-            ->when($isRequesterOnly, function ($q) use ($user) {
+            ->when($isRequesterOnly || $user->type === 'security guard', function ($q) use ($user) {
                 $q->where('requester_id', (int) $user->id);
             })
             ->where(function ($q) use ($flow01Statuses) {

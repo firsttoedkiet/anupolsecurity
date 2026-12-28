@@ -29,7 +29,30 @@ class StockCountController extends Controller
             || $user->can('count stock')
             || $user->can('verify stock count')
             || $user->can('approve stock count')
+            || $this->canRecordAccounting()
         );
+    }
+
+    protected function canRecordAccounting(): bool
+    {
+        return Auth::user()->can('verify 3way match') || Auth::user()->can('manage expense');
+    }
+
+    public function recordAccounting(Request $request, $id)
+    {
+        if (!$this->canRecordAccounting()) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $validated = $request->validate(['accounting_ref' => 'required|string|max:100']);
+        $count = StockCount::where('parent_id', parentId())->findOrFail($id);
+
+        try {
+            $this->stockCountService->recordAccounting($count, (int) Auth::id(), $validated['accounting_ref']);
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('stock-count.show', $count->id)->with('success', __('บันทึกเลขอ้างอิงบัญชีแล้ว'));
     }
 
     public function index()
@@ -38,7 +61,7 @@ class StockCountController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
-        $counts = StockCount::with(['warehouse', 'warehouseKeeper', 'counter', 'verifier'])
+        $counts = StockCount::with(['warehouse', 'warehouseKeeper', 'counter', 'verifier', 'items'])
             ->where('parent_id', parentId())
             ->orderByDesc('count_date')
             ->orderByDesc('id')
@@ -111,7 +134,7 @@ class StockCountController extends Controller
             abort(404);
         }
 
-        $stockCount->load(['warehouse', 'warehouseKeeper', 'counter', 'verifier', 'approver', 'holder', 'items.stockItem']);
+        $stockCount->load(['warehouse', 'warehouseKeeper', 'counter', 'verifier', 'approver', 'holder', 'accountant', 'items.stockItem']);
 
         $varianceItems = $stockCount->items->filter(
             fn ($it) => $it->counted_qty !== null && (int) $it->diff_qty !== 0
@@ -131,7 +154,10 @@ class StockCountController extends Controller
                 ->groupBy('stock_item_id');
         }
 
-        return view('stock-count.show', compact('stockCount', 'hasVariance', 'varianceMovements'));
+        $canRecordAccounting = $this->canRecordAccounting();
+        $canViewCost = $canRecordAccounting || Auth::user()->can('view stock cost price');
+
+        return view('stock-count.show', compact('stockCount', 'hasVariance', 'varianceMovements', 'canRecordAccounting', 'canViewCost'));
     }
 
     public function countForm($id)
@@ -164,6 +190,7 @@ class StockCountController extends Controller
             'items.*.counted_qty' => 'required|integer|min:0',
             'items.*.item_condition' => 'nullable|in:new,second_hand,repair',
             'items.*.adjustment_reason' => 'nullable|string|max:1000',
+            'items.*.lot_no' => 'nullable|string|max:255',
             'evidence_file' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
         ]);
 

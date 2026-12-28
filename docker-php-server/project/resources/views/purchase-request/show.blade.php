@@ -33,7 +33,7 @@
                                 };
                             @endphp
                             <span class="badge bg-{{ $badgeClass }}">
-                                {{ \App\Models\PurchaseRequest::$statuses[$pr->status] ?? $pr->status }}
+                                {{ __(\App\Models\PurchaseRequest::$statuses[$pr->status] ?? $pr->status) }}
                             </span>
                         </div>
                         <div class="col-auto">

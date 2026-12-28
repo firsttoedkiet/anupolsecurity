@@ -118,11 +118,11 @@ class FinanceThreeWayMatchService
                 ->findOrFail($gr->id);
 
             if ($lockedGr->status !== 'received') {
-                throw new InvalidArgumentException(__('ต้องยืนยันการรับของก่อนทำ 3-Way Match'));
+                throw new InvalidArgumentException(__('ต้องยืนยันการรับของก่อนตรวจเอกสาร'));
             }
 
             if ($lockedGr->three_way_match_status === 'matched') {
-                throw new InvalidArgumentException(__('ใบรับของนี้ผ่านการตรวจสอบ 3-Way Match แล้ว'));
+                throw new InvalidArgumentException(__('ใบรับของนี้ผ่านการตรวจเอกสารแล้ว'));
             }
 
             $invoiceNo = trim((string) ($data['invoice_no'] ?? ''));
@@ -198,7 +198,7 @@ class FinanceThreeWayMatchService
             $lockedGr = GoodsReceipt::lockForUpdate()->findOrFail($gr->id);
 
             if ($lockedGr->three_way_match_status !== 'on_hold') {
-                throw new InvalidArgumentException(__('สามารถส่งใบแจ้งหนี้แก้ไขได้เฉพาะรายการที่ถูกระงับจ่าย (On Hold) เท่านั้น'));
+                throw new InvalidArgumentException(__('สามารถส่งใบแจ้งหนี้แก้ไขได้เฉพาะรายการที่ถูกระงับจ่ายเท่านั้น'));
             }
 
             $invoiceNo = trim((string) ($data['invoice_no'] ?? ''));
@@ -245,14 +245,14 @@ class FinanceThreeWayMatchService
                 ->findOrFail($gr->id);
 
             if ($lockedGr->three_way_match_status !== 'matched') {
-                throw new InvalidArgumentException(__('ต้องผ่านการตรวจสอบ 3-Way Match ก่อนบันทึกตั้งเจ้าหนี้ (AP)'));
+                throw new InvalidArgumentException(__('ต้องผ่านการตรวจเอกสารก่อนบันทึกตั้งเจ้าหนี้'));
             }
 
             $this->assertPurchaseOrderApproved($lockedGr);
 
             $termType = $this->resolvePaymentTermType($lockedGr);
             if ($termType !== 'credit') {
-                throw new InvalidArgumentException(__('การบันทึกตั้งเจ้าหนี้ (AP) ใช้สำหรับเงื่อนไขการชำระเงินแบบเครดิตเท่านั้น'));
+                throw new InvalidArgumentException(__('การบันทึกตั้งเจ้าหนี้ใช้สำหรับเงื่อนไขการชำระเงินแบบเครดิตเท่านั้น'));
             }
 
             if ($lockedGr->payment_status === 'paid') {
@@ -282,7 +282,7 @@ class FinanceThreeWayMatchService
                 ->findOrFail($gr->id);
 
             if ($lockedGr->three_way_match_status !== 'matched') {
-                throw new InvalidArgumentException(__('ต้องผ่านการตรวจสอบ 3-Way Match ก่อนยืนยันการชำระเงิน'));
+                throw new InvalidArgumentException(__('ต้องผ่านการตรวจเอกสารก่อนยืนยันการชำระเงิน'));
             }
 
             if ($lockedGr->payment_status === 'paid') {
@@ -293,7 +293,7 @@ class FinanceThreeWayMatchService
 
             $termType = $this->resolvePaymentTermType($lockedGr);
             if ($termType === 'credit' && $lockedGr->payment_status !== 'ap_recorded') {
-                throw new InvalidArgumentException(__('เงื่อนไขการชำระเงินแบบเครดิตต้องบันทึกตั้งเจ้าหนี้ (AP) ก่อนยืนยันการชำระเงิน'));
+                throw new InvalidArgumentException(__('เงื่อนไขการชำระเงินแบบเครดิตต้องบันทึกตั้งเจ้าหนี้ก่อนยืนยันการชำระเงิน'));
             }
 
             if (!$proof && !$lockedGr->payment_proof) {

@@ -43,11 +43,11 @@
                         <dt class="col-sm-3">{{ __('ประเภท') }}</dt>
                         <dd class="col-sm-9">
                             @if ($movement->type === 'receive')
-                                <span class="badge bg-success">{{ \App\Models\StockMovement::$types[$movement->type] ?? $movement->type }}</span>
+                                <span class="badge bg-success">{{ __(\App\Models\StockMovement::$types[$movement->type] ?? $movement->type) }}</span>
                             @elseif ($movement->type === 'issue')
-                                <span class="badge bg-warning">{{ \App\Models\StockMovement::$types[$movement->type] ?? $movement->type }}</span>
+                                <span class="badge bg-warning">{{ __(\App\Models\StockMovement::$types[$movement->type] ?? $movement->type) }}</span>
                             @else
-                                <span class="badge bg-info">{{ \App\Models\StockMovement::$types[$movement->type] ?? $movement->type }}</span>
+                                <span class="badge bg-info">{{ __(\App\Models\StockMovement::$types[$movement->type] ?? $movement->type) }}</span>
                             @endif
                         </dd>
 

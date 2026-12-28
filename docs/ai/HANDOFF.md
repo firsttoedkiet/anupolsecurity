@@ -4,9 +4,21 @@
 
 ## รายการล่าสุด
 
+### 2026-12-29 — คลัง: เลขเอกสารไม่ซ้ำ บัญชีส่วนต่างตรวจนับ ข้อความสองภาษา และฐานข้อมูลทดสอบแยก
+
+- **สถานะ** ขึ้น Dev พร้อม commit ของรายการนี้ ยังไม่ขึ้น Production มี migration ใหม่ 2 ตัว และต้อง build แอปมือถือใหม่
+- **เลขเอกสาร** [2026_12_29_110000](../../docker-php-server/project/database/migrations/2026_12_29_110000_add_unique_running_numbers.php) เพิ่ม unique index ถ้าพบเลขซ้ำจะหยุดและแสดงรายการก่อนแก้ตาราง [HasRunningNumber](../../docker-php-server/project/app/Models/Concerns/HasRunningNumber.php) ออกเลขถัดไปแล้วบันทึกใหม่เมื่อเลขชนกัน
+- **ตรวจนับ** [2026_12_29_120000](../../docker-php-server/project/database/migrations/2026_12_29_120000_add_variance_value_to_stock_counts.php) เพิ่มล็อต ราคาต่อหน่วย มูลค่าส่วนต่าง และเลขอ้างอิงบัญชี มูลค่าคิดตอนอนุมัติปรับยอดจากจำนวนที่เปลี่ยนจริง × ราคาทุน การเงินบันทึกเลขอ้างอิงที่ `stock-count.accounting` ผ่าน [StockCountService](../../docker-php-server/project/app/Services/StockCountService.php) ล็อตเป็นข้อความที่ผู้นับกรอก ระบบยังไม่แยกสต็อกตามล็อต
+- **ภาษา** ข้อความจาก service และสถานะในหน้าคลังแปลได้แล้ว API ใบเบิกและบาร์โค้ดอ่านภาษาจาก header `X-App-Lang` (`th` หรือ `en`) ผ่าน [SetApiLocale](../../docker-php-server/project/app/Http/Middleware/SetApiLocale.php) เฉพาะกลุ่ม route ของคลัง
+- **ความเป็นส่วนตัว** ผู้ที่มีเพียงสิทธิ์ใบเบิกเห็นรายการรับซื้อคืนเฉพาะของตนเอง เดิมเห็นราคาและข้อมูลจ่ายเงินของทุกคน ฟอร์มประเมินเปิดได้เฉพาะผู้มี `manage stock` ดู [UniformReturnController](../../docker-php-server/project/app/Http/Controllers/UniformReturnController.php) และภาพรวมคลังของ รปภ. แสดงเฉพาะใบเบิกของตนเอง ดู [WarehouseDashboardService](../../docker-php-server/project/app/Services/Warehouse/WarehouseDashboardService.php)
+- **ฐานข้อมูลทดสอบ** [phpunit.xml](../../docker-php-server/project/phpunit.xml) ใช้ `anupol_test` แทน `anupol` เพราะ `tests/Feature/Auth` ใช้ `RefreshDatabase` ซึ่งล้างทั้งฐาน สร้างด้วย [create-test-database.php](../../docker-php-server/project/tests/create-test-database.php) แล้วรัน `php artisan migrate` โดยตั้ง `DB_DATABASE=anupol_test` ถ้ารันเทสต์ Auth ต้องสร้างใหม่
+- **การตรวจสอบ** เทสต์คลังผ่าน 103/103 แอปมือถือ build ผ่าน และกดผ่าน Chrome ในเครื่องด้วย 6 บทบาทครบ Flow 01–04 รวมการลองทำนอกสิทธิ์ การสลับภาษา และ PO ฉุกเฉิน เทสต์ `ExampleTest` ยังไม่ผ่านเพราะหน้าแรก redirect ซึ่งเป็นอยู่ก่อนงานนี้
+- **ข้อมูลในเครื่อง** ฐาน `anupol` ของผู้พัฒนามีเลขใบเบิกซ้ำหนึ่งคู่ จึงเปลี่ยนเลขใบหลังก่อนรัน migration เครื่องอื่นอาจพบแบบเดียวกัน
+- **ทำต่อ** ตรวจเลขซ้ำและใบเดิมบน Production ก่อนขึ้น ทดสอบบนโทรศัพท์จริง และเปลี่ยนรหัสบัญชีทดสอบบน Dev
+
 ### 2026-12-29 — คลัง: แก้กฎคลังก่อน Go-Live (อนุมัติใหม่ รับของตาม PO ตรวจนับ ของไม่ครบ และสิทธิ์)
 
-- **สถานะ** แก้ในเครื่องแล้ว ยังไม่ commit ยังไม่ขึ้น Dev ทำต่อจากรายการหักเงินเดือนด้านล่าง
+- **สถานะ** ขึ้น Dev แล้วเมื่อ 2026-12-29 ที่โค้ด `9d742640` ยังไม่ขึ้น Production ไฟล์ ฐานข้อมูล และ asset มือถือเดิมบน Dev อยู่ที่ `/root/backups/dev-pre-9d742640` image มือถือเดิมติด tag `pre-9d742640`
 - **ใบเบิก** แก้ใบที่อนุมัติแล้วจะกลับไป `submitted` และล้างผลอนุมัติ อนุมัติทั้ง 2 ชั้นต้องลงลายเซ็นและเป็นคนละคน จ่ายบางส่วนต้องเปิด `allow_partial_issue` และการยืนยันรับรอบแรกไม่ปิดใบ ปุ่มจ่ายทดแทนตัดสต็อกจริง ปุ่มขอซื้อของที่ขาดสร้าง PR และคืนยอดค้างจ่าย ดู [StockRequisitionE2eService](../../docker-php-server/project/app/Services/StockRequisitionE2eService.php)
 - **จำนวนที่คิดเงิน** เปลี่ยนเป็น `disbursed_qty − shortage_qty` ใน [StockRequisition](../../docker-php-server/project/app/Models/StockRequisition.php)
 - **รับของ** [GoodsReceiptService](../../docker-php-server/project/app/Services/GoodsReceiptService.php) ล็อก PO แล้วตรวจยอดคงเหลือทุกครั้ง `received_quantity` หมายถึงของที่ผ่านตรวจเท่านั้น รวมเคลมและพักตรวจแล้วต้องไม่เกิน PO ปุ่มรับของในหน้า PO พาไปหน้าใบรับของแทนการรับเข้าทันที PO ฉุกเฉินปิดหรือจ่ายเงินไม่ได้จนกว่าจะอนุมัติ และการจ่ายเงินต้องแนบหลักฐาน
@@ -15,13 +27,14 @@
 - **รับซื้อคืน** พนักงานกดตกลงเอง หรือผู้อื่นที่ไม่ใช่ผู้ประเมินราคากดแทนพร้อมหลักฐาน เปลี่ยนอัตราหรือจำนวนแล้วต้องตกลงใหม่
 - **แจ้งเตือน** งานคลังส่งเข้ากระดิ่งผ่าน [WarehouseNotifier](../../docker-php-server/project/app/Services/Warehouse/WarehouseNotifier.php) เพราะตาราง `notifications` ไม่มีคอลัมน์ผู้รับ
 - **เลขเอกสาร** 6 model ใช้ [HasRunningNumber](../../docker-php-server/project/app/Models/Concerns/HasRunningNumber.php) (เลขสูงสุด + 1) ยังไม่มี unique index
-- **ตอนขึ้น Dev** รัน migration [2026_12_29_100000](../../docker-php-server/project/database/migrations/2026_12_29_100000_add_uniform_return_consent_and_paid_amount.php) (เพิ่ม 3 คอลัมน์ใน `uniform_returns`) รัน `WarehousePermissionSeeder` ซึ่งเพิ่มสิทธิ์ให้ Finance, Purchasing, Operations, CEO และ Warehouse Head โดยไม่ถอนสิทธิ์เดิม และ build แอปมือถือ ในเครื่องรันเฉพาะ migration นี้แล้ว
-- **การตรวจสอบ** เทสต์คลังผ่าน 98/98 ด้วย PHP 8.2 รวม [WarehouseGoLiveFixTest](../../docker-php-server/project/tests/Feature/Warehouse/WarehouseGoLiveFixTest.php) ชุด HR, Marketing, Patrol และ SiteSurvey ผ่าน 97 ข้าม 31 แอปมือถือ build ผ่าน ยังไม่ได้กดทดสอบบนเบราว์เซอร์และมือถือ
-- **ทำต่อ** ตรวจข้อมูลเดิมตามรายการหักเงินเดือนด้านล่าง ทดสอบทีละบทบาทบน Dev แล้วจึงเพิ่ม unique index ของเลขเอกสาร มูลค่าส่วนต่างและล็อตของการตรวจนับรอเจ้าของงานตัดสิน
+- **ตอนขึ้น Production** (บน Dev ทำครบแล้ว) รัน migration [2026_12_29_100000](../../docker-php-server/project/database/migrations/2026_12_29_100000_add_uniform_return_consent_and_paid_amount.php) (เพิ่ม 3 คอลัมน์ใน `uniform_returns`) รัน `WarehousePermissionSeeder` ซึ่งเพิ่มสิทธิ์ให้ Finance, Purchasing, Operations, CEO และ Warehouse Head โดยไม่ถอนสิทธิ์เดิม และ build แอปมือถือ ในเครื่องรันเฉพาะ migration นี้แล้ว
+- **การตรวจสอบ** เทสต์คลังผ่าน 98/98 ด้วย PHP 8.2 รวม [WarehouseGoLiveFixTest](../../docker-php-server/project/tests/Feature/Warehouse/WarehouseGoLiveFixTest.php) ชุด HR, Marketing, Patrol และ SiteSurvey ผ่าน 97 ข้าม 31 แอปมือถือ build ผ่าน บน Dev ส่งคำสั่งด้วยบัญชีทดสอบ 6 บทบาทผ่านเส้นทางหลักของ Flow 01–04 แล้ว rollback ผลสิทธิ์และการบล็อกตรงตามกฎ ยังไม่ได้กดผ่านเบราว์เซอร์และมือถือ
+- **ข้อมูลเดิมบน Dev** ไม่พบรับเกิน PO เลขซ้ำ หรือใบที่เสี่ยงหักซ้ำ ใบนับ `CNT-12-0001` และ `CNT-12-0002` ยังระงับคลังอยู่
+- **ทำต่อ** ตรวจข้อมูลเดิมบน Production ก่อนขึ้น กดทดสอบบนเบราว์เซอร์และมือถือ แล้วจึงเพิ่ม unique index ของเลขเอกสาร มูลค่าส่วนต่างและล็อตของการตรวจนับรอเจ้าของงานตัดสิน
 
 ### 2026-12-29 — คลัง: หักเงินเดือนเมื่อการเงินตรวจและผู้เบิกยืนยันรับครบ และเลิกหักกลบค่าชุด
 
-- **สถานะ** แก้ในเครื่องแล้ว ยังไม่ commit ยังไม่ขึ้น Dev ไม่มี migration
+- **สถานะ** ขึ้น Dev พร้อมรายการด้านบนที่โค้ด `9d742640` ไม่มี migration
 - **ใบเบิก** การเงินตรวจยอดแล้วใบไม่ปิด สถานะเป็น `deducted` เมื่อการเงินเลือกเดือนแล้วและผู้เบิกยืนยันรับแล้ว ทำขั้นใดก่อนก็ได้ ถ้ามีเรื่องของไม่ครบค้างอยู่ การเงินตรวจยอดไม่ได้ ดู [StockRequisitionE2eService](../../docker-php-server/project/app/Services/StockRequisitionE2eService.php)
 - **เงินเดือน** [StockRequisitionPayrollDeductionService](../../docker-php-server/project/app/Services/StockRequisitionPayrollDeductionService.php) หักเฉพาะใบ `deducted` ตาม `payroll_period` (`YYYY-MM`) และจำนวนที่ได้รับจริง ถ้าจ่ายเดือนละสองงวดจะหักในงวดที่มีวันที่ 25 มีผลกับเงินเดือนพนักงาน รปภ. และรายงานกำไรขาดทุน
 - **ใบเดิม** สถานะ `none` ยังคิดตามวันที่จ่ายของเหมือนเดิม และส่งเข้าขั้นตอนการเงินไม่ได้ เพื่อกันหักซ้ำ

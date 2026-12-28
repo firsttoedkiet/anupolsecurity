@@ -172,7 +172,7 @@ class StockRequisitionController extends Controller
                     'code' => $i->equipment_code,
                     'name' => $i->name . ($i->size ? ' (' . $i->size . ')' : ''),
                     'item_condition' => $isSecondHand ? 'second_hand' : 'new',
-                    'item_condition_label' => $isSecondHand ? __('มือสอง (-2ND)') : __('ใหม่'),
+                    'item_condition_label' => $isSecondHand ? __('ชุดมือสอง') : __('ใหม่'),
                     'selling_price' => $i->effectiveGuardDeductPrice(),
                 ];
                 if ($canManageStock) {
@@ -313,7 +313,7 @@ class StockRequisitionController extends Controller
                     'code' => $i->equipment_code,
                     'name' => $i->name . ($i->size ? ' (' . $i->size . ')' : ''),
                     'item_condition' => $isSecondHand ? 'second_hand' : 'new',
-                    'item_condition_label' => $isSecondHand ? __('มือสอง (-2ND)') : __('ใหม่'),
+                    'item_condition_label' => $isSecondHand ? __('ชุดมือสอง') : __('ใหม่'),
                     'selling_price' => $i->effectiveGuardDeductPrice(),
                 ];
                 if ($canManageStock) {

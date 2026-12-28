@@ -108,11 +108,11 @@
                                     <tr>
                                         <td>{{ $r->requisition_no }}</td>
                                         <td>{{ $r->requester_name ?? $r->requester?->name }}</td>
-                                        <td>{{ \App\Models\StockRequisition::$purposes[$r->purpose] ?? $r->purpose }}</td>
+                                        <td>{{ __(\App\Models\StockRequisition::$purposes[$r->purpose] ?? $r->purpose) }}</td>
                                         <td>{{ $r->warehouse?->name ?? '-' }}</td>
                                         <td>{{ $r->items->count() }}</td>
                                         <td>{{ priceFormat($r->total_amount) }}</td>
-                                        <td><span class="badge bg-{{ $r->status === 'completed' ? 'success' : ($r->status === 'draft' ? 'secondary' : 'primary') }}">{{ \App\Models\StockRequisition::$statuses[$r->status] ?? $r->status }}</span></td>
+                                        <td><span class="badge bg-{{ $r->status === 'completed' ? 'success' : ($r->status === 'draft' ? 'secondary' : 'primary') }}">{{ __(\App\Models\StockRequisition::$statuses[$r->status] ?? $r->status) }}</span></td>
                                         <td>
                                             @php
                                                 $pdMode = $r->payroll_deduction_mode ?? 'full';

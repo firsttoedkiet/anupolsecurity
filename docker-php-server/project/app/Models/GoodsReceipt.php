@@ -9,6 +9,8 @@ class GoodsReceipt extends Model
 {
     use HasRunningNumber;
 
+    protected static array $runningNumbers = ['reference_no' => 'generateReferenceNo'];
+
     protected $fillable = [
         'reference_no',
         'purchase_order_id',
@@ -56,14 +58,14 @@ class GoodsReceipt extends Model
     ];
 
     public static $threeWayMatchStatuses = [
-        'pending' => 'รอตรวจสอบ 3-Way Match',
+        'pending' => 'รอตรวจเอกสาร',
         'on_hold' => 'ระงับจ่าย (รอดำเนินการแก้ไข)',
         'matched' => 'ตรวจสอบตรงกันแล้ว',
     ];
 
     public static $paymentStatuses = [
         'unpaid' => 'ยังไม่ชำระ',
-        'ap_recorded' => 'ตั้งเจ้าหนี้ (AP) แล้ว',
+        'ap_recorded' => 'ตั้งเจ้าหนี้แล้ว',
         'paid' => 'ชำระเงินแล้ว',
     ];
 

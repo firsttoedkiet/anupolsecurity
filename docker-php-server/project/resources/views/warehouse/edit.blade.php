@@ -11,7 +11,7 @@
         </div>
         <div class="form-group col-md-12">
             {{ Form::label('type', __('ประเภทคลัง'), ['class' => 'form-label']) }}
-            {{ Form::select('type', \App\Models\Warehouse::$types, null, ['class' => 'form-control form-select']) }}
+            {{ Form::select('type', array_map('__', \App\Models\Warehouse::$types), null, ['class' => 'form-control form-select']) }}
         </div>
         <div class="form-group col-md-12">
             {{ Form::label('address', __('ที่อยู่'), ['class' => 'form-label']) }}

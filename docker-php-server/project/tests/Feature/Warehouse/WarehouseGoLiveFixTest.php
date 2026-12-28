@@ -707,4 +707,101 @@ class WarehouseGoLiveFixTest extends TestCase
         $this->assertTrue($role('CEO')->hasPermissionTo('executive approve purchase order'));
         $this->app->make(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
     }
+
+    public function test_m16_duplicate_running_number_gets_the_next_number(): void
+    {
+        $first = StockCount::create(['parent_id' => 1, 'count_no' => StockCount::generateCountNo(1), 'warehouse_id' => 1, 'count_date' => now(), 'status' => 'draft']);
+        $second = StockCount::create(['parent_id' => 1, 'count_no' => $first->count_no, 'warehouse_id' => 1, 'count_date' => now(), 'status' => 'draft']);
+        $this->assertSame((int) substr($first->count_no, -4) + 1, (int) substr($second->count_no, -4));
+
+        // คนละองค์กรใช้เลขเดียวกันได้
+        $other = StockCount::create(['parent_id' => 999999, 'count_no' => $first->count_no, 'warehouse_id' => 1, 'count_date' => now(), 'status' => 'draft']);
+        $this->assertSame($first->count_no, $other->count_no);
+
+        $this->expectException(\Illuminate\Database\QueryException::class);
+        \DB::table('stock_counts')->insert(['parent_id' => 1, 'count_no' => $first->count_no, 'warehouse_id' => 1, 'count_date' => now()]);
+    }
+
+    public function test_m21_adjustment_keeps_variance_value_and_finance_records_the_reference(): void
+    {
+        $warehouse = $this->warehouse();
+        $short = $this->item(10, $warehouse->id);
+        $over = $this->item(5, $warehouse->id);
+        $service = app(StockCountService::class);
+        $count = $service->createCount($warehouse->id, null, null, 1, 100);
+        $lines = $count->items->keyBy('stock_item_id');
+        $this->actingAs($this->user(['count stock']))->post(route('stock-count.count', $count->id), ['items' => [
+            $lines[$short->id]->id => ['counted_qty' => 7, 'lot_no' => 'LOT-A'],
+            $lines[$over->id]->id => ['counted_qty' => 6],
+        ]])->assertSessionHas('success');
+        $service->verifyStep2($count->fresh(), 300);
+
+        $finance = $this->user(['verify 3way match']);
+        $url = route('stock-count.accounting', $count->id);
+        $this->actingAs($finance)->post($url, ['accounting_ref' => 'JV-1'])->assertSessionHas('error');
+
+        $service->approveAdjustment($count->fresh(), 400);
+        $short->fresh()->update(['unit_price' => 999]);
+        $lines = $count->fresh('items')->items->keyBy('stock_item_id');
+        $this->assertSame('-300.00', $lines[$short->id]->variance_value);
+        $this->assertSame('100.00', $lines[$over->id]->variance_value);
+        $this->assertSame('LOT-A', $lines[$short->id]->lot_no);
+
+        $counter = $this->user(['count stock']);
+        $this->actingAs($counter)->get(route('stock-count.show', $count->id))->assertOk()->assertDontSee('-200.00');
+        $this->actingAs($counter)->post($url, ['accounting_ref' => 'JV-1'])->assertSessionHas('error');
+        $this->actingAs($finance)->get(route('stock-count.index'))->assertOk()->assertSee('รอบันทึกบัญชี');
+        $this->actingAs($finance)->get(route('stock-count.show', $count->id))->assertOk()->assertSee('-200.00')->assertSee('LOT-A');
+        $this->actingAs($finance)->post($url, [])->assertSessionHasErrors('accounting_ref');
+        $this->actingAs($finance)->post($url, ['accounting_ref' => 'JV-1'])->assertSessionHas('success');
+        $this->actingAs($finance)->post($url, ['accounting_ref' => 'JV-2'])->assertSessionHas('error');
+        $this->assertSame('JV-1', $count->fresh()->accounting_ref);
+        $this->assertSame((int) $finance->id, (int) $count->fresh()->accounting_recorded_by);
+    }
+
+    public function test_l3_l4_messages_and_labels_follow_the_selected_language(): void
+    {
+        $req = $this->requisition($this->item(), 1, ['status' => 'submitted']);
+        $english = $this->user(['approve stock requisition', 'manage stock requisition']);
+        $english->forceFill(['lang' => 'english'])->save();
+        $page = $this->actingAs($english)->get(route('stock-requisition.show', encrypt($req->id)))->assertOk();
+        $page->assertDontSee(StockRequisition::$statuses['submitted']);
+
+        \Laravel\Sanctum\Sanctum::actingAs(User::find($req->requester_id));
+        $path = "/api/stock-requisition/{$req->id}/confirm-receipt";
+        $this->postJson($path, [], ['X-App-Lang' => 'en'])
+            ->assertJsonPath('message', 'You can confirm receipt only after the items have been issued.');
+        $this->postJson($path, [], ['X-App-Lang' => 'th'])
+            ->assertJsonPath('message', 'สามารถยืนยันรับสินค้าได้เฉพาะใบเบิกที่จ่ายสินค้าแล้วเท่านั้น');
+    }
+
+    public function test_buyback_records_stay_private_to_the_employee_and_authorised_staff(): void
+    {
+        $requester = $this->user(['manage stock requisition', 'create stock requisition']);
+        $other = $this->user(['manage stock requisition']);
+        $warehouse = $this->user(['manage stock']);
+        $own = $this->buyback($this->item(), $requester, (int) $warehouse->id);
+        $foreign = $this->buyback($this->item(), $other, (int) $warehouse->id);
+
+        $this->actingAs($requester)->get(route('uniform-return.index'))->assertOk()
+            ->assertSee(route('uniform-return.show', $own->id))
+            ->assertDontSee(route('uniform-return.show', $foreign->id));
+        $this->actingAs($requester)->get(route('uniform-return.show', $own->id))->assertOk();
+        $this->actingAs($requester)->get(route('uniform-return.show', $foreign->id))->assertSessionHas('error');
+        $this->actingAs($requester)->get(route('uniform-return.create'))->assertSessionHas('error');
+        $this->actingAs($this->user(['verify 3way match']))->get(route('uniform-return.create'))->assertSessionHas('error');
+        $this->actingAs($warehouse)->get(route('uniform-return.create'))->assertOk();
+        $this->actingAs($warehouse)->get(route('uniform-return.show', $foreign->id))->assertOk();
+    }
+
+    public function test_guard_dashboard_lists_only_their_own_requisitions(): void
+    {
+        $guard = $this->user(['manage stock requisition', 'create stock requisition'], 'security guard');
+        $own = $this->requisition($this->item(), 1, ['status' => 'submitted', 'requester_id' => $guard->id]);
+        $foreign = $this->requisition($this->item(), 1, ['status' => 'submitted']);
+
+        $this->actingAs($guard)->get(route('warehouse.dashboard'))->assertOk()
+            ->assertSee($own->requisition_no)
+            ->assertDontSee($foreign->requisition_no);
+    }
 }

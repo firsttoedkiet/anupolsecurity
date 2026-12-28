@@ -53,11 +53,11 @@ class StockRequisitionE2eService
             $locked = StockRequisition::with('items')->lockForUpdate()->findOrFail($requisition->id);
 
             if (!in_array($locked->status, ['draft', 'pending', 'submitted'], true)) {
-                throw new InvalidArgumentException('ใบเบิกต้องอยู่ในสถานะรออนุมัติก่อนให้หัวหน้าคลังอนุมัติ');
+                throw new InvalidArgumentException(__('ใบเบิกต้องอยู่ในสถานะรออนุมัติก่อนให้หัวหน้าคลังอนุมัติ'));
             }
 
             if ((int) $locked->created_by === $userId || (int) $locked->requester_id === $userId) {
-                throw new InvalidArgumentException('ผู้ขอเบิกไม่สามารถอนุมัติคำขอเบิกของตนเองได้');
+                throw new InvalidArgumentException(__('ผู้ขอเบิกไม่สามารถอนุมัติคำขอเบิกของตนเองได้'));
             }
 
             $threshold = $overrideThreshold;
@@ -111,15 +111,15 @@ class StockRequisitionE2eService
             $locked = StockRequisition::lockForUpdate()->findOrFail($requisition->id);
 
             if ($locked->status !== 'pending_executive_approval') {
-                throw new InvalidArgumentException('ใบเบิกต้องอยู่ในสถานะรอผู้บริหารอนุมัติเท่านั้น');
+                throw new InvalidArgumentException(__('ใบเบิกต้องอยู่ในสถานะรอผู้บริหารอนุมัติเท่านั้น'));
             }
 
             if ((int) $locked->created_by === $userId || (int) $locked->requester_id === $userId) {
-                throw new InvalidArgumentException('ผู้ขอเบิกไม่สามารถอนุมัติคำขอเบิกของตนเองได้');
+                throw new InvalidArgumentException(__('ผู้ขอเบิกไม่สามารถอนุมัติคำขอเบิกของตนเองได้'));
             }
 
             if ($locked->head_approved_by !== null && (int) $locked->head_approved_by === $userId) {
-                throw new InvalidArgumentException('ผู้อนุมัติชั้นหัวหน้าคลังไม่สามารถอนุมัติชั้นผู้บริหารในใบเดียวกันได้');
+                throw new InvalidArgumentException(__('ผู้อนุมัติชั้นหัวหน้าคลังไม่สามารถอนุมัติชั้นผู้บริหารในใบเดียวกันได้'));
             }
 
             if (Schema::hasColumn('stock_requisitions', 'executive_approved_by')) {
@@ -151,19 +151,19 @@ class StockRequisitionE2eService
             $locked = StockRequisition::with('items.stockItem')->lockForUpdate()->findOrFail($requisition->id);
 
             if ($locked->status === 'completed') {
-                throw new InvalidArgumentException('ใบเบิกนี้ได้รับการยืนยันรับสินค้าเรียบร้อยแล้ว');
+                throw new InvalidArgumentException(__('ใบเบิกนี้ได้รับการยืนยันรับสินค้าเรียบร้อยแล้ว'));
             }
 
             if (!in_array($locked->status, ['disbursed', 'partially_disbursed'], true)) {
-                throw new InvalidArgumentException('สามารถยืนยันรับสินค้าได้เฉพาะใบเบิกที่จ่ายสินค้าแล้วเท่านั้น');
+                throw new InvalidArgumentException(__('สามารถยืนยันรับสินค้าได้เฉพาะใบเบิกที่จ่ายสินค้าแล้วเท่านั้น'));
             }
 
             if (in_array($locked->discrepancy_status, ['open', 'reported'], true)) {
-                throw new InvalidArgumentException('ใบเบิกนี้มีรายการแจ้งปัญหาสินค้าค้างอยู่ กรุณารอคลังสินค้าดำเนินการแก้ไขก่อนยืนยันรับ');
+                throw new InvalidArgumentException(__('ใบเบิกนี้มีรายการแจ้งปัญหาสินค้าค้างอยู่ กรุณารอคลังสินค้าดำเนินการแก้ไขก่อนยืนยันรับ'));
             }
 
             if ($locked->status === 'partially_disbursed' && $locked->isIssuedStockReceived()) {
-                throw new InvalidArgumentException('ยืนยันรับของที่จ่ายมาแล้วครบถ้วน กรุณารอคลังจ่ายส่วนที่เหลือ');
+                throw new InvalidArgumentException(__('ยืนยันรับของที่จ่ายมาแล้วครบถ้วน กรุณารอคลังจ่ายส่วนที่เหลือ'));
             }
 
             // บันทึกว่าได้รับของที่จ่ายมาแล้ว ส่วนที่แจ้งขาดและปิดเรื่องโดยไม่จ่ายทดแทนจะไม่นับว่าได้รับ
@@ -232,17 +232,17 @@ class StockRequisitionE2eService
     {
         $trimmed = trim($reason);
         if ($trimmed === '') {
-            throw new InvalidArgumentException('กรุณาระบุเหตุผลการไม่อนุมัติ');
+            throw new InvalidArgumentException(__('กรุณาระบุเหตุผลการไม่อนุมัติ'));
         }
 
         return DB::transaction(function () use ($requisition, $userId, $trimmed) {
             $locked = StockRequisition::lockForUpdate()->findOrFail($requisition->id);
             if (!in_array($locked->status, ['draft', 'submitted', 'pending', 'pending_executive_approval'], true)) {
-                throw new InvalidArgumentException('สามารถปฏิเสธได้เฉพาะใบเบิกที่ยังไม่ได้อนุมัติหรือจ่ายสินค้า');
+                throw new InvalidArgumentException(__('สามารถปฏิเสธได้เฉพาะใบเบิกที่ยังไม่ได้อนุมัติหรือจ่ายสินค้า'));
             }
 
             if ((int) $locked->created_by === $userId || (int) $locked->requester_id === $userId) {
-                throw new InvalidArgumentException('ผู้ขอเบิกไม่สามารถอนุมัติหรือปฏิเสธคำขอเบิกของตนเองได้');
+                throw new InvalidArgumentException(__('ผู้ขอเบิกไม่สามารถอนุมัติหรือปฏิเสธคำขอเบิกของตนเองได้'));
             }
 
             $locked->status = 'rejected';
@@ -277,7 +277,7 @@ class StockRequisitionE2eService
             $locked = StockRequisition::with('items.stockItem')->lockForUpdate()->findOrFail($requisition->id);
 
             if (!in_array($locked->status, ['approved', 'partially_disbursed'], true)) {
-                throw new InvalidArgumentException('ใบเบิกต้องอยู่ในสถานะอนุมัติแล้วหรือจ่ายบางส่วนก่อนทำรายการจ่ายสินค้า');
+                throw new InvalidArgumentException(__('ใบเบิกต้องอยู่ในสถานะอนุมัติแล้วหรือจ่ายบางส่วนก่อนทำรายการจ่ายสินค้า'));
             }
 
             $totalIssuedNow = 0;
@@ -295,11 +295,11 @@ class StockRequisitionE2eService
                     : (int) ($qtyByItemId[$item->id] ?? 0);
 
                 if ($issueNow < 0 || $issueNow > $remaining) {
-                    throw new InvalidArgumentException('จำนวนจ่ายออกเกินกว่าจำนวนคงค้างตามใบเบิก');
+                    throw new InvalidArgumentException(__('จำนวนจ่ายออกเกินกว่าจำนวนคงค้างตามใบเบิก'));
                 }
 
                 if ($issueNow < $remaining && !$locked->allow_partial_issue) {
-                    throw new InvalidArgumentException('ใบเบิกนี้ไม่อนุญาตให้จ่ายสินค้าบางส่วน');
+                    throw new InvalidArgumentException(__('ใบเบิกนี้ไม่อนุญาตให้จ่ายสินค้าบางส่วน'));
                 }
 
                 if ($issueNow > 0 && $item->stock_item_id) {
@@ -336,7 +336,7 @@ class StockRequisitionE2eService
             }
 
             if ($totalIssuedNow <= 0) {
-                throw new InvalidArgumentException('กรุณาระบุจำนวนสินค้าที่ต้องการจ่ายออกอย่างน้อย 1 รายการ');
+                throw new InvalidArgumentException(__('กรุณาระบุจำนวนสินค้าที่ต้องการจ่ายออกอย่างน้อย 1 รายการ'));
             }
 
             if ($deliveryMethod !== null && Schema::hasColumn('stock_requisitions', 'delivery_method')) {
@@ -383,26 +383,26 @@ class StockRequisitionE2eService
         $discrepancyReceivedItems = null
     ): StockRequisition {
         if (!in_array($discrepancyType, ['short', 'shortage', 'wrong_item', 'both'], true)) {
-            throw new InvalidArgumentException('ประเภทความไม่ถูกต้องไม่ถูกต้อง');
+            throw new InvalidArgumentException(__('ประเภทปัญหาที่แจ้งไม่ถูกต้อง'));
         }
         $trimmed = trim($notes);
         if ($trimmed === '') {
-            throw new InvalidArgumentException('กรุณาระบุรายละเอียดรายการที่ได้รับไม่ครบหรือไม่ตรง');
+            throw new InvalidArgumentException(__('กรุณาระบุรายละเอียดรายการที่ได้รับไม่ครบหรือไม่ตรง'));
         }
 
         return DB::transaction(function () use ($requisition, $userId, $discrepancyType, $receivedQtyByItemId, $trimmed, $discrepancyReceivedItems) {
             $locked = StockRequisition::with('items')->lockForUpdate()->findOrFail($requisition->id);
 
             if (!in_array($locked->status, ['disbursed', 'partially_disbursed', 'completed'], true)) {
-                throw new InvalidArgumentException('สามารถแจ้งรับของไม่ครบ/ไม่ถูกต้องได้เฉพาะใบเบิกที่จัดส่งแล้ว');
+                throw new InvalidArgumentException(__('สามารถแจ้งรับของไม่ครบ/ไม่ถูกต้องได้เฉพาะใบเบิกที่จัดส่งแล้ว'));
             }
 
             if (in_array($locked->discrepancy_status, ['open', 'reported'], true)) {
-                throw new InvalidArgumentException('ใบเบิกนี้มีการแจ้งปัญหาค้างดำเนินการอยู่แล้ว');
+                throw new InvalidArgumentException(__('ใบเบิกนี้มีการแจ้งปัญหาค้างดำเนินการอยู่แล้ว'));
             }
 
             if ($locked->payroll_deduction_status === 'deducted') {
-                throw new InvalidArgumentException('ใบเบิกนี้ยืนยันรับและหักเงินเดือนแล้ว กรุณาติดต่อฝ่ายคลังและการเงินโดยตรง');
+                throw new InvalidArgumentException(__('ใบเบิกนี้ยืนยันรับและหักเงินเดือนแล้ว กรุณาติดต่อฝ่ายคลังและการเงินโดยตรง'));
             }
 
             foreach ($locked->items as $item) {
@@ -453,7 +453,7 @@ class StockRequisitionE2eService
         return DB::transaction(function () use ($requisition, $userId, $resolutionAction, $notes) {
             $locked = StockRequisition::with('items')->lockForUpdate()->findOrFail($requisition->id);
             if (!in_array($locked->discrepancy_status, ['open', 'reported'], true)) {
-                throw new InvalidArgumentException('ไม่มีรายการแจ้งความไม่ถูกต้องที่รอตรวจสอบ');
+                throw new InvalidArgumentException(__('ไม่มีรายการแจ้งความไม่ถูกต้องที่รอตรวจสอบ'));
             }
 
             if ($resolutionAction === 'reissue') {
@@ -514,7 +514,7 @@ class StockRequisitionE2eService
     protected function backorderShortage(StockRequisition $locked, int $userId): void
     {
         if ($locked->payroll_deduction_status === 'none' && $this->resolveBillingType($locked) !== 'no_charge' && $locked->status !== 'partially_disbursed') {
-            throw new InvalidArgumentException('ใบเบิกเก่านี้คิดยอดหักเงินเดือนไปแล้ว กรุณาจ่ายทดแทน หรือเปิดใบเบิกใหม่สำหรับส่วนที่ขาด');
+            throw new InvalidArgumentException(__('ใบเบิกเก่านี้คิดยอดหักเงินเดือนไปแล้ว กรุณาจ่ายทดแทน หรือเปิดใบเบิกใหม่สำหรับส่วนที่ขาด'));
         }
 
         $short = $this->shortItems($locked);
@@ -533,7 +533,7 @@ class StockRequisitionE2eService
     {
         $short = $locked->items->filter(fn ($i) => (int) $i->shortage_qty > 0 && $i->stock_item_id);
         if ($short->isEmpty()) {
-            throw new InvalidArgumentException('ยังไม่มีจำนวนที่ขาด กรุณาให้ผู้เบิกระบุจำนวนที่ได้รับถูกต้องก่อน');
+            throw new InvalidArgumentException(__('ยังไม่มีจำนวนที่ขาด กรุณาให้ผู้เบิกระบุจำนวนที่ได้รับถูกต้องก่อน'));
         }
 
         return $short;
@@ -556,7 +556,7 @@ class StockRequisitionE2eService
             $locked = StockRequisition::with('items.stockItem')->lockForUpdate()->findOrFail($requisition->id);
             $openPr = $this->openShortagePr($locked);
             if ($openPr) {
-                throw new InvalidArgumentException('ใบเบิกนี้มีใบขอซื้อที่ยังดำเนินการอยู่แล้ว: ' . ($openPr->reference_no ?: $openPr->document_no));
+                throw new InvalidArgumentException(__('ใบเบิกนี้มีใบขอซื้อที่ยังดำเนินการอยู่แล้ว: :no', ['no' => $openPr->reference_no ?: $openPr->document_no]));
             }
             $shortageLines = [];
 
@@ -575,7 +575,7 @@ class StockRequisitionE2eService
             }
 
             if ($shortageLines === []) {
-                throw new InvalidArgumentException('สินค้าในคลังเพียงพอครบทุกรายการ ไม่มีส่วนขาดสำหรับเปิดใบขอซื้อ');
+                throw new InvalidArgumentException(__('สินค้าในคลังเพียงพอครบทุกรายการ ไม่มีส่วนขาดสำหรับเปิดใบขอซื้อ'));
             }
 
             $pr = PurchaseRequest::create([
@@ -621,11 +621,11 @@ class StockRequisitionE2eService
     ): StockRequisition {
         $trimmedPeriod = trim($payrollPeriod);
         if ($trimmedPeriod === '') {
-            throw new InvalidArgumentException('กรุณาระบุรอบเงินเดือนที่หักค่าใช้จ่าย');
+            throw new InvalidArgumentException(__('กรุณาระบุรอบเงินเดือนที่หักค่าใช้จ่าย'));
         }
         $month = StockRequisitionPayrollDeductionService::parsePayrollMonth($trimmedPeriod);
         if ($month === null) {
-            throw new InvalidArgumentException('รอบเงินเดือนต้องเป็นปีและเดือน เช่น 2026-12');
+            throw new InvalidArgumentException(__('รอบเงินเดือนต้องเป็นปีและเดือน เช่น 2026-12'));
         }
         $trimmedPeriod = $month->format('Y-m');
 
@@ -633,23 +633,23 @@ class StockRequisitionE2eService
             $locked = StockRequisition::with('items.stockItem')->lockForUpdate()->findOrFail($requisition->id);
 
             if (!in_array($locked->status, ['disbursed', 'completed'], true)) {
-                throw new InvalidArgumentException('สามารถตรวจสอบยอดหักเงินเดือนได้เฉพาะใบเบิกที่จ่ายสินค้าครบแล้วเท่านั้น');
+                throw new InvalidArgumentException(__('สามารถตรวจสอบยอดหักเงินเดือนได้เฉพาะใบเบิกที่จ่ายสินค้าครบแล้วเท่านั้น'));
             }
 
             if (in_array($locked->discrepancy_status, ['open', 'reported'], true)) {
-                throw new InvalidArgumentException('ใบเบิกนี้มีรายการแจ้งปัญหาค้างอยู่ กรุณารอคลังแก้ไขก่อนตรวจสอบยอดหักเงินเดือน');
+                throw new InvalidArgumentException(__('ใบเบิกนี้มีรายการแจ้งปัญหาค้างอยู่ กรุณารอคลังแก้ไขก่อนตรวจสอบยอดหักเงินเดือน'));
             }
 
             $billingType = $this->resolveBillingType($locked);
             if ($billingType === 'no_charge') {
-                throw new InvalidArgumentException('ใบเบิกประเภทไม่คิดค่าใช้จ่าย (No Charge) ไม่สามารถยืนยันหักเงินเดือนได้');
+                throw new InvalidArgumentException(__('ใบเบิกประเภทไม่คิดค่าใช้จ่ายไม่สามารถยืนยันหักเงินเดือนได้'));
             }
 
             if ($locked->payroll_deduction_status === 'deducted') {
-                throw new InvalidArgumentException('ใบเบิกนี้หักเงินเดือนแล้ว');
+                throw new InvalidArgumentException(__('ใบเบิกนี้หักเงินเดือนแล้ว'));
             }
             if ($locked->payroll_deduction_status !== 'pending_deduction') {
-                throw new InvalidArgumentException('ใบเบิกนี้จ่ายก่อนเริ่มใช้ขั้นตอนตรวจสอบของการเงิน ระบบคิดยอดหักตามวันที่จ่ายของแล้ว');
+                throw new InvalidArgumentException(__('ใบเบิกนี้จ่ายก่อนเริ่มใช้ขั้นตอนตรวจสอบของการเงิน ระบบคิดยอดหักตามวันที่จ่ายของแล้ว'));
             }
 
             [$totalRevenue, $totalCost] = $this->chargeTotals($locked);

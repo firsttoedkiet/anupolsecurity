@@ -405,6 +405,7 @@ Route::group(
         Route::post('stock-count/{id}/count', [\App\Http\Controllers\StockCountController::class, 'count'])->name('stock-count.count');
         Route::post('stock-count/{id}/verify', [\App\Http\Controllers\StockCountController::class, 'verify'])->name('stock-count.verify');
         Route::post('stock-count/{id}/reject', [\App\Http\Controllers\StockCountController::class, 'reject'])->name('stock-count.reject');
+        Route::post('stock-count/{id}/accounting', [\App\Http\Controllers\StockCountController::class, 'recordAccounting'])->name('stock-count.accounting');
         Route::post('stock-count/{id}/cancel', [\App\Http\Controllers\StockCountController::class, 'cancel'])->name('stock-count.cancel');
         Route::post('stock-count/{id}/verify-step2', [\App\Http\Controllers\WarehouseE2eController::class, 'verifyStockCountStep2'])->name('stock-count.verify-step2');
         Route::post('stock-count/{id}/approve-adjustment', [\App\Http\Controllers\WarehouseE2eController::class, 'approveStockCountAdjustment'])->name('stock-count.approve-adjustment');

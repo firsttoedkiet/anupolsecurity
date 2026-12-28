@@ -106,11 +106,11 @@
                                         <td>{{ $m->created_at->format('d/m/Y H:i') }}</td>
                                         <td>
                                             @if ($m->type === 'receive')
-                                                <span class="badge bg-success">{{ \App\Models\StockMovement::$types[$m->type] ?? $m->type }}</span>
+                                                <span class="badge bg-success">{{ __(\App\Models\StockMovement::$types[$m->type] ?? $m->type) }}</span>
                                             @elseif ($m->type === 'issue')
-                                                <span class="badge bg-warning">{{ \App\Models\StockMovement::$types[$m->type] ?? $m->type }}</span>
+                                                <span class="badge bg-warning">{{ __(\App\Models\StockMovement::$types[$m->type] ?? $m->type) }}</span>
                                             @else
-                                                <span class="badge bg-info">{{ \App\Models\StockMovement::$types[$m->type] ?? $m->type }}</span>
+                                                <span class="badge bg-info">{{ __(\App\Models\StockMovement::$types[$m->type] ?? $m->type) }}</span>
                                             @endif
                                         </td>
                                         <td>{{ $m->stockItem?->equipment_code }} — {{ $m->stockItem?->name }}@if ($m->stockItem?->size) ({{ $m->stockItem->size }}) @endif</td>

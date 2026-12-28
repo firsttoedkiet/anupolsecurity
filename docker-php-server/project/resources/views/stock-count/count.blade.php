@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('page-title')
-    {{ __('กรอกผลตรวจนับแบบ Blind Count') }}
+    {{ __('กรอกผลตรวจนับแบบไม่แสดงยอดในระบบ') }}
 @endsection
 @section('breadcrumb')
     <ul class="breadcrumb mb-0">
@@ -15,7 +15,7 @@
         <div class="col-12">
             <div class="card">
                 <div class="card-header">
-                    <h5 class="mb-0">{{ __('บันทึกผลการตรวจนับสินค้า (Blind Count) — ') . $stockCount->count_no }}</h5>
+                    <h5 class="mb-0">{{ __('บันทึกผลการตรวจนับสินค้า — ') . $stockCount->count_no }}</h5>
                     <small class="text-muted">{{ __('ซ่อนยอดคงเหลือในระบบเพื่อความเที่ยงตรงของการตรวจนับจริง') }}</small>
                 </div>
                 <form method="POST" action="{{ route('stock-count.count', $stockCount->id) }}" enctype="multipart/form-data">
@@ -29,6 +29,7 @@
                                         <th>{{ __('รหัสสินค้า') }}</th>
                                         <th>{{ __('ชื่อสินค้า') }}</th>
                                         <th>{{ __('ขนาด') }}</th>
+                                        <th style="width: 140px;">{{ __('ล็อต (ถ้ามี)') }}</th>
                                         <th style="width: 140px;">{{ __('สภาพสินค้า') }}</th>
                                         <th style="width: 150px;">{{ __('จำนวนที่นับได้จริง') }}</th>
                                         <th>{{ __('หมายเหตุ/เหตุผล') }}</th>
@@ -41,6 +42,9 @@
                                             <td>{{ $item->stockItem?->equipment_code ?? '-' }}</td>
                                             <td>{{ $item->stockItem?->name ?? '-' }}</td>
                                             <td>{{ $item->stockItem?->size ?? '-' }}</td>
+                                            <td>
+                                                <input type="text" name="items[{{ $item->id }}][lot_no]" class="form-control" maxlength="255" aria-label="{{ __('ล็อต (ถ้ามี)') }}" value="{{ old("items.{$item->id}.lot_no", $item->lot_no) }}">
+                                            </td>
                                             <td>
                                                 <select name="items[{{ $item->id }}][item_condition]" class="form-select form-select-sm">
                                                     <option value="new" @selected(($item->item_condition ?? 'new') === 'new')>{{ __('สินค้าใหม่') }}</option>

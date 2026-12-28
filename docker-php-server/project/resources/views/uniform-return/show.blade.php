@@ -60,7 +60,7 @@
                         <span class="badge bg-{{ $approvalBadge[0] }}">{{ $approvalBadge[1] }}</span>
                         @if (!in_array($approvalStatus, ['cancelled', 'rejected'], true))
                             <span class="badge bg-{{ $uniformReturn->accounting_status === 'settled' ? 'success' : 'light text-dark border' }}">
-                                {{ \App\Models\UniformReturn::$accountingStatuses[$uniformReturn->accounting_status] ?? $uniformReturn->accounting_status }}
+                                {{ __(\App\Models\UniformReturn::$accountingStatuses[$uniformReturn->accounting_status] ?? $uniformReturn->accounting_status) }}
                             </span>
                         @endif
                     </div>
@@ -106,7 +106,7 @@
                             <div class="wh-kv-value">{{ $uniformReturn->stockItem?->equipment_code }} - {{ $uniformReturn->stockItem?->name }}</div>
                         </div>
                         <div class="wh-kv-item">
-                            <div class="wh-kv-label">{{ __('รหัสสต็อกมือสอง (-2ND)') }}</div>
+                            <div class="wh-kv-label">{{ __('รหัสสต็อกมือสอง') }}</div>
                             <div class="wh-kv-value">{{ $uniformReturn->secondHandStockItem?->equipment_code ?? '-' }}</div>
                         </div>
                         <div class="wh-kv-item">
@@ -267,13 +267,13 @@
                         @endif
                         @if ($canWarehouse)
                             <div class="wh-3way-form-box mb-3">
-                                <h6 class="fw-bold mb-2">{{ __('คลังตรวจนับและรับเข้าสต็อกมือสอง (-2ND)') }}</h6>
+                                <h6 class="fw-bold mb-2">{{ __('คลังตรวจนับและรับเข้าสต็อกมือสอง') }}</h6>
                                 <p class="text-muted small mb-3">{{ __('ตรวจสอบจำนวนและสภาพชุดให้ตรงตามรายการที่อนุมัติ แล้วกดรับเข้าสต็อกมือสอง หรือแจ้งตรวจนับไม่ตรงเพื่อส่งกลับแก้ไข') }}</p>
                                 <div class="d-flex flex-wrap gap-2">
                                     <form method="POST" action="{{ route('uniform-return.warehouse-intake', $uniformReturn->id) }}" class="d-inline">
                                         @csrf
                                         <button type="submit" class="btn btn-primary btn-sm">
-                                            <i class="ti ti-package-import me-1"></i>{{ __('ตรวจนับตรงตามอนุมัติ & รับเข้าสต็อกมือสอง (-2ND)') }}
+                                            <i class="ti ti-package-import me-1"></i>{{ __('ตรวจนับตรงตามอนุมัติ & รับเข้าสต็อกมือสอง') }}
                                         </button>
                                     </form>
                                     <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#warehouseDiscrepancyModal">
@@ -283,21 +283,21 @@
                             </div>
                         @else
                             <div class="alert alert-light border mb-3 text-muted small">
-                                <i class="ti ti-lock me-1"></i>{{ __('รอฝ่ายคลังตรวจนับและรับเข้าสต็อกมือสอง (-2ND)') }}
+                                <i class="ti ti-lock me-1"></i>{{ __('รอฝ่ายคลังตรวจนับและรับเข้าสต็อกมือสอง') }}
                             </div>
                         @endif
                     @elseif ($intakeStatus === 'received')
                         <div class="alert alert-success mb-3 py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
                             <div>
                                 <i class="ti ti-check me-1"></i>
-                                <strong>{{ __('คลังรับเข้าสต็อกมือสอง (-2ND) แล้ว') }}</strong>
+                                <strong>{{ __('คลังรับเข้าสต็อกมือสองแล้ว') }}</strong>
                                 @if ($uniformReturn->warehouse_verified_at)
                                     <span class="ms-2 small wh-num">({{ \Carbon\Carbon::parse($uniformReturn->warehouse_verified_at)->format('d/m/Y H:i') }})</span>
                                 @endif
                             </div>
                             @if ($approvalStatus === 'approved' && $financeStatus === 'fix_required' && $canWarehouse && !$uniformReturn->credit_applied_to_payroll)
                                 <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#warehouseDiscrepancyModal">
-                                    <i class="ti ti-arrow-back-up me-1"></i>{{ __('แจ้งตรวจนับไม่ตรง / กลับรายการสต็อก -2ND') }}
+                                    <i class="ti ti-arrow-back-up me-1"></i>{{ __('แจ้งตรวจนับไม่ตรง / กลับรายการสต็อกมือสอง') }}
                                 </button>
                             @endif
                         </div>
@@ -350,7 +350,7 @@
                                     </div>
                                 @elseif ($intakeStatus !== 'received')
                                     <div class="alert alert-light border mb-0 text-muted small">
-                                        <i class="ti ti-clock me-1"></i>{{ __('รอฝ่ายคลังตรวจนับและรับเข้าสต็อกมือสอง (-2ND) ให้เรียบร้อยก่อน จึงจะดำเนินการจ่ายเงินได้') }}
+                                        <i class="ti ti-clock me-1"></i>{{ __('รอฝ่ายคลังตรวจนับและรับเข้าสต็อกมือสองให้เรียบร้อยก่อน จึงจะดำเนินการจ่ายเงินได้') }}
                                         @if ($financeStatus === 'fix_required' && $uniformReturn->finance_payment_info)
                                             <div class="mt-1 text-danger">{{ __('หมายเหตุแจ้งแก้ไขจากการเงิน') }}: {{ $uniformReturn->finance_payment_info }}</div>
                                         @endif
@@ -475,7 +475,7 @@
                             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                         </div>
                         <div class="modal-body">
-                            <p class="small text-muted mb-2">{{ __('หากรับเข้าสต็อกมือสอง (-2ND) ไปแล้ว ระบบจะกลับรายการสต็อกให้อัตโนมัติ และส่งรายการกลับเพื่อแก้ไข/รออนุมัติใหม่') }}</p>
+                            <p class="small text-muted mb-2">{{ __('หากรับเข้าสต็อกมือสองไปแล้ว ระบบจะกลับรายการสต็อกให้อัตโนมัติ และส่งรายการกลับเพื่อแก้ไข/รออนุมัติใหม่') }}</p>
                             <label for="discrepancy_reason" class="form-label">{{ __('รายละเอียดความไม่ตรงของการตรวจนับ') }} <span class="text-danger">*</span></label>
                             <textarea name="discrepancy_reason" id="discrepancy_reason" rows="3" class="form-control" required placeholder="{{ __('ระบุเหตุผล เช่น จำนวนจริงไม่ตรงกับที่อนุมัติ หรือสภาพชุดชำรุด') }}"></textarea>
                         </div>

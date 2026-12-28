@@ -11,7 +11,8 @@
 - **PDF ใบเสนอราคา** [document-pdf](../../docker-php-server/project/resources/views/quotation/document-pdf.blade.php) ลดระยะขอบและช่องว่าง 1–2 รายการพร้อมหมายเหตุ 5 บรรทัดจบในหน้าเดียว ถ้ายาวกว่านั้นหมายเหตุท้ายเอกสารจะย้ายไปหน้าใหม่ทั้งชุด
 - **ประวัติการดำเนินงาน** [workflow-timeline](../../docker-php-server/project/resources/views/marketing/partials/workflow-timeline.blade.php) มีชื่อครบทุกขั้นตอน เทสต์จะล้มเมื่อเพิ่มขั้นตอนใหม่โดยไม่ใส่ชื่อ
 - **หน้าจอ** ตารางลูกค้าเป้าหมายพอดีจอ 1440px หน้าเข้าสู่ระบบไม่เรียก `backend-font.js` เมื่อไม่มีไฟล์
-- **แอปมือถือ** การแก้ป้ายสถานะใน `11028adc` ยังไม่เคยขึ้น Dev เพราะต้อง build image ใหม่ด้วย `docker compose up -d --no-deps --build mobile-dev` ใน `/root/anupolsecurity-dev` การอัปโหลดไฟล์อย่างเดียวไม่มีผล Production ต้อง build แอปมือถือเช่นกัน
+- **แอปมือถือ** การแก้ป้ายสถานะใน `11028adc` ยังไม่เคยขึ้น Dev จนถึงรอบนี้ และรายการงานสำรวจยังกว้างเกินจอเมื่อที่อยู่ยาว จึงให้ [รายการ](../../Mobile/src/Employee/controller/PatrolSurvey/PatrolSurveyList.tsx) และ [รายละเอียด](../../Mobile/src/Employee/controller/PatrolSurvey/PatrolSurveyDetail.tsx) กว้างเท่าพื้นที่จอ
+- **วิธีขึ้นแอปมือถือบน Dev** ใน `/root/anupolsecurity-dev` รัน `docker compose up -d --no-deps --build mobile-dev` แล้วคัดลอก `/usr/share/nginx/html/assets/` จาก container `anupol-mobile-dev` ไปไว้ใน `docker-php-server/project/public/mobile/assets/` เพราะ nginx ของ Dev อ่านไฟล์ assets จากที่นั่น ถ้าไม่คัดลอกแอปจะขึ้นหน้าว่าง Production ต้อง build แอปมือถือเช่นกัน และต้องตรวจการตั้งค่า nginx ของ Production ก่อนว่าอ่าน assets จากที่ใด
 - **การตรวจสอบ** ชุด Marketing, SiteSurvey, PatrolSiteSurvey และ ThaiPdf ผ่านในเครื่อง 96 เทสต์
 
 ### 2026-12-28 — วงเงินรับผิดใน PDF สัญญา ล็อกสัญญาหลังอนุมัติรอบใหม่ สิทธิ์พิมพ์ของสายตรวจ เมนู HR และคำแปลที่ค้าง

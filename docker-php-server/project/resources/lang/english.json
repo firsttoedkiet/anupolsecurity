@@ -2143,7 +2143,7 @@
     "ลบแบบฟอร์มการวัดระดับความเสี่ยงสำเร็จ": "Risk level assessment form deleted successfully",
     "วัดระดับความเสี่ยง": "Risk Level Assessment",
     "บัญชี": "Accounting",
-    "ภงด.3": "Form ภงด.3",
+    "ภงด.3": "Form P.N.D. 3",
     "เอกสาร Payroll": "Payroll Documents",
     "รายงานการวางบิล": "Bill Placement Report",
     "รายงานการซื้ออุปกรณ์": "Equipment Purchase Report",
@@ -6835,5 +6835,9 @@
     "เปิดใบขอซื้อทดแทน Flow 02": "Open Replacement PR (Flow 02)",
     "จำนวนที่ได้รับจริงแยกตามรายการ (ไม่บังคับ — เพื่อคำนวณยอดขาด)": "Actual Received Qty per Item (Optional — for shortage calculation)",
     "จำนวนที่จ่าย": "Disbursed Qty",
-    "จำนวนที่ได้รับจริง": "Actual Received Qty"
+    "จำนวนที่ได้รับจริง": "Actual Received Qty",
+    "เอกสาร HR / บุคลากร": "HR / Personnel Documents",
+    "เอกสาร ISO / คุณภาพ": "ISO / Quality Documents",
+    "เอกสารลูกค้าและผู้ขาย": "Client & Vendor Documents",
+    "เอกสารปฏิบัติการ / ทรัพย์สิน": "Operations & Asset Documents"
 }

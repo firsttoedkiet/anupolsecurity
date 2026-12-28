@@ -6,9 +6,11 @@ use App\Contracts\DocumentRepositoryInterface;
 use App\Contracts\Training\TrainingPushNotificationSender;
 use App\Repositories\LocalDocumentRepository;
 use App\Services\Training\NullTrainingPushNotificationSender;
+use App\View\Composers\SidebarMenuComposer;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -42,5 +44,7 @@ class AppServiceProvider extends ServiceProvider
         if ($forceHttps) {
             URL::forceScheme('https');
         }
+
+        View::composer('admin.menu', SidebarMenuComposer::class);
     }
 }

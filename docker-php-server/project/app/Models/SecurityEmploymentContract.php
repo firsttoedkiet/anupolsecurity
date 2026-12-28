@@ -183,12 +183,23 @@ class SecurityEmploymentContract extends Model
     }
 
     /**
-     * ผู้บริหารอนุมัติแล้วและลูกค้าไม่ได้ขอแก้: ห้ามแก้เนื้อหาสัญญา
+     * ผู้บริหารอนุมัติแล้ว: ห้ามแก้เนื้อหาสัญญา ถ้าลูกค้าขอแก้ คำสั่งลูกค้าขอแก้ไขจะพาสัญญากลับเป็นร่างก่อน
      */
     public function isApprovalLocked(): bool
     {
-        return $this->executive_approval_status === 'approved'
-            && $this->customer_sign_status !== 'revision_requested';
+        return $this->executive_approval_status === 'approved';
+    }
+
+    /**
+     * วงเงินรับผิดข้อ 3.7 สำหรับพิมพ์ในสัญญา ไม่ได้ระบุไว้ใช้ 50,000 บาทตามแบบสัญญามาตรฐาน
+     */
+    public function liabilityCapText(): string
+    {
+        $amount = (float) $this->liability_cap_amount > 0 ? (float) $this->liability_cap_amount : 50000.0;
+        $hasSatang = fmod(round($amount * 100), 100) > 0;
+
+        return ($hasSatang ? number_format($amount, 2) : number_format($amount) . '.-')
+            . ' บาท (' . bahtText($amount, true) . ')';
     }
 
     /**

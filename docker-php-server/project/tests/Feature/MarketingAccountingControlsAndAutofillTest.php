@@ -496,7 +496,10 @@ class MarketingAccountingControlsAndAutofillTest extends TestCase
         $this->assertSame(1, (int) $renewed->revision_no);
         $this->get($editUrl($renewed))->assertOk();
 
+        // ลูกค้าขอแก้ไข: แก้ได้เฉพาะตอนสัญญากลับเป็นร่างแล้ว
         $contract->forceFill(['customer_sign_status' => 'revision_requested'])->save();
+        $this->get($editUrl($contract))->assertRedirect()->assertSessionHas('error');
+        $contract->forceFill(['executive_approval_status' => 'draft'])->save();
         $this->get($editUrl($contract))->assertOk();
     }
 }

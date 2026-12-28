@@ -4,6 +4,16 @@
 
 ## รายการล่าสุด
 
+### 2026-12-28 — วงเงินรับผิดใน PDF สัญญา ล็อกสัญญาหลังอนุมัติรอบใหม่ สิทธิ์พิมพ์ของสายตรวจ เมนู HR และคำแปลที่ค้าง
+
+- **ที่มา** ทดสอบทั้งสายงานบน Dev ด้วย 8 บทบาทแล้วพบ 4 จุด ไม่มี migration ยังไม่ขึ้น Production
+- **วงเงินรับผิดข้อ 3.7** เดิมพิมพ์ 50,000 บาทตายตัว ตอนนี้ใช้ค่าที่บันทึกในสัญญาผ่าน `liabilityCapText()` ใน [SecurityEmploymentContract](../../docker-php-server/project/app/Models/SecurityEmploymentContract.php) ค่า 0 ใช้ 50,000 ตามแบบมาตรฐาน **ก่อนขึ้น Production** ให้ตรวจสัญญาที่ `liability_cap_amount` ไม่ใช่ 50,000 เพราะหน้าพิมพ์จะแสดงตามค่านั้น ไฟล์ PDF ที่สร้างไว้แล้วไม่เปลี่ยนจนกว่าจะบันทึกหรืออนุมัติใหม่
+- **ลูกค้าขอแก้ไขสัญญา** เมื่อส่งตรวจใหม่ `customer_sign_status` กลับเป็น `pending` ใน [MarketingWorkflowController](../../docker-php-server/project/app/Http/Controllers/Marketing/MarketingWorkflowController.php) และ `isApprovalLocked()` ล็อกทุกสัญญาที่ผู้บริหารอนุมัติแล้ว สัญญาเดิมที่ค้าง `approved` กับ `revision_requested` จะล็อกด้วย ถ้าต้องแก้ให้บันทึกว่าลูกค้าขอแก้ไขอีกครั้ง
+- **สิทธิ์** สายตรวจพิมพ์ใบสำรวจที่มอบหมายให้ตัวเองได้ ใบอื่นยังต้องมี `manage site survey info` เมนูตารางงานแสดงเฉพาะผู้มี `manage scheduling` ตรงกับสิทธิ์ของหน้า HR จึงไม่เห็นเมนูนี้
+- **คำแปล** ปุ่มและข้อความของ DataTables มาจาก `dataTableTexts` ใน [footer](../../docker-php-server/project/resources/views/admin/footer.blade.php) ลิงก์ท้ายหน้าแปลจากชื่อหน้าในฐานข้อมูล
+- **ต้องอัปโหลดเอง** `public/js/custom.js` ถูก `.gitignore` ตัดออก จึงไม่มากับ git ถ้าไม่อัปโหลด ปุ่ม DataTables จะเป็นภาษาไทยเหมือนเดิมแต่ใช้งานได้
+- **การตรวจสอบ** ชุด Marketing, SiteSurvey, PatrolSiteSurvey และ ThaiPdf ผ่านในเครื่อง 93 เทสต์ เทสต์ใหม่ 4 เทสต์อยู่ใน [MarketingWorkflowRoleGuardTest](../../docker-php-server/project/tests/Feature/MarketingWorkflowRoleGuardTest.php)
+
 ### 2026-12-28 — เก็บงานละเอียด 5 จุด (เลขที่สัญญา, Modal ใบวางบิลชุด, PDF ใบวางบิล, ฟอร์มลูกค้า, ป้ายสถานะมือถือ)
 
 - **สถานะ** แก้ครบ 5 จุดแล้วและขึ้น Dev (`http://45.136.237.141:8080`) ไม่มี migration ยังไม่ขึ้น Production

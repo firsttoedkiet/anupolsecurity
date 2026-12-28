@@ -251,7 +251,7 @@
                             </a>
                         </li>
                     @endif
-                    @if (Gate::check('manage guard') || Gate::check('manage scheduling'))
+                    @if (Gate::check('manage scheduling'))
                         <li
                             class="pc-item pc-hasmenu {{ in_array($routeName, ['today.scheduling', 'scheduling.index', 'scheduling.create', 'scheduling.edit', 'scheduling.show']) ? 'pc-trigger active' : '' }}">
                             <a href="#!" class="pc-link">
@@ -269,7 +269,7 @@
                                         <a class="pc-link" href="{{ route('scheduling.index') }}">{{ __('All') }}</a>
                                     </li>
                                 @endif
-                                @if (Gate::check('manage guard'))
+                                @if (Gate::check('manage scheduling'))
                                     <li class="pc-item {{ in_array($routeName, ['today.scheduling']) ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('today.scheduling') }}">
                                             {{ __('Today') }}

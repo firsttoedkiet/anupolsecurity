@@ -7876,5 +7876,18 @@
     "ต้องการสร้างใบวางบิลสำหรับสัญญาที่เลือกใช่หรือไม่?": "Do you want to create invoices for the selected contracts?",
     "ยืนยันสร้างใบวางบิล": "Confirm Create Invoices",
     "ต้องการสร้างใบวางบิลสำหรับสัญญาที่เลือก": "Create invoices for the selected",
-    "ใช่หรือไม่?": "?"
+    "ใช่หรือไม่?": "?",
+    "ค้นหา:": "Search:",
+    "ยังไม่มีข้อมูลในตาราง": "No data available in table",
+    "ไม่พบข้อมูลที่ตรงกับการค้นหา": "No matching records found",
+    "แสดง _START_ ถึง _END_ จาก _TOTAL_ รายการ": "Showing _START_ to _END_ of _TOTAL_ entries",
+    "แสดง 0 ถึง 0 จาก 0 รายการ": "Showing 0 to 0 of 0 entries",
+    "(กรองจากทั้งหมด _MAX_ รายการ)": "(filtered from _MAX_ total entries)",
+    "แสดง _MENU_ รายการ": "Show _MENU_ entries",
+    "กำลังประมวลผล...": "Processing...",
+    "หน้าแรก": "First",
+    "หน้าสุดท้าย": "Last",
+    "ส่งออก CSV": "Export CSV",
+    "นโยบายความเป็นส่วนตัว": "Privacy Policy",
+    "ข้อกำหนดและเงื่อนไข": "Terms and Conditions"
 }

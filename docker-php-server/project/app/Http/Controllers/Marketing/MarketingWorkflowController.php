@@ -955,6 +955,11 @@ class MarketingWorkflowController extends Controller
 
         $isReturnedFromRejection = in_array($fromStatus, ['mk_manager_rejected', 'executive_rejected', 'rejected'], true);
 
+        // แก้ตามที่ลูกค้าขอแล้ว เริ่มรอบอนุมัติและส่งลูกค้าใหม่
+        if ($contract->customer_sign_status === 'revision_requested') {
+            $contract->customer_sign_status = 'pending';
+        }
+
         // Support case where Marketing Officer & Marketing Manager are the same person (only on fresh draft, NEVER skip H-MK after rejection)
         if (!$isReturnedFromRejection && $request->boolean('direct_to_executive') && MarketingWorkflowLogService::isMarketingManager(Auth::user())) {
             $contract->mk_manager_note = __('หัวหน้าฝ่ายการตลาดจัดทำและตรวจสอบเอง');
@@ -1170,6 +1175,10 @@ class MarketingWorkflowController extends Controller
 
         if ($data['decision'] === 'approve') {
             $contract->executive_approval_status = 'approved';
+            // สัญญาที่ส่งตรวจไว้ก่อนมีการล้างสถานะตอนส่ง
+            if ($contract->customer_sign_status === 'revision_requested') {
+                $contract->customer_sign_status = 'pending';
+            }
             $contract->save();
             $signatureWarning = $this->signatures->stamp($contract, 'contractor', Auth::user());
             $this->refreshSignedPdf($contract);

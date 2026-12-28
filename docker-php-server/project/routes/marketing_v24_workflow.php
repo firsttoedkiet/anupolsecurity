@@ -2,15 +2,24 @@
 
 use App\Http\Controllers\Marketing\MarketingV24PagesController;
 use App\Http\Controllers\Marketing\MarketingWorkflowController;
+use App\Http\Controllers\Marketing\MySignatureController;
+use App\Http\Controllers\Marketing\ReferencePreviewController;
+use App\Http\Controllers\SiteSurveyInfoController;
 use Illuminate\Support\Facades\Route;
 
 // Dedicated Demo v24 Workflow Pages (styled in existing Mantis/Anupol theme)
 Route::middleware(['auth', 'XSS'])->prefix('marketing')->name('marketing.v24.')->group(function () {
+    Route::get('reference-preview/{type}/{id}', [ReferencePreviewController::class, 'show'])
+        ->whereIn('type', ['survey', 'quotation', 'contract'])
+        ->whereNumber('id')
+        ->name('reference-preview');
     Route::get('workspace', [MarketingV24PagesController::class, 'workspace'])->name('workspace');
 
     Route::get('survey/create', [MarketingV24PagesController::class, 'surveyCreate'])->name('survey.create');
     Route::post('survey', [MarketingV24PagesController::class, 'surveyStore'])->name('survey.store');
     Route::get('survey/{id}', [MarketingV24PagesController::class, 'surveyShow'])->name('survey.show');
+    Route::post('survey/{id}/submit-draft', [SiteSurveyInfoController::class, 'submitDraftToOp'])->name('survey.submit-draft');
+    Route::get('api/client-picker', [SiteSurveyInfoController::class, 'clientPickerJson'])->name('api.client-picker');
     Route::get('patrol/survey/{id}', [MarketingV24PagesController::class, 'patrolSurveyForm'])->name('patrol.survey');
 
     Route::get('quotation/create', [MarketingV24PagesController::class, 'quotationCreate'])->name('quotation.create');
@@ -21,6 +30,13 @@ Route::middleware(['auth', 'XSS'])->prefix('marketing')->name('marketing.v24.')-
     Route::get('contract/{id}/work/billing', [MarketingV24PagesController::class, 'contractWorkBilling'])->name('contract.work.billing');
     Route::get('contract/{id}/work/manpower', [MarketingV24PagesController::class, 'contractWorkManpower'])->name('contract.work.manpower');
     Route::get('contract/{id}/work/equipment', [MarketingV24PagesController::class, 'contractWorkEquipment'])->name('contract.work.equipment');
+});
+
+// ลายเซ็นประจำตัวของผู้ใช้ที่เข้าสู่ระบบอยู่
+Route::middleware(['auth', 'XSS'])->prefix('profile/signature')->name('profile.signature.')->group(function () {
+    Route::get('/', [MySignatureController::class, 'edit'])->name('edit');
+    Route::post('/', [MySignatureController::class, 'update'])->name('update');
+    Route::delete('/', [MySignatureController::class, 'destroy'])->name('destroy');
 });
 
 // Dedicated Operations (OP) Survey Dispatch & Post-Signing Pages (separate from Marketing)

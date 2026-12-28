@@ -23,9 +23,13 @@
                 <div class="card-body">
                     @include('website-quote-requests.partials._form', ['quoteRequest' => $quoteRequest])
                 </div>
-                <div class="card-footer">
-                    <a href="{{ route('website-quote-request.index') }}" class="btn btn-secondary">{{ __('Cancel') }}</a>
-                    {{ Form::submit(__('Save'), ['class' => 'btn btn-secondary btn-rounded']) }}
+                <div class="card-footer d-flex justify-content-end align-items-center gap-2">
+                    <a href="{{ route('website-quote-request.index') }}" class="btn btn-outline-secondary">
+                        <i class="ti ti-x me-1"></i>{{ __('ยกเลิก') }}
+                    </a>
+                    <button type="submit" class="btn btn-success px-4">
+                        <i class="ti ti-device-floppy me-1"></i>{{ __('บันทึก') }}
+                    </button>
                 </div>
             </div>
         </div>

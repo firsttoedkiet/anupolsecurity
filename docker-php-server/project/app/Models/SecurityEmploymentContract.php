@@ -142,6 +142,91 @@ class SecurityEmploymentContract extends Model
         return $this->belongsTo(InvoiceNew::class, 'invoice_new_id');
     }
 
+    /**
+     * จำนวนคนตามสัญญา (รวมทุกตำแหน่ง) — ยึดรายการตำแหน่งในสัญญาก่อน แล้วจึงใช้ head_count + guard_count
+     * ไม่ใช่ตัวเลขเดียวกับ guard_headcount ในใบสำรวจ ซึ่งเป็นจำนวนที่สายตรวจแนะนำก่อนเสนอราคา
+     */
+    public function contractedHeadcount(): int
+    {
+        $fromItems = (int) $this->items->sum(fn ($item) => self::itemHeadcount($item));
+
+        return $fromItems > 0 ? $fromItems : (int) $this->head_count + (int) $this->guard_count;
+    }
+
+    /**
+     * สรุปจำนวนคนแยกตำแหน่ง เช่น "security guard 4, security chief 2"
+     */
+    public function headcountBreakdown(): string
+    {
+        return $this->items
+            ->filter(fn ($item) => self::itemHeadcount($item) > 0)
+            ->map(fn ($item) => trim((string) ($item->position ?: __('พนักงานรักษาความปลอดภัย'))) . ' ' . self::itemHeadcount($item))
+            ->implode(', ');
+    }
+
+    public function isPendingApproval(): bool
+    {
+        return in_array($this->executive_approval_status, ['pending_mk_manager', 'pending_executive'], true);
+    }
+
+    public function canOpenSite(): bool
+    {
+        return $this->executive_approval_status === 'approved' && $this->customer_sign_status === 'signed';
+    }
+
+    /**
+     * ผู้บริหารอนุมัติแล้วและลูกค้าไม่ได้ขอแก้: ห้ามแก้เนื้อหาสัญญา
+     */
+    public function isApprovalLocked(): bool
+    {
+        return $this->executive_approval_status === 'approved'
+            && $this->customer_sign_status !== 'revision_requested';
+    }
+
+    /**
+     * จำนวนคนที่ต้องจัดหาเข้าหน่วยงาน: ตามสัญญา และใช้ใบสำรวจเฉพาะเมื่อสัญญาไม่มีตัวเลข
+     */
+    public function requiredHeadcount(?SiteSurveyInfo $survey): int
+    {
+        return $this->contractedHeadcount() ?: (int) ($survey?->guard_headcount ?? 0);
+    }
+
+    /**
+     * กะที่สอดคล้องกับ requiredHeadcount(): ใช้ข้อความจากใบสำรวจเมื่อจำนวนตรงกัน ไม่ตรงให้สรุปจากสัญญา
+     */
+    public function requiredShiftInfo(?SiteSurveyInfo $survey): ?string
+    {
+        $day = (int) $this->items->sum('day_shift_count');
+        $night = (int) $this->items->sum('night_shift_count');
+        $matchesSurvey = $survey?->shift_info
+            && (int) $survey->guard_headcount === $this->requiredHeadcount($survey);
+
+        if ($matchesSurvey || $day + $night === 0) {
+            return $survey?->shift_info;
+        }
+
+        return "กลางวัน {$day} นาย / กลางคืน {$night} นาย";
+    }
+
+    private static function itemHeadcount($item): int
+    {
+        $total = (int) ($item->total_count ?? 0);
+
+        return $total > 0 ? $total : (int) ($item->day_shift_count ?? 0) + (int) ($item->night_shift_count ?? 0);
+    }
+
+    /**
+     * ใบวางบิลล่าสุดของสัญญานี้ (รองรับสัญญาเดิมที่ผูกผ่าน invoice_new_id)
+     */
+    public function latestInvoice(): ?InvoiceNew
+    {
+        return InvoiceNew::query()
+            ->where('parent_id', $this->parent_id)
+            ->where('security_employment_contract_id', $this->id)
+            ->orderByDesc('id')
+            ->first() ?? $this->invoiceNew;
+    }
+
     public function employerClientLocation()
     {
         return $this->belongsTo(ClientLocation::class, 'employer_client_location_id');

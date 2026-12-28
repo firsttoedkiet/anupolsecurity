@@ -57,15 +57,14 @@
                 </div>
             @else
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0 mkt-table-compact" id="opSurveyTable">
+                    <table class="table table-hover align-middle mb-0 mkt-table-compact w-100" id="opSurveyTable">
                         <thead class="table-light">
                             <tr>
-                                <th>{{ __('เลขที่ใบสำรวจ') }}</th>
+                                <th style="width: 155px;">{{ __('เลขที่ / วันที่') }}</th>
                                 <th>{{ __('หน่วยงาน / สถานที่') }}</th>
-                                <th>{{ __('สายตรวจที่มอบหมาย') }}</th>
-                                <th>{{ __('วัน-เวลานัด') }}</th>
-                                <th>{{ __('สถานะ') }}</th>
-                                <th class="text-end">{{ __('จัดการ') }}</th>
+                                <th style="width: 200px;">{{ __('สายตรวจ / วันนัด') }}</th>
+                                <th style="width: 175px;">{{ __('สถานะ') }}</th>
+                                <th class="text-end" style="width: 145px;">{{ __('จัดการ') }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -82,32 +81,50 @@
                                     ];
                                     [$sText, $sPill] = $stMap[$sv->status] ?? [__('ไม่ระบุสถานะ'), 'mkt-pill-muted'];
                                     $svCode = $sv->survey_no ?: ('SUR-' . $sv->id);
+                                    $svDateDisplay = $sv->survey_date
+                                        ? sprintf('%02d/%02d/%d', $sv->survey_date->day, $sv->survey_date->month, $sv->survey_date->year + 543)
+                                        : ($sv->created_at ? sprintf('%02d/%02d/%d', $sv->created_at->day, $sv->created_at->month, $sv->created_at->year + 543) : '-');
+                                    $apptDisplay = $sv->appointment_at
+                                        ? sprintf('%02d/%02d/%d %s น.', $sv->appointment_at->day, $sv->appointment_at->month, $sv->appointment_at->year + 543, $sv->appointment_at->format('H:i'))
+                                        : __('ยังไม่ระบุวันนัด');
+                                    $estName = $sv->establishment_name ?: '-';
+                                    $locText = $sv->location ?: '-';
+                                    $actionLabel = $sv->status === 'requested'
+                                        ? __('มอบหมาย')
+                                        : ($sv->status === 'patrol_completed' ? __('ตรวจผล') : __('รายละเอียด'));
+                                    $actionTitle = $sv->status === 'requested'
+                                        ? __('มอบหมายสายตรวจ')
+                                        : ($sv->status === 'patrol_completed' ? __('ตรวจผลสำรวจ') : __('เปิดดูรายละเอียด'));
                                 @endphp
-                                <tr data-search="{{ strtolower($svCode . ' ' . ($sv->establishment_name ?? '') . ' ' . ($sv->location ?? '') . ' ' . ($sv->patrolUser->name ?? '') . ' ' . $sText) }}">
-                                    <td class="fw-bold text-nowrap" style="color: var(--mkt-navy);">{{ $svCode }}</td>
-                                    <td>
-                                        <div class="fw-semibold">{{ $sv->establishment_name ?: '-' }}</div>
-                                        <small class="text-muted">{{ \Illuminate\Support\Str::limit($sv->location ?: '-', 65) }}</small>
+                                <tr data-search="{{ strtolower($svCode . ' ' . $estName . ' ' . $locText . ' ' . ($sv->patrolUser->name ?? '') . ' ' . $sText) }}">
+                                    <td class="text-nowrap">
+                                        <div class="fw-bold" style="color: var(--mkt-navy);">{{ $svCode }}</div>
+                                        <small class="text-muted"><i class="ti ti-calendar me-1"></i>{{ $svDateDisplay }}</small>
                                     </td>
-                                    <td>
-                                        @if ($sv->patrolUser)
-                                            <span class="fw-medium">{{ $sv->patrolUser->name }}</span>
-                                        @else
-                                            <span class="text-muted small">{{ __('ยังไม่มอบหมาย') }}</span>
-                                        @endif
+                                    <td style="max-width: 300px;">
+                                        <div class="fw-semibold text-truncate" title="{{ $estName }}">{{ $estName }}</div>
+                                        <small class="text-muted d-block text-truncate" title="{{ $locText }}">
+                                            <i class="ti ti-map-pin me-1"></i>{{ $locText }}
+                                        </small>
                                     </td>
-                                    <td class="small text-nowrap">
-                                        @if ($sv->appointment_at)
-                                            {{ sprintf('%02d/%02d/%d %s น.', $sv->appointment_at->day, $sv->appointment_at->month, $sv->appointment_at->year + 543, $sv->appointment_at->format('H:i')) }}
-                                        @else
-                                            -
-                                        @endif
+                                    <td style="max-width: 200px;">
+                                        <div class="text-truncate" title="{{ $sv->patrolUser->name ?? __('ยังไม่มอบหมาย') }}">
+                                            @if ($sv->patrolUser)
+                                                <span class="fw-medium">{{ $sv->patrolUser->name }}</span>
+                                            @else
+                                                <span class="text-muted small">{{ __('ยังไม่มอบหมาย') }}</span>
+                                            @endif
+                                        </div>
+                                        <small class="text-muted d-block text-nowrap">
+                                            <i class="ti ti-clock me-1"></i>{{ $apptDisplay }}
+                                        </small>
                                     </td>
-                                    <td><span class="mkt-pill {{ $sPill }}">{{ $sText }}</span></td>
+                                    <td class="text-nowrap"><span class="mkt-pill {{ $sPill }}">{{ $sText }}</span></td>
                                     <td class="text-end text-nowrap">
-                                        <a href="{{ route('operations.v24.surveys.show', $sv->id) }}" class="btn btn-sm {{ in_array($sv->status, ['requested', 'patrol_completed'], true) ? 'btn-primary' : 'btn-outline-primary' }}">
-                                            <i class="ti ti-user-check me-1"></i>
-                                            {{ $sv->status === 'requested' ? __('มอบหมายสายตรวจ') : ($sv->status === 'patrol_completed' ? __('ตรวจผลสำรวจ') : __('เปิดดูรายละเอียด')) }}
+                                        <a href="{{ route('operations.v24.surveys.show', $sv->id) }}"
+                                           title="{{ $actionTitle }}"
+                                           class="btn btn-sm {{ in_array($sv->status, ['requested', 'patrol_completed'], true) ? 'btn-primary' : 'btn-outline-primary' }}">
+                                            <i class="ti ti-user-check me-1"></i>{{ $actionLabel }}
                                         </a>
                                     </td>
                                 </tr>

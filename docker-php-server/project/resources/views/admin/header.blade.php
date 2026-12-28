@@ -203,6 +203,12 @@
                                     <span>{{ __('Leave') }}</span>
                                 </a>
                                 @endImpersonating
+                                @if (\Auth::user()->type !== 'client')
+                                    <a href="{{ route('profile.signature.edit') }}" class="dropdown-item">
+                                        <i class="ti ti-writing-sign"></i>
+                                        <span>{{ __('ลายเซ็นของฉัน') }}</span>
+                                    </a>
+                                @endif
                                 <a href="{{ route('logout') }}" class="dropdown-item"  onclick="event.preventDefault(); document.getElementById('frm-logout').submit();">
                                     <i class="ti ti-logout"></i>
                                     <span>{{ __('Logout') }}</span>

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\SiteSurveyInfo;
 use App\Repositories\SiteSurveyInfoRepository;
 use App\Services\Marketing\DocumentSequenceService;
+use App\Services\Marketing\MarketingWorkflowLogService;
 use App\Services\Marketing\UserNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -48,7 +49,17 @@ class SiteSurveyInfoService
             $extra['survey_no'] = $this->generateSurveyNo($parentId);
         }
 
-        return $this->repository->create(array_merge($payload, $extra));
+        $created = $this->repository->create(array_merge($payload, $extra));
+
+        $this->recordWorkflowAndNotifyOp(
+            $created,
+            $isDraft ? 'save_survey_draft' : 'submit_survey_request',
+            null,
+            (string) ($created->status ?? ($isDraft ? 'draft' : SiteSurveyInfo::STATUS_REQUESTED)),
+            ! $isDraft
+        );
+
+        return $created;
     }
 
     /**
@@ -197,7 +208,8 @@ class SiteSurveyInfoService
     public function updateForParent(SiteSurveyInfo $model, Request $request): SiteSurveyInfo
     {
         $submitAction = strtolower(trim((string) $request->input('submit_action', '')));
-        $isDraft = $submitAction === 'draft' || ($submitAction === '' && ($model->status ?? null) === 'draft');
+        $wasDraft = ($model->status ?? null) === 'draft';
+        $isDraft = $submitAction === 'draft' || ($submitAction === '' && $wasDraft);
 
         $payload = $this->validateAndNormalize($request, $isDraft);
 
@@ -217,13 +229,111 @@ class SiteSurveyInfoService
             'location_map_path' => $mapPath,
         ]);
 
-        if (Schema::hasColumn('site_survey_infos', 'status') && $submitAction === 'submit' && ($model->status ?? null) === 'draft') {
+        $transitionedToOp = false;
+        if (Schema::hasColumn('site_survey_infos', 'status') && $submitAction === 'submit' && $wasDraft) {
             $updates['status'] = SiteSurveyInfo::STATUS_REQUESTED;
+            $transitionedToOp = true;
         }
 
         $this->repository->update($model, $updates);
+        $fresh = $model->fresh();
 
-        return $model->fresh();
+        if ($transitionedToOp) {
+            $this->recordWorkflowAndNotifyOp(
+                $fresh,
+                'submit_survey_request',
+                'draft',
+                SiteSurveyInfo::STATUS_REQUESTED,
+                true
+            );
+        }
+
+        return $fresh;
+    }
+
+    /**
+     * CMK-05: Transition a draft site survey directly to requested and notify OP.
+     */
+    public function submitDraftToOp(SiteSurveyInfo $model, ?string $note = null): SiteSurveyInfo
+    {
+        $fromStatus = (string) ($model->status ?? 'draft');
+        if ($fromStatus !== 'draft') {
+            return $model;
+        }
+
+        if (Schema::hasColumn('site_survey_infos', 'status')) {
+            $this->repository->update($model, [
+                'status' => SiteSurveyInfo::STATUS_REQUESTED,
+            ]);
+        }
+
+        $fresh = $model->fresh();
+
+        $this->recordWorkflowAndNotifyOp(
+            $fresh,
+            'submit_survey_request',
+            $fromStatus,
+            SiteSurveyInfo::STATUS_REQUESTED,
+            true,
+            $note
+        );
+
+        return $fresh;
+    }
+
+    private function recordWorkflowAndNotifyOp(
+        SiteSurveyInfo $survey,
+        string $action,
+        ?string $fromStatus,
+        string $toStatus,
+        bool $notifyOp,
+        ?string $extraNote = null
+    ): void {
+        if (! class_exists(MarketingWorkflowLogService::class)) {
+            return;
+        }
+
+        try {
+            $workflowLog = app(MarketingWorkflowLogService::class);
+            $parentId = (int) $survey->parent_id;
+            $noteParts = array_filter([
+                trim((string) ($survey->establishment_name ?? '')),
+                trim((string) ($extraNote ?? '')),
+            ]);
+
+            $workflowLog->record(
+                $parentId,
+                'site_survey',
+                (int) $survey->id,
+                $action,
+                $fromStatus,
+                $toStatus,
+                implode(' — ', $noteParts) ?: null
+            );
+
+            if ($notifyOp) {
+                $actionUrl = \Illuminate\Support\Facades\Route::has('operations.v24.surveys.show')
+                    ? route('operations.v24.surveys.show', $survey->id)
+                    : route('site-survey-info.show', $survey->id);
+
+                $workflowLog->notifyRoles(
+                    $parentId,
+                    ['Operations', 'manager'],
+                    'survey_requested_op',
+                    __('คำขอสำรวจหน้างานใหม่จากฝ่ายการตลาด') . ': ' . ($survey->survey_no ?: ('SUR-' . $survey->id)),
+                    ($survey->establishment_name ?: '-') . ' | ' . ($survey->location ?: '-'),
+                    $actionUrl,
+                    'site_survey_infos',
+                    (int) $survey->id
+                );
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Failed to record workflow log or notify OP for site survey', [
+                'site_survey_info_id' => $survey->id,
+                'action' => $action,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     public function deleteAttachments(SiteSurveyInfo $model): void
@@ -237,7 +347,7 @@ class SiteSurveyInfoService
     protected function validateAndNormalize(Request $request, bool $isDraft = false): array
     {
         $baseRules = [
-            'submit_action' => ['nullable', 'in:draft,submit'],
+            'submit_action' => ['nullable', 'in:draft,submit,save'],
             'client_id' => ['nullable', 'integer'],
             'client_location_id' => ['nullable', 'integer'],
             'website_quote_request_id' => ['nullable', 'integer'],
@@ -251,6 +361,8 @@ class SiteSurveyInfoService
             'establishment_name' => [$isDraft ? 'nullable' : 'required', 'string', 'max:255'],
             'survey_date' => ['nullable', 'date'],
             'location' => [$isDraft ? 'nullable' : 'required', 'string', 'max:5000'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'employer_representative' => ['nullable', 'string', 'max:255'],
             'representative_phone' => ['nullable', 'string', 'max:64'],
             'contact_person' => ['nullable', 'string', 'max:255'],
@@ -306,8 +418,6 @@ class SiteSurveyInfoService
             'survey_date' => $v['survey_date'] ?? null,
             'location' => $this->nullableSanitized($v['location'] ?? null, 5000),
             'employer_representative' => $this->nullableSanitized($v['employer_representative'] ?? null, 255),
-            'representative_phone' => $this->nullableSanitized($v['representative_phone'] ?? null, 64),
-            'contact_person' => $this->nullableSanitized($v['contact_person'] ?? null, 255),
             'contact_phone' => $this->nullableSanitized($v['contact_phone'] ?? null, 64),
             'establishment_type' => $this->nullableSanitized(
                 (($v['establishment_type'] ?? null) === 'อื่นๆ' && trim((string) ($v['establishment_type_other'] ?? '')) !== '')
@@ -315,47 +425,61 @@ class SiteSurveyInfoService
                     : ($v['establishment_type'] ?? null),
                 500
             ),
-            'area_size' => $this->nullableSanitized($v['area_size'] ?? null, 500),
-            'building_percentage_info' => $this->nullableSanitized($v['building_percentage_info'] ?? null, 5000),
-            'entrance_exit_info' => $this->nullableSanitized($v['entrance_exit_info'] ?? null, 5000),
-            'restricted_areas' => $this->nullableSanitized($v['restricted_areas'] ?? null, 5000),
-            'fence_wall_details' => $this->nullableSanitized($v['fence_wall_details'] ?? null, 500),
-            'building_count' => $this->nullableSanitized($v['building_count'] ?? null, 500),
-            'energy_source' => $this->nullableSanitized($v['energy_source'] ?? null, 500),
-            'resident_employee_count' => $this->nullableSanitized($v['resident_employee_count'] ?? null, 500),
-            'security_guard_count' => $this->nullableSanitized($v['security_guard_count'] ?? null, 500),
-            'property_loss_history' => $this->nullableSanitized($v['property_loss_history'] ?? null, 500),
-            'internal_construction_status' => $this->nullableSanitized($v['internal_construction_status'] ?? null, 500),
-            'external_connection_details' => $this->nullableSanitized($v['external_connection_details'] ?? null, 5000),
-            'local_influence_impact' => $this->nullableSanitized($v['local_influence_impact'] ?? null, 5000),
             'establishment_policy' => $this->nullableSanitized($v['establishment_policy'] ?? null, 5000),
-            'barrier_use' => $this->nullableSanitized($v['barrier_use'] ?? null, 5000),
-            'lighting' => $this->nullableSanitized($v['lighting'] ?? null, 5000),
-            'communication' => $this->nullableSanitized($v['communication'] ?? null, 5000),
-            'alarm_system' => $this->nullableSanitized($v['alarm_system'] ?? null, 5000),
-            'training_focus' => $this->nullableSanitized($v['training_focus'] ?? null, 5000),
-            'person_vehicle_control' => $this->nullableSanitized($v['person_vehicle_control'] ?? null, 5000),
-            'inspection_measures' => $this->nullableSanitized($v['inspection_measures'] ?? null, 5000),
-            'record_keeping' => $this->nullableSanitized($v['record_keeping'] ?? null, 5000),
-            'vulnerable_points' => $this->nullableSanitized($v['vulnerable_points'] ?? null, 5000),
-            'surveyor_name' => $this->nullableSanitized($v['surveyor_name'] ?? null, 255),
         ];
 
+        // Preserve patrol/extended inspection fields when not submitted by the simplified MK form
+        $preserveWhenOmitted = [
+            'representative_phone' => 64,
+            'contact_person' => 255,
+            'area_size' => 500,
+            'building_percentage_info' => 5000,
+            'entrance_exit_info' => 5000,
+            'restricted_areas' => 5000,
+            'fence_wall_details' => 500,
+            'building_count' => 500,
+            'energy_source' => 500,
+            'resident_employee_count' => 500,
+            'security_guard_count' => 500,
+            'property_loss_history' => 500,
+            'internal_construction_status' => 500,
+            'external_connection_details' => 5000,
+            'local_influence_impact' => 5000,
+            'barrier_use' => 5000,
+            'lighting' => 5000,
+            'communication' => 5000,
+            'alarm_system' => 5000,
+            'training_focus' => 5000,
+            'person_vehicle_control' => 5000,
+            'inspection_measures' => 5000,
+            'record_keeping' => 5000,
+            'vulnerable_points' => 5000,
+            'surveyor_name' => 255,
+        ];
+
+        foreach ($preserveWhenOmitted as $field => $maxLen) {
+            if ($request->exists($field)) {
+                $data[$field] = $this->nullableSanitized($v[$field] ?? null, $maxLen);
+            }
+        }
+
         $optionalCols = [
-            'client_id' => fn ($val) => $val !== null ? (int) $val : null,
-            'client_location_id' => fn ($val) => $val !== null ? (int) $val : null,
-            'website_quote_request_id' => fn ($val) => $val !== null ? (int) $val : null,
-            'quotation_id' => fn ($val) => $val !== null ? (int) $val : null,
-            'assigned_to' => fn ($val) => $val !== null ? (int) $val : null,
+            'client_id' => fn ($val) => $val !== null && $val !== '' ? (int) $val : null,
+            'client_location_id' => fn ($val) => $val !== null && $val !== '' ? (int) $val : null,
+            'website_quote_request_id' => fn ($val) => $val !== null && $val !== '' ? (int) $val : null,
+            'quotation_id' => fn ($val) => $val !== null && $val !== '' ? (int) $val : null,
+            'assigned_to' => fn ($val) => $val !== null && $val !== '' ? (int) $val : null,
             'appointment_at' => fn ($val) => $val ?: null,
-            'guard_headcount' => fn ($val) => $val !== null ? (int) $val : null,
+            'latitude' => fn ($val) => $val !== null && $val !== '' ? (float) $val : null,
+            'longitude' => fn ($val) => $val !== null && $val !== '' ? (float) $val : null,
+            'guard_headcount' => fn ($val) => $val !== null && $val !== '' ? (int) $val : null,
             'shift_info' => fn ($val) => $this->nullableSanitized($val, 255),
             'equipment_notes' => fn ($val) => $this->nullableSanitized($val, 5000),
             'survey_result_notes' => fn ($val) => $this->nullableSanitized($val, 5000),
         ];
 
         foreach ($optionalCols as $col => $transform) {
-            if (array_key_exists($col, $v) && Schema::hasColumn('site_survey_infos', $col)) {
+            if ($request->exists($col) && array_key_exists($col, $v) && Schema::hasColumn('site_survey_infos', $col)) {
                 $data[$col] = $transform($v[$col]);
             }
         }

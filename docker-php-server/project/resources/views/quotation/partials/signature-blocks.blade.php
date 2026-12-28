@@ -38,13 +38,15 @@
         </tr>
         <tr class="quotation-signature-meta">
             <td>
-                <p class="mb-0">(______________________)</p>
+                @php($stamped = \App\Services\Marketing\ApproverSignatureService::isStamped($quotation->sign_proposer))
+                <p class="mb-0">({{ $stamped ? ($quotation->mkManagerReviewer?->name ?? '______________________') : '______________________' }})</p>
                 <p class="mb-0">{{ __('Sales Manager') }}</p>
-                <p class="quotation-signature-date mb-0">วันที่ ______________________</p>
+                <p class="quotation-signature-date mb-0">วันที่ {{ $stamped ? dateFormatThaiBuddhist($quotation->mk_manager_reviewed_at) : '______________________' }}</p>
             </td>
             <td>
-                <p class="mb-0">(______________________)</p>
-                <p class="quotation-signature-date mb-0">วันที่ ______________________</p>
+                @php($stamped = \App\Services\Marketing\ApproverSignatureService::isStamped($quotation->sign_managing_director))
+                <p class="mb-0">({{ $stamped ? ($quotation->executiveReviewer?->name ?? '______________________') : '______________________' }})</p>
+                <p class="quotation-signature-date mb-0">วันที่ {{ $stamped ? dateFormatThaiBuddhist($quotation->executive_reviewed_at) : '______________________' }}</p>
             </td>
             <td>
                 <p class="mb-0">(______________________)</p>

@@ -338,8 +338,15 @@
             </div>
         </div>
 
-        <div class="mb-3 text-end">
-            {{ Form::submit(__('บันทึก'), ['class' => 'btn btn-secondary btn-rounded']) }}
+        <div class="card">
+            <div class="card-body d-flex justify-content-end align-items-center gap-2 py-3">
+                <a href="{{ route('quotation.index') }}" class="btn btn-outline-secondary">
+                    <i class="ti ti-x me-1"></i>{{ __('ยกเลิก') }}
+                </a>
+                <button type="submit" class="btn btn-success px-4">
+                    <i class="ti ti-device-floppy me-1"></i>{{ __('บันทึก') }}
+                </button>
+            </div>
         </div>
         {{ Form::close() }}
     </div>

@@ -1,25 +1,244 @@
 @php
     use Collective\Html\FormFacade as Form;
+
     $r = $record ?? null;
+    $selectedClientId = old('client_id', $r->client_id ?? request()->query('client_id'));
+    $selectedLeadId = old('website_quote_request_id', $r->website_quote_request_id ?? request()->query('lead_id'));
+
+    $selectedCustomerLabel = '';
+    $selectedCustomerBadge = '';
+    $selectedCustomerMeta = '';
+    $selectedCustomerIsLead = false;
+
+    if (! empty($selectedClientId)) {
+        $existingClient = $r?->client ?? \App\Models\Client::with('users')->find((int) $selectedClientId);
+        if ($existingClient) {
+            $selectedCustomerLabel = $existingClient->users?->name ?: ('Client #' . $existingClient->id);
+            $selectedCustomerBadge = __('ลูกค้าปัจจุบัน');
+            $selectedCustomerMeta = implode(' • ', array_filter([
+                $existingClient->contact_person ?: $existingClient->authorized_signatory_name,
+                $existingClient->contact_phone ?: $existingClient->users?->phone_number,
+            ]));
+        }
+    } elseif (! empty($selectedLeadId) && \Illuminate\Support\Facades\Schema::hasTable('website_quote_requests')) {
+        $existingLead = $r?->lead ?? \App\Models\WebsiteQuoteRequest::find((int) $selectedLeadId);
+        if ($existingLead) {
+            $selectedCustomerIsLead = true;
+            $selectedCustomerLabel = $existingLead->company_name ?: ($existingLead->name ?: ('Lead #' . $existingLead->id));
+            $selectedCustomerBadge = __('ลูกค้าเป้าหมาย');
+            $selectedCustomerMeta = implode(' • ', array_filter([
+                $existingLead->name,
+                $existingLead->phone,
+                $existingLead->place_type,
+            ]));
+        }
+    }
+
+    $selectedEstablishmentType = (string) old('establishment_type', $r->establishment_type ?? '');
+    $placeTypeOptions = \App\Models\WebsiteQuoteRequest::PLACE_TYPES;
+    $presetPlaceTypeOptions = array_diff_key($placeTypeOptions, ['อื่นๆ' => '']);
+    $isOtherEstablishmentType = $selectedEstablishmentType === 'อื่นๆ'
+        || ($selectedEstablishmentType !== '' && ! array_key_exists($selectedEstablishmentType, $presetPlaceTypeOptions));
+    $selectEstablishmentValue = $isOtherEstablishmentType ? 'อื่นๆ' : $selectedEstablishmentType;
+    $otherEstablishmentVal = (string) old(
+        'establishment_type_other',
+        ($isOtherEstablishmentType && $selectedEstablishmentType !== 'อื่นๆ') ? $selectedEstablishmentType : ''
+    );
+
+    $defaultPhone = old('contact_phone', $r->contact_phone ?? ($r->representative_phone ?? ''));
+    $defaultDate = old(
+        'survey_date',
+        $r?->survey_date?->format('Y-m-d') ?? $r?->appointment_at?->format('Y-m-d')
+    );
 @endphp
-<div class="mb-3">
-    <label class="form-label">{{ __('ssi_field_establishment_name') }}</label>
-    {{ Form::text('establishment_name', old('establishment_name', $r->establishment_name ?? ''), ['class' => 'form-control']) }}
+
+{{-- Hidden foreign keys populated by Client Picker Modal (CMK-04) --}}
+<input type="hidden" name="client_id" id="ssi_client_id" value="{{ $selectedClientId }}">
+<input type="hidden" name="website_quote_request_id" id="ssi_website_quote_request_id" value="{{ $selectedLeadId }}">
+
+{{-- 1. ลูกค้า (Card Modal Picker — CMK-04) --}}
+<div class="mb-4">
+    <label class="form-label fw-semibold">
+        <span class="badge bg-light-primary text-primary me-1">1</span>{{ __('ลูกค้า') }}
+    </label>
+    <div class="border rounded p-3 bg-light">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="flex-grow-1">
+                <div id="ssi_selected_customer_banner" class="{{ $selectedCustomerLabel ? '' : 'd-none' }}">
+                    <div class="d-flex flex-wrap align-items-center gap-1">
+                        <span id="ssi_selected_customer_badge"
+                            class="badge {{ $selectedCustomerIsLead ? 'bg-light-warning text-warning' : 'bg-light-primary text-primary' }} me-2">
+                            {{ $selectedCustomerBadge }}
+                        </span>
+                        <strong id="ssi_selected_customer_name" class="text-dark">{{ $selectedCustomerLabel }}</strong>
+                    </div>
+                    <div id="ssi_selected_customer_meta" class="small text-muted mt-1">{{ $selectedCustomerMeta }}</div>
+                </div>
+                <div id="ssi_selected_customer_empty" class="text-muted small {{ $selectedCustomerLabel ? 'd-none' : '' }}">
+                    <i class="ti ti-address-book me-1"></i>{{ __('ยังไม่ได้เลือกลูกค้าจากระบบ (สามารถเลือกลูกค้าปัจจุบัน/ลูกค้าเป้าหมาย หรือกรอกข้อมูลด้านล่างเองได้)') }}
+                </div>
+            </div>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#cmkClientPickerModal">
+                    <i class="ti ti-search me-1"></i>{{ __('เลือกลูกค้า / ลูกค้าเป้าหมาย') }}
+                </button>
+                <button type="button" id="ssi_clear_selected_customer"
+                    class="btn btn-outline-secondary btn-sm {{ $selectedCustomerLabel ? '' : 'd-none' }}"
+                    title="{{ __('ล้างการเลือกลูกค้า') }}">
+                    <i class="ti ti-x"></i>
+                </button>
+            </div>
+        </div>
+    </div>
 </div>
-<div class="row">
-    <div class="col-md-6 mb-3">
-        <label class="form-label" for="ssi_survey_date">{{ __('ssi_field_survey_date') }}</label>
-        {{ Form::date('survey_date', old('survey_date', $r?->survey_date?->format('Y-m-d')), ['class' => 'form-control', 'id' => 'ssi_survey_date', 'lang' => 'th']) }}
+
+<div class="row g-3">
+    {{-- 3. ชื่อหน่วยงาน --}}
+    <div class="col-md-6 mb-2">
+        <label class="form-label fw-semibold" for="ssi_establishment_name">
+            <span class="badge bg-light-primary text-primary me-1">3</span>{{ __('ชื่อหน่วยงาน') }}
+        </label>
+        <input type="text" name="establishment_name" id="ssi_establishment_name"
+            class="form-control{{ $errors->has('establishment_name') ? ' is-invalid' : '' }}"
+            value="{{ old('establishment_name', $r->establishment_name ?? '') }}"
+            maxlength="255" placeholder="{{ __('ระบุชื่อหน่วยงาน / บริษัท / โครงการ') }}">
+        @error('establishment_name')
+            <div class="invalid-feedback d-block">{{ $message }}</div>
+        @enderror
+    </div>
+
+    {{-- 4. ธุรกิจ --}}
+    <div class="col-md-6 mb-2">
+        <label class="form-label fw-semibold" for="ssi_establishment_policy">
+            <span class="badge bg-light-primary text-primary me-1">4</span>{{ __('ธุรกิจ') }}
+        </label>
+        <input type="text" name="establishment_policy" id="ssi_establishment_policy"
+            class="form-control{{ $errors->has('establishment_policy') ? ' is-invalid' : '' }}"
+            value="{{ old('establishment_policy', $r->establishment_policy ?? '') }}"
+            maxlength="500" placeholder="{{ __('เช่น ผลิตชิ้นส่วนยานยนต์, อสังหาริมทรัพย์, คลังสินค้า') }}">
+        @error('establishment_policy')
+            <div class="invalid-feedback d-block">{{ $message }}</div>
+        @enderror
+    </div>
+
+    {{-- 5. ประเภทหน่วยงาน (Select2 + conditional อื่นๆ) --}}
+    <div class="col-md-6 mb-2">
+        <label class="form-label fw-semibold" for="ssi_establishment_type">
+            <span class="badge bg-light-primary text-primary me-1">5</span>{{ __('ประเภทหน่วยงาน') }}
+        </label>
+        <select name="establishment_type" id="ssi_establishment_type" class="form-control basic-select"
+            data-placeholder="{{ __('เลือกประเภทสถานที่') }}">
+            <option value="">{{ __('เลือกประเภทสถานที่') }}</option>
+            @foreach ($placeTypeOptions as $ptKey => $ptLabel)
+                <option value="{{ $ptKey }}" @selected($selectEstablishmentValue === (string) $ptKey)>{{ __($ptLabel) }}</option>
+            @endforeach
+        </select>
+        <div id="ssi_establishment_type_other_wrap" class="mt-2{{ $isOtherEstablishmentType ? '' : ' d-none' }}">
+            <input type="text" name="establishment_type_other" id="ssi_establishment_type_other"
+                class="form-control{{ $errors->has('establishment_type_other') ? ' is-invalid' : '' }}"
+                value="{{ $otherEstablishmentVal }}" maxlength="500"
+                placeholder="{{ __('ระบุประเภทสถานที่อื่นๆ') }}"
+                {{ $isOtherEstablishmentType ? 'required' : 'disabled' }}>
+            @error('establishment_type_other')
+                <div class="invalid-feedback d-block">{{ $message }}</div>
+            @enderror
+        </div>
+    </div>
+
+    {{-- 10. วันที่ต้องการ --}}
+    <div class="col-md-6 mb-2">
+        <label class="form-label fw-semibold" for="ssi_survey_date">
+            <span class="badge bg-light-primary text-primary me-1">10</span>{{ __('วันที่ต้องการ') }}
+        </label>
+        {{ Form::date('survey_date', $defaultDate, ['class' => 'form-control', 'id' => 'ssi_survey_date', 'lang' => 'th']) }}
         <div class="form-text d-flex flex-wrap justify-content-between gap-1">
             <span>{{ __('รูปแบบวันที่: วว/ดด/ปปปป (คลิกไอคอนปฏิทินเพื่อเลือกวันที่)') }}</span>
             <span id="ssi_survey_date_thai_preview" class="fw-semibold text-primary">
-                @if (old('survey_date', $r?->survey_date?->format('Y-m-d')))
-                    {{ __('วันที่เลือก') }}: {{ dateFormatThaiBuddhist(old('survey_date', $r?->survey_date?->format('Y-m-d'))) }}
+                @if ($defaultDate)
+                    {{ __('วันที่เลือก') }}: {{ dateFormatThaiBuddhist($defaultDate) }}
                 @endif
             </span>
         </div>
     </div>
+
+    {{-- 6. สถานที่สำรวจ --}}
+    <div class="col-12 mb-2">
+        <label class="form-label fw-semibold" for="ssi_location">
+            <span class="badge bg-light-primary text-primary me-1">6</span>{{ __('สถานที่สำรวจ') }}
+        </label>
+        <textarea name="location" id="ssi_location" rows="2"
+            class="form-control{{ $errors->has('location') ? ' is-invalid' : '' }}"
+            placeholder="{{ __('ระบุที่อยู่ / สถานที่ตั้งหน้างานที่ต้องการให้สายตรวจเข้าสำรวจ') }}">{{ old('location', $r->location ?? '') }}</textarea>
+        @error('location')
+            <div class="invalid-feedback d-block">{{ $message }}</div>
+        @enderror
+    </div>
+
+    {{-- 7. พิกัด (ถ้ามี) --}}
+    <div class="col-md-6 mb-2">
+        <label class="form-label fw-semibold" for="ssi_latitude">
+            <span class="badge bg-light-primary text-primary me-1">7</span>{{ __('พิกัด (ถ้ามี)') }} — Latitude
+        </label>
+        <input type="text" name="latitude" id="ssi_latitude"
+            class="form-control{{ $errors->has('latitude') ? ' is-invalid' : '' }}"
+            value="{{ old('latitude', $r->latitude ?? '') }}" placeholder="13.756331">
+        @error('latitude')
+            <div class="invalid-feedback d-block">{{ $message }}</div>
+        @enderror
+    </div>
+    <div class="col-md-6 mb-2">
+        <label class="form-label fw-semibold" for="ssi_longitude">
+            Longitude ({{ __('ถ้ามี') }})
+        </label>
+        <input type="text" name="longitude" id="ssi_longitude"
+            class="form-control{{ $errors->has('longitude') ? ' is-invalid' : '' }}"
+            value="{{ old('longitude', $r->longitude ?? '') }}" placeholder="100.501762">
+        @error('longitude')
+            <div class="invalid-feedback d-block">{{ $message }}</div>
+        @enderror
+    </div>
+
+    {{-- 8. ชื่อตัวแทนผู้ว่าจ้าง --}}
+    <div class="col-md-6 mb-2">
+        <label class="form-label fw-semibold" for="ssi_employer_representative">
+            <span class="badge bg-light-primary text-primary me-1">8</span>{{ __('ชื่อตัวแทนผู้ว่าจ้าง') }}
+        </label>
+        <input type="text" name="employer_representative" id="ssi_employer_representative"
+            class="form-control{{ $errors->has('employer_representative') ? ' is-invalid' : '' }}"
+            value="{{ old('employer_representative', $r->employer_representative ?? '') }}"
+            maxlength="255" placeholder="{{ __('ชื่อ-นามสกุล ผู้ประสานงาน / ตัวแทนผู้ว่าจ้าง') }}">
+        @error('employer_representative')
+            <div class="invalid-feedback d-block">{{ $message }}</div>
+        @enderror
+    </div>
+
+    {{-- 9. เบอร์ติดต่อ --}}
+    <div class="col-md-6 mb-2">
+        <label class="form-label fw-semibold" for="ssi_contact_phone">
+            <span class="badge bg-light-primary text-primary me-1">9</span>{{ __('เบอร์ติดต่อ') }}
+        </label>
+        <input type="text" name="contact_phone" id="ssi_contact_phone"
+            class="form-control{{ $errors->has('contact_phone') ? ' is-invalid' : '' }}"
+            value="{{ $defaultPhone }}" maxlength="64" placeholder="{{ __('เช่น 08x-xxx-xxxx') }}">
+        @error('contact_phone')
+            <div class="invalid-feedback d-block">{{ $message }}</div>
+        @enderror
+    </div>
+
+    {{-- 2. รายละเอียดเพิ่มเติม --}}
+    <div class="col-12 mb-2">
+        <label class="form-label fw-semibold" for="ssi_survey_result_notes">
+            <span class="badge bg-light-primary text-primary me-1">2</span>{{ __('รายละเอียดเพิ่มเติม') }}
+        </label>
+        <textarea name="survey_result_notes" id="ssi_survey_result_notes" rows="3"
+            class="form-control{{ $errors->has('survey_result_notes') ? ' is-invalid' : '' }}"
+            placeholder="{{ __('ระบุความต้องการเบื้องต้นของลูกค้า ช่วงเวลาที่สะดวกเข้าสำรวจ หรือข้อมูลเพิ่มเติมสำหรับฝ่ายปฏิบัติการ') }}">{{ old('survey_result_notes', $r->survey_result_notes ?? '') }}</textarea>
+        @error('survey_result_notes')
+            <div class="invalid-feedback d-block">{{ $message }}</div>
+        @enderror
+    </div>
 </div>
+
 <script>
     (function () {
         var thaiMonths = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
@@ -38,72 +257,7 @@
             var day = m[3];
             preview.textContent = '{{ __('วันที่เลือก') }}: ' + day + ' ' + (thaiMonths[monthIdx] || m[2]) + ' ' + yearTh;
         }
-        document.addEventListener('DOMContentLoaded', function () {
-            var input = document.getElementById('ssi_survey_date');
-            if (!input) return;
-            input.addEventListener('change', updateSurveyDateThaiPreview);
-            input.addEventListener('input', updateSurveyDateThaiPreview);
-            updateSurveyDateThaiPreview();
-        });
-    })();
-</script>
-<div class="mb-3">
-    <label class="form-label">{{ __('ssi_field_location') }}</label>
-    {{ Form::textarea('location', old('location', $r->location ?? ''), ['class' => 'form-control', 'rows' => 2]) }}
-</div>
-<div class="row">
-    <div class="col-md-6 mb-3">
-        <label class="form-label">{{ __('ssi_field_employer_representative') }}</label>
-        {{ Form::text('employer_representative', old('employer_representative', $r->employer_representative ?? ''), ['class' => 'form-control']) }}
-    </div>
-    <div class="col-md-6 mb-3">
-        <label class="form-label">{{ __('ssi_field_representative_phone') }}</label>
-        {{ Form::text('representative_phone', old('representative_phone', $r->representative_phone ?? ''), ['class' => 'form-control']) }}
-    </div>
-</div>
-<div class="row">
-    <div class="col-md-6 mb-3">
-        <label class="form-label">{{ __('ssi_field_contact_person') }}</label>
-        {{ Form::text('contact_person', old('contact_person', $r->contact_person ?? ''), ['class' => 'form-control']) }}
-    </div>
-    <div class="col-md-6 mb-3">
-        <label class="form-label">{{ __('ssi_field_contact_phone') }}</label>
-        {{ Form::text('contact_phone', old('contact_phone', $r->contact_phone ?? ''), ['class' => 'form-control']) }}
-    </div>
-</div>
 
-<hr class="my-4">
-<p class="small text-muted mb-3">{{ __('site survey info title') }}</p>
-
-@php
-    $selectedEstablishmentType = (string) old('establishment_type', $r->establishment_type ?? '');
-    $placeTypeOptions = \App\Models\WebsiteQuoteRequest::PLACE_TYPES;
-    $presetPlaceTypeOptions = array_diff_key($placeTypeOptions, ['อื่นๆ' => '']);
-    $isOtherEstablishmentType = $selectedEstablishmentType === 'อื่นๆ' || ($selectedEstablishmentType !== '' && !array_key_exists($selectedEstablishmentType, $presetPlaceTypeOptions));
-    $selectEstablishmentValue = $isOtherEstablishmentType ? 'อื่นๆ' : $selectedEstablishmentType;
-    $otherEstablishmentVal = (string) old('establishment_type_other', ($isOtherEstablishmentType && $selectedEstablishmentType !== 'อื่นๆ') ? $selectedEstablishmentType : '');
-@endphp
-<div class="mb-3">
-    <label class="form-label"><span class="me-1">1.</span>{{ __('ssi_q1') }}</label>
-    <select name="establishment_type" id="ssi_establishment_type" class="form-control basic-select" data-placeholder="{{ __('เลือกประเภทสถานที่') }}">
-        <option value="">{{ __('เลือกประเภทสถานที่') }}</option>
-        @foreach ($placeTypeOptions as $ptKey => $ptLabel)
-            <option value="{{ $ptKey }}" @selected($selectEstablishmentValue === (string) $ptKey)>{{ __($ptLabel) }}</option>
-        @endforeach
-    </select>
-    <div id="ssi_establishment_type_other_wrap" class="mt-2{{ $isOtherEstablishmentType ? '' : ' d-none' }}">
-        <input type="text" name="establishment_type_other" id="ssi_establishment_type_other"
-            class="form-control{{ $errors->has('establishment_type_other') ? ' is-invalid' : '' }}"
-            value="{{ $otherEstablishmentVal }}" maxlength="500"
-            placeholder="{{ __('ระบุประเภทสถานที่อื่นๆ') }}"
-            {{ $isOtherEstablishmentType ? 'required' : 'disabled' }}>
-        @error('establishment_type_other')
-            <div class="invalid-feedback d-block">{{ $message }}</div>
-        @enderror
-    </div>
-</div>
-<script>
-    (function () {
         function syncSsiPlaceTypeOther() {
             var sel = document.getElementById('ssi_establishment_type');
             var wrap = document.getElementById('ssi_establishment_type_other_wrap');
@@ -117,137 +271,24 @@
                 setTimeout(function () { inp.focus(); }, 50);
             }
         }
+
         document.addEventListener('DOMContentLoaded', function () {
+            var dateInput = document.getElementById('ssi_survey_date');
+            if (dateInput) {
+                dateInput.addEventListener('change', updateSurveyDateThaiPreview);
+                dateInput.addEventListener('input', updateSurveyDateThaiPreview);
+                updateSurveyDateThaiPreview();
+            }
+
             var sel = document.getElementById('ssi_establishment_type');
-            if (!sel) return;
-            sel.addEventListener('change', syncSsiPlaceTypeOther);
-            if (window.jQuery) {
-                window.jQuery(sel).on('change select2:select', syncSsiPlaceTypeOther);
+            if (sel) {
+                sel.addEventListener('change', syncSsiPlaceTypeOther);
+                if (window.jQuery) {
+                    window.jQuery(sel).on('change select2:select', syncSsiPlaceTypeOther);
+                }
             }
         });
     })();
 </script>
-<div class="mb-3">
-    <label class="form-label"><span class="me-1">2.</span>{{ __('ssi_q2') }}</label>
-    {{ Form::text('area_size', old('area_size', $r->area_size ?? ''), ['class' => 'form-control']) }}
-</div>
-<div class="mb-3">
-    <label class="form-label"><span class="me-1">3.</span>{{ __('ssi_q3') }}</label>
-    {{ Form::textarea('building_percentage_info', old('building_percentage_info', $r->building_percentage_info ?? ''), ['class' => 'form-control', 'rows' => 2]) }}
-</div>
-<div class="mb-3">
-    <label class="form-label"><span class="me-1">4.</span>{{ __('ssi_q4') }}</label>
-    {{ Form::textarea('entrance_exit_info', old('entrance_exit_info', $r->entrance_exit_info ?? ''), ['class' => 'form-control', 'rows' => 2]) }}
-</div>
-<div class="mb-3">
-    <label class="form-label"><span class="me-1">5.</span>{{ __('ssi_q5') }}</label>
-    {{ Form::textarea('restricted_areas', old('restricted_areas', $r->restricted_areas ?? ''), ['class' => 'form-control', 'rows' => 2]) }}
-</div>
-<div class="mb-3">
-    <label class="form-label"><span class="me-1">6.</span>{{ __('ssi_q6') }}</label>
-    {{ Form::text('fence_wall_details', old('fence_wall_details', $r->fence_wall_details ?? ''), ['class' => 'form-control']) }}
-</div>
-<div class="mb-3">
-    <label class="form-label"><span class="me-1">7.</span>{{ __('ssi_q7') }}</label>
-    {{ Form::text('building_count', old('building_count', $r->building_count ?? ''), ['class' => 'form-control']) }}
-</div>
-<div class="mb-3">
-    <label class="form-label"><span class="me-1">8.</span>{{ __('ssi_q8') }}</label>
-    {{ Form::text('energy_source', old('energy_source', $r->energy_source ?? ''), ['class' => 'form-control']) }}
-</div>
-<div class="mb-3">
-    <label class="form-label"><span class="me-1">9.</span>{{ __('ssi_q9') }}</label>
-    {{ Form::text('resident_employee_count', old('resident_employee_count', $r->resident_employee_count ?? ''), ['class' => 'form-control']) }}
-</div>
-<div class="mb-3">
-    <label class="form-label"><span class="me-1">10.</span>{{ __('ssi_q10') }}</label>
-    {{ Form::text('security_guard_count', old('security_guard_count', $r->security_guard_count ?? ''), ['class' => 'form-control']) }}
-</div>
-<div class="mb-3">
-    <label class="form-label"><span class="me-1">11.</span>{{ __('ssi_q11') }}</label>
-    {{ Form::text('property_loss_history', old('property_loss_history', $r->property_loss_history ?? ''), ['class' => 'form-control']) }}
-</div>
-<div class="mb-3">
-    <label class="form-label"><span class="me-1">12.</span>{{ __('ssi_q12') }}</label>
-    {{ Form::text('internal_construction_status', old('internal_construction_status', $r->internal_construction_status ?? ''), ['class' => 'form-control']) }}
-</div>
-<div class="mb-3">
-    <label class="form-label"><span class="me-1">13.</span>{{ __('ssi_q13') }}</label>
-    {{ Form::textarea('external_connection_details', old('external_connection_details', $r->external_connection_details ?? ''), ['class' => 'form-control', 'rows' => 2]) }}
-</div>
-<div class="mb-3">
-    <label class="form-label"><span class="me-1">14.</span>{{ __('ssi_q14') }}</label>
-    {{ Form::textarea('local_influence_impact', old('local_influence_impact', $r->local_influence_impact ?? ''), ['class' => 'form-control', 'rows' => 2]) }}
-</div>
-<div class="mb-3">
-    <label class="form-label"><span class="me-1">15.</span>{{ __('ssi_q15') }}</label>
-    {{ Form::textarea('establishment_policy', old('establishment_policy', $r->establishment_policy ?? ''), ['class' => 'form-control', 'rows' => 3]) }}
-</div>
 
-<hr class="my-4">
-<h6 class="mb-3">{{ __('site survey info section security') }}</h6>
-
-<div class="mb-3">
-    <label class="form-label"><span class="me-1">16.</span>{{ __('ssi_q16') }}</label>
-    {{ Form::textarea('barrier_use', old('barrier_use', $r->barrier_use ?? ''), ['class' => 'form-control', 'rows' => 2]) }}
-</div>
-<div class="mb-3">
-    <label class="form-label"><span class="me-1">17.</span>{{ __('ssi_q17') }}</label>
-    {{ Form::textarea('lighting', old('lighting', $r->lighting ?? ''), ['class' => 'form-control', 'rows' => 2]) }}
-</div>
-<div class="mb-3">
-    <label class="form-label"><span class="me-1">18.</span>{{ __('ssi_q18') }}</label>
-    {{ Form::textarea('communication', old('communication', $r->communication ?? ''), ['class' => 'form-control', 'rows' => 2]) }}
-</div>
-<div class="mb-3">
-    <label class="form-label"><span class="me-1">19.</span>{{ __('ssi_q19') }}</label>
-    {{ Form::textarea('alarm_system', old('alarm_system', $r->alarm_system ?? ''), ['class' => 'form-control', 'rows' => 2]) }}
-</div>
-<div class="mb-3">
-    <label class="form-label"><span class="me-1">20.</span>{{ __('ssi_q20') }}</label>
-    {{ Form::textarea('training_focus', old('training_focus', $r->training_focus ?? ''), ['class' => 'form-control', 'rows' => 2]) }}
-</div>
-<div class="mb-3">
-    <label class="form-label"><span class="me-1">21.</span>{{ __('ssi_q21') }}</label>
-    {{ Form::textarea('person_vehicle_control', old('person_vehicle_control', $r->person_vehicle_control ?? ''), ['class' => 'form-control', 'rows' => 2]) }}
-</div>
-<div class="mb-3">
-    <label class="form-label"><span class="me-1">22.</span>{{ __('ssi_q22') }}</label>
-    {{ Form::textarea('inspection_measures', old('inspection_measures', $r->inspection_measures ?? ''), ['class' => 'form-control', 'rows' => 3]) }}
-</div>
-<div class="mb-3">
-    <label class="form-label"><span class="me-1">23.</span>{{ __('ssi_q23') }}</label>
-    {{ Form::textarea('record_keeping', old('record_keeping', $r->record_keeping ?? ''), ['class' => 'form-control', 'rows' => 3]) }}
-</div>
-<div class="mb-3">
-    <label class="form-label"><span class="me-1">24.</span>{{ __('ssi_q24') }}</label>
-    {{ Form::textarea('vulnerable_points', old('vulnerable_points', $r->vulnerable_points ?? ''), ['class' => 'form-control', 'rows' => 3]) }}
-</div>
-<div class="mb-3">
-    <label class="form-label"><span class="me-1">25.</span>{{ __('ssi_q25') }}</label>
-    @if ($r && $r->location_map_path)
-        @php $mapUrl = \Illuminate\Support\Facades\Storage::disk('public')->url($r->location_map_path); @endphp
-        <div class="mb-2"><img src="{{ $mapUrl }}" alt="" class="img-fluid border rounded" style="max-height: 200px;"></div>
-    @endif
-    <input type="file" name="location_map" class="form-control" accept="image/jpeg,image/png,image/webp,image/jpg">
-    @if ($r && $r->location_map_path)
-        <div class="form-check mt-2">
-            {{ Form::checkbox('remove_location_map', '1', old('remove_location_map'), ['class' => 'form-check-input', 'id' => 'ssi_remove_map']) }}
-            <label class="form-check-label" for="ssi_remove_map">{{ __('site survey info remove map') }}</label>
-        </div>
-    @endif
-</div>
-
-<hr class="my-4">
-<div class="mb-3">
-    <label class="form-label">{{ __('ssi_field_surveyor_name') }}</label>
-    {{ Form::text('surveyor_name', old('surveyor_name', $r->surveyor_name ?? ''), ['class' => 'form-control']) }}
-</div>
-<div class="mb-2">
-    <label class="form-label d-block">{{ __('site survey info surveyor signature') }}</label>
-    <p class="small text-muted mb-1">{{ __('csf_signature_pad_hint') }}</p>
-    @include('partials.signature-pad-inline', [
-        'roleKey' => 'surveyor',
-        'existingPath' => $r->surveyor_signature_image ?? null,
-    ])
-</div>
+@include('marketing.partials.client-picker-modal')

@@ -26,6 +26,36 @@
     @php
         $execStatusCode = $contract->executive_approval_status ?: 'draft';
         $signStatusCode = $contract->customer_sign_status ?: 'pending';
+        $u = auth()->user();
+        $uType = strtolower(trim((string) ($u->type ?? '')));
+        $isAdmin = in_array($uType, ['super admin', 'owner'], true)
+            || (method_exists($u, 'hasAnyRole') && $u->hasAnyRole(['super admin', 'owner']));
+        $isMarketingRole = in_array($uType, ['marketing', 'marketing manager', 'หัวหน้าฝ่ายการตลาด'], true)
+            || str_contains($uType, 'marketing')
+            || (method_exists($u, 'hasAnyRole') && $u->hasAnyRole(['Marketing', 'Test - Marketing (MK)', 'Marketing Manager', 'Test - Marketing Manager']));
+        $isCeoOnly = !$isAdmin && !$isMarketingRole && (
+            $uType === 'ceo'
+            || str_contains($uType, 'ceo')
+            || (method_exists($u, 'hasAnyRole') && $u->hasAnyRole(['CEO', 'Test - CEO']))
+            || \App\Services\Marketing\MarketingWorkflowLogService::isExecutive($u)
+        );
+        $isContractPendingApproval = $contract->isPendingApproval();
+        $isApprovalLocked = $contract->isApprovalLocked();
+        $canEditContract = !$isCeoOnly
+            && !$isContractPendingApproval
+            && !$isApprovalLocked
+            && (Gate::check('edit security employment contract')
+                || (Gate::check('manage marketing workspace')
+                    && (in_array($execStatusCode, ['draft', 'mk_manager_rejected', 'executive_rejected', 'rejected'], true) || $signStatusCode === 'revision_requested')));
+        $canDeleteContract = !$isCeoOnly
+            && !$isContractPendingApproval
+            && !$isApprovalLocked
+            && $contract->status === 'draft'
+            && Gate::check('delete security employment contract');
+        $contractTotalGuards = $contract->items->sum('total_count')
+            ?: (($contract->head_count ?? 0) + ($contract->guard_count ?? 0))
+            ?: ($contract->quotation?->total_guards ?? 0);
+
         $execStatusMap = [
             'draft' => [__('ฉบับร่าง'), 'secondary'],
             'pending' => [__('รอดำเนินการ'), 'warning'],
@@ -33,6 +63,7 @@
             'mk_manager_rejected' => [__('หัวหน้าการตลาดส่งกลับแก้ไข'), 'danger'],
             'pending_executive' => [__('รอผู้บริหารอนุมัติ'), 'warning'],
             'approved' => [__('ผู้บริหารอนุมัติแล้ว'), 'success'],
+            'executive_rejected' => [__('ผู้บริหารส่งกลับแก้ไข'), 'danger'],
             'rejected' => [__('ผู้บริหารส่งกลับแก้ไข'), 'danger'],
         ];
         $signStatusMap = [
@@ -176,6 +207,18 @@
                             <span class="text-muted">{{ __('เลขที่สัญญา') }}</span>
                             <strong>{{ $contract->contract_no }}</strong>
                         </li>
+                        @if ($contract->quotation)
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <span class="text-muted">{{ __('ใบเสนอราคาอ้างอิง') }}</span>
+                            <a href="{{ route('marketing.v24.quotation.show', $contract->quotation->id) }}" class="badge bg-light-primary text-primary text-decoration-none">
+                                {{ $contract->quotation->quotation_prefix_id ?: ('#' . $contract->quotation->id) }}
+                            </a>
+                        </li>
+                        @endif
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span class="text-muted">{{ __('กำลังพลรวม') }}</span>
+                            <strong>{{ $contractTotalGuards ?: '-' }} {{ __('นาย') }}</strong>
+                        </li>
                         <li class="list-group-item d-flex justify-content-between">
                             <span class="text-muted">{{ __('วันที่ทำสัญญา') }}</span>
                             <span>{{ $contract->contract_date?->format('d/m/Y') }}</span>
@@ -238,7 +281,7 @@
                         </div>
                     </div>
 
-                    @if (Gate::check('edit security employment contract'))
+                    @if (!$isCeoOnly && !$isContractPendingApproval && Gate::check('edit security employment contract'))
                         <form action="{{ route('security-employment-contract.attachments', encrypt($contract->id)) }}" method="POST" enctype="multipart/form-data" class="border-top pt-3 mb-3">
                             @csrf
                             <div class="mb-2">
@@ -282,7 +325,7 @@
                 </div>
             </div>
 
-            @if (Gate::check('create security employment contract'))
+            @if (!$isCeoOnly && Gate::check('create security employment contract'))
             <div class="card mb-3">
                 <div class="card-header"><h5 class="mb-0"><i class="ti ti-copy me-1"></i> {{ __('คัดลอก / ต่ออายุสัญญา') }}</h5></div>
                 <div class="card-body d-grid gap-2">
@@ -315,7 +358,7 @@
                     <a href="{{ route('security-employment-contract.print', encrypt($contract->id)) }}" target="_blank" class="btn btn-primary">
                         <i class="ti ti-printer me-1"></i> {{ __('ดูแบบพิมพ์') }}
                     </a>
-                    @if ($contract->status === 'draft' && Gate::check('edit security employment contract') && \Illuminate\Support\Facades\Route::has('security-employment-contract.confirm-open-site'))
+                    @if (!$isCeoOnly && $contract->canOpenSite() && $contract->status === 'draft' && Gate::check('edit security employment contract') && \Illuminate\Support\Facades\Route::has('security-employment-contract.confirm-open-site'))
                         <form action="{{ route('security-employment-contract.confirm-open-site', $contract->id) }}" method="POST" class="d-grid">
                             @csrf
                             <button type="submit" class="btn btn-success" onclick="return confirm('{{ __('ยืนยันสัญญาและสร้างใบขอกำลังพลพร้อมแจ้งเตือน OP/HR ใช่หรือไม่?') }}');">
@@ -323,13 +366,13 @@
                             </button>
                         </form>
                     @endif
-                    @if (Gate::check('edit security employment contract'))
+                    @if ($canEditContract)
                         <a href="{{ route('security-employment-contract.edit', encrypt($contract->id)) }}" class="btn btn-outline-secondary">
                             <i class="ti ti-edit me-1"></i> {{ __('แก้ไข') }}
                         </a>
                     @endif
-                    @if ($contract->status === 'published' && Gate::check('edit security employment contract'))
-                        @if (\Illuminate\Support\Facades\Route::has('marketing.revisions.revise'))
+                    @if (!$isCeoOnly && $contract->status === 'published' && Gate::check('edit security employment contract'))
+                        @if (!$isApprovalLocked && \Illuminate\Support\Facades\Route::has('marketing.revisions.revise'))
                             <form action="{{ route('marketing.revisions.revise', ['docType' => 'security_employment_contract', 'id' => $contract->id]) }}" method="POST" class="border-top pt-2 mt-1 d-grid gap-2">
                                 @csrf
                                 <input type="text" name="reason" class="form-control form-control-sm" placeholder="{{ __('เหตุผลการออกฉบับแก้ไข') }}">
@@ -348,7 +391,7 @@
                             </form>
                         @endif
                     @endif
-                    @if ($contract->status === 'draft' && Gate::check('delete security employment contract'))
+                    @if ($canDeleteContract)
                         {!! Form::open(['method' => 'DELETE', 'route' => ['security-employment-contract.destroy', encrypt($contract->id)], 'class' => 'd-grid']) !!}
                         <a href="#" class="btn btn-outline-danger confirm_dialog">
                             <i class="ti ti-trash me-1"></i> {{ __('ลบ') }}

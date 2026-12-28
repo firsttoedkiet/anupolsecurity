@@ -328,8 +328,15 @@
             </div>
         </div>
 
-        <div class="mb-3 text-end">
-            {{ Form::submit(__('อัปเดต'), ['class' => 'btn btn-secondary btn-rounded']) }}
+        <div class="card">
+            <div class="card-body d-flex justify-content-end align-items-center gap-2 py-3">
+                <a href="{{ route('quotation.show', encrypt($quotation->id)) }}" class="btn btn-outline-secondary">
+                    <i class="ti ti-x me-1"></i>{{ __('ยกเลิก') }}
+                </a>
+                <button type="submit" class="btn btn-success px-4">
+                    <i class="ti ti-device-floppy me-1"></i>{{ __('บันทึก') }}
+                </button>
+            </div>
         </div>
         {{ Form::close() }}
 
@@ -342,11 +349,11 @@
                 <p class="text-muted small mb-3">{{ __('ลงลายเซ็นได้ครบ 3 ช่องตามเอกสาร หรือเฉพาะช่องที่ต้องการ') }}</p>
                 <div class="mb-3">
                     <label class="form-label small fw-semibold">{{ __('1. ผู้เสนอราคา') }}</label>
-                    @include('partials.signature-pad-inline', ['roleKey' => 'proposer', 'existingPath' => $quotation->sign_proposer])
+                    @include('partials.approver-signature-pad', ['documentClass' => \App\Models\Quotation::class, 'document' => $quotation, 'roleKey' => 'proposer', 'existingPath' => $quotation->sign_proposer])
                 </div>
                 <div class="mb-3">
                     <label class="form-label small fw-semibold">{{ __('2. กรรมการผู้จัดการ') }}</label>
-                    @include('partials.signature-pad-inline', ['roleKey' => 'managing_director', 'existingPath' => $quotation->sign_managing_director])
+                    @include('partials.approver-signature-pad', ['documentClass' => \App\Models\Quotation::class, 'document' => $quotation, 'roleKey' => 'managing_director', 'existingPath' => $quotation->sign_managing_director])
                 </div>
                 <div class="mb-3">
                     <label class="form-label small fw-semibold">{{ __('3. ผู้ยืนยันการสั่งจ้าง') }}</label>

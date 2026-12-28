@@ -7,6 +7,8 @@ use App\Models\GuardType;
 use App\Models\Quotation;
 use App\Models\QuotationItem;
 use App\Models\User;
+use App\Models\MarketingWorkflowLog;
+use App\Services\Marketing\ApproverSignatureService;
 use App\Services\QuotationSignatureImageService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -22,19 +24,70 @@ class QuotationController extends Controller
     ) {
     }
 
-    public function index()
+    public function index(Request $request)
     {
         if (!\Auth::user()->can('manage quotation')) {
             return redirect()->back()->with('error', __('Permission denied.'));
         }
 
-        $query = Quotation::where('parent_id', parentId())->with('client', 'items');
+        $filters = $request->validate([
+            'q' => 'nullable|string|max:100',
+            'date_from' => 'nullable|date',
+            'date_to' => 'nullable|date|after_or_equal:date_from',
+            'status' => 'nullable|string|max:30',
+        ], [
+            'date_to.after_or_equal' => __('วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่มต้น'),
+        ]) + ['q' => null, 'date_from' => null, 'date_to' => null, 'status' => null];
+
+        $query = Quotation::where('parent_id', parentId());
         if (auth()->user()->type == 'client') {
             $query->where('client_id', auth()->user()->id);
         }
-        $quotations = $query->orderBy('id', 'desc')->paginate(datatableListPerPage())->withQueryString();
+        if ($filters['q'] !== null) {
+            $like = '%' . addcslashes($filters['q'], '%_\\') . '%';
+            $query->where(fn ($q) => $q
+                ->where('quotation_prefix_id', 'like', $like)
+                ->orWhere('customer_name', 'like', $like)
+                ->orWhere('work_location', 'like', $like)
+                ->orWhereHas('client', fn ($c) => $c->where('name', 'like', $like)));
+        }
+        if ($filters['date_from']) {
+            $query->whereDate('created_at', '>=', $filters['date_from']);
+        }
+        if ($filters['date_to']) {
+            $query->whereDate('created_at', '<=', $filters['date_to']);
+        }
 
-        return view('quotation.index', compact('quotations'));
+        // จัดกลุ่มสถานะด้วยกฎเดียวกับป้ายในตาราง ตัวเลขบนแท็บจึงตรงกับรายการเสมอ
+        $idsByStatus = (clone $query)->get(['id', 'approval_status', 'customer_status'])
+            ->groupBy(fn (Quotation $quotation) => $quotation->listStatusKey())
+            ->map->modelKeys();
+        $statusLabels = Quotation::listStatusLabels();
+        $activeStatus = isset($statusLabels[$filters['status']]) ? $filters['status'] : 'all';
+        if ($activeStatus !== 'all') {
+            $query->whereIn('id', $idsByStatus->get($activeStatus, []));
+        }
+
+        $quotations = $query->with('client', 'items', 'creator')
+            ->orderByDesc('id')
+            ->paginate(datatableListPerPage())
+            ->withQueryString();
+
+        // ใบที่สร้างก่อนมีคอลัมน์ created_by ใช้ผู้ส่งตรวจคนแรกแทน
+        $submitters = MarketingWorkflowLog::where('parent_id', parentId())
+            ->where('subject_type', 'quotation')
+            ->whereIn('subject_id', $quotations->whereNull('created_by')->pluck('id'))
+            ->orderByDesc('id')
+            ->pluck('actor_name', 'subject_id');
+
+        return view('quotation.index', [
+            'quotations' => $quotations,
+            'filters' => $filters,
+            'activeStatus' => $activeStatus,
+            'statusLabels' => $statusLabels,
+            'statusCounts' => $idsByStatus->map(fn (array $ids) => count($ids))->all(),
+            'submitters' => $submitters,
+        ]);
     }
 
     public function create()
@@ -366,6 +419,9 @@ class QuotationController extends Controller
 
         $id = Crypt::decrypt($id);
         $quotation = Quotation::with('items')->findOrFail($id);
+        if ($lockError = $this->quotationEditLockMessage($quotation)) {
+            return redirect()->back()->with('error', $lockError);
+        }
         $guardTypes = GuardType::where('parent_id', parentId())->orderBy('id')->get()->pluck('name', 'id')->prepend('', __('Select Position'));
         $workingDayOptions = quotationWorkingDayOptions();
         $workingHoursOptions = quotationWorkingHoursOptions();
@@ -378,6 +434,12 @@ class QuotationController extends Controller
     {
         if (!\Auth::user()->can('edit quotation')) {
             return redirect()->back()->with('error', __('Permission denied.'));
+        }
+
+        $id = Crypt::decrypt($id);
+        $quotation = Quotation::findOrFail($id);
+        if ($lockError = $this->quotationEditLockMessage($quotation)) {
+            return redirect()->back()->with('error', $lockError);
         }
 
         $validator = \Validator::make($request->all(), [
@@ -393,9 +455,6 @@ class QuotationController extends Controller
         if ($validator->fails()) {
             return redirect()->back()->with('error', $validator->getMessageBag()->first());
         }
-
-        $id = Crypt::decrypt($id);
-        $quotation = Quotation::findOrFail($id);
         if ($request->has('client_id')) {
             $clientUserId = (int) $request->input('client_id', 0);
             if ($clientUserId > 0 && User::where('id', $clientUserId)->where('type', 'client')->exists()) {
@@ -483,6 +542,7 @@ class QuotationController extends Controller
         }
 
         $quotation = Quotation::where('parent_id', parentId())->findOrFail(Crypt::decrypt($id));
+        app(ApproverSignatureService::class)->authorizeRequest($request, Quotation::class, $quotation);
 
         try {
             $this->quotationSignatureImageService->syncInlineSignatures($quotation, $request);
@@ -508,6 +568,9 @@ class QuotationController extends Controller
         $quotation = Quotation::find($id);
 
         if ($quotation) {
+            if ($lockError = $this->quotationDeleteLockMessage($quotation)) {
+                return redirect()->back()->with('error', $lockError);
+            }
             $this->quotationSignatureImageService->deleteSignatureFiles($quotation);
             QuotationItem::where('quotation_id', $id)->delete();
             $quotation->delete();
@@ -515,6 +578,29 @@ class QuotationController extends Controller
         }
 
         return redirect()->back()->with('error', __('Quotation not found.'));
+    }
+
+    private function quotationEditLockMessage(Quotation $quotation): ?string
+    {
+        $status = (string) ($quotation->approval_status ?: 'draft');
+        if (in_array($status, ['pending_mk_manager', 'pending_executive'], true)) {
+            return __('ไม่สามารถแก้ไขใบเสนอราคาได้ขณะอยู่ระหว่างรอตรวจสอบหรือรออนุมัติ');
+        }
+        if ($status === 'approved') {
+            return __('ไม่สามารถแก้ไขใบเสนอราคาที่ผู้บริหารอนุมัติแล้วได้');
+        }
+
+        return null;
+    }
+
+    private function quotationDeleteLockMessage(Quotation $quotation): ?string
+    {
+        $status = (string) ($quotation->approval_status ?: 'draft');
+        if (in_array($status, ['pending_mk_manager', 'pending_executive', 'approved'], true)) {
+            return __('ไม่สามารถลบใบเสนอราคาได้ขณะอยู่ระหว่างรออนุมัติหรืออนุมัติแล้ว');
+        }
+
+        return null;
     }
 
     /**

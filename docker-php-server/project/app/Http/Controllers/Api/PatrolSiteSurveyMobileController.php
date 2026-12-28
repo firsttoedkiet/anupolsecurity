@@ -76,7 +76,8 @@ class PatrolSiteSurveyMobileController extends Controller
             'status' => (string) ($sv->status ?: 'draft'),
             'status_label' => $statusLabels[$sv->status] ?? (string) $sv->status,
             'is_submitted' => in_array($sv->status, ['patrol_completed', 'returned'], true),
-            'can_accept' => in_array($sv->status, ['patrol_assigned', 'patrol_returned'], true),
+            'can_accept' => in_array($sv->status, ['patrol_assigned', 'patrol_returned'], true)
+                && (int) $sv->patrol_user_id === (int) auth()->id(),
             'appointment_at' => $sv->appointment_at ? Carbon::parse($sv->appointment_at)->format('d/m/Y H:i') : null,
             'patrol_submitted_at' => $sv->patrol_submitted_at ? Carbon::parse($sv->patrol_submitted_at)->format('d/m/Y H:i') : null,
             'patrol_user_name' => $sv->patrolUser?->name ?? null,
@@ -178,6 +179,12 @@ class PatrolSiteSurveyMobileController extends Controller
             $query->where('patrol_user_id', (int) $user->id);
         }
         $survey = $query->findOrFail($id);
+        if ((int) $survey->patrol_user_id !== (int) $user->id) {
+            return response()->json([
+                'success' => false,
+                'message' => __('เฉพาะสายตรวจที่ได้รับมอบหมายงานนี้เท่านั้นที่สามารถรับงานและบันทึกผลสำรวจได้'),
+            ], 403);
+        }
 
         if (in_array($survey->status, ['patrol_completed', 'returned'], true)) {
             return response()->json(['success' => false, 'message' => 'ใบสำรวจนี้ส่งผลเรียบร้อยแล้ว'], 422);
@@ -185,9 +192,6 @@ class PatrolSiteSurveyMobileController extends Controller
 
         $fromStatus = (string) $survey->status;
         $survey->status = 'in_progress';
-        if (empty($survey->patrol_user_id)) {
-            $survey->patrol_user_id = (int) $user->id;
-        }
         $survey->save();
 
         $this->workflowLog->record(
@@ -220,6 +224,12 @@ class PatrolSiteSurveyMobileController extends Controller
             $query->where('patrol_user_id', (int) $user->id);
         }
         $survey = $query->findOrFail($id);
+        if ((int) $survey->patrol_user_id !== (int) $user->id) {
+            return response()->json([
+                'success' => false,
+                'message' => __('เฉพาะสายตรวจที่ได้รับมอบหมายงานนี้เท่านั้นที่สามารถรับงานและบันทึกผลสำรวจได้'),
+            ], 403);
+        }
 
         if (in_array($survey->status, ['patrol_completed', 'returned'], true)) {
             return response()->json([

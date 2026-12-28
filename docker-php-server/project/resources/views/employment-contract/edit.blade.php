@@ -23,9 +23,16 @@
                     </span>
                 </div>
                 <div class="card-body">
-                    <div class="alert alert-light border mb-3 py-2 d-flex align-items-center gap-2">
-                        <i class="ti ti-info-circle text-primary"></i>
-                        <span>{{ __('เลขที่สัญญา') }}: <strong>{{ $contract->contract_no }}</strong></span>
+                    <div class="alert alert-light border mb-3 py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="ti ti-info-circle text-primary"></i>
+                            <span>{{ __('เลขที่สัญญา') }}: <strong>{{ $contract->contract_no }}</strong></span>
+                        </div>
+                        @if (!empty($contract->quotation_id))
+                            <span class="badge bg-light-primary text-primary border">
+                                <i class="ti ti-file-invoice me-1"></i>{{ __('ดึงข้อมูลจากใบเสนอราคา') }}: {{ optional($contract->quotation)->quotation_prefix_id ?: ('#' . $contract->quotation_id) }} ({{ __('แก้ไขรายละเอียดได้ทั้งหมด') }})
+                            </span>
+                        @endif
                     </div>
                     @include('employment-contract.form')
                 </div>
@@ -46,19 +53,31 @@
                             <small class="text-muted d-block mt-1">{{ __('ระบบจะสร้างใบวางบิล / แจ้งหนี้ (invoice-new) อัตโนมัติเมื่อบันทึกเป็นสถานะเผยแพร่เท่านั้น (ถ้ายังไม่มีใบที่ผูกกับสัญญานี้)') }}</small>
                         @endcan
                     </div>
-                    @can('create invoice-new')
                     <div class="form-group mb-3">
-                        {{ Form::label('invoice_note', __('หมายเหตุใบวางบิล (ถ้ามี)'), ['class' => 'form-label']) }}
-                        {{ Form::textarea('invoice_note', old('invoice_note', $contract->invoice_note), ['class' => 'form-control', 'rows' => 3, 'maxlength' => 2000, 'placeholder' => __('จะแสดงใน Notes ของกลุ่มรายการบนใบวางบิลที่สร้างอัตโนมัติ')]) }}
+                        {{ Form::label('invoice_note', __('เงื่อนไขเพิ่มเติม / หมายเหตุสัญญาและใบวางบิล (ถ้ามี)'), ['class' => 'form-label']) }}
+                        {{ Form::textarea('invoice_note', old('invoice_note', $contract->invoice_note), ['class' => 'form-control', 'rows' => 3, 'maxlength' => 2000, 'placeholder' => __('ระบุเงื่อนไขการให้บริการหรือหมายเหตุเพิ่มเติม (จะแสดงบนใบวางบิลที่สร้างอัตโนมัติด้วย)')]) }}
                         <small class="text-muted">{{ __('ไม่เกิน 2,000 ตัวอักษร') }}</small>
                     </div>
-                    @endcan
                 </div>
                 <div class="card-footer d-flex gap-2">
-                    <button type="submit" class="btn btn-primary flex-fill"><i class="ti ti-device-floppy me-1"></i> {{ __('บันทึก') }}</button>
-                    <a href="{{ route('security-employment-contract.show', encrypt($contract->id)) }}" class="btn btn-light">{{ __('Cancel') }}</a>
+                    <a href="{{ route('security-employment-contract.show', encrypt($contract->id)) }}" class="btn btn-outline-secondary">
+                        <i class="ti ti-x me-1"></i>{{ __('ยกเลิก') }}
+                    </a>
+                    <button type="submit" class="btn btn-success flex-fill">
+                        <i class="ti ti-device-floppy me-1"></i>{{ __('บันทึก') }}
+                    </button>
                 </div>
             </div>
+        </div>
+    </div>
+    <div class="card mt-2 mb-3">
+        <div class="card-body d-flex justify-content-end align-items-center gap-2 py-3">
+            <a href="{{ route('security-employment-contract.show', encrypt($contract->id)) }}" class="btn btn-outline-secondary">
+                <i class="ti ti-x me-1"></i>{{ __('ยกเลิก') }}
+            </a>
+            <button type="submit" class="btn btn-success px-4">
+                <i class="ti ti-device-floppy me-1"></i>{{ __('บันทึก') }}
+            </button>
         </div>
     </div>
     {{ Form::close() }}

@@ -151,6 +151,33 @@
                                 <div class="mkt-kv-label">{{ __('หมายเหตุและสภาพแวดล้อมหน้างานจากสายตรวจ') }}</div>
                                 <div class="mkt-kv-value">{{ $survey->survey_result_notes ?: '-' }}</div>
                             </div>
+                            @if (is_array($survey->equipment_items) && count($survey->equipment_items) > 0)
+                                <div class="col-12">
+                                    <div class="mkt-kv-label mb-1">{{ __('รายการอุปกรณ์ที่สายตรวจเลือกจากคลัง') }}</div>
+                                    <div class="table-responsive">
+                                        <table class="table table-sm table-bordered align-middle mb-0">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th style="width: 50px;" class="text-center">#</th>
+                                                    <th>{{ __('รายการอุปกรณ์') }}</th>
+                                                    <th style="width: 100px;" class="text-center">{{ __('จำนวน') }}</th>
+                                                    <th style="width: 90px;" class="text-center">{{ __('หน่วย') }}</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach ($survey->equipment_items as $eqIdx => $eqItem)
+                                                    <tr>
+                                                        <td class="text-center">{{ $eqIdx + 1 }}</td>
+                                                        <td>{{ $eqItem['name'] ?? '-' }}</td>
+                                                        <td class="text-center fw-semibold">{{ (int) ($eqItem['quantity'] ?? 1) }}</td>
+                                                        <td class="text-center">{{ $eqItem['unit'] ?? __('ชิ้น') }}</td>
+                                                    </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            @endif
                         </div>
                     </div>
 
@@ -302,22 +329,17 @@
 
                         @if ($survey->status === 'patrol_completed')
                             <h6 class="fw-bold small text-success mb-2">{{ __('ตรวจสอบความครบถ้วนของผลสำรวจ') }}</h6>
-                            <form method="POST" action="{{ route('marketing.workflow.survey.op-review', $survey->id) }}">
-                                @csrf
-                                <input type="hidden" name="decision" value="approve">
-                                <input type="text" name="op_review_note" class="form-control form-control-sm mb-2" placeholder="{{ __('หมายเหตุเพิ่มเติม (ไม่บังคับ)') }}">
-                                <button type="submit" class="btn btn-success w-100"><i class="ti ti-circle-check me-1"></i> {{ __('ผลสำรวจครบถ้วน — ส่งให้การตลาด') }}</button>
-                            </form>
-
-                            <details class="mkt-reject-disclosure">
-                                <summary><i class="ti ti-arrow-back-up"></i> {{ __('ข้อมูลไม่ครบถ้วน — ตีกลับสายตรวจ') }}</summary>
-                                <form method="POST" action="{{ route('marketing.workflow.survey.op-review', $survey->id) }}">
-                                    @csrf
-                                    <input type="hidden" name="decision" value="return">
-                                    <textarea name="op_review_note" rows="2" class="form-control form-control-sm mb-2" placeholder="{{ __('ระบุข้อมูลที่ขาดเพื่อให้สายตรวจไปเก็บเพิ่ม *') }}" required></textarea>
-                                    <button type="submit" class="btn btn-sm btn-danger w-100">{{ __('ยืนยันตีกลับสายตรวจ') }}</button>
-                                </form>
-                            </details>
+                            <p class="small text-muted mb-3">
+                                {{ __('ฝ่ายปฏิบัติการสามารถตรวจสอบผลสำรวจที่สายตรวจส่งมา และเลือกยืนยันส่งกลับฝ่ายการตลาด หรือตีกลับให้สายตรวจแก้ไขเพิ่มเติมได้') }}
+                            </p>
+                            <div class="d-grid gap-2">
+                                <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#opApproveSurveyModal">
+                                    <i class="ti ti-circle-check me-1"></i> {{ __('ผลสำรวจครบถ้วน — ส่งให้การตลาด') }}
+                                </button>
+                                <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#opReturnSurveyModal">
+                                    <i class="ti ti-arrow-back-up me-1"></i> {{ __('ข้อมูลไม่ครบถ้วน — ตีกลับสายตรวจ') }}
+                                </button>
+                            </div>
                         @endif
 
                         @if ($survey->status === 'in_progress' || $survey->status === 'patrol_returned')
@@ -339,6 +361,70 @@
         </div>
     </div>
     </div>
+
+    @if ($survey->status === 'patrol_completed')
+        {{-- CMK-14: Approve Survey Confirmation Modal --}}
+        <div class="modal fade" id="opApproveSurveyModal" tabindex="-1" aria-labelledby="opApproveSurveyModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <form method="POST" action="{{ route('marketing.workflow.survey.op-review', $survey->id) }}" class="modal-content">
+                    @csrf
+                    <input type="hidden" name="decision" value="approve">
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-bold text-success" id="opApproveSurveyModalLabel">
+                            <i class="ti ti-circle-check me-1"></i> {{ __('ยืนยันผลสำรวจครบถ้วนและส่งให้ฝ่ายการตลาด') }}
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('ปิด') }}"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="small text-muted mb-3">
+                            {{ __('เมื่อยืนยันแล้ว ผลสำรวจจะถูกส่งกลับไปยังฝ่ายการตลาดเพื่อใช้จัดทำใบเสนอราคาต่อไป') }}
+                        </p>
+                        <div class="mb-0">
+                            <label class="form-label small fw-semibold">{{ __('หมายเหตุเพิ่มเติม (ไม่บังคับ)') }}</label>
+                            <textarea name="op_review_note" rows="3" class="form-control" placeholder="{{ __('ระบุข้อเสนอแนะหรือหมายเหตุเพิ่มเติมถึงฝ่ายการตลาด...') }}"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{{ __('ยกเลิก') }}</button>
+                        <button type="submit" class="btn btn-success">
+                            <i class="ti ti-circle-check me-1"></i> {{ __('ยืนยันส่งให้ฝ่ายการตลาด') }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        {{-- CMK-14: Return Survey to Patrol Confirmation Modal --}}
+        <div class="modal fade" id="opReturnSurveyModal" tabindex="-1" aria-labelledby="opReturnSurveyModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <form method="POST" action="{{ route('marketing.workflow.survey.op-review', $survey->id) }}" class="modal-content">
+                    @csrf
+                    <input type="hidden" name="decision" value="return">
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-bold text-danger" id="opReturnSurveyModalLabel">
+                            <i class="ti ti-arrow-back-up me-1"></i> {{ __('ยืนยันตีกลับใบสำรวจให้สายตรวจแก้ไข') }}
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('ปิด') }}"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="small text-muted mb-3">
+                            {{ __('ระบบจะแจ้งเตือนสายตรวจผู้รับผิดชอบให้นำใบสำรวจกลับไปเก็บข้อมูลเพิ่มเติมและส่งกลับมาตรวจสอบใหม่') }}
+                        </p>
+                        <div class="mb-0">
+                            <label class="form-label small fw-semibold">{{ __('ระบุเหตุผล / ข้อมูลที่ต้องแก้ไข') }} <span class="text-danger">*</span></label>
+                            <textarea name="op_review_note" rows="3" class="form-control" placeholder="{{ __('ระบุข้อมูลที่ขาดเพื่อให้สายตรวจไปเก็บเพิ่ม *') }}" required></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{{ __('ยกเลิก') }}</button>
+                        <button type="submit" class="btn btn-danger">
+                            <i class="ti ti-arrow-back-up me-1"></i> {{ __('ยืนยันตีกลับสายตรวจ') }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
 @endsection
 @push('script-page')
 <script>

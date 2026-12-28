@@ -9,6 +9,8 @@
 @endsection
 @php
     $settings = settings();
+    $qtAppStatus = (string) ($quotation->approval_status ?: 'draft');
+    $qtLockedForEdit = in_array($qtAppStatus, ['pending_mk_manager', 'pending_executive', 'approved'], true);
 @endphp
 @section('content')
 <div class="row">
@@ -41,7 +43,9 @@
                         @endif
                     @endcan
                     @can('edit quotation')
-                        <a href="{{ route('quotation.edit', encrypt($quotation->id)) }}" class="btn btn-sm btn-secondary"><i class="ti ti-edit"></i> {{ __('Edit') }}</a>
+                        @if (!$qtLockedForEdit)
+                            <a href="{{ route('quotation.edit', encrypt($quotation->id)) }}" class="btn btn-sm btn-secondary"><i class="ti ti-edit"></i> {{ __('Edit') }}</a>
+                        @endif
                     @endcan
                 </div>
             </div>

@@ -117,6 +117,12 @@
                                 <div class="mkt-kv-label">{{ __('ประเภทหน่วยงาน') }}</div>
                                 <div class="mkt-kv-value">{{ filled($survey->establishment_type) ? __($survey->establishment_type) : '-' }}</div>
                             </div>
+                            @if (filled($survey->establishment_policy))
+                                <div class="col-md-6">
+                                    <div class="mkt-kv-label">{{ __('ธุรกิจ') }}</div>
+                                    <div class="mkt-kv-value">{{ $survey->establishment_policy }}</div>
+                                </div>
+                            @endif
                             <div class="col-md-6">
                                 <div class="mkt-kv-label">{{ __('ตัวแทนผู้ว่าจ้าง') }}</div>
                                 <div class="mkt-kv-value">{{ $survey->employer_representative ?: '-' }}</div>
@@ -165,7 +171,7 @@
                             <div class="col-md-6">
                                 <div class="mkt-kv-label">{{ __('วันเวลานัด / ส่งผลสำรวจ') }}</div>
                                 <div class="mkt-kv-value">
-                                    {{ __('นัด') }}: {{ $survey->appointment_at?->format('d/m/Y H:i') ?: '-' }}
+                                    {{ __('นัด') }}: {{ $survey->appointment_at?->format('d/m/Y H:i') ?: ($survey->survey_date ? dateFormatThaiBuddhist($survey->survey_date->format('Y-m-d')) : '-') }}
                                     <span class="text-muted mx-1">|</span>
                                     {{ __('ส่งผล') }}: {{ $survey->patrol_submitted_at?->format('d/m/Y H:i') ?: '-' }}
                                 </div>
@@ -190,7 +196,27 @@
                         </h6>
                     </div>
                     <div class="card-body">
-                        @if (in_array($survey->status, ['draft', 'requested', 'scheduled'], true))
+                        @if ($survey->status === 'draft')
+                            <div class="alert alert-secondary py-2 small mb-3">
+                                <i class="ti ti-file-pencil me-1"></i> {{ __('ใบสำรวจนี้อยู่ในสถานะฉบับร่าง ยังไม่ได้ส่งคำขอไปยังฝ่ายปฏิบัติการ') }}
+                            </div>
+                            <a href="{{ route('site-survey-info.edit', $survey->id) }}" class="btn btn-outline-secondary w-100 mb-2">
+                                <i class="ti ti-edit me-1"></i> {{ __('แก้ไขแบบร่าง') }}
+                            </a>
+                            <form id="cmk_submit_draft_to_op_form" method="POST" action="{{ route('marketing.v24.survey.submit-draft', $survey->id) }}">
+                                @csrf
+                                <input type="hidden" name="note" id="cmk_submit_draft_note" value="">
+                                <button type="button"
+                                    class="btn btn-success w-100"
+                                    data-cmk-confirm-form="cmk_submit_draft_to_op_form"
+                                    data-cmk-confirm-title="{{ __('ยืนยันการส่งต่อให้ฝ่ายปฏิบัติการ') }}"
+                                    data-cmk-confirm-message="{{ __('ระบบจะเปลี่ยนสถานะใบสำรวจนี้จากฉบับร่างเป็นรอฝ่ายปฏิบัติการมอบหมายสายตรวจ และส่งการแจ้งเตือนไปยังฝ่ายปฏิบัติการทันที ต้องการดำเนินการต่อหรือไม่?') }}"
+                                    data-cmk-confirm-btn="{{ __('ยืนยันส่งต่อฝ่ายปฏิบัติการ') }}"
+                                    data-cmk-confirm-btn-class="btn-success">
+                                    <i class="ti ti-send me-1"></i> {{ __('ส่งต่อให้ฝ่ายปฏิบัติการ') }}
+                                </button>
+                            </form>
+                        @elseif (in_array($survey->status, ['requested', 'scheduled'], true))
                             <div class="alert alert-warning py-2 small mb-2">
                                 <i class="ti ti-clock me-1"></i> {{ __('ส่งคำขอไปยังฝ่ายปฏิบัติการแล้ว อยู่ระหว่างรอมอบหมายสายตรวจลงพื้นที่') }}
                             </div>
@@ -208,7 +234,7 @@
                                 <i class="ti ti-circle-check me-1"></i> {{ __('ผลสำรวจผ่านการตรวจสอบและส่งกลับฝ่ายการตลาดเรียบร้อยแล้ว') }}
                             </div>
                             @if ($survey->quotation_id)
-                                <a href="{{ route('marketing.v24.quotation.show', $survey->quotation_id) }}" class="btn btn-primary w-100">
+                                <a href="{{ route('marketing.v24.quotation.show', $survey->quotation_id) }}" data-ref-preview="{{ route('marketing.v24.reference-preview', ['quotation', $survey->quotation_id]) }}" class="btn btn-primary w-100">
                                     <i class="ti ti-file-text me-1"></i> {{ __('เปิดใบเสนอราคาที่สร้างไว้') }}
                                 </a>
                             @else
@@ -225,4 +251,76 @@
         </div>
     </div>
     </div>
+
+    {{-- CMK-14: Bootstrap Confirmation Modal for Workflow Actions --}}
+    <div class="modal fade" id="cmkSurveyConfirmModal" tabindex="-1" aria-labelledby="cmkSurveyConfirmModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="cmkSurveyConfirmModalLabel">{{ __('ยืนยันการดำเนินการ') }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('Close') }}"></button>
+                </div>
+                <div class="modal-body">
+                    <p id="cmkSurveyConfirmMessage" class="mb-3"></p>
+                    <div>
+                        <label for="cmkSurveyConfirmNoteInput" class="form-label small text-muted">{{ __('หมายเหตุเพิ่มเติม (ถ้ามี)') }}</label>
+                        <textarea id="cmkSurveyConfirmNoteInput" class="form-control" rows="2" placeholder="{{ __('ระบุหมายเหตุถึงฝ่ายปฏิบัติการ (ไม่บังคับ)') }}"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{{ __('ยกเลิก') }}</button>
+                    <button type="button" id="cmkSurveyConfirmAcceptBtn" class="btn btn-success">
+                        <i class="ti ti-check me-1"></i>{{ __('ยืนยัน') }}
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    @include('marketing.partials.reference-preview-modal')
 @endsection
+
+@push('script-page')
+<script>
+    (function () {
+        document.addEventListener('DOMContentLoaded', function () {
+            var modalEl = document.getElementById('cmkSurveyConfirmModal');
+            var titleEl = document.getElementById('cmkSurveyConfirmModalLabel');
+            var msgEl = document.getElementById('cmkSurveyConfirmMessage');
+            var noteInput = document.getElementById('cmkSurveyConfirmNoteInput');
+            var acceptBtn = document.getElementById('cmkSurveyConfirmAcceptBtn');
+            var pendingFormId = null;
+
+            if (!modalEl || !acceptBtn) return;
+
+            document.querySelectorAll('[data-cmk-confirm-form]').forEach(function (trigger) {
+                trigger.addEventListener('click', function () {
+                    pendingFormId = trigger.getAttribute('data-cmk-confirm-form');
+                    if (titleEl) titleEl.textContent = trigger.getAttribute('data-cmk-confirm-title') || '{{ __('ยืนยันการดำเนินการ') }}';
+                    if (msgEl) msgEl.textContent = trigger.getAttribute('data-cmk-confirm-message') || '';
+                    if (noteInput) noteInput.value = '';
+                    var btnLabel = trigger.getAttribute('data-cmk-confirm-btn') || '{{ __('ยืนยัน') }}';
+                    var btnClass = trigger.getAttribute('data-cmk-confirm-btn-class') || 'btn-success';
+                    acceptBtn.className = 'btn ' + btnClass;
+                    acceptBtn.innerHTML = '<i class="ti ti-check me-1"></i>' + btnLabel;
+
+                    if (window.bootstrap && window.bootstrap.Modal) {
+                        window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+                    }
+                });
+            });
+
+            acceptBtn.addEventListener('click', function () {
+                if (!pendingFormId) return;
+                var form = document.getElementById(pendingFormId);
+                if (!form) return;
+                var hiddenNote = form.querySelector('input[name="note"]');
+                if (hiddenNote && noteInput) {
+                    hiddenNote.value = noteInput.value.trim();
+                }
+                acceptBtn.disabled = true;
+                form.submit();
+            });
+        });
+    })();
+</script>
+@endpush

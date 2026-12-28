@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Client;
 use App\Models\GuardType;
 use App\Models\InvoiceNew;
+use App\Models\MarketingWorkflowLog;
 use App\Models\SecurityEmploymentContract;
 use App\Models\User;
 use App\Services\InvoiceNewService;
@@ -13,6 +14,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class InvoiceNewController extends Controller
@@ -75,26 +77,66 @@ class InvoiceNewController extends Controller
         return view('invoice-new.create', compact('clients', 'guardTypes'));
     }
 
-    public function batchCreate()
+    public function batchCreate(Request $request)
     {
         if (!\Auth::user()->can('create invoice-new')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
+        $parentId = (int) parentId();
+        $focusId = (int) $request->query('contract', 0);
+
         $contracts = SecurityEmploymentContract::query()
-            ->with(['client.users', 'employerClientLocation', 'items'])
-            ->where('parent_id', parentId())
+            ->with(['client.users', 'employerClientLocation', 'items', 'invoiceNew'])
+            ->where('parent_id', $parentId)
             ->where('status', SecurityEmploymentContract::STATUS_PUBLISHED)
             ->orderByDesc('contract_date')
             ->orderByDesc('id')
-            ->get()
-            ->sortBy(function (SecurityEmploymentContract $contract) {
+            ->get();
+
+        $contractIds = $contracts->pluck('id')->all();
+
+        // ใบล่าสุดของแต่ละสัญญา: keyBy เก็บรายการสุดท้าย จึงเรียง id จากน้อยไปมาก
+        $latestInvoices = InvoiceNew::query()
+            ->where('parent_id', $parentId)
+            ->whereIn('security_employment_contract_id', $contractIds)
+            ->orderBy('id')
+            ->get(['id', 'security_employment_contract_id', 'ref_no', 'invoice_prefix_id', 'invoice_date'])
+            ->keyBy('security_employment_contract_id');
+
+        $handedOffIds = Schema::hasTable('marketing_workflow_logs')
+            ? MarketingWorkflowLog::query()
+                ->where('parent_id', $parentId)
+                ->where('subject_type', 'contract')
+                ->where('action', 'handoff_billing')
+                ->whereIn('subject_id', $contractIds)
+                ->pluck('subject_id')
+                ->map(fn ($id) => (int) $id)
+                ->all()
+            : [];
+
+        $contracts->each(function (SecurityEmploymentContract $contract) use ($latestInvoices, $handedOffIds) {
+            $contract->setRelation('lastInvoice', $latestInvoices->get($contract->id) ?? $contract->invoiceNew);
+            $contract->setAttribute(
+                'awaiting_first_invoice',
+                in_array((int) $contract->id, $handedOffIds, true) && !$contract->getRelation('lastInvoice')
+            );
+        });
+
+        // สัญญาที่เปิดมาจากลิงก์ → ที่การตลาดส่งมาและยังไม่เคยออกบิล → ที่เหลือตามวันวางบิล
+        $contracts = $contracts
+            ->sortBy(function (SecurityEmploymentContract $contract) use ($focusId) {
+                $rank = (int) $contract->id === $focusId ? 0 : ($contract->awaiting_first_invoice ? 1 : 2);
                 $billingDay = $contract->client?->billing_day;
-                return sprintf('%03d-%s', $billingDay !== null ? (int) $billingDay : 999, (string) $contract->contract_no);
+
+                return sprintf('%d-%03d-%s', $rank, $billingDay !== null ? (int) $billingDay : 999, (string) $contract->contract_no);
             })
             ->values();
 
-        return view('invoice-new.batch-create', compact('contracts'));
+        $focusContract = $focusId > 0 ? $contracts->firstWhere('id', $focusId) : null;
+        $awaitingCount = $contracts->where('awaiting_first_invoice', true)->count();
+
+        return view('invoice-new.batch-create', compact('contracts', 'focusId', 'focusContract', 'awaitingCount'));
     }
 
     public function batchStore(Request $request)
@@ -150,13 +192,7 @@ class InvoiceNewController extends Controller
                 $clientUserId = $client && $client->user_id ? (int) $client->user_id : null;
                 $clientUser = $client?->users;
 
-                $contractHeadcount = (int) $contract->head_count + (int) $contract->guard_count;
-                if ($contractHeadcount <= 0 && $contract->items->isNotEmpty()) {
-                    $contractHeadcount = (int) $contract->items->sum(function ($item) {
-                        $t = (int) ($item->total_count ?? 0);
-                        return $t > 0 ? $t : ((int) ($item->day_shift_count ?? 0) + (int) ($item->night_shift_count ?? 0));
-                    });
-                }
+                $contractHeadcount = $contract->contractedHeadcount();
 
                 $rawConfirmed = $confirmedMap[$contract->id] ?? null;
                 $confirmedHeadcount = ($rawConfirmed !== null && $rawConfirmed !== '')

@@ -1,0 +1,258 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Quotation;
+use App\Models\QuotationItem;
+use App\Models\SecurityEmploymentContract;
+use App\Models\SiteSurveyInfo;
+use App\Models\User;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class MarketingSignatureListAndPreviewTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    private User $mk;
+    private User $manager;
+    private User $ceo;
+    private User $op;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        foreach (['mk' => 'mk', 'manager' => 'mk_manager', 'ceo' => 'ceo', 'op' => 'op'] as $property => $name) {
+            $user = User::where('email', "test.{$name}@anupol.local")->first();
+            if (!$user) {
+                $this->markTestSkipped('Run MarketingWorkflowTestUsersSeeder on a local database first.');
+            }
+            $this->{$property} = $user;
+        }
+        Storage::fake('local');
+        Storage::fake('public');
+    }
+
+    private function png(): string
+    {
+        $image = imagecreatetruecolor(60, 20);
+        ob_start();
+        imagepng($image);
+
+        return (string) ob_get_clean();
+    }
+
+    private function dataUrl(): string
+    {
+        return 'data:image/png;base64,' . base64_encode($this->png());
+    }
+
+    private function saveProfileSignature(User $user): void
+    {
+        $this->actingAs($user)
+            ->post(route('profile.signature.update'), ['signature_mine' => $this->dataUrl()])
+            ->assertSessionHas('success');
+        $user->refresh();
+    }
+
+    private function quotation(array $attributes = []): Quotation
+    {
+        $quotation = Quotation::create($attributes + [
+            'parent_id' => $this->mk->parent_id,
+            'quotation_prefix_id' => 'QT-SIG-' . uniqid(),
+            'client_id' => 0,
+            'quotation_date' => now()->toDateString(),
+            'customer_name' => 'Signature Co.',
+            'work_location' => 'Rayong',
+            'approval_status' => 'draft',
+            'customer_status' => 'pending',
+            'revision_no' => 1,
+        ]);
+        QuotationItem::create([
+            'quotation_id' => $quotation->id, 'position' => 'รปภ.', 'day_shift_count' => 1,
+            'night_shift_count' => 1, 'total_count' => 2, 'price_per_person' => 1000, 'price_per_month' => 2000,
+        ]);
+
+        return $quotation;
+    }
+
+    private function contract(array $attributes = []): SecurityEmploymentContract
+    {
+        return SecurityEmploymentContract::forceCreate($attributes + [
+            'parent_id' => $this->mk->parent_id,
+            'contract_no' => 'SIG-' . uniqid(),
+            'contract_date' => '2026-01-01',
+            'contractor_company_name' => 'Anupol',
+            'contractor_address' => 'Khon Kaen',
+            'contractor_rep_name' => $this->ceo->name,
+            'employer_company_name' => 'Signature Co.',
+            'employer_address' => 'Rayong',
+            'employer_rep_name' => 'Boss',
+            'site_location_detail' => 'Rayong',
+            'contract_start_date' => '2026-02-01',
+            'contract_end_date' => '2027-01-31',
+            'renewal_period_months' => 12,
+            'vat_rate' => 7,
+            'status' => 'draft',
+            'executive_approval_status' => 'pending_mk_manager',
+            'customer_sign_status' => 'pending',
+        ]);
+    }
+
+    public function test_profile_signature_accepts_png_only_and_can_be_removed(): void
+    {
+        $this->actingAs($this->ceo)->get(route('profile.signature.edit'))->assertOk();
+        $this->post(route('profile.signature.update'), [])->assertSessionHasErrors('signature');
+        $this->post(route('profile.signature.update'), ['signature_mine' => 'data:image/png;base64,' . base64_encode('<svg>')])
+            ->assertSessionHasErrors('signature');
+        $this->assertNull($this->ceo->fresh()->e_signature_path);
+
+        $this->post(route('profile.signature.update'), ['signature_file' => UploadedFile::fake()->createWithContent('me.png', $this->png())])
+            ->assertSessionHas('success');
+        $path = $this->ceo->fresh()->e_signature_path;
+        Storage::disk('local')->assertExists($path);
+        Storage::disk('public')->assertMissing($path);
+        $this->assertArrayNotHasKey('e_signature_path', $this->ceo->fresh()->toArray());
+
+        $this->delete(route('profile.signature.destroy'))->assertSessionHas('success');
+        Storage::disk('local')->assertMissing($path);
+    }
+
+    public function test_quotation_is_stamped_on_approval_protected_and_cleared_on_revision(): void
+    {
+        $this->saveProfileSignature($this->manager);
+        $this->saveProfileSignature($this->ceo);
+        $quotation = $this->quotation();
+        $review = fn (string $step, array $data) => $this->post(route("marketing.workflow.quotation.{$step}", $quotation->id), $data);
+
+        // อนุมัตินอกคิวไม่ได้
+        $this->actingAs($this->ceo);
+        $review('executive-review', ['decision' => 'approve'])->assertSessionHas('error');
+        $this->actingAs($this->manager);
+        $review('mk-manager-review', ['decision' => 'approve'])->assertSessionHas('error');
+        $this->assertSame('draft', $quotation->fresh()->approval_status);
+
+        $this->actingAs($this->mk);
+        $review('submit-mk-manager', []);
+        $this->actingAs($this->manager);
+        $review('mk-manager-review', ['decision' => 'approve'])->assertSessionHas('success');
+        Storage::disk('public')->assertExists($quotation->fresh()->sign_proposer);
+        $this->actingAs($this->ceo);
+        $review('executive-review', ['decision' => 'approve'])->assertSessionHas('success');
+
+        $quotation->refresh();
+        $stamp = $quotation->sign_managing_director;
+        Storage::disk('public')->assertExists($stamp);
+
+        // ลบลายเซ็นในโปรไฟล์แล้ว เอกสารเดิมไม่เปลี่ยน
+        $this->delete(route('profile.signature.destroy'));
+        Storage::disk('public')->assertExists($stamp);
+
+        $signUrl = route('quotation.signatures', encrypt($quotation->id));
+        foreach (['proposer', 'managing_director'] as $role) {
+            $this->actingAs($this->mk)->post($signUrl, ['signature_' . $role => $this->dataUrl()])->assertForbidden();
+            $this->post($signUrl, ['signature_clear_' . $role => '1'])->assertForbidden();
+        }
+        $this->assertSame($stamp, $quotation->fresh()->sign_managing_director);
+        $this->post($signUrl, ['signature_order_confirmer' => $this->dataUrl()])->assertSessionHas('success');
+        $this->get(route('quotation.show', encrypt($quotation->id)))->assertOk()->assertSee('(' . e($this->ceo->name) . ')', false);
+
+        $review('customer-response', ['decision' => 'rejected', 'customer_rejection_reason' => 'ราคาสูง']);
+        $review('customer-response', ['decision' => 'revise'])->assertSessionHas('success');
+        $quotation->refresh();
+        $this->assertNull($quotation->sign_proposer);
+        $this->assertNull($quotation->sign_managing_director);
+        Storage::disk('public')->assertMissing($stamp);
+        $this->get(route('quotation.edit', encrypt($quotation->id)))->assertOk()
+            ->assertDontSee('name="signature_managing_director"', false)
+            ->assertSee('name="signature_order_confirmer"', false);
+    }
+
+    public function test_contract_is_stamped_only_under_the_approvers_own_name(): void
+    {
+        $this->saveProfileSignature($this->manager);
+        $this->saveProfileSignature($this->ceo);
+
+        $contract = $this->contract();
+        $this->post(route('marketing.workflow.contract.executive-review', $contract->id), ['decision' => 'approve'])->assertSessionHas('error');
+        $this->actingAs($this->manager)->post(route('marketing.workflow.contract.mk-manager-review', $contract->id), ['decision' => 'approve']);
+        $this->actingAs($this->ceo)->post(route('marketing.workflow.contract.executive-review', $contract->id), ['decision' => 'approve']);
+        $contract->refresh();
+        $this->assertSame('approved', $contract->executive_approval_status);
+        Storage::disk('public')->assertExists($contract->contractor_signature);
+        Storage::disk('public')->assertExists($contract->contractor_witness_signature);
+        $this->assertSame($this->manager->name, $contract->contractor_witness_name);
+
+        $other = $this->contract(['contractor_rep_name' => 'ผู้ลงนามคนอื่น', 'executive_approval_status' => 'pending_executive']);
+        $this->post(route('marketing.workflow.contract.executive-review', $other->id), ['decision' => 'approve']);
+        $this->assertSame('approved', $other->fresh()->executive_approval_status);
+        $this->assertNull($other->fresh()->contractor_signature);
+
+        $draft = $this->contract(['executive_approval_status' => 'draft']);
+        $this->actingAs($this->mk)
+            ->put(route('security-employment-contract.update', encrypt($draft->id)), ['signature_contractor' => $this->dataUrl()])
+            ->assertForbidden();
+        $this->get(route('security-employment-contract.edit', encrypt($draft->id)))->assertOk()
+            ->assertDontSee('name="signature_contractor"', false);
+    }
+
+    public function test_unapproved_contract_cannot_be_sent_or_signed(): void
+    {
+        $contract = $this->contract(['executive_approval_status' => 'draft']);
+        $this->actingAs($this->mk);
+        $this->post(route('marketing.workflow.contract.send-to-client', $contract->id))->assertSessionHas('error');
+        $this->post(route('marketing.workflow.contract.customer-sign', $contract->id), ['decision' => 'signed'])->assertSessionHas('error');
+        $this->assertSame('draft', $contract->fresh()->status);
+        $this->assertSame('pending', $contract->fresh()->customer_sign_status);
+    }
+
+    public function test_quotation_list_tabs_search_and_dates(): void
+    {
+        $this->actingAs($this->mk);
+        $tag = 'LIST' . uniqid();
+        $draft = $this->quotation(['customer_name' => $tag . ' A']);
+        $returned = $this->quotation(['customer_name' => $tag . ' B', 'approval_status' => 'executive_rejected']);
+        $accepted = $this->quotation(['customer_name' => 'C', 'work_location' => $tag, 'approval_status' => 'approved', 'customer_status' => 'accepted']);
+        $accepted->forceFill(['created_at' => now()->subDays(10)])->save();
+
+        $all = $this->get(route('quotation.index', ['q' => $tag]))->assertOk()
+            ->assertSee(route('marketing.v24.quotation.show', $draft->id))
+            ->assertSee(e($this->mk->name), false);
+        $this->assertEquals(['draft' => 1, 'returned' => 1, 'accepted' => 1], collect($all->viewData('statusCounts'))->sortKeysDesc()->all());
+
+        $ids = fn (array $query) => $this->get(route('quotation.index', $query + ['q' => $tag]))->assertOk()->viewData('quotations')->pluck('id')->all();
+        $this->assertSame([$returned->id], $ids(['status' => 'returned']));
+        $this->assertSame([$accepted->id], $ids(['date_to' => now()->subDays(5)->toDateString()]));
+        $this->assertSame([], $ids(['q' => $tag . '%_']));
+        $this->get(route('quotation.index', ['date_from' => '2026-02-02', 'date_to' => '2026-01-01']))->assertSessionHasErrors('date_to');
+    }
+
+    public function test_reference_preview_respects_permission_tenant_and_locks(): void
+    {
+        $quotation = $this->quotation();
+        $contract = $this->contract(['quotation_id' => $quotation->id, 'executive_approval_status' => 'approved']);
+        $survey = SiteSurveyInfo::create([
+            'parent_id' => $this->mk->parent_id, 'survey_no' => 'SV-' . uniqid(),
+            'establishment_name' => '<b>Site</b>', 'status' => SiteSurveyInfo::STATUS_RETURNED,
+        ]);
+        $url = fn (string $type, int $id) => route('marketing.v24.reference-preview', [$type, $id]);
+
+        $this->actingAs($this->mk);
+        $this->getJson($url('contract', $contract->id))->assertOk()->assertJsonPath('edit_url', null);
+        $this->getJson($url('quotation', $quotation->id))->assertOk()->assertJsonPath('edit_url', null);
+        $this->assertStringContainsString('&lt;b&gt;', $this->getJson($url('survey', $survey->id))->assertOk()->json('html'));
+        $contract->delete();
+        $this->assertNotNull($this->getJson($url('quotation', $quotation->id))->json('edit_url'));
+
+        $this->actingAs($this->op)->getJson($url('survey', $survey->id))->assertOk();
+        $finance = User::where('email', 'test.finance@anupol.local')->first();
+        if ($finance && !$finance->canAny(['show quotation', 'manage quotation', 'manage marketing workspace', 'manage op site survey'])) {
+            $this->actingAs($finance)->getJson($url('quotation', $quotation->id))->assertForbidden();
+        }
+
+        $quotation->forceFill(['parent_id' => 999999])->save();
+        $this->actingAs($this->mk)->getJson($url('quotation', $quotation->id))->assertNotFound();
+    }
+}

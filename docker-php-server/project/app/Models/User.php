@@ -41,6 +41,7 @@ class User extends Authenticatable
 
     protected $hidden = [
         'password',
+        'e_signature_path',
         'remember_token',
         'leave_reviewers',
     ];

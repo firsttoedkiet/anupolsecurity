@@ -134,6 +134,10 @@ class MarketingHandoffAndSurveyTest extends TestCase
             'sort_order' => 0,
         ]);
 
+        $this->post(route('security-employment-contract.confirm-open-site', $contract->id))->assertSessionHas('error');
+        $this->assertSame(SecurityEmploymentContract::STATUS_DRAFT, $contract->fresh()->status);
+
+        $contract->forceFill(['executive_approval_status' => 'approved', 'customer_sign_status' => 'signed'])->save();
         $res = $this->post(route('security-employment-contract.confirm-open-site', $contract->id));
         $res->assertSessionHas('success');
 

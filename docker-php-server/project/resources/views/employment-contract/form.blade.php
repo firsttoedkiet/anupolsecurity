@@ -1,4 +1,7 @@
 {{-- ข้อมูลทั่วไป --}}
+@if (!empty($contract->quotation_id) || old('quotation_id'))
+    <input type="hidden" name="quotation_id" value="{{ old('quotation_id', $contract->quotation_id) }}">
+@endif
 <div class="border rounded p-3 mb-4">
     <h6 class="mb-3 text-primary"><i class="ti ti-calendar-event me-1"></i> {{ __('ข้อมูลทั่วไป') }}</h6>
     <div class="row">
@@ -29,16 +32,16 @@
         </div>
         <div class="col-md-6 form-group mb-3">
             {{ Form::label('contractor_rep_user_id', __('ชื่อผู้มีอำนาจลงนาม (ผู้รับจ้าง)'), ['class' => 'form-label']) }}
-            {{ Form::hidden('contractor_rep_name', null, ['id' => 'contractor_rep_name', 'required' => true]) }}
-            <select id="contractor_rep_user_id" class="form-control basic-select hidesearch" data-placeholder="{{ __('เลือกผู้ใช้') }}">
-                <option value="">{{ __('เลือกผู้ใช้') }}</option>
+            <select id="contractor_rep_user_id" class="form-control basic-select hidesearch" data-placeholder="{{ __('เลือกจากผู้ใช้ในระบบ (หรือพิมพ์แก้ไขด้านล่าง)') }}">
+                <option value="">{{ __('เลือกจากผู้ใช้ในระบบ (ไม่บังคับ)') }}</option>
                 @foreach ($contractorSignatoryUsers ?? [] as $u)
                     <option value="{{ $u->id }}"
                         data-name="{{ e($u->name) }}"
                         data-title="{{ e($u->title) }}">{{ $u->name }}</option>
                 @endforeach
             </select>
-            <small class="text-muted">{{ __('ดึงชื่อ role ของผู้ใช้มาเป็นตำแหน่ง (ถ้าไม่มี role จะใช้ตำแหน่งจากสัญญาจ้างพนักงานล่าสุด)') }}</small>
+            {{ Form::text('contractor_rep_name', old('contractor_rep_name', $contract->contractor_rep_name), ['class' => 'form-control mt-2', 'id' => 'contractor_rep_name', 'required' => true, 'placeholder' => __('ระบุชื่อผู้มีอำนาจลงนามฝั่งผู้รับจ้าง')]) }}
+            <small class="text-muted">{{ __('เลือกผู้ใช้เพื่อเติมชื่อและตำแหน่งอัตโนมัติ หรือพิมพ์แก้ไขได้โดยตรง') }}</small>
         </div>
         <div class="col-md-6 form-group mb-3">
             {{ Form::label('contractor_rep_title', __('ตำแหน่ง (ผู้รับจ้าง)'), ['class' => 'form-label']) }}
@@ -56,15 +59,19 @@
     @endphp
     <div class="row">
         <div class="col-md-12 form-group mb-3">
-            {{ Form::label('employer_client_id', __('ชื่อบริษัทผู้ว่าจ้าง'), ['class' => 'form-label', 'for' => 'employer_client_id']) }}
-            {{ Form::hidden('employer_company_name', null, ['id' => 'employer_company_name']) }}
+            {{ Form::label('employer_client_id', __('เลือกลูกค้าในระบบ (ผู้ว่าจ้าง)'), ['class' => 'form-label', 'for' => 'employer_client_id']) }}
             {{ Form::hidden('client_id', old('client_id', $contract->client_id), ['id' => 'contract_client_id']) }}
-            <select id="employer_client_id" class="form-control basic-select hidesearch" data-placeholder="{{ __('Select client') }}" @if ($employerSelectRequired) required @endif>
+            <select id="employer_client_id" class="form-control basic-select hidesearch" data-placeholder="{{ __('Select client') }}" @if ($employerSelectRequired && empty($contract->id)) required @endif>
                 @foreach (($employerClients ?? collect()) as $cid => $clabel)
                     @php $rec = ($employerClientRecords ?? collect())->get($cid); @endphp
                     <option value="{{ $cid }}" data-client-id="{{ $rec->id ?? '' }}" @selected((string) ($selectedEmployerClientId ?? '') === (string) $cid)>{{ $clabel }}</option>
                 @endforeach
             </select>
+            <small class="text-muted">{{ __('เลือกลูกค้าเพื่อเติมชื่อบริษัท ที่อยู่ และไซต์อัตโนมัติ (สามารถแก้ไขรายละเอียดด้านล่างได้ทั้งหมด)') }}</small>
+        </div>
+        <div class="col-md-12 form-group mb-3">
+            {{ Form::label('employer_company_name', __('ชื่อบริษัทผู้ว่าจ้าง (แสดงในสัญญา)'), ['class' => 'form-label']) }}
+            {{ Form::text('employer_company_name', old('employer_company_name', $contract->employer_company_name), ['class' => 'form-control', 'id' => 'employer_company_name', 'required' => true, 'placeholder' => __('ระบุชื่อบริษัทผู้ว่าจ้าง')]) }}
         </div>
         <div class="col-md-12 form-group mb-3">
             <div class="form-check">
@@ -107,14 +114,14 @@
         </div>
         <div class="col-md-6 form-group mb-0">
             {{ Form::label('contractor_witness_user_id', __('ชื่อพยาน (ฝ่ายผู้รับจ้าง)'), ['class' => 'form-label', 'for' => 'contractor_witness_user_id']) }}
-            {{ Form::hidden('contractor_witness_name', null, ['id' => 'contractor_witness_name']) }}
             <select id="contractor_witness_user_id" class="form-control basic-select hidesearch" data-placeholder="{{ __('เลือกผู้ใช้') }}">
-                <option value="">{{ __('เลือกผู้ใช้') }}</option>
+                <option value="">{{ __('เลือกผู้ใช้ (ไม่บังคับ)') }}</option>
                 @foreach ($contractorSignatoryUsers ?? [] as $u)
                     <option value="{{ $u->id }}" data-name="{{ e($u->name) }}">{{ $u->name }}</option>
                 @endforeach
             </select>
-            <small class="text-muted">{{ __('เลือกจากผู้ใช้ในระบบ (เช่นเดียวกับผู้มีอำนาจลงนามฝั่งผู้รับจ้าง)') }}</small>
+            {{ Form::text('contractor_witness_name', old('contractor_witness_name', $contract->contractor_witness_name), ['class' => 'form-control mt-2', 'id' => 'contractor_witness_name', 'placeholder' => __('ระบุชื่อพยานฝั่งผู้รับจ้าง (แก้ไขได้)')]) }}
+            <small class="text-muted">{{ __('เลือกจากผู้ใช้ในระบบ หรือพิมพ์แก้ไขได้โดยตรง') }}</small>
         </div>
     </div>
 </div>
@@ -168,6 +175,41 @@
                 <tbody class="ec-items-body">
                     @php
                         $existingItems = ($contract->items ?? collect());
+                        if ($existingItems->isEmpty() && !empty($contract->quotation_id)) {
+                            $linkedQuotation = $contract->relationLoaded('quotation')
+                                ? $contract->quotation
+                                : \App\Models\Quotation::with('items')->find($contract->quotation_id);
+                            if ($linkedQuotation && $linkedQuotation->items && $linkedQuotation->items->isNotEmpty()) {
+                                $existingItems = $linkedQuotation->items->map(function ($qi) {
+                                    return (object) [
+                                        'working_hours' => $qi->working_hours ?: '07.00-19.00 น. และ 19.00-07.00 น.',
+                                        'position' => $qi->position ?: '',
+                                        'day_shift_count' => (int) ($qi->day_shift_count ?? 0),
+                                        'night_shift_count' => (int) ($qi->night_shift_count ?? 0),
+                                        'total_count' => (int) ($qi->total_count ?? ((int) ($qi->day_shift_count ?? 0) + (int) ($qi->night_shift_count ?? 0))),
+                                        'price_per_person' => (float) ($qi->price_per_person ?? 0),
+                                        'price_per_month' => (float) ($qi->price_per_month ?? 0),
+                                    ];
+                                });
+                            }
+                        }
+                        if ($existingItems->isEmpty() && (int) ($contract->guard_count ?? 0) > 0) {
+                            $gc = (int) $contract->guard_count;
+                            $fee = (float) ($contract->guard_team_monthly_fee ?? $contract->subtotal_amount ?? 0);
+                            $ppp = $gc > 0 ? round($fee / $gc, 2) : 0;
+                            $defaultPos = collect($guardTypes ?? [])->first() ?? 'พนักงานรักษาความปลอดภัย';
+                            $existingItems = collect([
+                                (object) [
+                                    'working_hours' => '07.00-19.00 น. และ 19.00-07.00 น.',
+                                    'position' => $defaultPos,
+                                    'day_shift_count' => $gc,
+                                    'night_shift_count' => 0,
+                                    'total_count' => $gc,
+                                    'price_per_person' => $ppp,
+                                    'price_per_month' => $fee,
+                                ],
+                            ]);
+                        }
                         if ($existingItems->isEmpty()) {
                             $existingItems = collect([
                                 (object)['working_hours' => '07.00-19.00 น. และ 19.00-07.00 น.', 'position' => '', 'day_shift_count' => 0, 'night_shift_count' => 0, 'total_count' => 0, 'price_per_person' => 0, 'price_per_month' => 0],
@@ -202,6 +244,9 @@
                             @endphp
                             <select class="form-control form-control-sm basic-select ec-position-select" required>
                                 <option value="">{{ __('Select Position') }}</option>
+                                @if ($posName !== '' && $posGuardTypeId === null)
+                                    <option value="{{ $posName }}" selected>{{ $posName }}</option>
+                                @endif
                                 @foreach (($guardTypes ?? []) as $gtId => $gtName)
                                     <option value="{{ $gtName }}" {{ $posGuardTypeId === $gtId ? 'selected' : '' }}>{{ $gtName }}</option>
                                 @endforeach
@@ -264,7 +309,7 @@
         </div>
         <div class="col-md-6 form-group mb-3">
             <label class="form-label">{{ __('ผู้รับจ้าง') }}</label>
-            @include('partials.signature-pad-inline', ['roleKey' => 'contractor', 'existingPath' => $contract->contractor_signature ?? null])
+            @include('partials.approver-signature-pad', ['documentClass' => \App\Models\SecurityEmploymentContract::class, 'document' => ($contract->exists ?? false) ? $contract : null, 'roleKey' => 'contractor', 'existingPath' => $contract->contractor_signature ?? null])
         </div>
         <div class="col-md-6 form-group mb-3">
             <label class="form-label">{{ __('พยาน (ฝ่ายผู้ว่าจ้าง)') }}</label>
@@ -272,7 +317,7 @@
         </div>
         <div class="col-md-6 form-group mb-3">
             <label class="form-label">{{ __('พยาน (ฝ่ายผู้รับจ้าง)') }}</label>
-            @include('partials.signature-pad-inline', ['roleKey' => 'contractor_witness', 'existingPath' => $contract->contractor_witness_signature ?? null])
+            @include('partials.approver-signature-pad', ['documentClass' => \App\Models\SecurityEmploymentContract::class, 'document' => ($contract->exists ?? false) ? $contract : null, 'roleKey' => 'contractor_witness', 'existingPath' => $contract->contractor_witness_signature ?? null])
         </div>
     </div>
 </div>
@@ -312,6 +357,9 @@
         }
 
         $sel.on('change', function () {
+            if (!$(this).val()) {
+                return;
+            }
             applyFromOption($(this).find('option:selected'));
         });
 
@@ -346,7 +394,6 @@
 
         $sel.on('change', function () {
             if (!$(this).val()) {
-                $nameHidden.val('');
                 return;
             }
             applyWitnessFromOption($(this).find('option:selected'));
@@ -477,6 +524,9 @@
     $(document).on('click', '.ec-item-add', function () {
         var $first = $('.ec-item-row').first();
         var clone = $first.clone();
+        clone.find('.select2-container').remove();
+        clone.find('select').removeClass('select2-hidden-accessible').removeAttr('data-select2-id tabindex aria-hidden');
+        clone.find('select option').removeAttr('data-select2-id');
         clone.find('.ec-wh-select').val($first.find('.ec-wh-select').val());
         clone.find('.ec-wh-custom').hide().val('');
         clone.find('.ec-wh-value').val($first.find('.ec-wh-select').val());

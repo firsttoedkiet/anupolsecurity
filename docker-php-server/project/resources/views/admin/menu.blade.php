@@ -6,6 +6,72 @@
     $navPendingOpSurveys = $navPendingOpSurveys ?? 0;
     $navPendingPatrolSurveys = $navPendingPatrolSurveys ?? 0;
     $navPendingMkWorkspace = $navPendingMkWorkspace ?? 0;
+    $isOwnerOrSuperAdmin = in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true);
+
+    // Staff Management exact child visibility
+    $canShowPatrolUserHistory = !$isPatrolOnlyMenu && (Gate::check('manage patrol work') || Gate::check('show patrol work') || Gate::check('manage user'));
+    $canShowLoggedHistory = ($pricing_feature_settings == 'off' || ($subscription && $subscription->enabled_logged_history == 1)) && Gate::check('manage logged history');
+    $canShowStaffManagement = Gate::check('manage user') || Gate::check('manage role') || $canShowPatrolUserHistory || $canShowLoggedHistory;
+
+    // Patrol Work submenu exact child visibility (matches PatrolWorkController / PatrolWorkAssignmentController)
+    $canShowOpSurveys = \Illuminate\Support\Facades\Route::has('operations.v24.surveys.index') && (Gate::check('manage op site survey') || $isOwnerOrSuperAdmin);
+    $canShowPatrolInbox = \Illuminate\Support\Facades\Route::has('marketing.workflow.patrol.inbox') && (Gate::check('manage patrol site survey') || $isOwnerOrSuperAdmin);
+    $canShowPatrolAssignments = !$isPatrolOnlyMenu && (Gate::check('manage patrol work') || Gate::check('show patrol work') || Gate::check('create patrol work') || Gate::check('edit patrol work'));
+    $canShowPatrolWorkIndex = Gate::check('manage patrol work') || Gate::check('show patrol work') || Gate::check('create patrol work');
+    $canShowPatrolWorkMenu = $canShowOpSurveys || $canShowPatrolInbox || $canShowPatrolAssignments || $canShowPatrolWorkIndex;
+
+    // Warehouse / Stock submenu exact child visibility (matches WarehouseDashboardController::canAccessDashboard)
+    $canShowWarehouseDashboard = Gate::check('manage warehouse')
+        || Gate::check('manage stock')
+        || Gate::check('manage stock requisition')
+        || Gate::check('create stock requisition')
+        || Gate::check('manage purchase request')
+        || Gate::check('create purchase request')
+        || Gate::check('manage purchase order')
+        || Gate::check('create purchase order')
+        || Gate::check('manage goods receipt')
+        || Gate::check('verify 3way match')
+        || Gate::check('manage purchase tax report')
+        || Gate::check('manage expense')
+        || Gate::check('count stock')
+        || Gate::check('verify stock count');
+    $canShowStockMenu = $canShowWarehouseDashboard
+        || Gate::check('manage stock category')
+        || Gate::check('manage stock movement')
+        || Gate::check('create stock movement')
+        || Gate::check('manage vendor selection')
+        || Gate::check('manage unit asset register')
+        || Gate::check('approve uniform buyback');
+
+    // Business Management caption visibility = exact OR of rendered children
+    $canShowBusinessManagement = Gate::check('manage guard')
+        || Gate::check('manage client')
+        || Gate::check('manage contract')
+        || Gate::check('manage incident')
+        || Gate::check('manage duty time')
+        || Gate::check('manage day off')
+        || Gate::check('manage scheduling')
+        || Gate::check('manage client user assignment')
+        || Gate::check('manage user time attendance')
+        || Gate::check('manage attendance')
+        || Gate::check('show attendance missing checkin')
+        || Gate::check('show attendance late absent report')
+        || Gate::check('manage spot check')
+        || Gate::check('show spot check')
+        || $canShowPatrolWorkMenu
+        || Gate::check('manage check-in location')
+        || Gate::check('check-in at location')
+        || Gate::check('manage performance assessment')
+        || Gate::check('manage leave')
+        || Gate::check('manage expense')
+        || $canShowStockMenu
+        || Gate::check('manage complainant')
+        || Gate::check('manage payroll')
+        || Gate::check('manage user payroll')
+        || Gate::check('manage withdraw money')
+        || Gate::check('manage contact')
+        || Gate::check('manage note')
+        || Gate::any(['show training', 'create training', 'edit training', 'delete training']);
 @endphp
 <style>
     .pc-sidebar-menu-caption-search .pc-sidebar-caption-row { align-items: center; }
@@ -51,7 +117,7 @@
                         </li>
                     @endif
                 @else
-                    @if (Gate::check('manage user') || Gate::check('manage role') || Gate::check('manage logged history') || (!$isPatrolOnlyMenu && (Gate::check('manage patrol work') || Gate::check('show patrol work'))))
+                    @if ($canShowStaffManagement)
                         <li
                             class="pc-item pc-hasmenu {{ in_array($routeName, ['users.index', 'logged.history', 'role.index', 'role.create', 'role.edit', 'patrol-user-history.index', 'patrol-user-history.show']) ? 'pc-trigger active' : '' }}">
                             <a href="#!" class="pc-link">
@@ -74,71 +140,21 @@
                                         <a class="pc-link" href="{{ route('role.index') }}">{{ __('Roles') }} </a>
                                     </li>
                                 @endif
-                                @if (!$isPatrolOnlyMenu && (Gate::check('manage patrol work') || Gate::check('show patrol work') || Gate::check('manage user')))
+                                @if ($canShowPatrolUserHistory)
                                     <li class="pc-item {{ in_array($routeName, ['patrol-user-history.index', 'patrol-user-history.show']) ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('patrol-user-history.index') }}">{{ __('Patrol user history') }}</a>
                                     </li>
                                 @endif
-                                @if ($pricing_feature_settings == 'off' || ($subscription && $subscription->enabled_logged_history == 1))
-                                    @if (Gate::check('manage logged history'))
-                                        <li class="pc-item  {{ in_array($routeName, ['logged.history']) ? 'active' : '' }}">
-                                            <a class="pc-link" href="{{ route('logged.history') }}">{{ __('Logged History') }}</a>
-                                        </li>
-                                    @endif
+                                @if ($canShowLoggedHistory)
+                                    <li class="pc-item  {{ in_array($routeName, ['logged.history']) ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('logged.history') }}">{{ __('Logged History') }}</a>
+                                    </li>
                                 @endif
                             </ul>
                         </li>
                     @endif
                 @endif
-                @if (
-                        Gate::check('manage guard') ||
-                        Gate::check('manage client') ||
-                        Gate::check('manage contact') ||
-                        Gate::check('manage note') ||
-                        Gate::check('manage incident') ||
-                        Gate::check('manage duty time') ||
-                        Gate::check('manage day off') ||
-                        Gate::check('manage leave') ||
-                        Gate::check('manage scheduling') ||
-                        Gate::check('manage client user assignment') ||
-                        Gate::check('manage user payroll') ||
-                        Gate::check('manage user time attendance') ||
-                        Gate::check('manage attendance') ||
-                        Gate::check('show attendance missing checkin') ||
-                        Gate::check('show attendance late absent report') ||
-                        Gate::check('manage check-in location') ||
-                        Gate::check('check-in at location') ||
-                        Gate::check('manage expense') ||
-                        Gate::check('manage complainant') ||
-                        Gate::check('manage payroll') ||
-                        Gate::check('manage withdraw money') ||
-                        Gate::check('manage contract') ||
-                        Gate::check('manage stock') ||
-                        Gate::check('manage stock category') ||
-                        Gate::check('manage warehouse') ||
-                        Gate::check('manage stock movement') ||
-                        Gate::check('create stock movement') ||
-                        Gate::check('manage stock requisition') ||
-                        Gate::check('create stock requisition') ||
-                        Gate::check('manage purchase request') ||
-                        Gate::check('create purchase request') ||
-                        Gate::check('manage purchase order') ||
-                        Gate::check('create purchase order') ||
-                        Gate::check('manage goods receipt') ||
-                        Gate::check('manage vendor selection') ||
-                        Gate::check('count stock') ||
-                        Gate::check('verify stock count') ||
-                        Gate::check('manage unit asset register') ||
-                        Gate::check('approve uniform buyback') ||
-                        Gate::check('verify 3way match') ||
-                        Gate::check('manage purchase tax report') ||
-                        Gate::check('manage spot check') || Gate::check('show spot check') ||
-                        Gate::check('manage patrol work') || Gate::check('show patrol work') ||
-                        Gate::check('create patrol work') || Gate::check('edit patrol work') ||
-                        Gate::check('manage op site survey') || Gate::check('manage patrol site survey') ||
-                        Gate::check('manage performance assessment') ||
-                        Gate::any(['show training', 'create training', 'edit training', 'delete training'])
-                    )
+                @if ($canShowBusinessManagement)
                     <li class="pc-item pc-caption">
                         <label>{{ __('Business Management') }}</label>
                         <i class="ti ti-chart-arcs"></i>
@@ -346,7 +362,7 @@
                             </a>
                         </li>
                     @endif
-                    @if (Gate::check('manage patrol work') || Gate::check('show patrol work') || Gate::check('create patrol work') || Gate::check('edit patrol work') || Gate::check('manage op site survey') || Gate::check('manage patrol site survey'))
+                    @if ($canShowPatrolWorkMenu)
                         @php
                             $patrolWorkRoutes = [
                                 'patrol-work.index',
@@ -371,7 +387,7 @@
                                 <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
                             </a>
                             <ul class="pc-submenu" style="display: {{ $patrolWorkMenuOpen ? 'block' : 'none' }}">
-                                @if (\Illuminate\Support\Facades\Route::has('operations.v24.surveys.index') && (Gate::check('manage op site survey') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                @if ($canShowOpSurveys)
                                     <li class="pc-item {{ in_array($routeName, ['operations.v24.surveys.index', 'operations.v24.surveys.show'], true) ? 'active' : '' }}">
                                         <a class="pc-link d-flex justify-content-between align-items-center" href="{{ route('operations.v24.surveys.index') }}">
                                             <span>{{ __('คำขอสำรวจหน้างาน') }}</span>
@@ -381,7 +397,7 @@
                                         </a>
                                     </li>
                                 @endif
-                                @if (\Illuminate\Support\Facades\Route::has('marketing.workflow.patrol.inbox') && (Gate::check('manage patrol site survey') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                @if ($canShowPatrolInbox)
                                     <li class="pc-item {{ in_array($routeName, ['marketing.workflow.patrol.inbox', 'marketing.v24.patrol.survey'], true) ? 'active' : '' }}">
                                         <a class="pc-link d-flex justify-content-between align-items-center" href="{{ route('marketing.workflow.patrol.inbox') }}">
                                             <span>{{ __('งานสำรวจสายตรวจ') }}</span>
@@ -391,17 +407,19 @@
                                         </a>
                                     </li>
                                 @endif
-                                @if (!$isPatrolOnlyMenu)
+                                @if ($canShowPatrolAssignments)
                                     <li
                                         class="pc-item {{ in_array($routeName, ['patrol-work.assignments.index', 'patrol-work.assignments.create', 'patrol-work.assignments.edit'], true) ? 'active' : '' }}">
                                         <a class="pc-link"
                                             href="{{ route('patrol-work.assignments.index') }}">{{ __('มอบหมายหน่วยงานให้สายตรวจ') }}</a>
                                     </li>
                                 @endif
-                                <li
-                                    class="pc-item {{ in_array($routeName, ['patrol-work.index', 'patrol-work.create', 'patrol-work.edit', 'patrol-work.show', 'patrol-work.day.show'], true) ? 'active' : '' }}">
-                                    <a class="pc-link" href="{{ route('patrol-work.index') }}">{{ $isPatrolOnlyMenu ? __('ประวัติลงพื้นที่ของฉัน') : __('ประวัติลงพื้นที่สายตรวจ') }}</a>
-                                </li>
+                                @if ($canShowPatrolWorkIndex)
+                                    <li
+                                        class="pc-item {{ in_array($routeName, ['patrol-work.index', 'patrol-work.create', 'patrol-work.edit', 'patrol-work.show', 'patrol-work.day.show'], true) ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('patrol-work.index') }}">{{ $isPatrolOnlyMenu ? __('ประวัติลงพื้นที่ของฉัน') : __('ประวัติลงพื้นที่สายตรวจ') }}</a>
+                                    </li>
+                                @endif
                             </ul>
                         </li>
                     @endif
@@ -415,9 +433,11 @@
                             </a>
                             <ul class="pc-submenu"
                                 style="display: {{ in_array($routeName, ['check-in.index', 'check-in.records', 'check-in-location.index', 'check-in-location.create', 'check-in-location.edit']) ? 'block' : 'none' }}">
-                                <li class="pc-item {{ in_array($routeName, ['check-in.index']) ? 'active' : '' }}">
-                                    <a class="pc-link" href="{{ route('check-in.index') }}">{{ __('Check-in') }}</a>
-                                </li>
+                                @if (Gate::check('check-in at location'))
+                                    <li class="pc-item {{ in_array($routeName, ['check-in.index']) ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('check-in.index') }}">{{ __('Check-in') }}</a>
+                                    </li>
+                                @endif
                                 @if (Gate::check('manage check-in location'))
                                     <li
                                         class="pc-item {{ in_array($routeName, ['check-in-location.index', 'check-in-location.create', 'check-in-location.edit']) ? 'active' : '' }}">
@@ -474,7 +494,7 @@
                             </a>
                         </li>
                     @endif
-                    @if (Gate::check('manage stock') || Gate::check('manage stock category') || Gate::check('manage warehouse') || Gate::check('manage stock movement') || Gate::check('create stock movement') || Gate::check('manage stock requisition') || Gate::check('create stock requisition') || Gate::check('manage purchase request') || Gate::check('create purchase request') || Gate::check('manage purchase order') || Gate::check('create purchase order') || Gate::check('manage goods receipt') || Gate::check('manage vendor selection') || Gate::check('count stock') || Gate::check('verify stock count') || Gate::check('manage unit asset register') || Gate::check('approve uniform buyback') || Gate::check('verify 3way match') || Gate::check('manage expense') || Gate::check('manage purchase tax report'))
+                    @if ($canShowStockMenu)
                         @php
                             $stockMenuRoutes = [
                                 'warehouse.dashboard',
@@ -505,10 +525,12 @@
                             </a>
                             <ul class="pc-submenu"
                                 style="display: {{ $stockMenuOpen ? 'block' : 'none' }}">
-                                <li
-                                    class="pc-item {{ $routeName === 'warehouse.dashboard' ? 'active' : '' }}">
-                                    <a class="pc-link" href="{{ route('warehouse.dashboard') }}">{{ __('Warehouse Overview') }}</a>
-                                </li>
+                                @if ($canShowWarehouseDashboard)
+                                    <li
+                                        class="pc-item {{ $routeName === 'warehouse.dashboard' ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('warehouse.dashboard') }}">{{ __('Warehouse Overview') }}</a>
+                                    </li>
+                                @endif
                                 @if (Gate::check('manage warehouse'))
                                     <li
                                         class="pc-item {{ in_array($routeName, ['warehouse.index', 'warehouse.create', 'warehouse.edit']) ? 'active' : '' }}">
@@ -705,25 +727,52 @@
 
 
                 @php
+                    // Marketing submenu exact child visibility (matches every target Controller's Gate/permission check)
+                    $canShowMkWorkspace = \Illuminate\Support\Facades\Route::has('marketing.v24.workspace')
+                        && (Gate::check('manage marketing workspace') || $isOwnerOrSuperAdmin);
+                    $canShowMkDashboard = \Illuminate\Support\Facades\Route::has('marketing.dashboard')
+                        && (Gate::check('manage marketing dashboard') || Gate::check('view billing status') || Gate::check('manage quotation') || $isOwnerOrSuperAdmin);
+                    $canShowMkPipeline = \Illuminate\Support\Facades\Route::has('marketing.pipeline.index')
+                        && (Gate::check('manage website quote request') || $isOwnerOrSuperAdmin);
+                    $canShowMkHandoff = \Illuminate\Support\Facades\Route::has('marketing.handoff.index')
+                        && (Gate::check('manage new site handoff') || $isOwnerOrSuperAdmin);
+                    $canShowMkWebsiteQuote = Gate::check('manage website quote request');
+                    $canShowMkSiteSurvey = Gate::check('manage site survey info');
+                    $canShowMkQuotation = Gate::check('manage quotation');
+                    $canShowMkContract = Gate::check('manage security employment contract');
+                    $canShowMkPersonnelReq = Gate::check('manage personnel request');
+                    $canShowMkContractBillingReport = \Illuminate\Support\Facades\Route::has('marketing.reports.contract-billing')
+                        && (Gate::check('export marketing report') || Gate::check('view billing status') || Gate::check('manage marketing dashboard') || $isOwnerOrSuperAdmin);
+                    $canShowMkExpiringReport = \Illuminate\Support\Facades\Route::has('marketing.reports.expiring-contracts')
+                        && (Gate::check('export marketing report') || Gate::check('view billing status') || Gate::check('manage marketing dashboard') || $isOwnerOrSuperAdmin);
+                    $canShowMkHandover = \Illuminate\Support\Facades\Route::has('marketing.handover.index')
+                        && (Gate::check('manage role handover') || Gate::check('manage marketing dashboard') || Gate::check('manage quotation') || $isOwnerOrSuperAdmin);
+                    $canShowMkTemplates = \Illuminate\Support\Facades\Route::has('marketing.templates.index')
+                        && (Gate::check('manage document template') || Gate::check('manage contract template'));
+                    $canShowMkWageRates = \Illuminate\Support\Facades\Route::has('marketing.wage-rates.index')
+                        && (Gate::check('manage minimum wage rate') || Gate::check('manage quotation') || $isOwnerOrSuperAdmin);
+                    $canShowMkAddendums = \Illuminate\Support\Facades\Route::has('marketing.addendums.index')
+                        && (Gate::check('manage contract addendum') || Gate::check('manage security employment contract') || $isOwnerOrSuperAdmin);
+                    $canShowMkBatchInvoice = \Illuminate\Support\Facades\Route::has('invoice-new.batch-create')
+                        && Gate::check('create invoice-new');
+
                     $canShowMarketingMenu = !$isPatrolOnlyMenu && (
-                        Gate::check('manage marketing dashboard')
-                        || Gate::check('manage marketing workspace')
-                        || Gate::check('manage new site handoff')
-                        || Gate::check('manage role handover')
-                        || Gate::check('manage minimum wage rate')
-                        || Gate::check('manage lead pipeline')
-                        || Gate::check('view billing status')
-                        || Gate::check('export marketing report')
-                        || Gate::check('manage website quote request')
-                        || Gate::check('manage site survey info')
-                        || Gate::check('manage quotation')
-                        || Gate::check('manage security employment contract')
-                        || Gate::check('manage personnel request')
-                        || Gate::check('manage document template')
-                        || Gate::check('manage contract template')
-                        || Gate::check('manage contract addendum')
-                        || Gate::check('create invoice-new')
-                        || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)
+                        $canShowMkWorkspace
+                        || $canShowMkDashboard
+                        || $canShowMkPipeline
+                        || $canShowMkHandoff
+                        || $canShowMkWebsiteQuote
+                        || $canShowMkSiteSurvey
+                        || $canShowMkQuotation
+                        || $canShowMkContract
+                        || $canShowMkPersonnelReq
+                        || $canShowMkContractBillingReport
+                        || $canShowMkExpiringReport
+                        || $canShowMkHandover
+                        || $canShowMkTemplates
+                        || $canShowMkWageRates
+                        || $canShowMkAddendums
+                        || $canShowMkBatchInvoice
                     );
                     $canShowAccountingMenu = (
                         Gate::check('manage pnd3')
@@ -843,7 +892,7 @@
                                 <span class="pc-arrow"><i data-feather="chevron-right"></i></span>
                             </a>
                             <ul class="pc-submenu" style="display: {{ $isMarketingMenuActive ? 'block' : 'none' }}">
-                                @if (\Illuminate\Support\Facades\Route::has('marketing.v24.workspace') && (Gate::check('manage marketing workspace') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                @if ($canShowMkWorkspace)
                                     <li class="pc-item {{ str_starts_with($routeName ?? '', 'marketing.v24.') ? 'active' : '' }}">
                                         <a class="pc-link d-flex justify-content-between align-items-center fw-semibold" href="{{ route('marketing.v24.workspace') }}">
                                             <span>{{ __('พื้นที่งานระหว่างแผนก') }}</span>
@@ -853,77 +902,77 @@
                                         </a>
                                     </li>
                                 @endif
-                                @if (\Illuminate\Support\Facades\Route::has('marketing.dashboard') && (Gate::check('manage marketing dashboard') || Gate::check('view billing status') || Gate::check('manage quotation') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                @if ($canShowMkDashboard)
                                     <li class="pc-item {{ ($routeName ?? '') === 'marketing.dashboard' ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('marketing.dashboard') }}">{{ __('ภาพรวมงานการตลาดประจำวัน') }}</a>
                                     </li>
                                 @endif
-                                @if (\Illuminate\Support\Facades\Route::has('marketing.pipeline.index') && (Gate::check('manage lead pipeline') || Gate::check('manage marketing dashboard') || Gate::check('manage website quote request') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                @if ($canShowMkPipeline)
                                     <li class="pc-item {{ ($routeName ?? '') === 'marketing.pipeline.index' ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('marketing.pipeline.index') }}">{{ __('ติดตามลูกค้าเป้าหมาย') }}</a>
                                     </li>
                                 @endif
-                                @if (\Illuminate\Support\Facades\Route::has('marketing.handoff.index') && (Gate::check('manage new site handoff') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                @if ($canShowMkHandoff)
                                     <li class="pc-item {{ ($routeName ?? '') === 'marketing.handoff.index' ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('marketing.handoff.index') }}">{{ __('ส่งต่อเปิดหน่วยงานใหม่') }}</a>
                                     </li>
                                 @endif
-                                @if (Gate::check('manage website quote request'))
+                                @if ($canShowMkWebsiteQuote)
                                     <li class="pc-item {{ in_array($routeName ?? '', ['website-quote-request.index', 'website-quote-request.create', 'website-quote-request.show', 'website-quote-request.edit'], true) ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('website-quote-request.index') }}">{{ __('ลูกค้าขอใบเสนอราคา') }}</a>
                                     </li>
                                 @endif
-                                @if (Gate::check('manage site survey info'))
+                                @if ($canShowMkSiteSurvey)
                                     <li class="pc-item {{ in_array($routeName ?? '', ['site-survey-info.index', 'site-survey-info.create', 'site-survey-info.edit', 'site-survey-info.show', 'site-survey-info.print'], true) ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('site-survey-info.index') }}">{{ __('ใบสำรวจหน้างาน') }}</a>
                                     </li>
                                 @endif
-                                @if (Gate::check('manage quotation'))
+                                @if ($canShowMkQuotation)
                                     <li class="pc-item {{ in_array($routeName ?? '', ['quotation.index', 'quotation.create', 'quotation.edit', 'quotation.show'], true) ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('quotation.index') }}">{{ __('ใบเสนอราคา') }}</a>
                                     </li>
                                 @endif
-                                @if (Gate::check('manage security employment contract'))
+                                @if ($canShowMkContract)
                                     <li class="pc-item {{ in_array($routeName ?? '', ['security-employment-contract.index', 'security-employment-contract.create', 'security-employment-contract.edit', 'security-employment-contract.show', 'security-employment-contract.print'], true) ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('security-employment-contract.index') }}">{{ __('สัญญาว่าจ้างรักษาความปลอดภัย') }}</a>
                                     </li>
                                 @endif
-                                @if (Gate::check('manage personnel request'))
+                                @if ($canShowMkPersonnelReq)
                                     <li class="pc-item {{ in_array($routeName ?? '', ['personnel-request.index', 'personnel-request.create', 'personnel-request.edit', 'personnel-request.show', 'personnel-request.print'], true) ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('personnel-request.index') }}">{{ __('ใบขอกำลังพล') }}</a>
                                     </li>
                                 @endif
-                                @if (\Illuminate\Support\Facades\Route::has('marketing.reports.contract-billing') && (Gate::check('export marketing report') || Gate::check('view billing status') || Gate::check('manage marketing dashboard') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                @if ($canShowMkContractBillingReport)
                                     <li class="pc-item {{ ($routeName ?? '') === 'marketing.reports.contract-billing' ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('marketing.reports.contract-billing') }}">{{ __('รายงานสัญญาเทียบการวางบิล') }}</a>
                                     </li>
                                 @endif
-                                @if (\Illuminate\Support\Facades\Route::has('marketing.reports.expiring-contracts') && (Gate::check('export marketing report') || Gate::check('view billing status') || Gate::check('manage marketing dashboard') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                @if ($canShowMkExpiringReport)
                                     <li class="pc-item {{ ($routeName ?? '') === 'marketing.reports.expiring-contracts' ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('marketing.reports.expiring-contracts') }}">{{ __('รายงานสัญญาใกล้หมดอายุ') }}</a>
                                     </li>
                                 @endif
-                                @if (\Illuminate\Support\Facades\Route::has('marketing.handover.index') && (Gate::check('manage role handover') || Gate::check('manage marketing dashboard') || Gate::check('manage quotation') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                @if ($canShowMkHandover)
                                     <li class="pc-item {{ ($routeName ?? '') === 'marketing.handover.index' ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('marketing.handover.index') }}">{{ __('ส่งมอบงานระหว่างตำแหน่ง') }}</a>
                                     </li>
                                 @endif
-                                @if (\Illuminate\Support\Facades\Route::has('marketing.templates.index') && (Gate::check('manage document template') || Gate::check('manage contract template')))
+                                @if ($canShowMkTemplates)
                                     <li class="pc-item {{ in_array($routeName ?? '', ['marketing.templates.index', 'marketing.templates.create', 'marketing.templates.edit', 'marketing.templates.show'], true) ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('marketing.templates.index') }}">{{ __('แบบฟอร์มเอกสาร') }}</a>
                                     </li>
                                 @endif
-                                @if (\Illuminate\Support\Facades\Route::has('marketing.wage-rates.index') && (Gate::check('manage minimum wage rate') || Gate::check('manage quotation') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                @if ($canShowMkWageRates)
                                     <li class="pc-item {{ in_array($routeName ?? '', ['marketing.wage-rates.index', 'marketing.wage-rates.create', 'marketing.wage-rates.edit'], true) ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('marketing.wage-rates.index') }}">{{ __('อัตราค่าจ้างขั้นต่ำ') }}</a>
                                     </li>
                                 @endif
-                                @if (\Illuminate\Support\Facades\Route::has('marketing.addendums.index') && (Gate::check('manage contract addendum') || Gate::check('manage security employment contract') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                @if ($canShowMkAddendums)
                                     <li class="pc-item {{ in_array($routeName ?? '', ['marketing.addendums.index', 'marketing.addendums.create', 'marketing.addendums.show'], true) ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('marketing.addendums.index') }}">{{ __('สัญญาแก้ไขเพิ่มเติม') }}</a>
                                     </li>
                                 @endif
-                                @if (\Illuminate\Support\Facades\Route::has('invoice-new.batch-create') && (Gate::check('create invoice-new') || Gate::check('manage invoice-new') || in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true)))
+                                @if ($canShowMkBatchInvoice)
                                     <li class="pc-item {{ ($routeName ?? '') === 'invoice-new.batch-create' ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('invoice-new.batch-create') }}">{{ __('ออกใบวางบิลหลายรายการ') }}</a>
                                     </li>
@@ -1109,25 +1158,27 @@
                 @endif
 
 
-                @if (
-                        Gate::check('manage FAQ') ||
-                        Gate::check('manage Page') ||
-                        Gate::check('manage home page') ||
-                        Gate::check('manage footer') ||
-                        Gate::check('manage auth page') ||
-                        Gate::check('manage pricing packages') ||
-                        Gate::check('manage pricing transation') ||
-                        Gate::check('manage coupon') ||
-                        Gate::check('manage coupon history') ||
-                        Gate::check('manage account settings') ||
-                        Gate::check('manage password settings') ||
-                        Gate::check('manage general settings') ||
-                        Gate::check('manage email settings') ||
-                        Gate::check('manage payment settings') ||
-                        Gate::check('manage company settings') ||
-                        Gate::check('manage seo settings') ||
-                        Gate::check('manage google recaptcha settings')
-                    )
+                @php
+                    $canShowPricingMenu = (\Auth::user()->type == 'super admin' || $pricing_feature_settings == 'on')
+                        && (Gate::check('manage pricing packages') || Gate::check('manage pricing transation'));
+                    $canShowSystemSettingsCaption = Gate::check('manage FAQ')
+                        || Gate::check('manage Page')
+                        || Gate::check('manage home page')
+                        || Gate::check('manage footer')
+                        || Gate::check('manage auth page')
+                        || $canShowPricingMenu
+                        || Gate::check('manage coupon')
+                        || Gate::check('manage coupon history')
+                        || Gate::check('manage account settings')
+                        || Gate::check('manage password settings')
+                        || Gate::check('manage general settings')
+                        || Gate::check('manage email settings')
+                        || Gate::check('manage payment settings')
+                        || Gate::check('manage company settings')
+                        || Gate::check('manage seo settings')
+                        || Gate::check('manage google recaptcha settings');
+                @endphp
+                @if ($canShowSystemSettingsCaption)
                     <li class="pc-item pc-caption">
                         <label>{{ __('System Settings') }}</label>
                         <i class="ti ti-chart-arcs"></i>
@@ -1173,8 +1224,7 @@
                             </ul>
                         </li>
                     @endif
-                    @if (Auth::user()->type == 'super admin' || $pricing_feature_settings == 'on')
-                        @if (Gate::check('manage pricing packages') || Gate::check('manage pricing transation'))
+                    @if ($canShowPricingMenu)
                             <li
                                 class="pc-item pc-hasmenu {{ in_array($routeName, ['subscriptions.index', 'subscriptions.show', 'subscription.transaction']) ? 'pc-trigger active' : '' }}">
                                 <a href="#!" class="pc-link">
@@ -1200,7 +1250,6 @@
                                     @endif
                                 </ul>
                             </li>
-                        @endif
                     @endif
                     @if (Gate::check('manage coupon') || Gate::check('manage coupon history'))
                         <li

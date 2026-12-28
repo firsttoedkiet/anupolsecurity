@@ -67,8 +67,34 @@
 
         $(document).on('change', '#batch_check_all', function () {
             var checked = $(this).is(':checked');
-            $('.batch-contract-check').prop('checked', checked);
+            // เลือกเฉพาะแถวที่มองเห็น ไม่ให้ติ๊กสัญญาที่ถูกกรองออกโดยไม่รู้ตัว
+            $('.batch-contract-row:not(.d-none) .batch-contract-check').prop('checked', checked);
             recalcBatchPreview();
+        });
+
+        function filterBatchRows() {
+            var keyword = String($('#batch_search').val() || '').trim().toLowerCase();
+            var awaitingOnly = $('#batch_awaiting_only').is(':checked');
+            var visible = 0;
+
+            $('.batch-contract-row').each(function () {
+                var $row = $(this);
+                var match = String($row.data('search')).indexOf(keyword) !== -1
+                    && (!awaitingOnly || String($row.data('awaiting')) === '1');
+                $row.toggleClass('d-none', !match);
+                visible += match ? 1 : 0;
+            });
+
+            $('#batch_no_match').toggleClass('d-none', visible > 0);
+            $('#batch_check_all').prop('checked', false);
+        }
+
+        $(document).on('input', '#batch_search', filterBatchRows);
+        $(document).on('change', '#batch_awaiting_only', filterBatchRows);
+        $(document).on('keydown', '#batch_search', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+            }
         });
 
         $(document).on('change', '.batch-contract-check, input[name="vat_included"]', recalcBatchPreview);
@@ -130,6 +156,28 @@
                             ยังไม่มีสัญญาว่าจ้างที่เผยแพร่แล้วสำหรับออกใบวางบิลแบบชุด
                         </div>
                     @else
+                        @if ($focusId > 0 && !$focusContract)
+                            <div class="alert alert-warning">{{ __('ไม่พบสัญญาที่เปิดมา หรือสัญญายังไม่พร้อมวางบิล') }}</div>
+                        @elseif ($focusContract?->lastInvoice)
+                            <div class="alert alert-warning">
+                                {{ __('สัญญา :no เคยออกใบวางบิลแล้ว กรุณาตรวจรอบบริการก่อนเลือกออกใบใหม่', ['no' => $focusContract->contract_no]) }}
+                            </div>
+                        @elseif ($focusContract)
+                            <div class="alert alert-info">
+                                {{ __('เลือกสัญญา :no ไว้ให้แล้ว กรุณาตรวจรอบบริการและจำนวนคนก่อนสร้างใบวางบิล', ['no' => $focusContract->contract_no]) }}
+                            </div>
+                        @endif
+                        <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+                            <input type="search" id="batch_search" class="form-control" style="max-width: 360px;"
+                                   placeholder="{{ __('ค้นหาเลขที่สัญญา ลูกค้า หรือไซต์งาน') }}"
+                                   aria-label="{{ __('ค้นหาเลขที่สัญญา ลูกค้า หรือไซต์งาน') }}">
+                            <div class="form-check mb-0">
+                                <input type="checkbox" class="form-check-input" id="batch_awaiting_only">
+                                <label class="form-check-label" for="batch_awaiting_only">
+                                    {{ __('เฉพาะที่การตลาดส่งมา รอออกใบแรก') }} ({{ $awaitingCount }})
+                                </label>
+                            </div>
+                        </div>
                         <div class="table-responsive">
                             <table class="table table-bordered align-middle mkt-table-compact mb-0">
                                 <thead class="table-light">
@@ -150,13 +198,12 @@
                                 <tbody>
                                     @foreach($contracts as $contract)
                                         @php
-                                            $contractHeadcount = (int) $contract->head_count + (int) $contract->guard_count;
-                                            if ($contractHeadcount <= 0 && $contract->items->isNotEmpty()) {
-                                                $contractHeadcount = (int) $contract->items->sum(function ($item) {
-                                                    $t = (int) ($item->total_count ?? 0);
-                                                    return $t > 0 ? $t : ((int) ($item->day_shift_count ?? 0) + (int) ($item->night_shift_count ?? 0));
-                                                });
-                                            }
+                                            $contractHeadcount = $contract->contractedHeadcount();
+                                            $headcountBreakdown = $contract->headcountBreakdown();
+                                            $lastInvoice = $contract->lastInvoice;
+                                            $preselected = is_array(old('contract_ids'))
+                                                ? in_array($contract->id, old('contract_ids'))
+                                                : ((int) $contract->id === $focusId && !$lastInvoice);
                                             $baseSubtotal = (float) $contract->subtotal_amount;
                                             if ($baseSubtotal <= 0) {
                                                 $baseSubtotal = (float) $contract->items->sum('price_per_month');
@@ -170,6 +217,8 @@
                                             $oldConfirmed = old('confirmed_headcount.' . $contract->id, $contractHeadcount);
                                         @endphp
                                         <tr class="batch-contract-row"
+                                            data-search="{{ mb_strtolower($contract->contract_no . ' ' . $clientName . ' ' . $siteName) }}"
+                                            data-awaiting="{{ $contract->awaiting_first_invoice ? '1' : '0' }}"
                                             data-base-subtotal="{{ $baseSubtotal }}"
                                             data-base-headcount="{{ $contractHeadcount }}">
                                             <td class="text-center">
@@ -177,9 +226,19 @@
                                                        class="form-check-input batch-contract-check"
                                                        name="contract_ids[]"
                                                        value="{{ $contract->id }}"
-                                                       @checked(is_array(old('contract_ids')) && in_array($contract->id, old('contract_ids')))>
+                                                       @checked($preselected)>
                                             </td>
-                                            <td class="fw-semibold mkt-num">{{ $contract->contract_no ?: ('#' . $contract->id) }}</td>
+                                            <td class="fw-semibold mkt-num">
+                                                {{ $contract->contract_no ?: ('#' . $contract->id) }}
+                                                @if ($contract->awaiting_first_invoice)
+                                                    <div><span class="mkt-badge mkt-badge-amber">{{ __('การตลาดส่งมาแล้ว รอออกใบ') }}</span></div>
+                                                @elseif ($lastInvoice)
+                                                    <div class="small text-muted fw-normal">
+                                                        {{ __('ใบล่าสุด') }} {{ $lastInvoice->ref_no ?: invoiceNewPrefix() . $lastInvoice->invoice_prefix_id }}
+                                                        ({{ $lastInvoice->invoice_date?->format('d/m/Y') ?? '-' }})
+                                                    </div>
+                                                @endif
+                                            </td>
                                             <td class="mkt-wrap-col">
                                                 <div class="fw-semibold">{{ $clientName }}</div>
                                                 @if($siteName !== '')
@@ -190,7 +249,12 @@
                                                 {{ $billingDay ? 'วันที่ ' . $billingDay : '-' }}
                                             </td>
                                             <td class="text-end mkt-num">{{ number_format($baseSubtotal, 2) }}</td>
-                                            <td class="text-center mkt-num">{{ $contractHeadcount }}</td>
+                                            <td class="text-center mkt-num">
+                                                {{ $contractHeadcount }}
+                                                @if ($headcountBreakdown !== '')
+                                                    <div class="small text-muted">{{ $headcountBreakdown }}</div>
+                                                @endif
+                                            </td>
                                             <td>
                                                 <input type="number"
                                                        name="confirmed_headcount[{{ $contract->id }}]"
@@ -203,6 +267,9 @@
                                             <td class="text-end mkt-num fw-semibold batch-row-total">{{ number_format($baseSubtotal, 2) }}</td>
                                         </tr>
                                     @endforeach
+                                    <tr id="batch_no_match" class="d-none">
+                                        <td colspan="9" class="text-center text-muted py-4">{{ __('ไม่พบสัญญาที่ตรงกับการค้นหา') }}</td>
+                                    </tr>
                                 </tbody>
                             </table>
                         </div>

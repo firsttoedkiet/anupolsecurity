@@ -231,7 +231,7 @@
                                         </td>
                                         <td class="text-end">
                                             <div class="mkt-actions">
-                                                @if ($contract && $contract->status !== 'published')
+                                                @if ($contract && $contract->status !== 'published' && $contract->canOpenSite())
                                                     <form method="POST" action="{{ route('security-employment-contract.confirm-open-site', $contract->id) }}" class="d-inline">
                                                         @csrf
                                                         <button type="submit" class="btn btn-sm mkt-btn-navy py-1 px-2">
@@ -341,7 +341,7 @@
                                                         <input type="datetime-local" name="appointment_at" class="form-control form-control-sm" required style="max-width: 190px;">
                                                         <button type="submit" class="btn btn-primary btn-sm">{{ __('Schedule') }}</button>
                                                     </form>
-                                                @elseif ($svStatus === 'scheduled')
+                                                @elseif ($svStatus === 'scheduled' && (!$sv->patrol_user_id || (int) $sv->patrol_user_id === (int) auth()->id()))
                                                     <form method="POST" action="{{ route('site-survey-info.submit-result', $sv->id) }}" class="d-flex align-items-center gap-1 flex-wrap">
                                                         @csrf
                                                         <input type="number" name="guard_headcount" class="form-control form-control-sm" placeholder="{{ __('Guards') }}" min="0" style="max-width: 85px;">

@@ -65,13 +65,19 @@ class PersonnelRequestController extends Controller
 
                 $user = Auth::user();
                 $nameParts = preg_split('/\s+/u', trim((string) ($user->name ?? 'Operations'))) ?: ['Operations'];
-                $totalGuards = (int) ($linkedSurvey?->guard_headcount ?: (($linkedContract->head_count ?? 0) + ($linkedContract->guard_count ?? 0)));
+                $totalGuards = $linkedContract->requiredHeadcount($linkedSurvey);
+                $shiftInfo = $linkedContract->requiredShiftInfo($linkedSurvey);
+                $breakdown = $linkedContract->headcountBreakdown();
+                $purposes = ['เปิดหน่วยงานใหม่ตามสัญญาจ้าง ' . $linkedContract->contract_no . ' (' . ($linkedContract->employer_company_name ?: '-') . ')'];
+                if ($breakdown !== '') {
+                    $purposes[] = 'กำลังพลตามสัญญา: ' . $breakdown;
+                }
 
                 $resp = [
                     'ปฏิบัติหน้าที่รักษาความปลอดภัย ณ ' . ($linkedContract->site_location_detail ?: ($linkedContract->employer_company_name ?: '-')),
                 ];
-                if ($linkedSurvey?->shift_info) {
-                    $resp[] = 'กะการทำงาน: ' . $linkedSurvey->shift_info;
+                if ($shiftInfo) {
+                    $resp[] = 'กะการทำงาน: ' . $shiftInfo;
                 }
                 if ($linkedSurvey?->special_points) {
                     $resp[] = 'จุดพิเศษหน้างาน: ' . $linkedSurvey->special_points;
@@ -82,7 +88,7 @@ class PersonnelRequestController extends Controller
                     'client_location_id' => $linkedContract->employer_client_location_id,
                     'security_employment_contract_id' => $linkedContract->id,
                     'site_survey_info_id' => $linkedSurvey?->id,
-                    'shift_info' => $linkedSurvey?->shift_info,
+                    'shift_info' => $shiftInfo,
                     'document_date' => now()->format('Y-m-d'),
                     'requester_first_name' => $nameParts[0] ?? 'Operations',
                     'requester_last_name' => count($nameParts) > 1 ? implode(' ', array_slice($nameParts, 1)) : 'OP',
@@ -91,9 +97,7 @@ class PersonnelRequestController extends Controller
                     'qty_security_guard_male' => $totalGuards > 0 ? $totalGuards : 1,
                     'qty_security_guard_female' => 0,
                     'required_date' => $linkedContract->contract_start_date?->format('Y-m-d') ?? now()->addDays(7)->format('Y-m-d'),
-                    'purposes' => [
-                        'เปิดหน่วยงานใหม่ตามสัญญาจ้าง ' . $linkedContract->contract_no . ' (' . ($linkedContract->employer_company_name ?: '-') . ')',
-                    ],
+                    'purposes' => $purposes,
                     'qualifications' => [
                         __('personnel request default qualification 1'),
                         __('personnel request default qualification 2'),

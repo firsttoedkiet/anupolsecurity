@@ -268,7 +268,7 @@ class MarketingAccountingControlsAndAutofillTest extends TestCase
             'customer_name' => 'Quotation Test Co.',
             'company_profile_version_id' => $version->id,
             'vat_included' => 1,
-        ])->assertRedirect(route('quotation.index'));
+        ])->assertRedirect()->assertSessionHas('success');
 
         $quotation = Quotation::where('customer_name', 'Quotation Test Co.')->latest('id')->first();
         $this->assertNotNull($quotation);
@@ -277,5 +277,225 @@ class MarketingAccountingControlsAndAutofillTest extends TestCase
         $this->get(route('quotation.show', Crypt::encrypt($quotation->id)))
             ->assertStatus(200)
             ->assertSee(route('marketing.templates.versions.download', $version->id), false);
+    }
+
+    private function handOffToFinance(SecurityEmploymentContract $contract): void
+    {
+        Permission::firstOrCreate(['name' => 'manage marketing workspace', 'guard_name' => 'web']);
+        $this->owner->givePermissionTo('manage marketing workspace');
+        $this->post(route('marketing.workflow.contract.handoff-billing', $contract->id))->assertRedirect();
+    }
+
+    public function test_handed_off_contract_is_first_and_preselected_until_it_is_billed(): void
+    {
+        $other = $this->makeContract($this->makeClient('Other'), 0, 3, 60000.00);
+        $sent = $this->makeContract($this->makeClient('Sent'), 0, 6, 114400.00);
+        $sent->forceFill(['customer_sign_status' => 'signed'])->save();
+        $this->handOffToFinance($sent);
+
+        $this->assertDatabaseHas('user_notifications', [
+            'type' => 'marketing_billing_handoff',
+            'related_id' => $sent->id,
+            'action_url' => route('invoice-new.batch-create', ['contract' => $sent->id]),
+        ]);
+
+        $checkbox = '/value="' . $sent->id . '"\s+checked/';
+        $url = route('invoice-new.batch-create', ['contract' => $sent->id]);
+
+        $page = $this->get($url)->assertOk();
+        $this->assertSame($sent->id, $page->viewData('contracts')->first()->id);
+        $this->assertMatchesRegularExpression($checkbox, $page->getContent());
+        $this->get(route('marketing.v24.contract.show', $sent->id))->assertOk()
+            ->assertSee('ส่งข้อมูลแล้ว รอฝ่ายการเงินออกใบวางบิล');
+
+        // ไม่ได้เปิดจากลิงก์: ยังอยู่ก่อนสัญญาที่ไม่ได้ถูกส่งมา แต่ไม่ถูกติ๊กให้
+        $plain = $this->get(route('invoice-new.batch-create'))->assertOk();
+        $ids = $plain->viewData('contracts')->pluck('id');
+        $this->assertLessThan($ids->search($other->id), $ids->search($sent->id));
+        $this->assertDoesNotMatchRegularExpression($checkbox, $plain->getContent());
+
+        $this->postJson(route('invoice-new.batch-store'), [
+            'invoice_date' => now()->toDateString(),
+            'contract_ids' => [$sent->id],
+        ])->assertStatus(201);
+        $invoice = InvoiceNew::where('security_employment_contract_id', $sent->id)->firstOrFail();
+
+        $billed = $this->get($url)->assertOk()->assertSee($invoice->ref_no);
+        $this->assertDoesNotMatchRegularExpression($checkbox, $billed->getContent());
+        $this->assertFalse($billed->viewData('contracts')->firstWhere('id', $sent->id)->awaiting_first_invoice);
+        $this->get(route('marketing.v24.contract.show', $sent->id))->assertOk()
+            ->assertSee('ออกใบวางบิลแล้ว')->assertSee($invoice->ref_no);
+    }
+
+    public function test_batch_create_does_not_expose_contract_of_another_tenant(): void
+    {
+        $foreign = $this->makeContract($this->makeClient('Foreign'), 0, 2, 40000.00);
+        $foreign->forceFill(['parent_id' => $this->owner->id + 999999])->save();
+
+        $page = $this->get(route('invoice-new.batch-create', ['contract' => $foreign->id]))->assertOk();
+        $this->assertNull($page->viewData('focusContract'));
+        $page->assertDontSee($foreign->contract_no);
+    }
+
+    public function test_contracted_headcount_counts_every_position(): void
+    {
+        $contract = $this->makeContract($this->makeClient('HC'), 0, 4, 114400.00);
+        $this->assertSame(4, $contract->contractedHeadcount());
+
+        foreach ([['security guard', 2, 2, 4], ['security chief', 1, 1, 0]] as $i => [$position, $day, $night, $total]) {
+            \App\Models\SecurityEmploymentContractItem::create([
+                'contract_id' => $contract->id,
+                'position' => $position,
+                'day_shift_count' => $day,
+                'night_shift_count' => $night,
+                'total_count' => $total,
+                'sort_order' => $i + 1,
+            ]);
+        }
+
+        $contract = $contract->fresh();
+        $this->assertSame(6, $contract->contractedHeadcount());
+        $this->assertSame('security guard 4, security chief 2', $contract->headcountBreakdown());
+    }
+
+    /**
+     * @dataProvider personnelRequestHeadcountProvider
+     */
+    public function test_personnel_request_follows_contract_headcount(int $surveyCount, int $chiefs, int $expected, string $expectedShift): void
+    {
+        foreach (['manage marketing workspace', 'create personnel request'] as $perm) {
+            Permission::firstOrCreate(['name' => $perm, 'guard_name' => 'web']);
+            $this->owner->givePermissionTo($perm);
+        }
+
+        $client = $this->makeClient('PR');
+        $contract = $this->makeContract($client, 0, 0, 114400.00);
+        \App\Models\SiteSurveyInfo::create([
+            'parent_id' => $this->owner->id,
+            'client_id' => $client->id,
+            'establishment_name' => 'PR site',
+            'guard_headcount' => $surveyCount,
+            'shift_info' => 'ข้อความกะจากใบสำรวจ',
+        ]);
+        foreach (['security guard' => 4, 'security chief' => $chiefs] as $position => $count) {
+            if ($count > 0) {
+                $contract->items()->create([
+                    'position' => $position,
+                    'day_shift_count' => $count / 2,
+                    'night_shift_count' => $count / 2,
+                    'total_count' => $count,
+                ]);
+            }
+        }
+
+        $form = $this->get(route('personnel-request.create', ['contract_id' => $contract->id]))->assertOk();
+        $prefill = $form->viewData('prefill');
+        $this->assertSame($expected, $prefill->qty_security_guard_male);
+        $this->assertSame($expectedShift, $prefill->shift_info);
+        $form->assertSee('name="shift_info" value="' . $expectedShift . '"', false);
+
+        $this->post(route('marketing.workflow.contract.handoff-hr', $contract->id))->assertRedirect();
+        $pr = \App\Models\PersonnelRequest::where('security_employment_contract_id', $contract->id)->firstOrFail();
+        $this->assertSame($expected, $pr->qty_security_guard_male);
+        $this->assertSame($expectedShift, $pr->shift_info);
+        $this->assertStringContainsString('security guard 4', implode(' ', $pr->purposes));
+    }
+
+    public function personnelRequestHeadcountProvider(): array
+    {
+        return [
+            'contract adds chiefs' => [4, 2, 6, 'กลางวัน 3 นาย / กลางคืน 3 นาย'],
+            'same as survey' => [4, 0, 4, 'ข้อความกะจากใบสำรวจ'],
+        ];
+    }
+
+    private function makeQuotation(string $approval, string $customer): Quotation
+    {
+        return Quotation::create([
+            'parent_id' => $this->owner->id,
+            'quotation_prefix_id' => 'QT-CMK-' . uniqid(),
+            'client_id' => 0,
+            'quotation_date' => now()->toDateString(),
+            'customer_name' => 'CMK Guard Co.',
+            'approval_status' => $approval,
+            'customer_status' => $customer,
+            'revision_no' => 1,
+        ]);
+    }
+
+    public function test_contract_requires_customer_acceptance(): void
+    {
+        $quotation = $this->makeQuotation('approved', 'pending');
+        $url = route('marketing.workflow.quotation.create-contract', $quotation->id);
+
+        $this->post($url)->assertSessionHas('error');
+        $this->assertFalse(SecurityEmploymentContract::where('quotation_id', $quotation->id)->exists());
+        $this->get(route('marketing.v24.quotation.show', $quotation->id))->assertOk()->assertDontSee($url);
+
+        $quotation->update(['customer_status' => 'accepted']);
+        $this->get(route('marketing.v24.quotation.show', $quotation->id))->assertOk()->assertSee($url);
+        $this->post($url)->assertRedirect();
+        $this->assertTrue(SecurityEmploymentContract::where('quotation_id', $quotation->id)->exists());
+    }
+
+    public function test_quotation_revision_requires_customer_rejection(): void
+    {
+        $quotation = $this->makeQuotation('approved', 'accepted');
+        $url = route('marketing.workflow.quotation.customer-response', $quotation->id);
+
+        $this->post($url, ['decision' => 'revise'])->assertSessionHas('error');
+        $this->assertSame('approved', $quotation->fresh()->approval_status);
+        $this->assertSame(1, (int) $quotation->fresh()->revision_no);
+
+        $quotation->update(['customer_status' => 'rejected']);
+        $this->post($url, ['decision' => 'revise'])->assertSessionHas('success');
+        $this->assertSame('draft', $quotation->fresh()->approval_status);
+        $this->assertSame(2, (int) $quotation->fresh()->revision_no);
+
+        $this->post($url, ['decision' => 'accepted'])->assertSessionHas('error');
+        $this->assertSame('pending', $quotation->fresh()->customer_status);
+    }
+
+    public function test_only_marketing_can_create_or_edit_contract(): void
+    {
+        $quotation = $this->makeQuotation('approved', 'accepted');
+        $contract = $this->makeContract($this->makeClient('CEO'), 0, 1, 1000.00);
+
+        $this->actingAs(User::where('type', 'CEO')->where('parent_id', $this->owner->id)->firstOrFail());
+        $this->post(route('marketing.workflow.quotation.create-contract', $quotation->id))->assertForbidden();
+        $this->get(route('security-employment-contract.create'))->assertForbidden();
+        $this->post(route('security-employment-contract.store'))->assertForbidden();
+        $this->get(route('security-employment-contract.edit', encrypt($contract->id)))->assertForbidden();
+        $this->put(route('security-employment-contract.update', encrypt($contract->id)))->assertForbidden();
+        $this->post(route('security-employment-contract.renew', encrypt($contract->id)))->assertForbidden();
+
+        $this->actingAs(User::where('type', 'Patrol')->where('parent_id', $this->owner->id)->firstOrFail());
+        $this->post(route('marketing.workflow.quotation.create-contract', $quotation->id))->assertForbidden();
+        $this->assertFalse(SecurityEmploymentContract::where('quotation_id', $quotation->id)->exists());
+    }
+
+    public function test_approved_contract_is_locked_but_its_renewal_starts_a_new_approval(): void
+    {
+        foreach (['create', 'edit', 'delete', 'show', 'manage'] as $verb) {
+            Permission::firstOrCreate(['name' => $verb . ' security employment contract', 'guard_name' => 'web']);
+            $this->owner->givePermissionTo($verb . ' security employment contract');
+        }
+        $contract = $this->makeContract($this->makeClient('LOCK'), 0, 1, 1000.00);
+        $contract->forceFill(['executive_approval_status' => 'approved', 'customer_sign_status' => 'signed', 'revision_no' => 3])->save();
+        $editUrl = fn ($c) => route('security-employment-contract.edit', encrypt($c->id));
+
+        $this->get($editUrl($contract))->assertRedirect()->assertSessionHas('error');
+        $this->put(route('security-employment-contract.update', encrypt($contract->id)), [])->assertSessionHas('error');
+        $this->get(route('security-employment-contract.show', encrypt($contract->id)))->assertOk()->assertDontSee('/edit"', false);
+
+        $this->post(route('security-employment-contract.renew', encrypt($contract->id)))->assertRedirect();
+        $renewed = SecurityEmploymentContract::where('parent_contract_id', $contract->id)->firstOrFail();
+        $this->assertSame('draft', $renewed->executive_approval_status);
+        $this->assertSame('pending', $renewed->customer_sign_status);
+        $this->assertSame(1, (int) $renewed->revision_no);
+        $this->get($editUrl($renewed))->assertOk();
+
+        $contract->forceFill(['customer_sign_status' => 'revision_requested'])->save();
+        $this->get($editUrl($contract))->assertOk();
     }
 }

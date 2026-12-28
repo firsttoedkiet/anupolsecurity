@@ -34,6 +34,7 @@ class MarketingMultiRoleE2ETest extends TestCase
     public function test_full_7_role_drawio_workflow_end_to_end(): void
     {
         $mk = $this->mustFindUser('test.mk@anupol.local');
+        $mkManager = $this->mustFindUser('test.mk_manager@anupol.local');
         $op = $this->mustFindUser('test.op@anupol.local');
         $patrol = $this->mustFindUser('test.patrol@anupol.local');
         $ceo = $this->mustFindUser('test.ceo@anupol.local');
@@ -164,7 +165,10 @@ class MarketingMultiRoleE2ETest extends TestCase
             'price_per_month' => 74000,
         ]);
 
-        $this->post(route('marketing.workflow.quotation.submit-executive', $quotation->id))->assertRedirect();
+        $this->post(route('marketing.workflow.quotation.submit-mk-manager', $quotation->id))->assertRedirect();
+        $this->actingAs($mkManager);
+        $this->post(route('marketing.workflow.quotation.mk-manager-review', $quotation->id), ['decision' => 'approve'])->assertRedirect();
+        $this->actingAs($mk);
         $this->assertSame('pending_executive', $quotation->fresh()->approval_status);
 
         // Security check: MK cannot self-approve as Executive!
@@ -182,11 +186,14 @@ class MarketingMultiRoleE2ETest extends TestCase
             'decision' => 'reject',
             'executive_note' => 'ปรับเงื่อนไขยืนราคาเป็น 30 วัน',
         ])->assertRedirect();
-        $this->assertSame('rejected', $quotation->fresh()->approval_status);
+        $this->assertSame('executive_rejected', $quotation->fresh()->approval_status);
         $this->assertSame(2, (int) $quotation->fresh()->revision_no);
 
         $this->actingAs($mk);
-        $this->post(route('marketing.workflow.quotation.submit-executive', $quotation->id))->assertRedirect();
+        $this->post(route('marketing.workflow.quotation.submit-mk-manager', $quotation->id))->assertRedirect();
+        $this->actingAs($mkManager);
+        $this->post(route('marketing.workflow.quotation.mk-manager-review', $quotation->id), ['decision' => 'approve'])->assertRedirect();
+        $this->actingAs($mk);
 
         $this->actingAs($ceo);
         $this->post(route('marketing.workflow.quotation.executive-review', $quotation->id), [
@@ -206,7 +213,10 @@ class MarketingMultiRoleE2ETest extends TestCase
         $this->post(route('marketing.workflow.quotation.create-contract', $quotation->id))->assertRedirect();
         $contract = SecurityEmploymentContract::where('quotation_id', $quotation->id)->firstOrFail();
 
-        $this->post(route('marketing.workflow.contract.submit-executive', $contract->id))->assertRedirect();
+        $this->post(route('marketing.workflow.contract.submit-mk-manager', $contract->id))->assertRedirect();
+        $this->actingAs($mkManager);
+        $this->post(route('marketing.workflow.contract.mk-manager-review', $contract->id), ['decision' => 'approve'])->assertRedirect();
+        $this->actingAs($mk);
 
         // =====================================================================
         // 8. EXECUTIVE (CEO): Approve Contract -> MK Send & Client Signed
@@ -232,7 +242,7 @@ class MarketingMultiRoleE2ETest extends TestCase
         // 9A. MK -> Finance
         $this->actingAs($mk);
         $this->post(route('marketing.workflow.contract.handoff-billing', $contract->id))
-            ->assertRedirect(route('invoice-new.batch-create'));
+            ->assertRedirect(route('marketing.v24.contract.show', $contract->id));
 
         $this->actingAs($finance);
         $this->assertTrue(UserNotification::where('role_name', 'Finance')->where('related_id', $contract->id)->exists());

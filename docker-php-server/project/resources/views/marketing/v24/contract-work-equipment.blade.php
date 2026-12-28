@@ -12,13 +12,27 @@
 @section('content')
     @php
         $selectedWarehouseId = old('warehouse_id', $linkedEqu?->warehouse_id ?? (collect($warehouses)->keys()->first(fn($k) => !empty($k)) ?? ''));
-        $rowsToRender = !empty($prefilledRows) ? $prefilledRows : [['stock_item_id' => '', 'quantity' => 1, 'unit' => __('ชิ้น'), 'remark' => '']];
+        $stockById = collect($stockItemsJson ?? [])->keyBy('id');
+        $rowsToRender = [];
+        foreach (($prefilledRows ?? []) as $pr) {
+            $sid = (int) ($pr['stock_item_id'] ?? 0);
+            $sInfo = $sid > 0 ? $stockById->get($sid) : null;
+            $rowsToRender[] = [
+                'stock_item_id' => $sid > 0 ? $sid : '',
+                'code' => (string) ($sInfo['code'] ?? ''),
+                'name' => (string) ($sInfo['name'] ?? ''),
+                'stock_qty' => $sInfo !== null ? (int) $sInfo['quantity'] : null,
+                'quantity' => max(1, (int) ($pr['quantity'] ?? 1)),
+                'unit' => (string) ($pr['unit'] ?? __('ชิ้น')),
+                'remark' => (string) ($pr['remark'] ?? ''),
+            ];
+        }
         $isEquSent = !empty($linkedEqu);
     @endphp
     <div class="mkt-page">
     <div class="row justify-content-center">
         <div class="col-xl-11">
-            <form method="POST" action="{{ route('marketing.workflow.contract.handoff-equipment', $contract->id) }}">
+            <form method="POST" action="{{ route('marketing.workflow.contract.handoff-equipment', $contract->id) }}" id="equRequisitionForm">
                 @csrf
                 <div class="card mkt-card mb-3">
                     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -79,13 +93,13 @@
                             </div>
                         </div>
 
-                        {{-- Real Stock Items Table --}}
+                        {{-- CMK-09: Stock Items Table with Table Modal Picker (Unlimited Quantity Regardless of Stock) --}}
                         <div class="border rounded p-3 mb-3">
-                            <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                                 <h6 class="fw-bold small text-primary mb-0"><i class="ti ti-box me-1"></i> {{ __('รายการอุปกรณ์จากคลังสินค้า') }}</h6>
                                 @if (!$isEquSent)
-                                    <button type="button" id="equAddRowBtn" class="btn btn-sm btn-outline-primary">
-                                        <i class="ti ti-plus me-1"></i> {{ __('เพิ่มรายการอุปกรณ์') }}
+                                    <button type="button" id="equOpenPickerBtn" class="btn btn-sm btn-primary">
+                                        <i class="ti ti-plus me-1"></i> {{ __('เลือกอุปกรณ์จากคลังสินค้า') }}
                                     </button>
                                 @endif
                             </div>
@@ -94,23 +108,50 @@
                                     <thead class="table-light">
                                         <tr>
                                             <th>{{ __('รายการอุปกรณ์ในคลัง (รหัส / ชื่อ)') }}</th>
-                                            <th class="text-center" style="width:120px;">{{ __('คงเหลือในคลัง') }}</th>
-                                            <th class="text-center" style="width:110px;">{{ __('จำนวนที่เบิก') }}</th>
-                                            <th class="text-center" style="width:95px;">{{ __('หน่วยนับ') }}</th>
-                                            <th style="width:200px;">{{ __('หมายเหตุ') }}</th>
-                                            <th style="width:45px;"></th>
+                                            <th class="text-center" style="width: 195px;">{{ __('คงเหลือ / สถานะสต็อก') }}</th>
+                                            <th class="text-center" style="width: 110px;">{{ __('จำนวนที่เบิก') }}</th>
+                                            <th class="text-center" style="width: 95px;">{{ __('หน่วยนับ') }}</th>
+                                            <th style="width: 190px;">{{ __('หมายเหตุ') }}</th>
+                                            <th style="width: 45px;"></th>
                                         </tr>
                                     </thead>
-                                    <tbody>
+                                    <tbody id="equItemsTbody">
                                         @foreach ($rowsToRender as $idx => $r)
-                                            <tr class="equ-row">
+                                            @php
+                                                $hasItem = !empty($r['stock_item_id']);
+                                                $stockVal = $r['stock_qty'];
+                                                $isShort = $hasItem && ($stockVal <= 0 || (int) $r['quantity'] > (int) $stockVal);
+                                            @endphp
+                                            <tr class="equ-row" data-stock="{{ $stockVal !== null ? (int) $stockVal : '' }}">
                                                 <td>
-                                                    <select name="items[{{ $idx }}][stock_item_id]" class="form-control form-control-sm basic-select equ-item-select" data-selected="{{ $r['stock_item_id'] ?? '' }}" required></select>
+                                                    <input type="hidden" name="items[{{ $idx }}][stock_item_id]" class="equ-item-id" value="{{ $r['stock_item_id'] }}">
+                                                    <div class="d-flex align-items-center justify-content-between gap-2">
+                                                        <span class="equ-item-label {{ $hasItem ? 'fw-semibold' : 'text-muted fst-italic' }}">
+                                                            @if ($hasItem)
+                                                                {{ $r['code'] ? '[' . $r['code'] . '] ' : '' }}{{ $r['name'] }}
+                                                            @else
+                                                                {{ __('ยังไม่ได้เลือกสินค้า — กดเปลี่ยนเพื่อเลือกจากตาราง') }}
+                                                            @endif
+                                                        </span>
+                                                        @if (!$isEquSent)
+                                                            <button type="button" class="btn btn-xs btn-outline-primary text-nowrap equ-change-item">
+                                                                <i class="ti ti-search me-1"></i>{{ __('เลือก') }}
+                                                            </button>
+                                                        @endif
+                                                    </div>
                                                 </td>
-                                                <td class="text-center equ-stock-badge">-</td>
-                                                <td><input type="number" name="items[{{ $idx }}][quantity]" min="1" class="form-control form-control-sm text-center equ-qty" value="{{ $r['quantity'] ?? 1 }}" required></td>
-                                                <td><input type="text" name="items[{{ $idx }}][unit]" class="form-control form-control-sm text-center" value="{{ $r['unit'] ?? __('ชิ้น') }}"></td>
-                                                <td><input type="text" name="items[{{ $idx }}][remark]" class="form-control form-control-sm" value="{{ $r['remark'] ?? '' }}" placeholder="{{ __('หมายเหตุ') }}..."></td>
+                                                <td class="text-center equ-stock-badge">
+                                                    @if (!$hasItem)
+                                                        <span class="text-muted">-</span>
+                                                    @elseif ($isShort)
+                                                        <span class="badge bg-warning text-dark">{{ (int) $stockVal }} · {{ __('สต็อกไม่พอ — ส่งคลังจัดเตรียม/จัดซื้อ') }}</span>
+                                                    @else
+                                                        <span class="mkt-pill mkt-pill-success">{{ (int) $stockVal }} · {{ __('พร้อมจ่าย') }}</span>
+                                                    @endif
+                                                </td>
+                                                <td><input type="number" name="items[{{ $idx }}][quantity]" min="1" class="form-control form-control-sm text-center equ-qty" value="{{ $r['quantity'] }}" required></td>
+                                                <td><input type="text" name="items[{{ $idx }}][unit]" class="form-control form-control-sm text-center" value="{{ $r['unit'] }}"></td>
+                                                <td><input type="text" name="items[{{ $idx }}][remark]" class="form-control form-control-sm" value="{{ $r['remark'] }}" placeholder="{{ __('หมายเหตุ') }}..."></td>
                                                 <td class="text-center">
                                                     @if (!$isEquSent)
                                                         <button type="button" class="btn btn-xs btn-outline-danger equ-del-row"><i class="ti ti-trash"></i></button>
@@ -121,13 +162,16 @@
                                     </tbody>
                                 </table>
                             </div>
+                            <div id="equEmptyHint" class="text-center py-3 text-muted small {{ count($rowsToRender) > 0 ? 'd-none' : '' }}">
+                                {{ __('ยังไม่มีรายการอุปกรณ์ — กดปุ่ม "เลือกอุปกรณ์จากคลังสินค้า" เพื่อเพิ่มรายการ (ไม่จำกัดจำนวนตามสต็อกคงเหลือ)') }}
+                            </div>
                             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2 pt-2 border-top small">
                                 <div class="text-muted">
                                     <i class="ti ti-info-circle me-1"></i> {{ __('หากจำนวนเบิกมากกว่าคงเหลือ แผนกการคลังสามารถสร้างใบขอซื้อต่อจากใบเบิกนี้ได้ทันที') }}
                                 </div>
                                 <div class="d-flex align-items-center gap-2">
                                     <span class="mkt-pill mkt-pill-muted" id="equSummaryCount">0 {{ __('รายการ') }} · {{ __('รวม') }} 0 {{ __('ชิ้น') }}</span>
-                                    <span class="mkt-pill mkt-pill-danger d-none" id="equShortageAlert"></span>
+                                    <span class="mkt-pill mkt-pill-warning d-none" id="equShortageAlert"></span>
                                 </div>
                             </div>
                         </div>
@@ -139,7 +183,7 @@
                         </fieldset>
                     </div>
                     <div class="card-footer d-flex justify-content-between align-items-center">
-                        <a href="{{ route('marketing.v24.contract.show', $contract->id) }}" class="btn btn-light border">{{ __('กลับหน้าสัญญา') }}</a>
+                        <a href="{{ route('marketing.v24.contract.show', $contract->id) }}" class="btn btn-outline-secondary">{{ __('ยกเลิก') }}</a>
                         <div class="d-flex gap-2">
                             @if ($isEquSent)
                                 <a href="{{ route('stock-requisition.print', encrypt($linkedEqu->id)) }}" target="_blank" class="btn btn-outline-secondary">
@@ -149,7 +193,7 @@
                                     <i class="ti ti-package me-1"></i> {{ __('เปิดใบเบิกในระบบคลัง') }} ({{ $linkedEqu->requisition_no }})
                                 </a>
                             @else
-                                <button type="submit" class="btn btn-warning"><i class="ti ti-send me-1"></i> {{ __('ยืนยันและส่งใบเบิกอุปกรณ์ให้แผนกการคลัง') }}</button>
+                                <button type="submit" class="btn btn-success"><i class="ti ti-send me-1"></i> {{ __('ยืนยันและส่งใบเบิกอุปกรณ์ให้แผนกการคลัง') }}</button>
                             @endif
                         </div>
                     </div>
@@ -158,120 +202,211 @@
         </div>
     </div>
     </div>
+
+    @if (!$isEquSent)
+        @include('marketing.partials.equipment-picker-modal', [
+            'modalId' => 'contractEquipmentPickerModal',
+            'stockItemsJson' => $stockItemsJson ?? [],
+        ])
+    @endif
 @endsection
 @push('script-page')
 <script>
     (function () {
-        const ALL_STOCK_ITEMS = @json($stockItemsJson);
-        let rowIdx = $('#equItemsTable tbody tr').length;
+        const ALL_STOCK_ITEMS = @json($stockItemsJson ?? []);
+        let rowIdx = document.querySelectorAll('#equItemsTbody tr').length;
+        let editingRow = null;
 
         const EQU_I18N = {
-            selectPrompt: @json('-- ' . __('เลือกอุปกรณ์จากคลัง (ไม่บังคับ)') . ' --'),
-            inStock: @json(__('คงเหลือในคลัง')),
             items: @json(__('รายการ')),
             total: @json(__('รวม')),
             pcs: @json(__('ชิ้น')),
-            shortagePrefix: @json(__('คงเหลือในคลัง')),
-            shortageSuffix: @json(__('ไม่พอ')),
+            ready: @json(__('พร้อมจ่าย')),
+            shortage: @json(__('สต็อกไม่พอ — ส่งคลังจัดเตรียม/จัดซื้อ')),
+            shortageSummary: @json(__('รอจัดเตรียม/จัดซื้อ')),
+            chooseBtn: @json(__('เลือก')),
             remarkPlaceholder: @json(__('หมายเหตุ') . '...'),
+            missingItemAlert: @json(__('กรุณาเลือกสินค้าให้ครบทุกแถว หรือลบแถวที่ยังไม่ได้เลือกสินค้าก่อนส่งใบเบิก')),
         };
 
-        function populateSelect($sel, warehouseId, selectedId) {
-            const wId = parseInt(warehouseId || 0, 10);
-            const filtered = wId > 0 ? ALL_STOCK_ITEMS.filter(i => i.warehouse_id === wId) : ALL_STOCK_ITEMS;
-            const list = filtered.length > 0 ? filtered : ALL_STOCK_ITEMS;
-            let html = '<option value="">' + EQU_I18N.selectPrompt + '</option>';
-            list.forEach(item => {
-                const label = (item.code ? '[' + item.code + '] ' : '') + item.name + ' (' + EQU_I18N.inStock + ': ' + item.quantity + ')';
-                const sel = String(selectedId || '') === String(item.id) ? ' selected' : '';
-                html += `<option value="${item.id}" data-stock="${item.quantity}"${sel}>${label}</option>`;
-            });
-            $sel.html(html);
-            if (typeof refreshBasicSelectElement === 'function') {
-                refreshBasicSelectElement($sel[0]);
-            }
-            updateRowStock($sel.closest('tr'));
+        function escHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function syncEmptyHint() {
+            const tbody = document.getElementById('equItemsTbody');
+            const hint = document.getElementById('equEmptyHint');
+            if (!tbody || !hint) return;
+            hint.classList.toggle('d-none', tbody.querySelectorAll('tr').length > 0);
         }
 
         function updateSummary() {
             let itemCount = 0;
             let totalQty = 0;
             let shortageCount = 0;
-            $('#equItemsTable tbody tr').each(function () {
-                const $sel = $(this).find('.equ-item-select');
-                const $opt = $sel.find('option:selected');
-                const val = $sel.val();
-                const qty = parseInt($(this).find('.equ-qty').val() || 0, 10);
-                const stock = parseInt($opt.data('stock'), 10);
-                if (val) {
+            document.querySelectorAll('#equItemsTbody tr.equ-row').forEach(function (tr) {
+                const idVal = (tr.querySelector('.equ-item-id')?.value || '').trim();
+                const qty = parseInt(tr.querySelector('.equ-qty')?.value || '0', 10);
+                const stockRaw = tr.getAttribute('data-stock');
+                const stock = stockRaw !== null && stockRaw !== '' ? parseInt(stockRaw, 10) : NaN;
+                if (idVal) {
                     itemCount++;
                     if (!isNaN(qty) && qty > 0) totalQty += qty;
-                    if (!isNaN(stock) && qty > stock) shortageCount++;
+                    if (!isNaN(stock) && (stock <= 0 || qty > stock)) shortageCount++;
                 }
             });
-            $('#equSummaryCount').text(itemCount + ' ' + EQU_I18N.items + ' · ' + EQU_I18N.total + ' ' + totalQty + ' ' + EQU_I18N.pcs);
-            const $alert = $('#equShortageAlert');
-            if (shortageCount > 0) {
-                $alert.text(EQU_I18N.shortageSuffix + ': ' + shortageCount + ' ' + EQU_I18N.items).removeClass('d-none');
-            } else {
-                $alert.addClass('d-none');
+            const summaryEl = document.getElementById('equSummaryCount');
+            if (summaryEl) {
+                summaryEl.textContent = itemCount + ' ' + EQU_I18N.items + ' · ' + EQU_I18N.total + ' ' + totalQty + ' ' + EQU_I18N.pcs;
+            }
+            const alertEl = document.getElementById('equShortageAlert');
+            if (alertEl) {
+                if (shortageCount > 0) {
+                    alertEl.textContent = EQU_I18N.shortageSummary + ': ' + shortageCount + ' ' + EQU_I18N.items;
+                    alertEl.classList.remove('d-none');
+                } else {
+                    alertEl.classList.add('d-none');
+                }
             }
         }
 
-        function updateRowStock($tr) {
-            const $opt = $tr.find('.equ-item-select option:selected');
-            const stock = parseInt($opt.data('stock'), 10);
-            const qty = parseInt($tr.find('.equ-qty').val() || 0, 10);
-            const $badge = $tr.find('.equ-stock-badge');
-            if (isNaN(stock)) {
-                $badge.html('<span class="text-muted">-</span>');
+        function updateRowStock(tr) {
+            const idVal = (tr.querySelector('.equ-item-id')?.value || '').trim();
+            const stockRaw = tr.getAttribute('data-stock');
+            const stock = stockRaw !== null && stockRaw !== '' ? parseInt(stockRaw, 10) : NaN;
+            const qty = parseInt(tr.querySelector('.equ-qty')?.value || '1', 10) || 1;
+            const badge = tr.querySelector('.equ-stock-badge');
+            if (!badge) return;
+            if (!idVal || isNaN(stock)) {
+                badge.innerHTML = '<span class="text-muted">-</span>';
                 updateSummary();
                 return;
             }
-            if (qty > stock) {
-                $badge.html(`<span class="mkt-pill mkt-pill-danger">${stock} (${EQU_I18N.shortageSuffix})</span>`);
+            if (stock <= 0 || qty > stock) {
+                badge.innerHTML = `<span class="badge bg-warning text-dark">${stock} · ${escHtml(EQU_I18N.shortage)}</span>`;
             } else {
-                $badge.html(`<span class="mkt-pill mkt-pill-success">${stock}</span>`);
+                badge.innerHTML = `<span class="mkt-pill mkt-pill-success">${stock} · ${escHtml(EQU_I18N.ready)}</span>`;
             }
             updateSummary();
         }
 
-        function refreshAllRows() {
-            const wId = $('#equWarehouseSelect').val();
-            $('#equItemsTable tbody tr').each(function () {
-                const $sel = $(this).find('.equ-item-select');
-                const current = $sel.val() || $sel.data('selected') || '';
-                populateSelect($sel, wId, current);
+        function applyItemToRow(tr, item) {
+            const label = (item.code ? '[' + item.code + '] ' : '') + (item.name || '-');
+            const stockQty = parseInt(item.quantity || 0, 10);
+            tr.setAttribute('data-stock', String(stockQty));
+            const hidden = tr.querySelector('.equ-item-id');
+            if (hidden) hidden.value = String(item.id);
+            const lblEl = tr.querySelector('.equ-item-label');
+            if (lblEl) {
+                lblEl.textContent = label;
+                lblEl.className = 'equ-item-label fw-semibold';
+            }
+            updateRowStock(tr);
+        }
+
+        function addRowFromItem(item) {
+            const tbody = document.getElementById('equItemsTbody');
+            if (!tbody) return;
+            const stockQty = parseInt(item.quantity || 0, 10);
+            const label = (item.code ? '[' + item.code + '] ' : '') + (item.name || '-');
+            const tr = document.createElement('tr');
+            tr.className = 'equ-row';
+            tr.setAttribute('data-stock', String(stockQty));
+            tr.innerHTML = `
+                <td>
+                    <input type="hidden" name="items[${rowIdx}][stock_item_id]" class="equ-item-id" value="${item.id}">
+                    <div class="d-flex align-items-center justify-content-between gap-2">
+                        <span class="equ-item-label fw-semibold">${escHtml(label)}</span>
+                        <button type="button" class="btn btn-xs btn-outline-primary text-nowrap equ-change-item">
+                            <i class="ti ti-search me-1"></i>${escHtml(EQU_I18N.chooseBtn)}
+                        </button>
+                    </div>
+                </td>
+                <td class="text-center equ-stock-badge"></td>
+                <td><input type="number" name="items[${rowIdx}][quantity]" min="1" class="form-control form-control-sm text-center equ-qty" value="1" required></td>
+                <td><input type="text" name="items[${rowIdx}][unit]" class="form-control form-control-sm text-center" value="${escHtml(EQU_I18N.pcs)}"></td>
+                <td><input type="text" name="items[${rowIdx}][remark]" class="form-control form-control-sm" placeholder="${escHtml(EQU_I18N.remarkPlaceholder)}"></td>
+                <td class="text-center"><button type="button" class="btn btn-xs btn-outline-danger equ-del-row"><i class="ti ti-trash"></i></button></td>
+            `;
+            rowIdx++;
+            tbody.appendChild(tr);
+            updateRowStock(tr);
+            syncEmptyHint();
+        }
+
+        const picker = window.MktEquipmentPicker
+            ? window.MktEquipmentPicker.init('contractEquipmentPickerModal', ALL_STOCK_ITEMS, {
+                onSelect: function (item) {
+                    if (editingRow) {
+                        applyItemToRow(editingRow, item);
+                        editingRow = null;
+                    } else {
+                        addRowFromItem(item);
+                    }
+                },
+            })
+            : null;
+
+        const whSelect = document.getElementById('equWarehouseSelect');
+        function getSelectedWarehouseId() {
+            return whSelect ? parseInt(whSelect.value || '0', 10) : 0;
+        }
+
+        const openPickerBtn = document.getElementById('equOpenPickerBtn');
+        if (openPickerBtn && picker) {
+            openPickerBtn.addEventListener('click', function () {
+                editingRow = null;
+                picker.open({ warehouseId: getSelectedWarehouseId() });
             });
         }
 
-        $('#equWarehouseSelect').on('change', refreshAllRows);
-        $(document).on('change', '.equ-item-select', function () { updateRowStock($(this).closest('tr')); });
-        $(document).on('input change', '.equ-qty', function () { updateRowStock($(this).closest('tr')); });
-
-        $('#equAddRowBtn').on('click', function () {
-            const wId = $('#equWarehouseSelect').val();
-            const $tr = $(`<tr class="equ-row">
-                <td><select name="items[${rowIdx}][stock_item_id]" class="form-control form-control-sm basic-select equ-item-select" required></select></td>
-                <td class="text-center equ-stock-badge">-</td>
-                <td><input type="number" name="items[${rowIdx}][quantity]" min="1" class="form-control form-control-sm text-center equ-qty" value="1" required></td>
-                <td><input type="text" name="items[${rowIdx}][unit]" class="form-control form-control-sm text-center" value="${EQU_I18N.pcs}"></td>
-                <td><input type="text" name="items[${rowIdx}][remark]" class="form-control form-control-sm" placeholder="${EQU_I18N.remarkPlaceholder}"></td>
-                <td class="text-center"><button type="button" class="btn btn-xs btn-outline-danger equ-del-row"><i class="ti ti-trash"></i></button></td>
-            </tr>`);
-            rowIdx++;
-            $('#equItemsTable tbody').append($tr);
-            populateSelect($tr.find('.equ-item-select'), wId, '');
-        });
-
-        $(document).on('click', '.equ-del-row', function () {
-            if ($('#equItemsTable tbody tr').length > 1) {
-                $(this).closest('tr').remove();
+        document.addEventListener('click', function (e) {
+            const changeBtn = e.target.closest('.equ-change-item');
+            if (changeBtn && picker) {
+                editingRow = changeBtn.closest('tr');
+                picker.open({ warehouseId: getSelectedWarehouseId() });
+                return;
+            }
+            const delBtn = e.target.closest('.equ-del-row');
+            if (delBtn) {
+                const tr = delBtn.closest('tr');
+                if (tr) tr.remove();
+                syncEmptyHint();
                 updateSummary();
             }
         });
 
-        refreshAllRows();
+        document.addEventListener('input', function (e) {
+            if (e.target && e.target.classList.contains('equ-qty')) {
+                const tr = e.target.closest('tr');
+                if (tr) updateRowStock(tr);
+            }
+        });
+
+        const form = document.getElementById('equRequisitionForm');
+        if (form) {
+            form.addEventListener('submit', function (e) {
+                const rows = document.querySelectorAll('#equItemsTbody tr.equ-row');
+                let hasEmptyRow = false;
+                rows.forEach(function (tr) {
+                    const idVal = (tr.querySelector('.equ-item-id')?.value || '').trim();
+                    if (!idVal) hasEmptyRow = true;
+                });
+                if (hasEmptyRow) {
+                    e.preventDefault();
+                    alert(EQU_I18N.missingItemAlert);
+                }
+            });
+        }
+
+        document.querySelectorAll('#equItemsTbody tr.equ-row').forEach(updateRowStock);
+        syncEmptyHint();
+        updateSummary();
     })();
 </script>
 @endpush

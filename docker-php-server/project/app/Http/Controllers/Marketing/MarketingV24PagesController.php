@@ -56,7 +56,7 @@ class MarketingV24PagesController extends Controller
 
         $contracts = SecurityEmploymentContract::query()
             ->where('parent_id', $parentId)
-            ->with(['quotation'])
+            ->with(['quotation' => fn ($q) => $q->where('parent_id', $parentId)])
             ->orderByDesc('id')
             ->limit(30)
             ->get();
@@ -376,14 +376,38 @@ class MarketingV24PagesController extends Controller
             ->with(['client.user', 'patrolUser'])
             ->findOrFail($id);
 
+        // CMK-07: Restrict survey recording form to the assigned Patrol user only (block OP)
+        $authUser = Auth::user();
+        $uType = strtolower(trim((string) ($authUser->type ?? '')));
+        $isOwnerOrAdmin = in_array($uType, ['super admin', 'owner'], true);
+        $isOperationsRole = str_contains($uType, 'operation')
+            || (method_exists($authUser, 'hasAnyRole') && $authUser->hasAnyRole(['Operations', 'Test - Operations']));
+        $isAssignedPatrol = !empty($survey->patrol_user_id) && (int) $survey->patrol_user_id === (int) $authUser->id;
+
+        if (!$isOwnerOrAdmin && ($isOperationsRole || !$isAssignedPatrol)) {
+            abort(403, __('เฉพาะสายตรวจที่ได้รับมอบหมายเท่านั้นที่สามารถบันทึกผลสำรวจหน้างานได้'));
+        }
+
         $stockItems = StockItem::query()
             ->where('parent_id', $parentId)
             ->orderBy('name')
-            ->get(['id', 'equipment_code', 'name', 'size', 'quantity']);
+            ->get(['id', 'warehouse_id', 'equipment_code', 'name', 'size', 'quantity']);
+
+        $stockItemsJson = $stockItems->map(static function (StockItem $i): array {
+            return [
+                'id' => (int) $i->id,
+                'warehouse_id' => (int) ($i->warehouse_id ?? 0),
+                'code' => (string) ($i->equipment_code ?? ''),
+                'name' => $i->name . ($i->size ? ' (' . $i->size . ')' : ''),
+                'quantity' => (int) $i->quantity,
+                'unit' => __('ชิ้น'),
+            ];
+        })->values();
 
         return view('marketing.v24.patrol-survey-form', [
             'survey' => $survey,
             'stockItems' => $stockItems,
+            'stockItemsJson' => $stockItemsJson,
         ]);
     }
 
@@ -518,13 +542,18 @@ class MarketingV24PagesController extends Controller
     public function contractShow(int $id): View
     {
         $parentId = (int) parentId();
+        // CMK-23: Always load quotation strictly via exact quotation_id FK scoped by parent_id
         $contract = SecurityEmploymentContract::query()
             ->where('parent_id', $parentId)
-            ->with(['items', 'quotation.siteSurvey'])
+            ->with([
+                'items',
+                'quotation' => fn ($q) => $q->where('parent_id', $parentId)->with('siteSurvey'),
+            ])
             ->findOrFail($id);
 
-        $linkedSurvey = $contract->quotation?->siteSurvey
-            ?? ($contract->client_id ? SiteSurveyInfo::where('parent_id', $parentId)->where('client_id', $contract->client_id)->orderByDesc('id')->first() : null);
+        $linkedSurvey = !empty($contract->quotation_id)
+            ? $contract->quotation?->siteSurvey
+            : ($contract->client_id ? SiteSurveyInfo::where('parent_id', $parentId)->where('client_id', $contract->client_id)->orderByDesc('id')->first() : null);
 
         $linkedPr = PersonnelRequest::where('parent_id', $parentId)
             ->where('security_employment_contract_id', $contract->id)
@@ -554,13 +583,14 @@ class MarketingV24PagesController extends Controller
             'linkedPr' => $linkedPr,
             'linkedEqu' => $linkedEqu,
             'billingHandoffDone' => $billingHandoffDone,
+            'billingInvoice' => $contract->latestInvoice(),
             'manpowerInternalReady' => $manpowerInternalReady,
         ]);
     }
 
     public function contractWorkBilling(int $id): RedirectResponse
     {
-        return redirect()->route('invoice-new.batch-create');
+        return redirect()->route('invoice-new.batch-create', ['contract' => $id]);
     }
 
     public function contractWorkManpower(int $id): RedirectResponse
@@ -582,7 +612,10 @@ class MarketingV24PagesController extends Controller
         $parentId = (int) parentId();
         $contract = SecurityEmploymentContract::query()
             ->where('parent_id', $parentId)
-            ->with(['items', 'quotation.siteSurvey'])
+            ->with([
+                'items',
+                'quotation' => fn ($q) => $q->where('parent_id', $parentId)->with('siteSurvey'),
+            ])
             ->findOrFail($id);
 
         $linkedEqu = StockRequisition::where('parent_id', $parentId)

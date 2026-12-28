@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Client;
 use App\Models\GuardType;
 use App\Models\SecurityEmploymentContract;
+use App\Services\Marketing\ApproverSignatureService;
 use App\Services\InvoiceNewService;
 use App\Services\SecurityEmploymentContractAutoSignedPdfService;
 use App\Services\SecurityEmploymentContractService;
@@ -44,7 +45,10 @@ class SecurityEmploymentContractController extends Controller
 
     public function create()
     {
-        if (!\Auth::user()->can('create security employment contract')) {
+        if ($this->isExecutiveOnly(\Auth::user())) {
+            abort(403, __('ผู้บริหารไม่สามารถสร้างหรือแก้ไขสัญญาจ้างได้ เฉพาะฝ่ายการตลาดเท่านั้น'));
+        }
+        if (!\Auth::user()->can('create security employment contract') && !\Auth::user()->can('manage marketing workspace')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
@@ -76,9 +80,14 @@ class SecurityEmploymentContractController extends Controller
 
     public function store(Request $request)
     {
-        if (!\Auth::user()->can('create security employment contract')) {
+        if ($this->isExecutiveOnly(\Auth::user())) {
+            abort(403, __('ผู้บริหารไม่สามารถสร้างหรือแก้ไขสัญญาจ้างได้ เฉพาะฝ่ายการตลาดเท่านั้น'));
+        }
+        if (!\Auth::user()->can('create security employment contract') && !\Auth::user()->can('manage marketing workspace')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
+
+        app(ApproverSignatureService::class)->authorizeRequest($request, SecurityEmploymentContract::class, null);
 
         $validator = $this->securityEmploymentContractService->validatePayload($request->all(), parentId());
         if ($validator->fails()) {
@@ -152,7 +161,7 @@ class SecurityEmploymentContractController extends Controller
         }
 
         $contract = $this->findContract($security_employment_contract);
-        $contract->load(['items', 'employerClientLocation', 'client', 'parentContract', 'renewals']);
+        $contract->load(['items', 'employerClientLocation', 'client', 'quotation', 'parentContract', 'renewals']);
         $copyClients = Client::with('users')->where('parent_id', parentId())->get();
 
         return view('employment-contract.show', compact('contract', 'copyClients'));
@@ -160,11 +169,17 @@ class SecurityEmploymentContractController extends Controller
 
     public function edit(string $security_employment_contract)
     {
-        if (!\Auth::user()->can('edit security employment contract')) {
-            return redirect()->back()->with('error', __('Permission Denied.'));
+        if ($this->isExecutiveOnly(\Auth::user())) {
+            abort(403, __('ผู้บริหารไม่สามารถสร้างหรือแก้ไขสัญญาจ้างได้ เฉพาะฝ่ายการตลาดเท่านั้น'));
         }
 
         $contract = $this->findContract($security_employment_contract);
+        if (!$this->canUserEditContract(\Auth::user(), $contract)) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        if ($lockError = $this->contractLockMessage($contract)) {
+            return redirect()->back()->with('error', $lockError);
+        }
 
         $contract->contractor_company_name = $this->securityEmploymentContractService->contractorCompanyNameFromSettings();
         $contract->contractor_address = $this->securityEmploymentContractService->contractorAddressFromSettings();
@@ -185,11 +200,19 @@ class SecurityEmploymentContractController extends Controller
 
     public function update(Request $request, string $security_employment_contract)
     {
-        if (!\Auth::user()->can('edit security employment contract')) {
-            return redirect()->back()->with('error', __('Permission Denied.'));
+        if ($this->isExecutiveOnly(\Auth::user())) {
+            abort(403, __('ผู้บริหารไม่สามารถสร้างหรือแก้ไขสัญญาจ้างได้ เฉพาะฝ่ายการตลาดเท่านั้น'));
         }
 
         $contract = $this->findContract($security_employment_contract);
+        if (!$this->canUserEditContract(\Auth::user(), $contract)) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        if ($lockError = $this->contractLockMessage($contract)) {
+            return redirect()->back()->with('error', $lockError);
+        }
+
+        app(ApproverSignatureService::class)->authorizeRequest($request, SecurityEmploymentContract::class, $contract);
 
         $validator = $this->securityEmploymentContractService->validatePayload($request->all(), parentId(), $contract->id);
         if ($validator->fails()) {
@@ -257,11 +280,17 @@ class SecurityEmploymentContractController extends Controller
 
     public function destroy(string $security_employment_contract)
     {
+        if ($this->isExecutiveOnly(\Auth::user())) {
+            return redirect()->back()->with('error', __('ผู้บริหารไม่สามารถลบสัญญาจ้างได้ เฉพาะฝ่ายการตลาดเท่านั้น'));
+        }
         if (!\Auth::user()->can('delete security employment contract')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
         $contract = $this->findContract($security_employment_contract);
+        if ($lockError = $this->contractLockMessage($contract)) {
+            return redirect()->back()->with('error', $lockError);
+        }
         if ($contract->status !== SecurityEmploymentContract::STATUS_DRAFT) {
             return redirect()->route('security-employment-contract.index')->with('error', __('ลบได้เฉพาะสัญญาที่อยู่ในสถานะร่าง'));
         }
@@ -328,6 +357,9 @@ class SecurityEmploymentContractController extends Controller
      */
     public function copyMaster(Request $request, string $id)
     {
+        if ($this->isExecutiveOnly(\Auth::user())) {
+            abort(403, __('ผู้บริหารไม่สามารถสร้างหรือแก้ไขสัญญาจ้างได้ เฉพาะฝ่ายการตลาดเท่านั้น'));
+        }
         if (!\Auth::user()->can('create security employment contract')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
@@ -361,6 +393,7 @@ class SecurityEmploymentContractController extends Controller
             $newContract->contract_no = $this->nextUniqueContractNo(parentId());
             $newContract->parent_contract_id = $source->id;
             $newContract->status = SecurityEmploymentContract::STATUS_DRAFT;
+            $this->resetApprovalState($newContract);
             $newContract->is_master_copy = false;
             $newContract->created_by = (int) \Auth::id();
             $newContract->updated_by = (int) \Auth::id();
@@ -393,6 +426,9 @@ class SecurityEmploymentContractController extends Controller
      */
     public function renew(Request $request, string $id)
     {
+        if ($this->isExecutiveOnly(\Auth::user())) {
+            abort(403, __('ผู้บริหารไม่สามารถสร้างหรือแก้ไขสัญญาจ้างได้ เฉพาะฝ่ายการตลาดเท่านั้น'));
+        }
         if (!\Auth::user()->can('create security employment contract') && !\Auth::user()->can('renew security contract')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
@@ -428,6 +464,7 @@ class SecurityEmploymentContractController extends Controller
             $newContract->contract_end_date = $endDate;
             $newContract->renewal_period_months = $months;
             $newContract->status = SecurityEmploymentContract::STATUS_DRAFT;
+            $this->resetApprovalState($newContract);
             $newContract->is_master_copy = false;
             $newContract->created_by = (int) \Auth::id();
             $newContract->updated_by = (int) \Auth::id();
@@ -556,6 +593,13 @@ class SecurityEmploymentContractController extends Controller
         }
 
         $contract = $this->findContractByIdOrEncrypted($id);
+        if (!$contract->canOpenSite()) {
+            $message = __('เปิดหน่วยงานได้เมื่อผู้บริหารอนุมัติและลูกค้าลงนามสัญญาแล้ว');
+
+            return $request->expectsJson()
+                ? response()->json(['message' => $message], 422)
+                : redirect()->back()->with('error', $message);
+        }
         $contract->load(['items', 'client']);
 
         $personnelRequest = DB::transaction(function () use ($contract, $request) {
@@ -699,6 +743,84 @@ class SecurityEmploymentContractController extends Controller
         }
 
         return $this->findContract($idOrEncrypted);
+    }
+
+    private function isExecutiveOnly(?\App\Models\User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        $type = strtolower(trim((string) ($user->type ?? '')));
+        $isAdmin = in_array($type, ['super admin', 'owner'], true)
+            || (method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['super admin', 'owner']));
+        if ($isAdmin) {
+            return false;
+        }
+
+        $isMarketingRole = in_array($type, ['marketing', 'marketing manager', 'หัวหน้าฝ่ายการตลาด'], true)
+            || str_contains($type, 'marketing')
+            || (method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['Marketing', 'Test - Marketing (MK)', 'Marketing Manager', 'Test - Marketing Manager']));
+        if ($isMarketingRole) {
+            return false;
+        }
+
+        return $type === 'ceo'
+            || str_contains($type, 'ceo')
+            || (method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['CEO', 'Test - CEO']))
+            || \App\Services\Marketing\MarketingWorkflowLogService::isExecutive($user);
+    }
+
+    private function contractLockMessage(SecurityEmploymentContract $contract): ?string
+    {
+        if ($contract->isPendingApproval()) {
+            return __('ไม่สามารถแก้ไขหรือลบสัญญาได้ขณะอยู่ระหว่างรอตรวจสอบหรือรออนุมัติ');
+        }
+        if ($contract->isApprovalLocked()) {
+            return __('สัญญานี้ผู้บริหารอนุมัติแล้ว แก้ไขหรือลบไม่ได้ หากลูกค้าขอแก้ก่อนลงนามให้บันทึกว่าลูกค้าขอแก้ไข หากลงนามแล้วให้ทำบันทึกแนบท้ายสัญญา');
+        }
+
+        return null;
+    }
+
+    /**
+     * สัญญาที่คัดลอกหรือต่ออายุเป็นฉบับใหม่ ต้องผ่านการอนุมัติและลงนามใหม่ ไม่รับสถานะจากฉบับเดิม
+     */
+    private function resetApprovalState(SecurityEmploymentContract $contract): void
+    {
+        $contract->forceFill([
+            'executive_approval_status' => 'draft',
+            'mk_manager_note' => null,
+            'mk_manager_reviewed_by' => null,
+            'mk_manager_reviewed_at' => null,
+            'executive_note' => null,
+            'executive_reviewed_by' => null,
+            'executive_reviewed_at' => null,
+            'customer_sign_status' => 'pending',
+            'customer_revision_note' => null,
+            'revision_no' => 1,
+        ]);
+    }
+
+    private function canUserEditContract(?\App\Models\User $user, SecurityEmploymentContract $contract): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        if ($user->can('edit security employment contract')) {
+            return true;
+        }
+
+        if ($user->can('manage marketing workspace')) {
+            $execStatus = (string) ($contract->executive_approval_status ?: 'draft');
+            $signStatus = (string) ($contract->customer_sign_status ?: 'pending');
+
+            return in_array($execStatus, ['draft', 'mk_manager_rejected', 'executive_rejected', 'rejected'], true)
+                || $signStatus === 'revision_requested';
+        }
+
+        return false;
     }
 
     private function findContract(string $encryptedId): SecurityEmploymentContract

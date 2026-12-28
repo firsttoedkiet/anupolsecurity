@@ -38,7 +38,7 @@ class MarketingV24WorkflowTest extends TestCase
         }
 
         $owner = $this->ownerUser();
-        $patrol = User::query()->where('type', 'Patrol')->first() ?? $owner;
+        $patrol = User::query()->where('type', 'Patrol')->where('parent_id', $owner->id)->first() ?? $owner;
 
         $this->actingAs($owner);
         $parentId = (int) parentId();
@@ -63,7 +63,13 @@ class MarketingV24WorkflowTest extends TestCase
         $this->assertSame((int) $patrol->id, (int) $survey->patrol_user_id);
         $this->assertTrue(UserNotification::where('type', 'survey_assigned_patrol')->where('related_id', $survey->id)->exists());
 
-        // 2. Patrol accepts & submits results
+        // 2. Only the assigned patrol can accept & submit results
+        if ((int) $patrol->id !== (int) $owner->id) {
+            $this->post(route('marketing.workflow.survey.patrol-accept', $survey->id))->assertForbidden();
+            $this->post(route('marketing.workflow.survey.patrol-submit', $survey->id))->assertForbidden();
+            $this->post(route('site-survey-info.submit-result', $survey->id), ['guard_headcount' => 9])->assertForbidden();
+        }
+        $this->actingAs($patrol);
         $this->post(route('marketing.workflow.survey.patrol-accept', $survey->id))->assertRedirect();
         $survey->refresh();
         $this->assertSame(SiteSurveyInfo::STATUS_IN_PROGRESS, $survey->status);
@@ -82,6 +88,7 @@ class MarketingV24WorkflowTest extends TestCase
         $this->assertSame(6, (int) $survey->guard_headcount);
         $this->assertTrue(UserNotification::where('type', 'survey_patrol_submitted')->where('related_id', $survey->id)->exists());
 
+        $this->actingAs($owner);
         // 3. OP returns (incomplete) to Patrol with note
         $this->post(route('marketing.workflow.survey.op-review', $survey->id), [
             'decision' => 'return',
@@ -154,15 +161,22 @@ class MarketingV24WorkflowTest extends TestCase
         ]);
 
         // Phase 2: Submit -> Executive Reject -> Re-submit -> Executive Approve -> Customer Reject (notifies Exec) -> Customer Accept
-        $this->post(route('marketing.workflow.quotation.submit-executive', $quotation->id))->assertRedirect();
+        $this->post(route('marketing.workflow.quotation.submit-mk-manager', $quotation->id))->assertRedirect();
+        $this->post(route('marketing.workflow.quotation.mk-manager-review', $quotation->id), ['decision' => 'approve'])->assertRedirect();
         $this->assertSame('pending_executive', $quotation->fresh()->approval_status);
 
         $this->post(route('marketing.workflow.quotation.executive-review', $quotation->id), [
             'decision' => 'reject',
             'executive_note' => 'ราคาต่ำเกินไป กรุณาปรับใหม่',
         ])->assertRedirect();
-        $this->assertSame('rejected', $quotation->fresh()->approval_status);
+        $this->assertSame('executive_rejected', $quotation->fresh()->approval_status);
         $this->assertSame(2, (int) $quotation->fresh()->revision_no);
+
+        // Resubmission must go through the marketing manager again
+        $this->post(route('marketing.workflow.quotation.submit-executive', $quotation->id))->assertSessionHas('error');
+        $this->assertSame('executive_rejected', $quotation->fresh()->approval_status);
+        $this->post(route('marketing.workflow.quotation.submit-mk-manager', $quotation->id))->assertRedirect();
+        $this->post(route('marketing.workflow.quotation.mk-manager-review', $quotation->id), ['decision' => 'approve'])->assertRedirect();
 
         $this->post(route('marketing.workflow.quotation.executive-review', $quotation->id), [
             'decision' => 'approve',
@@ -189,7 +203,8 @@ class MarketingV24WorkflowTest extends TestCase
         $this->assertSame(4, (int) $contract->guard_count);
         $this->assertEquals(74000.00, (float) $contract->subtotal_amount);
 
-        $this->post(route('marketing.workflow.contract.submit-executive', $contract->id))->assertRedirect();
+        $this->post(route('marketing.workflow.contract.submit-mk-manager', $contract->id))->assertRedirect();
+        $this->post(route('marketing.workflow.contract.mk-manager-review', $contract->id), ['decision' => 'approve'])->assertRedirect();
         $this->assertSame('pending_executive', $contract->fresh()->executive_approval_status);
 
         $this->post(route('marketing.workflow.contract.executive-review', $contract->id), [
@@ -249,7 +264,7 @@ class MarketingV24WorkflowTest extends TestCase
         $this->get(route('marketing.v24.quotation.create', ['survey' => $survey->id]))->assertRedirect(route('quotation.create', ['survey' => $survey->id]));
         $this->get(route('marketing.v24.quotation.show', $quotation->id))->assertOk();
         $this->get(route('marketing.v24.contract.show', $contract->id))->assertOk();
-        $this->get(route('marketing.v24.contract.work.billing', $contract->id))->assertRedirect(route('invoice-new.batch-create'));
+        $this->get(route('marketing.v24.contract.work.billing', $contract->id))->assertRedirect(route('invoice-new.batch-create', ['contract' => $contract->id]));
         $this->get(route('marketing.v24.contract.work.manpower', $contract->id))->assertRedirect(route('personnel-request.show', $pr->id));
         $this->get(route('marketing.v24.contract.work.equipment', $contract->id))->assertOk();
     }

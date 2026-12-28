@@ -4,6 +4,39 @@
 
 ## รายการล่าสุด
 
+### 2026-12-28 — ลายเซ็นผู้อนุมัติ รายการใบเสนอราคา ตัวอย่างเอกสารอ้างอิง (CMK-10, 11, 13) และปิดช่องว่างการเผยแพร่สัญญา
+
+- **สถานะ** โค้ดเสร็จและทดสอบในเครื่องแล้ว ยังไม่ขึ้น Dev
+- **Deploy** รัน migration เพิ่มคอลัมน์ [2026_12_28_200000](../../docker-php-server/project/database/migrations/2026_12_28_200000_add_e_signature_and_quotation_creator.php) (`users.e_signature_path`, `quotations.created_by`) แล้วล้าง cache
+- **ลายเซ็น** [ApproverSignatureService](../../docker-php-server/project/app/Services/Marketing/ApproverSignatureService.php) เก็บลายเซ็นประจำตัวบน disk `local` และคัดลอกลงเอกสารเมื่อเจ้าของกดอนุมัติ ล้างออกเมื่อส่งกลับแก้หรือออกฉบับแก้ไข สัญญาประทับเฉพาะเมื่อชื่อผู้ลงนามว่างหรือตรงกับผู้อนุมัติ คนอื่นแก้ช่องลายเซ็นผู้อนุมัติได้ 403 ผู้ใช้จัดการได้ที่ `profile/signature` ขณะสวมสิทธิ์ผู้อื่นใช้ไม่ได้
+- **ลำดับอนุมัติ** อนุมัติหรือส่งกลับได้เฉพาะเอกสารที่รอขั้นของตน ส่งสัญญาให้ลูกค้าและบันทึกการลงนามได้หลังผู้บริหารอนุมัติ และ `confirmAndOpenSite` ต้องอนุมัติและลงนามแล้ว (`canOpenSite()`)
+- **รายการใบเสนอราคา** [quotation/index](../../docker-php-server/project/resources/views/quotation/index.blade.php) ค้นหา กรองวันที่ และแบ่งหน้าที่เซิร์ฟเวอร์ กลุ่มสถานะใช้ `listStatusKey()` ใน [Quotation](../../docker-php-server/project/app/Models/Quotation.php) ใบเก่าไม่มีผู้สร้าง จึงแสดงผู้ส่งตรวจคนแรกหรือ `-`
+- **ตัวอย่างเอกสาร** ใส่ `data-ref-preview` ที่ลิงก์และ include [reference-preview-modal](../../docker-php-server/project/resources/views/marketing/partials/reference-preview-modal.blade.php) ข้อมูลมาจาก [ReferencePreviewController](../../docker-php-server/project/app/Http/Controllers/Marketing/ReferencePreviewController.php)
+- **การตรวจสอบ** ชุด Marketing, SiteSurvey และ PatrolSiteSurvey ผ่านในเครื่อง รวม [MarketingSignatureListAndPreviewTest](../../docker-php-server/project/tests/Feature/MarketingSignatureListAndPreviewTest.php) เปิดหน้าหลักครบ 8 บทบาท และดูรายการ ตัวอย่างเอกสาร กับหน้าลายเซ็นบนเบราว์เซอร์ภาษาไทยแล้ว ยังไม่ได้ดูหน้าจอภาษาอังกฤษและ PDF ที่ประทับลายเซ็น
+- **งานต่อ** ฟอร์มสัญญายังเลือกสถานะเผยแพร่ได้โดยไม่ผ่านการอนุมัติและสร้างใบวางบิลอัตโนมัติ รอผู้ใช้ตัดสิน หน้าเต็มของใบเสนอราคาและสัญญาเปิดได้ทุกบทบาทภายใน ขณะที่หน้าต่างตัวอย่างตรวจสิทธิ์ดูเอกสาร
+
+### 2026-12-28 — ปิดช่องว่างกฎอนุมัติการตลาด (CMK-07, 18, 19, 20) และล็อกสัญญาที่อนุมัติแล้ว
+
+- **สถานะ** โค้ดเสร็จ ยังไม่ขึ้น Dev ไม่มี migration
+- **ใบเสนอราคา** ใน [MarketingWorkflowController](../../docker-php-server/project/app/Http/Controllers/Marketing/MarketingWorkflowController.php) เปิดฉบับแก้ไขได้เมื่อบันทึกว่าลูกค้าไม่ยอมรับแล้วเท่านั้น บันทึกผลลูกค้าได้หลังผู้บริหารอนุมัติ และสร้างสัญญาได้หลังบันทึกว่าลูกค้ายอมรับ
+- **สิทธิ์** ผู้บริหารที่สร้าง แก้ คัดลอก หรือต่ออายุสัญญา และผู้ที่ไม่ใช่สายตรวจที่ได้รับมอบหมาย จะได้ 403 การสร้างสัญญาจากใบเสนอราคาต้องมีสิทธิ์ `create security employment contract` หรือ `manage marketing workspace`
+- **สำรวจบนมือถือ** [PatrolSiteSurveyMobileController](../../docker-php-server/project/app/Http/Controllers/Api/PatrolSiteSurveyMobileController.php) ใช้กฎเดียวกับเว็บ OP ดูได้แต่รับงานหรือส่งผลแทนไม่ได้ และ `can_accept` เป็นจริงเฉพาะสายตรวจเจ้าของงาน `site-survey-info.submit-result` ใช้กฎนี้เมื่อมีการมอบหมายสายตรวจแล้ว
+- **ล็อกสัญญา** `isApprovalLocked()` ใน [SecurityEmploymentContract](../../docker-php-server/project/app/Models/SecurityEmploymentContract.php) ห้ามแก้และลบเมื่อผู้บริหารอนุมัติแล้ว ปลดเมื่อลูกค้าขอแก้ก่อนลงนาม หลังลงนามใช้บันทึกแนบท้าย สัญญาเดิมที่ไม่เคยผ่านขั้นตอนอนุมัติยังแก้ได้
+- **บั๊กที่แก้ร่วม** สัญญาที่คัดลอกหรือต่ออายุเคยรับสถานะอนุมัติและลงนามจากฉบับเดิม ตอนนี้เริ่มเป็นร่างใหม่ การอนุมัติที่ไม่ส่งช่องหมายเหตุ และการสร้างสัญญาจากรายการที่ไม่มีเวลาทำงาน ไม่เกิด error 500 แล้ว
+- **การตรวจสอบ** ปรับเทสต์เดิมให้เดินผ่านหัวหน้าฝ่ายการตลาดและสายตรวจตามกฎปัจจุบัน และเพิ่มกรณีของกฎข้างต้น ชุด Marketing, SiteSurvey และ PatrolSiteSurvey ผ่านทั้งหมดในเครื่อง ยังไม่ได้ตรวจบนเบราว์เซอร์ การส่งออก PDF ต้องมีโฟลเดอร์ `storage/fonts` ที่เขียนได้
+- **งานต่อ** ทำต่อแล้วในรายการด้านบน
+
+### 2026-12-28 — หน้าออกใบวางบิลแสดงงานที่การตลาดส่งมา และแยกสถานะส่งข้อมูลกับออกใบแล้ว
+
+- **สถานะ** โค้ดเสร็จ ยังไม่ขึ้น Dev
+- **เหตุผล** ปุ่มส่งข้อมูลให้ฝ่ายการเงินบันทึกประวัติและแจ้งเตือนเท่านั้น ไม่ได้สร้างใบวางบิล แต่หน้าสัญญาทำให้เข้าใจว่าออกใบแล้ว และหน้าออกใบเรียงสัญญาที่ลูกค้าไม่มีวันวางบิลไว้ท้ายสุด
+- **สิ่งที่เปลี่ยน** [InvoiceNewController](../../docker-php-server/project/app/Http/Controllers/InvoiceNewController.php) รับ `?contract={id}` เพื่อเลือกสัญญาไว้ให้ (ไม่เลือกให้ถ้าเคยออกใบแล้ว) และดันสัญญาที่ส่งมาแต่ยังไม่มีใบขึ้นบน [batch-create](../../docker-php-server/project/resources/views/invoice-new/batch-create.blade.php) มีป้าย ค้นหา ตัวกรอง ใบล่าสุด และจำนวนคนแยกตำแหน่ง ส่วน [contract-show](../../docker-php-server/project/resources/views/marketing/v24/contract-show.blade.php) แยกสถานะรอออกใบกับออกใบแล้ว
+- **จำนวนคน** ใช้ `contractedHeadcount()` ใน [SecurityEmploymentContract](../../docker-php-server/project/app/Models/SecurityEmploymentContract.php) เป็นจำนวนตามสัญญารวมทุกตำแหน่ง ส่วน `guard_headcount` ในใบสำรวจเป็นตัวเลขแนะนำก่อนเสนอราคา หน้าสัญญาจะเตือนเมื่อไม่ตรงกัน
+- **ผลกระทบ** การเงินยังเป็นผู้กดออกใบเอง ไม่มี migration แจ้งเตือนเก่ายังเป็นลิงก์แบบเดิม
+- **การตรวจสอบ** เทสต์ใหม่ 5 กรณีใน [MarketingAccountingControlsAndAutofillTest](../../docker-php-server/project/tests/Feature/MarketingAccountingControlsAndAutofillTest.php) ผ่าน และตรวจหน้าออกใบบนเบราว์เซอร์ในเครื่องแล้ว
+- **ใบขอกำลังพล** ผู้ใช้ตัดสินให้ใช้จำนวนตามสัญญาแทนใบสำรวจ ทั้งฟอร์มที่เติมอัตโนมัติใน [PersonnelRequestController](../../docker-php-server/project/app/Http/Controllers/PersonnelRequestController.php) และ `handoffPrToHr` ใช้ `requiredHeadcount()` กับ `requiredShiftInfo()` กะสรุปจากสัญญาเมื่อจำนวนไม่ตรงใบสำรวจ และแยกตำแหน่งไว้ในวัตถุประสงค์ ใบที่สร้างไปแล้วไม่ถูกแก้ย้อนหลัง
+- **งานต่อ** ตรวจ `old_headcount` ใน ContractAddendumController ซึ่งเป็น 0 เมื่อสัญญาถูกบันทึกผ่านฟอร์มแก้ไข
+
 ### 2026-12-28 — แก้ไข UX/UI ระบบการตลาดและหน้าเชื่อมโยง (UX-01 ถึง UX-20)
 
 - **สถานะ** เสร็จ (ผ่านการตรวจโค้ด ไวยากรณ์ Blade/PHP/JS/JSON และชุดทดสอบ Feature แล้ว)

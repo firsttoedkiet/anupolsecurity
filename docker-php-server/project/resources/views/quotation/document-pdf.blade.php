@@ -79,9 +79,10 @@
                 @else
                     <div class="signature-line"></div>
                 @endif
-                (______________________)<br>
+                @php($stamped = \App\Services\Marketing\ApproverSignatureService::isStamped($quotation->sign_proposer))
+                ({{ $stamped ? ($quotation->mkManagerReviewer?->name ?? '______________________') : '______________________' }})<br>
                 {{ __('Sales Manager') }}<br>
-                วันที่ ______________________
+                วันที่ {{ $stamped ? dateFormatThaiBuddhist($quotation->mk_manager_reviewed_at) : '______________________' }}
             </td>
             <td style="border: none; width: 33%; text-align: center; vertical-align: top;">
                 <strong>{{ __('Managing Director') }}</strong><br><br>
@@ -92,8 +93,9 @@
                 @else
                     <div class="signature-line"></div>
                 @endif
-                (______________________)<br>
-                วันที่ ______________________
+                @php($stamped = \App\Services\Marketing\ApproverSignatureService::isStamped($quotation->sign_managing_director))
+                ({{ $stamped ? ($quotation->executiveReviewer?->name ?? '______________________') : '______________________' }})<br>
+                วันที่ {{ $stamped ? dateFormatThaiBuddhist($quotation->executive_reviewed_at) : '______________________' }}
             </td>
             <td style="border: none; width: 33%; text-align: center; vertical-align: top;">
                 <strong>{{ __('Approved to proceed according to this quotation document') }}</strong><br><br>

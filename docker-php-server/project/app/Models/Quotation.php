@@ -9,6 +9,8 @@ class Quotation extends Model
 {
     use HasFactory;
 
+    private const RETURNED_STATUSES = ['mk_manager_rejected', 'executive_rejected', 'rejected', 'revision_requested'];
+
     protected $fillable = [
         'quotation_prefix_id',
         'client_id',
@@ -63,6 +65,57 @@ class Quotation extends Model
     public function siteSurvey()
     {
         return $this->belongsTo(SiteSurveyInfo::class, 'site_survey_info_id');
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $quotation) {
+            $quotation->created_by ??= auth()->id();
+        });
+    }
+
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * กลุ่มสถานะในหน้ารายการ แต่ละใบอยู่ได้กลุ่มเดียว
+     */
+    public function listStatusKey(): string
+    {
+        $approval = $this->approval_status ?: 'draft';
+
+        return match (true) {
+            $approval === 'approved' => match ($this->customer_status) {
+                'accepted' => 'accepted',
+                'rejected' => 'customer_rejected',
+                default => 'awaiting_customer',
+            },
+            in_array($approval, ['pending_mk_manager', 'pending_executive'], true) => $approval,
+            in_array($approval, self::RETURNED_STATUSES, true) => 'returned',
+            default => 'draft',
+        };
+    }
+
+    /** @return array{0: string, 1: string} ข้อความและสไตล์ของป้ายสถานะ */
+    public function listStatus(): array
+    {
+        return self::listStatusLabels()[$this->listStatusKey()];
+    }
+
+    /** @return array<string, array{0: string, 1: string}> */
+    public static function listStatusLabels(): array
+    {
+        return [
+            'draft' => [__('ฉบับร่าง'), 'mkt-pill-muted'],
+            'pending_mk_manager' => [__('รอหัวหน้าการตลาดตรวจ'), 'mkt-pill-info'],
+            'pending_executive' => [__('รอผู้บริหารอนุมัติ'), 'mkt-pill-warning'],
+            'returned' => [__('ส่งกลับแก้ไข'), 'mkt-pill-danger'],
+            'awaiting_customer' => [__('รอลูกค้าพิจารณา'), 'mkt-pill-primary'],
+            'accepted' => [__('ลูกค้ายอมรับแล้ว'), 'mkt-pill-success'],
+            'customer_rejected' => [__('ลูกค้าไม่ยอมรับ'), 'mkt-pill-danger'],
+        ];
     }
 
     public function mkManagerReviewer()

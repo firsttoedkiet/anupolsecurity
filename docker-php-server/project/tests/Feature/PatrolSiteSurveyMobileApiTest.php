@@ -46,6 +46,16 @@ class PatrolSiteSurveyMobileApiTest extends TestCase
                 ->assertJsonPath('data.id', $survey->id)
                 ->assertJsonPath('data.can_accept', true);
 
+            // OP can open the survey but cannot accept or submit for the assigned patrol
+            $op = User::where('type', 'Operations')->where('parent_id', $parentId)->first();
+            if ($op) {
+                Sanctum::actingAs($op);
+                $this->getJson('/api/patrol-surveys/' . $survey->id)->assertOk()->assertJsonPath('data.can_accept', false);
+                $this->postJson('/api/patrol-surveys/' . $survey->id . '/accept')->assertForbidden();
+                $this->postJson('/api/patrol-surveys/' . $survey->id . '/submit')->assertForbidden();
+                Sanctum::actingAs($patrol);
+            }
+
             // 3. Accept survey
             $acceptRes = $this->postJson('/api/patrol-surveys/' . $survey->id . '/accept');
             $acceptRes->assertOk()

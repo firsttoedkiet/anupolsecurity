@@ -66,8 +66,8 @@
                                 <i class="ti ti-link me-1 text-primary"></i>
                                 <strong>{{ __('อ้างอิงสัญญาจ้าง') }} {{ $linkedContract->contract_no }}</strong>
                                 — {{ $linkedContract->employer_company_name ?: '-' }}
-                                @if (!empty($linkedSurvey?->shift_info))
-                                    | {{ __('กะ') }}: {{ $linkedSurvey->shift_info }}
+                                @if (!empty($prefill?->shift_info))
+                                    | {{ __('กะ') }}: {{ $prefill->shift_info }}
                                 @endif
                             </div>
                             <a href="{{ route('marketing.v24.contract.show', $linkedContract->id) }}" class="btn btn-xs btn-outline-primary bg-white">
@@ -77,8 +77,8 @@
                         <input type="hidden" name="security_employment_contract_id" value="{{ $linkedContract->id }}">
                         @if (!empty($linkedSurvey))
                             <input type="hidden" name="site_survey_info_id" value="{{ $linkedSurvey->id }}">
-                            <input type="hidden" name="shift_info" value="{{ $linkedSurvey->shift_info }}">
                         @endif
+                        <input type="hidden" name="shift_info" value="{{ $prefill?->shift_info }}">
                     @endif
                     <div class="row mb-3">
                         <div class="col-md-6 mb-3">

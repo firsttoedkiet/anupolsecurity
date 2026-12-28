@@ -137,6 +137,9 @@
                                 <td style="border: none; padding: 0;">
                                     <div class="ssi-title" style="text-align: center; font-size: 15px; font-weight: bold; margin-bottom: 12px;">
                                         {{ __('site survey info title') }}
+                                        @if ($record->survey_no)
+                                            <span style="font-weight: normal; font-size: 12px; margin-left: 8px;">({{ $record->survey_no }})</span>
+                                        @endif
                                     </div>
 
                                     <div class="ssi-header-box" style="border: 1px solid #000; padding: 7px 10px; margin-bottom: 12px;">
@@ -228,6 +231,74 @@
                                         </div>
                                         @endif
                                     @endforeach
+
+                                    {{-- CMK-08: Guard Headcount, Shifts, GPS & Recommended Equipment Summary --}}
+                                    @php
+                                        $printEquipItems = is_array($record->equipment_items) ? $record->equipment_items : [];
+                                        $hasOperationalSummary = $record->guard_headcount
+                                            || filled($record->shift_info)
+                                            || filled($record->special_points)
+                                            || ($record->latitude && $record->longitude)
+                                            || filled($record->equipment_notes)
+                                            || filled($record->survey_result_notes)
+                                            || count($printEquipItems) > 0;
+                                    @endphp
+                                    @if ($hasOperationalSummary)
+                                        <div style="margin-top: 10px; margin-bottom: 6px; font-weight: bold; font-size: 13px;">
+                                            {{ __('สรุปกำลังพล กะการทำงาน พิกัด และอุปกรณ์หน้างาน') }}
+                                        </div>
+                                        <div class="ssi-header-box" style="border: 1px solid #000; padding: 6px 8px; margin-bottom: 10px;">
+                                            <div class="d-flex align-items-baseline" style="margin-bottom: 4px;">
+                                                <span class="me-2">{{ __('จำนวนกำลังพลที่ต้องการ') }}:</span>
+                                                <span class="text-center dotted-ans" style="width: 110px;">{{ $record->guard_headcount ? ($record->guard_headcount . ' ' . __('นาย')) : '-' }}</span>
+                                                <span class="ms-3 me-2">{{ __('กะการทำงาน') }}:</span>
+                                                <span class="flex-grow-1 text-start dotted-ans">{{ $record->shift_info ?: '-' }}</span>
+                                            </div>
+                                            <div class="d-flex align-items-baseline" style="margin-bottom: 4px;">
+                                                <span class="me-2">{{ __('พิกัด GPS') }}:</span>
+                                                <span class="text-start dotted-ans" style="width: 210px;">{{ ($record->latitude && $record->longitude) ? ($record->latitude . ', ' . $record->longitude) : '-' }}</span>
+                                                <span class="ms-3 me-2">{{ __('จุดพิเศษหน้างาน') }}:</span>
+                                                <span class="flex-grow-1 text-start dotted-ans">{{ $record->special_points ?: '-' }}</span>
+                                            </div>
+                                            @if (filled($record->survey_result_notes))
+                                                <div class="d-flex align-items-baseline" style="margin-bottom: 4px;">
+                                                    <span class="me-2">{{ __('หมายเหตุเพิ่มเติม') }}:</span>
+                                                    <span class="flex-grow-1 text-start dotted-ans">{{ $record->survey_result_notes }}</span>
+                                                </div>
+                                            @endif
+                                            @if (count($printEquipItems) > 0)
+                                                <div style="margin-top: 6px; font-weight: bold; font-size: 12px; margin-bottom: 4px;">
+                                                    {{ __('รายการอุปกรณ์ที่แนะนำสำหรับหน่วยงาน') }}
+                                                </div>
+                                                <table style="width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 4px;">
+                                                    <thead>
+                                                        <tr>
+                                                            <th style="border: 1px solid #000; padding: 3px 6px; width: 45px; text-align: center;">{{ __('ลำดับ') }}</th>
+                                                            <th style="border: 1px solid #000; padding: 3px 6px; text-align: left;">{{ __('รายการอุปกรณ์') }}</th>
+                                                            <th style="border: 1px solid #000; padding: 3px 6px; width: 80px; text-align: center;">{{ __('จำนวน') }}</th>
+                                                            <th style="border: 1px solid #000; padding: 3px 6px; width: 80px; text-align: center;">{{ __('หน่วย') }}</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        @foreach ($printEquipItems as $eqIdx => $eqRow)
+                                                            <tr>
+                                                                <td style="border: 1px solid #000; padding: 3px 6px; text-align: center;">{{ $eqIdx + 1 }}</td>
+                                                                <td style="border: 1px solid #000; padding: 3px 6px;">{{ $eqRow['name'] ?? '-' }}</td>
+                                                                <td style="border: 1px solid #000; padding: 3px 6px; text-align: center;">{{ (int) ($eqRow['quantity'] ?? 1) }}</td>
+                                                                <td style="border: 1px solid #000; padding: 3px 6px; text-align: center;">{{ $eqRow['unit'] ?? __('ชิ้น') }}</td>
+                                                            </tr>
+                                                        @endforeach
+                                                    </tbody>
+                                                </table>
+                                            @endif
+                                            @if (filled($record->equipment_notes))
+                                                <div class="d-flex align-items-baseline">
+                                                    <span class="me-2">{{ __('อุปกรณ์เพิ่มเติม') }}:</span>
+                                                    <span class="flex-grow-1 text-start dotted-ans">{{ $record->equipment_notes }}</span>
+                                                </div>
+                                            @endif
+                                        </div>
+                                    @endif
 
                                     <div style="margin-top: 8px; margin-bottom: 6px;">
                                         25. {{ __('ssi_q25') }}

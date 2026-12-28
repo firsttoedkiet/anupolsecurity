@@ -621,6 +621,59 @@ class WarehouseGoLiveFixTest extends TestCase
         $this->assertSame('approved', $req->fresh()->status);
     }
 
+    // ---- M23 ----
+
+    public function test_m23_mobile_uses_the_same_permissions_as_the_web(): void
+    {
+        $as = fn (User $user) => \Laravel\Sanctum\Sanctum::actingAs($user);
+        $item = $this->item();
+        $waiting = $this->requisition($item, 1, ['status' => 'submitted']);
+        $approved = $this->requisition($item, 1);
+        $url = '/api/stock-requisition/manager/';
+
+        $as($this->user([], 'manager'));
+        $this->getJson($url . 'list')->assertStatus(403);
+        $this->getJson($url . $waiting->id)->assertStatus(403);
+
+        $as($this->user(['manage stock requisition'], 'Operations'));
+        $this->getJson($url . 'list')->assertOk();
+        $this->getJson($url . $waiting->id)->assertOk()->assertJsonPath('data.can_approve', false);
+        $this->getJson($url . $approved->id)->assertOk()->assertJsonPath('data.can_disburse', false);
+        $this->postJson($url . $approved->id . '/disburse')->assertStatus(403);
+
+        $head = $this->user(['manage stock requisition', 'approve stock requisition'], 'Warehouse Head');
+        $as($head);
+        $this->getJson($url . $waiting->id)->assertOk()->assertJsonPath('data.can_approve', true);
+        $own = $this->requisition($item, 1, ['status' => 'submitted', 'requester_id' => $head->id]);
+        $this->getJson($url . $own->id)->assertOk()->assertJsonPath('data.can_approve', false);
+
+        $as($this->user(['manage stock requisition', 'disburse stock requisition'], 'Resource'));
+        $this->getJson($url . $approved->id)->assertOk()->assertJsonPath('data.can_disburse', true);
+        $this->postJson($url . $approved->id . '/disburse')->assertOk()
+            ->assertJsonPath('data.can_confirm_receipt', false);
+        $this->postJson($url . $approved->id . '/confirm-receipt')->assertStatus(403);
+
+        $outsider = $this->user(['manage stock requisition'], 'Operations');
+        $outsider->forceFill(['parent_id' => 987654])->save();
+        $as($outsider);
+        $this->getJson($url . $approved->id)->assertStatus(404);
+        $this->postJson($url . $approved->id . '/confirm-receipt')->assertStatus(403);
+    }
+
+    public function test_m23_guard_only_reaches_own_requisitions_on_the_manager_api(): void
+    {
+        $guard = $this->user(['manage stock requisition'], 'security guard');
+        $item = $this->item();
+        $other = $this->requisition($item, 1, ['status' => 'disbursed']);
+        $own = $this->requisition($item, 1, ['requester_id' => $guard->id]);
+        \Laravel\Sanctum\Sanctum::actingAs($guard);
+
+        $list = $this->getJson('/api/stock-requisition/manager/list?per_page=100')->assertOk();
+        $this->assertSame([$own->id], array_column($list->json('data'), 'id'));
+        $this->getJson("/api/stock-requisition/manager/{$other->id}")->assertStatus(404);
+        $this->postJson("/api/stock-requisition/{$other->id}/confirm-receipt")->assertStatus(403);
+    }
+
     // ---- M7, M8, M16 ----
 
     public function test_m7_m8_dashboard_shows_only_queues_the_user_can_work_on(): void

@@ -216,11 +216,8 @@ const StockRequisitionDetail = () => {
     }
   };
 
-  const canUploadSigned =
-    detail?.status === "submitted" && !detail?.signed_attachment_url;
-  const canDisburse =
-    detail?.status === "approved" ||
-    detail?.status === "partially_disbursed";
+  const canUploadSigned = detail?.can_approve === true;
+  const canDisburse = detail?.can_disburse === true;
   const canConfirmReceiptAction =
     typeof detail?.can_confirm_receipt === "boolean"
       ? detail.can_confirm_receipt

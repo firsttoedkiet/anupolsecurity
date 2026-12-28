@@ -370,7 +370,7 @@ class StockRequisitionController extends Controller
     }
 
     /**
-     * Flow 01: ยืนยันได้รับสินค้าครบถ้วน (Mobile API — Guard/Patrol/Employee requester or Manager/Owner)
+     * Flow 01: ยืนยันได้รับสินค้าครบถ้วน (Mobile API — Guard/Patrol/Employee requester or manage stock requisition)
      */
     public function confirmReceipt(Request $request, $id)
     {
@@ -402,7 +402,7 @@ class StockRequisitionController extends Controller
     }
 
     /**
-     * Flow 01: แจ้งได้รับสินค้าไม่ครบ / ผิดรายการ (Mobile API — Guard/Patrol/Employee requester or Manager/Owner)
+     * Flow 01: แจ้งได้รับสินค้าไม่ครบ / ผิดรายการ (Mobile API — Guard/Patrol/Employee requester or manage stock requisition)
      */
     public function reportDiscrepancy(Request $request, $id)
     {
@@ -468,30 +468,43 @@ class StockRequisitionController extends Controller
             return true;
         }
 
-        if (in_array($user->type, ['owner', 'manager'], true)) {
-            $pid = $user->type === 'owner' ? (int) $user->id : (int) ($user->parent_id ?? $user->id);
-            return (int) $req->parent_id === $pid;
-        }
+        return !$this->isGuardType($user)
+            && $user->can('manage stock requisition')
+            && (int) $req->parent_id === $this->tenantId($user);
+    }
 
-        return false;
+    protected function tenantId(User $user): int
+    {
+        return $user->type === 'owner' ? (int) $user->id : (int) ($user->parent_id ?? $user->id);
+    }
+
+    protected function isGuardType(User $user): bool
+    {
+        return in_array($user->type, ['security guard', 'security_guard'], true);
+    }
+
+    /** ใบเบิกที่ผู้ใช้เห็นได้ ใช้กฎเดียวกับหน้ารายการบนเว็บ รปภ. เห็นเฉพาะของตัวเอง */
+    protected function visibleRequisitions(User $user)
+    {
+        return StockRequisition::where('parent_id', $this->tenantId($user))
+            ->when($this->isGuardType($user), fn ($q) => $q->where('requester_id', $user->id));
     }
 
     /**
-     * รายการใบเบิกทั้งหมด (สำหรับ owner/manager)
+     * รายการใบเบิกทั้งหมด (สิทธิ์ manage stock requisition)
      */
     public function managerList(Request $request)
     {
         $user = $request->user();
-        if (!in_array($user->type, ['owner', 'manager'])) {
+        if (!$user->can('manage stock requisition')) {
             return response()->json(['success' => false, 'message' => __('Access denied.')], 403);
         }
 
-        $pid = $user->type === 'owner' ? $user->id : ($user->parent_id ?? $user->id);
         $perPage = (int) $request->input('per_page', 10);
         $status = $request->input('status', '');
 
-        $query = StockRequisition::with(['warehouse', 'items.stockItem'])
-            ->where('parent_id', $pid)
+        $query = $this->visibleRequisitions($user)
+            ->with(['warehouse', 'items.stockItem'])
             ->orderBy('created_at', 'desc');
 
         if ($status) {
@@ -537,18 +550,17 @@ class StockRequisitionController extends Controller
     }
 
     /**
-     * รายละเอียดใบเบิก (สำหรับ owner/manager)
+     * รายละเอียดใบเบิก (สิทธิ์ manage stock requisition)
      */
     public function managerShow(Request $request, $id)
     {
         $user = $request->user();
-        if (!in_array($user->type, ['owner', 'manager'])) {
+        if (!$user->can('manage stock requisition')) {
             return response()->json(['success' => false, 'message' => __('Access denied.')], 403);
         }
 
-        $pid = $user->type === 'owner' ? $user->id : ($user->parent_id ?? $user->id);
-        $req = StockRequisition::with(['warehouse', 'items.stockItem', 'disburser', 'receiver'])
-            ->where('parent_id', $pid)
+        $req = $this->visibleRequisitions($user)
+            ->with(['warehouse', 'items.stockItem', 'disburser', 'receiver'])
             ->findOrFail($id);
 
         return response()->json([
@@ -558,7 +570,7 @@ class StockRequisitionController extends Controller
     }
 
     /**
-     * แนบเอกสารที่เซ็นแล้ว (สำหรับ owner/manager)
+     * แนบเอกสารที่เซ็นแล้ว (สิทธิ์ approve stock requisition)
      */
     public function managerUploadSigned(Request $request, $id)
     {
@@ -607,7 +619,7 @@ class StockRequisitionController extends Controller
     }
 
     /**
-     * จ่ายสินค้า (สำหรับ owner/manager)
+     * จ่ายสินค้า (สิทธิ์ disburse stock requisition หรือ manage stock)
      */
     public function managerDisburse(Request $request, $id)
     {
@@ -728,6 +740,9 @@ class StockRequisitionController extends Controller
             'remark' => $i->remark,
         ]);
         $totalAmount = $req->items->sum(fn ($i) => $i->quantity * $i->unit_price);
+        $user = request()->user();
+        $isMaker = in_array((int) $user->id, [(int) $req->requester_id, (int) $req->created_by], true);
+        $canActOnReceipt = $req->awaitsReceiptConfirmation() && $this->canActOnRequisitionReceipt($user, $req);
 
         return [
             'id' => $req->id,
@@ -774,8 +789,13 @@ class StockRequisitionController extends Controller
             'discrepancy_notes' => $req->discrepancy_notes,
             'discrepancy_reported_at' => $req->discrepancy_reported_at?->format('d/m/Y H:i'),
             'discrepancy_resolved_at' => $req->discrepancy_resolved_at?->format('d/m/Y H:i'),
-            'can_confirm_receipt' => $req->awaitsReceiptConfirmation(),
-            'can_report_discrepancy' => $req->awaitsReceiptConfirmation(),
+            'can_approve' => in_array($req->status, ['submitted', 'pending'], true)
+                && !$isMaker
+                && $user->can('approve stock requisition'),
+            'can_disburse' => in_array($req->status, ['approved', 'partially_disbursed'], true)
+                && ($user->can('disburse stock requisition') || $user->can('manage stock')),
+            'can_confirm_receipt' => $canActOnReceipt,
+            'can_report_discrepancy' => $canActOnReceipt,
             'created_at' => $req->created_at->format('d/m/Y'),
         ];
     }

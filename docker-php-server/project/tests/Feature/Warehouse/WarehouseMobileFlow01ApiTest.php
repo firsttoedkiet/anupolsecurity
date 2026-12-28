@@ -144,6 +144,8 @@ class WarehouseMobileFlow01ApiTest extends TestCase
         try {
             $guard = $this->createTestUser('security guard', 1);
             $manager = $this->createTestUser('manager', 1);
+            \Spatie\Permission\Models\Permission::firstOrCreate(['name' => 'manage stock requisition', 'guard_name' => 'web']);
+            $manager->givePermissionTo('manage stock requisition');
             $req = $this->createDisbursedRequisition($guard, 1, 'disbursed');
 
             // Validation rejects invalid discrepancy_type or empty notes

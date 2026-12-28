@@ -1102,7 +1102,7 @@ const Home = () => {
       iconBg: "#ede9fe",
       iconColor: "#6d28d9",
       path: "/stock-requisition-management",
-      permissions: ["manage stock requisition", "create stock requisition", "edit stock requisition", "delete stock requisition", "approve stock requisition", "disburse stock requisition"],
+      permissions: ["manage stock requisition"],
     },
     {
       label: "สแกน QR สินค้า",

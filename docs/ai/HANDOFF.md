@@ -4,6 +4,15 @@
 
 ## รายการล่าสุด
 
+### 2026-12-29 — คลัง: แอปมือถือใช้สิทธิ์ใบเบิกชุดเดียวกับเว็บ
+
+- **สถานะ** แก้แล้วพร้อม commit ของรายการนี้ สำหรับขึ้น Dev ไม่มี migration ต้อง build แอปมือถือ ยังไม่ขึ้น Production
+- **กฎใหม่** [API StockRequisitionController](../../docker-php-server/project/app/Http/Controllers/Api/StockRequisitionController.php) เลิกตรวจ `users.type` เป็น `owner` หรือ `manager` การดูรายการและยืนยันรับแทนใช้ `manage stock requisition` ส่วน รปภ. ทำได้เฉพาะใบของตนเอง การอนุมัติและจ่ายของใช้สิทธิ์เดิม
+- **ผลกระทบ** บัญชี `manager` ที่ไม่มี `manage stock requisition` จะดูใบเบิกในแอปไม่ได้ ซึ่งตรงกับเว็บ
+- **หน้าจอ** API ส่ง `can_approve` และ `can_disburse` ให้ [StockRequisitionDetail](../../Mobile/src/Employee/controller/StockRequisition/StockRequisitionDetail.tsx) ใช้แสดงปุ่ม และ `can_confirm_receipt` เป็น `false` สำหรับผู้จ่าย เพิ่ม `warehouse head` ใน [employeePortalRoles](../../Mobile/src/Employee/employeePortalRoles.ts) เพื่อให้หัวหน้าคลังเข้าแอปได้
+- **ยังไม่มีในแอป** การอนุมัติชั้นผู้บริหารและการไม่อนุมัติ ต้องทำบนเว็บ
+- **การตรวจสอบ** เทสต์คลังผ่าน 105/105 และแอปมือถือ build ผ่าน
+
 ### 2026-12-29 — คลัง: เลขเอกสารไม่ซ้ำ บัญชีส่วนต่างตรวจนับ ข้อความสองภาษา และฐานข้อมูลทดสอบแยก
 
 - **สถานะ** ขึ้น Dev แล้วเมื่อ 2026-12-29 ที่โค้ด `548d7160` ยังไม่ขึ้น Production ซึ่งต้องรัน migration ใหม่ 2 ตัวและ build แอปมือถือ ของเดิมบน Dev อยู่ที่ `/root/backups/dev-pre-548d7160` image มือถือเดิมติด tag `pre-548d7160`
@@ -13,7 +22,7 @@
 - **ความเป็นส่วนตัว** ผู้ที่มีเพียงสิทธิ์ใบเบิกเห็นรายการรับซื้อคืนเฉพาะของตนเอง เดิมเห็นราคาและข้อมูลจ่ายเงินของทุกคน ฟอร์มประเมินเปิดได้เฉพาะผู้มี `manage stock` ดู [UniformReturnController](../../docker-php-server/project/app/Http/Controllers/UniformReturnController.php) และภาพรวมคลังของ รปภ. แสดงเฉพาะใบเบิกของตนเอง ดู [WarehouseDashboardService](../../docker-php-server/project/app/Services/Warehouse/WarehouseDashboardService.php)
 - **ฐานข้อมูลทดสอบ** [phpunit.xml](../../docker-php-server/project/phpunit.xml) ใช้ `anupol_test` แทน `anupol` เพราะ `tests/Feature/Auth` ใช้ `RefreshDatabase` ซึ่งล้างทั้งฐาน สร้างด้วย [create-test-database.php](../../docker-php-server/project/tests/create-test-database.php) แล้วรัน `php artisan migrate` โดยตั้ง `DB_DATABASE=anupol_test` ถ้ารันเทสต์ Auth ต้องสร้างใหม่
 - **การตรวจสอบ** เทสต์คลังผ่าน 103/103 แอปมือถือ build ผ่าน และกดผ่าน Chrome ทั้งในเครื่องและบน Dev ด้วย 6 บทบาทครบ Flow 01–04 รวมการลองทำนอกสิทธิ์และ PO ฉุกเฉิน การสลับภาษาทดสอบในเครื่อง เอกสารทดสอบบน Dev อยู่ในคลัง `E2E-2912` เทสต์ `ExampleTest` ยังไม่ผ่านเพราะหน้าแรก redirect ซึ่งเป็นอยู่ก่อนงานนี้
-- **มือถือที่ยังใช้ไม่ได้** `managerList` ใน [API StockRequisitionController](../../docker-php-server/project/app/Http/Controllers/Api/StockRequisitionController.php) รับเฉพาะ `owner` และ `manager` OP และคลังจึงเห็นเมนูแต่ได้ 403 เป็นอยู่ก่อนงานนี้ รอเจ้าของงานตัดสินว่าบทบาทใดใช้ได้
+- **มือถือที่ยังใช้ไม่ได้** `managerList` ใน [API StockRequisitionController](../../docker-php-server/project/app/Http/Controllers/Api/StockRequisitionController.php) รับเฉพาะ `owner` และ `manager` OP และคลังจึงเห็นเมนูแต่ได้ 403 เป็นอยู่ก่อนงานนี้ แก้แล้วในรายการด้านบน
 - **ข้อมูลในเครื่อง** ฐาน `anupol` ของผู้พัฒนามีเลขใบเบิกซ้ำหนึ่งคู่ จึงเปลี่ยนเลขใบหลังก่อนรัน migration เครื่องอื่นอาจพบแบบเดียวกัน
 - **ทำต่อ** ตรวจเลขซ้ำและใบเดิมบน Production ก่อนขึ้น ทดสอบบนโทรศัพท์จริง และเปลี่ยนรหัสบัญชีทดสอบบน Dev
 

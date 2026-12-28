@@ -20,6 +20,35 @@ use Illuminate\View\View;
 
 class MarketingPipelineController extends Controller
 {
+    private const STATUS_LABELS_TH = [
+        WebsiteQuoteRequest::STATUS_NEW => 'ลูกค้ามุ่งหวังใหม่',
+        WebsiteQuoteRequest::STATUS_CONTACTED => 'ติดต่อแล้ว',
+        WebsiteQuoteRequest::STATUS_QUOTED => 'เสนอราคาแล้ว',
+        WebsiteQuoteRequest::STATUS_NEGOTIATING => 'กำลังเจรจา',
+        WebsiteQuoteRequest::STATUS_WON => 'ปิดการขายสำเร็จ',
+        WebsiteQuoteRequest::STATUS_LOST => 'ปิดการขายไม่สำเร็จ',
+    ];
+
+    private const STAGE_LABELS_TH = [
+        'lead' => 'ลูกค้ามุ่งหวัง',
+        'survey' => 'สำรวจหน้างาน',
+        'quotation' => 'ส่งใบเสนอราคาแล้ว',
+        'negotiation' => 'เจรจาเงื่อนไข',
+        'signed' => 'ลงนามสัญญาแล้ว',
+        'lost' => 'ปิดการขายไม่สำเร็จ / ยกเลิก',
+    ];
+
+    private const CHANNEL_LABELS_TH = [
+        'website' => 'เว็บไซต์',
+        'phone' => 'โทรศัพท์',
+        'line' => 'ไลน์ (LINE)',
+        'facebook' => 'เฟซบุ๊ก (Facebook)',
+        'referral' => 'แนะนำ / บอกต่อ',
+        'walk_in' => 'ติดต่อหน้างาน',
+        'email' => 'อีเมล',
+        'other' => 'อื่นๆ',
+    ];
+
     public static function calculateWinRate(int $wonCount, int $lostCount): float
     {
         $closed = $wonCount + $lostCount;
@@ -114,8 +143,9 @@ class MarketingPipelineController extends Controller
             'statusFilter' => $statusFilter,
             'channelFilter' => $channelFilter,
             'search' => $search,
-            'statusOptions' => WebsiteQuoteRequest::STATUSES,
-            'channelOptions' => WebsiteQuoteRequest::LEAD_CHANNELS,
+            'statusOptions' => $this->thaiStatusOptions(),
+            'stageOptions' => $this->thaiStageOptions(),
+            'channelOptions' => $this->thaiChannelOptions(),
             'statusCounts' => $statusCounts,
             'totalLeads' => $totalLeads,
             'openCount' => $openCount,
@@ -160,7 +190,7 @@ class MarketingPipelineController extends Controller
             'received_amount' => 0.0,
             'recent_invoices' => collect(),
             'recent_receipts' => collect(),
-            'billing_status_label' => __('Not Linked'),
+            'billing_status_label' => __('ยังไม่เชื่อมบิล'),
         ];
 
         $convertedClientId = $lead->converted_client_id ?? null;
@@ -230,9 +260,9 @@ class MarketingPipelineController extends Controller
             'lead' => $lead,
             'followUpLogs' => Schema::hasTable('lead_follow_up_logs') ? $lead->followUpLogs : collect(),
             'billingSummary' => $billingSummary,
-            'statusOptions' => WebsiteQuoteRequest::STATUSES,
-            'stageOptions' => WebsiteQuoteRequest::DEAL_STAGES,
-            'channelOptions' => WebsiteQuoteRequest::LEAD_CHANNELS,
+            'statusOptions' => $this->thaiStatusOptions(),
+            'stageOptions' => $this->thaiStageOptions(),
+            'channelOptions' => $this->thaiChannelOptions(),
             'staffUsers' => $staffUsers,
             'clients' => $clients,
             'quotations' => $quotations,
@@ -361,7 +391,7 @@ class MarketingPipelineController extends Controller
         if (empty($clientIds)) {
             foreach ($leads as $lead) {
                 $map[(int) $lead->id] = [
-                    'label' => __('Not Linked'),
+                    'label' => __('ยังไม่เชื่อมบิล'),
                     'badge' => 'secondary',
                     'invoice_count' => 0,
                     'receipt_count' => 0,
@@ -418,7 +448,7 @@ class MarketingPipelineController extends Controller
 
             if ($userId <= 0) {
                 $map[(int) $lead->id] = [
-                    'label' => __('Not Linked'),
+                    'label' => __('ยังไม่เชื่อมบิล'),
                     'badge' => 'secondary',
                     'invoice_count' => 0,
                     'receipt_count' => 0,
@@ -453,16 +483,55 @@ class MarketingPipelineController extends Controller
     private function deriveBillingStatusLabel(int $invoiceCount, int $receiptCount, float $receivedAmount): string
     {
         if ($receivedAmount > 0) {
-            return __('Received');
+            return __('รับชำระแล้ว');
         }
         if ($receiptCount > 0) {
-            return __('Receipt Issued');
+            return __('ออกใบเสร็จแล้ว');
         }
         if ($invoiceCount > 0) {
-            return __('Billed');
+            return __('วางบิลแล้ว');
         }
 
-        return __('Not Billed');
+        return __('ยังไม่วางบิล');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function thaiStatusOptions(): array
+    {
+        $options = [];
+        foreach (WebsiteQuoteRequest::STATUSES as $key => $fallback) {
+            $options[$key] = self::STATUS_LABELS_TH[$key] ?? __($fallback);
+        }
+
+        return $options;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function thaiStageOptions(): array
+    {
+        $options = [];
+        foreach (WebsiteQuoteRequest::DEAL_STAGES as $key => $fallback) {
+            $options[$key] = self::STAGE_LABELS_TH[$key] ?? __($fallback);
+        }
+
+        return $options;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function thaiChannelOptions(): array
+    {
+        $options = [];
+        foreach (WebsiteQuoteRequest::LEAD_CHANNELS as $key => $fallback) {
+            $options[$key] = self::CHANNEL_LABELS_TH[$key] ?? __($fallback);
+        }
+
+        return $options;
     }
 
     private function canAccess(string $permission): bool

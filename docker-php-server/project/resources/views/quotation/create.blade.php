@@ -3,9 +3,9 @@
     {{ __('สร้างใบเสนอราคา') }}
 @endsection
 @section('breadcrumb')
-    <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">{{ __('Dashboard') }}</a></li>
-    <li class="breadcrumb-item"><a href="{{ route('quotation.index') }}">{{ __('Quotation') }}</a></li>
-    <li class="breadcrumb-item" aria-current="page">{{ __('Create Quotation') }}</li>
+    <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">{{ __('แดชบอร์ด') }}</a></li>
+    <li class="breadcrumb-item"><a href="{{ route('quotation.index') }}">{{ __('ใบเสนอราคา') }}</a></li>
+    <li class="breadcrumb-item" aria-current="page">{{ __('สร้างใบเสนอราคา') }}</li>
 @endsection
 @push('script-page')
 <script>
@@ -128,12 +128,12 @@
                     <div class="col-lg-6">
                         <div class="quotation-form-left">
                             <div class="mb-4">
-                                <label class="form-label">{{ __('Quotation No.') }}</label>
+                                <label class="form-label">{{ __('เลขที่ใบเสนอราคา') }}</label>
                                 <input type="text" class="form-control" readonly value="{{ getQuotationPrefix() }}" name="quotation_prefix_id">
                             </div>
                             <div class="mb-4">
                                 <label class="form-label">{{ __('เลือกลูกค้าในระบบ') }}</label>
-                                <select name="client_id" id="quotation_client_id" class="form-control basic-select" data-placeholder="{{ __('Select client') }}">
+                                <select name="client_id" id="quotation_client_id" class="form-control basic-select" data-placeholder="{{ __('เลือกลูกค้า') }}">
                                     <option value="0">{{ __('-- ลูกค้าใหม่ / ยังไม่ผูก --') }}</option>
                                     @foreach(($clients ?? []) as $c)
                                         <option value="{{ $c->user_id }}" data-client-id="{{ $c->client_id }}" @selected((string) old('client_id', $sourceSurvey?->client?->user_id ?? '') === (string) $c->user_id)>{{ $c->name }}</option>
@@ -161,9 +161,9 @@
                                 }
                             @endphp
                             <div class="mb-4">
-                                <label class="form-label">{{ __('Attached Company Profile') }}</label>
-                                <select name="company_profile_version_id" id="quotation_company_profile_version_id" class="form-control basic-select" data-placeholder="{{ __('Select Company Profile') }}">
-                                    <option value="">-- {{ __('Do not attach Company Profile') }} --</option>
+                                <label class="form-label">{{ __('ข้อมูลแนะนำบริษัทที่แนบ') }}</label>
+                                <select name="company_profile_version_id" id="quotation_company_profile_version_id" class="form-control basic-select" data-placeholder="{{ __('เลือกข้อมูลแนะนำบริษัท') }}">
+                                    <option value="">-- {{ __('ไม่แนบข้อมูลแนะนำบริษัท') }} --</option>
                                     @foreach($companyProfileTemplates as $tpl)
                                         @if($tpl->currentVersion)
                                             <option value="{{ $tpl->currentVersion->id }}" @selected((string) old('company_profile_version_id') === (string) $tpl->currentVersion->id)>
@@ -174,19 +174,19 @@
                                 </select>
                             </div>
                             <div class="mb-4">
-                                <label class="form-label">{{ __('Customer Name') }}</label>
-                                {!! Form::text('customer_name', old('customer_name', $surveyPrefill['customer_name'] ?? null), ['class' => 'form-control', 'required' => 'required', 'placeholder' => __('Enter customer name')]) !!}
+                                <label class="form-label">{{ __('ชื่อลูกค้า') }}</label>
+                                {!! Form::text('customer_name', old('customer_name', $surveyPrefill['customer_name'] ?? null), ['class' => 'form-control', 'required' => 'required', 'placeholder' => __('กรอกชื่อลูกค้า')]) !!}
                             </div>
                             <div class="mb-4">
-                                <label class="form-label">{{ __('Office Address') }}</label>
-                                {!! Form::textarea('office_address', old('office_address', $surveyPrefill['office_address'] ?? null), ['class' => 'form-control', 'rows' => 2, 'placeholder' => __('Enter address')]) !!}
+                                <label class="form-label">{{ __('ที่อยู่สำนักงาน') }}</label>
+                                {!! Form::textarea('office_address', old('office_address', $surveyPrefill['office_address'] ?? null), ['class' => 'form-control', 'rows' => 2, 'placeholder' => __('กรอกที่อยู่สำนักงาน')]) !!}
                             </div>
                             <div class="mb-4">
-                                <label class="form-label">{{ __('Work Location') }}</label>
-                                {!! Form::textarea('work_location', old('work_location', $surveyPrefill['work_location'] ?? null), ['class' => 'form-control', 'rows' => 2, 'placeholder' => __('Enter work location')]) !!}
+                                <label class="form-label">{{ __('สถานที่ปฏิบัติงาน') }}</label>
+                                {!! Form::textarea('work_location', old('work_location', $surveyPrefill['work_location'] ?? null), ['class' => 'form-control', 'rows' => 2, 'placeholder' => __('กรอกสถานที่ปฏิบัติงาน')]) !!}
                             </div>
                             <div class="mb-4">
-                                <label class="form-label">{{ __('Tax ID') }}</label>
+                                <label class="form-label">{{ __('เลขประจำตัวผู้เสียภาษี') }}</label>
                                 {!! Form::text('tax_id', old('tax_id', $surveyPrefill['tax_id'] ?? null), ['class' => 'form-control']) !!}
                             </div>
                         </div>
@@ -194,43 +194,43 @@
                     <div class="col-lg-6">
                         <div class="quotation-form-right">
                             <div class="mb-4">
-                                <label class="form-label">{{ __('Date') }}</label>
-                                {{ Form::date('quotation_date', old('quotation_date', date('Y-m-d')), ['class' => 'form-control', 'required' => 'required']) }}
+                                <label class="form-label">{{ __('วันที่') }}</label>
+                                {{ Form::date('quotation_date', old('quotation_date', date('Y-m-d')), ['class' => 'form-control', 'required' => 'required', 'lang' => 'th']) }}
                             </div>
                             <div class="mb-4">
-                                <label class="form-label">{{ __('Contact Person') }}</label>
+                                <label class="form-label">{{ __('ผู้ติดต่อ') }}</label>
                                 {!! Form::text('contact_person', old('contact_person', $surveyPrefill['contact_person'] ?? null), ['class' => 'form-control']) !!}
                             </div>
                             <div class="mb-4">
-                                <label class="form-label">{{ __('Location Type') }}</label>
+                                <label class="form-label">{{ __('ประเภทสถานที่ตั้ง') }}</label>
                                 <div class="border rounded p-3 bg-light">
                                     <div class="form-check mb-2">
                                         {{ Form::radio('location_type', 'head_office', true, ['class' => 'form-check-input', 'id' => 'loc_head']) }}
-                                        <label class="form-check-label" for="loc_head">{{ __('Head Office') }}</label>
+                                        <label class="form-check-label" for="loc_head">{{ __('สำนักงานใหญ่') }}</label>
                                     </div>
                                     <div class="form-check">
                                         {{ Form::radio('location_type', 'branch', false, ['class' => 'form-check-input', 'id' => 'loc_branch']) }}
-                                        <label class="form-check-label" for="loc_branch">{{ __('Branch') }}</label>
+                                        <label class="form-check-label" for="loc_branch">{{ __('สาขา') }}</label>
                                     </div>
                                     <div id="branch_detail_wrap" class="mt-2" style="display:none">
-                                        {!! Form::text('branch_detail', null, ['class' => 'form-control', 'placeholder' => __('Branch detail')]) !!}
+                                        {!! Form::text('branch_detail', null, ['class' => 'form-control', 'placeholder' => __('รายละเอียดสาขา')]) !!}
                                     </div>
                                 </div>
                             </div>
                             <div class="mb-4">
-                                <label class="form-label">{{ __('Email') }}</label>
+                                <label class="form-label">{{ __('อีเมล') }}</label>
                                 {!! Form::email('email', old('email', $surveyPrefill['email'] ?? null), ['class' => 'form-control']) !!}
                             </div>
                             <div class="mb-4">
-                                <label class="form-label">{{ __('VAT') }}</label>
+                                <label class="form-label">{{ __('ภาษีมูลค่าเพิ่ม (VAT)') }}</label>
                                 <div class="border rounded p-3 bg-light">
                                     <div class="form-check mb-2">
                                         {{ Form::radio('vat_included', '1', true, ['class' => 'form-check-input', 'id' => 'vat_yes']) }}
-                                        <label class="form-check-label" for="vat_yes">{{ __('With VAT') }}</label>
+                                        <label class="form-check-label" for="vat_yes">{{ __('รวมภาษีมูลค่าเพิ่ม') }}</label>
                                     </div>
                                     <div class="form-check">
                                         {{ Form::radio('vat_included', '0', false, ['class' => 'form-check-input', 'id' => 'vat_no']) }}
-                                        <label class="form-check-label" for="vat_no">{{ __('Without VAT') }}</label>
+                                        <label class="form-check-label" for="vat_no">{{ __('ไม่รวมภาษีมูลค่าเพิ่ม') }}</label>
                                     </div>
                                 </div>
                             </div>
@@ -241,13 +241,13 @@
                     <div class="col-12">
                         <div class="mb-4">
                             <label class="form-label">{{ __('หมายเหตุ') }}</label>
-                            {!! Form::textarea('notes', old('notes', $surveyPrefill['notes'] ?? null), ['class' => 'form-control', 'rows' => 3, 'placeholder' => __('Enter notes')]) !!}
+                            {!! Form::textarea('notes', old('notes', $surveyPrefill['notes'] ?? null), ['class' => 'form-control', 'rows' => 3, 'placeholder' => __('กรอกหมายเหตุ')]) !!}
                         </div>
                         @include('quotation.partials.footer-notes-fields')
                         <div class="mb-4">
-                            <label class="form-label">{{ __('Images') }} ({{ __('Multiple uploading allow') }})</label>
+                            <label class="form-label">{{ __('รูปภาพ (อัปโหลดได้หลายไฟล์)') }}</label>
                             {{ Form::file('images[]', ['class' => 'form-control', 'accept' => 'image/*', 'multiple' => true]) }}
-                            <small class="text-muted">{{ __('Allowed formats: JPG, PNG, GIF') }}</small>
+                            <small class="text-muted">{{ __('รองรับไฟล์: JPG, PNG, GIF') }}</small>
                         </div>
                     </div>
                 </div>
@@ -256,22 +256,22 @@
 
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <h5 class="mb-0" id="rates_card_title" data-title-with="{{ __('Security Service Rates (incl. VAT) - 12hr Shift') }}" data-title-without="{{ __('Security Service Rates (excl. VAT) - 12hr Shift') }}">{{ __('Security Service Rates (incl. VAT) - 12hr Shift') }}</h5>
-                <a href="javascript:void(0)" class="btn btn-sm btn-secondary item_clone"><i class="ti ti-plus"></i> {{ __('Add') }}</a>
+                <h5 class="mb-0" id="rates_card_title" data-title-with="{{ __('อัตราค่าบริการรักษาความปลอดภัย (รวมภาษีมูลค่าเพิ่ม) ผลัดละ 12 ชม.') }}" data-title-without="{{ __('อัตราค่าบริการรักษาความปลอดภัย (ไม่รวมภาษีมูลค่าเพิ่ม) ผลัดละ 12 ชม.') }}">{{ __('อัตราค่าบริการรักษาความปลอดภัย (รวมภาษีมูลค่าเพิ่ม) ผลัดละ 12 ชม.') }}</h5>
+                <a href="javascript:void(0)" class="btn btn-sm btn-secondary item_clone"><i class="ti ti-plus"></i> {{ __('เพิ่มรายการ') }}</a>
             </div>
             <div class="card-body">
                 <div class="table-responsive">
                     <table class="table table-bordered">
                         <thead>
                             <tr>
-                                <th>{{ __('Working Day') }}</th>
-                                <th>{{ __('Working Hours') }}</th>
-                                <th>{{ __('Position') }}</th>
-                                <th>{{ __('Day Shift') }}</th>
-                                <th>{{ __('Night Shift') }}</th>
-                                <th>{{ __('Total') }}</th>
-                                <th>{{ __('Price/Person') }}</th>
-                                <th>{{ __('Price/Month') }}</th>
+                                <th>{{ __('วันปฏิบัติงาน') }}</th>
+                                <th>{{ __('เวลาทำงาน') }}</th>
+                                <th>{{ __('ตำแหน่ง') }}</th>
+                                <th>{{ __('กะกลางวัน') }}</th>
+                                <th>{{ __('กะกลางคืน') }}</th>
+                                <th>{{ __('ยอดรวม') }}</th>
+                                <th>{{ __('ราคา/คน') }}</th>
+                                <th>{{ __('ราคา/ต่อเดือน') }}</th>
                                 <th width="50"></th>
                             </tr>
                         </thead>
@@ -308,18 +308,18 @@
 
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <h5 class="mb-0">{{ __('The above price includes the following equipment') }}</h5>
-                <a href="javascript:void(0)" class="btn btn-sm btn-secondary equipment_clone"><i class="ti ti-plus"></i> {{ __('Add') }}</a>
+                <h5 class="mb-0">{{ __('ราคาดังกล่าวข้างต้น รวมอุปกรณ์ ดังนี้') }}</h5>
+                <a href="javascript:void(0)" class="btn btn-sm btn-secondary equipment_clone"><i class="ti ti-plus"></i> {{ __('เพิ่มรายการ') }}</a>
             </div>
             <div class="card-body">
                 <div class="table-responsive">
                     <table class="table table-bordered">
                         <thead>
                             <tr>
-                                <th style="width: 50px;">{{ __('No.') }}</th>
-                                <th>{{ __('Equipment List') }}</th>
-                                <th style="width: 180px;">{{ __('Quantity') }}</th>
-                                <th style="width: 120px;">{{ __('Remarks') }}</th>
+                                <th style="width: 50px;">{{ __('ลำดับ') }}</th>
+                                <th>{{ __('รายการอุปกรณ์ประจำหน่วยงาน') }}</th>
+                                <th style="width: 180px;">{{ __('จำนวน') }}</th>
+                                <th style="width: 120px;">{{ __('หมายเหตุ') }}</th>
                                 <th width="50"></th>
                             </tr>
                         </thead>
@@ -339,7 +339,7 @@
         </div>
 
         <div class="mb-3 text-end">
-            {{ Form::submit(__('Save'), ['class' => 'btn btn-secondary btn-rounded']) }}
+            {{ Form::submit(__('บันทึก'), ['class' => 'btn btn-secondary btn-rounded']) }}
         </div>
         {{ Form::close() }}
     </div>

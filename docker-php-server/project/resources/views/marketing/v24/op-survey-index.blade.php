@@ -4,7 +4,7 @@
 @endsection
 @section('breadcrumb')
     <ul class="breadcrumb mb-0">
-        <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">{{ __('Dashboard') }}</a></li>
+        <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">{{ __('แดชบอร์ด') }}</a></li>
         <li class="breadcrumb-item active">{{ __('คำขอสำรวจหน้างาน (ฝ่ายปฏิบัติการ)') }}</li>
     </ul>
 @endsection
@@ -96,7 +96,13 @@
                                             <span class="text-muted small">{{ __('ยังไม่มอบหมาย') }}</span>
                                         @endif
                                     </td>
-                                    <td class="small text-nowrap">{{ $sv->appointment_at?->format('d/m/Y H:i') ?: '-' }}</td>
+                                    <td class="small text-nowrap">
+                                        @if ($sv->appointment_at)
+                                            {{ sprintf('%02d/%02d/%d %s น.', $sv->appointment_at->day, $sv->appointment_at->month, $sv->appointment_at->year + 543, $sv->appointment_at->format('H:i')) }}
+                                        @else
+                                            -
+                                        @endif
+                                    </td>
                                     <td><span class="mkt-pill {{ $sPill }}">{{ $sText }}</span></td>
                                     <td class="text-end text-nowrap">
                                         <a href="{{ route('operations.v24.surveys.show', $sv->id) }}" class="btn btn-sm {{ in_array($sv->status, ['requested', 'patrol_completed'], true) ? 'btn-primary' : 'btn-outline-primary' }}">

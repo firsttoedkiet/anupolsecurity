@@ -44,7 +44,7 @@
                                 <tr>
                                     <td>{{ $item->quotation_prefix_id }}</td>
                                     <td>{{ $item->customer_name ?? optional($item->client)->name }}</td>
-                                    <td>{{ dateFormat($item->quotation_date) }}</td>
+                                    <td>{{ dateFormatThaiBuddhist($item->quotation_date) }}</td>
                                     <td>{{ priceFormat(number_format($item->grand_total, 2)) }}</td>
                                     @if (Gate::check('edit quotation') || Gate::check('delete quotation') || Gate::check('show quotation'))
                                         <td>

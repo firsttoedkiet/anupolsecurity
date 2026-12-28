@@ -71,8 +71,8 @@
                                 </select>
                             </div>
                             <div class="col-md-3">
-                                <button type="submit" class="btn mkt-btn-primary" {{ $records->isEmpty() ? 'disabled' : '' }}>
-                                    <i class="ti ti-transfer"></i>{{ __('โอนย้ายรายการที่เลือก') }}
+                                <button type="submit" id="handover_submit_btn" class="btn mkt-btn-primary" disabled>
+                                    <i class="ti ti-transfer"></i><span id="handover_submit_label">{{ __('โยกย้าย 0 รายการ') }}</span>
                                 </button>
                             </div>
                         </div>
@@ -82,7 +82,7 @@
                                 <thead>
                                     <tr>
                                         <th style="width: 40px;">
-                                            <input type="checkbox" class="form-check-input" id="handover_check_all">
+                                            <input type="checkbox" class="form-check-input" id="handover_check_all" {{ $records->isEmpty() ? 'disabled' : '' }}>
                                         </th>
                                         <th>#</th>
                                         <th>{{ __('เลขที่เอกสาร') }}</th>
@@ -136,14 +136,44 @@
     <script>
         (function () {
             var checkAll = document.getElementById('handover_check_all');
-            if (!checkAll) {
-                return;
-            }
-            checkAll.addEventListener('change', function () {
-                document.querySelectorAll('.handover-row-check').forEach(function (cb) {
-                    cb.checked = checkAll.checked;
+            var submitBtn = document.getElementById('handover_submit_btn');
+            var submitLabel = document.getElementById('handover_submit_label');
+            var rowChecks = Array.prototype.slice.call(document.querySelectorAll('.handover-row-check'));
+
+            function syncHandoverSelection() {
+                var selectedCount = 0;
+                rowChecks.forEach(function (cb) {
+                    if (cb.checked) {
+                        selectedCount += 1;
+                    }
                 });
+
+                if (submitBtn) {
+                    submitBtn.disabled = selectedCount === 0;
+                }
+                if (submitLabel) {
+                    submitLabel.textContent = 'โยกย้าย ' + selectedCount + ' รายการ';
+                }
+                if (checkAll) {
+                    checkAll.checked = rowChecks.length > 0 && selectedCount === rowChecks.length;
+                    checkAll.indeterminate = selectedCount > 0 && selectedCount < rowChecks.length;
+                }
+            }
+
+            if (checkAll) {
+                checkAll.addEventListener('change', function () {
+                    rowChecks.forEach(function (cb) {
+                        cb.checked = checkAll.checked;
+                    });
+                    syncHandoverSelection();
+                });
+            }
+
+            rowChecks.forEach(function (cb) {
+                cb.addEventListener('change', syncHandoverSelection);
             });
+
+            syncHandoverSelection();
         })();
     </script>
 @endpush

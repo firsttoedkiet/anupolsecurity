@@ -16,6 +16,28 @@
 @endsection
 
 @section('content')
+    <style>
+        .ssi-table {
+            table-layout: fixed;
+            width: 100%;
+            min-width: 960px;
+        }
+        .ssi-clamp-2 {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            word-break: break-word;
+            line-height: 1.45;
+            max-height: calc(1.45em * 2);
+        }
+        .ssi-clamp-2:focus-visible {
+            outline: 2px solid #0d6efd;
+            outline-offset: 2px;
+            border-radius: 4px;
+        }
+    </style>
     <div class="row">
         <div class="col-12">
             <div class="card">
@@ -36,26 +58,42 @@
                 </div>
                 <div class="card-body pt-0">
                     <div class="table-responsive">
-                        <table class="table table-hover">
+                        <table class="table table-hover align-middle ssi-table">
                             <thead>
                                 <tr>
-                                    <th width="56">No.</th>
-                                    <th>{{ __('ssi_field_establishment_name') }}</th>
-                                    <th>{{ __('ssi_field_survey_date') }}</th>
-                                    <th>{{ __('ssi_field_location') }}</th>
-                                    <th width="120">{{ __('calibration history updated at') }}</th>
-                                    <th width="200">{{ __('Action') }}</th>
+                                    <th style="width: 56px;">No.</th>
+                                    <th style="width: 26%;">{{ __('ssi_field_establishment_name') }}</th>
+                                    <th style="width: 11%;">{{ __('ssi_field_survey_date') }}</th>
+                                    <th style="width: 31%;">{{ __('ssi_field_location') }}</th>
+                                    <th style="width: 13%;">{{ __('calibration history updated at') }}</th>
+                                    <th style="width: 14%; min-width: 148px;">{{ __('Action') }}</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @forelse ($records as $row)
                                     <tr>
-                                        <td>{{ $records->firstItem() + $loop->index }}</td>
-                                        <td>{{ $row->establishment_name ?: '—' }}</td>
-                                        <td>{{ $row->survey_date?->format('d/m/Y') ?? '—' }}</td>
-                                        <td>{{ Str::limit($row->location ?? '', 80) ?: '—' }}</td>
-                                        <td>{{ $row->updated_at?->format('d/m/Y H:i') ?? '—' }}</td>
+                                        <td class="text-nowrap">{{ $records->firstItem() + $loop->index }}</td>
                                         <td>
+                                            @if (filled($row->establishment_name))
+                                                <div class="ssi-clamp-2" title="{{ $row->establishment_name }}" tabindex="0">
+                                                    {{ $row->establishment_name }}
+                                                </div>
+                                            @else
+                                                <span class="text-muted">—</span>
+                                            @endif
+                                        </td>
+                                        <td class="text-nowrap">{{ $row->survey_date?->format('d/m/Y') ?? '—' }}</td>
+                                        <td>
+                                            @if (filled($row->location))
+                                                <div class="ssi-clamp-2" title="{{ $row->location }}" tabindex="0">
+                                                    {{ $row->location }}
+                                                </div>
+                                            @else
+                                                <span class="text-muted">—</span>
+                                            @endif
+                                        </td>
+                                        <td class="text-nowrap">{{ $row->updated_at?->format('d/m/Y H:i') ?? '—' }}</td>
+                                        <td class="text-nowrap">
                                             <a href="{{ route('site-survey-info.show', $row->id) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('View') }}"><i data-feather="eye"></i></a>
                                             <a href="{{ route('site-survey-info.print', ['site_survey_info' => $row->id]) }}" target="_blank" class="avtar avtar-xs btn-link-secondary" title="{{ __('Print') }}"><i data-feather="printer"></i></a>
                                             @if (Gate::check('edit site survey info'))

@@ -27,7 +27,10 @@ class SiteSurveyInfoService
 
     public function createForParent(int $parentId, Request $request): SiteSurveyInfo
     {
-        $payload = $this->validateAndNormalize($request);
+        $submitAction = strtolower(trim((string) $request->input('submit_action', 'submit')));
+        $isDraft = $submitAction === 'draft';
+
+        $payload = $this->validateAndNormalize($request, $isDraft);
         $mapPath = $this->storeLocationMap($request->file('location_map'), null);
 
         $extra = [
@@ -35,8 +38,8 @@ class SiteSurveyInfoService
             'location_map_path' => $mapPath,
         ];
 
-        if (Schema::hasColumn('site_survey_infos', 'status') && empty($payload['status'])) {
-            $extra['status'] = SiteSurveyInfo::STATUS_REQUESTED;
+        if (Schema::hasColumn('site_survey_infos', 'status')) {
+            $extra['status'] = $isDraft ? 'draft' : SiteSurveyInfo::STATUS_REQUESTED;
         }
         if (Schema::hasColumn('site_survey_infos', 'requested_by') && auth()->check()) {
             $extra['requested_by'] = (int) auth()->id();
@@ -193,7 +196,10 @@ class SiteSurveyInfoService
 
     public function updateForParent(SiteSurveyInfo $model, Request $request): SiteSurveyInfo
     {
-        $payload = $this->validateAndNormalize($request);
+        $submitAction = strtolower(trim((string) $request->input('submit_action', '')));
+        $isDraft = $submitAction === 'draft' || ($submitAction === '' && ($model->status ?? null) === 'draft');
+
+        $payload = $this->validateAndNormalize($request, $isDraft);
 
         $mapPath = $model->location_map_path;
         if ($request->boolean('remove_location_map')) {
@@ -207,9 +213,15 @@ class SiteSurveyInfoService
             $mapPath = $this->storeLocationMap($upload, $model->id);
         }
 
-        $this->repository->update($model, array_merge($payload, [
+        $updates = array_merge($payload, [
             'location_map_path' => $mapPath,
-        ]));
+        ]);
+
+        if (Schema::hasColumn('site_survey_infos', 'status') && $submitAction === 'submit' && ($model->status ?? null) === 'draft') {
+            $updates['status'] = SiteSurveyInfo::STATUS_REQUESTED;
+        }
+
+        $this->repository->update($model, $updates);
 
         return $model->fresh();
     }
@@ -222,9 +234,10 @@ class SiteSurveyInfoService
     /**
      * @return array<string, mixed>
      */
-    protected function validateAndNormalize(Request $request): array
+    protected function validateAndNormalize(Request $request, bool $isDraft = false): array
     {
         $baseRules = [
+            'submit_action' => ['nullable', 'in:draft,submit'],
             'client_id' => ['nullable', 'integer'],
             'client_location_id' => ['nullable', 'integer'],
             'website_quote_request_id' => ['nullable', 'integer'],
@@ -235,9 +248,9 @@ class SiteSurveyInfoService
             'shift_info' => ['nullable', 'string', 'max:255'],
             'equipment_notes' => ['nullable', 'string', 'max:5000'],
             'survey_result_notes' => ['nullable', 'string', 'max:5000'],
-            'establishment_name' => ['nullable', 'string', 'max:255'],
+            'establishment_name' => [$isDraft ? 'nullable' : 'required', 'string', 'max:255'],
             'survey_date' => ['nullable', 'date'],
-            'location' => ['nullable', 'string', 'max:5000'],
+            'location' => [$isDraft ? 'nullable' : 'required', 'string', 'max:5000'],
             'employer_representative' => ['nullable', 'string', 'max:255'],
             'representative_phone' => ['nullable', 'string', 'max:64'],
             'contact_person' => ['nullable', 'string', 'max:255'],
@@ -272,8 +285,14 @@ class SiteSurveyInfoService
             'location_map' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:5120'],
         ];
 
+        $messages = [
+            'establishment_name.required' => 'กรุณาระบุชื่อสถานประกอบการก่อนส่งให้ฝ่ายปฏิบัติการ (OP)',
+            'location.required' => 'กรุณาระบุสถานที่ตั้ง/ที่อยู่ก่อนส่งให้ฝ่ายปฏิบัติการ (OP)',
+            'establishment_type_other.required_if' => 'กรุณาระบุประเภทสถานที่อื่นๆ',
+        ];
+
         $rules = array_merge($baseRules, SiteSurveyInfoSignatureImageService::requestValidationRules());
-        $validator = Validator::make($request->all(), $rules);
+        $validator = Validator::make($request->all(), $rules, $messages);
 
         if ($validator->fails()) {
             throw new ValidationException($validator);

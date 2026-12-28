@@ -55,73 +55,88 @@
                     <span class="mkt-badge mkt-badge-teal">{{ $templates->total() }} {{ __('items') }}</span>
                 </div>
                 <div class="card-body pt-0">
-                    <div class="dt-responsive table-responsive">
-                        <table class="table table-hover mkt-table-compact advance-datatable-laravel-page">
-                            <thead>
-                                <tr>
-                                    <th>{{ __('ชื่อแม่แบบ') }}</th>
-                                    <th>{{ __('ประเภทเอกสาร') }}</th>
-                                    <th>{{ __('เวอร์ชันปัจจุบัน') }}</th>
-                                    <th class="text-center">{{ __('จำนวนเวอร์ชัน') }}</th>
-                                    <th>{{ __('สถานะ') }}</th>
-                                    <th>{{ __('อัปเดตล่าสุด') }}</th>
-                                    <th class="text-end">{{ __('จัดการ') }}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach ($templates as $template)
+                    @if ($templates->isEmpty())
+                        <div class="mkt-empty-state py-5">
+                            <div class="mkt-empty-icon"><i class="ti ti-folders"></i></div>
+                            <div class="mkt-empty-title">{{ __('ยังไม่มีแม่แบบเอกสาร') }}</div>
+                            <div class="mkt-empty-desc">
+                                {{ __('ยังไม่มีแม่แบบเอกสารในระบบหรือตามประเภทที่เลือก คุณสามารถสร้างแม่แบบใหม่เพื่อเริ่มต้นใช้งานได้ทันที') }}
+                            </div>
+                            @canany(['manage document template', 'manage contract template', 'create document template', 'create contract template'])
+                                <a href="{{ route('marketing.templates.create') }}" class="btn mkt-btn-primary mt-2">
+                                    <i class="ti ti-circle-plus"></i>{{ __('สร้างแม่แบบใหม่') }}
+                                </a>
+                            @endcanany
+                        </div>
+                    @else
+                        <div class="dt-responsive table-responsive">
+                            <table class="table table-hover mkt-table-compact advance-datatable-laravel-page">
+                                <thead>
                                     <tr>
-                                        <td class="fw-semibold">
-                                            {{ $template->name }}
-                                            @if($template->legacy_contract_setting_id)
-                                                <span class="mkt-badge mkt-badge-slate ms-1">
-                                                    {{ __('เดิม #') }}{{ $template->legacy_contract_setting_id }}
-                                                </span>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            <span class="mkt-badge mkt-badge-sky">
-                                                {{ __($docTypes[$template->doc_type] ?? $template->doc_type) }}
-                                            </span>
-                                        </td>
-                                        <td class="mkt-num">
-                                            @if($template->currentVersion)
-                                                <span class="mkt-badge mkt-badge-teal">v{{ $template->currentVersion->version_no }}</span>
-                                            @else
-                                                -
-                                            @endif
-                                        </td>
-                                        <td class="text-center mkt-num">{{ $template->versions_count ?? 0 }}</td>
-                                        <td>
-                                            @if($template->is_active)
-                                                <span class="mkt-badge mkt-badge-green">{{ __('ใช้งานอยู่') }}</span>
-                                            @else
-                                                <span class="mkt-badge mkt-badge-slate">{{ __('ปิดใช้งาน') }}</span>
-                                            @endif
-                                        </td>
-                                        <td class="mkt-num">{{ $template->updated_at ? $template->updated_at->format('d/m/Y H:i') : '-' }}</td>
-                                        <td class="text-end">
-                                            <div class="mkt-actions">
-                                                <a class="btn btn-sm btn-outline-primary mkt-action-btn" data-bs-toggle="tooltip"
-                                                    data-bs-original-title="{{ __('ดูรายละเอียดและประวัติเวอร์ชัน') }}"
-                                                    href="{{ route('marketing.templates.show', $template->id) }}">
-                                                    <i class="ti ti-eye"></i>
-                                                </a>
-                                                @if($template->currentVersion && $template->currentVersion->file_path)
-                                                    <a class="btn btn-sm mkt-btn-ghost mkt-action-btn" data-bs-toggle="tooltip"
-                                                        data-bs-original-title="{{ __('ดาวน์โหลดเวอร์ชันล่าสุด') }}"
-                                                        href="{{ route('marketing.templates.versions.download', $template->currentVersion->id) }}">
-                                                        <i class="ti ti-download"></i>
-                                                    </a>
-                                                @endif
-                                            </div>
-                                        </td>
+                                        <th>{{ __('ชื่อแม่แบบ') }}</th>
+                                        <th>{{ __('ประเภทเอกสาร') }}</th>
+                                        <th>{{ __('เวอร์ชันปัจจุบัน') }}</th>
+                                        <th class="text-center">{{ __('จำนวนเวอร์ชัน') }}</th>
+                                        <th>{{ __('สถานะ') }}</th>
+                                        <th>{{ __('อัปเดตล่าสุด') }}</th>
+                                        <th class="text-end">{{ __('จัดการ') }}</th>
                                     </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                    @include('partials.pagination', ['paginator' => $templates])
+                                </thead>
+                                <tbody>
+                                    @foreach ($templates as $template)
+                                        <tr>
+                                            <td class="fw-semibold">
+                                                {{ $template->name }}
+                                                @if($template->legacy_contract_setting_id)
+                                                    <span class="mkt-badge mkt-badge-slate ms-1">
+                                                        {{ __('เดิม #') }}{{ $template->legacy_contract_setting_id }}
+                                                    </span>
+                                                @endif
+                                            </td>
+                                            <td>
+                                                <span class="mkt-badge mkt-badge-sky">
+                                                    {{ __($docTypes[$template->doc_type] ?? $template->doc_type) }}
+                                                </span>
+                                            </td>
+                                            <td class="mkt-num">
+                                                @if($template->currentVersion)
+                                                    <span class="mkt-badge mkt-badge-teal">v{{ $template->currentVersion->version_no }}</span>
+                                                @else
+                                                    -
+                                                @endif
+                                            </td>
+                                            <td class="text-center mkt-num">{{ $template->versions_count ?? 0 }}</td>
+                                            <td>
+                                                @if($template->is_active)
+                                                    <span class="mkt-badge mkt-badge-green">{{ __('ใช้งานอยู่') }}</span>
+                                                @else
+                                                    <span class="mkt-badge mkt-badge-slate">{{ __('ปิดใช้งาน') }}</span>
+                                                @endif
+                                            </td>
+                                            <td class="mkt-num">{{ $template->updated_at ? $template->updated_at->format('d/m/Y H:i') : '-' }}</td>
+                                            <td class="text-end">
+                                                <div class="mkt-actions">
+                                                    <a class="btn btn-sm btn-outline-primary mkt-action-btn" data-bs-toggle="tooltip"
+                                                        data-bs-original-title="{{ __('ดูรายละเอียดและประวัติเวอร์ชัน') }}"
+                                                        href="{{ route('marketing.templates.show', $template->id) }}">
+                                                        <i class="ti ti-eye"></i>
+                                                    </a>
+                                                    @if($template->currentVersion && $template->currentVersion->file_path)
+                                                        <a class="btn btn-sm mkt-btn-ghost mkt-action-btn" data-bs-toggle="tooltip"
+                                                            data-bs-original-title="{{ __('ดาวน์โหลดเวอร์ชันล่าสุด') }}"
+                                                            href="{{ route('marketing.templates.versions.download', $template->currentVersion->id) }}">
+                                                            <i class="ti ti-download"></i>
+                                                        </a>
+                                                    @endif
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                        @include('partials.pagination', ['paginator' => $templates])
+                    @endif
                 </div>
             </div>
         </div>

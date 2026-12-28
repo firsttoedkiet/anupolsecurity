@@ -20,6 +20,33 @@
 
 
 @section('content')
+    @php
+        $contractStatusLabels = [
+            'Pending' => __('รอดำเนินการ'),
+            'Runing' => __('กำลังดำเนินการ'),
+            'Running' => __('กำลังดำเนินการ'),
+            'Completed' => __('สิ้นสุดสัญญา'),
+        ];
+        $clientNameTrimmed = trim((string) ($client->name ?? ''));
+        $nameParts = preg_split('/\s+/u', $clientNameTrimmed, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if (count($nameParts) >= 2) {
+            $clientInitials = mb_strtoupper(
+                mb_substr($nameParts[0], 0, 1, 'UTF-8') . mb_substr($nameParts[1], 0, 1, 'UTF-8'),
+                'UTF-8'
+            );
+        } elseif ($clientNameTrimmed !== '') {
+            $clientInitials = mb_strtoupper(mb_substr($clientNameTrimmed, 0, 2, 'UTF-8'), 'UTF-8');
+        } else {
+            $clientInitials = 'CL';
+        }
+        $profileFile = trim((string) ($client->profile ?? ''));
+        $hasProfileImage = $profileFile !== ''
+            && (Storage::exists('upload/profile/' . $profileFile)
+                || Storage::disk('public')->exists('upload/profile/' . $profileFile));
+        $profileImgUrl = $hasProfileImage
+            ? asset(Storage::url('upload/profile/' . $profileFile))
+            : '';
+    @endphp
     <div class="row">
         <div class="col-sm-12">
             <div class="card">
@@ -30,8 +57,18 @@
                                 <div class="card-header">
                                     <div class="d-flex align-items-center">
                                         <div class="flex-shrink-0 overflow-hidden rounded-circle" style="width: 80px; height: 80px;">
-                                            <img src="{{ !empty($client->profile) ? asset(Storage::url('upload/profile/' . $client->profile)) : asset(Storage::url('upload/profile/avatar.jpg')) }}"
-                                                alt="User image" class="w-100 h-100" style="object-fit: cover; object-position: center;" />
+                                            @if ($hasProfileImage)
+                                                <img src="{{ $profileImgUrl }}"
+                                                    alt="{{ $client->name }}" class="w-100 h-100" style="object-fit: cover; object-position: center;"
+                                                    onerror="this.style.display='none'; if (this.nextElementSibling) { this.nextElementSibling.classList.remove('d-none'); this.nextElementSibling.classList.add('d-flex'); }" />
+                                                <span class="w-100 h-100 d-none align-items-center justify-content-center fw-bold"
+                                                    style="background: linear-gradient(135deg, #e0ecff 0%, #c7dcff 100%); color: #1e40af; font-size: 1.5rem;"
+                                                    aria-hidden="true">{{ $clientInitials }}</span>
+                                            @else
+                                                <span class="w-100 h-100 d-flex align-items-center justify-content-center fw-bold"
+                                                    style="background: linear-gradient(135deg, #e0ecff 0%, #c7dcff 100%); color: #1e40af; font-size: 1.5rem;"
+                                                    aria-hidden="true">{{ $clientInitials }}</span>
+                                            @endif
                                         </div>
                                         <div class="flex-grow-1 mx-3">
                                             <h5 class="mb-1">
@@ -109,18 +146,19 @@
                                                     <td><b class="text-header">{{ __('Status') }}</b></td>
                                                     <td>:</td>
                                                     <td>@php
-                                                        if ($client->clients->contract_status == 'Completed') {
+                                                        $detailStatus = $client->clients?->contract_status ?? '-';
+                                                        if ($detailStatus === 'Completed') {
                                                             $color = 'badge text-bg-danger rounded-pill';
-                                                        } elseif ($client->clients->contract_status == 'Runing') {
+                                                        } elseif ($detailStatus === 'Runing' || $detailStatus === 'Running') {
                                                             $color = 'badge text-bg-success rounded-pill';
-                                                        } else {
+                                                        } elseif ($detailStatus === 'Pending') {
                                                             $color = 'badge text-bg-info rounded-pill';
+                                                        } else {
+                                                            $color = 'badge text-bg-secondary rounded-pill';
                                                         }
-
+                                                        $detailStatusLabel = $contractStatusLabels[$detailStatus] ?? $detailStatus;
                                                     @endphp
-                                                        <span
-                                                            class="{{ $color }}">{{ $client->clients->contract_status }}
-                                                        </span>
+                                                        <span class="{{ $color }}">{{ $detailStatusLabel }}</span>
                                                     </td>
                                                 </tr>
                                                 <tr>

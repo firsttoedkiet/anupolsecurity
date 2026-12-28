@@ -4,7 +4,7 @@
 @endsection
 @section('breadcrumb')
     <ul class="breadcrumb mb-0">
-        <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">{{ __('Dashboard') }}</a></li>
+        <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">{{ __('แดชบอร์ด') }}</a></li>
         <li class="breadcrumb-item"><a href="{{ route('marketing.v24.workspace') }}">{{ __('พื้นที่งานระหว่างแผนก') }}</a></li>
         <li class="breadcrumb-item active">{{ $contract->contract_no }}</li>
     </ul>
@@ -13,6 +13,23 @@
     @php
         $execStatus = $contract->executive_approval_status ?: 'draft';
         $signStatus = $contract->customer_sign_status ?: 'pending';
+        $execStatusMap = [
+            'draft' => [__('ฉบับร่าง'), 'mkt-pill-muted'],
+            'pending' => [__('รอดำเนินการ'), 'mkt-pill-warning'],
+            'pending_mk_manager' => [__('รอหัวหน้าการตลาดตรวจ'), 'mkt-pill-info'],
+            'mk_manager_rejected' => [__('หัวหน้าการตลาดส่งกลับแก้ไข'), 'mkt-pill-danger'],
+            'pending_executive' => [__('รอผู้บริหารอนุมัติ'), 'mkt-pill-warning'],
+            'approved' => [__('ผู้บริหารอนุมัติแล้ว'), 'mkt-pill-success'],
+            'rejected' => [__('ผู้บริหารส่งกลับแก้ไข'), 'mkt-pill-danger'],
+        ];
+        $signStatusMap = [
+            'pending' => [__('รอลูกค้าลงนาม'), 'mkt-pill-muted'],
+            'sent_to_client' => [__('ส่งสัญญาให้ลูกค้าแล้ว'), 'mkt-pill-info'],
+            'revision_requested' => [__('ลูกค้าขอแก้ไขสัญญา'), 'mkt-pill-warning'],
+            'signed' => [__('ลูกค้าลงนามแล้ว'), 'mkt-pill-success'],
+        ];
+        [$execStatusLabel, $execStatusPill] = $execStatusMap[$execStatus] ?? [__('รอดำเนินการ'), 'mkt-pill-muted'];
+        [$signStatusLabel, $signStatusPill] = $signStatusMap[$signStatus] ?? [__('รอดำเนินการ'), 'mkt-pill-muted'];
         $isMkMgr = \App\Services\Marketing\MarketingWorkflowLogService::isMarketingManager(auth()->user());
         $isExec = \App\Services\Marketing\MarketingWorkflowLogService::isExecutive(auth()->user());
         $stepNum = match (true) {
@@ -66,6 +83,8 @@
                                 {{ __('สัญญาจ้าง') }} {{ $contract->contract_no }}
                             </h5>
                             <span class="mkt-pill mkt-pill-muted">{{ __('ครั้งที่') }} {{ $contract->revision_no ?: 1 }}</span>
+                            <span class="mkt-pill {{ $execStatusPill }}">{{ $execStatusLabel }}</span>
+                            <span class="mkt-pill {{ $signStatusPill }}">{{ $signStatusLabel }}</span>
                         </div>
                         <small class="text-muted">{{ $contract->employer_company_name ?: '-' }} | {{ $contract->contract_start_date?->format('d/m/Y') }} – {{ $contract->contract_end_date?->format('d/m/Y') }}</small>
                     </div>

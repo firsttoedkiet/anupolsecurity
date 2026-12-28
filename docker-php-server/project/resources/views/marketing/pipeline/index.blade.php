@@ -1,13 +1,13 @@
 @extends('layouts.app')
 
 @section('page-title')
-    {{ __('Lead Tracking') }}
+    {{ __('ติดตามลูกค้าเป้าหมาย') }}
 @endsection
 
 @section('breadcrumb')
-    <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">{{ __('Dashboard') }}</a></li>
+    <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">{{ __('แดชบอร์ด') }}</a></li>
     <li class="breadcrumb-item">{{ __('ระบบการตลาด') }}</li>
-    <li class="breadcrumb-item active">{{ __('Lead Tracking') }}</li>
+    <li class="breadcrumb-item active">{{ __('ติดตามลูกค้าเป้าหมาย') }}</li>
 @endsection
 
 @section('content')
@@ -17,7 +17,7 @@
             <div class="card mkt-stat-card mkt-accent-navy">
                 <div class="card-body">
                     <div>
-                        <div class="mkt-stat-label">{{ __('Total Leads') }}</div>
+                        <div class="mkt-stat-label">{{ __('ลูกค้าเป้าหมายทั้งหมด') }}</div>
                         <div class="mkt-stat-value">{{ number_format($totalLeads) }}</div>
                     </div>
                     <div class="mkt-stat-icon"><i class="ti ti-users"></i></div>
@@ -28,7 +28,7 @@
             <div class="card mkt-stat-card mkt-accent-teal">
                 <div class="card-body">
                     <div>
-                        <div class="mkt-stat-label">{{ __('Active Leads') }}</div>
+                        <div class="mkt-stat-label">{{ __('กำลังติดตาม') }}</div>
                         <div class="mkt-stat-value">{{ number_format($openCount) }}</div>
                     </div>
                     <div class="mkt-stat-icon"><i class="ti ti-briefcase"></i></div>
@@ -39,7 +39,7 @@
             <div class="card mkt-stat-card mkt-accent-green">
                 <div class="card-body">
                     <div>
-                        <div class="mkt-stat-label">{{ __('Closed Won Leads') }}</div>
+                        <div class="mkt-stat-label">{{ __('ปิดการขายสำเร็จ') }}</div>
                         <div class="mkt-stat-value">{{ number_format($wonCount) }}</div>
                     </div>
                     <div class="mkt-stat-icon"><i class="ti ti-circle-check"></i></div>
@@ -50,7 +50,7 @@
             <div class="card mkt-stat-card mkt-accent-danger">
                 <div class="card-body">
                     <div>
-                        <div class="mkt-stat-label">{{ __('Closed Lost Leads') }}</div>
+                        <div class="mkt-stat-label">{{ __('ปิดการขายไม่สำเร็จ') }}</div>
                         <div class="mkt-stat-value">{{ number_format($lostCount) }}</div>
                     </div>
                     <div class="mkt-stat-icon"><i class="ti ti-circle-x"></i></div>
@@ -61,9 +61,9 @@
             <div class="card mkt-stat-card mkt-accent-sky">
                 <div class="card-body">
                     <div>
-                        <div class="mkt-stat-label">{{ __('Close Rate') }}</div>
+                        <div class="mkt-stat-label">{{ __('อัตราปิดการขาย') }}</div>
                         <div class="mkt-stat-value">{{ number_format($winRate, 1) }}<span class="mkt-stat-unit">%</span></div>
-                        <div class="mkt-stat-sub">{{ __('Won vs. Closed') }}</div>
+                        <div class="mkt-stat-sub">{{ __('สำเร็จเทียบกับปิดแล้วทั้งหมด') }}</div>
                     </div>
                     <div class="mkt-stat-icon"><i class="ti ti-chart-pie"></i></div>
                 </div>
@@ -73,9 +73,9 @@
             <div class="card mkt-stat-card mkt-accent-amber">
                 <div class="card-body">
                     <div>
-                        <div class="mkt-stat-label">{{ __('Inactive') }} (&gt;{{ $staleDays }} {{ __('วัน') }})</div>
+                        <div class="mkt-stat-label">{{ __('ดีลค้างติดตาม') }} (&gt;{{ $staleDays }} {{ __('วัน') }})</div>
                         <div class="mkt-stat-value">{{ number_format($staleCount) }}</div>
-                        <div class="mkt-stat-sub">{{ __('No contact over :days days', ['days' => $staleDays]) }}</div>
+                        <div class="mkt-stat-sub">{{ __('ไม่ได้ติดต่อเกิน') }} {{ $staleDays }} {{ __('วัน') }}</div>
                     </div>
                     <div class="mkt-stat-icon"><i class="ti ti-clock"></i></div>
                 </div>
@@ -87,7 +87,7 @@
         <div class="card-body py-3">
             <form method="GET" action="{{ route('marketing.pipeline.index') }}" class="row g-3 align-items-end">
                 <div class="col-md-3">
-                    <label class="form-label small fw-semibold text-muted mb-1" for="pipeline_status">{{ __('Follow-up Status') }}</label>
+                    <label class="form-label small fw-semibold text-muted mb-1" for="pipeline_status">{{ __('สถานะการติดตาม') }}</label>
                     <select name="status" id="pipeline_status" class="form-control basic-select">
                         <option value="">{{ __('ทุกสถานะ') }}</option>
                         @foreach ($statusOptions as $key => $label)
@@ -115,10 +115,10 @@
                 </div>
                 <div class="col-md-2 d-flex gap-2">
                     <button type="submit" class="btn mkt-btn-navy w-100">
-                        <i class="ti ti-filter"></i>{{ __('Filter') }}
+                        <i class="ti ti-filter"></i>{{ __('กรอง') }}
                     </button>
                     <a href="{{ route('marketing.pipeline.index') }}" class="btn mkt-btn-ghost">
-                        {{ __('Reset') }}
+                        {{ __('ล้าง') }}
                     </a>
                 </div>
             </form>
@@ -127,7 +127,7 @@
 
     <div class="card mkt-card">
         <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <h5 class="mkt-card-title"><i class="ti ti-layout-kanban"></i>{{ __('Lead Tracking List') }}</h5>
+            <h5 class="mkt-card-title"><i class="ti ti-layout-kanban"></i>{{ __('รายการติดตามลูกค้าเป้าหมาย') }}</h5>
             <a href="{{ route('website-quote-request.create') }}" class="btn btn-sm mkt-btn-primary">
                 <i class="ti ti-plus"></i>{{ __('เพิ่มลูกค้าเป้าหมาย') }}
             </a>
@@ -141,7 +141,7 @@
                             <th>{{ __('บริษัท / ผู้ติดต่อ') }}</th>
                             <th>{{ __('หัวข้อ') }}</th>
                             <th>{{ __('ช่องทาง') }}</th>
-                            <th>{{ __('Follow-up Status') }}</th>
+                            <th>{{ __('สถานะการติดตาม') }}</th>
                             <th>{{ __('สถานะวางบิล') }}</th>
                             <th>{{ __('วันนัดติดตาม') }}</th>
                             <th>{{ __('ผู้รับผิดชอบ') }}</th>
@@ -151,7 +151,7 @@
                     <tbody>
                         @foreach ($leads as $lead)
                             @php
-                                $billing = $billingByLeadId[$lead->id] ?? ['label' => __('Not Linked'), 'badge' => 'secondary', 'invoice_count' => 0, 'receipt_count' => 0];
+                                $billing = $billingByLeadId[$lead->id] ?? ['label' => __('ยังไม่เชื่อมบิล'), 'badge' => 'secondary', 'invoice_count' => 0, 'receipt_count' => 0];
                                 $statusVal = $lead->status ?? 'new';
                                 $statusBadge = match ($statusVal) {
                                     'won' => 'success',
@@ -179,7 +179,7 @@
                                         {{ __($statusOptions[$statusVal] ?? $statusVal) }}
                                     </span>
                                     @if (!empty($lead->deal_stage))
-                                        <div class="text-muted small">{{ __(\App\Models\WebsiteQuoteRequest::DEAL_STAGES[$lead->deal_stage] ?? $lead->deal_stage) }}</div>
+                                        <div class="text-muted small">{{ __($stageOptions[$lead->deal_stage] ?? (\App\Models\WebsiteQuoteRequest::DEAL_STAGES[$lead->deal_stage] ?? $lead->deal_stage)) }}</div>
                                     @endif
                                 </td>
                                 <td>
@@ -188,7 +188,7 @@
                                     </span>
                                     @if (($billing['invoice_count'] ?? 0) > 0 || ($billing['receipt_count'] ?? 0) > 0)
                                         <div class="text-muted small">
-                                            {{ __('Inv') }}: {{ $billing['invoice_count'] }} / {{ __('Rec') }}: {{ $billing['receipt_count'] }}
+                                            {{ __('ใบวางบิล') }}: {{ $billing['invoice_count'] }} / {{ __('ใบเสร็จ') }}: {{ $billing['receipt_count'] }}
                                         </div>
                                     @endif
                                 </td>
@@ -202,7 +202,7 @@
                                 <td>{{ $lead->assignedUser?->name ?? '-' }}</td>
                                 <td class="text-end">
                                     <a href="{{ route('marketing.pipeline.show', $lead->id) }}" class="btn btn-sm btn-primary">
-                                        <i class="ti ti-eye me-1"></i>{{ __('View') }}
+                                        <i class="ti ti-eye me-1"></i>{{ __('ดูรายละเอียด') }}
                                     </a>
                                 </td>
                             </tr>

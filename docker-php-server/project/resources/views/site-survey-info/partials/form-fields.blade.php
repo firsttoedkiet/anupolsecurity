@@ -8,10 +8,45 @@
 </div>
 <div class="row">
     <div class="col-md-6 mb-3">
-        <label class="form-label">{{ __('ssi_field_survey_date') }}</label>
-        {{ Form::date('survey_date', old('survey_date', $r?->survey_date?->format('Y-m-d')), ['class' => 'form-control']) }}
+        <label class="form-label" for="ssi_survey_date">{{ __('ssi_field_survey_date') }}</label>
+        {{ Form::date('survey_date', old('survey_date', $r?->survey_date?->format('Y-m-d')), ['class' => 'form-control', 'id' => 'ssi_survey_date', 'lang' => 'th']) }}
+        <div class="form-text d-flex flex-wrap justify-content-between gap-1">
+            <span>{{ __('รูปแบบวันที่: วว/ดด/ปปปป (คลิกไอคอนปฏิทินเพื่อเลือกวันที่)') }}</span>
+            <span id="ssi_survey_date_thai_preview" class="fw-semibold text-primary">
+                @if (old('survey_date', $r?->survey_date?->format('Y-m-d')))
+                    {{ __('วันที่เลือก') }}: {{ dateFormatThaiBuddhist(old('survey_date', $r?->survey_date?->format('Y-m-d'))) }}
+                @endif
+            </span>
+        </div>
     </div>
 </div>
+<script>
+    (function () {
+        var thaiMonths = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+        function updateSurveyDateThaiPreview() {
+            var input = document.getElementById('ssi_survey_date');
+            var preview = document.getElementById('ssi_survey_date_thai_preview');
+            if (!input || !preview) return;
+            var val = (input.value || '').trim();
+            var m = val.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            if (!m) {
+                preview.textContent = '';
+                return;
+            }
+            var yearTh = parseInt(m[1], 10) + 543;
+            var monthIdx = parseInt(m[2], 10) - 1;
+            var day = m[3];
+            preview.textContent = '{{ __('วันที่เลือก') }}: ' + day + ' ' + (thaiMonths[monthIdx] || m[2]) + ' ' + yearTh;
+        }
+        document.addEventListener('DOMContentLoaded', function () {
+            var input = document.getElementById('ssi_survey_date');
+            if (!input) return;
+            input.addEventListener('change', updateSurveyDateThaiPreview);
+            input.addEventListener('input', updateSurveyDateThaiPreview);
+            updateSurveyDateThaiPreview();
+        });
+    })();
+</script>
 <div class="mb-3">
     <label class="form-label">{{ __('ssi_field_location') }}</label>
     {{ Form::textarea('location', old('location', $r->location ?? ''), ['class' => 'form-control', 'rows' => 2]) }}

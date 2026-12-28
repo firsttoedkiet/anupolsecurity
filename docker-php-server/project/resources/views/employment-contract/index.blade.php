@@ -14,6 +14,29 @@ use Collective\Html\FormFacade as Form;
 @endsection
 
 @section('content')
+    <style>
+        .ec-table {
+            table-layout: fixed;
+            width: 100%;
+            min-width: 900px;
+        }
+        .ec-company-name {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            word-break: break-word;
+            line-height: 1.45;
+            max-height: calc(1.45em * 2);
+            cursor: help;
+        }
+        .ec-company-name:focus-visible {
+            outline: 2px solid #0d6efd;
+            outline-offset: 2px;
+            border-radius: 4px;
+        }
+    </style>
     <div class="row">
         <div class="col-12">
             <div class="card">
@@ -68,24 +91,37 @@ use Collective\Html\FormFacade as Form;
                         </div>
                     </form>
                     <div class="table-responsive">
-                        <table class="table table-hover">
+                        <table class="table table-hover align-middle ec-table">
                             <thead>
                                 <tr>
-                                    <th>{{ __('เลขที่สัญญา') }}</th>
-                                    <th>{{ __('ผู้ว่าจ้าง') }}</th>
-                                    <th>{{ __('วันที่ทำสัญญา') }}</th>
-                                    <th>{{ __('วันสิ้นสุด') }}</th>
-                                    <th>{{ __('สถานะ') }}</th>
-                                    <th>{{ __('Action') }}</th>
+                                    <th style="width: 16%;">{{ __('เลขที่สัญญา') }}</th>
+                                    <th style="width: 36%;">{{ __('ผู้ว่าจ้าง') }}</th>
+                                    <th style="width: 12%;">{{ __('วันที่ทำสัญญา') }}</th>
+                                    <th style="width: 12%;">{{ __('วันสิ้นสุด') }}</th>
+                                    <th style="width: 10%;">{{ __('สถานะ') }}</th>
+                                    <th style="width: 14%;">{{ __('Action') }}</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @forelse ($items as $row)
                                     <tr>
-                                        <td>{{ $row->contract_no }}</td>
-                                        <td>{{ \Str::limit($row->employer_company_name, 40) }}</td>
-                                        <td>{{ $row->contract_date?->format('d/m/Y') }}</td>
-                                        <td>{{ $row->contract_end_date?->format('d/m/Y') }}</td>
+                                        <td class="text-nowrap">{{ $row->contract_no }}</td>
+                                        <td>
+                                            @if (filled($row->employer_company_name))
+                                                <div class="ec-company-name"
+                                                    title="{{ $row->employer_company_name }}"
+                                                    data-bs-toggle="tooltip"
+                                                    data-bs-placement="top"
+                                                    tabindex="0"
+                                                    aria-label="{{ $row->employer_company_name }}">
+                                                    {{ $row->employer_company_name }}
+                                                </div>
+                                            @else
+                                                <span class="text-muted">—</span>
+                                            @endif
+                                        </td>
+                                        <td class="text-nowrap">{{ $row->contract_date?->format('d/m/Y') }}</td>
+                                        <td class="text-nowrap">{{ $row->contract_end_date?->format('d/m/Y') }}</td>
                                         <td>
                                             <span class="badge bg-{{ $row->status === 'published' ? 'success' : 'secondary' }}">
                                                 {{ $row->status === 'published' ? __('เผยแพร่') : __('ร่าง') }}

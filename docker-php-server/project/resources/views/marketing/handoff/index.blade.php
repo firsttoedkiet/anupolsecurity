@@ -11,6 +11,40 @@
 @endsection
 
 @section('content')
+<style>
+    .mkt-sticky-table-wrap {
+        max-height: 62vh;
+        overflow-y: auto;
+        overflow-x: auto;
+        position: relative;
+        border-top: 1px solid #e9ecef;
+        border-bottom: 1px solid #e9ecef;
+    }
+    .mkt-sticky-table-wrap table {
+        margin-bottom: 0;
+    }
+    .mkt-sticky-table-wrap thead th,
+    .mkt-sticky-table-wrap .dataTables_scrollHead {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background-color: #f8fafc;
+        box-shadow: inset 0 -1px 0 #dee2e6;
+    }
+    .mkt-sticky-table-wrap .dataTables_scrollHead {
+        z-index: 3;
+    }
+    .mkt-table-pager {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.75rem 1.25rem;
+        border-top: 1px solid #e9ecef;
+        background-color: #fcfcfd;
+    }
+</style>
 <div class="mkt-page">
     <div class="row g-3 mb-3">
         <div class="col-6 col-md-4 col-xl">
@@ -112,13 +146,13 @@
     <div class="row">
         <div class="col-sm-12">
             <div class="card mkt-card table-card">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 class="mkt-card-title"><i class="ti ti-building-community"></i>{{ __('รายการส่งต่อเปิดหน่วยงานใหม่') }}</h5>
-                    <span class="mkt-badge mkt-badge-teal">{{ $locations->count() }} {{ __('หน่วยงาน') }}</span>
+                <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <h5 class="mkt-card-title mb-0"><i class="ti ti-building-community"></i>{{ __('รายการส่งต่อเปิดหน่วยงานใหม่') }}</h5>
+                    <span class="mkt-badge mkt-badge-teal">{{ number_format($locations->count()) }} {{ __('หน่วยงาน') }}</span>
                 </div>
-                <div class="card-body pt-0">
-                    <div class="dt-responsive table-responsive">
-                        <table class="table table-hover mkt-table-compact advance-datatable-laravel-page">
+                <div class="card-body p-0">
+                    <div class="dt-responsive table-responsive mkt-sticky-table-wrap">
+                        <table id="handoffLocationsTable" data-sticky-pager="handoffLocationsPager" class="table table-hover mkt-table-compact advance-datatable-laravel-page">
                             <thead>
                                 <tr>
                                     <th>{{ __('ลูกค้า / หน่วยงาน') }}</th>
@@ -220,6 +254,32 @@
                             </tbody>
                         </table>
                     </div>
+                    <div id="handoffLocationsPager" class="mkt-table-pager" data-total-count="{{ $locations->count() }}">
+                        <div class="small text-muted" data-pager-info>
+                            {{ __('ทั้งหมด') }} {{ number_format($locations->count()) }} {{ __('หน่วยงาน') }}
+                        </div>
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <label class="small text-muted mb-0 d-flex align-items-center gap-1">
+                                <span>{{ __('แสดง') }}</span>
+                                <select class="form-select form-select-sm" style="width: auto;" data-pager-size aria-label="{{ __('จำนวนรายการต่อหน้า') }}">
+                                    <option value="20" selected>20</option>
+                                    <option value="50">50</option>
+                                    <option value="100">100</option>
+                                    <option value="0">{{ __('ทั้งหมด') }}</option>
+                                </select>
+                            </label>
+                            <div class="btn-group btn-group-sm" role="group" aria-label="{{ __('เปลี่ยนหน้า') }}">
+                                <button type="button" class="btn btn-outline-secondary" data-pager-prev>{{ __('ก่อนหน้า') }}</button>
+                                <span class="btn btn-outline-secondary disabled" data-pager-page>1 / 1</span>
+                                <button type="button" class="btn btn-outline-secondary" data-pager-next>{{ __('ถัดไป') }}</button>
+                            </div>
+                        </div>
+                    </div>
+                    @if ($locations instanceof \Illuminate\Pagination\AbstractPaginator && $locations->hasPages())
+                        <div class="d-flex justify-content-end px-3 pb-3">
+                            {{ $locations->withQueryString()->links() }}
+                        </div>
+                    @endif
                 </div>
             </div>
         </div>
@@ -228,12 +288,13 @@
     <div class="row mt-3">
         <div class="col-sm-12">
             <div class="card table-card">
-                <div class="card-header">
-                    <h5 class="mb-0">{{ __('Site Survey Progress') }}</h5>
+                <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <h5 class="mb-0">{{ __('ความคืบหน้าการสำรวจหน้างาน') }}</h5>
+                    <span class="mkt-badge mkt-badge-sky">{{ number_format($surveys->count()) }} {{ __('รายการ') }}</span>
                 </div>
-                <div class="card-body pt-0">
-                    <div class="dt-responsive table-responsive">
-                        <table class="table table-hover advance-datatable-laravel-page">
+                <div class="card-body p-0">
+                    <div class="dt-responsive table-responsive mkt-sticky-table-wrap">
+                        <table id="handoffSurveysTable" data-sticky-pager="handoffSurveysPager" class="table table-hover advance-datatable-laravel-page">
                             <thead>
                                 <tr>
                                     <th>{{ __('Survey No') }}</th>
@@ -297,9 +358,129 @@
                             </tbody>
                         </table>
                     </div>
+                    <div id="handoffSurveysPager" class="mkt-table-pager" data-total-count="{{ $surveys->count() }}">
+                        <div class="small text-muted" data-pager-info>
+                            {{ __('ทั้งหมด') }} {{ number_format($surveys->count()) }} {{ __('รายการ') }}
+                        </div>
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <label class="small text-muted mb-0 d-flex align-items-center gap-1">
+                                <span>{{ __('แสดง') }}</span>
+                                <select class="form-select form-select-sm" style="width: auto;" data-pager-size aria-label="{{ __('จำนวนรายการต่อหน้า') }}">
+                                    <option value="20" selected>20</option>
+                                    <option value="50">50</option>
+                                    <option value="100">100</option>
+                                    <option value="0">{{ __('ทั้งหมด') }}</option>
+                                </select>
+                            </label>
+                            <div class="btn-group btn-group-sm" role="group" aria-label="{{ __('เปลี่ยนหน้า') }}">
+                                <button type="button" class="btn btn-outline-secondary" data-pager-prev>{{ __('ก่อนหน้า') }}</button>
+                                <span class="btn btn-outline-secondary disabled" data-pager-page>1 / 1</span>
+                                <button type="button" class="btn btn-outline-secondary" data-pager-next>{{ __('ถัดไป') }}</button>
+                            </div>
+                        </div>
+                    </div>
+                    @if ($surveys instanceof \Illuminate\Pagination\AbstractPaginator && $surveys->hasPages())
+                        <div class="d-flex justify-content-end px-3 pb-3">
+                            {{ $surveys->withQueryString()->links() }}
+                        </div>
+                    @endif
                 </div>
             </div>
         </div>
     </div>
 </div>
 @endsection
+
+@push('script-page')
+<script>
+(function () {
+    function initStickyTablePager(tableEl) {
+        var pagerId = tableEl.getAttribute('data-sticky-pager');
+        var pagerEl = pagerId ? document.getElementById(pagerId) : null;
+        if (!pagerEl) return;
+
+        var infoEl = pagerEl.querySelector('[data-pager-info]');
+        var sizeEl = pagerEl.querySelector('[data-pager-size]');
+        var prevBtn = pagerEl.querySelector('[data-pager-prev]');
+        var nextBtn = pagerEl.querySelector('[data-pager-next]');
+        var pageEl = pagerEl.querySelector('[data-pager-page]');
+        var scrollWrap = tableEl.closest('.mkt-sticky-table-wrap');
+        var currentPage = 1;
+
+        function getDataRows() {
+            var tbody = tableEl.querySelector('tbody');
+            if (!tbody) return [];
+            return Array.prototype.slice.call(tbody.querySelectorAll('tr')).filter(function (tr) {
+                return !tr.querySelector('td.dataTables_empty');
+            });
+        }
+
+        function render() {
+            var rows = getDataRows();
+            var total = rows.length;
+            var pageSize = sizeEl ? parseInt(sizeEl.value, 10) : 20;
+            var totalPages = pageSize > 0 && total > 0 ? Math.ceil(total / pageSize) : 1;
+            if (currentPage > totalPages) currentPage = totalPages;
+            if (currentPage < 1) currentPage = 1;
+
+            var startIdx = pageSize > 0 ? (currentPage - 1) * pageSize : 0;
+            var endIdx = pageSize > 0 ? Math.min(startIdx + pageSize, total) : total;
+
+            rows.forEach(function (tr, idx) {
+                tr.style.display = (idx >= startIdx && idx < endIdx) ? '' : 'none';
+            });
+
+            if (infoEl) {
+                if (total === 0) {
+                    infoEl.textContent = 'ไม่พบรายการที่ตรงเงื่อนไข';
+                } else {
+                    infoEl.textContent = 'แสดง ' + (startIdx + 1) + '–' + endIdx + ' จากทั้งหมด ' + total + ' รายการ';
+                }
+            }
+            if (pageEl) {
+                pageEl.textContent = currentPage + ' / ' + totalPages;
+            }
+            if (prevBtn) prevBtn.disabled = currentPage <= 1;
+            if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
+        }
+
+        if (sizeEl) {
+            sizeEl.addEventListener('change', function () {
+                currentPage = 1;
+                render();
+                if (scrollWrap) scrollWrap.scrollTop = 0;
+            });
+        }
+        if (prevBtn) {
+            prevBtn.addEventListener('click', function () {
+                if (currentPage > 1) {
+                    currentPage--;
+                    render();
+                    if (scrollWrap) scrollWrap.scrollTop = 0;
+                }
+            });
+        }
+        if (nextBtn) {
+            nextBtn.addEventListener('click', function () {
+                currentPage++;
+                render();
+                if (scrollWrap) scrollWrap.scrollTop = 0;
+            });
+        }
+
+        if (window.jQuery) {
+            window.jQuery(tableEl).on('draw.dt', function () {
+                currentPage = 1;
+                render();
+            });
+        }
+
+        render();
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('table[data-sticky-pager]').forEach(initStickyTablePager);
+    });
+})();
+</script>
+@endpush

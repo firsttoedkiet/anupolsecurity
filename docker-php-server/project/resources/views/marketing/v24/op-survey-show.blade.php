@@ -28,6 +28,20 @@
             'patrol_assigned', 'in_progress', 'patrol_returned' => 2,
             default => 1,
         };
+        $formatThaiDateTime = static function ($dt): string {
+            if (!$dt) {
+                return '-';
+            }
+            return sprintf('%02d/%02d/%d %s น.', $dt->day, $dt->month, $dt->year + 543, $dt->format('H:i'));
+        };
+        $apptDateVal = $survey->appointment_at?->format('Y-m-d') ?? '';
+        $apptHourVal = $survey->appointment_at?->format('H') ?? '09';
+        $apptMinVal = $survey->appointment_at?->format('i') ?? '00';
+        $minuteChoices = ['00', '15', '30', '45'];
+        if (!in_array($apptMinVal, $minuteChoices, true)) {
+            $minuteChoices[] = $apptMinVal;
+            sort($minuteChoices);
+        }
     @endphp
 
     <div class="mkt-page">
@@ -157,9 +171,9 @@
                             <div class="col-md-6">
                                 <div class="mkt-kv-label">{{ __('วันเวลานัด / ส่งผลสำรวจ') }}</div>
                                 <div class="mkt-kv-value">
-                                    {{ __('นัด') }}: {{ $survey->appointment_at?->format('d/m/Y H:i') ?: '-' }}
+                                    {{ __('นัด') }}: {{ $formatThaiDateTime($survey->appointment_at) }}
                                     <span class="text-muted mx-1">|</span>
-                                    {{ __('ส่งผล') }}: {{ $survey->patrol_submitted_at?->format('d/m/Y H:i') ?: '-' }}
+                                    {{ __('ส่งผล') }}: {{ $formatThaiDateTime($survey->patrol_submitted_at) }}
                                 </div>
                             </div>
                         </div>
@@ -191,9 +205,36 @@
                                         @endforeach
                                     </select>
                                 </div>
-                                <div class="mb-2">
-                                    <label class="form-label small">{{ __('วัน-เวลานัดเข้าสำรวจ') }}</label>
-                                    <input type="datetime-local" name="appointment_at" class="form-control form-control-sm" value="{{ $survey->appointment_at?->format('Y-m-d\TH:i') }}">
+                                <div class="mb-2 js-thai-dt-group">
+                                    <label class="form-label small">{{ __('วัน-เวลานัดเข้าสำรวจ (24 ชม.)') }}</label>
+                                    <input type="hidden" name="appointment_at" class="js-thai-dt-hidden" value="{{ $survey->appointment_at?->format('Y-m-d H:i') }}">
+                                    <div class="row g-1">
+                                        <div class="col-6">
+                                            <input type="date" lang="th" class="form-control form-control-sm js-thai-dt-date" value="{{ $apptDateVal }}" aria-label="{{ __('วันที่นัดเข้าสำรวจ') }}">
+                                        </div>
+                                        <div class="col-3">
+                                            <select class="form-select form-select-sm js-thai-dt-hour" aria-label="{{ __('ชั่วโมง') }}">
+                                                @for ($h = 0; $h < 24; $h++)
+                                                    @php $hh = str_pad((string) $h, 2, '0', STR_PAD_LEFT); @endphp
+                                                    <option value="{{ $hh }}" @selected($apptHourVal === $hh)>{{ $hh }} {{ __('น.') }}</option>
+                                                @endfor
+                                            </select>
+                                        </div>
+                                        <div class="col-3">
+                                            <select class="form-select form-select-sm js-thai-dt-minute" aria-label="{{ __('นาที') }}">
+                                                @foreach ($minuteChoices as $mm)
+                                                    <option value="{{ $mm }}" @selected($apptMinVal === $mm)>:{{ $mm }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="form-text small js-thai-dt-preview">
+                                        @if ($survey->appointment_at)
+                                            {{ __('เวลานัด') }}: {{ $formatThaiDateTime($survey->appointment_at) }}
+                                        @else
+                                            {{ __('ระบุวันที่และเวลาแบบ 24 ชั่วโมง (เช่น 09:00 น., 14:30 น.)') }}
+                                        @endif
+                                    </div>
                                 </div>
                                 <div class="mb-3">
                                     <label class="form-label small">{{ __('คำสั่งเพิ่มเติม') }}</label>
@@ -208,7 +249,7 @@
                                 <div class="small fw-bold text-dark mb-1"><i class="ti ti-user-check me-1 text-primary"></i> {{ __('มอบหมายสายตรวจเรียบร้อยแล้ว') }}</div>
                                 <div class="small text-muted">{{ __('ผู้รับผิดชอบ') }}: <strong>{{ $survey->patrolUser->name ?? '-' }}</strong></div>
                                 @if ($survey->appointment_at)
-                                    <div class="small text-muted">{{ __('เวลานัด') }}: {{ $survey->appointment_at->format('d/m/Y H:i') }}</div>
+                                    <div class="small text-muted">{{ __('เวลานัด') }}: {{ $formatThaiDateTime($survey->appointment_at) }}</div>
                                 @endif
                             </div>
                             <details class="small mt-2">
@@ -223,8 +264,36 @@
                                             @endforeach
                                         </select>
                                     </div>
-                                    <div class="mb-2">
-                                        <input type="datetime-local" name="appointment_at" class="form-control form-control-sm" value="{{ $survey->appointment_at?->format('Y-m-d\TH:i') }}">
+                                    <div class="mb-2 js-thai-dt-group">
+                                        <label class="form-label small">{{ __('วัน-เวลานัดเข้าสำรวจใหม่ (24 ชม.)') }}</label>
+                                        <input type="hidden" name="appointment_at" class="js-thai-dt-hidden" value="{{ $survey->appointment_at?->format('Y-m-d H:i') }}">
+                                        <div class="row g-1">
+                                            <div class="col-6">
+                                                <input type="date" lang="th" class="form-control form-control-sm js-thai-dt-date" value="{{ $apptDateVal }}" aria-label="{{ __('วันที่นัดเข้าสำรวจ') }}">
+                                            </div>
+                                            <div class="col-3">
+                                                <select class="form-select form-select-sm js-thai-dt-hour" aria-label="{{ __('ชั่วโมง') }}">
+                                                    @for ($h = 0; $h < 24; $h++)
+                                                        @php $hh = str_pad((string) $h, 2, '0', STR_PAD_LEFT); @endphp
+                                                        <option value="{{ $hh }}" @selected($apptHourVal === $hh)>{{ $hh }} {{ __('น.') }}</option>
+                                                    @endfor
+                                                </select>
+                                            </div>
+                                            <div class="col-3">
+                                                <select class="form-select form-select-sm js-thai-dt-minute" aria-label="{{ __('นาที') }}">
+                                                    @foreach ($minuteChoices as $mm)
+                                                        <option value="{{ $mm }}" @selected($apptMinVal === $mm)>:{{ $mm }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="form-text small js-thai-dt-preview">
+                                            @if ($survey->appointment_at)
+                                                {{ __('เวลานัด') }}: {{ $formatThaiDateTime($survey->appointment_at) }}
+                                            @else
+                                                {{ __('ระบุวันที่และเวลาแบบ 24 ชั่วโมง (เช่น 09:00 น., 14:30 น.)') }}
+                                            @endif
+                                        </div>
                                     </div>
                                     <button type="submit" class="btn btn-sm btn-outline-primary w-100">{{ __('บันทึกการเปลี่ยนสายตรวจ') }}</button>
                                 </form>
@@ -271,3 +340,44 @@
     </div>
     </div>
 @endsection
+@push('script-page')
+<script>
+    (function () {
+        function syncThaiDtGroup(group) {
+            var dateInput = group.querySelector('.js-thai-dt-date');
+            var hourSel = group.querySelector('.js-thai-dt-hour');
+            var minSel = group.querySelector('.js-thai-dt-minute');
+            var hidden = group.querySelector('.js-thai-dt-hidden');
+            var preview = group.querySelector('.js-thai-dt-preview');
+            if (!dateInput || !hourSel || !minSel || !hidden) return;
+            var dVal = (dateInput.value || '').trim();
+            if (!dVal) {
+                hidden.value = '';
+                if (preview) {
+                    preview.textContent = '{{ __('ระบุวันที่และเวลาแบบ 24 ชั่วโมง (เช่น 09:00 น., 14:30 น.)') }}';
+                }
+                return;
+            }
+            var hh = hourSel.value || '09';
+            var mm = minSel.value || '00';
+            hidden.value = dVal + ' ' + hh + ':' + mm;
+            var parts = dVal.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            if (parts && preview) {
+                var thYear = parseInt(parts[1], 10) + 543;
+                preview.textContent = '{{ __('เวลานัด') }}: ' + parts[3] + '/' + parts[2] + '/' + thYear + ' ' + hh + ':' + mm + ' {{ __('น.') }}';
+            }
+        }
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('.js-thai-dt-group').forEach(function (group) {
+                syncThaiDtGroup(group);
+                group.addEventListener('change', function () { syncThaiDtGroup(group); });
+                group.addEventListener('input', function () { syncThaiDtGroup(group); });
+                var form = group.closest('form');
+                if (form) {
+                    form.addEventListener('submit', function () { syncThaiDtGroup(group); });
+                }
+            });
+        });
+    })();
+</script>
+@endpush

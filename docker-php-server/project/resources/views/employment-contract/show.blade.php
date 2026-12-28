@@ -23,11 +23,32 @@
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     @endif
+    @php
+        $execStatusCode = $contract->executive_approval_status ?: 'draft';
+        $signStatusCode = $contract->customer_sign_status ?: 'pending';
+        $execStatusMap = [
+            'draft' => [__('ฉบับร่าง'), 'secondary'],
+            'pending' => [__('รอดำเนินการ'), 'warning'],
+            'pending_mk_manager' => [__('รอหัวหน้าการตลาดตรวจ'), 'info'],
+            'mk_manager_rejected' => [__('หัวหน้าการตลาดส่งกลับแก้ไข'), 'danger'],
+            'pending_executive' => [__('รอผู้บริหารอนุมัติ'), 'warning'],
+            'approved' => [__('ผู้บริหารอนุมัติแล้ว'), 'success'],
+            'rejected' => [__('ผู้บริหารส่งกลับแก้ไข'), 'danger'],
+        ];
+        $signStatusMap = [
+            'pending' => [__('รอลูกค้าลงนาม'), 'secondary'],
+            'sent_to_client' => [__('ส่งสัญญาให้ลูกค้าแล้ว'), 'info'],
+            'revision_requested' => [__('ลูกค้าขอแก้ไขสัญญา'), 'warning'],
+            'signed' => [__('ลูกค้าลงนามแล้ว'), 'success'],
+        ];
+        [$execStatusLabel, $execStatusBadge] = $execStatusMap[$execStatusCode] ?? [__('รอดำเนินการ'), 'secondary'];
+        [$signStatusLabel, $signStatusBadge] = $signStatusMap[$signStatusCode] ?? [__('รอดำเนินการ'), 'secondary'];
+    @endphp
     <div class="row">
         <div class="col-12">
             <div class="alert alert-light border d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 d-print-none">
-                <div class="small"><i class="ti ti-file-check text-primary me-1"></i> <strong>Workflow อนุมัติสัญญา & งานหลังลงนาม 3 ฝ่าย:</strong> สถานะ <span class="badge bg-primary">{{ $contract->executive_approval_status ?: 'draft' }}</span> / <span class="badge bg-info">{{ $contract->customer_sign_status ?: 'pending' }}</span></div>
-                <a href="{{ route('marketing.v24.contract.show', $contract->id) }}" class="btn btn-sm btn-primary">เปิดจัดการในหน้า Workflow →</a>
+                <div class="small"><i class="ti ti-file-check text-primary me-1"></i> <strong>{{ __('ขั้นตอนอนุมัติสัญญา') }}:</strong> {{ __('สถานะ') }} <span class="badge bg-{{ $execStatusBadge }}">{{ $execStatusLabel }}</span> / <span class="badge bg-{{ $signStatusBadge }}">{{ $signStatusLabel }}</span></div>
+                <a href="{{ route('marketing.v24.contract.show', $contract->id) }}" class="btn btn-sm btn-primary">{{ __('เปิดจัดการขั้นตอนอนุมัติสัญญา') }} →</a>
             </div>
         </div>
         <div class="col-lg-8">
@@ -80,7 +101,7 @@
                                     <th>{{ __('ตำแหน่ง') }}</th>
                                     <th class="text-center">{{ __('กะกลางวัน') }}</th>
                                     <th class="text-center">{{ __('กะกลางคืน') }}</th>
-                                    <th class="text-center">{{ __('TOTAL') }}</th>
+                                    <th class="text-center">{{ __('รวม (คน)') }}</th>
                                     <th class="text-end">{{ __('ราคา/คน') }}</th>
                                     <th class="text-end">{{ __('ราคา/ต่อเดือน') }}</th>
                                 </tr>
@@ -200,7 +221,7 @@
                 <div class="card-body">
                     <div class="mb-3">
                         <div class="d-flex justify-content-between align-items-center mb-1">
-                            <small class="text-muted">{{ __('ร่างสัญญาลูกค้า (Draft PDF)') }}</small>
+                            <small class="text-muted">{{ __('ไฟล์ร่างสัญญา (PDF)') }}</small>
                             @if (!empty($contract->client_draft_pdf_path))
                                 <a href="{{ route('security-employment-contract.attachments.download', [encrypt($contract->id), 'draft']) }}" class="btn btn-sm btn-outline-info">
                                     <i class="ti ti-download me-1"></i> {{ __('ดาวน์โหลด') }}
@@ -208,7 +229,7 @@
                             @endif
                         </div>
                         <div class="d-flex justify-content-between align-items-center">
-                            <small class="text-muted">{{ __('สัญญาที่ลงนามแล้ว (Signed PDF)') }}</small>
+                            <small class="text-muted">{{ __('ไฟล์สัญญาฉบับลงนาม (PDF)') }}</small>
                             @if (!empty($contract->signed_attachment))
                                 <a href="{{ route('security-employment-contract.attachments.download', [encrypt($contract->id), 'signed']) }}" class="btn btn-sm btn-outline-success">
                                     <i class="ti ti-download me-1"></i> {{ __('ดาวน์โหลด') }}
@@ -221,11 +242,11 @@
                         <form action="{{ route('security-employment-contract.attachments', encrypt($contract->id)) }}" method="POST" enctype="multipart/form-data" class="border-top pt-3 mb-3">
                             @csrf
                             <div class="mb-2">
-                                <label class="form-label small mb-1">{{ __('อัปโหลดร่างสัญญาลูกค้า (PDF)') }}</label>
+                                <label class="form-label small mb-1">{{ __('อัปโหลดไฟล์ร่างสัญญา (PDF)') }}</label>
                                 <input type="file" name="client_draft_pdf" class="form-control form-control-sm" accept="application/pdf">
                             </div>
                             <div class="mb-2">
-                                <label class="form-label small mb-1">{{ __('อัปโหลดสัญญาลงนามแล้ว (PDF)') }}</label>
+                                <label class="form-label small mb-1">{{ __('อัปโหลดไฟล์สัญญาฉบับลงนาม (PDF)') }}</label>
                                 <input type="file" name="signed_attachment" class="form-control form-control-sm" accept="application/pdf">
                             </div>
                             <button type="submit" class="btn btn-sm btn-outline-primary w-100">
@@ -240,7 +261,7 @@
                                 <input type="text" name="postal_carrier" class="form-control form-control-sm" value="{{ $contract->postal_carrier }}">
                             </div>
                             <div class="mb-2">
-                                <label class="form-label small mb-1">{{ __('เลขพัสดุ (Tracking No.)') }}</label>
+                                <label class="form-label small mb-1">{{ __('เลขพัสดุ') }}</label>
                                 <input type="text" name="postal_tracking_no" class="form-control form-control-sm" value="{{ $contract->postal_tracking_no }}">
                             </div>
                             <div class="row g-2 mb-2">
@@ -268,16 +289,16 @@
                     <form action="{{ route('security-employment-contract.renew', encrypt($contract->id)) }}" method="POST" class="d-grid">
                         @csrf
                         <button type="submit" class="btn btn-success">
-                            <i class="ti ti-refresh me-1"></i> {{ __('ต่ออายุสัญญา (1-Click Renew)') }}
+                            <i class="ti ti-refresh me-1"></i> {{ __('ต่ออายุสัญญา') }}
                         </button>
                     </form>
                     <form action="{{ route('security-employment-contract.copy-master', encrypt($contract->id)) }}" method="POST" class="border-top pt-2 mt-1">
                         @csrf
-                        <label class="form-label small mb-1">{{ __('คัดลอกให้ลูกค้า (Copy from Master)') }}</label>
-                        <select name="client_id" class="form-control form-control-sm basic-select mb-2" data-placeholder="{{ __('Select client') }}">
+                        <label class="form-label small mb-1">{{ __('คัดลอกให้ลูกค้ารายอื่น') }}</label>
+                        <select name="client_id" class="form-control form-control-sm basic-select mb-2" data-placeholder="{{ __('เลือกลูกค้า') }}">
                             <option value="">{{ __('ใช้ลูกค้าเดิม') }}</option>
                             @foreach (($copyClients ?? []) as $c)
-                                <option value="{{ $c->id }}">{{ $c->users->name ?? ('Client #' . $c->id) }}</option>
+                                <option value="{{ $c->id }}">{{ $c->users->name ?? (__('ลูกค้า') . ' #' . $c->id) }}</option>
                             @endforeach
                         </select>
                         <button type="submit" class="btn btn-outline-primary w-100 btn-sm">
@@ -292,37 +313,37 @@
                 <div class="card-header"><h5 class="mb-0"><i class="ti ti-menu-2 me-1"></i> {{ __('ดำเนินการ') }}</h5></div>
                 <div class="card-body d-grid gap-2">
                     <a href="{{ route('security-employment-contract.print', encrypt($contract->id)) }}" target="_blank" class="btn btn-primary">
-                        <i class="ti ti-printer me-1"></i> {{ __('ดูแบบพิมพ์ (Print)') }}
+                        <i class="ti ti-printer me-1"></i> {{ __('ดูแบบพิมพ์') }}
                     </a>
                     @if ($contract->status === 'draft' && Gate::check('edit security employment contract') && \Illuminate\Support\Facades\Route::has('security-employment-contract.confirm-open-site'))
                         <form action="{{ route('security-employment-contract.confirm-open-site', $contract->id) }}" method="POST" class="d-grid">
                             @csrf
                             <button type="submit" class="btn btn-success" onclick="return confirm('{{ __('ยืนยันสัญญาและสร้างใบขอกำลังพลพร้อมแจ้งเตือน OP/HR ใช่หรือไม่?') }}');">
-                                <i class="ti ti-check me-1"></i> {{ __('ยืนยันสัญญาและเปิดหน่วยงาน (Confirm & Open Site)') }}
+                                <i class="ti ti-check me-1"></i> {{ __('ยืนยันสัญญาและเปิดหน่วยงาน') }}
                             </button>
                         </form>
                     @endif
                     @if (Gate::check('edit security employment contract'))
                         <a href="{{ route('security-employment-contract.edit', encrypt($contract->id)) }}" class="btn btn-outline-secondary">
-                            <i class="ti ti-edit me-1"></i> {{ __('แก้ไข (Edit)') }}
+                            <i class="ti ti-edit me-1"></i> {{ __('แก้ไข') }}
                         </a>
                     @endif
                     @if ($contract->status === 'published' && Gate::check('edit security employment contract'))
                         @if (\Illuminate\Support\Facades\Route::has('marketing.revisions.revise'))
                             <form action="{{ route('marketing.revisions.revise', ['docType' => 'security_employment_contract', 'id' => $contract->id]) }}" method="POST" class="border-top pt-2 mt-1 d-grid gap-2">
                                 @csrf
-                                <input type="text" name="reason" class="form-control form-control-sm" placeholder="{{ __('เหตุผลการออกฉบับแก้ไข (Revise)') }}">
+                                <input type="text" name="reason" class="form-control form-control-sm" placeholder="{{ __('เหตุผลการออกฉบับแก้ไข') }}">
                                 <button type="submit" class="btn btn-outline-warning btn-sm">
-                                    <i class="ti ti-file-diff me-1"></i> {{ __('ออกฉบับแก้ไข (Revise)') }}
+                                    <i class="ti ti-file-diff me-1"></i> {{ __('ออกฉบับแก้ไข') }}
                                 </button>
                             </form>
                         @endif
                         @if (\Illuminate\Support\Facades\Route::has('marketing.revisions.void'))
                             <form action="{{ route('marketing.revisions.void', ['docType' => 'security_employment_contract', 'id' => $contract->id]) }}" method="POST" class="d-grid gap-2">
                                 @csrf
-                                <input type="text" name="reason" class="form-control form-control-sm" placeholder="{{ __('เหตุผลการยกเลิกเอกสาร (Void)') }}">
-                                <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('{{ __('ยืนยันการยกเลิกเอกสาร (Void) ฉบับนี้ใช่หรือไม่?') }}');">
-                                    <i class="ti ti-ban me-1"></i> {{ __('ยกเลิกเอกสาร (Void)') }}
+                                <input type="text" name="reason" class="form-control form-control-sm" placeholder="{{ __('เหตุผลการยกเลิกเอกสาร') }}">
+                                <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('{{ __('ยืนยันการยกเลิกเอกสารฉบับนี้ใช่หรือไม่?') }}');">
+                                    <i class="ti ti-ban me-1"></i> {{ __('ยกเลิกเอกสาร') }}
                                 </button>
                             </form>
                         @endif
@@ -330,12 +351,12 @@
                     @if ($contract->status === 'draft' && Gate::check('delete security employment contract'))
                         {!! Form::open(['method' => 'DELETE', 'route' => ['security-employment-contract.destroy', encrypt($contract->id)], 'class' => 'd-grid']) !!}
                         <a href="#" class="btn btn-outline-danger confirm_dialog">
-                            <i class="ti ti-trash me-1"></i> {{ __('ลบ (Delete)') }}
+                            <i class="ti ti-trash me-1"></i> {{ __('ลบ') }}
                         </a>
                         {!! Form::close() !!}
                     @endif
                     <a href="{{ route('security-employment-contract.index') }}" class="btn btn-light">
-                        <i class="ti ti-arrow-left me-1"></i> {{ __('กลับ (Back)') }}
+                        <i class="ti ti-arrow-left me-1"></i> {{ __('กลับ') }}
                     </a>
                 </div>
             </div>

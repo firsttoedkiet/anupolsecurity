@@ -391,13 +391,13 @@
 @endif
 @if ($statusMessage = Session::get('success'))
     <script>
-        notifier.show('Success!', {!! json_encode($statusMessage, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!}, 'success',
+        notifier.show('{{ __('สำเร็จ') }}', {!! json_encode($statusMessage, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!}, 'success',
             successImg, 4000);
     </script>
 @endif
 @if ($statusMessage = Session::get('error'))
     <script>
-        notifier.show('Error!', {!! json_encode($statusMessage, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!}, 'error',
+        notifier.show('{{ __('เกิดข้อผิดพลาด') }}', {!! json_encode($statusMessage, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!}, 'error',
             errorImg, 4000);
     </script>
 @endif

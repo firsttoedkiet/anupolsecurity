@@ -57,6 +57,15 @@ class SiteSurveyInfoController extends Controller
                 ->withInput();
         }
 
+        $isDraft = strtolower(trim((string) $request->input('submit_action', 'submit'))) === 'draft'
+            || ($record->status ?? null) === 'draft';
+
+        if ($isDraft) {
+            return redirect()
+                ->route('site-survey-info.index')
+                ->with('success', __('บันทึกร่างใบสำรวจหน้างานเรียบร้อยแล้ว (ยังไม่ส่งให้ฝ่ายปฏิบัติการ)'));
+        }
+
         if (\Illuminate\Support\Facades\Route::has('marketing.v24.survey.show')) {
             return redirect()
                 ->route('marketing.v24.survey.show', $record->id)

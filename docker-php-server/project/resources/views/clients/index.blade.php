@@ -1,6 +1,12 @@
 @extends('layouts.app')
 @php
     $profile = asset(Storage::url('upload/profile/'));
+    $contractStatusLabels = [
+        'Pending' => __('รอดำเนินการ'),
+        'Runing' => __('กำลังดำเนินการ'),
+        'Running' => __('กำลังดำเนินการ'),
+        'Completed' => __('สิ้นสุดสัญญา'),
+    ];
 @endphp
 @section('page-title')
     {{ __('client') }}
@@ -21,6 +27,26 @@
 @endsection
 
 @section('content')
+    <style>
+        .client-avatar-box {
+            width: 40px;
+            height: 40px;
+            min-width: 40px;
+            min-height: 40px;
+            flex-shrink: 0;
+        }
+        .client-initials-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #e0ecff 0%, #c7dcff 100%);
+            color: #1e40af;
+            font-weight: 700;
+            font-size: 0.85rem;
+            letter-spacing: 0.02em;
+            user-select: none;
+        }
+    </style>
     <div class="row">
         <div class="col-12">
             <div class="card">
@@ -81,7 +107,9 @@
                             <select name="contract_status" id="client_index_contract_status" class="form-control form-select">
                                 <option value="">{{ __('All') }}</option>
                                 @foreach ($contractStatuses as $key => $label)
-                                    <option value="{{ $key }}" {{ (string) request('contract_status') === (string) $key ? 'selected' : '' }}>{{ $label }}</option>
+                                    <option value="{{ $key }}" {{ (string) request('contract_status') === (string) $key ? 'selected' : '' }}>
+                                        {{ $contractStatusLabels[$key] ?? $label }}
+                                    </option>
                                 @endforeach
                             </select>
                         </div>
@@ -119,16 +147,45 @@
                             </thead>
                             <tbody>
                                 @forelse ($clients as $client)
+                                    @php
+                                        $clientNameTrimmed = trim((string) ($client->name ?? ''));
+                                        $nameParts = preg_split('/\s+/u', $clientNameTrimmed, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+                                        if (count($nameParts) >= 2) {
+                                            $clientInitials = mb_strtoupper(
+                                                mb_substr($nameParts[0], 0, 1, 'UTF-8') . mb_substr($nameParts[1], 0, 1, 'UTF-8'),
+                                                'UTF-8'
+                                            );
+                                        } elseif ($clientNameTrimmed !== '') {
+                                            $clientInitials = mb_strtoupper(mb_substr($clientNameTrimmed, 0, 2, 'UTF-8'), 'UTF-8');
+                                        } else {
+                                            $clientInitials = 'CL';
+                                        }
+                                        $profileFile = trim((string) ($client->profile ?? ''));
+                                        $hasProfileImage = $profileFile !== ''
+                                            && (Storage::exists('upload/profile/' . $profileFile)
+                                                || Storage::disk('public')->exists('upload/profile/' . $profileFile));
+                                        $profileImgUrl = $hasProfileImage
+                                            ? asset(Storage::url('upload/profile')) . '/' . $profileFile
+                                            : '';
+                                    @endphp
                                     <tr>
                                         <td>
-                                            <div class="d-inline-block align-middle">
-                                                <div class="overflow-hidden rounded-circle d-inline-block align-top m-r-15" style="width: 40px; height: 40px;">
-                                                    <img src="{{ !empty($client->profile) ? asset(Storage::url('upload/profile')) . '/' . $client->profile : asset(Storage::url('upload/profile')) . '/avatar.jpg' }}"
-                                                        alt="" class="w-100 h-100" style="object-fit: cover; object-position: center;">
+                                            <div class="d-flex align-items-center">
+                                                <div class="client-avatar-box overflow-hidden rounded-circle me-3">
+                                                    @if ($hasProfileImage)
+                                                        <img src="{{ $profileImgUrl }}"
+                                                            alt="{{ $client->name }}"
+                                                            class="w-100 h-100"
+                                                            style="object-fit: cover; object-position: center;"
+                                                            onerror="this.style.display='none'; if (this.nextElementSibling) { this.nextElementSibling.classList.remove('d-none'); this.nextElementSibling.classList.add('d-flex'); }">
+                                                        <span class="client-initials-avatar d-none align-items-center justify-content-center" aria-hidden="true">{{ $clientInitials }}</span>
+                                                    @else
+                                                        <span class="client-initials-avatar d-flex align-items-center justify-content-center" aria-hidden="true">{{ $clientInitials }}</span>
+                                                    @endif
                                                 </div>
-                                                <div class="d-inline-block">
-                                                    <h6>{{ $client->name }}</h6>
-                                                    <div class="text-muted m-b-0">
+                                                <div>
+                                                    <h6 class="mb-0">{{ $client->name }}</h6>
+                                                    <div class="text-muted m-b-0 small">
                                                         {{ !empty($client->clients) ? clientPrefix() . $client->clients->client_id : '-' }}
                                                     </div>
                                                 </div>
@@ -143,16 +200,18 @@
                                         <td>
                                             @php
                                                 $status = $client->clients?->contract_status ?? '-';
-                                                if ($status == 'Completed') {
+                                                if ($status === 'Completed') {
                                                     $color = 'badge text-bg-danger';
-                                                } elseif ($status == 'Runing') {
+                                                } elseif ($status === 'Runing' || $status === 'Running') {
                                                     $color = 'badge text-bg-success';
-                                                } else {
+                                                } elseif ($status === 'Pending') {
                                                     $color = 'badge text-bg-info';
+                                                } else {
+                                                    $color = 'badge text-bg-secondary';
                                                 }
+                                                $statusLabel = $contractStatusLabels[$status] ?? $status;
                                             @endphp
-                                            <span class=" {{ $color }}">{{ $status }}
-                                            </span>
+                                            <span class="{{ $color }}">{{ $statusLabel }}</span>
                                         </td>
                                         <td>{{ $client->clients?->parameterZone?->name ?? '-' }}</td>
                                         <td>

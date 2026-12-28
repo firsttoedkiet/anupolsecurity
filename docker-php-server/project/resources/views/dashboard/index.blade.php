@@ -1,4 +1,7 @@
 @extends('layouts.app')
+@push('css-page')
+    <link rel="stylesheet" href="{{ asset('css/marketing-ui.css') }}?v=20261224e">
+@endpush
 @section('page-title')
     {{ __('Dashboard') }}
 @endsection
@@ -7,6 +10,12 @@
 @endsection
 
 @section('content')
+    @php
+        $dashboardMode = $result['dashboardMode'] ?? 'default';
+        $showCompanyOverview = !empty($result['showCompanyOverview']);
+        $showScheduleCalendar = !empty($result['showScheduleCalendar']);
+        $isRoleDedicated = in_array($dashboardMode, ['patrol', 'marketing', 'mk_manager', 'operations', 'hr', 'finance', 'warehouse'], true);
+    @endphp
     <div class="row">
         @if (auth()->user()->type == 'security guard')
             <div class="col-lg-12 col-md-12 mb-3 text-end">
@@ -19,86 +28,146 @@
                     data-title="{{ __('Clock Out') }}"> {{ __('Clock Out') }}</a>
             </div>
         @endif
-        <div class="col-lg-3 col-md-6">
-            <div class="card">
-                <div class="card-body">
-                    <div class="d-flex align-items-center">
-                        <div class="flex-shrink-0">
-                            <div class="avtar bg-light-secondary">
-                                <i class="ti ti-users f-24"></i>
-                            </div>
-                        </div>
-                        <div class="flex-grow-1 ms-3">
-                            <p class="mb-1">{{ __('Total Guard') }}</p>
-                            <div class="d-flex align-items-center justify-content-between">
-                                <h4 class="mb-0">{{ $result['totalGuards'] }}</h4>
 
+        @if ($showCompanyOverview)
+            <div class="col-lg-3 col-md-6">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <div class="flex-shrink-0">
+                                <div class="avtar bg-light-secondary">
+                                    <i class="ti ti-users f-24"></i>
+                                </div>
+                            </div>
+                            <div class="flex-grow-1 ms-3">
+                                <p class="mb-1">{{ __('Total Guard') }}</p>
+                                <div class="d-flex align-items-center justify-content-between">
+                                    <h4 class="mb-0">{{ $result['totalGuards'] }}</h4>
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
-        </div>
-        <div class="col-lg-3 col-md-6">
-            <div class="card">
-                <div class="card-body">
-                    <div class="d-flex align-items-center">
-                        <div class="flex-shrink-0">
-                            <div class="avtar bg-light-warning">
-                                <i class="ti ti-package f-24"></i>
+            <div class="col-lg-3 col-md-6">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <div class="flex-shrink-0">
+                                <div class="avtar bg-light-warning">
+                                    <i class="ti ti-package f-24"></i>
+                                </div>
+                            </div>
+                            <div class="flex-grow-1 ms-3">
+                                <p class="mb-1">{{ __('Total Client') }}</p>
+                                <div class="d-flex align-items-center justify-content-between">
+                                    <h4 class="mb-0">{{ $result['totalClients'] }}</h4>
+                                </div>
                             </div>
                         </div>
-                        <div class="flex-grow-1 ms-3">
-                            <p class="mb-1">{{ __('Total Client') }}</p>
-                            <div class="d-flex align-items-center justify-content-between">
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-3 col-md-6">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <div class="flex-shrink-0">
+                                <div class="avtar bg-light-primary">
+                                    <i class="ti ti-history f-24"></i>
+                                </div>
+                            </div>
+                            <div class="flex-grow-1 ms-3">
+                                <p class="mb-1">{{ __('Today Leave') }}</p>
+                                <div class="d-flex align-items-center justify-content-between">
+                                    <h4 class="mb-0">{{ $result['todayLeaves'] }}</h4>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            @if (!empty($result['showDashboardExpense']))
+            <div class="col-lg-3 col-md-6">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <div class="flex-shrink-0">
+                                <div class="avtar bg-light-danger">
+                                    <i class="ti ti-credit-card f-24"></i>
+                                </div>
+                            </div>
+                            <div class="flex-grow-1 ms-3">
+                                <p class="mb-1">{{ __('Total Expense') }}</p>
+                                <div class="d-flex align-items-center justify-content-between">
+                                    <h4 class="mb-0">{{ @$settings['CURRENCY_SYMBOL'] }}<span
+                                            class="count">{{ number_format((float) ($result['totalExpense'] ?? 0), 2, '.', ',') }}</span>
+                                    </h4>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            @endif
+
+            @if (!empty($roleDashboard['heading']))
+                @include('dashboard.partials.role_section', ['roleDashboard' => $roleDashboard])
+            @endif
+        @elseif ($isRoleDedicated)
+            @include('dashboard.partials.role_section', ['roleDashboard' => $roleDashboard ?? []])
+        @else
+            <div class="col-lg-4 col-md-6">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <div class="flex-shrink-0">
+                                <div class="avtar bg-light-secondary">
+                                    <i class="ti ti-users f-24"></i>
+                                </div>
+                            </div>
+                            <div class="flex-grow-1 ms-3">
+                                <p class="mb-1">{{ __('Total Guard') }}</p>
+                                <h4 class="mb-0">{{ $result['totalGuards'] }}</h4>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4 col-md-6">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <div class="flex-shrink-0">
+                                <div class="avtar bg-light-warning">
+                                    <i class="ti ti-package f-24"></i>
+                                </div>
+                            </div>
+                            <div class="flex-grow-1 ms-3">
+                                <p class="mb-1">{{ __('Total Client') }}</p>
                                 <h4 class="mb-0">{{ $result['totalClients'] }}</h4>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
-        </div>
-        <div class="col-lg-3 col-md-6">
-            <div class="card">
-                <div class="card-body">
-                    <div class="d-flex align-items-center">
-                        <div class="flex-shrink-0">
-                            <div class="avtar bg-light-primary">
-                                <i class="ti ti-history f-24"></i>
+            <div class="col-lg-4 col-md-12">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <div class="flex-shrink-0">
+                                <div class="avtar bg-light-primary">
+                                    <i class="ti ti-history f-24"></i>
+                                </div>
                             </div>
-                        </div>
-                        <div class="flex-grow-1 ms-3">
-                            <p class="mb-1">{{ __('Today Leave') }}</p>
-                            <div class="d-flex align-items-center justify-content-between">
+                            <div class="flex-grow-1 ms-3">
+                                <p class="mb-1">{{ __('Today Leave') }}</p>
                                 <h4 class="mb-0">{{ $result['todayLeaves'] }}</h4>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
-        </div>
-        @if (!empty($result['showDashboardExpense']))
-        <div class="col-lg-3 col-md-6">
-            <div class="card">
-                <div class="card-body">
-                    <div class="d-flex align-items-center">
-                        <div class="flex-shrink-0">
-                            <div class="avtar bg-light-danger">
-                                <i class="ti ti-credit-card f-24"></i>
-                            </div>
-                        </div>
-                        <div class="flex-grow-1 ms-3">
-                            <p class="mb-1">{{ __('Total Expense') }}</p>
-                            <div class="d-flex align-items-center justify-content-between">
-                                <h4 class="mb-0">{{ @$settings['CURRENCY_SYMBOL'] }}<span
-                                        class="count">{{ number_format((float) ($result['totalExpense'] ?? 0), 2, '.', ',') }}</span>
-                                </h4>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
         @endif
 
         @if (!empty($result['showDashboardExpense']))
@@ -118,6 +187,7 @@
         </div>
         @endif
 
+        @if ($showScheduleCalendar)
         <div class="col-lg-12 col-md-12">
             <div class="card">
                 <div class="card-header">
@@ -129,6 +199,7 @@
                 </div>
             </div>
         </div>
+        @endif
     </div>
 
 
@@ -212,11 +283,13 @@
 @endsection
 
 @push('script-page')
+    @if (!empty($result['showScheduleCalendar']))
     <script>
         var eventData = {!! json_encode($eventData) !!};
     </script>
     <script src="{{ asset('assets/js/plugins/index.global.min.js') }}"></script>
     <script src="{{ asset('assets/js/pages/calendar.js') }}?v=2"></script>
+    @endif
     @if (!empty($result['showDashboardExpense']))
     <script>
         function formatDashboardExpenseValue(val) {

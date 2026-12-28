@@ -6,6 +6,7 @@ use App\Models\StockItem;
 use App\Models\StockMovement;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 
 /**
@@ -29,6 +30,9 @@ use InvalidArgumentException;
 
 class StockMovementService
 {
+    /** @var array<string, bool> */
+    protected array $columnExistsCache = [];
+
     /**
      * รับเข้าคลัง - เพิ่มจำนวนสินค้า
      *
@@ -52,15 +56,28 @@ class StockMovementService
     ): StockMovement {
         $this->validateQuantity($quantity);
 
-        $item = $this->resolveStockItem($stockItemId, $parentId);
-        $pid = $parentId ?? $item->parent_id;
+        return DB::transaction(function () use ($stockItemId, $quantity, $note, $parentId, $createdBy, $goodsReceiptId, $reference, $occurredAt) {
+            $item = $this->resolveStockItem($stockItemId, $parentId, true);
+            $pid = $parentId ?? $item->parent_id;
 
-        return DB::transaction(function () use ($item, $quantity, $note, $pid, $createdBy, $goodsReceiptId, $reference, $occurredAt) {
             $item->quantity += $quantity;
             $item->save();
 
-            return $this->createMovement('receive', $item->id, $quantity, null, null, $note, $pid, $createdBy, null, $reference, $goodsReceiptId, $occurredAt);
-        });
+            return $this->createMovement(
+                'receive',
+                $item->id,
+                $quantity,
+                null,
+                null,
+                $note,
+                $pid,
+                $createdBy,
+                null,
+                $reference,
+                $goodsReceiptId,
+                $occurredAt
+            );
+        }, 3);
     }
 
     /**
@@ -82,20 +99,47 @@ class StockMovementService
         ?int $createdBy = null,
         ?int $stockRequisitionId = null,
         ?string $reference = null,
-        ?CarbonInterface $occurredAt = null
+        ?CarbonInterface $occurredAt = null,
+        bool $allowNegative = false,
+        ?int $approvedBy = null,
+        ?string $reason = null
     ): StockMovement {
         $this->validateQuantity($quantity);
 
-        $item = $this->resolveStockItem($stockItemId, $parentId);
-        $this->validateStockAvailable($item, $quantity);
-        $pid = $parentId ?? $item->parent_id;
+        return DB::transaction(function () use ($stockItemId, $quantity, $note, $parentId, $createdBy, $stockRequisitionId, $reference, $occurredAt, $allowNegative, $approvedBy, $reason) {
+            $item = $this->resolveStockItem($stockItemId, $parentId, true);
+            $pid = $parentId ?? $item->parent_id;
 
-        return DB::transaction(function () use ($item, $quantity, $note, $pid, $createdBy, $stockRequisitionId, $reference, $occurredAt) {
+            $goingNegative = $item->quantity < $quantity;
+            if ($goingNegative) {
+                $trimmedReason = trim((string) $reason);
+                if (!($allowNegative === true && $approvedBy !== null && $trimmedReason !== '')) {
+                    $this->validateStockAvailable($item, $quantity);
+                }
+            }
+
             $item->quantity -= $quantity;
             $item->save();
 
-            return $this->createMovement('issue', $item->id, $quantity, null, null, $note, $pid, $createdBy, $stockRequisitionId, $reference, null, $occurredAt);
-        });
+            return $this->createMovement(
+                'issue',
+                $item->id,
+                $quantity,
+                null,
+                null,
+                $note,
+                $pid,
+                $createdBy,
+                $stockRequisitionId,
+                $reference,
+                null,
+                $occurredAt,
+                null,
+                null,
+                $goingNegative ? $approvedBy : null,
+                $goingNegative ? trim((string) $reason) : null
+            );
+        }, 3);
     }
 
     /**
@@ -121,17 +165,27 @@ class StockMovementService
     ): StockMovement {
         $this->validateQuantity($quantity);
 
-        $item = $this->resolveStockItem($stockItemId, $parentId);
-        $this->validateStockAvailable($item, $quantity);
+        return DB::transaction(function () use ($stockItemId, $toWarehouseId, $quantity, $note, $parentId, $createdBy, $occurredAt) {
+            $sourceMeta = $this->resolveStockItem($stockItemId, $parentId, false);
+            if ($sourceMeta->warehouse_id == $toWarehouseId) {
+                throw new InvalidArgumentException(__('คลังปลายทางต้องต่างจากคลังต้นทาง'));
+            }
 
-        if ($item->warehouse_id == $toWarehouseId) {
-            throw new InvalidArgumentException(__('คลังปลายทางต้องต่างจากคลังต้นทาง'));
-        }
+            $pid = $parentId ?? $sourceMeta->parent_id;
+            $toItemMeta = $this->findOrCreateStockItemInWarehouse($sourceMeta, $toWarehouseId, $pid);
 
-        $pid = $parentId ?? $item->parent_id;
+            $ids = [(int) $sourceMeta->id, (int) $toItemMeta->id];
+            sort($ids);
 
-        return DB::transaction(function () use ($item, $toWarehouseId, $quantity, $note, $pid, $createdBy, $occurredAt) {
-            $toItem = $this->findOrCreateStockItemInWarehouse($item, $toWarehouseId, $pid);
+            $locked = [];
+            foreach ($ids as $id) {
+                $locked[$id] = StockItem::where('id', $id)->lockForUpdate()->firstOrFail();
+            }
+
+            $item = $locked[(int) $sourceMeta->id];
+            $toItem = $locked[(int) $toItemMeta->id];
+
+            $this->validateStockAvailable($item, $quantity);
 
             $item->quantity -= $quantity;
             $item->save();
@@ -139,8 +193,68 @@ class StockMovementService
             $toItem->quantity += $quantity;
             $toItem->save();
 
-            return $this->createMovement('transfer', $item->id, $quantity, $toWarehouseId, $toItem->id, $note, $pid, $createdBy, null, null, null, $occurredAt);
-        });
+            return $this->createMovement(
+                'transfer',
+                $item->id,
+                $quantity,
+                $toWarehouseId,
+                $toItem->id,
+                $note,
+                $pid,
+                $createdBy,
+                null,
+                null,
+                null,
+                $occurredAt
+            );
+        }, 3);
+    }
+
+    /**
+     * ปรับยอดสต็อก (สำหรับตรวจนับสต็อก WH-05)
+     *
+     * @throws InvalidArgumentException
+     */
+    public function adjust(
+        int $stockItemId,
+        int $newQuantity,
+        ?string $reason = null,
+        ?int $parentId = null,
+        ?int $createdBy = null,
+        ?string $reference = null,
+        ?string $referenceType = null,
+        ?int $referenceId = null,
+        ?CarbonInterface $occurredAt = null
+    ): StockMovement {
+        if ($newQuantity < 0) {
+            throw new InvalidArgumentException(__('จำนวนหลังปรับยอดต้องไม่ติดลบ'));
+        }
+
+        return DB::transaction(function () use ($stockItemId, $newQuantity, $reason, $parentId, $createdBy, $reference, $referenceType, $referenceId, $occurredAt) {
+            $item = $this->resolveStockItem($stockItemId, $parentId, true);
+            $pid = $parentId ?? $item->parent_id;
+
+            $delta = $newQuantity - (int) $item->quantity;
+            $item->quantity = $newQuantity;
+            $item->save();
+
+            return $this->createMovement(
+                'adjustment',
+                $item->id,
+                $delta,
+                null,
+                null,
+                $reason,
+                $pid,
+                $createdBy,
+                null,
+                $reference,
+                null,
+                $occurredAt,
+                $referenceType,
+                $referenceId
+            );
+        }, 3);
     }
 
     protected function validateQuantity(int $quantity): void
@@ -157,7 +271,7 @@ class StockMovementService
         }
     }
 
-    protected function resolveStockItem(int $stockItemId, ?int $parentId): StockItem
+    protected function resolveStockItem(int $stockItemId, ?int $parentId, bool $lockForUpdate = false): StockItem
     {
         $query = StockItem::where('id', $stockItemId);
 
@@ -165,8 +279,21 @@ class StockMovementService
             $query->where('parent_id', $parentId);
         }
 
+        if ($lockForUpdate) {
+            $query->lockForUpdate();
+        }
+
         $item = $query->firstOrFail();
         return $item;
+    }
+
+    protected function hasMovementColumn(string $column): bool
+    {
+        if (!array_key_exists($column, $this->columnExistsCache)) {
+            $this->columnExistsCache[$column] = Schema::hasColumn('stock_movements', $column);
+        }
+
+        return $this->columnExistsCache[$column];
     }
 
     protected function findOrCreateStockItemInWarehouse(StockItem $sourceItem, int $warehouseId, int $parentId): StockItem
@@ -210,7 +337,11 @@ class StockMovementService
         ?int $stockRequisitionId = null,
         ?string $reference = null,
         ?int $goodsReceiptId = null,
-        ?CarbonInterface $occurredAt = null
+        ?CarbonInterface $occurredAt = null,
+        ?string $referenceType = null,
+        ?int $referenceId = null,
+        ?int $allowNegativeApprovedBy = null,
+        ?string $allowNegativeReason = null
     ): StockMovement {
         $movement = new StockMovement();
         $movement->type = $type;
@@ -224,6 +355,18 @@ class StockMovementService
         $movement->created_by = $createdBy;
         $movement->stock_requisition_id = $stockRequisitionId;
         $movement->goods_receipt_id = $goodsReceiptId;
+        if ($referenceType !== null && $this->hasMovementColumn('reference_type')) {
+            $movement->reference_type = $referenceType;
+        }
+        if ($referenceId !== null && $this->hasMovementColumn('reference_id')) {
+            $movement->reference_id = $referenceId;
+        }
+        if ($allowNegativeApprovedBy !== null && $this->hasMovementColumn('allow_negative_approved_by')) {
+            $movement->allow_negative_approved_by = $allowNegativeApprovedBy;
+        }
+        if ($allowNegativeReason !== null && $this->hasMovementColumn('allow_negative_reason')) {
+            $movement->allow_negative_reason = $allowNegativeReason;
+        }
         if ($occurredAt !== null) {
             $movement->created_at = $occurredAt;
             $movement->updated_at = $occurredAt;
@@ -257,7 +400,7 @@ class StockMovementService
 
             $this->reverseManualMovementEffects($movement);
             $movement->delete();
-        });
+        }, 3);
     }
 
     /**
@@ -319,7 +462,7 @@ class StockMovementService
             }
             $locked->timestamps = false;
             $locked->save();
-        });
+        }, 3);
     }
 
     protected function reverseManualMovementEffects(StockMovement $m): void

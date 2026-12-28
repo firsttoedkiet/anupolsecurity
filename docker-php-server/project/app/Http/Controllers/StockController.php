@@ -18,7 +18,8 @@ class StockController extends Controller
             }
             $stockItems = $query->orderBy('warehouse_id')->orderBy('category_id')->orderBy('name')->orderBy('size')->paginate(datatableListPerPage())->withQueryString();
             $warehouses = Warehouse::forDropdown();
-            return view('stock.index', compact('stockItems', 'warehouses'));
+            $canViewCost = \Auth::user()->can('view stock cost price');
+            return view('stock.index', compact('stockItems', 'warehouses', 'canViewCost'));
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
@@ -33,8 +34,9 @@ class StockController extends Controller
                 ->pluck('show_size', 'id')
                 ->toArray();
             $warehouses = Warehouse::forDropdown();
+            $canViewCost = \Auth::user()->can('view stock cost price');
 
-            return view('stock.create', compact('categories', 'categoryShowSize', 'warehouses'));
+            return view('stock.create', compact('categories', 'categoryShowSize', 'warehouses', 'canViewCost'));
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
@@ -43,14 +45,17 @@ class StockController extends Controller
     public function store(Request $request)
     {
         if (\Auth::user()->can('create stock')) {
+            $canViewCost = \Auth::user()->can('view stock cost price');
             $validator = \Validator::make($request->all(), [
                 'name' => 'required',
                 'category_id' => 'required|exists:stock_categories,id',
                 'type' => 'required|in:reusable,consumable',
                 'warehouse_id' => 'nullable|exists:warehouses,id',
                 'quantity' => 'required|integer|min:0',
-                'unit_price' => 'required|numeric|min:0',
+                'unit_price' => $canViewCost ? 'required|numeric|min:0' : 'nullable|numeric|min:0',
                 'selling_price' => 'nullable|numeric|min:0',
+                'guard_deduct_price' => 'nullable|numeric|min:0',
+                'min_stock' => 'nullable|integer|min:0',
             ]);
             if ($validator->fails()) {
                 $messages = $validator->getMessageBag();
@@ -66,8 +71,10 @@ class StockController extends Controller
             $item->size = $category && $category->show_size ? $request->size : null;
             $item->warehouse_id = $request->warehouse_id;
             $item->quantity = $request->quantity;
-            $item->unit_price = $request->unit_price;
-            $item->selling_price = $request->input('selling_price', 0);
+            $item->unit_price = $canViewCost ? $request->unit_price : 0;
+            $item->selling_price = $request->input('selling_price', 0) ?? 0;
+            $item->guard_deduct_price = $request->input('guard_deduct_price', 0) ?? 0;
+            $item->min_stock = (int) ($request->input('min_stock', 0) ?? 0);
             $item->description = $request->description;
             $item->brand_model = $request->brand_model;
             $item->parent_id = $pid;
@@ -100,8 +107,9 @@ class StockController extends Controller
                 ->pluck('show_size', 'id')
                 ->toArray();
             $warehouses = Warehouse::forDropdown();
+            $canViewCost = \Auth::user()->can('view stock cost price');
 
-            return view('stock.edit', compact('stockItem', 'categories', 'categoryShowSize', 'warehouses'));
+            return view('stock.edit', compact('stockItem', 'categories', 'categoryShowSize', 'warehouses', 'canViewCost'));
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
@@ -110,14 +118,17 @@ class StockController extends Controller
     public function update(Request $request, $id)
     {
         if (\Auth::user()->can('edit stock')) {
+            $canViewCost = \Auth::user()->can('view stock cost price');
             $validator = \Validator::make($request->all(), [
                 'name' => 'required',
                 'category_id' => 'required|exists:stock_categories,id',
                 'type' => 'required|in:reusable,consumable',
                 'warehouse_id' => 'nullable|exists:warehouses,id',
                 'quantity' => 'required|integer|min:0',
-                'unit_price' => 'required|numeric|min:0',
+                'unit_price' => $canViewCost ? 'required|numeric|min:0' : 'nullable|numeric|min:0',
                 'selling_price' => 'nullable|numeric|min:0',
+                'guard_deduct_price' => 'nullable|numeric|min:0',
+                'min_stock' => 'nullable|integer|min:0',
             ]);
             if ($validator->fails()) {
                 $messages = $validator->getMessageBag();
@@ -132,8 +143,16 @@ class StockController extends Controller
             $item->size = $category && $category->show_size ? $request->size : null;
             $item->warehouse_id = $request->warehouse_id;
             $item->quantity = $request->quantity;
-            $item->unit_price = $request->unit_price;
-            $item->selling_price = $request->input('selling_price', 0);
+            if ($canViewCost) {
+                $item->unit_price = $request->unit_price;
+            }
+            $item->selling_price = $request->input('selling_price', 0) ?? 0;
+            if ($request->has('guard_deduct_price')) {
+                $item->guard_deduct_price = $request->input('guard_deduct_price', 0) ?? 0;
+            }
+            if ($request->has('min_stock')) {
+                $item->min_stock = (int) ($request->input('min_stock', 0) ?? 0);
+            }
             $item->description = $request->description;
             $item->brand_model = $request->brand_model;
             if ($request->hasFile('image')) {
@@ -154,13 +173,16 @@ class StockController extends Controller
         if (!\Auth::user()->can('create stock') && !\Auth::user()->can('create purchase request')) {
             return response()->json(['success' => false, 'message' => __('Permission Denied.')], 403);
         }
+        $canViewCost = \Auth::user()->can('view stock cost price');
         $validator = \Validator::make($request->all(), [
             'name' => 'required|string|max:255',
             'category_id' => 'required|exists:stock_categories,id',
             'type' => 'required|in:reusable,consumable',
             'warehouse_id' => 'nullable|exists:warehouses,id',
-            'unit_price' => 'required|numeric|min:0',
+            'unit_price' => $canViewCost ? 'required|numeric|min:0' : 'nullable|numeric|min:0',
             'selling_price' => 'nullable|numeric|min:0',
+            'guard_deduct_price' => 'nullable|numeric|min:0',
+            'min_stock' => 'nullable|integer|min:0',
             'brand_model' => 'nullable|string|max:255',
             'description' => 'nullable|string|max:1000',
             'image' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:2048',
@@ -178,8 +200,10 @@ class StockController extends Controller
         $item->size = $category && $category->show_size ? ($request->size ?? null) : null;
         $item->warehouse_id = $request->warehouse_id;
         $item->quantity = 0;
-        $item->unit_price = $request->unit_price;
-        $item->selling_price = $request->input('selling_price', 0);
+        $item->unit_price = $canViewCost ? $request->unit_price : 0;
+        $item->selling_price = $request->input('selling_price', 0) ?? 0;
+        $item->guard_deduct_price = $request->input('guard_deduct_price', 0) ?? 0;
+        $item->min_stock = (int) ($request->input('min_stock', 0) ?? 0);
         $item->brand_model = $request->brand_model;
         $item->description = $request->description;
         $item->parent_id = $pid;
@@ -192,14 +216,18 @@ class StockController extends Controller
         $item->save();
 
         $displayName = $item->name . ($item->size ? ' (' . $item->size . ')' : '');
+        $itemPayload = [
+            'id' => $item->id,
+            'name' => $displayName,
+            'code' => $item->equipment_code,
+        ];
+        if ($canViewCost) {
+            $itemPayload['unit_price'] = (float) $item->unit_price;
+        }
+
         return response()->json([
             'success' => true,
-            'item' => [
-                'id' => $item->id,
-                'name' => $displayName,
-                'code' => $item->equipment_code,
-                'unit_price' => (float) $item->unit_price,
-            ],
+            'item' => $itemPayload,
         ]);
     }
 

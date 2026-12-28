@@ -1,0 +1,136 @@
+@extends('layouts.app')
+@section('page-title')
+    {{ __('รายละเอียดใบตรวจนับสต็อก') }}
+@endsection
+@section('breadcrumb')
+    <ul class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">{{ __('Dashboard') }}</a></li>
+        <li class="breadcrumb-item"><a href="{{ route('stock-count.index') }}">{{ __('ตรวจนับสินค้า') }}</a></li>
+        <li class="breadcrumb-item active">{{ $stockCount->count_no }}</li>
+    </ul>
+@endsection
+
+@section('content')
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <h5 class="mb-0">
+                        {{ $stockCount->count_no }}
+                        @php
+                            $badge = match($stockCount->status) {
+                                'verified' => 'success',
+                                'counted' => 'warning',
+                                'rejected' => 'danger',
+                                default => 'secondary',
+                            };
+                        @endphp
+                        <span class="badge bg-{{ $badge }} ms-1">{{ \App\Models\StockCount::$statuses[$stockCount->status] ?? $stockCount->status }}</span>
+                    </h5>
+                    <div class="d-flex gap-2">
+                        @if (in_array($stockCount->status, ['draft', 'rejected'], true) && Auth::user()->can('count stock'))
+                            <a href="{{ route('stock-count.count-form', $stockCount->id) }}" class="btn btn-primary btn-sm">{{ __('กรอกผลนับ (Blind Count)') }}</a>
+                        @endif
+                        @if ($stockCount->status === 'counted' && Auth::user()->can('verify stock count'))
+                            <form method="POST" action="{{ route('stock-count.verify', $stockCount->id) }}" class="d-inline" onsubmit="return confirm('{{ __('ยืนยันผลตรวจนับและปรับยอดสต็อกจริง?') }}');">
+                                @csrf
+                                <button type="submit" class="btn btn-success btn-sm">{{ __('ยืนยันและปรับยอดสต็อก') }}</button>
+                            </form>
+                            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectCountModal">{{ __('ส่งกลับให้นับใหม่') }}</button>
+                        @endif
+                        <a href="{{ route('stock-count.index') }}" class="btn btn-outline-secondary btn-sm">{{ __('กลับ') }}</a>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="wh-summary-strip mb-3">
+                        <div class="wh-kv-item">
+                            <div class="wh-kv-label">{{ __('คลัง') }}</div>
+                            <div class="wh-kv-value">{{ $stockCount->warehouse?->name ?? '-' }}</div>
+                        </div>
+                        <div class="wh-kv-item">
+                            <div class="wh-kv-label">{{ __('วันที่นับ') }}</div>
+                            <div class="wh-kv-value wh-num">{{ $stockCount->count_date?->format('d/m/Y') ?? '-' }}</div>
+                        </div>
+                        <div class="wh-kv-item">
+                            <div class="wh-kv-label">{{ __('ผู้ดูแลคลัง') }}</div>
+                            <div class="wh-kv-value">{{ $stockCount->warehouseKeeper?->name ?? '-' }}</div>
+                        </div>
+                        <div class="wh-kv-item">
+                            <div class="wh-kv-label">{{ __('ผู้ตรวจนับ') }}</div>
+                            <div class="wh-kv-value">{{ $stockCount->counter?->name ?? '-' }}</div>
+                        </div>
+                        <div class="wh-kv-item">
+                            <div class="wh-kv-label">{{ __('ผู้ยืนยันระดับ 2') }}</div>
+                            <div class="wh-kv-value">{{ $stockCount->verifier?->name ?? '-' }}</div>
+                        </div>
+                    </div>
+
+                    @if ($stockCount->status === 'rejected' && $stockCount->reject_reason)
+                        <div class="alert alert-danger mb-3">
+                            <strong>{{ __('เหตุผลที่ส่งกลับ') }}:</strong> {{ $stockCount->reject_reason }}
+                        </div>
+                    @endif
+
+                    <div class="table-responsive">
+                        <table class="table table-bordered align-middle">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>{{ __('รหัสสินค้า') }}</th>
+                                    <th>{{ __('ชื่อสินค้า') }}</th>
+                                    @if (in_array($stockCount->status, ['counted', 'verified'], true))
+                                        <th class="text-center">{{ __('ยอดระบบ') }}</th>
+                                        <th class="text-center">{{ __('ยอดนับจริง') }}</th>
+                                        <th class="text-center">{{ __('ผลต่าง') }}</th>
+                                    @endif
+                                    <th>{{ __('เหตุผลปรับยอด') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($stockCount->items as $idx => $item)
+                                    <tr>
+                                        <td>{{ $idx + 1 }}</td>
+                                        <td>{{ $item->stockItem?->equipment_code ?? '-' }}</td>
+                                        <td>{{ $item->stockItem?->name ?? '-' }}</td>
+                                        @if (in_array($stockCount->status, ['counted', 'verified'], true))
+                                            <td class="text-center wh-num">{{ $item->system_qty }}</td>
+                                            <td class="text-center wh-num">{{ $item->counted_qty ?? '-' }}</td>
+                                            <td class="text-center wh-num fw-bold {{ $item->diff_qty < 0 ? 'text-danger' : ($item->diff_qty > 0 ? 'text-success' : '') }}">
+                                                {{ $item->diff_qty > 0 ? '+' . $item->diff_qty : $item->diff_qty }}
+                                            </td>
+                                        @endif
+                                        <td>{{ $item->adjustment_reason ?? '-' }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if ($stockCount->status === 'counted' && Auth::user()->can('verify stock count'))
+        <div class="modal fade" id="rejectCountModal" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form method="POST" action="{{ route('stock-count.reject', $stockCount->id) }}">
+                        @csrf
+                        <div class="modal-header">
+                            <h5 class="modal-title">{{ __('ส่งกลับใบตรวจนับให้นับใหม่') }}</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <label for="reject_reason" class="form-label">{{ __('เหตุผล') }} <span class="text-danger">*</span></label>
+                            <textarea name="reject_reason" id="reject_reason" rows="3" class="form-control" required></textarea>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+                            <button type="submit" class="btn btn-danger">{{ __('ยืนยันส่งกลับ') }}</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    @endif
+@endsection

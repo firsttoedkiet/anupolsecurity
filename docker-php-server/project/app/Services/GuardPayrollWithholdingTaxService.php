@@ -8,7 +8,7 @@ namespace App\Services;
  */
 final class GuardPayrollWithholdingTaxService
 {
-    public function amount(float $totalIncomeBase, bool $deductWithholdingTax): float
+    public function amount(float $totalIncomeBase, bool $deductWithholdingTax, ?float $rate = null): float
     {
         if (! $deductWithholdingTax) {
             return 0.0;
@@ -16,6 +16,6 @@ final class GuardPayrollWithholdingTaxService
 
         $base = max(0.0, $totalIncomeBase);
 
-        return round($base * (Pnd3Service::WITHHOLDING_RATE / 100), 0);
+        return round($base * (($rate ?? Pnd3Service::WITHHOLDING_RATE) / 100), 0);
     }
 }

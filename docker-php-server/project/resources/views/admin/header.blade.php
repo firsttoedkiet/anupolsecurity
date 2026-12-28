@@ -8,6 +8,18 @@
         && class_exists(\App\Services\GlobalSearchService::class)
         && \Illuminate\Support\Facades\Route::has('global-search.index')
         && \Illuminate\Support\Facades\Route::has('global-search.json');
+    $headerUnreadNotifications = collect();
+    $headerUnreadCount = 0;
+    if ($users && \Illuminate\Support\Facades\Schema::hasTable('user_notifications') && class_exists(\App\Services\Marketing\UserNotificationService::class)) {
+        try {
+            $headerNotifService = app(\App\Services\Marketing\UserNotificationService::class);
+            $headerUnreadNotifications = $headerNotifService->unreadForUser($users, 8);
+            $headerUnreadCount = $headerNotifService->unreadCountForUser($users);
+        } catch (\Throwable $e) {
+            $headerUnreadNotifications = collect();
+            $headerUnreadCount = 0;
+        }
+    }
 @endphp
 
 <header class="pc-header">
@@ -64,6 +76,65 @@
                     </a>
                 </li>
                 @endif
+                @if (\Illuminate\Support\Facades\Schema::hasTable('user_notifications') && \Illuminate\Support\Facades\Route::has('marketing.notifications.read-all'))
+                <li class="dropdown pc-h-item" data-bs-toggle="tooltip" data-bs-original-title="{{ __('Notifications') }}" data-bs-placement="bottom">
+                    <a class="pc-head-link head-link-primary dropdown-toggle arrow-none me-0 position-relative" data-bs-toggle="dropdown"
+                        href="#" role="button" aria-haspopup="false" aria-expanded="false">
+                        <i class="ti ti-bell"></i>
+                        @if ($headerUnreadCount > 0)
+                            <span class="badge bg-danger rounded-pill position-absolute top-0 start-100 translate-middle" style="font-size: 0.65rem;">
+                                {{ $headerUnreadCount > 99 ? '99+' : $headerUnreadCount }}
+                            </span>
+                        @endif
+                    </a>
+                    <div class="dropdown-menu dropdown-menu-end pc-h-dropdown" style="min-width: 300px; max-width: 360px;">
+                        <div class="dropdown-header d-flex align-items-center justify-content-between py-2">
+                            <span class="fw-semibold">{{ __('Notifications') }}</span>
+                            @if ($headerUnreadCount > 0)
+                                <form method="POST" action="{{ route('marketing.notifications.read-all') }}" class="m-0">
+                                    @csrf
+                                    <button type="submit" class="btn btn-link btn-sm p-0 text-decoration-none">
+                                        {{ __('Mark all read') }}
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
+                        <div class="dropdown-divider my-0"></div>
+                        <div style="max-height: 300px; overflow-y: auto;">
+                            @forelse ($headerUnreadNotifications as $notif)
+                                <div class="dropdown-item text-wrap py-2 border-bottom">
+                                    <div class="d-flex justify-content-between align-items-start gap-2">
+                                        <div>
+                                            @if (!empty($notif->action_url))
+                                                <a href="{{ $notif->action_url }}" class="text-body fw-semibold text-decoration-none d-block">
+                                                    {{ $notif->title }}
+                                                </a>
+                                            @else
+                                                <div class="fw-semibold">{{ $notif->title }}</div>
+                                            @endif
+                                            @if (!empty($notif->body))
+                                                <div class="small text-muted">{{ \Illuminate\Support\Str::limit($notif->body, 80) }}</div>
+                                            @endif
+                                        </div>
+                                        @if (\Illuminate\Support\Facades\Route::has('marketing.notifications.read'))
+                                            <form method="POST" action="{{ route('marketing.notifications.read', $notif->id) }}" class="m-0 flex-shrink-0">
+                                                @csrf
+                                                <button type="submit" class="btn btn-sm btn-outline-secondary py-0 px-1" title="{{ __('Mark read') }}">
+                                                    <i class="ti ti-check"></i>
+                                                </button>
+                                            </form>
+                                        @endif
+                                    </div>
+                                </div>
+                            @empty
+                                <div class="dropdown-item text-muted text-center py-3 small">
+                                    {{ __('No unread notifications') }}
+                                </div>
+                            @endforelse
+                        </div>
+                    </div>
+                </li>
+                @endif
                 <li class="dropdown pc-h-item" data-bs-toggle="tooltip" data-bs-original-title="{{__('Language')}}" data-bs-placement="bottom">
                     <a class="pc-head-link head-link-primary dropdown-toggle arrow-none me-0" data-bs-toggle="dropdown"
                         href="#" role="button" aria-haspopup="false" aria-expanded="false" >
@@ -91,8 +162,19 @@
                 <li class="dropdown pc-h-item header-user-profile">
                     <a class="pc-head-link head-link-primary dropdown-toggle arrow-none me-0" data-bs-toggle="dropdown"
                         href="#" role="button" aria-haspopup="false" aria-expanded="false">
-                        <span class="user-avtar overflow-hidden rounded-circle d-inline-block" style="width: 40px; height: 40px;">
-                            <img src="{{ $headerProfileImageUrl }}" alt="user-image" class="w-100 h-100" style="object-fit: cover; object-position: center;" />
+                        @php
+                            $profileFile = trim((string) ($users->profile ?? ''));
+                            $hasRealAvatar = $profileFile !== ''
+                                && $profileFile !== 'avatar.jpg'
+                                && file_exists(storage_path('app/public/upload/profile/' . $profileFile));
+                            $avatarInitial = mb_strtoupper(mb_substr(trim((string) ($users->name ?? 'U')), 0, 1));
+                        @endphp
+                        <span class="user-avtar overflow-hidden rounded-circle d-inline-flex align-items-center justify-content-center" style="width: 40px; height: 40px; background: #0f2942; color: #ffffff; font-weight: 700; font-size: 0.95rem;">
+                            @if ($hasRealAvatar)
+                                <img src="{{ $headerProfileImageUrl }}" alt="user-image" class="w-100 h-100" style="object-fit: cover; object-position: center;" />
+                            @else
+                                {{ $avatarInitial ?: 'U' }}
+                            @endif
                         </span>
                         <span>
                             <i class="ti ti-user-check"></i>

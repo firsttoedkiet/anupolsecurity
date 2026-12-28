@@ -35,8 +35,8 @@
                                 {{ Form::text('name', old('name'), ['class' => 'form-control', 'placeholder' => __('Enter Name'), 'required' => 'required']) }}
                             </div>
                             <div class="form-group col-md-4 col-lg-4">
-                                {{ Form::label('email', __('Email'), ['class' => 'form-label']) }}<span class="text-danger">*</span>
-                                {{ Form::text('email', old('email'), ['class' => 'form-control', 'placeholder' => __('Enter email'), 'required' => 'required']) }}
+                                {{ Form::label('email', __('Email'), ['class' => 'form-label']) }}
+                                {{ Form::text('email', old('email'), ['class' => 'form-control', 'placeholder' => __('Enter email') . ' (' . __('Optional') . ')']) }}
                             </div>
                             <div class="form-group col-md-4 col-lg-4">
                                 {{ Form::label('phone_number', __('Phone Number'), ['class' => 'form-label']) }}<span class="text-danger">*</span>
@@ -55,6 +55,40 @@
                             <div class="form-group col-md-4 col-lg-4">
                                 {{ Form::label('tax_id', __('เลขประจำตัวผู้เสียภาษี'), ['class' => 'form-label']) }}
                                 {{ Form::text('tax_id', old('tax_id'), ['class' => 'form-control', 'placeholder' => __('Enter tax ID')]) }}
+                            </div>
+                            <div class="form-group col-md-4 col-lg-4">
+                                {{ Form::label('contact_person', __('ผู้ติดต่อประสานงาน'), ['class' => 'form-label']) }}
+                                {{ Form::text('contact_person', old('contact_person'), ['class' => 'form-control', 'placeholder' => __('ชื่อผู้ติดต่อ')]) }}
+                            </div>
+                            <div class="form-group col-md-4 col-lg-4">
+                                {{ Form::label('contact_phone', __('เบอร์ผู้ติดต่อ'), ['class' => 'form-label']) }}
+                                {{ Form::text('contact_phone', old('contact_phone'), ['class' => 'form-control', 'placeholder' => __('เบอร์โทรศัพท์ผู้ติดต่อ')]) }}
+                            </div>
+                            <div class="form-group col-md-4 col-lg-4">
+                                {{ Form::label('authorized_signatory_name', __('ผู้มีอำนาจลงนาม'), ['class' => 'form-label']) }}
+                                {{ Form::text('authorized_signatory_name', old('authorized_signatory_name'), ['class' => 'form-control', 'placeholder' => __('ชื่อผู้มีอำนาจลงนาม')]) }}
+                            </div>
+                            <div class="form-group col-md-4 col-lg-4">
+                                {{ Form::label('authorized_signatory_title', __('ตำแหน่งผู้มีอำนาจลงนาม'), ['class' => 'form-label']) }}
+                                {{ Form::text('authorized_signatory_title', old('authorized_signatory_title'), ['class' => 'form-control', 'placeholder' => __('ตำแหน่ง')]) }}
+                            </div>
+                            <div class="form-group col-md-4 col-lg-4">
+                                {{ Form::label('billing_day', __('วันวางบิล (1-31)'), ['class' => 'form-label']) }}
+                                {{ Form::number('billing_day', old('billing_day'), ['class' => 'form-control', 'min' => 1, 'max' => 31, 'placeholder' => '25']) }}
+                            </div>
+                            <div class="form-group col-md-4 col-lg-4">
+                                {{ Form::label('billing_cycle', __('รอบการวางบิล'), ['class' => 'form-label']) }}
+                                {!! Form::select('billing_cycle', [
+                                    '' => __('Select Billing Cycle'),
+                                    'monthly' => __('รายเดือน'),
+                                    'biweekly' => __('ทุก 2 สัปดาห์'),
+                                    'quarterly' => __('รายไตรมาส'),
+                                    'yearly' => __('รายปี'),
+                                ], old('billing_cycle'), ['class' => 'form-control basic-select hidesearch']) !!}
+                            </div>
+                            <div class="form-group col-md-4 col-lg-4">
+                                {{ Form::label('billing_condition', __('เงื่อนไขการวางบิล'), ['class' => 'form-label']) }}
+                                {{ Form::textarea('billing_condition', old('billing_condition'), ['class' => 'form-control', 'rows' => '1', 'placeholder' => __('รายละเอียดเงื่อนไขการวางบิล')]) }}
                             </div>
                             <div class="form-group col-md-4 col-lg-4">
                                 {{ Form::label('parameter_zone_id', __('Define Zone'), ['class' => 'form-label']) }}

@@ -128,6 +128,7 @@ if (!function_exists('settingsKeys')) {
             'twilio_from_number' => '',
 
             'contract' => '',
+            'marketing_stale_deal_days' => (int) config('marketing.stale_deal_days', 14),
 
             'rate_fine' => '0',
             'rate_hourly' => '0',
@@ -401,8 +402,8 @@ if (!function_exists('settingsById')) {
 
         config(
             [
-                'captcha.secret' => $settings['recaptcha_key'],
-                'captcha.sitekey' => $settings['recaptcha_secret'],
+                'captcha.secret' => $settings['recaptcha_secret'],
+                'captcha.sitekey' => $settings['recaptcha_key'],
                 'options' => [
                     'timeout' => 30,
                 ],
@@ -410,6 +411,33 @@ if (!function_exists('settingsById')) {
         );
 
         return $settings;
+    }
+}
+
+if (!function_exists('marketingStaleDealDays')) {
+    function marketingStaleDealDays(?int $parentId = null): int
+    {
+        $default = max(1, (int) config('marketing.stale_deal_days', 14));
+        if (!\Illuminate\Support\Facades\Schema::hasTable('settings')) {
+            return $default;
+        }
+
+        $resolvedParentId = $parentId ?? (\Auth::check() ? (int) parentId() : 1);
+        $raw = DB::table('settings')
+            ->where('name', 'marketing_stale_deal_days')
+            ->where('parent_id', $resolvedParentId)
+            ->value('value');
+
+        if ($raw === null || $raw === '') {
+            $raw = DB::table('settings')
+                ->where('name', 'marketing_stale_deal_days')
+                ->where('parent_id', 1)
+                ->value('value');
+        }
+
+        $days = is_numeric($raw) ? (int) $raw : $default;
+
+        return ($days >= 1 && $days <= 365) ? $days : $default;
     }
 }
 
@@ -1351,8 +1379,18 @@ if (!function_exists('getQuotationPrefix')) {
     function getQuotationPrefix()
     {
         $buddhistYear = (int) date('Y') + 543;
+        $parentId = (int) parentId();
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('document_sequences')) {
+            $seq = app(\App\Services\Marketing\DocumentSequenceService::class)
+                ->nextNumber($parentId, 'quotation', 'QT', (string) $buddhistYear, 5);
+            if (preg_match('/-(\d+)$/', $seq, $m)) {
+                return $buddhistYear . '/' . str_pad($m[1], 5, '0', STR_PAD_LEFT);
+            }
+        }
+
         $prefix = $buddhistYear . '/';
-        $latest = \App\Models\Quotation::where('parent_id', parentId())
+        $latest = \App\Models\Quotation::where('parent_id', $parentId)
             ->where('quotation_prefix_id', 'like', $prefix . '%')
             ->orderBy('id', 'desc')
             ->first();
@@ -2462,7 +2500,30 @@ if (!function_exists('NewPermission')) {
             ['name' => 'manage security employment contract', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'create security employment contract', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'edit security employment contract', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
+            ['name' => 'show security employment contract', 'guard_name' => 'web', 'roles' => ['owner', 'manager', 'Marketing', 'Operations', 'CEO']],
             ['name' => 'delete security employment contract', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
+
+            // Marketing Workflow & v24 Cross-Department Permissions
+            ['name' => 'manage marketing dashboard', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'CEO', 'super admin']],
+            ['name' => 'manage marketing workspace', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'CEO', 'super admin']],
+            ['name' => 'manage new site handoff', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'Operations', 'super admin']],
+            ['name' => 'manage role handover', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'manage minimum wage rate', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'manage op site survey', 'guard_name' => 'web', 'roles' => ['owner', 'Operations', 'super admin']],
+            ['name' => 'manage patrol site survey', 'guard_name' => 'web', 'roles' => ['owner', 'Patrol', 'Operations', 'super admin']],
+            ['name' => 'review quotation as marketing manager', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing Manager', 'super admin']],
+            ['name' => 'review security employment contract as marketing manager', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing Manager', 'super admin']],
+            ['name' => 'approve quotation', 'guard_name' => 'web', 'roles' => ['owner', 'CEO', 'super admin']],
+            ['name' => 'approve security employment contract', 'guard_name' => 'web', 'roles' => ['owner', 'CEO', 'super admin']],
+            ['name' => 'manage lead pipeline', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'view billing status', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'Finance', 'super admin']],
+            ['name' => 'export marketing report', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'CEO', 'super admin']],
+            ['name' => 'manage document template', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'revise marketing document', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'void marketing document', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'manage contract addendum', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'renew security contract', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'show site survey info', 'guard_name' => 'web', 'roles' => ['owner', 'manager', 'Marketing', 'Operations', 'Patrol']],
             ['name' => 'manage employment confirmation', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'create employment confirmation', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'edit employment confirmation', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
@@ -2578,6 +2639,10 @@ if (!function_exists('NewPermission')) {
             ['name' => 'create stock', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'edit stock', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'delete stock', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
+            ['name' => 'view stock cost price', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
+            ['name' => 'count stock', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
+            ['name' => 'verify stock count', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
+            ['name' => 'allow negative stock', 'guard_name' => 'web', 'roles' => ['owner']],
 
             // Stock Category Permissions
             ['name' => 'manage stock category', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
@@ -2608,12 +2673,15 @@ if (!function_exists('NewPermission')) {
             ['name' => 'create purchase request', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'edit purchase request', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'delete purchase request', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
+            ['name' => 'approve purchase request', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
 
             // Purchase Order Permissions
             ['name' => 'manage purchase order', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'create purchase order', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'edit purchase order', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'delete purchase order', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
+            ['name' => 'approve purchase order', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
+            ['name' => 'approve emergency purchase order', 'guard_name' => 'web', 'roles' => ['owner']],
 
             // Goods Receipt Permissions
             ['name' => 'manage goods receipt', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
@@ -2862,6 +2930,29 @@ if (!function_exists('NewPermission')) {
             ['name' => 'edit website quote request', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'show website quote request', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
             ['name' => 'delete website quote request', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],
+
+            // Marketing Workflow (Wave 0)
+            ['name' => 'manage marketing dashboard', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'manage marketing workspace', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'CEO', 'super admin']],
+            ['name' => 'manage new site handoff', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'Operations', 'super admin']],
+            ['name' => 'manage role handover', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'manage minimum wage rate', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'manage op site survey', 'guard_name' => 'web', 'roles' => ['owner', 'Operations', 'super admin']],
+            ['name' => 'manage patrol site survey', 'guard_name' => 'web', 'roles' => ['owner', 'Patrol', 'Operations', 'super admin']],
+            ['name' => 'review quotation as marketing manager', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing Manager', 'super admin']],
+            ['name' => 'review security employment contract as marketing manager', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing Manager', 'super admin']],
+            ['name' => 'approve quotation', 'guard_name' => 'web', 'roles' => ['owner', 'CEO', 'super admin']],
+            ['name' => 'approve security employment contract', 'guard_name' => 'web', 'roles' => ['owner', 'CEO', 'super admin']],
+            ['name' => 'manage contract addendum', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'renew security contract', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'revise marketing document', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'void marketing document', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'manage lead pipeline', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'view billing status', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'export marketing report', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'manage document template', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'show security employment contract', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
+            ['name' => 'show site survey info', 'guard_name' => 'web', 'roles' => ['owner', 'Marketing', 'super admin']],
 
             // List of event participants (รายชื่อผู้เข้าร่วมกิจกรรม)
             ['name' => 'manage list of event participants', 'guard_name' => 'web', 'roles' => ['owner', 'manager']],

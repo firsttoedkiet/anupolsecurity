@@ -127,13 +127,15 @@ class PayRoll extends Model
         $otPayPerDay = (float) (optional($guardModel)->ot_pay_per_day ?? 0);
         $rateOt = (float) ($settings['rate_ot'] ?? 0);
 
+        $rates = app(\App\Services\HrPayrollPolicy::class)->rates((int) $this->parent_id, (string) $this->end_date);
         $calc = app(GuardPayrollBracketEarningsService::class)->computeFromAttendanceRows(
             $rows,
             $payPerDay,
             $otPayPerDay,
             $rateOt,
             (string) $this->start_date,
-            (string) $this->end_date
+            (string) $this->end_date,
+            $rates?->social
         );
 
         $grossSalary = $calc['gross_salary'];
@@ -164,7 +166,8 @@ class PayRoll extends Model
         $manualEarnings = app(GuardPayrollSlipManualLinesService::class)->totalManualEarnings($this);
         $whtAmt = app(GuardPayrollWithholdingTaxService::class)->amount(
             $grossSalary + $otPay + $manualEarnings,
-            $deductWithholdingTax
+            $deductWithholdingTax,
+            $rates?->tax
         );
 
         $return['social_security'] = $socialAmt;

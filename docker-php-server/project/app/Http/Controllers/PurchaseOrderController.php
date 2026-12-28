@@ -5,9 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\PurchaseRequest;
+use App\Models\StockItem;
+use App\Models\Vendor;
+use App\Services\GoodsReceiptService;
 use App\Services\PurchaseOrderService;
 use App\Services\PurchaseOrderSignatureImageService;
+use App\Services\WarehouseApprovalGuardService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
@@ -15,7 +20,9 @@ class PurchaseOrderController extends Controller
 {
     public function __construct(
         protected PurchaseOrderService $purchaseOrderService,
-        protected PurchaseOrderSignatureImageService $purchaseOrderSignatureImageService
+        protected PurchaseOrderSignatureImageService $purchaseOrderSignatureImageService,
+        protected WarehouseApprovalGuardService $approvalGuardService,
+        protected GoodsReceiptService $goodsReceiptService
     ) {
     }
     public function index(Request $request)
@@ -47,7 +54,15 @@ class PurchaseOrderController extends Controller
                     return redirect()->route('purchase-order.create-from-pr')->with('error', __('ไม่พบใบขอสั่งซื้อ'));
                 }
             }
-            return view('purchase-order.create', compact('pr'));
+            $vendors = Schema::hasTable('vendors') ? Vendor::forDropdown(parentId())->toArray() : [];
+            $stockItems = StockItem::where('parent_id', parentId())
+                ->orderBy('name')
+                ->get(['id', 'equipment_code', 'name', 'size', 'unit_price']);
+            if (!\Auth::user()->can('view stock cost price') && !\Auth::user()->can('create purchase order')) {
+                $stockItems->each(fn ($item) => $item->unit_price = 0);
+            }
+
+            return view('purchase-order.create', compact('pr', 'vendors', 'stockItems'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
     }
@@ -70,6 +85,9 @@ class PurchaseOrderController extends Controller
         if (\Auth::user()->can('create purchase order')) {
             $validator = \Validator::make($request->all(), [
                 'to' => 'required|string|max:500',
+                'vendor_id' => 'nullable|integer',
+                'is_emergency' => 'sometimes|boolean',
+                'emergency_reason' => 'required_if:is_emergency,1|nullable|string|max:2000',
                 'order_date' => 'required|date',
                 'is_vat_applicable' => 'sometimes|boolean',
                 'delivery_date' => 'nullable|date',
@@ -86,8 +104,10 @@ class PurchaseOrderController extends Controller
                 'items.*.unit_price' => 'required|numeric|min:0',
             ]);
             if ($validator->fails()) {
-                return redirect()->back()->with('error', $validator->getMessageBag()->first());
+                return redirect()->back()->with('error', $validator->getMessageBag()->first())->withInput();
             }
+
+            $isEmergency = $request->boolean('is_emergency');
 
             $po = new PurchaseOrder();
             $po->document_no = PurchaseOrder::generateDocumentNo(parentId());
@@ -102,10 +122,19 @@ class PurchaseOrderController extends Controller
             $po->proposer = $request->proposer;
             $po->store_address = $request->store_address;
             $po->store_phone = $request->store_phone;
-            $po->status = 'draft';
+            $po->status = $isEmergency ? 'emergency_pending_approval' : 'draft';
             $po->parent_id = parentId();
             $po->created_by = \Auth::id();
-            if ($request->filled('purchase_request_id')) {
+            if (Schema::hasColumn('purchase_orders', 'vendor_id')) {
+                $po->setAttribute('vendor_id', $request->filled('vendor_id') ? (int) $request->vendor_id : null);
+            }
+            if (Schema::hasColumn('purchase_orders', 'is_emergency')) {
+                $po->setAttribute('is_emergency', $isEmergency);
+            }
+            if (Schema::hasColumn('purchase_orders', 'emergency_reason')) {
+                $po->setAttribute('emergency_reason', $isEmergency ? $request->emergency_reason : null);
+            }
+            if (!$isEmergency && $request->filled('purchase_request_id')) {
                 try {
                     $prId = decrypt($request->purchase_request_id);
                     $pr = PurchaseRequest::where('parent_id', parentId())->where('status', 'submitted')->find($prId);
@@ -128,6 +157,10 @@ class PurchaseOrderController extends Controller
                     $item->stock_item_id = $row['stock_item_id'];
                 }
                 $item->save();
+            }
+
+            if ($isEmergency) {
+                return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('สร้างใบสั่งซื้อฉุกเฉินเรียบร้อย (รอการอนุมัติย้อนหลัง)'));
             }
 
             return redirect()->route('purchase-order.edit', encrypt($po->id))->with('success', __('สร้างใบสั่งซื้อเรียบร้อย'));
@@ -180,6 +213,12 @@ class PurchaseOrderController extends Controller
         }
 
         try {
+            $this->approvalGuardService->assertCanSign($po, 'order_approver', (int) \Auth::id());
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage())->withInput();
+        }
+
+        try {
             $this->purchaseOrderSignatureImageService->syncInlineSignatures($po, $request);
         } catch (ValidationException $e) {
             return redirect()->back()->with('error', $e->validator->errors()->first('signature') ?? __('ข้อมูลลายเซ็นไม่ถูกต้อง'))->withInput();
@@ -189,10 +228,13 @@ class PurchaseOrderController extends Controller
         if (!$this->purchaseOrderSignatureImageService->hasApproverSignature($po)) {
             return redirect()->back()->with('error', __('กรุณาลงลายเซ็นผู้อนุมัติ'))->withInput();
         }
+        $this->approvalGuardService->recordSigner($po, 'order_approver', (int) \Auth::id());
         $po->status = 'submitted';
         $po->save();
 
-        $this->purchaseOrderService->recordExpenseOnApproval($po->fresh());
+        $freshPo = $po->fresh();
+        $this->purchaseOrderService->recordExpenseOnApproval($freshPo);
+        $this->purchaseOrderService->recordVendorItemPrices($freshPo);
 
         return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ส่งเอกสารเรียบร้อย'));
     }
@@ -205,7 +247,15 @@ class PurchaseOrderController extends Controller
             if ($po->status !== 'draft') {
                 return redirect()->route('purchase-order.show', encrypt($po->id))->with('error', __('ไม่สามารถแก้ไขได้'));
             }
-            return view('purchase-order.edit', compact('po'));
+            $vendors = Schema::hasTable('vendors') ? Vendor::forDropdown(parentId())->toArray() : [];
+            $stockItems = StockItem::where('parent_id', parentId())
+                ->orderBy('name')
+                ->get(['id', 'equipment_code', 'name', 'size', 'unit_price']);
+            if (!\Auth::user()->can('view stock cost price') && !\Auth::user()->can('create purchase order')) {
+                $stockItems->each(fn ($item) => $item->unit_price = 0);
+            }
+
+            return view('purchase-order.edit', compact('po', 'vendors', 'stockItems'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
     }
@@ -249,6 +299,9 @@ class PurchaseOrderController extends Controller
             $po->proposer = $request->proposer;
             $po->store_address = $request->store_address;
             $po->store_phone = $request->store_phone;
+            if (Schema::hasColumn('purchase_orders', 'vendor_id')) {
+                $po->setAttribute('vendor_id', $request->filled('vendor_id') ? (int) $request->vendor_id : null);
+            }
             $po->save();
 
             $po->items()->delete();
@@ -299,6 +352,95 @@ class PurchaseOrderController extends Controller
             return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ปฏิเสธคำขอเรียบร้อย'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
+    }
+
+    public function approveEmergency($id)
+    {
+        if (!\Auth::user()->can('approve emergency purchase order')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $id = decrypt($id);
+        $po = PurchaseOrder::with('items')->where('parent_id', parentId())->findOrFail($id);
+        if ($po->status !== 'emergency_pending_approval') {
+            return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
+        }
+
+        try {
+            $this->approvalGuardService->assertCanSign($po, 'order_approver', (int) \Auth::id());
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        $this->approvalGuardService->recordSigner($po, 'order_approver', (int) \Auth::id());
+        if (Schema::hasColumn('purchase_orders', 'emergency_approved_by')) {
+            $po->setAttribute('emergency_approved_by', (int) \Auth::id());
+        }
+        if (Schema::hasColumn('purchase_orders', 'emergency_approved_at')) {
+            $po->setAttribute('emergency_approved_at', now());
+        }
+        $po->status = 'submitted';
+        $po->save();
+
+        $freshPo = $po->fresh();
+        $this->purchaseOrderService->recordExpenseOnApproval($freshPo);
+        $this->purchaseOrderService->recordVendorItemPrices($freshPo);
+
+        return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('อนุมัติใบสั่งซื้อฉุกเฉินเรียบร้อย'));
+    }
+
+    public function confirmReceived($id)
+    {
+        if (!\Auth::user()->can('edit goods receipt') && !\Auth::user()->can('edit purchase order')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $id = decrypt($id);
+        $po = PurchaseOrder::with('items')->where('parent_id', parentId())->findOrFail($id);
+
+        try {
+            $gr = $this->goodsReceiptService->confirmFromPurchaseOrder($po, (int) \Auth::id());
+
+            return redirect()->route('goods-receipt.show', encrypt($gr->id))->with('success', __('ยืนยันรับของจากใบสั่งซื้อเรียบร้อย'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function closePartial(Request $request, $id)
+    {
+        if (!\Auth::user()->can('approve purchase order')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $validator = \Validator::make($request->all(), [
+            'closed_reason' => 'required|string|max:2000',
+        ], [
+            'closed_reason.required' => __('กรุณาระบุเหตุผลการปิดใบสั่งซื้อแบบรับไม่ครบ'),
+        ]);
+        if ($validator->fails()) {
+            return redirect()->back()->with('error', $validator->getMessageBag()->first());
+        }
+
+        $id = decrypt($id);
+        $po = PurchaseOrder::where('parent_id', parentId())->findOrFail($id);
+        if (!in_array($po->status, ['submitted', 'emergency_pending_approval'], true)) {
+            return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
+        }
+
+        if (Schema::hasColumn('purchase_orders', 'closed_reason')) {
+            $po->setAttribute('closed_reason', $request->closed_reason);
+        }
+        if (Schema::hasColumn('purchase_orders', 'closed_by')) {
+            $po->setAttribute('closed_by', (int) \Auth::id());
+        }
+        if (Schema::hasColumn('purchase_orders', 'closed_at')) {
+            $po->setAttribute('closed_at', now());
+        }
+        $po->status = 'closed';
+        $po->save();
+
+        return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ปิดใบสั่งซื้อแบบรับไม่ครบเรียบร้อย'));
     }
 
     public function print($id)

@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <title>{{ __('Quotation') }} - {{ $quotation->quotation_prefix_id }}</title>
+    @include('marketing.partials.print-style')
     <style>
         body { font-family: "DejaVu Sans", "Sarabun", sans-serif; font-size: 11px; color: #000; }
         .header { display: table; width: 100%; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 2px solid #000; }

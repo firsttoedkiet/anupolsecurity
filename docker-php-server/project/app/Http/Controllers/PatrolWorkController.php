@@ -20,6 +20,23 @@ class PatrolWorkController extends Controller
     ) {
     }
 
+    private function isRestrictedPatrolUser(): bool
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return false;
+        }
+        $type = strtolower(trim((string) ($user->type ?? '')));
+        if (in_array($type, ['super admin', 'owner', 'manager', 'operations'], true)) {
+            return false;
+        }
+        if ($user->can('manage user') || $user->can('manage op site survey')) {
+            return false;
+        }
+
+        return $type === 'patrol' || $user->hasRole('Patrol') || $user->hasRole('Test - Patrol');
+    }
+
     public function index(Request $request): View|RedirectResponse
     {
         $user = auth()->user();
@@ -48,13 +65,19 @@ class PatrolWorkController extends Controller
         $filters = array_filter([
             'date_from' => $validated['date_from'] ?? null,
             'date_to' => $validated['date_to'] ?? null,
-            'user_id' => isset($validated['user_id']) ? (int) $validated['user_id'] : null,
+            'user_id' => $this->isRestrictedPatrolUser()
+                ? (int) $user->id
+                : (isset($validated['user_id']) ? (int) $validated['user_id'] : null),
             'client_location_id' => isset($validated['client_location_id']) ? (int) $validated['client_location_id'] : null,
         ], fn ($v) => $v !== null && $v !== '');
 
         $perPage = (int) config('patrol.list_per_page', 10);
         $parentId = parentId();
         $data = $this->patrolWorkService->buildIndexPageData($parentId, $filters, $perPage);
+
+        if ($this->isRestrictedPatrolUser() && isset($data['staffUsers'])) {
+            $data['staffUsers'] = collect($data['staffUsers'])->filter(fn ($u) => (int) ($u->id ?? 0) === (int) $user->id)->values();
+        }
 
         return view('patrol-work.index', $data);
     }
@@ -87,7 +110,9 @@ class PatrolWorkController extends Controller
         $filters = array_filter([
             'date_from' => $validated['date_from'] ?? null,
             'date_to' => $validated['date_to'] ?? null,
-            'user_id' => isset($validated['user_id']) ? (int) $validated['user_id'] : null,
+            'user_id' => $this->isRestrictedPatrolUser()
+                ? (int) $user->id
+                : (isset($validated['user_id']) ? (int) $validated['user_id'] : null),
             'client_location_id' => isset($validated['client_location_id']) ? (int) $validated['client_location_id'] : null,
         ], fn ($v) => $v !== null && $v !== '');
 
@@ -120,6 +145,9 @@ class PatrolWorkController extends Controller
         if ($visit === null || $visit->check_in_at === null) {
             return redirect()->route('patrol-work.index')->with('error', __('Record not found.'));
         }
+        if ($this->isRestrictedPatrolUser() && (int) $visit->user_id !== (int) $user->id) {
+            return redirect()->route('patrol-work.index')->with('error', __('Permission Denied.'));
+        }
 
         $date = $visit->check_in_at->timezone(config('app.timezone'))->format('Y-m-d');
 
@@ -138,6 +166,10 @@ class PatrolWorkController extends Controller
             && ! $user->can('create patrol work')
         ) {
             return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        if ($this->isRestrictedPatrolUser() && $userId !== (int) $user->id) {
+            return redirect()->route('patrol-work.index')->with('error', __('Permission Denied.'));
         }
 
         $data = $this->patrolWorkService->buildDayDetailPageData(parentId(), $userId, $date);

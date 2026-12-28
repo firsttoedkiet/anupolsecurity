@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Client;
 use App\Models\GuardType;
 use App\Models\Quotation;
 use App\Models\QuotationItem;
+use App\Models\User;
 use App\Services\QuotationSignatureImageService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
@@ -43,8 +46,111 @@ class QuotationController extends Controller
         $guardTypes = GuardType::where('parent_id', parentId())->orderBy('id')->get()->pluck('name', 'id')->prepend('', __('Select Position'));
         $workingDayOptions = quotationWorkingDayOptions();
         $workingHoursOptions = quotationWorkingHoursOptions();
+        $clients = $this->clientsForQuotationSelect(parentId());
+        $sourceSurvey = null;
+        $surveyPrefill = null;
+        if (request()->filled('survey')) {
+            $sourceSurvey = \App\Models\SiteSurveyInfo::with(['client.user'])
+                ->where('parent_id', parentId())
+                ->where('id', (int) request()->query('survey'))
+                ->first();
 
-        return view('quotation.create', compact('guardTypes', 'workingDayOptions', 'workingHoursOptions'));
+            if ($sourceSurvey) {
+                $totalGuards = max(0, (int) ($sourceSurvey->guard_headcount ?? 0));
+                $dayCount = 0;
+                $nightCount = 0;
+                $shiftStr = (string) ($sourceSurvey->shift_info ?? '');
+                if (preg_match('/กลางวัน\D*(\d+)/u', $shiftStr, $dm)) {
+                    $dayCount = (int) $dm[1];
+                }
+                if (preg_match('/กลางคืน\D*(\d+)/u', $shiftStr, $nm)) {
+                    $nightCount = (int) $nm[1];
+                }
+                if ($dayCount === 0 && $nightCount === 0 && $totalGuards > 0) {
+                    $dayCount = (int) ceil($totalGuards / 2);
+                    $nightCount = max(0, $totalGuards - $dayCount);
+                }
+                $resolvedTotal = $dayCount + $nightCount;
+
+                // Pick best default guard position from GuardType list
+                $defaultPositionId = null;
+                foreach ($guardTypes as $gtId => $gtName) {
+                    if (empty($gtId)) {
+                        continue;
+                    }
+                    if ($defaultPositionId === null) {
+                        $defaultPositionId = $gtId;
+                    }
+                    if (str_contains((string) $gtName, 'รักษาความปลอดภัย') || str_contains((string) $gtName, 'รปภ')) {
+                        $defaultPositionId = $gtId;
+                        break;
+                    }
+                }
+
+                // Build equipment rows from survey structured items or equipment_notes
+                $prefillEquipments = [];
+                if (is_array($sourceSurvey->equipment_items) && count($sourceSurvey->equipment_items) > 0) {
+                    $stockIds = collect($sourceSurvey->equipment_items)->pluck('stock_item_id')->filter()->all();
+                    $stockMap = !empty($stockIds)
+                        ? \App\Models\StockItem::whereIn('id', $stockIds)->get()->keyBy('id')
+                        : collect();
+                    foreach ($sourceSurvey->equipment_items as $eqItem) {
+                        $si = !empty($eqItem['stock_item_id']) ? $stockMap->get((int) $eqItem['stock_item_id']) : null;
+                        $eqName = $si ? $si->name : trim((string) ($eqItem['name'] ?? ''));
+                        if ($eqName === '') {
+                            continue;
+                        }
+                        $qty = max(1, (int) ($eqItem['quantity'] ?? 1));
+                        $unit = trim((string) ($eqItem['unit'] ?? 'ชิ้น')) ?: 'ชิ้น';
+                        $prefillEquipments[] = [
+                            'item' => $eqName,
+                            'qty' => $qty . ' ' . $unit,
+                            'remarks' => 'อ้างอิงจากใบสำรวจ ' . ($sourceSurvey->survey_no ?: ('SUR-' . $sourceSurvey->id)),
+                        ];
+                    }
+                } elseif (!empty($sourceSurvey->equipment_notes)) {
+                    $parts = array_values(array_filter(array_map('trim', preg_split('/[,;\n]+/', (string) $sourceSurvey->equipment_notes))));
+                    foreach ($parts as $part) {
+                        $eqName = $part;
+                        $eqQty = '1 ชุด';
+                        if (preg_match('/^(.*?)\s+(\d+\s*[^\d]*)$/u', $part, $em)) {
+                            $eqName = trim($em[1]);
+                            $eqQty = trim($em[2]);
+                        }
+                        $prefillEquipments[] = [
+                            'item' => $eqName,
+                            'qty' => $eqQty,
+                            'remarks' => 'อ้างอิงจากใบสำรวจ',
+                        ];
+                    }
+                }
+
+                $noteLines = array_filter([
+                    'อ้างอิงใบสำรวจหน้างาน: ' . ($sourceSurvey->survey_no ?: ('SUR-' . $sourceSurvey->id)),
+                    $sourceSurvey->shift_info ? ('กะการทำงาน: ' . $sourceSurvey->shift_info) : null,
+                    $sourceSurvey->special_points ? ('จุดพิเศษหน้างาน: ' . $sourceSurvey->special_points) : null,
+                    $sourceSurvey->survey_result_notes ? ('หมายเหตุสายตรวจ: ' . $sourceSurvey->survey_result_notes) : null,
+                ]);
+
+                $surveyPrefill = [
+                    'client_user_id' => $sourceSurvey->client?->user_id ?? 0,
+                    'customer_name' => $sourceSurvey->establishment_name ?: ($sourceSurvey->client?->user?->name ?? ''),
+                    'office_address' => $sourceSurvey->client?->address ?: ($sourceSurvey->location ?? ''),
+                    'work_location' => $sourceSurvey->location ?? '',
+                    'contact_person' => $sourceSurvey->employer_representative ?: ($sourceSurvey->contact_person ?: ($sourceSurvey->client?->contact_person ?? '')),
+                    'email' => $sourceSurvey->client?->user?->email ?? '',
+                    'tax_id' => $sourceSurvey->client?->tax_id ?? '',
+                    'notes' => implode("\n", $noteLines),
+                    'position_id' => $defaultPositionId,
+                    'day_shift_count' => $dayCount,
+                    'night_shift_count' => $nightCount,
+                    'total_count' => $resolvedTotal,
+                    'equipment_rows' => $prefillEquipments,
+                ];
+            }
+        }
+
+        return view('quotation.create', compact('guardTypes', 'workingDayOptions', 'workingHoursOptions', 'clients', 'sourceSurvey', 'surveyPrefill'));
     }
 
     public function store(Request $request)
@@ -56,6 +162,8 @@ class QuotationController extends Controller
         $validator = \Validator::make($request->all(), [
             'quotation_date' => 'required',
             'customer_name' => 'required',
+            'client_id' => 'nullable|integer',
+            'company_profile_version_id' => 'nullable|integer',
             'vat_included' => 'nullable|boolean',
             'images' => 'nullable|array',
             'images.*' => 'image|max:5120',
@@ -65,19 +173,38 @@ class QuotationController extends Controller
             return redirect()->back()->with('error', $validator->getMessageBag()->first());
         }
 
+        $clientUserId = (int) $request->input('client_id', 0);
+        $clientUser = null;
+        $clientProfile = null;
+        if ($clientUserId > 0) {
+            $clientUser = User::where('id', $clientUserId)->where('type', 'client')->first();
+            if ($clientUser) {
+                $clientProfile = Client::where('user_id', $clientUser->id)->first();
+            } else {
+                $clientUserId = 0;
+            }
+        }
+
         $quotation = new Quotation();
         $quotation->quotation_prefix_id = getQuotationPrefix();
-        $quotation->client_id = 0;
+        // NOTE: quotations.client_id stores users.id (users.type = 'client')
+        $quotation->client_id = $clientUserId;
         $quotation->quotation_date = $request->quotation_date;
-        $quotation->customer_name = $request->customer_name;
-        $quotation->office_address = $request->office_address;
+        $quotation->customer_name = $request->filled('customer_name') ? $request->customer_name : ($clientUser->name ?? '');
+        $quotation->office_address = $request->filled('office_address') ? $request->office_address : ($clientProfile->address ?? null);
         $quotation->work_location = $request->work_location;
-        $quotation->email = $request->email;
-        $quotation->tax_id = $request->tax_id;
-        $quotation->contact_person = $request->contact_person;
+        $quotation->email = $request->filled('email') ? $request->email : ($clientUser->email ?? null);
+        $quotation->tax_id = $request->filled('tax_id') ? $request->tax_id : ($clientProfile->tax_id ?? null);
+        $quotation->contact_person = $request->filled('contact_person') ? $request->contact_person : ($clientProfile->contact_person ?? null);
         $quotation->location_type = $request->location_type;
         $quotation->branch_detail = $request->branch_detail;
         $quotation->notes = $request->notes;
+        if ($request->filled('site_survey_info_id') && Schema::hasColumn('quotations', 'site_survey_info_id')) {
+            $quotation->site_survey_info_id = (int) $request->input('site_survey_info_id');
+        }
+        if ($request->filled('company_profile_version_id') && Schema::hasColumn('quotations', 'company_profile_version_id')) {
+            $quotation->company_profile_version_id = (int) $request->input('company_profile_version_id');
+        }
         for ($i = 1; $i <= 4; $i++) {
             $quotation->{'footer_note_' . $i} = $request->input('footer_note_' . $i);
         }
@@ -116,6 +243,18 @@ class QuotationController extends Controller
                     'price_per_month' => $request->price_per_month[$key] ?? 0,
                 ]);
             }
+        }
+
+        if (!empty($quotation->site_survey_info_id) && Schema::hasColumn('site_survey_infos', 'quotation_id')) {
+            \App\Models\SiteSurveyInfo::where('id', $quotation->site_survey_info_id)
+                ->where('parent_id', parentId())
+                ->update(['quotation_id' => $quotation->id]);
+        }
+
+        if (\Illuminate\Support\Facades\Route::has('marketing.v24.quotation.show')) {
+            return redirect()
+                ->route('marketing.v24.quotation.show', $quotation->id)
+                ->with('success', __('สร้างใบเสนอราคาเรียบร้อยแล้ว — กดส่งหัวหน้าการตลาดตรวจสอบได้ที่แถบด้านขวา'));
         }
 
         return redirect()->route('quotation.index')->with('success', __('Quotation successfully created.'));
@@ -230,8 +369,9 @@ class QuotationController extends Controller
         $guardTypes = GuardType::where('parent_id', parentId())->orderBy('id')->get()->pluck('name', 'id')->prepend('', __('Select Position'));
         $workingDayOptions = quotationWorkingDayOptions();
         $workingHoursOptions = quotationWorkingHoursOptions();
+        $clients = $this->clientsForQuotationSelect(parentId());
 
-        return view('quotation.edit', compact('quotation', 'guardTypes', 'workingDayOptions', 'workingHoursOptions'));
+        return view('quotation.edit', compact('quotation', 'guardTypes', 'workingDayOptions', 'workingHoursOptions', 'clients'));
     }
 
     public function update(Request $request, $id)
@@ -243,6 +383,8 @@ class QuotationController extends Controller
         $validator = \Validator::make($request->all(), [
             'quotation_date' => 'required',
             'customer_name' => 'required',
+            'client_id' => 'nullable|integer',
+            'company_profile_version_id' => 'nullable|integer',
             'vat_included' => 'nullable|boolean',
             'images' => 'nullable|array',
             'images.*' => 'image|max:5120',
@@ -254,6 +396,15 @@ class QuotationController extends Controller
 
         $id = Crypt::decrypt($id);
         $quotation = Quotation::findOrFail($id);
+        if ($request->has('client_id')) {
+            $clientUserId = (int) $request->input('client_id', 0);
+            if ($clientUserId > 0 && User::where('id', $clientUserId)->where('type', 'client')->exists()) {
+                // NOTE: quotations.client_id stores users.id (users.type = 'client')
+                $quotation->client_id = $clientUserId;
+            } elseif ($clientUserId === 0) {
+                $quotation->client_id = 0;
+            }
+        }
         $quotation->quotation_date = $request->quotation_date;
         $quotation->customer_name = $request->customer_name;
         $quotation->office_address = $request->office_address;
@@ -264,6 +415,11 @@ class QuotationController extends Controller
         $quotation->location_type = $request->location_type;
         $quotation->branch_detail = $request->branch_detail;
         $quotation->notes = $request->notes;
+        if ($request->has('company_profile_version_id') && Schema::hasColumn('quotations', 'company_profile_version_id')) {
+            $quotation->company_profile_version_id = $request->filled('company_profile_version_id')
+                ? (int) $request->input('company_profile_version_id')
+                : null;
+        }
         for ($i = 1; $i <= 4; $i++) {
             $quotation->{'footer_note_' . $i} = $request->input('footer_note_' . $i);
         }
@@ -304,6 +460,12 @@ class QuotationController extends Controller
                     'price_per_month' => $request->price_per_month[$key] ?? 0,
                 ]);
             }
+        }
+
+        if (\Illuminate\Support\Facades\Route::has('marketing.v24.quotation.show')) {
+            return redirect()
+                ->route('marketing.v24.quotation.show', $quotation->id)
+                ->with('success', __('บันทึกการแก้ไขใบเสนอราคาเรียบร้อยแล้ว — สามารถกดส่งตรวจสอบได้ที่แถบด้านขวา'));
         }
 
         return redirect()->route('quotation.index')->with('success', __('Quotation successfully updated.'));
@@ -376,5 +538,23 @@ class QuotationController extends Controller
             }
         }
         return !empty($list) ? $list : null;
+    }
+
+    /**
+     * Clients list with both users.id (stored in quotations.client_id) and clients.id (for summary-json auto-fill).
+     */
+    private function clientsForQuotationSelect(int $parentId)
+    {
+        return Client::with('users')
+            ->where('parent_id', $parentId)
+            ->get()
+            ->filter(static fn (Client $c) => $c->users !== null)
+            ->map(static fn (Client $c) => (object) [
+                'client_id' => (int) $c->id,
+                'user_id' => (int) $c->user_id,
+                'name' => (string) $c->users->name,
+            ])
+            ->sortBy('name')
+            ->values();
     }
 }

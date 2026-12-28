@@ -1,0 +1,187 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\StockCount;
+use App\Models\StockCountItem;
+use App\Models\StockItem;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+
+class StockCountService
+{
+    public function __construct(
+        protected StockMovementService $stockMovementService
+    ) {
+    }
+
+    /**
+     * Create a new StockCount snapshot for all items in the warehouse.
+     */
+    public function createCount(int $warehouseId, ?string $countDate, ?int $warehouseKeeperId, int $parentId, int $createdBy): StockCount
+    {
+        return DB::transaction(function () use ($warehouseId, $countDate, $warehouseKeeperId, $parentId, $createdBy) {
+            $count = StockCount::create([
+                'parent_id' => $parentId,
+                'count_no' => StockCount::generateCountNo($parentId),
+                'warehouse_id' => $warehouseId,
+                'count_date' => $countDate ?: now()->toDateString(),
+                'status' => 'draft',
+                'warehouse_keeper_id' => $warehouseKeeperId,
+                'created_by' => $createdBy,
+            ]);
+
+            $items = StockItem::where('parent_id', $parentId)
+                ->where('warehouse_id', $warehouseId)
+                ->orderBy('id')
+                ->get();
+
+            foreach ($items as $item) {
+                StockCountItem::create([
+                    'stock_count_id' => $count->id,
+                    'stock_item_id' => $item->id,
+                    'system_qty' => (int) $item->quantity,
+                    'counted_qty' => null,
+                    'diff_qty' => 0,
+                ]);
+            }
+
+            return $count->fresh('items.stockItem');
+        }, 3);
+    }
+
+    /**
+     * Record blind count quantities. Enforces counted_by !== warehouse_keeper_id.
+     * Does NOT modify stock_items.quantity until level-2 verify().
+     *
+     * @param array<int, array<string, mixed>> $items keyed by stock_count_item_id or list containing id/stock_count_item_id
+     * @throws InvalidArgumentException
+     */
+    public function recordCount(StockCount $count, array $items, int $userId): StockCount
+    {
+        return DB::transaction(function () use ($count, $items, $userId) {
+            $locked = StockCount::with('items')->lockForUpdate()->findOrFail($count->id);
+
+            if (!in_array($locked->status, ['draft', 'rejected'], true)) {
+                throw new InvalidArgumentException('ไม่สามารถบันทึกผลนับซ้ำในสถานะปัจจุบันได้');
+            }
+
+            if ($locked->warehouse_keeper_id !== null && (int) $locked->warehouse_keeper_id === $userId) {
+                throw new InvalidArgumentException('ผู้ดูแลคลังไม่สามารถเป็นผู้ตรวจนับสินค้าของคลังตนเองได้');
+            }
+
+            foreach ($locked->items as $countItem) {
+                $payload = $items[$countItem->id] ?? null;
+                if ($payload === null) {
+                    foreach ($items as $row) {
+                        if (is_array($row) && (int) ($row['id'] ?? $row['stock_count_item_id'] ?? 0) === (int) $countItem->id) {
+                            $payload = $row;
+                            break;
+                        }
+                    }
+                }
+
+                if ($payload === null || !array_key_exists('counted_qty', $payload) || $payload['counted_qty'] === '' || $payload['counted_qty'] === null) {
+                    continue;
+                }
+
+                $countedQty = (int) $payload['counted_qty'];
+                if ($countedQty < 0) {
+                    throw new InvalidArgumentException('จำนวนที่นับได้ต้องไม่ติดลบ');
+                }
+
+                $countItem->counted_qty = $countedQty;
+                $countItem->diff_qty = $countedQty - (int) $countItem->system_qty;
+                $countItem->adjustment_reason = $payload['adjustment_reason'] ?? $countItem->adjustment_reason;
+                $countItem->save();
+            }
+
+            $locked->counted_by = $userId;
+            $locked->counted_at = now();
+            $locked->status = 'counted';
+            $locked->save();
+
+            return $locked->fresh('items.stockItem');
+        }, 3);
+    }
+
+    /**
+     * Level-2 verification. Enforces verified_by !== counted_by and verified_by !== created_by.
+     * Adjusts stock_items.quantity ONLY here via StockMovementService::adjust().
+     *
+     * @throws InvalidArgumentException
+     */
+    public function verify(StockCount $count, int $userId): StockCount
+    {
+        return DB::transaction(function () use ($count, $userId) {
+            $locked = StockCount::with('items')->lockForUpdate()->findOrFail($count->id);
+
+            if ($locked->status !== 'counted') {
+                throw new InvalidArgumentException('ต้องอยู่ในสถานะนับแล้วก่อนทำการตรวจสอบยืนยัน');
+            }
+
+            if ($locked->counted_by !== null && (int) $locked->counted_by === $userId) {
+                throw new InvalidArgumentException('ผู้ตรวจนับไม่สามารถยืนยันผลตรวจนับของตนเองได้');
+            }
+
+            if ($locked->created_by !== null && (int) $locked->created_by === $userId) {
+                throw new InvalidArgumentException('ผู้สร้างใบตรวจนับไม่สามารถยืนยันรายการของตนเองได้');
+            }
+
+            $sortedItems = $locked->items->sortBy('stock_item_id')->values();
+            foreach ($sortedItems as $countItem) {
+                if ($countItem->counted_qty === null) {
+                    continue;
+                }
+
+                $reason = $countItem->adjustment_reason ?: ('ตรวจนับสต็อก ' . $locked->count_no);
+                $this->stockMovementService->adjust(
+                    (int) $countItem->stock_item_id,
+                    (int) $countItem->counted_qty,
+                    $reason,
+                    (int) $locked->parent_id,
+                    $userId,
+                    'CNT ' . $locked->count_no,
+                    'stock_count',
+                    (int) $locked->id
+                );
+            }
+
+            $locked->verified_by = $userId;
+            $locked->verified_at = now();
+            $locked->status = 'verified';
+            $locked->save();
+
+            return $locked->fresh('items.stockItem');
+        }, 3);
+    }
+
+    /**
+     * Reject a counted sheet and send back for recount.
+     *
+     * @throws InvalidArgumentException
+     */
+    public function reject(StockCount $count, int $userId, string $reason): StockCount
+    {
+        $trimmed = trim($reason);
+        if ($trimmed === '') {
+            throw new InvalidArgumentException('กรุณาระบุเหตุผลการปฏิเสธ');
+        }
+
+        return DB::transaction(function () use ($count, $userId, $trimmed) {
+            $locked = StockCount::lockForUpdate()->findOrFail($count->id);
+
+            if ($locked->status !== 'counted') {
+                throw new InvalidArgumentException('สามารถปฏิเสธได้เฉพาะใบตรวจนับที่นับแล้วเท่านั้น');
+            }
+
+            $locked->status = 'rejected';
+            $locked->reject_reason = $trimmed;
+            $locked->verified_by = $userId;
+            $locked->verified_at = now();
+            $locked->save();
+
+            return $locked;
+        }, 3);
+    }
+}

@@ -32,6 +32,11 @@
                 </div>
             </div>
 
+            <div class="alert alert-light border d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 d-print-none">
+                <div class="small"><i class="ti ti-route text-primary me-1"></i> <strong>Workflow สำรวจหน้างาน (MK ↔ OP ↔ สายตรวจ):</strong> สถานะปัจจุบัน <span class="badge bg-primary">{{ $record->status }}</span></div>
+                <a href="{{ route('marketing.v24.survey.show', $record->id) }}" class="btn btn-sm btn-primary">เปิดจัดการในหน้า Workflow →</a>
+            </div>
+
             <style>
                 .ssi-doc-wrapper {
                     font-family: 'Sarabun', 'TH Sarabun New', sans-serif;

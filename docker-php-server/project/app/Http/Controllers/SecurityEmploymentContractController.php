@@ -2,14 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Client;
 use App\Models\GuardType;
 use App\Models\SecurityEmploymentContract;
 use App\Services\InvoiceNewService;
 use App\Services\SecurityEmploymentContractAutoSignedPdfService;
 use App\Services\SecurityEmploymentContractService;
 use App\Services\SecurityEmploymentContractSignatureImageService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class SecurityEmploymentContractController extends Controller
@@ -57,12 +63,13 @@ class SecurityEmploymentContractController extends Controller
 
         $contractorSignatoryUsers = $this->securityEmploymentContractService->contractorSignatoryUsers(parentId());
         $employerClients = $this->securityEmploymentContractService->employerClientsForSelect(parentId());
+        $employerClientRecords = Client::with('users')->where('parent_id', parentId())->get()->keyBy('user_id');
         $selectedEmployerClientId = null;
         $guardTypes = GuardType::where('parent_id', parentId())->orderBy('id')->pluck('name', 'id');
         $workingHoursOptions = quotationWorkingHoursOptions();
 
         return view('employment-contract.create', compact(
-            'contract', 'contractorSignatoryUsers', 'employerClients', 'selectedEmployerClientId',
+            'contract', 'contractorSignatoryUsers', 'employerClients', 'employerClientRecords', 'selectedEmployerClientId',
             'guardTypes', 'workingHoursOptions'
         ));
     }
@@ -145,9 +152,10 @@ class SecurityEmploymentContractController extends Controller
         }
 
         $contract = $this->findContract($security_employment_contract);
-        $contract->load(['items', 'employerClientLocation']);
+        $contract->load(['items', 'employerClientLocation', 'client', 'parentContract', 'renewals']);
+        $copyClients = Client::with('users')->where('parent_id', parentId())->get();
 
-        return view('employment-contract.show', compact('contract'));
+        return view('employment-contract.show', compact('contract', 'copyClients'));
     }
 
     public function edit(string $security_employment_contract)
@@ -164,12 +172,13 @@ class SecurityEmploymentContractController extends Controller
 
         $contractorSignatoryUsers = $this->securityEmploymentContractService->contractorSignatoryUsers(parentId());
         $employerClients = $this->securityEmploymentContractService->employerClientsForSelect(parentId());
+        $employerClientRecords = Client::with('users')->where('parent_id', parentId())->get()->keyBy('user_id');
         $selectedEmployerClientId = $this->securityEmploymentContractService->resolveEmployerClientIdFromContract($contract, parentId());
         $guardTypes = GuardType::where('parent_id', parentId())->orderBy('id')->pluck('name', 'id');
         $workingHoursOptions = quotationWorkingHoursOptions();
 
         return view('employment-contract.edit', compact(
-            'contract', 'contractorSignatoryUsers', 'employerClients', 'selectedEmployerClientId',
+            'contract', 'contractorSignatoryUsers', 'employerClients', 'employerClientRecords', 'selectedEmployerClientId',
             'guardTypes', 'workingHoursOptions'
         ));
     }
@@ -312,6 +321,384 @@ class SecurityEmploymentContractController extends Controller
         return response()->json(
             $this->securityEmploymentContractService->employerSiteOptionsJson($clientId, parentId())
         );
+    }
+
+    /**
+     * MK-02 AC1: Copy a master contract for a selected client without mutating the master.
+     */
+    public function copyMaster(Request $request, string $id)
+    {
+        if (!\Auth::user()->can('create security employment contract')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $source = $this->findContractByIdOrEncrypted($id);
+        $source->load('items');
+
+        $targetClientId = $request->input('client_id');
+        $targetClient = null;
+        if ($targetClientId !== null && $targetClientId !== '') {
+            $targetClient = Client::with('users')
+                ->where('parent_id', parentId())
+                ->findOrFail((int) $targetClientId);
+        }
+
+        $clone = DB::transaction(function () use ($source, $targetClient) {
+            $newContract = $source->replicate([
+                'contract_no',
+                'invoice_new_id',
+                'signed_attachment',
+                'client_draft_pdf_path',
+                'postal_tracking_no',
+                'postal_carrier',
+                'sent_date',
+                'signed_received_date',
+                'employer_signature',
+                'contractor_signature',
+                'employer_witness_signature',
+                'contractor_witness_signature',
+            ]);
+            $newContract->contract_no = $this->nextUniqueContractNo(parentId());
+            $newContract->parent_contract_id = $source->id;
+            $newContract->status = SecurityEmploymentContract::STATUS_DRAFT;
+            $newContract->is_master_copy = false;
+            $newContract->created_by = (int) \Auth::id();
+            $newContract->updated_by = (int) \Auth::id();
+
+            if ($targetClient) {
+                $newContract->client_id = $targetClient->id;
+                $newContract->employer_company_name = $targetClient->users->name ?? $newContract->employer_company_name;
+                $newContract->employer_address = $targetClient->address ?: $newContract->employer_address;
+                $newContract->employer_rep_name = $targetClient->authorized_signatory_name ?: $newContract->employer_rep_name;
+                $newContract->employer_rep_title = $targetClient->authorized_signatory_title ?: $newContract->employer_rep_title;
+            }
+
+            $newContract->save();
+
+            foreach ($source->items as $item) {
+                $newItem = $item->replicate();
+                $newItem->contract_id = $newContract->id;
+                $newItem->save();
+            }
+
+            return $newContract;
+        });
+
+        return redirect()->route('security-employment-contract.show', encrypt($clone->id))
+            ->with('success', __('คัดลอกสัญญาจากต้นฉบับเรียบร้อย'));
+    }
+
+    /**
+     * MK-05 AC1: 1-Click Renew contract for the next period without mutating the original.
+     */
+    public function renew(Request $request, string $id)
+    {
+        if (!\Auth::user()->can('create security employment contract') && !\Auth::user()->can('renew security contract')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $source = $this->findContractByIdOrEncrypted($id);
+        $source->load('items');
+
+        $months = (int) ($request->input('renewal_period_months') ?: ($source->renewal_period_months ?: 12));
+        $startDate = $source->contract_end_date
+            ? Carbon::parse($source->contract_end_date)->addDay()
+            : Carbon::today();
+        $endDate = $startDate->copy()->addMonths($months)->subDay();
+
+        $renewed = DB::transaction(function () use ($source, $months, $startDate, $endDate) {
+            $newContract = $source->replicate([
+                'contract_no',
+                'invoice_new_id',
+                'signed_attachment',
+                'client_draft_pdf_path',
+                'postal_tracking_no',
+                'postal_carrier',
+                'sent_date',
+                'signed_received_date',
+                'employer_signature',
+                'contractor_signature',
+                'employer_witness_signature',
+                'contractor_witness_signature',
+            ]);
+            $newContract->contract_no = $this->nextUniqueContractNo(parentId());
+            $newContract->parent_contract_id = $source->id;
+            $newContract->contract_date = Carbon::today();
+            $newContract->contract_start_date = $startDate;
+            $newContract->contract_end_date = $endDate;
+            $newContract->renewal_period_months = $months;
+            $newContract->status = SecurityEmploymentContract::STATUS_DRAFT;
+            $newContract->is_master_copy = false;
+            $newContract->created_by = (int) \Auth::id();
+            $newContract->updated_by = (int) \Auth::id();
+            $newContract->save();
+
+            foreach ($source->items as $item) {
+                $newItem = $item->replicate();
+                $newItem->contract_id = $newContract->id;
+                $newItem->save();
+            }
+
+            return $newContract;
+        });
+
+        return redirect()->route('security-employment-contract.show', encrypt($renewed->id))
+            ->with('success', __('ต่ออายุสัญญาเรียบร้อย'));
+    }
+
+    /**
+     * MK-02 AC4: Upload customer draft PDF (client_draft_pdf_path) and/or signed PDF (reuse signed_attachment).
+     */
+    public function uploadAttachments(Request $request, string $id)
+    {
+        if (!\Auth::user()->can('edit security employment contract')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $contract = $this->findContractByIdOrEncrypted($id);
+
+        $validator = \Validator::make($request->all(), [
+            'client_draft_pdf' => 'nullable|file|mimes:pdf|max:10240',
+            'signed_attachment' => 'nullable|file|mimes:pdf|max:10240',
+        ]);
+        if ($validator->fails()) {
+            return redirect()->back()->with('error', $validator->errors()->first());
+        }
+
+        if ($request->hasFile('client_draft_pdf')) {
+            $file = $request->file('client_draft_pdf');
+            $filename = 'draft_' . $contract->id . '_' . Str::uuid() . '.pdf';
+            $path = $file->storeAs('upload/employment-contract/drafts', $filename, 'public');
+            $contract->client_draft_pdf_path = $path;
+        }
+
+        if ($request->hasFile('signed_attachment')) {
+            $file = $request->file('signed_attachment');
+            $filename = 'signed_' . $contract->id . '_' . Str::uuid() . '.pdf';
+            $path = $file->storeAs('upload/employment-contract/signed', $filename, 'public');
+            $contract->signed_attachment = $path;
+        }
+
+        $contract->updated_by = (int) \Auth::id();
+        $contract->save();
+
+        return redirect()->back()->with('success', __('อัปโหลดไฟล์แนบสัญญาเรียบร้อย'));
+    }
+
+    public function downloadAttachment(string $id, string $type)
+    {
+        if (!\Auth::user()->can('manage security employment contract') && !\Auth::user()->can('show security employment contract')) {
+            abort(403);
+        }
+
+        $contract = $this->findContractByIdOrEncrypted($id);
+        $path = $type === 'draft' ? $contract->client_draft_pdf_path : $contract->signed_attachment;
+        if (!$path) {
+            abort(404);
+        }
+
+        /** @var \Illuminate\Filesystem\FilesystemAdapter $disk */
+        $disk = Storage::disk('public');
+        if (!$disk->exists($path)) {
+            abort(404);
+        }
+
+        return $disk->download($path, $type . '-contract-' . $contract->id . '.pdf');
+    }
+
+    /**
+     * MK-02 AC4: Save postal tracking info for sending/receiving physical contract.
+     */
+    public function updateTracking(Request $request, string $id)
+    {
+        if (!\Auth::user()->can('edit security employment contract')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $contract = $this->findContractByIdOrEncrypted($id);
+
+        $validator = \Validator::make($request->all(), [
+            'postal_tracking_no' => 'nullable|string|max:100',
+            'postal_carrier' => 'nullable|string|max:100',
+            'sent_date' => 'nullable|date',
+            'signed_received_date' => 'nullable|date',
+        ]);
+        if ($validator->fails()) {
+            return redirect()->back()->with('error', $validator->errors()->first());
+        }
+
+        $contract->postal_tracking_no = $request->input('postal_tracking_no');
+        $contract->postal_carrier = $request->input('postal_carrier');
+        $contract->sent_date = $request->input('sent_date') ?: null;
+        $contract->signed_received_date = $request->input('signed_received_date') ?: null;
+        $contract->updated_by = (int) \Auth::id();
+        $contract->save();
+
+        return redirect()->back()->with('success', __('บันทึกข้อมูลการจัดส่งไปรษณีย์เรียบร้อย'));
+    }
+
+    /**
+     * MK-03 AC1: Confirm/publish contract, auto-create PersonnelRequest,
+     * and notify Operations & HR via UserNotificationService.
+     */
+    public function confirmAndOpenSite(Request $request, string $id)
+    {
+        if (
+            !\Auth::user()->can('edit security employment contract')
+            && !\Auth::user()->can('create security employment contract')
+            && !\Auth::user()->can('manage security employment contract')
+        ) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => __('Permission Denied.')], 403);
+            }
+
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $contract = $this->findContractByIdOrEncrypted($id);
+        $contract->load(['items', 'client']);
+
+        $personnelRequest = DB::transaction(function () use ($contract, $request) {
+            $contract->status = SecurityEmploymentContract::STATUS_PUBLISHED;
+            $contract->updated_by = (int) \Auth::id();
+            $contract->save();
+
+            $totalGuards = (int) $contract->items->sum(function ($item) {
+                $total = (int) ($item->total_count ?? 0);
+                if ($total > 0) {
+                    return $total;
+                }
+
+                return (int) ($item->day_shift_count ?? 0) + (int) ($item->night_shift_count ?? 0);
+            });
+            if ($totalGuards <= 0) {
+                $totalGuards = (int) ($contract->guard_count ?? 0);
+            }
+
+            $shiftInfo = $request->input('shift_info');
+            if (!$shiftInfo) {
+                $shiftInfo = $contract->items
+                    ->pluck('working_hours')
+                    ->filter()
+                    ->unique()
+                    ->implode(', ');
+            }
+
+            $wageRate = $request->input('wage_rate');
+            if ($wageRate === null || $wageRate === '') {
+                $firstItem = $contract->items->first();
+                $wageRate = $firstItem ? $firstItem->price_per_person : null;
+            }
+
+            $prData = [
+                'parent_id' => $contract->parent_id,
+                'client_id' => $contract->client_id,
+                'client_location_id' => $contract->employer_client_location_id,
+                'document_date' => now()->toDateString(),
+                'requester_first_name' => (string) (\Auth::user()->name ?? 'Marketing'),
+                'requester_last_name' => (string) ($request->input('requester_last_name', '-')),
+                'requester_department' => 'Marketing',
+                'qty_security_guard_male' => (int) $request->input('qty_security_guard_male', $totalGuards),
+                'qty_security_guard_female' => (int) $request->input('qty_security_guard_female', 0),
+                'required_date' => $contract->contract_start_date?->toDateString(),
+            ];
+
+            if (Schema::hasColumn('personnel_requests', 'security_employment_contract_id')) {
+                $prData['security_employment_contract_id'] = $contract->id;
+            }
+            if (Schema::hasColumn('personnel_requests', 'site_survey_info_id') && $request->filled('site_survey_info_id')) {
+                $prData['site_survey_info_id'] = (int) $request->input('site_survey_info_id');
+            }
+            if (Schema::hasColumn('personnel_requests', 'shift_info')) {
+                $prData['shift_info'] = $shiftInfo ?: null;
+            }
+            if (Schema::hasColumn('personnel_requests', 'wage_rate')) {
+                $prData['wage_rate'] = $wageRate !== null && $wageRate !== '' ? (float) $wageRate : null;
+            }
+            if (Schema::hasColumn('personnel_requests', 'status')) {
+                $prData['status'] = (string) $request->input('pr_status', 'pending');
+            }
+
+            return \App\Models\PersonnelRequest::create($prData);
+        });
+
+        if (class_exists(\App\Services\Marketing\UserNotificationService::class) && Schema::hasTable('user_notifications')) {
+            try {
+                $notifService = app(\App\Services\Marketing\UserNotificationService::class);
+                $actionUrl = \Illuminate\Support\Facades\Route::has('marketing.handoff.index')
+                    ? route('marketing.handoff.index')
+                    : route('security-employment-contract.show', encrypt($contract->id));
+                $title = __('New site opened from contract');
+                $body = __('Contract :no has been confirmed and opened a new site (PR #:pr).', [
+                    'no' => $contract->contract_no,
+                    'pr' => $personnelRequest->id,
+                ]);
+
+                $notifService->sendToRole(
+                    (int) $contract->parent_id,
+                    'Operations',
+                    'new_site_opened',
+                    $title,
+                    $body,
+                    $actionUrl,
+                    SecurityEmploymentContract::class,
+                    (int) $contract->id
+                );
+                $notifService->sendToRole(
+                    (int) $contract->parent_id,
+                    'HR',
+                    'new_site_opened',
+                    $title,
+                    $body,
+                    $actionUrl,
+                    SecurityEmploymentContract::class,
+                    (int) $contract->id
+                );
+            } catch (\Throwable $e) {
+                Log::warning('Failed to dispatch new site open notifications to OP/HR', [
+                    'contract_id' => $contract->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => __('Contract confirmed and site opened.'),
+                'contract' => $contract->fresh(),
+                'personnel_request' => $personnelRequest,
+            ]);
+        }
+
+        return redirect()->back()->with('success', __('ยืนยันสัญญาและเปิดหน่วยงานเรียบร้อย (สร้างใบขอกำลังพล #:id)', ['id' => $personnelRequest->id]));
+    }
+
+    private function nextUniqueContractNo(int $parentId): string
+    {
+        $beYear = (int) date('Y') + 543;
+        if (
+            class_exists(\App\Services\Marketing\DocumentSequenceService::class)
+            && Schema::hasTable('document_sequences')
+        ) {
+            return app(\App\Services\Marketing\DocumentSequenceService::class)
+                ->nextNumber($parentId, 'security_employment_contract', "A.N.P. {$beYear} / ", (string) $beYear);
+        }
+
+        $no = SecurityEmploymentContract::generateContractNo($parentId);
+        if (SecurityEmploymentContract::where('parent_id', $parentId)->where('contract_no', $no)->exists()) {
+            $no = sprintf('A.N.P. %d / %05d', $beYear, random_int(10000, 99999));
+        }
+
+        return $no;
+    }
+
+    private function findContractByIdOrEncrypted(string $idOrEncrypted): SecurityEmploymentContract
+    {
+        if (ctype_digit($idOrEncrypted)) {
+            return SecurityEmploymentContract::where('parent_id', parentId())->findOrFail((int) $idOrEncrypted);
+        }
+
+        return $this->findContract($idOrEncrypted);
     }
 
     private function findContract(string $encryptedId): SecurityEmploymentContract

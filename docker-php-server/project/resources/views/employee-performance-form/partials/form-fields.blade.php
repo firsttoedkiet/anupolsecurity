@@ -120,7 +120,7 @@
             <tr>
                 <th style="width:3rem;">#</th>
                 <th>{{ __('epf_criteria_title') }}</th>
-                <th style="width:12rem;">{{ __('epf_criteria_score') }}</th>
+                <th>น้ำหนัก (%)</th><th style="width:12rem;">{{ __('epf_criteria_score') }}</th>
             </tr>
         </thead>
         <tbody>
@@ -128,6 +128,7 @@
                 <tr>
                     <td class="text-center">{{ $idx + 1 }}</td>
                     <td>{{ __($key) }}</td>
+                    <td><input type="number" required min="0" max="100" name="weights[{{ $idx }}]" class="epf-weight form-control form-control-sm" value="{{ old("weights.$idx", $d['weights'][$idx] ?? 10) }}"></td>
                     <td>
                         {{ Form::select(
                             "criteria[{$idx}]",
@@ -290,31 +291,34 @@
         return 'D';
     }
     function recalc() {
-        var total = 0;
+        var total = 0, weightSum = 0;
         var full = true;
         document.querySelectorAll('select.epf-criterion').forEach(function (sel) {
             var v = sel.value;
+            var weight = Number(sel.closest('tr').querySelector('.epf-weight').value);
+            weightSum += weight;
             if (v === '' || v === null) {
                 full = false;
             } else {
-                total += parseInt(v, 10) || 0;
+                total += Number(v) * weight / 4;
             }
         });
         var te = document.getElementById('epf-total-preview');
         var ge = document.getElementById('epf-grade-preview');
         if (!te || !ge) return;
-        if (!full) {
-            te.value = '—';
+        if (!full || weightSum !== 100) {
+            te.value = weightSum === 100 ? '—' : 'น้ำหนักรวมต้องเป็น 100%';
             ge.value = '—';
             return;
         }
-        te.value = String(total);
-        ge.value = gradeFromTotal(total);
+        te.value = String(total) + ' / 100';
+        ge.value = gradeFromTotal(total * 0.4);
     }
     document.querySelectorAll('select.epf-criterion').forEach(function (sel) {
         sel.addEventListener('change', recalc);
         sel.addEventListener('input', recalc);
     });
+    document.querySelectorAll('.epf-weight').forEach(el => el.addEventListener('input', recalc));
     recalc();
 })();
 </script>

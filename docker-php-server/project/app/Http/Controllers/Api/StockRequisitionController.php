@@ -11,6 +11,8 @@ use App\Models\Warehouse;
 use App\Services\PatrolWorkService;
 use App\Services\StockMovementService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 
 class StockRequisitionController extends Controller
@@ -59,20 +61,26 @@ class StockRequisitionController extends Controller
             'name' => $w->name,
         ]);
 
+        $canManageStock = $user->can('manage stock');
         $stockItems = StockItem::with(['category', 'warehouse'])
             ->where('parent_id', $pid)
             ->whereNotNull('warehouse_id')
             ->orderBy('name')
             ->get()
-            ->map(fn ($i) => [
-                'id' => $i->id,
-                'warehouse_id' => $i->warehouse_id,
-                'equipment_code' => $i->equipment_code,
-                'name' => $i->name . ($i->size ? ' (' . $i->size . ')' : ''),
-                'unit_price' => (float) ($i->selling_price ?? 0),
-                'selling_price' => (float) ($i->selling_price ?? 0),
-                'quantity' => (int) $i->quantity,
-            ]);
+            ->map(function ($i) use ($canManageStock) {
+                $row = [
+                    'id' => $i->id,
+                    'warehouse_id' => $i->warehouse_id,
+                    'equipment_code' => $i->equipment_code,
+                    'name' => $i->name . ($i->size ? ' (' . $i->size . ')' : ''),
+                    'unit_price' => $i->effectiveGuardDeductPrice(),
+                    'selling_price' => $i->effectiveGuardDeductPrice(),
+                ];
+                if ($canManageStock) {
+                    $row['quantity'] = (int) $i->quantity;
+                }
+                return $row;
+            });
 
         $userDetails = $this->getRequesterDetails([$user->id]);
         $detail = $userDetails[$user->id] ?? ['position' => '-', 'affiliation' => '-'];
@@ -137,6 +145,11 @@ class StockRequisitionController extends Controller
         $req->warehouse_id = $request->input('warehouse_id');
         $req->requisition_date = $request->input('requisition_date') ?: now()->toDateString();
         $req->status = 'draft';
+        if (Schema::hasColumn('stock_requisitions', 'is_payroll_deductible')) {
+            $req->is_payroll_deductible = $request->has('is_payroll_deductible')
+                ? $request->boolean('is_payroll_deductible')
+                : ($request->input('purpose') !== 'new_unit');
+        }
         $req->parent_id = $pid;
         $req->created_by = $user->id;
         $req->save();
@@ -150,7 +163,7 @@ class StockRequisitionController extends Controller
             $ri->stock_item_id = $row['stock_item_id'];
             $ri->quantity = $row['quantity'];
             $ri->unit = $row['unit'] ?? 'ชิ้น';
-            $ri->unit_price = $item->selling_price ?? 0;
+            $ri->unit_price = $item ? $item->effectiveGuardDeductPrice() : 0;
             $ri->remark = $row['remark'] ?? null;
             $ri->save();
         }
@@ -469,7 +482,7 @@ class StockRequisitionController extends Controller
     public function managerDisburse(Request $request, $id)
     {
         $user = $request->user();
-        if (!in_array($user->type, ['owner', 'manager'])) {
+        if (!in_array($user->type, ['owner', 'manager']) && !$user->can('disburse stock requisition')) {
             return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
         }
 
@@ -479,36 +492,41 @@ class StockRequisitionController extends Controller
         if (!in_array($req->status, ['submitted', 'approved'])) {
             return response()->json(['success' => false, 'message' => 'สถานะไม่ถูกต้อง'], 400);
         }
-        if ($req->status === 'submitted' && !$req->signed_attachment) {
-            return response()->json(['success' => false, 'message' => 'กรุณาแนบเอกสารที่เซ็นแล้วก่อนจ่ายสินค้า'], 400);
-        }
 
         try {
-            foreach ($req->items as $item) {
-                $stockItem = StockItem::where('id', $item->stock_item_id)
-                    ->where('parent_id', $pid)
-                    ->where('warehouse_id', $req->warehouse_id)
-                    ->first();
-                if (!$stockItem) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'ไม่พบอุปกรณ์ ' . ($item->stockItem?->name ?? '') . ' ในคลังที่เลือก',
-                    ], 400);
+            $missingItemMessage = DB::transaction(function () use ($req, $pid, $user) {
+                foreach ($req->items as $item) {
+                    $stockItem = StockItem::where('id', $item->stock_item_id)
+                        ->where('parent_id', $pid)
+                        ->where('warehouse_id', $req->warehouse_id)
+                        ->first();
+                    if (!$stockItem) {
+                        return 'ไม่พบอุปกรณ์ ' . ($item->stockItem?->name ?? '') . ' ในคลังที่เลือก';
+                    }
+                    $this->stockMovementService->issue(
+                        $stockItem->id,
+                        $item->quantity,
+                        null,
+                        $pid,
+                        $user->id,
+                        $req->id,
+                        'ใบเบิก ' . $req->requisition_no
+                    );
                 }
-                $this->stockMovementService->issue(
-                    $stockItem->id,
-                    $item->quantity,
-                    null,
-                    $pid,
-                    $user->id,
-                    $req->id,
-                    'ใบเบิก ' . $req->requisition_no
-                );
+                $req->status = 'disbursed';
+                $req->disbursed_by = $user->id;
+                $req->disbursed_at = now();
+                $req->save();
+
+                return null;
+            });
+
+            if ($missingItemMessage !== null) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $missingItemMessage,
+                ], 400);
             }
-            $req->status = 'disbursed';
-            $req->disbursed_by = $user->id;
-            $req->disbursed_at = now();
-            $req->save();
 
             $req = StockRequisition::with(['warehouse', 'items.stockItem', 'disburser', 'receiver'])
                 ->find($req->id);

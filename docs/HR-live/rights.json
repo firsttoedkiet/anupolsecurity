@@ -1,0 +1,117 @@
+[
+  {
+    "role": "hr",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "k": "school",
+    "a": "HR-11 / v1 · QA14-school\nส่งโรงเรียนฝึก\tทดสอบ สายตรวจ (Patrol)\t25/12/2026\n\tรอพิจารณา\t\nยืนยันหลักฐาน"
+  },
+  {
+    "k": "sso",
+    "a": "HR-12 / v1 · QA14-sso\nแจ้งประกันสังคมเข้า/ออก\tทดสอบ สายตรวจ (Patrol)\t25/12/2026\n\tรอพิจารณา\t\nยืนยันหลักฐาน"
+  },
+  {
+    "role": "patrol",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "patrol",
+    "rows": [
+      "item-9",
+      "item-8",
+      "item-7",
+      "item-6",
+      "item-5",
+      "item-4",
+      "item-3",
+      "item-2"
+    ],
+    "alerts": [
+      "HR-6 · QA14-trial10",
+      "HR-4 · QA14-license60"
+    ]
+  },
+  {
+    "role": "patrol",
+    "path": "hr/records/2/print",
+    "status": 200,
+    "actual": "/hr/records/2/print"
+  },
+  {
+    "role": "patrol",
+    "path": "hr/records/7/print",
+    "status": 200,
+    "actual": "/hr/records/7/print"
+  },
+  {
+    "role": "patrol",
+    "path": "hr/records/8/print",
+    "status": 200,
+    "actual": "/hr/records/8/print"
+  },
+  {
+    "role": "op",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "op",
+    "rows": [
+      "item-4",
+      "item-3"
+    ],
+    "alerts": [
+      "HR-4 · QA14-license60"
+    ]
+  },
+  {
+    "role": "ceo",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "ceo",
+    "rows": [],
+    "alerts": []
+  },
+  {
+    "role": "finance",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "finance",
+    "rows": [],
+    "alerts": []
+  },
+  {
+    "role": "wh",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "wh",
+    "rows": [],
+    "alerts": []
+  },
+  {
+    "role": "mk",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "mk",
+    "rows": [],
+    "alerts": []
+  }
+]

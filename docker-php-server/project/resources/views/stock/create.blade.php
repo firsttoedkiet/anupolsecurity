@@ -7,11 +7,11 @@
         </div>
         <div class="form-group col-md-6">
             {{ Form::label('category_id', __('หมวดหมู่'), ['class' => 'form-label']) }}
-            {{ Form::select('category_id', $categories ?? [], null, ['class' => 'form-control form-select stock-category', 'placeholder' => __('Select')]) }}
+            {{ Form::select('category_id', $categories ?? [], null, ['class' => 'form-control form-select stock-category basic-select', 'placeholder' => __('Select')]) }}
         </div>
         <div class="form-group col-md-6">
             {{ Form::label('type', __('ประเภท'), ['class' => 'form-label']) }}
-            {{ Form::select('type', \App\Models\StockItem::$types, 'reusable', ['class' => 'form-control form-select']) }}
+            {{ Form::select('type', \App\Models\StockItem::$types, 'reusable', ['class' => 'form-control form-select basic-select']) }}
         </div>
         <div class="form-group col-md-6 stock-size-group" style="display: none;">
             {{ Form::label('size', __('ขนาด'), ['class' => 'form-label']) }}
@@ -19,7 +19,7 @@
         </div>
         <div class="form-group col-md-6">
             {{ Form::label('warehouse_id', __('คลัง'), ['class' => 'form-label']) }}
-            {{ Form::select('warehouse_id', $warehouses ?? [], null, ['class' => 'form-control form-select', 'placeholder' => __('Select')]) }}
+            {{ Form::select('warehouse_id', $warehouses ?? [], null, ['class' => 'form-control form-select basic-select', 'placeholder' => __('Select')]) }}
         </div>
         <div class="form-group col-md-6">
             {{ Form::label('brand_model', __('ยี่ห้อ / รุ่น'), ['class' => 'form-label']) }}
@@ -29,13 +29,23 @@
             {{ Form::label('quantity', __('จำนวน'), ['class' => 'form-label']) }}
             {{ Form::number('quantity', 0, ['class' => 'form-control', 'min' => 0]) }}
         </div>
-        <div class="form-group col-md-6">
-            {{ Form::label('unit_price', __('ราคาต่อหน่วย'), ['class' => 'form-label']) }}
-            {{ Form::number('unit_price', 0, ['class' => 'form-control', 'min' => 0, 'step' => '0.01']) }}
-        </div>
+        @if ($canViewCost ?? false)
+            <div class="form-group col-md-6">
+                {{ Form::label('unit_price', __('ราคาต้นทุนต่อหน่วย'), ['class' => 'form-label']) }}
+                {{ Form::number('unit_price', 0, ['class' => 'form-control', 'min' => 0, 'step' => '0.01']) }}
+            </div>
+        @endif
         <div class="form-group col-md-6">
             {{ Form::label('selling_price', __('ราคาขาย'), ['class' => 'form-label']) }}
             {{ Form::number('selling_price', 0, ['class' => 'form-control', 'min' => 0, 'step' => '0.01']) }}
+        </div>
+        <div class="form-group col-md-6">
+            {{ Form::label('guard_deduct_price', __('ราคาหักค่าชุดพนักงาน'), ['class' => 'form-label']) }}
+            {{ Form::number('guard_deduct_price', 0, ['class' => 'form-control', 'min' => 0, 'step' => '0.01']) }}
+        </div>
+        <div class="form-group col-md-6">
+            {{ Form::label('min_stock', __('จำนวนขั้นต่ำ (Min Stock)'), ['class' => 'form-label']) }}
+            {{ Form::number('min_stock', 0, ['class' => 'form-control', 'min' => 0]) }}
         </div>
         <div class="form-group col-md-12">
             {{ Form::label('description', __('รายละเอียด'), ['class' => 'form-label']) }}

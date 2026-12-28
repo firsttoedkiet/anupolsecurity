@@ -1048,4 +1048,38 @@ class SettingController extends Controller
 
         return redirect()->back()->with('success', 'Contract updated successfully.')->with('tab', 'contract');
     }
+
+    // ---------------------- Marketing Settings (MK-07) ----------------------
+    public function marketingData(Request $request)
+    {
+        $user = \Auth::user();
+        if (
+            !$user
+            || (
+                !$user->can('manage general settings')
+                && !$user->can('manage marketing pipeline')
+                && !$user->can('manage marketing dashboard')
+            )
+        ) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $validator = \Validator::make($request->all(), [
+            'marketing_stale_deal_days' => 'required|integer|min:1|max:365',
+        ]);
+
+        if ($validator->fails()) {
+            return redirect()->back()->with('error', $validator->messages()->first())->with('tab', 'marketing_settings');
+        }
+
+        \DB::insert(
+            'INSERT INTO settings (`value`, `name`, `parent_id`) VALUES (?, ?, ?)
+        ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)',
+            [(string) ((int) $request->marketing_stale_deal_days), 'marketing_stale_deal_days', parentId()]
+        );
+
+        return redirect()->back()
+            ->with('success', __('Marketing settings updated successfully.'))
+            ->with('tab', 'marketing_settings');
+    }
 }

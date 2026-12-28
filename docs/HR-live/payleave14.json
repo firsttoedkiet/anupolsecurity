@@ -1,0 +1,63 @@
+[
+  {
+    "role": "owner",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "patrol",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "patrol",
+    "id": 791,
+    "status": 200
+  },
+  {
+    "role": "patrol",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "patrol",
+    "id": 792,
+    "status": 200
+  },
+  {
+    "role": "patrol",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "patrol",
+    "id": 793,
+    "status": 200
+  },
+  {
+    "role": "op",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "op",
+    "id": 793,
+    "status": 200
+  },
+  {
+    "role": "hr",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  },
+  {
+    "role": "hr",
+    "id": 793,
+    "status": 200
+  }
+]

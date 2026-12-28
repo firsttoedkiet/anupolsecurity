@@ -81,7 +81,7 @@
                             <tr><td width="40">{{ $i + 1 }}</td><td>{{ __($key) }}</td><td width="80">{{ $d['criteria'][$i] ?? '—' }}</td></tr>
                         @endforeach
                     </table>
-                    <p><strong>{{ __('epf_total_score') }}:</strong> {{ $form->criteria_total_score ?? '—' }} &nbsp; <strong>{{ __('epf_grade') }}:</strong> {{ $form->criteria_grade ?? '—' }}</p>
+                    <p><strong>{{ __('epf_total_score') }}:</strong> {{ $form->criteria_total_score === null ? '—' : ($form->evaluation_data['weighted_percent'] ?? $form->criteria_total_score * 2.5).' / 100' }} &nbsp; <strong>{{ __('epf_grade') }}:</strong> {{ $form->criteria_grade ?? '—' }}</p>
 
                     <h6>{{ __('epf_comments') }} / {{ __('epf_training') }}</h6>
                     <p class="mb-2">{{ $d['additional_comments'] ?: '—' }}</p>

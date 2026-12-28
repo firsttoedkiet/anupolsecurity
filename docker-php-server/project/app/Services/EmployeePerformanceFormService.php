@@ -58,7 +58,22 @@ class EmployeePerformanceFormService
         ];
     }
 
-    public static function gradeFromTotal(int $total): string
+    public static function weightedPercent(array $scores, array $weights): float
+    {
+        if (count($scores) !== count($weights) || array_sum($weights) != 100) {
+            throw new \InvalidArgumentException('Weights must add up to 100.');
+        }
+        $sum = 0;
+        foreach (array_values($scores) as $index => $score) {
+            if ($score < 0 || $score > 100 || $weights[$index] < 0) {
+                throw new \InvalidArgumentException('Invalid weighted score.');
+            }
+            $sum += $score * $weights[$index];
+        }
+        return round($sum / 100, 2);
+    }
+
+    public static function gradeFromTotal(float $total): string
     {
         if ($total >= 31) {
             return 'A';
@@ -169,6 +184,8 @@ class EmployeePerformanceFormService
             'permanent_appointment_scheduled_date' => ['nullable', 'date'],
             'criteria' => ['nullable', 'array', 'max:' . EmployeePerformanceForm::CRITERIA_COUNT],
             'criteria.*' => $scoreRule,
+            'weights' => ['sometimes', 'array', 'size:10'],
+            'weights.*' => ['required', 'integer', 'between:0,100'],
             'attendance.late_times' => ['nullable', 'string', 'max:32'],
             'attendance.late_hours' => ['nullable', 'string', 'max:32'],
             'attendance.sick_times' => ['nullable', 'string', 'max:32'],
@@ -212,6 +229,25 @@ class EmployeePerformanceFormService
             'approvals.md.date' => ['nullable', 'string', 'max:64'],
         ]);
 
+        $validator->after(function ($validator) use ($input) {
+            if (!$validator->errors()->isNotEmpty() && isset($input['weights'])
+                && (array_keys($input['weights']) !== range(0, 9) || array_sum($input['weights']) != 100)) {
+                $validator->errors()->add('weights', 'น้ำหนักทั้ง 10 ข้อต้องรวมเป็น 100%');
+            }
+            if ($validator->errors()->isNotEmpty() || empty($input['probation_from'])) {
+                return;
+            }
+            $start = \Carbon\CarbonImmutable::parse($input['probation_from'])->startOfDay();
+            foreach (['probation_to', 'probation_end_date'] as $field) {
+                if (empty($input[$field])) {
+                    continue;
+                }
+                $end = \Carbon\CarbonImmutable::parse($input[$field])->startOfDay();
+                if ($end->lt($start) || $end->gt($start->addDays(119))) {
+                    $validator->errors()->add($field, 'นับวันเริ่มเป็นวันที่ 1 ระยะทดลองงานต้องไม่เกิน 120 วัน');
+                }
+            }
+        });
         if ($validator->fails()) {
             throw new ValidationException($validator);
         }
@@ -238,6 +274,12 @@ class EmployeePerformanceFormService
         }
 
         $summary = self::computeCriteriaSummary($criteria);
+        $weights = array_map('intval', $v['weights'] ?? array_fill(0, 10, 10));
+        $percent = null;
+        if ($summary['total'] !== null) {
+            $percent = self::weightedPercent(array_map(fn ($score) => 25 * $score, $criteria), $weights);
+            $summary['grade'] = self::gradeFromTotal($percent * 0.4);
+        }
 
         $evaluationData = [
             'attendance' => [
@@ -256,6 +298,8 @@ class EmployeePerformanceFormService
                 'recorder_date' => $this->sanitizeText($attV['recorder_date'] ?? null, 64),
             ],
             'criteria' => $criteria,
+            'weights' => $weights,
+            'weighted_percent' => $percent,
             'additional_comments' => $this->sanitizeText($v['additional_comments'] ?? null, 5000),
             'recommended_training' => $this->sanitizeText($v['recommended_training'] ?? null, 2000),
             'salary_current_note' => $this->sanitizeText($v['salary_current_note'] ?? null, 500),
@@ -269,7 +313,7 @@ class EmployeePerformanceFormService
                 'salary_effective_date' => $this->toDateString($erV['salary_effective_date'] ?? null),
                 'extend_value' => $this->sanitizeText($erV['extend_value'] ?? null, 32),
                 'extend_unit' => in_array(($erV['extend_unit'] ?? 'days'), ['days', 'months'], true)
-                    ? $erV['extend_unit']
+                    ? ($erV['extend_unit'] ?? 'days')
                     : 'days',
                 'terminate_reason' => $this->sanitizeText($erV['terminate_reason'] ?? null, 2000),
                 'other_specify' => $this->sanitizeText($erV['other_specify'] ?? null, 2000),

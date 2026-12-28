@@ -9,13 +9,16 @@ use App\Models\StockItem;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\PurchaseRequestSignatureImageService;
+use App\Services\WarehouseApprovalGuardService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 class PurchaseRequestController extends Controller
 {
     public function __construct(
-        protected PurchaseRequestSignatureImageService $purchaseRequestSignatureImageService
+        protected PurchaseRequestSignatureImageService $purchaseRequestSignatureImageService,
+        protected WarehouseApprovalGuardService $approvalGuardService
     ) {
     }
 
@@ -248,6 +251,20 @@ class PurchaseRequestController extends Controller
             return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
         }
 
+        $signingSlots = [];
+        foreach (['preparer', 'reviewer', 'approver'] as $slot) {
+            if ($request->filled('signature_' . $slot)) {
+                $signingSlots[] = $slot;
+            }
+        }
+        foreach ($signingSlots as $slot) {
+            try {
+                $this->approvalGuardService->assertCanSign($pr, $slot, (int) \Auth::id());
+            } catch (InvalidArgumentException $e) {
+                return redirect()->back()->with('error', $e->getMessage())->withInput();
+            }
+        }
+
         try {
             $this->purchaseRequestSignatureImageService->syncInlineSignatures($pr, $request);
         } catch (ValidationException $e) {
@@ -255,7 +272,11 @@ class PurchaseRequestController extends Controller
         }
         $this->purchaseRequestSignatureImageService->discardSignedAttachmentFile($pr->fresh());
         $pr->refresh();
+        foreach ($signingSlots as $slot) {
+            $this->approvalGuardService->recordSigner($pr, $slot, (int) \Auth::id());
+        }
         if (!$this->purchaseRequestSignatureImageService->hasAllSignatures($pr)) {
+            $pr->save();
             return redirect()->back()->with('error', __('กรุณาลงลายเซ็นครบทุกช่อง'))->withInput();
         }
         $pr->status = 'submitted';

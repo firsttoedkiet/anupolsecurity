@@ -31,6 +31,10 @@
                             {{ Form::text('to', $po->to, ['class' => 'form-control', 'required' => true]) }}
                         </div>
                         <div class="form-group col-md-4">
+                            {{ Form::label('vendor_id', __('ผู้ขาย (Vendor)'), ['class' => 'form-label']) }}
+                            {{ Form::select('vendor_id', ['' => __('-- เลือกผู้ขาย --')] + ($vendors ?? []), old('vendor_id', $po->vendor_id ?? null), ['class' => 'form-control form-select basic-select', 'id' => 'po_vendor_id']) }}
+                        </div>
+                        <div class="form-group col-md-4">
                             {{ Form::label('order_date', __('วันที่'), ['class' => 'form-label']) }}
                             {{ Form::date('order_date', $po->order_date?->format('Y-m-d'), ['class' => 'form-control', 'required' => true]) }}
                         </div>
@@ -60,11 +64,11 @@
                 </div>
                 <div class="card-body">
                     <div class="table-responsive">
-                        <table class="table">
+                        <table class="table align-middle">
                             <thead>
                                 <tr>
                                     <th>{{ __('ลำดับ') }}</th>
-                                    <th>{{ __('รายการสินค้า') }}</th>
+                                    <th style="min-width: 280px;">{{ __('รายการสินค้า') }}</th>
                                     <th>{{ __('หน่วยนับ') }}</th>
                                     <th>{{ __('จำนวน') }}</th>
                                     <th>{{ __('ราคา/หน่วย') }}</th>
@@ -76,16 +80,27 @@
                                 @foreach ($po->items as $idx => $item)
                                     <tr class="item-row">
                                         <td class="row-num">{{ $idx + 1 }}</td>
-                                        <td>
-                                            @if ($item->stock_item_id)
-                                                <input type="hidden" name="items[{{ $idx }}][stock_item_id]" value="{{ $item->stock_item_id }}">
-                                            @endif
-                                            <input type="text" name="items[{{ $idx }}][item_name]" class="form-control" value="{{ $item->item_name }}" required>
+                                        <td class="wh-item-select-cell">
+                                            <select name="items[{{ $idx }}][stock_item_id]" class="form-control form-select form-select-sm mb-1 stock-item-select basic-select">
+                                                <option value="">{{ __('-- เลือกสินค้า --') }}</option>
+                                                @foreach ($stockItems ?? [] as $si)
+                                                    @php $siLabel = trim($si->name . ($si->size ? ' (' . $si->size . ')' : '')); @endphp
+                                                    <option value="{{ $si->id }}" data-name="{{ $siLabel }}" @selected((int) $item->stock_item_id === (int) $si->id)>
+                                                        {{ $si->equipment_code }} - {{ $siLabel }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                            <div class="d-flex gap-1 align-items-center">
+                                                <input type="text" name="items[{{ $idx }}][item_name]" class="form-control form-control-sm item-name-input" value="{{ $item->item_name }}" required>
+                                                <button type="button" class="btn btn-outline-info btn-sm btn-compare-price text-nowrap" data-stock-item-id="{{ $item->stock_item_id }}" title="{{ __('เปรียบเทียบราคาผู้ขาย') }}">
+                                                    <i class="ti ti-chart-bar"></i> {{ __('เปรียบเทียบราคา') }}
+                                                </button>
+                                            </div>
                                         </td>
                                         <td><input type="text" name="items[{{ $idx }}][unit]" class="form-control" value="{{ $item->unit }}" style="width:80px" required></td>
                                         <td><input type="number" name="items[{{ $idx }}][quantity]" class="form-control qty-input" min="0.01" step="0.01" value="{{ $item->quantity }}" required style="width:90px"></td>
                                         <td><input type="number" name="items[{{ $idx }}][unit_price]" class="form-control price-input" min="0" step="0.01" value="{{ $item->unit_price }}" required style="width:100px"></td>
-                                        <td class="row-total">{{ number_format($item->quantity * $item->unit_price, 2) }}</td>
+                                        <td class="row-total text-end wh-num">{{ number_format($item->quantity * $item->unit_price, 2) }}</td>
                                         <td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td>
                                     </tr>
                                 @endforeach
@@ -157,10 +172,29 @@
         </div>
     </div>
 
+    <div class="modal fade" id="priceCompareModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">{{ __('เปรียบเทียบราคาผู้ขาย') }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="priceCompareBody"></div>
+            </div>
+        </div>
+    </div>
+
     @push('script-page')
     <script>
         var poVatRate = {{ (float) config('vat.rate', 0.07) }};
         $(function(){
+            var poStockItemsOptionsHtml = @json(
+                '<option value="">' . e(__('-- เลือกสินค้า --')) . '</option>' .
+                collect($stockItems ?? [])->map(function ($si) {
+                    $label = trim($si->name . ($si->size ? ' (' . $si->size . ')' : ''));
+                    return '<option value="' . e($si->id) . '" data-name="' . e($label) . '">' . e($si->equipment_code . ' - ' . $label) . '</option>';
+                })->implode('')
+            );
             function recalcPoTotals() {
                 var sub = 0;
                 $('.item-row').each(function () {
@@ -177,7 +211,70 @@
                 $('#po-net').text(net.toFixed(2));
                 $('#po-vat-row').toggleClass('d-none', !vatOn);
             }
+            function fetchVendorItemPrice($row) {
+                var vendorId = $('#po_vendor_id').val();
+                var itemId = $row.find('.stock-item-select').val();
+                if (!vendorId || !itemId) {
+                    return;
+                }
+                var url = '{{ url('vendors') }}/' + vendorId + '/item-price/' + itemId;
+                fetch(url, { headers: { 'Accept': 'application/json' } })
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(function (data) {
+                        if (data && data.unit_price !== null && data.unit_price !== undefined) {
+                            $row.find('.price-input').val(Number(data.unit_price).toFixed(2));
+                            updateRow($row);
+                        }
+                    })
+                    .catch(function () {});
+            }
             $('#po_is_vat').on('change', recalcPoTotals);
+            $('#po_vendor_id').on('change', function () {
+                $('.item-row').each(function () {
+                    fetchVendorItemPrice($(this));
+                });
+            });
+            $(document).on('change', '.stock-item-select', function () {
+                var $select = $(this);
+                var $row = $select.closest('tr');
+                var itemId = $select.val();
+                var itemName = $select.find('option:selected').data('name') || '';
+                $row.find('.btn-compare-price').attr('data-stock-item-id', itemId || '');
+                if (itemName) {
+                    $row.find('.item-name-input').val(itemName);
+                }
+                fetchVendorItemPrice($row);
+            });
+            $(document).on('click', '.btn-compare-price', function () {
+                var $row = $(this).closest('tr');
+                var itemId = $row.find('.stock-item-select').val() || $(this).attr('data-stock-item-id');
+                if (!itemId) {
+                    alert('{{ __('กรุณาเลือกสินค้าก่อนเปรียบเทียบราคา') }}');
+                    return;
+                }
+                var url = '{{ url('purchase-order/compare-prices') }}/' + itemId;
+                $('#priceCompareBody').html('<div class="text-muted text-center py-3">{{ __('กำลังโหลด...') }}</div>');
+                var modal = new bootstrap.Modal(document.getElementById('priceCompareModal'));
+                modal.show();
+                fetch(url, { headers: { 'Accept': 'application/json' } })
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        var rows = (data.vendors || []);
+                        if (!rows.length) {
+                            $('#priceCompareBody').html('<div class="text-muted text-center py-3">{{ __('ยังไม่มีข้อมูลเปรียบเทียบราคา') }}</div>');
+                            return;
+                        }
+                        var html = '<table class="table table-sm table-bordered mb-0"><thead><tr><th>{{ __('ผู้ขาย') }}</th><th class="text-end">{{ __('ราคาต่ำสุด') }}</th><th class="text-end">{{ __('ราคาล่าสุด') }}</th><th>{{ __('สั่งซื้อล่าสุด') }}</th></tr></thead><tbody>';
+                        rows.forEach(function (v) {
+                            html += '<tr><td>' + v.vendor_name + '</td><td class="text-end">' + Number(v.lowest_price).toFixed(2) + '</td><td class="text-end">' + Number(v.latest_price).toFixed(2) + '</td><td>' + (v.last_order_date || '-') + '</td></tr>';
+                        });
+                        html += '</tbody></table>';
+                        $('#priceCompareBody').html(html);
+                    })
+                    .catch(function () {
+                        $('#priceCompareBody').html('<div class="text-danger text-center py-3">{{ __('ไม่สามารถโหลดข้อมูลราคาได้') }}</div>');
+                    });
+            });
             function updateRow($row) {
                 var qty = parseFloat($row.find('.qty-input').val()) || 0;
                 var price = parseFloat($row.find('.price-input').val()) || 0;
@@ -189,13 +286,24 @@
             var rowIdx = {{ $po->items->count() }};
             $('#add-item-row').on('click', function(){
                 var html = '<tr class="item-row"><td class="row-num">' + (rowIdx+1) + '</td>';
-                html += '<td><input type="text" name="items['+rowIdx+'][item_name]" class="form-control" required></td>';
+                html += '<td class="wh-item-select-cell">';
+                html += '<select name="items['+rowIdx+'][stock_item_id]" class="form-control form-select form-select-sm mb-1 stock-item-select basic-select">' + poStockItemsOptionsHtml + '</select>';
+                html += '<div class="d-flex gap-1 align-items-center">';
+                html += '<input type="text" name="items['+rowIdx+'][item_name]" class="form-control form-control-sm item-name-input" required placeholder="{{ __('รายการสินค้า') }}">';
+                html += '<button type="button" class="btn btn-outline-info btn-sm btn-compare-price text-nowrap" data-stock-item-id="" title="{{ __('เปรียบเทียบราคาผู้ขาย') }}"><i class="ti ti-chart-bar"></i> {{ __('เปรียบเทียบราคา') }}</button>';
+                html += '</div></td>';
                 html += '<td><input type="text" name="items['+rowIdx+'][unit]" class="form-control" value="ชิ้น" style="width:80px" required></td>';
                 html += '<td><input type="number" name="items['+rowIdx+'][quantity]" class="form-control qty-input" min="0.01" step="0.01" value="1" required style="width:90px"></td>';
                 html += '<td><input type="number" name="items['+rowIdx+'][unit_price]" class="form-control price-input" min="0" step="0.01" value="0" required style="width:100px"></td>';
-                html += '<td class="row-total">0.00</td>';
+                html += '<td class="row-total text-end wh-num">0.00</td>';
                 html += '<td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td></tr>';
-                $('#items-tbody').append(html);
+                var $newRow = $(html);
+                $('#items-tbody').append($newRow);
+                $newRow.find('select.basic-select').each(function () {
+                    if (typeof refreshBasicSelectElement === 'function') {
+                        refreshBasicSelectElement(this);
+                    }
+                });
                 rowIdx++;
                 $('.row-num').each(function(i){ $(this).text(i+1); });
                 recalcPoTotals();

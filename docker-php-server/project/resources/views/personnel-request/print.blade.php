@@ -58,8 +58,9 @@
                         'letterheadRowClass' => 'row align-items-start mb-2 pb-2 print-header',
                     ])
 
+                    @include('marketing.partials.print-style')
                     <style>
-                        .paper-form { font-family: "Sarabun", sans-serif; color: #000; line-height: 1.6; font-size: 14px; }
+                        .paper-form { font-family: "Angsana New", "AngsanaUPC", "Sarabun", "DejaVu Sans", sans-serif; color: #000; line-height: 1.5; font-size: 16pt; }
                         .paper-table { width: 100%; border-collapse: collapse; border: 1px solid #000; }
                         .paper-table td { border: 1px solid #000; padding: 6px 10px; vertical-align: top; }
                         .dotted-line { border-bottom: 1px dotted #000; width: 100%; display: block; min-height: 1.6em; }

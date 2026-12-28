@@ -58,10 +58,11 @@ final class GuardPayrollBracketEarningsService
         float $otPayPerDay,
         float $rateOtFallback,
         ?string $periodStart = null,
-        ?string $periodEnd = null
+        ?string $periodEnd = null,
+        ?float $socialRate = null
     ): array {
         if ($this->shouldUsePeriodFlatDailyPay($payPerDay, $otPayPerDay, $periodStart, $periodEnd, $rows)) {
-            return $this->computePeriodFlatDailyPay($rows, $payPerDay, $otPayPerDay, (string) $periodStart, (string) $periodEnd);
+            return $this->computePeriodFlatDailyPay($rows, $payPerDay, $otPayPerDay, (string) $periodStart, (string) $periodEnd, $socialRate);
         }
 
         $buckets = [];
@@ -132,7 +133,8 @@ final class GuardPayrollBracketEarningsService
             $payPerDay,
             count($periodCalendarDays),
             $periodStart,
-            $periodEnd
+            $periodEnd,
+            $socialRate
         );
         $withholdingTax = 0.0;
 
@@ -187,7 +189,8 @@ final class GuardPayrollBracketEarningsService
         float $payPerDay,
         float $otPayPerDay,
         string $periodStart,
-        string $periodEnd
+        string $periodEnd,
+        ?float $socialRate
     ): array {
         $totalLateFine = 0.0;
         $buckets = [];
@@ -240,7 +243,8 @@ final class GuardPayrollBracketEarningsService
                 $payPerDay,
                 count($periodCalendarDays),
                 $periodStart,
-                $periodEnd
+                $periodEnd,
+                $socialRate
             ),
             'withholding_tax' => 0.0,
         ];
@@ -262,14 +266,15 @@ final class GuardPayrollBracketEarningsService
         float $payPerDay,
         int $distinctWorkDays,
         ?string $periodStart,
-        ?string $periodEnd
+        ?string $periodEnd,
+        ?float $socialRate
     ): float
     {
         if ($payPerDay <= 0 || $distinctWorkDays <= 0) {
             return 0.0;
         }
 
-        $ssRate = self::SOCIAL_SECURITY_EMPLOYEE_RATE_PERCENT / 100;
+        $ssRate = ($socialRate ?? self::SOCIAL_SECURITY_EMPLOYEE_RATE_PERCENT) / 100;
         $dayCap = $this->resolveSocialSecurityDayCap($periodStart, $periodEnd);
         $daysForSocialSecurity = min($dayCap, max(0, $distinctWorkDays));
 

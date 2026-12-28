@@ -18,6 +18,10 @@ class StockItem extends Model
         'quantity',
         'unit_price',
         'selling_price',
+        'guard_deduct_price',
+        'min_stock',
+        'item_condition',
+        'barcode',
         'description',
         'brand_model',
         'image',
@@ -29,6 +33,8 @@ class StockItem extends Model
         'quantity' => 'integer',
         'unit_price' => 'decimal:2',
         'selling_price' => 'decimal:2',
+        'guard_deduct_price' => 'decimal:2',
+        'min_stock' => 'integer',
     ];
 
     public static $types = [
@@ -51,6 +57,11 @@ class StockItem extends Model
         return $this->hasMany(StockMovement::class);
     }
 
+    public function vendorPrices()
+    {
+        return $this->hasMany(VendorItemPrice::class);
+    }
+
     public static function generateEquipmentCode(int $parentId): string
     {
         $maxSeq = static::query()
@@ -67,6 +78,13 @@ class StockItem extends Model
         $next = $maxSeq + 1;
 
         return 'EQ-' . str_pad((string) $next, 4, '0', STR_PAD_LEFT);
+    }
+
+    public function effectiveGuardDeductPrice(): float
+    {
+        return (float) $this->guard_deduct_price > 0
+            ? (float) $this->guard_deduct_price
+            : (float) $this->selling_price;
     }
 
     public function totalValue(): float

@@ -150,6 +150,7 @@
                             <div class="form-group">
                                 {{ Form::label('id_card_number', __('ID Card Number'), ['class' => 'form-label']) }}
                                 {{ Form::text('id_card_number', null, ['class' => 'form-control', 'placeholder' => __('Enter ID card number')]) }}
+                                @include('job_application.rehire')
                             </div>
                         </div>
                         <div class="col-md-4">

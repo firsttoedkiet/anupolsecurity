@@ -18,23 +18,25 @@
                 <div class="card-header">
                     <div class="row align-items-center g-2">
                         <div class="col">
-                            <h5>{{ __('ข้อมูลอุปกรณ์') }}</h5>
+                            <h5 class="mb-0">{{ __('ข้อมูลอุปกรณ์') }}</h5>
                         </div>
-                        <div class="col-auto">
-                            {{ Form::open(['method' => 'GET', 'url' => route('stock.index'), 'class' => 'd-inline-flex gap-2 align-items-center']) }}
-                            {{ Form::select('warehouse_id', $warehouses ?? [], request('warehouse_id'), ['class' => 'form-control form-select form-select-sm', 'style' => 'width: auto;', 'placeholder' => __('ทั้งหมด')]) }}
-                            <button type="submit" class="btn btn-sm btn-outline-secondary">{{ __('Filter') }}</button>
-                            {{ Form::close() }}
-                        </div>
-                        @if (Gate::check('create stock'))
-                            <div class="col-auto">
-                                <a class="btn btn-secondary customModal" href="#" data-size="lg"
-                                    data-url="{{ route('stock.create') }}" data-title="{{ __('เพิ่มข้อมูลอุปกรณ์') }}">
-                                    <i class="ti ti-circle-plus align-text-bottom"></i>
-                                    {{ __('เพิ่มข้อมูลอุปกรณ์') }}
-                                </a>
+                        <div class="col-12 col-lg-auto">
+                            <div class="wh-toolbar">
+                                {{ Form::open(['method' => 'GET', 'url' => route('stock.index'), 'class' => 'wh-filter-form']) }}
+                                <div class="wh-select-wrap" style="--wh-select-w: 210px;">
+                                    {{ Form::select('warehouse_id', $warehouses ?? [], request('warehouse_id'), ['class' => 'form-control form-select form-select-sm basic-select', 'placeholder' => __('ทั้งหมด')]) }}
+                                </div>
+                                <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap">{{ __('Filter') }}</button>
+                                {{ Form::close() }}
+                                @if (Gate::check('create stock'))
+                                    <a class="btn btn-sm btn-secondary customModal text-nowrap" href="#" data-size="lg"
+                                        data-url="{{ route('stock.create') }}" data-title="{{ __('เพิ่มข้อมูลอุปกรณ์') }}">
+                                        <i class="ti ti-circle-plus align-text-bottom"></i>
+                                        {{ __('เพิ่มข้อมูลอุปกรณ์') }}
+                                    </a>
+                                @endif
                             </div>
-                        @endif
+                        </div>
                     </div>
                 </div>
                 <div class="card-body pt-0">
@@ -51,9 +53,16 @@
                                     <th>{{ __('ขนาด') }}</th>
                                     <th>{{ __('ยี่ห้อ/รุ่น') }}</th>
                                     <th>{{ __('จำนวน') }}</th>
-                                    <th>{{ __('ราคา/หน่วย') }}</th>
+                                    @if ($canViewCost ?? false)
+                                        <th>{{ __('ราคาต้นทุน/หน่วย') }}</th>
+                                    @endif
                                     <th>{{ __('ราคาขาย') }}</th>
-                                    <th>{{ __('รวม') }}</th>
+                                    <th>{{ __('ราคาหักค่าชุด') }}</th>
+                                    <th>{{ __('ขั้นต่ำ') }}</th>
+                                    @if ($canViewCost ?? false)
+                                        <th>{{ __('กำไร/หน่วย') }}</th>
+                                        <th>{{ __('รวม (ต้นทุน)') }}</th>
+                                    @endif
                                     @if (Gate::check('edit stock') || Gate::check('delete stock'))
                                         <th>{{ __('Action') }}</th>
                                     @endif
@@ -76,13 +85,20 @@
                                         <td>{{ \App\Models\StockItem::$types[$item->type] ?? $item->type }}</td>
                                         <td>{{ $item->size ?? '-' }}</td>
                                         <td>{{ $item->brand_model ?? '-' }}</td>
-                                        <td>{{ formatDecimalDisplay($item->quantity, 0) }}</td>
-                                        <td>{{ priceFormat(formatDecimalDisplay($item->unit_price)) }}</td>
-                                        <td>{{ priceFormat(formatDecimalDisplay($item->selling_price ?? 0)) }}</td>
-                                        <td>{{ priceFormat(formatDecimalDisplay($item->totalValue())) }}</td>
+                                        <td class="text-end wh-num">{{ formatDecimalDisplay($item->quantity, 0) }}</td>
+                                        @if ($canViewCost ?? false)
+                                            <td class="text-end wh-num">{{ priceFormat(formatDecimalDisplay($item->unit_price)) }}</td>
+                                        @endif
+                                        <td class="text-end wh-num">{{ priceFormat(formatDecimalDisplay($item->selling_price ?? 0)) }}</td>
+                                        <td class="text-end wh-num">{{ priceFormat(formatDecimalDisplay($item->effectiveGuardDeductPrice())) }}</td>
+                                        <td class="text-end wh-num">{{ formatDecimalDisplay($item->min_stock ?? 0, 0) }}</td>
+                                        @if ($canViewCost ?? false)
+                                            <td class="text-end wh-num">{{ priceFormat(formatDecimalDisplay((float) ($item->selling_price ?? 0) - (float) $item->unit_price)) }}</td>
+                                            <td class="text-end wh-num">{{ priceFormat(formatDecimalDisplay($item->totalValue())) }}</td>
+                                        @endif
                                         @if (Gate::check('edit stock') || Gate::check('delete stock'))
                                             <td>
-                                                <div class="cart-action">
+                                                <div class="cart-action wh-actions">
                                                     {!! Form::open(['method' => 'DELETE', 'route' => ['stock.destroy', encrypt($item->id)]]) !!}
                                                     @if (Gate::check('edit stock'))
                                                         <a class="avtar avtar-xs btn-link-secondary text-secondary customModal"

@@ -134,7 +134,7 @@ const StockRequisitionDetail = () => {
   const canUploadSigned =
     detail?.status === "submitted" && !detail?.signed_attachment_url;
   const canDisburse =
-    (detail?.status === "submitted" && detail?.signed_attachment_url) ||
+    detail?.status === "submitted" ||
     detail?.status === "approved";
 
   const getStatusConfig = (status: string) =>

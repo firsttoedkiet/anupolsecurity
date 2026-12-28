@@ -41,6 +41,11 @@ class PersonnelRequestService
         ];
 
         $validator = Validator::make($input, array_merge([
+            'client_id' => 'nullable|integer|min:1',
+            'client_location_id' => 'nullable|integer|min:1',
+            'security_employment_contract_id' => 'nullable|integer|min:1',
+            'site_survey_info_id' => 'nullable|integer|min:1',
+            'shift_info' => 'nullable|string|max:255',
             'document_date' => 'required|date',
             'requester_first_name' => 'required|string|max:255',
             'requester_last_name' => 'required|string|max:255',
@@ -66,6 +71,11 @@ class PersonnelRequestService
         $v = $validator->validated();
 
         return [
+            'client_id' => ! empty($v['client_id']) ? (int) $v['client_id'] : null,
+            'client_location_id' => ! empty($v['client_location_id']) ? (int) $v['client_location_id'] : null,
+            'security_employment_contract_id' => ! empty($v['security_employment_contract_id']) ? (int) $v['security_employment_contract_id'] : null,
+            'site_survey_info_id' => ! empty($v['site_survey_info_id']) ? (int) $v['site_survey_info_id'] : null,
+            'shift_info' => $this->nullableSanitizedString($v['shift_info'] ?? null, 255),
             'document_date' => $v['document_date'],
             'requester_first_name' => $this->sanitizeText($v['requester_first_name']),
             'requester_last_name' => $this->sanitizeText($v['requester_last_name']),

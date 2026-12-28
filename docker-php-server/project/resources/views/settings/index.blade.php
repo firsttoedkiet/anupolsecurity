@@ -230,6 +230,24 @@
                                         </a>
                                     </li>
                                 @endif
+
+                                @if (Gate::check('manage general settings') || Gate::check('manage marketing pipeline') || Gate::check('manage marketing dashboard'))
+                                    <li class="nav-item">
+                                        <a class="nav-link {{ !empty($activeTab) && $activeTab == 'marketing_settings' ? ' active ' : '' }}"
+                                            id="profile-tab-marketing" data-bs-toggle="tab" href="#marketing_settings" role="tab"
+                                            aria-selected="{{ !empty($activeTab) && $activeTab == 'marketing_settings' ? 'true' : 'false' }}">
+                                            <div class="d-flex align-items-center">
+                                                <div class="flex-shrink-0">
+                                                    <i class="ti ti-speakerphone me-2 f-20"></i>
+                                                </div>
+                                                <div class="flex-grow-1 ms-2">
+                                                    <h5 class="mb-0">{{ __('Marketing Settings') }}</h5>
+                                                    <small class="text-muted">{{ __('CRM & Stale Deal Alerts') }}</small>
+                                                </div>
+                                            </div>
+                                        </a>
+                                    </li>
+                                @endif
                             </ul>
                         </div>
                         <div class="col-lg-8">
@@ -1092,6 +1110,43 @@
                                             </div>
                                             {{ Form::close() }}
                                         </div>
+                                    </div>
+                                @endif
+
+                                @if (Gate::check('manage general settings') || Gate::check('manage marketing pipeline') || Gate::check('manage marketing dashboard'))
+                                    <div class="tab-pane mkt-page {{ !empty($activeTab) && $activeTab == 'marketing_settings' ? ' active show ' : '' }}"
+                                        id="marketing_settings" role="tabpanel" aria-labelledby="profile-tab-marketing">
+                                        <div class="border-bottom pb-3 mb-4">
+                                            <h5 class="mb-1">{{ __('Marketing Settings') }}</h5>
+                                            <p class="text-muted small mb-0">{{ __('กำหนดเกณฑ์การแจ้งเตือนดีลค้างสำหรับ CRM Pipeline และการแจ้งเตือนประจำวัน') }}</p>
+                                        </div>
+                                        {{ Form::model($settings, ['route' => ['setting.marketing'], 'method' => 'post']) }}
+                                        <div class="row g-4 align-items-start">
+                                            <div class="form-group col-md-6 mb-0">
+                                                {{ Form::label('marketing_stale_deal_days', __('Stale Deal Alert Threshold (Days)'), ['class' => 'form-label fw-semibold']) }}
+                                                {{ Form::number('marketing_stale_deal_days', $settings['marketing_stale_deal_days'] ?? config('marketing.stale_deal_days', 14), ['class' => 'form-control mb-2', 'min' => 1, 'max' => 365, 'required' => 'required']) }}
+                                                <small class="text-muted d-block">{{ __('Default: 14 days. Deals with no activity beyond this threshold will trigger stale deal alerts in CRM Pipeline and daily notifications.') }}</small>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <div class="mkt-info-callout">
+                                                    <div class="mkt-info-callout-title">
+                                                        <i class="ti ti-chart-pie me-1 text-primary"></i>{{ __('Win-Rate Formula') }}
+                                                    </div>
+                                                    <div class="mkt-info-callout-value">
+                                                        {{ __('Won Deals / Total Closed Deals (Won + Lost)') }}
+                                                    </div>
+                                                    <div class="text-muted small mt-1">
+                                                        {{ __('Standard KPI calculation used in Marketing CRM Pipeline.') }}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="row mt-4 pt-3 border-top">
+                                            <div class="col-12 text-end">
+                                                {{ Form::submit(__('Save'), ['class' => 'btn btn-secondary btn-rounded']) }}
+                                            </div>
+                                        </div>
+                                        {{ Form::close() }}
                                     </div>
                                 @endif
                             </div>

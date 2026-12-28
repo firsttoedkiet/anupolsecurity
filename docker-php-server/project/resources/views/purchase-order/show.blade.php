@@ -1,6 +1,28 @@
 @extends('layouts.app')
 @section('page-title')
     {{ __('รายละเอียดใบสั่งซื้อ') }}
+    @if (in_array($po->status, ['submitted', 'emergency_pending_approval'], true) && Gate::check('approve purchase order'))
+    <div class="modal fade" id="closePartialModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                {{ \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['purchase-order.close-partial', encrypt($po->id)]]) }}
+                <div class="modal-header">
+                    <h5 class="modal-title">{{ __('ปิดใบสั่งซื้อแบบรับไม่ครบ') }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    {{ \Collective\Html\FormFacade::label('closed_reason', __('เหตุผลการปิดใบสั่งซื้อ'), ['class' => 'form-label']) }} <span class="text-danger">*</span>
+                    {{ \Collective\Html\FormFacade::textarea('closed_reason', null, ['class' => 'form-control', 'rows' => 3, 'required' => true, 'placeholder' => __('ระบุเหตุผล เช่น ผู้ขายยกเลิกยอดค้างส่ง')]) }}
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+                    <button type="submit" class="btn btn-dark">{{ __('ยืนยันปิดใบสั่งซื้อ') }}</button>
+                </div>
+                {{ \Collective\Html\FormFacade::close() }}
+            </div>
+        </div>
+    </div>
+    @endif
 @endsection
 @section('breadcrumb')
     <ul class="breadcrumb mb-0">
@@ -8,6 +30,28 @@
         <li class="breadcrumb-item"><a href="{{ route('purchase-order.index') }}">{{ __('ใบสั่งซื้อ') }}</a></li>
         <li class="breadcrumb-item active">{{ $po->reference_no }}</li>
     </ul>
+    @if (in_array($po->status, ['submitted', 'emergency_pending_approval'], true) && Gate::check('approve purchase order'))
+    <div class="modal fade" id="closePartialModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                {{ \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['purchase-order.close-partial', encrypt($po->id)]]) }}
+                <div class="modal-header">
+                    <h5 class="modal-title">{{ __('ปิดใบสั่งซื้อแบบรับไม่ครบ') }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    {{ \Collective\Html\FormFacade::label('closed_reason', __('เหตุผลการปิดใบสั่งซื้อ'), ['class' => 'form-label']) }} <span class="text-danger">*</span>
+                    {{ \Collective\Html\FormFacade::textarea('closed_reason', null, ['class' => 'form-control', 'rows' => 3, 'required' => true, 'placeholder' => __('ระบุเหตุผล เช่น ผู้ขายยกเลิกยอดค้างส่ง')]) }}
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+                    <button type="submit" class="btn btn-dark">{{ __('ยืนยันปิดใบสั่งซื้อ') }}</button>
+                </div>
+                {{ \Collective\Html\FormFacade::close() }}
+            </div>
+        </div>
+    </div>
+    @endif
 @endsection
 
 @section('content')
@@ -28,12 +72,19 @@
                                 $poBadgeClass = match($po->status) {
                                     'submitted' => 'primary',
                                     'pending' => 'warning',
+                                    'emergency_pending_approval' => 'danger',
+                                    'closed' => 'dark',
                                     'rejected' => 'danger',
                                     default => 'secondary',
                                 };
+                                $poStatusLabel = \App\Models\PurchaseOrder::$statuses[$po->status] ?? match($po->status) {
+                                    'emergency_pending_approval' => __('รอการอนุมัติย้อนหลัง'),
+                                    'closed' => __('ปิดใบสั่งซื้อ (รับไม่ครบ)'),
+                                    default => $po->status,
+                                };
                             @endphp
                             <span class="badge bg-{{ $poBadgeClass }}">
-                                {{ \App\Models\PurchaseOrder::$statuses[$po->status] ?? $po->status }}
+                                {{ $poStatusLabel }}
                             </span>
                         </div>
                         <div class="col-auto">
@@ -46,6 +97,19 @@
                             @endif
                             @if ($po->status === 'pending' && Gate::check('edit purchase order'))
                                 <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectModal">{{ __('ปฏิเสธ') }}</button>
+                            @endif
+                            @if ($po->status === 'emergency_pending_approval' && Gate::check('approve emergency purchase order'))
+                                {!! \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['purchase-order.approve-emergency', encrypt($po->id)], 'class' => 'd-inline']) !!}
+                                <button type="submit" class="btn btn-success btn-sm">{{ __('อนุมัติย้อนหลัง (ฉุกเฉิน)') }}</button>
+                                {!! \Collective\Html\FormFacade::close() !!}
+                            @endif
+                            @if (in_array($po->status, ['submitted', 'emergency_pending_approval'], true) && (Gate::check('edit goods receipt') || Gate::check('edit purchase order')))
+                                {!! \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['purchase-order.confirm-received', encrypt($po->id)], 'class' => 'd-inline', 'onsubmit' => "return confirm('" . addslashes(__('ยืนยันรับของตามยอดคงเหลือของใบสั่งซื้อนี้?')) . "');"]) !!}
+                                <button type="submit" class="btn btn-primary btn-sm">{{ __('ยืนยันรับของ') }}</button>
+                                {!! \Collective\Html\FormFacade::close() !!}
+                            @endif
+                            @if (in_array($po->status, ['submitted', 'emergency_pending_approval'], true) && Gate::check('approve purchase order'))
+                                <button type="button" class="btn btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#closePartialModal">{{ __('ปิด PO รับไม่ครบ') }}</button>
                             @endif
                             <a href="{{ route('purchase-order.print', encrypt($po->id)) }}" target="_blank" class="btn btn-secondary btn-sm"><i class="ti ti-printer"></i> {{ __('พิมพ์') }}</a>
                             @if (Gate::check('delete purchase order'))
@@ -131,6 +195,16 @@
                         <strong>{{ __('เหตุผลการปฏิเสธ') }}:</strong> {{ $po->reject_reason }}
                     </div>
                     @endif
+                    @if (!empty($po->is_emergency) && !empty($po->emergency_reason))
+                    <div class="alert alert-warning mb-3">
+                        <strong>{{ __('ใบสั่งซื้อฉุกเฉิน — เหตุผล') }}:</strong> {{ $po->emergency_reason }}
+                    </div>
+                    @endif
+                    @if ($po->status === 'closed' && !empty($po->closed_reason))
+                    <div class="alert alert-secondary mb-3">
+                        <strong>{{ __('เหตุผลการปิด PO แบบรับไม่ครบ') }}:</strong> {{ $po->closed_reason }}
+                    </div>
+                    @endif
 
                     <table class="table table-bordered mt-3">
                         <thead>
@@ -186,6 +260,28 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
                     <button type="submit" class="btn btn-danger">{{ __('ปฏิเสธ') }}</button>
+                </div>
+                {{ \Collective\Html\FormFacade::close() }}
+            </div>
+        </div>
+    </div>
+    @endif
+    @if (in_array($po->status, ['submitted', 'emergency_pending_approval'], true) && Gate::check('approve purchase order'))
+    <div class="modal fade" id="closePartialModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                {{ \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['purchase-order.close-partial', encrypt($po->id)]]) }}
+                <div class="modal-header">
+                    <h5 class="modal-title">{{ __('ปิดใบสั่งซื้อแบบรับไม่ครบ') }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    {{ \Collective\Html\FormFacade::label('closed_reason', __('เหตุผลการปิดใบสั่งซื้อ'), ['class' => 'form-label']) }} <span class="text-danger">*</span>
+                    {{ \Collective\Html\FormFacade::textarea('closed_reason', null, ['class' => 'form-control', 'rows' => 3, 'required' => true, 'placeholder' => __('ระบุเหตุผล เช่น ผู้ขายยกเลิกยอดค้างส่ง')]) }}
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+                    <button type="submit" class="btn btn-dark">{{ __('ยืนยันปิดใบสั่งซื้อ') }}</button>
                 </div>
                 {{ \Collective\Html\FormFacade::close() }}
             </div>

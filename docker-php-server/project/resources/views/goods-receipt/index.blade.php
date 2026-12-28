@@ -16,26 +16,30 @@
                 <div class="card-header">
                     <div class="row align-items-center g-2">
                         <div class="col">
-                            <h5>{{ __('ใบรับของ') }}</h5>
+                            <h5 class="mb-0">{{ __('ใบรับของ') }}</h5>
                         </div>
-                        <div class="col-auto">
-                            {{ Form::open(['method' => 'GET', 'url' => route('goods-receipt.index'), 'class' => 'd-inline-flex gap-2']) }}
-                            {{ Form::select('status', ['' => __('ทั้งหมด')] + \App\Models\GoodsReceipt::$statuses, request('status'), ['class' => 'form-control form-select form-select-sm', 'style' => 'width: auto;']) }}
-                            <button type="submit" class="btn btn-sm btn-outline-secondary">{{ __('Filter') }}</button>
-                            {{ Form::close() }}
-                        </div>
-                        @if (Gate::check('create goods receipt'))
-                            <div class="col-auto">
-                                <a class="btn btn-outline-secondary" href="{{ route('goods-receipt.create-from-po') }}">
-                                    <i class="ti ti-file-plus align-text-bottom"></i>
-                                    {{ __('สร้างจาก PO') }}
-                                </a>
-                                <a class="btn btn-secondary" href="{{ route('goods-receipt.create') }}">
-                                    <i class="ti ti-circle-plus align-text-bottom"></i>
-                                    {{ __('สร้างใบรับของ') }}
-                                </a>
+                        <div class="col-12 col-lg-auto">
+                            <div class="wh-toolbar">
+                                {{ Form::open(['method' => 'GET', 'url' => route('goods-receipt.index'), 'class' => 'wh-filter-form']) }}
+                                <div class="wh-select-wrap" style="--wh-select-w: 190px;">
+                                    {{ Form::select('status', ['' => __('ทั้งหมด')] + \App\Models\GoodsReceipt::$statuses, request('status'), ['class' => 'form-control form-select form-select-sm basic-select']) }}
+                                </div>
+                                <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap">{{ __('Filter') }}</button>
+                                {{ Form::close() }}
+                                @if (Gate::check('create goods receipt'))
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <a class="btn btn-sm btn-outline-secondary text-nowrap" href="{{ route('goods-receipt.create-from-po') }}">
+                                            <i class="ti ti-file-plus align-text-bottom"></i>
+                                            {{ __('สร้างจาก PO') }}
+                                        </a>
+                                        <a class="btn btn-sm btn-secondary text-nowrap" href="{{ route('goods-receipt.create') }}">
+                                            <i class="ti ti-circle-plus align-text-bottom"></i>
+                                            {{ __('สร้างใบรับของ') }}
+                                        </a>
+                                    </div>
+                                @endif
                             </div>
-                        @endif
+                        </div>
                     </div>
                 </div>
                 <div class="card-body pt-0">

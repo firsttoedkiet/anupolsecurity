@@ -21,6 +21,23 @@ class PatrolUserHistoryController extends Controller
     ) {
     }
 
+    private function isRestrictedPatrolUser(): bool
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return false;
+        }
+        $type = strtolower(trim((string) ($user->type ?? '')));
+        if (in_array($type, ['super admin', 'owner', 'manager', 'operations'], true)) {
+            return false;
+        }
+        if ($user->can('manage user') || $user->can('manage op site survey')) {
+            return false;
+        }
+
+        return $type === 'patrol' || $user->hasRole('Patrol') || $user->hasRole('Test - Patrol');
+    }
+
     private function canViewPatrolUserHistory(): bool
     {
         $user = auth()->user();
@@ -63,6 +80,10 @@ class PatrolUserHistoryController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
+        if ($this->isRestrictedPatrolUser()) {
+            return redirect()->route('patrol-user-history.show', (int) auth()->id());
+        }
+
         $validated = $request->validate([
             'search' => ['nullable', 'string', 'max:191'],
         ]);
@@ -81,6 +102,11 @@ class PatrolUserHistoryController extends Controller
     {
         if (! $this->canViewPatrolUserHistory()) {
             return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        if ($this->isRestrictedPatrolUser() && $userId !== (int) auth()->id()) {
+            return redirect()->route('patrol-user-history.show', (int) auth()->id())
+                ->with('error', __('Permission Denied.'));
         }
 
         $validated = $request->validate([
@@ -106,6 +132,10 @@ class PatrolUserHistoryController extends Controller
     public function profileModal(int $userId): View|RedirectResponse
     {
         if (! $this->canViewUserProfile()) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        if ($this->isRestrictedPatrolUser() && $userId !== (int) auth()->id()) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 

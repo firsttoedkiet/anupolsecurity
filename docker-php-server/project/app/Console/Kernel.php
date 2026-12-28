@@ -19,6 +19,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('training:recurrence')->dailyAt('01:00');
         $schedule->command('training:expire-enrollments')->dailyAt('02:00');
         $schedule->command('training:expiry-reminders')->dailyAt('08:00');
+        $schedule->command('marketing:send-followup-alerts')->dailyAt('08:00');
     }
 
     /**

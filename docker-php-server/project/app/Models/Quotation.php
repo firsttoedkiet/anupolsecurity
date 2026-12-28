@@ -12,6 +12,9 @@ class Quotation extends Model
     protected $fillable = [
         'quotation_prefix_id',
         'client_id',
+        'site_survey_info_id',
+        'company_profile_version_id',
+        'assigned_role_id',
         'quotation_date',
         'customer_name',
         'office_address',
@@ -27,6 +30,17 @@ class Quotation extends Model
         'footer_note_3',
         'footer_note_4',
         'vat_included',
+        'approval_status',
+        'mk_manager_note',
+        'mk_manager_reviewed_by',
+        'mk_manager_reviewed_at',
+        'executive_note',
+        'executive_reviewed_by',
+        'executive_reviewed_at',
+        'customer_status',
+        'customer_rejection_reason',
+        'needs_resurvey',
+        'revision_no',
         'equipment_list',
         'images',
         'signed_document',
@@ -40,7 +54,26 @@ class Quotation extends Model
         'images' => 'array',
         'equipment_list' => 'array',
         'vat_included' => 'boolean',
+        'needs_resurvey' => 'boolean',
+        'mk_manager_reviewed_at' => 'datetime',
+        'executive_reviewed_at' => 'datetime',
+        'revision_no' => 'integer',
     ];
+
+    public function siteSurvey()
+    {
+        return $this->belongsTo(SiteSurveyInfo::class, 'site_survey_info_id');
+    }
+
+    public function mkManagerReviewer()
+    {
+        return $this->belongsTo(User::class, 'mk_manager_reviewed_by');
+    }
+
+    public function executiveReviewer()
+    {
+        return $this->belongsTo(User::class, 'executive_reviewed_by');
+    }
 
     public function client()
     {

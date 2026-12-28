@@ -12,6 +12,7 @@
 @endsection
 
 @section('content')
+    <a href="{{ route('hr.index') }}" class="btn btn-outline-primary mb-3">ศูนย์งาน HR</a>
     <div class="row">
         <div class="col-12">
             <div class="card">

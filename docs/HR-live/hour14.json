@@ -1,0 +1,20 @@
+[
+  {
+    "role": "guard",
+    "path": "leave",
+    "status": 200,
+    "actual": "/leave"
+  },
+  {
+    "role": "leader",
+    "path": "job-application",
+    "status": 200,
+    "actual": "/job-application"
+  },
+  {
+    "role": "leader",
+    "path": "hr",
+    "status": 200,
+    "actual": "/hr"
+  }
+]

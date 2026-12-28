@@ -2,11 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PersonnelRequest;
+use App\Models\SecurityEmploymentContract;
+use App\Models\SiteSurveyInfo;
 use App\Repositories\PersonnelRequestRepository;
+use App\Services\Marketing\MarketingWorkflowLogService;
 use App\Services\PersonnelRequestService;
 use App\Services\PersonnelRequestSignatureImageService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -16,6 +21,7 @@ class PersonnelRequestController extends Controller
         protected PersonnelRequestService $personnelRequestService,
         protected PersonnelRequestRepository $personnelRequestRepository,
         protected PersonnelRequestSignatureImageService $personnelRequestSignatureImageService,
+        protected MarketingWorkflowLogService $workflowLog,
     ) {
     }
 
@@ -30,13 +36,79 @@ class PersonnelRequestController extends Controller
         return view('personnel-request.index', compact('personnelRequests'));
     }
 
-    public function create(): View|RedirectResponse
+    public function create(Request $request): View|RedirectResponse
     {
         if (! \Auth::user()->can('create personnel request')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
-        return view('personnel-request.create');
+        $linkedContract = null;
+        $linkedSurvey = null;
+        $prefill = null;
+
+        $contractId = (int) $request->query('contract_id', 0);
+        if ($contractId > 0) {
+            $parentId = (int) parentId();
+            $linkedContract = SecurityEmploymentContract::query()
+                ->where('parent_id', $parentId)
+                ->with(['quotation.siteSurvey'])
+                ->find($contractId);
+
+            if ($linkedContract) {
+                $linkedSurvey = $linkedContract->quotation?->siteSurvey
+                    ?? ($linkedContract->client_id
+                        ? SiteSurveyInfo::where('parent_id', $parentId)
+                            ->where('client_id', $linkedContract->client_id)
+                            ->orderByDesc('id')
+                            ->first()
+                        : null);
+
+                $user = Auth::user();
+                $nameParts = preg_split('/\s+/u', trim((string) ($user->name ?? 'Operations'))) ?: ['Operations'];
+                $totalGuards = (int) ($linkedSurvey?->guard_headcount ?: (($linkedContract->head_count ?? 0) + ($linkedContract->guard_count ?? 0)));
+
+                $resp = [
+                    'ปฏิบัติหน้าที่รักษาความปลอดภัย ณ ' . ($linkedContract->site_location_detail ?: ($linkedContract->employer_company_name ?: '-')),
+                ];
+                if ($linkedSurvey?->shift_info) {
+                    $resp[] = 'กะการทำงาน: ' . $linkedSurvey->shift_info;
+                }
+                if ($linkedSurvey?->special_points) {
+                    $resp[] = 'จุดพิเศษหน้างาน: ' . $linkedSurvey->special_points;
+                }
+
+                $prefill = new PersonnelRequest([
+                    'client_id' => $linkedContract->client_id,
+                    'client_location_id' => $linkedContract->employer_client_location_id,
+                    'security_employment_contract_id' => $linkedContract->id,
+                    'site_survey_info_id' => $linkedSurvey?->id,
+                    'shift_info' => $linkedSurvey?->shift_info,
+                    'document_date' => now()->format('Y-m-d'),
+                    'requester_first_name' => $nameParts[0] ?? 'Operations',
+                    'requester_last_name' => count($nameParts) > 1 ? implode(' ', array_slice($nameParts, 1)) : 'OP',
+                    'requester_position' => $user->type ?: 'ฝ่ายปฏิบัติการ (OP)',
+                    'requester_department' => $linkedContract->employer_company_name ?: 'ฝ่ายปฏิบัติการ',
+                    'qty_security_guard_male' => $totalGuards > 0 ? $totalGuards : 1,
+                    'qty_security_guard_female' => 0,
+                    'required_date' => $linkedContract->contract_start_date?->format('Y-m-d') ?? now()->addDays(7)->format('Y-m-d'),
+                    'purposes' => [
+                        'เปิดหน่วยงานใหม่ตามสัญญาจ้าง ' . $linkedContract->contract_no . ' (' . ($linkedContract->employer_company_name ?: '-') . ')',
+                    ],
+                    'qualifications' => [
+                        __('personnel request default qualification 1'),
+                        __('personnel request default qualification 2'),
+                        __('personnel request default qualification 3'),
+                    ],
+                    'responsibilities' => $resp,
+                ]);
+            }
+        }
+
+        return view('personnel-request.create', [
+            'linkedContract' => $linkedContract,
+            'linkedSurvey' => $linkedSurvey,
+            'prefill' => $prefill,
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -51,8 +123,9 @@ class PersonnelRequestController extends Controller
             return redirect()->back()->withErrors($e->validator)->withInput();
         }
 
+        $parentId = (int) parentId();
         $personnelRequest = $this->personnelRequestRepository->create(array_merge($data, [
-            'parent_id' => parentId(),
+            'parent_id' => $parentId,
         ]));
 
         try {
@@ -61,6 +134,41 @@ class PersonnelRequestController extends Controller
             return redirect()->back()
                 ->with('error', $e->validator->errors()->first('signature') ?? __('ข้อมูลลายเซ็นไม่ถูกต้อง'))
                 ->withInput();
+        }
+
+        // Notify HR role about the new Personnel Request
+        $totalGuards = (int) ($personnelRequest->qty_security_guard_male ?? 0) + (int) ($personnelRequest->qty_security_guard_female ?? 0);
+        $contractNo = '';
+        if (! empty($personnelRequest->security_employment_contract_id)) {
+            $contract = SecurityEmploymentContract::where('parent_id', $parentId)
+                ->find((int) $personnelRequest->security_employment_contract_id);
+            $contractNo = $contract?->contract_no ? (' (' . $contract->contract_no . ')') : '';
+
+            $this->workflowLog->record(
+                $parentId,
+                'contract',
+                (int) $personnelRequest->security_employment_contract_id,
+                'handoff_pr',
+                'signed',
+                'pr_submitted',
+                __('OP สร้างใบขอกำลังพล PR-#') . $personnelRequest->id . ' (' . $totalGuards . ' ' . __('นาย') . ') ' . __('ส่งให้ฝ่ายบุคคล (HR) แล้ว')
+            );
+        }
+
+        $this->workflowLog->notifyRoles(
+            $parentId,
+            ['HR'],
+            'personnel_request_submitted',
+            __('มีใบขอกำลังพลใหม่') . ' PR-#' . $personnelRequest->id . $contractNo,
+            ($personnelRequest->requester_department ?: '-') . ' | ' . __('ต้องการกำลังพล') . ' ' . $totalGuards . ' ' . __('นาย'),
+            route('personnel-request.show', $personnelRequest->id),
+            'personnel_request',
+            (int) $personnelRequest->id
+        );
+
+        if (! empty($personnelRequest->security_employment_contract_id)) {
+            return redirect()->route('marketing.v24.contract.show', (int) $personnelRequest->security_employment_contract_id)
+                ->with('success', __('บันทึกใบขอกำลังพล PR-#') . $personnelRequest->id . ' ' . __('และส่งแจ้งเตือนฝ่ายบุคคล (HR) เรียบร้อยแล้ว'));
         }
 
         return redirect()->route('personnel-request.index')->with('success', __('personnel request saved'));

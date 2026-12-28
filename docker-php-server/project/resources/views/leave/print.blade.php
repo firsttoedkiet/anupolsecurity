@@ -172,6 +172,7 @@
                         <span class="me-3">เรื่อง ขออนุญาตลา</span>
                         <span class="leave-checkbox mb-1 {{ $leave->leave_type === 'personal' ? 'checked' : '' }}">{{ $leave->leave_type === 'personal' ? '✓' : '' }}</span> <span class="me-3">ลากิจ</span>
                         <span class="leave-checkbox mb-1 {{ $leave->leave_type === 'emergency_personal' ? 'checked' : '' }}">{{ $leave->leave_type === 'emergency_personal' ? '✓' : '' }}</span> <span class="me-3">ลากิจฉุกเฉิน</span>
+                        <span class="leave-checkbox mb-1 {{ $leave->leave_type === 'vacation' ? 'checked' : '' }}">{{ $leave->leave_type === 'vacation' ? '✓' : '' }}</span> <span>ลาพักร้อน</span>
                         <span class="leave-checkbox mb-1 {{ $leave->leave_type === 'sick' ? 'checked' : '' }}">{{ $leave->leave_type === 'sick' ? '✓' : '' }}</span> <span>ลาป่วย</span>
                     </div>
 

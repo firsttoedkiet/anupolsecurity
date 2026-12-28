@@ -97,6 +97,22 @@
     function renumberEquipment() {
         $('.equipment-row').each(function(i) { $(this).find('.equipment-no').text(i + 1); });
     }
+    $(document).on('change', '#quotation_client_id', function() {
+        var $opt = $(this).find('option:selected');
+        var clientId = $opt.data('client-id');
+        if (!clientId) return;
+        $.getJSON('{{ url('marketing/clients') }}/' + clientId + '/summary-json', function(data) {
+            if (data.name && !$('input[name="customer_name"]').val()) {
+                $('input[name="customer_name"]').val(data.name);
+            } else if (data.name) {
+                $('input[name="customer_name"]').val(data.name);
+            }
+            if (data.address) $('textarea[name="office_address"]').val(data.address);
+            if (data.email) $('input[name="email"]').val(data.email);
+            if (data.tax_id) $('input[name="tax_id"]').val(data.tax_id);
+            if (data.contact_person) $('input[name="contact_person"]').val(data.contact_person);
+        });
+    });
 </script>
 @endpush
 @section('content')
@@ -116,20 +132,62 @@
                                 <input type="text" class="form-control" readonly value="{{ getQuotationPrefix() }}" name="quotation_prefix_id">
                             </div>
                             <div class="mb-4">
+                                <label class="form-label">{{ __('เลือกลูกค้าในระบบ (Auto-link)') }}</label>
+                                <select name="client_id" id="quotation_client_id" class="form-control basic-select" data-placeholder="{{ __('Select client') }}">
+                                    <option value="0">{{ __('-- ลูกค้าใหม่ / ยังไม่ผูก --') }}</option>
+                                    @foreach(($clients ?? []) as $c)
+                                        <option value="{{ $c->user_id }}" data-client-id="{{ $c->client_id }}" @selected((string) old('client_id', $sourceSurvey?->client?->user_id ?? '') === (string) $c->user_id)>{{ $c->name }}</option>
+                                    @endforeach
+                                </select>
+                                @if (!empty($sourceSurvey))
+                                    <input type="hidden" name="site_survey_info_id" value="{{ $sourceSurvey->id }}">
+                                    <div class="alert alert-info py-2 px-3 mt-2 mb-0 small">
+                                        <strong>ข้อมูลต้นทางจากใบสำรวจ {{ $sourceSurvey->survey_no ?: ('SUR-' . $sourceSurvey->id) }}:</strong>
+                                        {{ $sourceSurvey->establishment_name }} | กำลังพล {{ $sourceSurvey->guard_headcount ?: '-' }} คน | กะ: {{ $sourceSurvey->shift_info ?: '-' }}
+                                        @if ($sourceSurvey->equipment_notes) | อุปกรณ์: {{ $sourceSurvey->equipment_notes }} @endif
+                                    </div>
+                                @endif
+                            </div>
+                            @php
+                                $companyProfileTemplates = collect();
+                                if (\Illuminate\Support\Facades\Schema::hasTable('document_templates')) {
+                                    $companyProfileTemplates = \App\Models\DocumentTemplate::with('currentVersion')
+                                        ->where('parent_id', parentId())
+                                        ->where('doc_type', \App\Models\DocumentTemplate::DOC_TYPE_COMPANY_PROFILE)
+                                        ->where('is_active', true)
+                                        ->whereNotNull('current_version_id')
+                                        ->orderByDesc('id')
+                                        ->get();
+                                }
+                            @endphp
+                            <div class="mb-4">
+                                <label class="form-label">Company Profile ที่แนบ</label>
+                                <select name="company_profile_version_id" id="quotation_company_profile_version_id" class="form-control basic-select" data-placeholder="เลือก Company Profile">
+                                    <option value="">-- ไม่แนบ Company Profile --</option>
+                                    @foreach($companyProfileTemplates as $tpl)
+                                        @if($tpl->currentVersion)
+                                            <option value="{{ $tpl->currentVersion->id }}" @selected((string) old('company_profile_version_id') === (string) $tpl->currentVersion->id)>
+                                                {{ $tpl->name }} (v{{ $tpl->currentVersion->version_no }})
+                                            </option>
+                                        @endif
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="mb-4">
                                 <label class="form-label">{{ __('Customer Name') }}</label>
-                                {!! Form::text('customer_name', null, ['class' => 'form-control', 'required' => 'required', 'placeholder' => __('Enter customer name')]) !!}
+                                {!! Form::text('customer_name', old('customer_name', $surveyPrefill['customer_name'] ?? null), ['class' => 'form-control', 'required' => 'required', 'placeholder' => __('Enter customer name')]) !!}
                             </div>
                             <div class="mb-4">
                                 <label class="form-label">{{ __('Office Address') }}</label>
-                                {!! Form::textarea('office_address', null, ['class' => 'form-control', 'rows' => 2, 'placeholder' => __('Enter address')]) !!}
+                                {!! Form::textarea('office_address', old('office_address', $surveyPrefill['office_address'] ?? null), ['class' => 'form-control', 'rows' => 2, 'placeholder' => __('Enter address')]) !!}
                             </div>
                             <div class="mb-4">
                                 <label class="form-label">{{ __('Work Location') }}</label>
-                                {!! Form::textarea('work_location', null, ['class' => 'form-control', 'rows' => 2, 'placeholder' => __('Enter work location')]) !!}
+                                {!! Form::textarea('work_location', old('work_location', $surveyPrefill['work_location'] ?? null), ['class' => 'form-control', 'rows' => 2, 'placeholder' => __('Enter work location')]) !!}
                             </div>
                             <div class="mb-4">
                                 <label class="form-label">{{ __('Tax ID') }}</label>
-                                {!! Form::text('tax_id', null, ['class' => 'form-control']) !!}
+                                {!! Form::text('tax_id', old('tax_id', $surveyPrefill['tax_id'] ?? null), ['class' => 'form-control']) !!}
                             </div>
                         </div>
                     </div>
@@ -137,11 +195,11 @@
                         <div class="quotation-form-right">
                             <div class="mb-4">
                                 <label class="form-label">{{ __('Date') }}</label>
-                                {{ Form::date('quotation_date', date('Y-m-d'), ['class' => 'form-control', 'required' => 'required']) }}
+                                {{ Form::date('quotation_date', old('quotation_date', date('Y-m-d')), ['class' => 'form-control', 'required' => 'required']) }}
                             </div>
                             <div class="mb-4">
                                 <label class="form-label">{{ __('Contact Person') }}</label>
-                                {!! Form::text('contact_person', null, ['class' => 'form-control']) !!}
+                                {!! Form::text('contact_person', old('contact_person', $surveyPrefill['contact_person'] ?? null), ['class' => 'form-control']) !!}
                             </div>
                             <div class="mb-4">
                                 <label class="form-label">{{ __('Location Type') }}</label>
@@ -161,7 +219,7 @@
                             </div>
                             <div class="mb-4">
                                 <label class="form-label">{{ __('Email') }}</label>
-                                {!! Form::email('email', null, ['class' => 'form-control']) !!}
+                                {!! Form::email('email', old('email', $surveyPrefill['email'] ?? null), ['class' => 'form-control']) !!}
                             </div>
                             <div class="mb-4">
                                 <label class="form-label">{{ __('VAT') }}</label>
@@ -183,7 +241,7 @@
                     <div class="col-12">
                         <div class="mb-4">
                             <label class="form-label">{{ __('หมายเหตุ') }}</label>
-                            {!! Form::textarea('notes', null, ['class' => 'form-control', 'rows' => 3, 'placeholder' => __('Enter notes')]) !!}
+                            {!! Form::textarea('notes', old('notes', $surveyPrefill['notes'] ?? null), ['class' => 'form-control', 'rows' => 3, 'placeholder' => __('Enter notes')]) !!}
                         </div>
                         @include('quotation.partials.footer-notes-fields')
                         <div class="mb-4">
@@ -221,14 +279,15 @@
                             <tr class="quotation-item">
                                 @include('quotation.partials.working-day-cell', ['value' => 'จันทร์ - อาทิตย์'])
                                 @include('quotation.partials.working-hours-cell', ['value' => '07.00-19.00 น. และ 19.00-07.00 น.'])
-                                <td>{!! Form::select('position[]', $guardTypes, null, ['class' => 'form-control form-control-sm']) !!}</td>
-                                <td>{!! Form::number('day_shift_count[]', 0, ['class' => 'form-control form-control-sm', 'min' => 0]) !!}</td>
-                                <td>{!! Form::number('night_shift_count[]', 0, ['class' => 'form-control form-control-sm', 'min' => 0]) !!}</td>
-                                <td>{!! Form::number('total_count[]', 0, ['class' => 'form-control form-control-sm', 'readonly' => true]) !!}</td>
+                                <td>{!! Form::select('position[]', $guardTypes, $surveyPrefill['position_id'] ?? null, ['class' => 'form-control form-control-sm']) !!}</td>
+                                <td>{!! Form::number('day_shift_count[]', $surveyPrefill['day_shift_count'] ?? 0, ['class' => 'form-control form-control-sm', 'min' => 0]) !!}</td>
+                                <td>{!! Form::number('night_shift_count[]', $surveyPrefill['night_shift_count'] ?? 0, ['class' => 'form-control form-control-sm', 'min' => 0]) !!}</td>
+                                <td>{!! Form::number('total_count[]', $surveyPrefill['total_count'] ?? 0, ['class' => 'form-control form-control-sm', 'readonly' => true]) !!}</td>
                                 <td>{!! Form::number('price_per_person[]', 0, ['class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => 0]) !!}</td>
                                 <td>{!! Form::number('price_per_month[]', 0, ['class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => 0, 'readonly' => true]) !!}</td>
                                 <td><a href="#!" class="text-danger item_remove"><i data-feather="trash-2"></i></a></td>
                             </tr>
+                            @if (empty($surveyPrefill))
                             <tr class="quotation-item">
                                 @include('quotation.partials.working-day-cell', ['value' => 'จันทร์ - อาทิตย์'])
                                 @include('quotation.partials.working-hours-cell', ['value' => '07.00-19.00 น. และ 19.00-07.00 น.'])
@@ -240,6 +299,7 @@
                                 <td>{!! Form::number('price_per_month[]', 0, ['class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => 0, 'readonly' => true]) !!}</td>
                                 <td><a href="#!" class="text-danger item_remove"><i data-feather="trash-2"></i></a></td>
                             </tr>
+                            @endif
                         </tbody>
                     </table>
                 </div>
@@ -264,7 +324,12 @@
                             </tr>
                         </thead>
                         <tbody class="equipment-items">
-                            @foreach(quotationEquipmentListDefault() as $i => $eq)
+                            @php
+                                $eqDefaults = !empty($surveyPrefill['equipment_rows'])
+                                    ? $surveyPrefill['equipment_rows']
+                                    : quotationEquipmentListDefault();
+                            @endphp
+                            @foreach($eqDefaults as $i => $eq)
                             @include('quotation.partials.equipment-row', ['no' => $i + 1, 'item' => $eq['item'], 'qty' => $eq['qty'], 'remarks' => $eq['remarks'] ?? ''])
                             @endforeach
                         </tbody>

@@ -5,12 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\Client;
 use App\Models\GuardType;
 use App\Models\InvoiceNew;
+use App\Models\SecurityEmploymentContract;
 use App\Models\User;
 use App\Services\InvoiceNewService;
 use App\Services\InvoiceNewSignatureImageService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class InvoiceNewController extends Controller
@@ -71,6 +73,191 @@ class InvoiceNewController extends Controller
         $guardTypes = GuardType::where('parent_id', parentId())->orderBy('id')->get()->pluck('name', 'id')->prepend('', __('Select Guard Type'));
 
         return view('invoice-new.create', compact('clients', 'guardTypes'));
+    }
+
+    public function batchCreate()
+    {
+        if (!\Auth::user()->can('create invoice-new')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $contracts = SecurityEmploymentContract::query()
+            ->with(['client.users', 'employerClientLocation', 'items'])
+            ->where('parent_id', parentId())
+            ->where('status', SecurityEmploymentContract::STATUS_PUBLISHED)
+            ->orderByDesc('contract_date')
+            ->orderByDesc('id')
+            ->get()
+            ->sortBy(function (SecurityEmploymentContract $contract) {
+                $billingDay = $contract->client?->billing_day;
+                return sprintf('%03d-%s', $billingDay !== null ? (int) $billingDay : 999, (string) $contract->contract_no);
+            })
+            ->values();
+
+        return view('invoice-new.batch-create', compact('contracts'));
+    }
+
+    public function batchStore(Request $request)
+    {
+        if (!\Auth::user()->can('create invoice-new')) {
+            if ($request->expectsJson()) {
+                return response()->json(['status' => 'error', 'message' => __('Permission Denied.')], 403);
+            }
+
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $validated = $request->validate([
+            'invoice_date' => ['required', 'date'],
+            'period_start_date' => ['nullable', 'date'],
+            'period_end_date' => ['nullable', 'date', 'after_or_equal:period_start_date'],
+            'book_no' => ['nullable', 'string', 'max:50'],
+            'vat_included' => ['nullable', 'boolean'],
+            'contract_ids' => ['required', 'array', 'min:1'],
+            'contract_ids.*' => ['required', 'integer', 'min:1'],
+            'confirmed_headcount' => ['nullable', 'array'],
+            'confirmed_headcount.*' => ['nullable', 'integer', 'min:0'],
+        ]);
+
+        $parentId = parentId();
+        $contractIds = array_values(array_unique(array_map('intval', $validated['contract_ids'])));
+        $confirmedMap = $validated['confirmed_headcount'] ?? [];
+        $vatIncluded = $request->boolean('vat_included', true);
+        $bookNo = !empty($validated['book_no']) ? $validated['book_no'] : '001';
+        $periodStart = !empty($validated['period_start_date']) ? $validated['period_start_date'] : null;
+        $periodEnd = !empty($validated['period_end_date']) ? $validated['period_end_date'] : null;
+
+        $contracts = SecurityEmploymentContract::query()
+            ->with(['client.users', 'employerClientLocation', 'items'])
+            ->where('parent_id', $parentId)
+            ->whereIn('id', $contractIds)
+            ->get();
+
+        if ($contracts->isEmpty()) {
+            $message = 'ไม่พบสัญญาที่เลือกสำหรับออกใบวางบิล';
+            if ($request->expectsJson()) {
+                return response()->json(['status' => 'error', 'message' => $message], 422);
+            }
+
+            return redirect()->back()->with('error', $message)->withInput();
+        }
+
+        $created = [];
+        DB::transaction(function () use ($contracts, $confirmedMap, $validated, $vatIncluded, $bookNo, $periodStart, $periodEnd, $parentId, &$created) {
+            foreach ($contracts as $contract) {
+                $client = $contract->client;
+                // NOTE: invoice_new.client_id stores users.id (clients.user_id)
+                $clientUserId = $client && $client->user_id ? (int) $client->user_id : null;
+                $clientUser = $client?->users;
+
+                $contractHeadcount = (int) $contract->head_count + (int) $contract->guard_count;
+                if ($contractHeadcount <= 0 && $contract->items->isNotEmpty()) {
+                    $contractHeadcount = (int) $contract->items->sum(function ($item) {
+                        $t = (int) ($item->total_count ?? 0);
+                        return $t > 0 ? $t : ((int) ($item->day_shift_count ?? 0) + (int) ($item->night_shift_count ?? 0));
+                    });
+                }
+
+                $rawConfirmed = $confirmedMap[$contract->id] ?? null;
+                $confirmedHeadcount = ($rawConfirmed !== null && $rawConfirmed !== '')
+                    ? max(0, (int) $rawConfirmed)
+                    : $contractHeadcount;
+
+                $ratio = ($contractHeadcount > 0 && $confirmedHeadcount !== $contractHeadcount)
+                    ? ($confirmedHeadcount / $contractHeadcount)
+                    : 1.0;
+
+                $children = [];
+                if ($contract->items->isNotEmpty()) {
+                    foreach ($contract->items as $item) {
+                        $itemQty = (int) ($item->total_count ?? 0);
+                        if ($itemQty <= 0) {
+                            $itemQty = (int) ($item->day_shift_count ?? 0) + (int) ($item->night_shift_count ?? 0);
+                        }
+                        if ($itemQty <= 0) {
+                            $itemQty = 1;
+                        }
+
+                        $itemTotal = (float) $item->price_per_month;
+                        if ($itemTotal <= 0) {
+                            $itemTotal = (float) $item->price_per_person * $itemQty;
+                        }
+
+                        $desc = trim((string) ($item->position ?: 'พนักงานรักษาความปลอดภัย'));
+                        if ($ratio !== 1.0) {
+                            $adjustedTotal = round($itemTotal * $ratio, 2);
+                            $children[] = [
+                                'description' => $desc . ' (ปรับกำลังพลยืนยัน ' . $confirmedHeadcount . '/' . $contractHeadcount . ' คน)',
+                                'quantity' => 1,
+                                'unit_price' => $adjustedTotal,
+                                'notes' => 'คำนวณตามสัดส่วนกำลังพลจริง',
+                            ];
+                        } else {
+                            $unitPrice = round($itemTotal / $itemQty, 2);
+                            $children[] = [
+                                'description' => $desc,
+                                'quantity' => $itemQty,
+                                'unit_price' => $unitPrice,
+                                'notes' => null,
+                            ];
+                        }
+                    }
+                } else {
+                    $baseSubtotal = (float) $contract->subtotal_amount;
+                    if ($baseSubtotal <= 0) {
+                        $baseSubtotal = (float) $contract->head_team_monthly_fee + (float) $contract->guard_team_monthly_fee;
+                    }
+                    $adjustedTotal = round($baseSubtotal * $ratio, 2);
+                    $children[] = [
+                        'description' => $ratio !== 1.0
+                            ? 'ค่าบริการรักษาความปลอดภัย (ปรับกำลังพลยืนยัน ' . $confirmedHeadcount . '/' . $contractHeadcount . ' คน)'
+                            : 'ค่าบริการรักษาความปลอดภัย',
+                        'quantity' => 1,
+                        'unit_price' => $adjustedTotal,
+                        'notes' => $ratio !== 1.0 ? 'คำนวณตามสัดส่วนกำลังพลจริง' : null,
+                    ];
+                }
+
+                $data = [
+                    'client_id' => $clientUserId,
+                    'client_location_id' => $contract->employer_client_location_id ? (int) $contract->employer_client_location_id : null,
+                    'security_employment_contract_id' => (int) $contract->id,
+                    'confirmed_headcount' => $confirmedHeadcount,
+                    'customer_name' => (string) ($contract->employer_company_name ?: ($clientUser?->name ?? '')),
+                    'customer_address' => (string) ($contract->employer_address ?: ($client?->address ?? '')),
+                    'customer_tax_id' => (string) ($client?->tax_id ?? ''),
+                    'invoice_date' => $validated['invoice_date'],
+                    'receipt_date' => null,
+                    'book_no' => $bookNo,
+                    'vat_included' => $vatIncluded,
+                    'period_start_date' => $periodStart,
+                    'period_end_date' => $periodEnd,
+                    'groups' => [
+                        [
+                            'description' => 'ค่าบริการรักษาความปลอดภัยตามสัญญาเลขที่ ' . ($contract->contract_no ?: '-'),
+                            'notes' => null,
+                            'notes_extra' => null,
+                            'is_deduction' => false,
+                            'children' => $children,
+                        ],
+                    ],
+                ];
+
+                $created[] = $this->service->create($data, $parentId);
+            }
+        });
+
+        $message = 'สร้างใบวางบิลแบบชุดเรียบร้อยแล้ว จำนวน ' . count($created) . ' ฉบับ';
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'success',
+                'message' => $message,
+                'count' => count($created),
+                'invoice_ids' => array_map(fn ($inv) => $inv->id, $created),
+            ], 201);
+        }
+
+        return redirect()->route('invoice-new.index')->with('success', $message);
     }
 
     public function store(Request $request)

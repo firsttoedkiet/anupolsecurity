@@ -1,0 +1,305 @@
+@extends('layouts.app')
+
+@section('page-title')
+    {{ __('ส่งต่อเปิดหน่วยงานใหม่และสำรวจหน้างาน') }}
+@endsection
+
+@section('breadcrumb')
+    <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">{{ __('Dashboard') }}</a></li>
+    <li class="breadcrumb-item">{{ __('ระบบการตลาด') }}</li>
+    <li class="breadcrumb-item active" aria-current="page">{{ __('ส่งต่อเปิดหน่วยงานใหม่') }}</li>
+@endsection
+
+@section('content')
+<div class="mkt-page">
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-md-4 col-xl">
+            <div class="card mkt-stat-card mkt-accent-navy">
+                <div class="card-body">
+                    <div>
+                        <div class="mkt-stat-label">{{ __('ไซต์งานทั้งหมด') }}</div>
+                        <div class="mkt-stat-value">{{ number_format($summary['total_sites'] ?? 0) }}</div>
+                    </div>
+                    <div class="mkt-stat-icon"><i class="ti ti-map-pin"></i></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl">
+            <div class="card mkt-stat-card mkt-accent-amber">
+                <div class="card-body">
+                    <div>
+                        <div class="mkt-stat-label">{{ __('รอ OP จัดตารางเวร') }}</div>
+                        <div class="mkt-stat-value">{{ number_format($summary['pending_op'] ?? 0) }}</div>
+                    </div>
+                    <div class="mkt-stat-icon"><i class="ti ti-clock"></i></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl">
+            <div class="card mkt-stat-card mkt-accent-green">
+                <div class="card-body">
+                    <div>
+                        <div class="mkt-stat-label">{{ __('จัดตารางเวรแล้ว') }}</div>
+                        <div class="mkt-stat-value">{{ number_format($summary['op_scheduled'] ?? 0) }}</div>
+                    </div>
+                    <div class="mkt-stat-icon"><i class="ti ti-circle-check"></i></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl">
+            <div class="card mkt-stat-card mkt-accent-sky">
+                <div class="card-body">
+                    <div>
+                        <div class="mkt-stat-label">{{ __('คำขอสำรวจค้าง') }}</div>
+                        <div class="mkt-stat-value">{{ number_format($summary['open_surveys'] ?? 0) }}</div>
+                    </div>
+                    <div class="mkt-stat-icon"><i class="ti ti-clipboard-list"></i></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl">
+            <div class="card mkt-stat-card mkt-accent-teal">
+                <div class="card-body">
+                    <div>
+                        <div class="mkt-stat-label">{{ __('ใบขอกำลังพล') }}</div>
+                        <div class="mkt-stat-value">{{ number_format($summary['personnel_requests'] ?? 0) }}</div>
+                    </div>
+                    <div class="mkt-stat-icon"><i class="ti ti-users"></i></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Clean Single-Row Filter Bar --}}
+    <div class="card mkt-card mkt-filter-bar mb-3">
+        <div class="card-body py-3">
+            <form method="GET" action="{{ route('marketing.handoff.index') }}" class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold text-muted mb-1">{{ __('ลูกค้า') }}</label>
+                    <select name="client_id" class="form-control basic-select" onchange="this.form.submit()">
+                        <option value="">{{ __('ลูกค้าทั้งหมด') }}</option>
+                        @foreach ($clients as $client)
+                            <option value="{{ $client->id }}" {{ (int) $filterClientId === (int) $client->id ? 'selected' : '' }}>
+                                {{ $client->users->name ?? ('Client #' . $client->id) }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold text-muted mb-1">{{ __('สถานะจัดเวร OP') }}</label>
+                    <select name="handoff_status" class="form-control basic-select" onchange="this.form.submit()">
+                        <option value="">{{ __('ทุกสถานะ') }}</option>
+                        <option value="pending" {{ $filterHandoffStatus === 'pending' ? 'selected' : '' }}>{{ __('รอ OP จัดตารางเวร') }}</option>
+                        <option value="op_scheduled" {{ $filterHandoffStatus === 'op_scheduled' ? 'selected' : '' }}>{{ __('จัดตารางเวรแล้ว') }}</option>
+                    </select>
+                </div>
+                <div class="col-md-5 d-flex gap-2 flex-wrap justify-content-md-end">
+                    @if (\Illuminate\Support\Facades\Route::has('stock-requisition.new-site-check'))
+                        <a href="{{ route('stock-requisition.new-site-check') }}" class="btn mkt-btn-ghost">
+                            <i class="ti ti-package"></i>{{ __('ตรวจสต็อกคลังสินค้า') }}
+                        </a>
+                    @endif
+                    @if (\Illuminate\Support\Facades\Route::has('site-survey-info.create'))
+                        <a href="{{ route('site-survey-info.create') }}" class="btn mkt-btn-primary">
+                            <i class="ti ti-circle-plus"></i>{{ __('สร้างคำขอสำรวจหน้างาน') }}
+                        </a>
+                    @endif
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-sm-12">
+            <div class="card mkt-card table-card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mkt-card-title"><i class="ti ti-building-community"></i>{{ __('รายการส่งต่อเปิดหน่วยงานใหม่') }}</h5>
+                    <span class="mkt-badge mkt-badge-teal">{{ $locations->count() }} {{ __('ไซต์') }}</span>
+                </div>
+                <div class="card-body pt-0">
+                    <div class="dt-responsive table-responsive">
+                        <table class="table table-hover mkt-table-compact advance-datatable-laravel-page">
+                            <thead>
+                                <tr>
+                                    <th>{{ __('ลูกค้า / ไซต์งาน') }}</th>
+                                    <th>{{ __('สัญญา') }}</th>
+                                    <th>{{ __('ใบขอกำลังพล') }}</th>
+                                    <th>{{ __('สำรวจหน้างาน') }}</th>
+                                    <th>{{ __('สต็อกคลัง') }}</th>
+                                    <th>{{ __('สถานะจัดเวร OP') }}</th>
+                                    <th class="text-end">{{ __('จัดการ') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($locations as $loc)
+                                    @php
+                                        $contract = ($contractsByLocation[$loc->id] ?? collect())->first()
+                                            ?? ($contractsByClient[$loc->client_id] ?? collect())->first();
+                                        $pr = ($prByLocation[$loc->id] ?? collect())->first()
+                                            ?? ($contract ? ($prByContract[$contract->id] ?? collect())->first() : null);
+                                        $survey = ($surveysByLocation[$loc->id] ?? collect())->first();
+                                        $isScheduled = ($loc->handoff_status ?? null) === 'op_scheduled';
+                                    @endphp
+                                    <tr>
+                                        <td class="mkt-wrap-col">
+                                            <div class="fw-semibold">{{ $loc->site_name ?: ($loc->location ?: ('Site #' . $loc->id)) }}</div>
+                                            <small class="text-muted">{{ $loc->client->users->name ?? ('Client #' . $loc->client_id) }}</small>
+                                        </td>
+                                        <td>
+                                            @if ($contract)
+                                                <div class="small fw-semibold">{{ $contract->contract_no }}</div>
+                                                <span class="mkt-badge {{ $contract->status === 'published' ? 'mkt-badge-green' : 'mkt-badge-slate' }}">
+                                                    {{ $contract->status === 'published' ? __('เผยแพร่แล้ว') : __('ร่าง') }}
+                                                </span>
+                                            @else
+                                                <span class="text-muted">-</span>
+                                            @endif
+                                        </td>
+                                        <td>
+                                            @if ($pr)
+                                                <div class="small">PR #{{ $pr->id }} ({{ (int) $pr->qty_security_guard_male + (int) $pr->qty_security_guard_female }})</div>
+                                                <span class="mkt-badge mkt-badge-sky">{{ $pr->status ?? 'draft' }}</span>
+                                            @else
+                                                <span class="text-muted">-</span>
+                                            @endif
+                                        </td>
+                                        <td>
+                                            @if ($survey)
+                                                @php
+                                                    $svStatus = $survey->status ?? 'requested';
+                                                    $svBadge = $svStatus === 'returned' ? 'mkt-badge-green' : ($svStatus === 'scheduled' ? 'mkt-badge-sky' : 'mkt-badge-amber');
+                                                @endphp
+                                                <div class="small">{{ $survey->survey_no ?: ('#' . $survey->id) }}</div>
+                                                <span class="mkt-badge {{ $svBadge }}">{{ $svStatus }}</span>
+                                            @else
+                                                <span class="text-muted">-</span>
+                                            @endif
+                                        </td>
+                                        <td>
+                                            @if (\Illuminate\Support\Facades\Route::has('stock-requisition.new-site-check'))
+                                                <a href="{{ route('stock-requisition.new-site-check', ['client_location_id' => $loc->id]) }}"
+                                                   class="btn btn-sm mkt-btn-ghost py-1 px-2" title="{{ __('ตรวจสต็อกคลังสินค้า') }}">
+                                                    <i class="ti ti-box"></i> {{ __('ตรวจสต็อก') }}
+                                                </a>
+                                            @else
+                                                <span class="text-muted">-</span>
+                                            @endif
+                                        </td>
+                                        <td>
+                                            @if ($isScheduled)
+                                                <span class="mkt-badge mkt-badge-green">{{ __('จัดเวรแล้ว') }}</span>
+                                                @if ($loc->op_scheduled_at)
+                                                    <div><small class="text-muted">{{ $loc->op_scheduled_at->format('d/m/Y H:i') }}</small></div>
+                                                @endif
+                                            @else
+                                                <span class="mkt-badge mkt-badge-amber">{{ __('รอจัดเวร') }}</span>
+                                            @endif
+                                        </td>
+                                        <td class="text-end">
+                                            <div class="mkt-actions">
+                                                @if ($contract && $contract->status !== 'published')
+                                                    <form method="POST" action="{{ route('security-employment-contract.confirm-open-site', $contract->id) }}" class="d-inline">
+                                                        @csrf
+                                                        <button type="submit" class="btn btn-sm mkt-btn-navy py-1 px-2">
+                                                            {{ __('ยืนยันเปิดไซต์') }}
+                                                        </button>
+                                                    </form>
+                                                @endif
+                                                @if (!$isScheduled)
+                                                    <form method="POST" action="{{ route('client-user-assignment.mark-schedule-complete', $loc->id) }}" class="d-inline">
+                                                        @csrf
+                                                        <button type="submit" class="btn btn-sm mkt-btn-primary py-1 px-2">
+                                                            {{ __('จัดเวรเสร็จ') }}
+                                                        </button>
+                                                    </form>
+                                                @endif
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mt-3">
+        <div class="col-sm-12">
+            <div class="card table-card">
+                <div class="card-header">
+                    <h5 class="mb-0">{{ __('Site Survey Workflow') }}</h5>
+                </div>
+                <div class="card-body pt-0">
+                    <div class="dt-responsive table-responsive">
+                        <table class="table table-hover advance-datatable-laravel-page">
+                            <thead>
+                                <tr>
+                                    <th>{{ __('Survey No') }}</th>
+                                    <th>{{ __('Establishment / Site') }}</th>
+                                    <th>{{ __('Status') }}</th>
+                                    <th>{{ __('Appointment') }}</th>
+                                    <th>{{ __('Guards / Shift') }}</th>
+                                    <th>{{ __('Workflow Action') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($surveys as $sv)
+                                    @php
+                                        $svStatus = $sv->status ?? 'requested';
+                                        $svBadge = $svStatus === 'returned' ? 'bg-success' : ($svStatus === 'scheduled' ? 'bg-primary' : 'bg-warning text-dark');
+                                    @endphp
+                                    <tr>
+                                        <td>
+                                            <a href="{{ route('site-survey-info.show', $sv->id) }}">
+                                                {{ $sv->survey_no ?: ('SV #' . $sv->id) }}
+                                            </a>
+                                        </td>
+                                        <td>
+                                            <div>{{ $sv->establishment_name ?: '-' }}</div>
+                                            @if ($sv->clientLocation)
+                                                <small class="text-muted">{{ $sv->clientLocation->site_name }}</small>
+                                            @endif
+                                        </td>
+                                        <td>
+                                            <span class="badge {{ $svBadge }}">{{ $svStatus }}</span>
+                                        </td>
+                                        <td>
+                                            {{ $sv->appointment_at ? $sv->appointment_at->format('d/m/Y H:i') : '-' }}
+                                        </td>
+                                        <td>
+                                            <div>{{ $sv->guard_headcount !== null ? $sv->guard_headcount : '-' }}</div>
+                                            <small class="text-muted">{{ $sv->shift_info ?: '-' }}</small>
+                                        </td>
+                                        <td>
+                                            <div class="d-flex align-items-center gap-1 flex-wrap">
+                                                @if ($svStatus === 'requested')
+                                                    <form method="POST" action="{{ route('site-survey-info.accept-schedule', $sv->id) }}" class="d-flex align-items-center gap-1">
+                                                        @csrf
+                                                        <input type="datetime-local" name="appointment_at" class="form-control form-control-sm" required style="max-width: 190px;">
+                                                        <button type="submit" class="btn btn-primary btn-sm">{{ __('Schedule') }}</button>
+                                                    </form>
+                                                @elseif ($svStatus === 'scheduled')
+                                                    <form method="POST" action="{{ route('site-survey-info.submit-result', $sv->id) }}" class="d-flex align-items-center gap-1 flex-wrap">
+                                                        @csrf
+                                                        <input type="number" name="guard_headcount" class="form-control form-control-sm" placeholder="{{ __('Guards') }}" min="0" style="max-width: 85px;">
+                                                        <input type="text" name="survey_result_notes" class="form-control form-control-sm" placeholder="{{ __('Result notes') }}" style="max-width: 160px;">
+                                                        <button type="submit" class="btn btn-success btn-sm">{{ __('Return Result') }}</button>
+                                                    </form>
+                                                @else
+                                                    <a href="{{ route('site-survey-info.show', $sv->id) }}" class="btn btn-outline-info btn-sm">{{ __('View') }}</a>
+                                                @endif
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@endsection

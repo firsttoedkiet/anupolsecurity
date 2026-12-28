@@ -5,12 +5,24 @@ namespace App\Services;
 use App\Models\StockRequisition;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 
 class StockRequisitionPayrollDeductionService
 {
     public const MODE_FULL = 'full';
 
     public const MODE_INSTALLMENT = 'installment';
+
+    protected ?bool $hasDeductibleColumn = null;
+
+    protected function hasPayrollDeductibleColumn(): bool
+    {
+        if ($this->hasDeductibleColumn === null) {
+            $this->hasDeductibleColumn = Schema::hasColumn('stock_requisitions', 'is_payroll_deductible');
+        }
+
+        return $this->hasDeductibleColumn;
+    }
 
     public function totalForUserInPeriod(int $requesterId, int $parentId, string $periodStart, string $periodEnd): float
     {
@@ -22,12 +34,18 @@ class StockRequisitionPayrollDeductionService
      */
     public function deductionsForUserInPeriod(int $requesterId, int $parentId, string $periodStart, string $periodEnd): array
     {
-        $items = StockRequisition::query()
+        $query = StockRequisition::query()
             ->where('requester_id', $requesterId)
             ->where('parent_id', $parentId)
             ->whereIn('status', ['disbursed', 'completed'])
             ->whereNotNull('disbursed_at')
-            ->whereDate('disbursed_at', '<=', $periodEnd)
+            ->whereDate('disbursed_at', '<=', $periodEnd);
+
+        if ($this->hasPayrollDeductibleColumn()) {
+            $query->where('is_payroll_deductible', true);
+        }
+
+        $items = $query
             ->with('items')
             ->orderBy('disbursed_at')
             ->get();
@@ -55,6 +73,10 @@ class StockRequisitionPayrollDeductionService
     public function deductionAmountForPeriod(StockRequisition $r, string $periodStart, string $periodEnd): float
     {
         if (! in_array($r->status, ['disbursed', 'completed'], true) || ! $r->disbursed_at) {
+            return 0.0;
+        }
+
+        if (array_key_exists('is_payroll_deductible', $r->getAttributes()) && ! (bool) $r->getAttribute('is_payroll_deductible')) {
             return 0.0;
         }
 

@@ -1,0 +1,14 @@
+[
+  {
+    "role": "guard",
+    "path": "leave",
+    "status": 200,
+    "actual": "/leave"
+  },
+  {
+    "role": "office",
+    "path": "leave",
+    "status": 200,
+    "actual": "/leave"
+  }
+]

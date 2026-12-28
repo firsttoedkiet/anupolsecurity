@@ -58,11 +58,20 @@
         <div class="col-md-12 form-group mb-3">
             {{ Form::label('employer_client_id', __('ชื่อบริษัทผู้ว่าจ้าง'), ['class' => 'form-label', 'for' => 'employer_client_id']) }}
             {{ Form::hidden('employer_company_name', null, ['id' => 'employer_company_name']) }}
+            {{ Form::hidden('client_id', old('client_id', $contract->client_id), ['id' => 'contract_client_id']) }}
             <select id="employer_client_id" class="form-control basic-select hidesearch" data-placeholder="{{ __('Select client') }}" @if ($employerSelectRequired) required @endif>
                 @foreach (($employerClients ?? collect()) as $cid => $clabel)
-                    <option value="{{ $cid }}" @selected((string) ($selectedEmployerClientId ?? '') === (string) $cid)>{{ $clabel }}</option>
+                    @php $rec = ($employerClientRecords ?? collect())->get($cid); @endphp
+                    <option value="{{ $cid }}" data-client-id="{{ $rec->id ?? '' }}" @selected((string) ($selectedEmployerClientId ?? '') === (string) $cid)>{{ $clabel }}</option>
                 @endforeach
             </select>
+        </div>
+        <div class="col-md-12 form-group mb-3">
+            <div class="form-check">
+                <input type="hidden" name="is_master_copy" value="0">
+                <input type="checkbox" name="is_master_copy" id="is_master_copy" value="1" class="form-check-input" @checked(old('is_master_copy', $contract->is_master_copy ?? false))>
+                <label class="form-check-label" for="is_master_copy">{{ __('บันทึกเป็นสัญญาต้นฉบับ (Master Template) สำหรับคัดลอกให้ลูกค้ารายอื่น') }}</label>
+            </div>
         </div>
         <div class="col-md-12 form-group mb-3">
             {{ Form::label('employer_site_select', __('รายละเอียดไซต์ / ชื่อไซต์ (ไซต์หลัก)'), ['class' => 'form-label', 'for' => 'employer_site_select']) }}
@@ -173,7 +182,7 @@
                                 $whOpts = $workingHoursOptions ?? quotationWorkingHoursOptions();
                                 $whIsOther = !isset($whOpts[$whVal]);
                             @endphp
-                            <select class="form-control form-control-sm ec-wh-select">
+                            <select class="form-control form-control-sm basic-select ec-wh-select">
                                 @foreach($whOpts as $optVal => $optLabel)
                                     <option value="{{ $optVal }}" {{ ($optVal !== '__other__' && $optVal === $whVal) ? 'selected' : '' }}{{ ($optVal === '__other__' && $whIsOther) ? 'selected' : '' }}>{{ $optLabel }}</option>
                                 @endforeach
@@ -191,7 +200,7 @@
                                     }
                                 }
                             @endphp
-                            <select class="form-control form-control-sm ec-position-select" required>
+                            <select class="form-control form-control-sm basic-select ec-position-select" required>
                                 <option value="">{{ __('Select Position') }}</option>
                                 @foreach (($guardTypes ?? []) as $gtId => $gtName)
                                     <option value="{{ $gtName }}" {{ $posGuardTypeId === $gtId ? 'selected' : '' }}>{{ $gtName }}</option>
@@ -270,6 +279,17 @@
 
 @push('script-page')
 <script>
+    (function () {
+        function syncContractClientId() {
+            var $opt = $('#employer_client_id').find('option:selected');
+            var cid = $opt.data('client-id');
+            if (typeof cid !== 'undefined' && cid !== '') {
+                $('#contract_client_id').val(cid);
+            }
+        }
+        $(document).on('change', '#employer_client_id', syncContractClientId);
+        $(syncContractClientId);
+    })();
     (function () {
         var $sel = $('#contractor_rep_user_id');
         if (!$sel.length) {

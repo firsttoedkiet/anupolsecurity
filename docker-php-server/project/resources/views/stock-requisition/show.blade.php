@@ -51,7 +51,7 @@
                                 {!! \Collective\Html\FormFacade::close() !!}
                             @elseif ($req->status === 'submitted')
                                 <a href="{{ route('stock-requisition.print', encrypt($req->id)) }}" target="_blank" class="btn btn-secondary btn-sm"><i class="ti ti-printer"></i> {{ __('พิมพ์') }}</a>
-                                @if ($hasAllSigs && Gate::check('disburse stock requisition'))
+                                @if (Gate::check('disburse stock requisition'))
                                     {!! \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['stock-requisition.disburse', encrypt($req->id)], 'class' => 'd-inline']) !!}
                                     <button type="submit" class="btn btn-success btn-sm">{{ __('จ่ายสินค้า') }}</button>
                                     {!! \Collective\Html\FormFacade::close() !!}
@@ -91,7 +91,14 @@
                         <div class="col-md-6"><strong>{{ __('คลัง') }}:</strong> {{ $req->warehouse?->name ?? '-' }}</div>
                     </div>
                     <div class="row mb-3">
-                        <div class="col"><strong>{{ __('วันเบิก') }}:</strong> {{ ($req->requisition_date ?? $req->created_at)->format('d/m/Y') }}</div>
+                        <div class="col-md-6"><strong>{{ __('วันเบิก') }}:</strong> {{ ($req->requisition_date ?? $req->created_at)->format('d/m/Y') }}</div>
+                        <div class="col-md-6"><strong>{{ __('หักค่าชุดพนักงาน') }}:</strong>
+                            @if ($req->is_payroll_deductible ?? ($req->purpose !== 'new_unit'))
+                                <span class="badge bg-info">{{ __('หักเงินเดือน') }}</span>
+                            @else
+                                <span class="badge bg-secondary">{{ __('ไม่หักเงินเดือน (อุปกรณ์หน่วยงาน)') }}</span>
+                            @endif
+                        </div>
                     </div>
 
                     @if ($req->received_attachment)
@@ -105,28 +112,20 @@
                     <div class="card border mb-3">
                         <div class="card-header py-2"><h6 class="mb-0">{{ __('ลายเซ็นในเอกสาร') }}</h6></div>
                         <div class="card-body">
-                            <p class="text-muted small">{{ __('ลงลายเซ็นครบทุกช่องก่อนกดจ่ายสินค้า') }}</p>
+                            <p class="text-muted small">{{ __('ลายเซ็น 3 ช่อง (ผู้เบิก, ผู้บันทึก, ผู้อนุมัติจ่าย) — ผู้มีสิทธิ์จ่ายสินค้าสามารถจ่ายสินค้าได้ทันทีแม้ยังไม่ครบทั้ง 3 ช่อง') }}</p>
                             {{ \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['stock-requisition.signatures', encrypt($req->id)], 'id' => 'stock-requisition-sig-form']) }}
                             <div class="row g-3">
-                                <div class="col-md-6 col-lg-4">
-                                    <label class="form-label small">{{ __('ผู้ขอเบิก') }}</label>
+                                <div class="col-md-4">
+                                    <label class="form-label small">{{ __('ผู้เบิก') }}</label>
                                     @include('partials.signature-pad-inline', ['roleKey' => 'requester', 'existingPath' => $req->requester_signature])
                                 </div>
-                                <div class="col-md-6 col-lg-4">
-                                    <label class="form-label small">{{ __('ผู้อนุมัติเบิก') }}</label>
-                                    @include('partials.signature-pad-inline', ['roleKey' => 'approver_issue', 'existingPath' => $req->approver_issue_signature])
+                                <div class="col-md-4">
+                                    <label class="form-label small">{{ __('ผู้บันทึก') }}</label>
+                                    @include('partials.signature-pad-inline', ['roleKey' => 'recorder', 'existingPath' => $req->recorder_signature])
                                 </div>
-                                <div class="col-md-6 col-lg-4">
+                                <div class="col-md-4">
                                     <label class="form-label small">{{ __('ผู้อนุมัติจ่าย') }}</label>
                                     @include('partials.signature-pad-inline', ['roleKey' => 'approver_disburse', 'existingPath' => $req->approver_disburse_signature])
-                                </div>
-                                <div class="col-md-6 col-lg-4">
-                                    <label class="form-label small">{{ __('ผู้รับวัสดุ') }}</label>
-                                    @include('partials.signature-pad-inline', ['roleKey' => 'material_receiver', 'existingPath' => $req->material_receiver_signature])
-                                </div>
-                                <div class="col-md-6 col-lg-4">
-                                    <label class="form-label small">{{ __('ผู้ลงบันทึก') }}</label>
-                                    @include('partials.signature-pad-inline', ['roleKey' => 'recorder', 'existingPath' => $req->recorder_signature])
                                 </div>
                             </div>
                             <div class="mt-3">

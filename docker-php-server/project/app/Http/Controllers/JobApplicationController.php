@@ -165,10 +165,10 @@ class JobApplicationController extends Controller
                 return redirect()->back()->with('error', $messages->first())->withInput();
             }
 
-            $data = $request->all();
+            $data = $request->except(['parent_id', 'approved_by', 'approved_at', 'rejected_by', 'rejected_at', 'screening_log']);
             $data['application_number'] = $this->generateApplicationNumber();
             $data['parent_id'] = parentId();
-            $data['status'] = $request->status ?? 'pending';
+            $data['status'] = 'pending';
 
             // Sanitize phone numbers (remove non-numeric characters)
             $phoneFields = ['phone_number', 'registered_phone', 'father_phone', 'mother_phone', 'spouse_phone', 'emergency_contact_phone'];
@@ -342,7 +342,8 @@ class JobApplicationController extends Controller
             }
 
             $application = JobApplication::where('parent_id', parentId())->findOrFail($id);
-            $data = $request->all();
+            abort_if($application->screening_log !== null, 409);
+            $data = $request->except(['parent_id', 'approved_by', 'approved_at', 'rejected_by', 'rejected_at', 'screening_log']);
 
             // Sanitize phone numbers (remove non-numeric characters)
             $phoneFields = ['phone_number', 'registered_phone', 'father_phone', 'mother_phone', 'spouse_phone', 'emergency_contact_phone'];
@@ -508,8 +509,24 @@ class JobApplicationController extends Controller
 
     public function approve($id, JobApplicationGuardProvisioningService $jobApplicationGuardProvisioningService)
     {
-        if (\Auth::user()->canApproveJobApplication()) {
-            $application = JobApplication::where('parent_id', parentId())->findOrFail($id);
+        return \DB::transaction(function () use ($id, $jobApplicationGuardProvisioningService) {
+            $application = JobApplication::where('parent_id', parentId())->lockForUpdate()->findOrFail($id);
+            abort_unless($application->mayReview(auth()->user()), 403);
+            $stage = $application->nextScreeningStage();
+            if ($stage !== null) {
+                $log = json_decode($application->screening_log ?? '[]', true);
+                abort_if(in_array(auth()->id(), array_column($log, 'user'), true), 403);
+                $log[] = ['stage'=>$stage, 'user'=>auth()->id(), 'at'=>now()->toIso8601String(), 'approved'=>true];
+                $application->screening_log = json_encode($log);
+                if ($stage !== 'Owner') {
+                    $application->save();
+                    $message = 'บันทึกแล้ว รอ '.$application->nextScreeningStage();
+                    return request()->expectsJson() || request()->ajax()
+                        ? response()->json(['status'=>'success', 'message'=>$message])
+                        : back()->with('success', $message);
+                }
+            }
+
 
             // Create User from Application if not exists
             $existingUser = \App\Models\User::where('email', $application->email)->first();
@@ -519,7 +536,7 @@ class JobApplicationController extends Controller
                 $targetRoleName = $guardTypeModel ? $guardTypeModel->name : 'security guard';
 
                 $role = \Spatie\Permission\Models\Role::where('parent_id', $application->parent_id)->where('name', $targetRoleName)->first();
-                $userType = $role ? $role->name : ($guardTypeModel ? $guardTypeModel->name : 'user');
+                $userType = $role ? $role->name : ($guardTypeModel ? $guardTypeModel->name : ($stage === 'Owner' ? 'security guard' : 'user'));
 
                 $newUser = new \App\Models\User();
                 $newUser->name = $application->applicant_name
@@ -584,7 +601,7 @@ class JobApplicationController extends Controller
             $application->rejected_at = null;
             $application->save();
 
-            if (request()->ajax()) {
+            if (request()->ajax() || request()->expectsJson()) {
                 return response()->json([
                     'status' => 'success',
                     'message' => __('Job application approved successfully.')
@@ -592,21 +609,22 @@ class JobApplicationController extends Controller
             }
 
             return redirect()->route('job-application.index')->with('success', __('Job application approved successfully.'));
-        } else {
-            if (request()->ajax()) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => __('Permission Denied.')
-                ], 403);
-            }
-            return redirect()->back()->with('error', __('Permission Denied.'));
-        }
+        });
     }
 
     public function reject($id)
     {
-        if (\Auth::user()->canApproveJobApplication()) {
-            $application = JobApplication::where('parent_id', parentId())->findOrFail($id);
+        return \DB::transaction(function () use ($id) {
+            $application = JobApplication::where('parent_id', parentId())->lockForUpdate()->findOrFail($id);
+            abort_unless($application->mayReview(auth()->user()), 403);
+            $stage = $application->nextScreeningStage();
+            if ($stage !== null) {
+                $log = json_decode($application->screening_log ?? '[]', true);
+                abort_if(in_array(auth()->id(), array_column($log, 'user'), true), 403);
+                $log[] = ['stage'=>$stage, 'user'=>auth()->id(), 'at'=>now()->toIso8601String(), 'approved'=>false];
+                $application->screening_log = json_encode($log);
+            }
+
             $application->status = 'rejected';
             $application->rejected_by = \Auth::id();
             $application->rejected_at = now();
@@ -614,7 +632,7 @@ class JobApplicationController extends Controller
             $application->approved_at = null;
             $application->save();
 
-            if (request()->ajax()) {
+            if (request()->ajax() || request()->expectsJson()) {
                 return response()->json([
                     'status' => 'success',
                     'message' => __('Job application rejected successfully.')
@@ -622,18 +640,8 @@ class JobApplicationController extends Controller
             }
 
             return redirect()->route('job-application.index')->with('success', __('Job application rejected successfully.'));
-        } else {
-            if (request()->ajax()) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => __('Permission Denied.')
-                ], 403);
-            }
-            return redirect()->back()->with('error', __('Permission Denied.'));
-        }
+        });
     }
-
-
 
     private function generateApplicationNumber()
     {

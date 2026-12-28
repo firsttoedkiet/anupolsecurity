@@ -54,7 +54,7 @@
                                 <div class="row g-3 align-items-end">
                                     <div class="col-12 col-sm-6 col-xl-3">
                                         <label for="stock-movement-filter-type" class="form-label mb-1">{{ __('ประเภท') }}</label>
-                                        <select name="type" id="stock-movement-filter-type" class="form-select w-100">
+                                        <select name="type" id="stock-movement-filter-type" class="form-select w-100 basic-select">
                                             <option value="" {{ request('type') === null || request('type') === '' ? 'selected' : '' }}>{{ __('ทั้งหมด') }}</option>
                                             @foreach (\App\Models\StockMovement::$types as $typeKey => $typeLabel)
                                                 <option value="{{ $typeKey }}" {{ (string) request('type') === (string) $typeKey ? 'selected' : '' }}>{{ $typeLabel }}</option>
@@ -63,7 +63,7 @@
                                     </div>
                                     <div class="col-12 col-sm-6 col-xl-3">
                                         <label for="stock-movement-filter-warehouse" class="form-label mb-1">{{ __('คลัง') }}</label>
-                                        <select name="warehouse_id" id="stock-movement-filter-warehouse" class="form-select w-100">
+                                        <select name="warehouse_id" id="stock-movement-filter-warehouse" class="form-select w-100 basic-select">
                                             <option value="" {{ request('warehouse_id') === null || request('warehouse_id') === '' ? 'selected' : '' }}>{{ __('ทั้งหมด') }}</option>
                                             @foreach ($warehouses ?? [] as $wid => $wname)
                                                 <option value="{{ $wid }}" {{ (string) request('warehouse_id') === (string) $wid ? 'selected' : '' }}>{{ $wname }}</option>
@@ -183,7 +183,7 @@
                             <p class="text-muted small mb-3">{{ __('เลือกคลังและเดือนเพื่อส่งออก Excel ทะเบียนคุมสต๊อก (รับเข้าแยกวันที่ / เบิกแยกวันในเดือน)') }}</p>
                             <div class="mb-3">
                                 <label class="form-label">{{ __('คลัง') }}</label>
-                                <select name="warehouse_id" class="form-select">
+                                <select name="warehouse_id" class="form-select basic-select">
                                     <option value="" {{ ($scWarehouseId === null || $scWarehouseId === '') ? 'selected' : '' }}>{{ __('ทุกคลัง') }}</option>
                                     @foreach ($warehouses ?? [] as $wid => $wname)
                                         <option value="{{ $wid }}" {{ (string) ($scWarehouseId ?? '') === (string) $wid ? 'selected' : '' }}>{{ $wname }}</option>
@@ -193,7 +193,7 @@
                             <div class="row g-2">
                                 <div class="col-md-6">
                                     <label class="form-label">{{ __('เดือน') }}</label>
-                                    <select name="month" class="form-select">
+                                    <select name="month" class="form-select basic-select">
                                         @foreach ([1=>'มกราคม',2=>'กุมภาพันธ์',3=>'มีนาคม',4=>'เมษายน',5=>'พฤษภาคม',6=>'มิถุนายน',7=>'กรกฎาคม',8=>'สิงหาคม',9=>'กันยายน',10=>'ตุลาคม',11=>'พฤศจิกายน',12=>'ธันวาคม'] as $mn => $name)
                                             <option value="{{ $mn }}" {{ $scMonth === $mn ? 'selected' : '' }}>{{ $name }}</option>
                                         @endforeach
@@ -201,7 +201,7 @@
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label">{{ __('ปี (ค.ศ.)') }}</label>
-                                    <select name="year" class="form-select">
+                                    <select name="year" class="form-select basic-select">
                                         @for ($y = now()->year + 1; $y >= now()->year - 5; $y--)
                                             <option value="{{ $y }}" {{ $scYear === $y ? 'selected' : '' }}>{{ $y }} (พ.ศ. {{ $y + 543 }})</option>
                                         @endfor

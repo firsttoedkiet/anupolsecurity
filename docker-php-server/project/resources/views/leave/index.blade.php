@@ -26,6 +26,11 @@
 @endsection
 
 @section('content')
+<a class="btn btn-primary mb-2" href="{{ route('hr.index') }}">ศูนย์งาน HR</a>
+@if(auth()->user()->type === 'owner')
+    <a class="btn btn-outline-primary mb-2" href="{{ route('leave.routing') }}">ตั้งสายอนุมัติใบลา</a>
+@endif
+@if($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
     @php
         $isTodayLeave = !empty($todayOnly);
         $indexRoute = $isTodayLeave ? route('today.leave') : route('leave.index');
@@ -235,6 +240,17 @@
                                         </td>
 
                                         <td>
+                                            @foreach(json_decode($leave->review_log ?? '[]', true) as $review)
+                                                <small class="d-block">{{ $review['stage'] }} #{{ $review['actor'] }} · {{ $review['at'] }}</small>
+                                            @endforeach
+                                            @if($leave->rejection_reason)<div>{{ $leave->rejection_reason }}</div>@endif
+                                            @if($leave->status === 'Pending' && auth()->user()->can('leave approve'))
+                                                <form method="post" action="{{ route('leave.decide', $leave->id) }}">@csrf
+                                                    <input class="form-control" name="rejection_reason" maxlength="1000" placeholder="เหตุผลหากไม่อนุมัติ">
+                                                    <button class="btn btn-sm btn-success" name="decision" value="approve">อนุมัติขั้นนี้</button>
+                                                    <button class="btn btn-sm btn-danger" name="decision" value="reject">ไม่อนุมัติ</button>
+                                                </form>
+                                            @endif
                                             @if ($leave->status == 'Approve' || $leave->status == 'Approved')
                                                 <span class="d-inline badge text-bg-success">{{ __($leave->status) }}</span>
                                             @elseif ($leave->status == 'Reject' || $leave->status == 'Rejected')

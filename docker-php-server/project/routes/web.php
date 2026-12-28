@@ -210,6 +210,7 @@ Route::group(
 
         Route::post('settings/twilio', [SettingController::class, 'twilio'])->name('setting.twilio');
         Route::post('settings/contract', [SettingController::class, 'Contract'])->name('setting.contract');
+        Route::post('settings/marketing', [SettingController::class, 'marketingData'])->name('setting.marketing');
 
         //-------------------------------Role & Permissions-------------------------------------------
         Route::resource('permission', PermissionController::class);
@@ -366,6 +367,17 @@ Route::group(
         Route::get('leave-export-excel', [LeaveController::class, 'exportExcel'])->name('leave.export-excel');
         Route::get('leave/{id}/print', [LeaveController::class, 'print'])->name('leave.print');
         Route::post('leave/{id}/signatures', [LeaveController::class, 'saveSignatures'])->name('leave.signatures');
+        Route::prefix('hr')->name('hr.')->controller(\App\Http\Controllers\HrOperationsController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('records', 'store')->name('store');
+            Route::post('rates', 'rates')->name('rates');
+            Route::post('records/{id}', 'advance')->name('advance');
+            Route::get('records/{id}/print', 'document')->name('print');
+            Route::post('payroll/{id}/holiday', 'holiday')->name('holiday');
+        });
+        Route::get('leave-routing', [\App\Http\Controllers\LeaveRoutingController::class, 'index'])->name('leave.routing');
+        Route::post('leave-routing', [\App\Http\Controllers\LeaveRoutingController::class, 'store'])->name('leave.routing.store');
+        Route::post('leave/{id}/decision', [\App\Http\Controllers\LeaveRoutingController::class, 'decide'])->name('leave.decide');
         Route::resource('leave', LeaveController::class);
         Route::get('leaves/guard-details/{guardId}', [LeaveController::class, 'getGuardDetails'])->name('leave.guard-details');
         Route::get('leaves/today', [LeaveController::class, 'todayLeave'])->name('today.leave');
@@ -379,6 +391,21 @@ Route::group(
         //-------------------------------Stock-------------------------------------------
         Route::get('stock-control', [StockControlController::class, 'index'])->name('stock-control.index');
         Route::get('stock-control/export-excel', [StockControlController::class, 'exportExcel'])->name('stock-control.export-excel');
+        Route::get('stock-reports/aging', [\App\Http\Controllers\StockAgingReportController::class, 'index'])->name('stock-reports.aging');
+        Route::get('stock-reports/aging/export', [\App\Http\Controllers\StockAgingReportController::class, 'export'])->name('stock-reports.aging.export');
+        Route::get('stock/barcodes/print', [\App\Http\Controllers\StockBarcodeController::class, 'printLabels'])->name('stock.barcodes.print');
+        Route::get('stock-scan', [\App\Http\Controllers\StockBarcodeController::class, 'scanPage'])->name('stock.scan');
+        Route::get('stock-scan/lookup', [\App\Http\Controllers\StockBarcodeController::class, 'lookup'])->name('stock.scan.lookup');
+        Route::post('stock-scan/action', [\App\Http\Controllers\StockBarcodeController::class, 'scanAction'])->name('stock.scan.action');
+        Route::post('uniform-return/{id}/settle', [\App\Http\Controllers\UniformReturnController::class, 'settle'])->name('uniform-return.settle');
+        Route::resource('uniform-return', \App\Http\Controllers\UniformReturnController::class)->only(['index', 'create', 'store', 'show']);
+        Route::get('stock-count/{id}/count', [\App\Http\Controllers\StockCountController::class, 'countForm'])->name('stock-count.count-form');
+        Route::post('stock-count/{id}/count', [\App\Http\Controllers\StockCountController::class, 'count'])->name('stock-count.count');
+        Route::post('stock-count/{id}/verify', [\App\Http\Controllers\StockCountController::class, 'verify'])->name('stock-count.verify');
+        Route::post('stock-count/{id}/reject', [\App\Http\Controllers\StockCountController::class, 'reject'])->name('stock-count.reject');
+        Route::resource('stock-count', \App\Http\Controllers\StockCountController::class)->only(['index', 'create', 'store', 'show']);
+        Route::get('vendors/{vendor}/item-price/{stockItem}', [\App\Http\Controllers\VendorController::class, 'itemPrice'])->name('vendor.item-price');
+        Route::resource('vendor', \App\Http\Controllers\VendorController::class);
         Route::post('stock/quick-store', [StockController::class, 'quickStore'])->name('stock.quick-store');
         Route::resource('stock', StockController::class);
         Route::resource('stock-category', \App\Http\Controllers\StockCategoryController::class);
@@ -393,6 +420,8 @@ Route::group(
 
         Route::get('stock-requisition/import/template', [\App\Http\Controllers\StockRequisitionController::class, 'importTemplate'])->name('stock-requisition.import.template');
         Route::post('stock-requisition/import', [\App\Http\Controllers\StockRequisitionController::class, 'importFromExcel'])->name('stock-requisition.import');
+        Route::get('stock-requisition/new-site-check', [\App\Http\Controllers\StockRequisitionController::class, 'newSiteCheck'])->name('stock-requisition.new-site-check');
+        Route::post('stock-requisition/create-shortage-pr', [\App\Http\Controllers\StockRequisitionController::class, 'createShortagePr'])->name('stock-requisition.create-shortage-pr');
         Route::post('stock-requisition/{id}/submit', [\App\Http\Controllers\StockRequisitionController::class, 'submit'])->name('stock-requisition.submit');
         Route::get('stock-requisition/{id}/print', [\App\Http\Controllers\StockRequisitionController::class, 'print'])->name('stock-requisition.print');
         Route::post('stock-requisition/{id}/signatures', [\App\Http\Controllers\StockRequisitionController::class, 'saveSignatures'])->name('stock-requisition.signatures');
@@ -409,6 +438,10 @@ Route::group(
         Route::resource('purchase-request', \App\Http\Controllers\PurchaseRequestController::class);
 
         Route::get('purchase-order/create-from-pr', [\App\Http\Controllers\PurchaseOrderController::class, 'createFromPr'])->name('purchase-order.create-from-pr');
+        Route::get('purchase-order/compare-prices/{stockItem}', [\App\Http\Controllers\VendorController::class, 'comparePrices'])->name('purchase-order.compare-prices');
+        Route::post('purchase-order/{id}/approve-emergency', [\App\Http\Controllers\PurchaseOrderController::class, 'approveEmergency'])->name('purchase-order.approve-emergency');
+        Route::post('purchase-order/{id}/confirm-received', [\App\Http\Controllers\PurchaseOrderController::class, 'confirmReceived'])->name('purchase-order.confirm-received');
+        Route::post('purchase-order/{id}/close-partial', [\App\Http\Controllers\PurchaseOrderController::class, 'closePartial'])->name('purchase-order.close-partial');
         Route::post('purchase-order/{id}/submit', [\App\Http\Controllers\PurchaseOrderController::class, 'submit'])->name('purchase-order.submit');
         Route::post('purchase-order/{id}/signatures', [\App\Http\Controllers\PurchaseOrderController::class, 'saveSignatures'])->name('purchase-order.signatures');
         Route::post('purchase-order/{id}/reject', [\App\Http\Controllers\PurchaseOrderController::class, 'reject'])->name('purchase-order.reject');
@@ -587,6 +620,9 @@ Route::group(
         ]);
 
         //-------------------------------สมุดควบคุมทรัพย์สินหน่วยงาน (Unit asset register)-------------------------------------------
+        Route::get('unit-asset-register/site-report', [\App\Http\Controllers\UnitAssetRegisterController::class, 'siteReport'])->name('unit-asset-register.site-report');
+        Route::get('unit-asset-register/{unit_asset_register}/transfer', [\App\Http\Controllers\UnitAssetRegisterController::class, 'transferForm'])->name('unit-asset-register.transfer-form');
+        Route::post('unit-asset-register/{unit_asset_register}/transfer', [\App\Http\Controllers\UnitAssetRegisterController::class, 'transfer'])->name('unit-asset-register.transfer');
         Route::get('unit-asset-register/{unit_asset_register}/print', [\App\Http\Controllers\UnitAssetRegisterController::class, 'print'])->name('unit-asset-register.print');
         Route::resource('unit-asset-register', \App\Http\Controllers\UnitAssetRegisterController::class)->parameters([
             'unit-asset-register' => 'unit_asset_register',
@@ -811,6 +847,9 @@ Route::group(
         Route::post('invoice-new/{invoice_new}/complete', [InvoiceNewController::class, 'complete'])->name('invoice-new.complete');
         Route::put('invoice-new/{invoice_new}/approve', [InvoiceNewController::class, 'approve'])->name('invoice-new.approve');
         Route::post('invoice-new-bulk-approve', [InvoiceNewController::class, 'bulkApprove'])->name('invoice-new.bulk-approve');
+        if (file_exists(__DIR__ . '/marketing_batch3_accounting.php')) {
+            require __DIR__ . '/marketing_batch3_accounting.php';
+        }
         Route::resource('invoice-new', InvoiceNewController::class);
         Route::get('invoice-new-client-details', [InvoiceNewController::class, 'clientDetails'])->name('invoice-new.client-details');
         Route::get('invoice-new-main-site-locations', [InvoiceNewController::class, 'mainSiteLocations'])->name('invoice-new.main-site-locations');
@@ -924,6 +963,8 @@ Route::group(
 
         //-------------------------------Job Application-------------------------------------------
         Route::get('thai-address-data', ThaiAddressDataController::class)->name('thai-address.data');
+        Route::post('rehire/check', [\App\Http\Controllers\RehireReviewController::class, 'check'])->name('rehire.check');
+        Route::post('rehire/{id}', [\App\Http\Controllers\RehireReviewController::class, 'record'])->name('rehire.record');
         Route::resource('job-application', JobApplicationController::class);
         Route::post('job-application/{id}/signatures', [JobApplicationController::class, 'saveSignatures'])->name('job-application.signatures');
         Route::get('job-application/{id}/document', [JobApplicationController::class, 'document'])->name('job-application.document');
@@ -933,6 +974,14 @@ Route::group(
         //-------------------------------ลูกค้าขอใบเสนอราคา (เว็บไซต์)-------------------------------------------
         Route::get('website-quote-request/export-excel', [WebsiteQuoteRequestController::class, 'exportExcel'])->name('website-quote-request.export-excel');
         Route::resource('website-quote-request', WebsiteQuoteRequestController::class);
+
+        //-------------------------------Marketing Workflow Modules-------------------------------------------
+        foreach (['marketing_wave0.php', 'marketing_client.php', 'marketing_templates.php', 'marketing_pipeline.php', 'marketing_dashboard.php', 'marketing_handoff.php', 'marketing_batch3_docs.php', 'marketing_batch3_reports.php', 'marketing_v24_workflow.php'] as $mktRouteFile) {
+            $mktRoutePath = __DIR__ . '/' . $mktRouteFile;
+            if (file_exists($mktRoutePath)) {
+                require $mktRoutePath;
+            }
+        }
     }
 );
 

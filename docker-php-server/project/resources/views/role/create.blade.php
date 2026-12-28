@@ -26,8 +26,12 @@
                     @include('role._role_title')
                     <div class="alert alert-secondary small mb-3 d-print-none" role="alert">{{ __('role permission note register naming') }}</div>
                     @include('role._permissions')
-                    <div class="form-group mt-20 text-end">
-                        {{ Form::submit(__('Create'), ['class' => 'btn btn-secondary btn-rounded']) }}
+                    <div class="wh-perm-sticky-bar">
+                        <span class="small text-muted fw-semibold wh-num" id="perm-sticky-summary"></span>
+                        <div class="d-flex gap-2">
+                            <a href="{{ route('role.index') }}" class="btn btn-outline-secondary">{{ __('กลับ') }}</a>
+                            {{ Form::submit(__('Create'), ['class' => 'btn btn-secondary px-4']) }}
+                        </div>
                     </div>
                     {{ Form::close() }}
                 </div>

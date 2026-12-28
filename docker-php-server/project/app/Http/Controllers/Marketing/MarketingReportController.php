@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Marketing;
 use App\Exports\MarketingContractBillingExport;
 use App\Exports\MarketingExpiringContractsExport;
 use App\Http\Controllers\Controller;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Services\ThaiPdfService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -54,7 +54,7 @@ class MarketingReportController extends Controller
 
         [$rows, $summary] = $this->buildContractBillingData($parentId, $statusFilter);
 
-        $pdf = Pdf::loadView('marketing.reports.contract-billing-pdf', [
+        $pdf = app(ThaiPdfService::class)->fromView('marketing.reports.contract-billing-pdf', [
             'rows' => $rows,
             'summary' => $summary,
             'statusFilter' => $statusFilter,
@@ -113,7 +113,7 @@ class MarketingReportController extends Controller
         $parentId = $this->resolveParentId($user);
         [$contracts, $days, $today, $until] = $this->buildExpiringContractsData($parentId, $request);
 
-        $pdf = Pdf::loadView('marketing.reports.expiring-contracts-pdf', [
+        $pdf = app(ThaiPdfService::class)->fromView('marketing.reports.expiring-contracts-pdf', [
             'contracts' => $contracts,
             'days' => $days,
             'today' => $today,

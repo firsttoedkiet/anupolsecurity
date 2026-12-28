@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use Barryvdh\DomPDF\Facade\Pdf;
 use Dompdf\FontMetrics;
 use Dompdf\FrameReflower\Text;
 use FontLib\Font;
@@ -38,7 +37,9 @@ class ThaiPdfService
 
         $html = view($view, $data + ['isPdf' => true])->render();
         $fontDir = $this->fontDirectory();
-        $pdf = Pdf::setOption(['font_dir' => $fontDir, 'font_cache' => $fontDir]);
+        // ต้องตั้งก่อนสร้างตัว dompdf เพราะ dompdf อ่านรายการฟอนต์ที่ติดตั้งแล้วตอนสร้าง
+        config(['dompdf.options.font_dir' => $fontDir, 'dompdf.options.font_cache' => $fontDir]);
+        $pdf = app('dompdf.wrapper');
         $this->registerFont($pdf->getDomPDF()->getFontMetrics());
 
         return $pdf->loadHTML($this->prepareText($html), 'UTF-8')->setPaper('a4', 'portrait');

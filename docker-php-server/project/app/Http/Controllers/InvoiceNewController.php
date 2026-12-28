@@ -10,7 +10,7 @@ use App\Models\SecurityEmploymentContract;
 use App\Models\User;
 use App\Services\InvoiceNewService;
 use App\Services\InvoiceNewSignatureImageService;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Services\ThaiPdfService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -385,8 +385,8 @@ class InvoiceNewController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
-        $pdf = Pdf::loadView('invoice-new.print', compact('invoice'));
-        $filename = 'invoice-' . ($invoice->ref_no ?? invoiceNewPrefix() . $invoice->invoice_prefix_id) . '.pdf';
+        $pdf = app(ThaiPdfService::class)->fromView('invoice-new.document-pdf', compact('invoice'));
+        $filename = ThaiPdfService::fileName('invoice-' . ($invoice->ref_no ?? invoiceNewPrefix() . $invoice->invoice_prefix_id));
 
         return $pdf->download($filename);
     }

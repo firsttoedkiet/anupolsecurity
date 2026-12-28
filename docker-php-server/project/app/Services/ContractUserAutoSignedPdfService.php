@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\ContractSetting;
 use App\Models\ContractUser;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -30,12 +29,11 @@ class ContractUserAutoSignedPdfService
         $employeeSignaturePath = app(ContractUserEmployeeSignatureResolverService::class)
             ->resolveEmployeeSignaturePath($contractUser);
 
-        $pdf = Pdf::loadView('contract-user.document-pdf', [
+        $pdf = app(ThaiPdfService::class)->fromView('contract-user.document-pdf', [
             'contractUser' => $contractUser,
             'contractSetting' => $contractSetting,
             'employeeSignaturePath' => $employeeSignaturePath,
         ]);
-        $pdf->setPaper('a4', 'portrait');
 
         $fileName = 'auto-contract-' . $contractUser->id . '-' . date('YmdHis') . '-' . Str::random(4) . '.pdf';
         $relativePath = 'upload/contract_signed/' . $fileName;

@@ -49,7 +49,7 @@
     </table>
 
     <div style="margin-top: 40px; text-align:right;">
-        <p>สถานะเอกสาร: {{ $agreement->status }}</p>
+        <p>สถานะเอกสาร: {{ __(\Illuminate\Support\Str::headline($agreement->status)) }}</p>
         @if ($agreement->approver)
             <p>ผู้อนุมัติ: {{ $agreement->approver->name }} ({{ optional($agreement->approved_at)->format('d/m/Y H:i') }})</p>
         @endif

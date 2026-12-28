@@ -179,7 +179,7 @@ class GeneralSettingsController extends Controller
         $redirect = redirect()->route('general-settings.index')
             ->with('success', __('General setting successfully saved.'));
         if ($holidayIncomplete > 0) {
-            $redirect = $redirect->with('error', __('มีวันหยุด !n รายการที่ไม่ครบ (ต้องกรอกทั้งวันที่และชื่อ) — ไม่ได้ถูกบันทึก', ['n' => $holidayIncomplete]));
+            $redirect = $redirect->with('error', __('มีวันหยุด :count รายการที่ไม่ครบ (ต้องกรอกทั้งวันที่และชื่อ) — ไม่ได้ถูกบันทึก', ['count' => $holidayIncomplete]));
         }
 
         return $redirect;

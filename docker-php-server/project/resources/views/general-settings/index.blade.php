@@ -126,7 +126,7 @@
                                 </div>
                                 <div class="col-md-7">
                                     <input type="text" name="holidays_rows[][name]" value="{{ $row['name'] ?? '' }}"
-                                        class="form-control" placeholder="เช่น วันขึ้นปีใหม่ (จำเป็น)" maxlength="80" required>
+                                        class="form-control" placeholder="{{ __('เช่น วันขึ้นปีใหม่ (จำเป็น)') }}" maxlength="80" required>
                                 </div>
                                 <div class="col-md-2 d-grid">
                                     <button type="button" class="btn btn-outline-danger btn-sm catalog-remove">{{ __('ลบ') }}</button>
@@ -273,11 +273,11 @@
                             <div class="row g-2 mb-2 leave-type-row">
                                 <div class="col-md-4">
                                     <input type="text" name="leave_types_rows[][value]" value="{{ $row['value'] ?? '' }}"
-                                        class="form-control" placeholder="เช่น personal" maxlength="30">
+                                        class="form-control" placeholder="{{ __('เช่น personal') }}" maxlength="30">
                                 </div>
                                 <div class="col-md-6">
                                     <input type="text" name="leave_types_rows[][label]" value="{{ $row['label'] ?? '' }}"
-                                        class="form-control" placeholder="ชื่อที่แสดง เช่น ลากิจ" maxlength="60">
+                                        class="form-control" placeholder="{{ __('ชื่อที่แสดง เช่น ลากิจ') }}" maxlength="60">
                                 </div>
                                 <div class="col-md-2 d-grid">
                                     <button type="button" class="btn btn-outline-danger btn-sm leave-type-remove">{{ __('ลบ') }}</button>
@@ -314,11 +314,11 @@
                             <div class="row g-2 mb-2 catalog-row">
                                 <div class="col-md-4">
                                     <input type="text" name="document_types_rows[][value]" value="{{ $row['value'] ?? '' }}"
-                                        class="form-control" placeholder="เช่น regulation" maxlength="30">
+                                        class="form-control" placeholder="{{ __('เช่น regulation') }}" maxlength="30">
                                 </div>
                                 <div class="col-md-6">
                                     <input type="text" name="document_types_rows[][label]" value="{{ $row['label'] ?? '' }}"
-                                        class="form-control" placeholder="ชื่อที่แสดง เช่น ระเบียบ" maxlength="60">
+                                        class="form-control" placeholder="{{ __('ชื่อที่แสดง เช่น ระเบียบ') }}" maxlength="60">
                                 </div>
                                 <div class="col-md-2 d-grid">
                                     <button type="button" class="btn btn-outline-danger btn-sm catalog-remove">{{ __('ลบ') }}</button>
@@ -327,7 +327,7 @@
                         @endforeach
                     </div>
                     <button type="button" class="btn btn-outline-secondary btn-sm" data-catalog-add="doc-type-rows"
-                        data-row-template='{"name":"document_types_rows","valuePlaceholder":"เช่น regulation","labelPlaceholder":"ชื่อที่แสดง เช่น ระเบียบ"}'>
+                        data-row-template='{"name":"document_types_rows","valuePlaceholder":"{{ __('เช่น regulation') }}","labelPlaceholder":"{{ __('ชื่อที่แสดง เช่น ระเบียบ') }}"}'>
                         <i class="ti ti-plus align-text-bottom"></i> {{ __('เพิ่มประเภท') }}
                     </button>
                 </div>
@@ -376,9 +376,9 @@
                 document.getElementById('leave-type-add').addEventListener('click', function () {
                     var row = document.createElement('div');
                     row.className = 'row g-2 mb-2 leave-type-row';
-                    row.innerHTML = '<div class="col-md-4"><input type="text" name="leave_types_rows[][value]" class="form-control" placeholder="เช่น personal" maxlength="30"></div>'
-                        + '<div class="col-md-6"><input type="text" name="leave_types_rows[][label]" class="form-control" placeholder="ชื่อที่แสดง เช่น ลากิจ" maxlength="60"></div>'
-                        + '<div class="col-md-2 d-grid"><button type="button" class="btn btn-outline-danger btn-sm leave-type-remove">ลบ</button></div>';
+                    row.innerHTML = '<div class="col-md-4"><input type="text" name="leave_types_rows[][value]" class="form-control" placeholder="{{ __('เช่น personal') }}" maxlength="30"></div>'
+                        + '<div class="col-md-6"><input type="text" name="leave_types_rows[][label]" class="form-control" placeholder="{{ __('ชื่อที่แสดง เช่น ลากิจ') }}" maxlength="60"></div>'
+                        + '<div class="col-md-2 d-grid"><button type="button" class="btn btn-outline-danger btn-sm leave-type-remove">{{ __('ลบ') }}</button></div>';
                     wrap.appendChild(row);
                 });
                 wrap.addEventListener('click', function (e) {
@@ -400,19 +400,19 @@
                     if (tpl.name === 'banks_rows') {
                         row.className = 'col-md-6 mb-2 catalog-row d-flex gap-2';
                         row.innerHTML = '<input type="text" name="banks_rows[]" class="form-control" maxlength="80">'
-                            + '<button type="button" class="btn btn-outline-danger btn-sm catalog-remove flex-shrink-0">ลบ</button>';
+                            + '<button type="button" class="btn btn-outline-danger btn-sm catalog-remove flex-shrink-0">{{ __('ลบ') }}</button>';
                     } else if (tpl.type === 'holiday') {
                         row.className = 'row g-2 mb-2 catalog-row';
                         row.innerHTML = '<div class="col-md-3"><input type="date" name="holidays_rows[][date]" class="form-control" required></div>'
-                            + '<div class="col-md-7"><input type="text" name="holidays_rows[][name]" class="form-control" placeholder="เช่น วันหยุดบริษัท (จำเป็น)" maxlength="80" required></div>'
-                            + '<div class="col-md-2 d-grid"><button type="button" class="btn btn-outline-danger btn-sm catalog-remove">ลบ</button></div>';
+                            + '<div class="col-md-7"><input type="text" name="holidays_rows[][name]" class="form-control" placeholder="{{ __('เช่น วันหยุดบริษัท (จำเป็น)') }}" maxlength="80" required></div>'
+                            + '<div class="col-md-2 d-grid"><button type="button" class="btn btn-outline-danger btn-sm catalog-remove">{{ __('ลบ') }}</button></div>';
                     } else {
                         row.className = 'row g-2 mb-2 catalog-row';
                         row.innerHTML = '<div class="col-md-4"><input type="text" name="' + tpl.name + '[][value]" class="form-control" placeholder="'
                             + (tpl.valuePlaceholder || '') + '" maxlength="30"></div>'
                             + '<div class="col-md-6"><input type="text" name="' + tpl.name + '[][label]" class="form-control" placeholder="'
                             + (tpl.labelPlaceholder || '') + '" maxlength="60"></div>'
-                            + '<div class="col-md-2 d-grid"><button type="button" class="btn btn-outline-danger btn-sm catalog-remove">ลบ</button></div>';
+                            + '<div class="col-md-2 d-grid"><button type="button" class="btn btn-outline-danger btn-sm catalog-remove">{{ __('ลบ') }}</button></div>';
                     }
                     container.appendChild(row);
                 });

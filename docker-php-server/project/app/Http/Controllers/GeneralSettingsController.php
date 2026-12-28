@@ -197,7 +197,7 @@ class GeneralSettingsController extends Controller
                 $parts[] = __('เกินเพดาน 200 รายการ :n รายการ', ['n' => $holidayReasons['over']]);
             }
             $detail = $parts !== [] ? implode(' · ', $parts) : __('มีวันหยุด :n รายการที่ไม่ครบ (ต้องกรอกทั้งวันที่และชื่อ)', ['n' => $holidayIncomplete]);
-            $redirect = $redirect->with('error', __('มีวันหยุดที่ไม่ถูกบันทึก !n รายการ — :detail', ['n' => $holidayIncomplete, 'detail' => $detail]));
+            $redirect = $redirect->with('error', __('มีวันหยุดที่ไม่ถูกบันทึก :n รายการ — :detail', ['n' => $holidayIncomplete, 'detail' => $detail]));
         }
 
         return $redirect;

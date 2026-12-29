@@ -185,6 +185,7 @@ class ApprovalInboxAuthorityTest extends TestCase
         $req = StockRequisition::forceCreate([
             'requisition_no' => 'SR-TEST-0001',
             'requester_name' => 'OP Requester',
+            'purpose' => 'operational',
             'requisition_date' => now()->toDateString(),
             'status' => 'submitted',
             'parent_id' => $this->owner->id,
@@ -197,6 +198,7 @@ class ApprovalInboxAuthorityTest extends TestCase
 
         $qt = Quotation::forceCreate([
             'quotation_prefix_id' => 'QT-TEST-0001',
+            'client_id' => 0,
             'customer_name' => 'Client Test',
             'approval_status' => 'pending_executive',
             'parent_id' => $this->owner->id,
@@ -204,6 +206,8 @@ class ApprovalInboxAuthorityTest extends TestCase
         ]);
         $contract = SecurityEmploymentContract::forceCreate([
             'contract_no' => 'CT-TEST-0001',
+            'client_id' => 0,
+            'contract_date' => now()->toDateString(),
             'employer_company_name' => 'Client Test',
             'executive_approval_status' => 'pending_executive',
             'total_amount' => 100000,

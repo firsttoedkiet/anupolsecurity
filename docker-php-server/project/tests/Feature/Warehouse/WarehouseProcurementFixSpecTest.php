@@ -556,6 +556,33 @@ class WarehouseProcurementFixSpecTest extends TestCase
         $this->assertCount(1, $this->noticesFor($requester, 'แจ้งผลการหักเงินเดือนค่าเบิกอุปกรณ์'));
     }
 
+    public function test_only_the_requester_can_confirm_receipt_or_report_a_shortage(): void
+    {
+        $req = app(StockRequisitionE2eService::class)->disburse($this->approvedRequisition(), 900, null, 'office');
+        $line = $req->items->first()->id;
+        $show = route('stock-requisition.show', encrypt($req->id));
+        $report = ['discrepancy_type' => 'short', 'discrepancy_notes' => 'ขาด', 'items' => [$line => ['received_qty' => 1]]];
+        $buttons = ['data-bs-target="#uploadReceivedModal"', 'ยืนยันได้รับสินค้าครบถ้วน', 'แจ้งรับของไม่ครบ/ผิดรายการ'];
+
+        foreach ([['verify 3way match', 'manage stock requisition'], ['manage stock requisition', 'disburse stock requisition', 'manage stock']] as $permissions) {
+            $page = $this->actingAs($this->user($permissions))->get($show)->assertOk();
+            foreach ($buttons as $button) {
+                $page->assertDontSee($button, false);
+            }
+            $this->post(route('stock-requisition.confirm-receipt', $req->id))->assertSessionHas('error');
+            $this->post(route('stock-requisition.report-discrepancy', $req->id), $report)->assertSessionHas('error');
+            $this->post(route('stock-requisition.receive', encrypt($req->id)))->assertSessionHas('error');
+            $this->post(route('stock-requisition.upload-received', encrypt($req->id)), ['received_attachment' => UploadedFile::fake()->image('x.jpg')])->assertSessionHas('error');
+        }
+        $this->assertSame('disbursed', $req->fresh()->status);
+        $this->assertNull($req->fresh()->received_attachment);
+
+        $page = $this->actingAs(User::find($req->requester_id))->get($show)->assertOk();
+        foreach ($buttons as $button) {
+            $page->assertSee($button, false);
+        }
+    }
+
     public function test_wpf07_requester_first_then_finance_deducts(): void
     {
         $finance = $this->user(['manage payroll']);

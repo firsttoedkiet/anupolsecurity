@@ -64,7 +64,7 @@
                                 {!! \Collective\Html\FormFacade::close() !!}
                             @elseif ($req->status === 'submitted')
                                 <a href="{{ route('stock-requisition.print', encrypt($req->id)) }}" target="_blank" class="btn btn-secondary btn-sm"><i class="ti ti-printer"></i> {{ __('พิมพ์') }}</a>
-                            @elseif ($req->status === 'disbursed' && (Gate::check('manage stock requisition') || Auth::id() == $req->requester_id) && ($req->disbursed_by === null || (int) $req->disbursed_by !== (int) Auth::id()))
+                            @elseif ($req->status === 'disbursed' && $access->canActOnReceipt(Auth::user(), $req))
                                 @if (!$req->received_attachment)
                                     <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#uploadReceivedModal">{{ __('แนบหลักฐานการรับสินค้า') }}</button>
                                 @else
@@ -360,8 +360,6 @@
                     @php
                         $currentUser = Auth::user();
                         $isReqMaker = ((int) $req->created_by === (int) Auth::id()) || ((int) $req->requester_id === (int) Auth::id());
-                        $isRequester = (int) $req->requester_id === (int) Auth::id();
-                        $isDisburser = $req->disbursed_by !== null && (int) $req->disbursed_by === (int) Auth::id();
                         // เห็นปุ่มเฉพาะขั้นของตัวเอง: เจ้าหน้าที่คลัง → หัวหน้าคลัง → ผู้บริหาร
                         $approveTier = $access->canDecide($currentUser, $req) ? $req->approvalStage() : null;
                         $approveTierLabel = match ($approveTier) {
@@ -374,8 +372,7 @@
                         $canIssueReq = in_array($req->status, ['approved', 'partially_disbursed'], true) && $canDisburseReq && !$isReqMaker;
                         $canCheckDiscrepancy = $req->needsDiscrepancyCheck() && $canDisburseReq
                             && !in_array((int) Auth::id(), [(int) $req->requester_id, (int) $req->discrepancy_reported_by], true);
-                        $canActOnReceiptWeb = ($isRequester || $currentUser->can('manage stock requisition')) && !$isDisburser;
-                        $canConfirmReceiptWeb = $req->awaitsReceiptConfirmation() && $canActOnReceiptWeb;
+                        $canConfirmReceiptWeb = $req->awaitsReceiptConfirmation() && $access->canActOnReceipt($currentUser, $req);
                         $canReportDiscrepancyWeb = $canConfirmReceiptWeb;
                         $canRejectReqWeb = $approveTier !== null;
                         $hasPrimaryActions = $approveTier !== null

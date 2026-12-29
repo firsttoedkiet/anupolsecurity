@@ -114,8 +114,8 @@ class WarehouseE2eController extends Controller
     {
         $req = StockRequisition::where('parent_id', parentId())->findOrFail($this->resolveId($id));
 
-        if ((int) $req->requester_id !== (int) Auth::id() && !Auth::user()->can('manage stock requisition')) {
-            return redirect()->back()->with('error', __('Permission Denied.'));
+        if ((int) $req->requester_id !== (int) Auth::id()) {
+            return redirect()->back()->with('error', __('เฉพาะผู้ขอเบิกเท่านั้นที่ยืนยันรับหรือแจ้งปัญหาการรับสินค้าได้'));
         }
         if ($req->disbursed_by !== null && (int) $req->disbursed_by === (int) Auth::id()) {
             return redirect()->back()->with('error', __('ผู้จ่ายสินค้าไม่สามารถยืนยันรับสินค้าแทนผู้รับได้'));
@@ -185,8 +185,8 @@ class WarehouseE2eController extends Controller
     {
         $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
 
-        if ((int) $req->requester_id !== (int) Auth::id() && !Auth::user()->can('manage stock requisition')) {
-            return redirect()->back()->with('error', __('Permission Denied.'));
+        if ((int) $req->requester_id !== (int) Auth::id()) {
+            return redirect()->back()->with('error', __('เฉพาะผู้ขอเบิกเท่านั้นที่ยืนยันรับหรือแจ้งปัญหาการรับสินค้าได้'));
         }
         if ($req->disbursed_by !== null && (int) $req->disbursed_by === (int) Auth::id()) {
             return redirect()->back()->with('error', __('ผู้จ่ายสินค้าไม่สามารถแจ้งปัญหาการรับสินค้าแทนผู้รับได้'));

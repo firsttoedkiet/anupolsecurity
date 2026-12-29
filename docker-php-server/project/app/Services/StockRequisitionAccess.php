@@ -52,6 +52,13 @@ class StockRequisitionAccess
             && in_array($this->approvalTier($user), [self::TIER_STAFF, self::TIER_HEAD], true);
     }
 
+    /** Flow 01: ผู้ขอเบิกเท่านั้นที่แนบหลักฐาน ยืนยันรับ หรือแจ้งของไม่ครบได้ บทบาทอื่นทำแทนไม่ได้ */
+    public function canActOnReceipt(User $user, StockRequisition $requisition): bool
+    {
+        return (int) $requisition->requester_id === (int) $user->id
+            && (int) $requisition->disbursed_by !== (int) $user->id;
+    }
+
     public function canCreate(User $user): bool
     {
         return $user->can('create stock requisition') || $this->isStaff($user);

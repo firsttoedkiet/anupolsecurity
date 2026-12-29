@@ -138,7 +138,7 @@ class WarehouseMobileFlow01ApiTest extends TestCase
         }
     }
 
-    public function test_guard_and_manager_can_report_discrepancy_and_blocks_confirm_while_open(): void
+    public function test_only_the_requester_can_report_discrepancy_and_blocks_confirm_while_open(): void
     {
         DB::beginTransaction();
         try {
@@ -181,9 +181,14 @@ class WarehouseMobileFlow01ApiTest extends TestCase
                 ->assertStatus(422)
                 ->assertJsonPath('success', false);
 
-            // Manager alias route works for a second requisition (wrong_item)
+            // ผู้จัดการแจ้งแทนผู้เบิกไม่ได้ ผู้เบิกใช้ route เดียวกันได้
             $req2 = $this->createDisbursedRequisition($guard, 1, 'partially_disbursed');
             Sanctum::actingAs($manager);
+            $this->postJson("/api/stock-requisition/manager/{$req2->id}/report-discrepancy", [
+                'discrepancy_type' => 'wrong_item',
+                'discrepancy_notes' => 'Wrong size delivered',
+            ])->assertStatus(403);
+            Sanctum::actingAs($guard);
             $res2 = $this->postJson("/api/stock-requisition/manager/{$req2->id}/report-discrepancy", [
                 'discrepancy_type' => 'wrong_item',
                 'discrepancy_notes' => 'Wrong size delivered',

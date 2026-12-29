@@ -402,7 +402,7 @@ class StockRequisitionController extends Controller
     }
 
     /**
-     * Flow 01: ยืนยันได้รับสินค้าครบถ้วน (Mobile API — Guard/Patrol/Employee requester or manage stock requisition)
+     * Flow 01: ยืนยันได้รับสินค้าครบถ้วน (Mobile API — เฉพาะผู้ขอเบิก)
      */
     public function confirmReceipt(Request $request, $id)
     {
@@ -434,7 +434,7 @@ class StockRequisitionController extends Controller
     }
 
     /**
-     * Flow 01: แจ้งได้รับสินค้าไม่ครบ / ผิดรายการ (Mobile API — Guard/Patrol/Employee requester or manage stock requisition)
+     * Flow 01: แจ้งได้รับสินค้าไม่ครบ / ผิดรายการ (Mobile API — เฉพาะผู้ขอเบิก)
      */
     public function reportDiscrepancy(Request $request, $id)
     {
@@ -492,17 +492,7 @@ class StockRequisitionController extends Controller
 
     protected function canActOnRequisitionReceipt(User $user, StockRequisition $req): bool
     {
-        if ($req->disbursed_by !== null && (int) $req->disbursed_by === (int) $user->id) {
-            return false;
-        }
-
-        if ((int) $req->requester_id === (int) $user->id) {
-            return true;
-        }
-
-        return !$this->isGuardType($user)
-            && $user->can('manage stock requisition')
-            && (int) $req->parent_id === $this->tenantId($user);
+        return app(StockRequisitionAccess::class)->canActOnReceipt($user, $req);
     }
 
     protected function tenantId(User $user): int

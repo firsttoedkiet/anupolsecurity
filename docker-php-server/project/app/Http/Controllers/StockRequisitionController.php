@@ -614,10 +614,8 @@ class StockRequisitionController extends Controller
     {
         $id = decrypt($id);
         $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
-        $canDisburse = \Auth::user()->can('disburse stock requisition');
-        $isRequester = (int) \Auth::id() === (int) $req->requester_id;
-        if (!$canDisburse && !$isRequester) {
-            return redirect()->back()->with('error', __('Permission Denied.'));
+        if (!$this->access->canActOnReceipt(\Auth::user(), $req)) {
+            return redirect()->back()->with('error', __('เฉพาะผู้ขอเบิกเท่านั้นที่ยืนยันรับหรือแจ้งปัญหาการรับสินค้าได้'));
         }
         if ($req->status !== 'disbursed') {
             return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
@@ -804,10 +802,8 @@ class StockRequisitionController extends Controller
     {
         $id = decrypt($id);
         $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
-        $canManageReq = \Auth::user()->can('manage stock requisition');
-        $isRequester = (int) \Auth::id() === (int) $req->requester_id;
-        if (!$canManageReq && !$isRequester) {
-            return redirect()->back()->with('error', __('Permission Denied.'));
+        if ((int) \Auth::id() !== (int) $req->requester_id) {
+            return redirect()->back()->with('error', __('เฉพาะผู้ขอเบิกเท่านั้นที่ยืนยันรับหรือแจ้งปัญหาการรับสินค้าได้'));
         }
         if ($req->disbursed_by !== null && (int) $req->disbursed_by === (int) \Auth::id()) {
             return redirect()->back()->with('error', __('ผู้จ่ายสินค้าไม่สามารถยืนยันรับสินค้าแทนผู้รับได้'));

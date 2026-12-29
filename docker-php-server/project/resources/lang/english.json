@@ -8732,5 +8732,6 @@
     "ใบสั่งซื้อรออนุมัติ": "Purchase orders awaiting approval",
     "ใบสั่งซื้อรอผู้บริหารอนุมัติ": "Purchase orders awaiting executive approval",
     "ใบสั่งซื้อส่งแล้ว": "Sent purchase orders",
-    "ตั้งค่า widget ของหน้านี้": "Widget settings for this page"
+    "ตั้งค่า widget ของหน้านี้": "Widget settings for this page",
+    "สินค้า :item อยู่ในใบตรวจนับ :count ที่ยังไม่ปิด กรุณาทำใบนั้นให้เสร็จหรือยกเลิกก่อน": "Item :item is already in open stock count :count. Please finish or cancel that count first."
 }

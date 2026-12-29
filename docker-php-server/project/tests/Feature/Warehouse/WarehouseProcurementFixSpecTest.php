@@ -471,8 +471,10 @@ class WarehouseProcurementFixSpecTest extends TestCase
 
         $this->post(route('stock-count.store'), $form(['warehouse_id' => $first->id, 'count_scope' => 'selected', 'stock_item_ids' => [$a->id]]))->assertSessionHas('success');
         $this->assertSame([$a->id], $ids($latest()));
+        app(StockCountService::class)->cancel($latest(), $counter->id, 'จบรอบ');
         $this->post(route('stock-count.store'), $form(['warehouse_id' => $first->id, 'count_scope' => 'all']))->assertSessionHas('success');
         $this->assertSame([$a->id, $b->id], $ids($latest()));
+        app(StockCountService::class)->cancel($latest(), $counter->id, 'จบรอบ');
         $made = StockCount::where('created_by', $counter->id)->count();
         $this->post(route('stock-count.store'), $form(['warehouse_id' => $first->id, 'count_scope' => 'selected']))->assertSessionHas('error');
         $this->assertSame($made, StockCount::where('created_by', $counter->id)->count());
@@ -489,6 +491,38 @@ class WarehouseProcurementFixSpecTest extends TestCase
     }
 
     // ==================== WPF-06 ====================
+
+    public function test_an_item_can_only_be_in_one_open_count(): void
+    {
+        $warehouse = $this->warehouse();
+        $a = $this->item(10, $warehouse->id);
+        $b = $this->item(10, $warehouse->id);
+        $counter = $this->user(['manage stock', 'count stock']);
+        $open = fn (array $ids) => $this->actingAs($counter)->post(route('stock-count.store'), [
+            'warehouse_id' => $warehouse->id, 'count_date' => now()->toDateString(),
+            'count_scope' => $ids ? 'selected' : 'all', 'stock_item_ids' => $ids,
+        ]);
+        $counts = fn () => StockCount::where('warehouse_id', $warehouse->id)->orderBy('id')->get();
+
+        $open([$a->id])->assertSessionHas('success');
+        $first = $counts()[0];
+        // ซ้ำทั้งแบบเลือกรายการและทั้งคลัง ไม่ว่าใบเดิมอยู่ขั้นใดที่ยังไม่ปิด และต้องไม่มีใบค้างจากการสร้างไม่สำเร็จ
+        foreach (['draft', 'recount', 'rejected', 'counted', 'verified_pending_approval', 'on_hold'] as $status) {
+            $first->forceFill(['status' => $status])->save();
+            $open([$a->id])->assertSessionHas('error');
+            $this->assertStringContainsString($first->count_no, session('error'));
+            $open([])->assertSessionHas('error');
+            $this->assertCount(1, $counts());
+        }
+
+        $open([$b->id])->assertSessionHas('success');
+        foreach ($counts() as $count) {
+            app(StockCountService::class)->cancel($count, $counter->id, 'เปิดผิด');
+        }
+        $open([])->assertSessionHas('success');
+        $this->assertCount(3, $counts());
+        $this->assertSame(2, $counts()[2]->items()->count());
+    }
 
     public function test_wpf06_count_pages_stay_compact_and_bulk_causes_can_be_sent(): void
     {

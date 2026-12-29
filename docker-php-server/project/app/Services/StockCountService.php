@@ -81,10 +81,12 @@ class StockCountService
                 ->where('warehouse_id', $warehouseId)
                 ->when($stockItemIds, fn ($q) => $q->whereIn('id', $stockItemIds))
                 ->orderBy('id')
+                ->lockForUpdate()
                 ->get();
             if ($stockItemIds && $items->isEmpty()) {
                 throw new InvalidArgumentException(__('สินค้าที่เลือกไม่อยู่ในคลังนี้'));
             }
+            $this->assertNotInOpenCount($items->modelKeys(), $parentId, (int) $count->id);
 
             foreach ($items as $item) {
                 StockCountItem::create([
@@ -100,6 +102,34 @@ class StockCountService
 
             return $count->fresh('items.stockItem');
         }, 3);
+    }
+
+    /**
+     * สินค้าหนึ่งรายการอยู่ในใบตรวจนับที่ยังไม่ปิดได้ใบเดียว ถ้าซ้ำกัน ผลต่างจะถูกปรับยอดซ้ำ
+     *
+     * @throws InvalidArgumentException
+     */
+    protected function assertNotInOpenCount(array $itemIds, int $parentId, int $exceptCountId): void
+    {
+        $open = StockCount::where('parent_id', $parentId)
+            ->where('id', '!=', $exceptCountId)
+            ->whereNotIn('status', ['verified', 'cancelled'])
+            ->whereHas('items', fn ($q) => $q->whereIn('stock_item_id', $itemIds))
+            ->orderBy('id')
+            ->first(['id', 'count_no']);
+        if (!$open) {
+            return;
+        }
+
+        $name = StockItem::whereIn('id', $itemIds)
+            ->whereIn('id', StockCountItem::where('stock_count_id', $open->id)->select('stock_item_id'))
+            ->orderBy('id')
+            ->value('name');
+
+        throw new InvalidArgumentException(__('สินค้า :item อยู่ในใบตรวจนับ :count ที่ยังไม่ปิด กรุณาทำใบนั้นให้เสร็จหรือยกเลิกก่อน', [
+            'item' => $name ?? '-',
+            'count' => $open->count_no,
+        ]));
     }
 
     /**

@@ -44,7 +44,6 @@
                                 {!! \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['purchase-request.submit', encrypt($pr->id)], 'class' => 'd-inline']) !!}
                                 <button type="submit" class="btn btn-primary btn-sm">{{ __('ส่งใบขอสั่งซื้อ') }}</button>
                                 {!! \Collective\Html\FormFacade::close() !!}
-                                <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectModal">{{ __('ปฏิเสธ') }}</button>
                             @endif
                             @if ($pr->status === 'pending' && $canRejectPr)
                                 <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectModal">{{ __('ปฏิเสธ') }}</button>

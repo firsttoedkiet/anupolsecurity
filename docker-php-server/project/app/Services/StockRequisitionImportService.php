@@ -268,6 +268,9 @@ class StockRequisitionImportService
                     $line->quantity = $row['quantity'];
                     $line->unit = $row['unit'];
                     $line->unit_price = $stock->selling_price ?? 0;
+                    if (\Illuminate\Support\Facades\Schema::hasColumn('stock_requisition_items', 'is_chargeable')) {
+                        $line->is_chargeable = (bool) $req->is_payroll_deductible;
+                    }
                     $line->remark = $row['remark'];
                     $line->save();
                 }

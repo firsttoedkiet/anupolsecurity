@@ -114,6 +114,9 @@
                                     <th>{{ __('หน่วย') }}</th>
                                     <th>{{ __('ราคาขาย') }}</th>
                                     <th>{{ __('รวมเงิน') }}</th>
+                                    @unless ($selfOnly)
+                                        <th class="text-center">{{ __('คิดเงินพนักงาน') }}</th>
+                                    @endunless
                                     <th>{{ __('หมายเหตุ') }}</th>
                                     <th width="40"></th>
                                 </tr>
@@ -143,6 +146,12 @@
                                     <td><input type="text" name="items[0][unit]" class="form-control" value="{{ __('ชิ้น') }}" style="width:70px"></td>
                                     <td class="selling-price">0</td>
                                     <td class="row-total">0</td>
+                                    @unless ($selfOnly)
+                                        <td class="text-center">
+                                            <input type="hidden" name="items[0][is_chargeable]" value="0">
+                                            <input type="checkbox" name="items[0][is_chargeable]" value="1" class="form-check-input item-chargeable-cb" checked>
+                                        </td>
+                                    @endunless
                                     <td><input type="text" name="items[0][remark]" class="form-control"></td>
                                     <td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td>
                                 </tr>
@@ -302,6 +311,10 @@
                 html += '<td><input type="number" name="items['+rowIdx+'][quantity]" class="form-control qty-input" min="1" value="1" required></td>';
                 html += '<td><input type="text" name="items['+rowIdx+'][unit]" class="form-control" value="'+defaultUnit+'" style="width:70px"></td>';
                 html += '<td class="selling-price">0</td><td class="row-total">0</td>';
+                if (!selfOnly) {
+                    var masterChecked = $('#is-payroll-deductible').length ? $('#is-payroll-deductible').is(':checked') : true;
+                    html += '<td class="text-center"><input type="hidden" name="items['+rowIdx+'][is_chargeable]" value="0"><input type="checkbox" name="items['+rowIdx+'][is_chargeable]" value="1" class="form-check-input item-chargeable-cb"'+(masterChecked ? ' checked' : '')+'></td>';
+                }
                 html += '<td><input type="text" name="items['+rowIdx+'][remark]" class="form-control"></td>';
                 html += '<td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td></tr>';
                 $('#items-tbody').append(html);
@@ -311,6 +324,7 @@
             });
 
             $('input[name=purpose]').on('change', function(){ $('#purpose-other-group').toggle($(this).val()==='other'); });
+            $('#is-payroll-deductible').on('change', function(){ $('.item-chargeable-cb').prop('checked', $(this).is(':checked')); });
             $(document).on('click', '.remove-row', function(e){
                 e.preventDefault();
                 if ($('#items-tbody .item-row').length > 1) {

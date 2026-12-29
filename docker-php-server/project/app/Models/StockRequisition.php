@@ -139,7 +139,9 @@ class StockRequisition extends Model
     public static $payrollDeductionStatuses = [
         'none' => '-',
         'pending_deduction' => 'ยังไม่หักเงินเดือน',
+        'partially_deducted' => 'หักเงินเดือนบางส่วน',
         'deducted' => 'หักเงินเดือน',
+        'not_charged' => 'ไม่มียอดหัก',
     ];
 
     /**
@@ -238,6 +240,52 @@ class StockRequisition extends Model
         return $this->belongsTo(User::class, 'recorded_by');
     }
 
+    public function receipts()
+    {
+        return $this->hasMany(StockRequisitionReceipt::class, 'stock_requisition_id')->orderBy('round_no');
+    }
+
+    /**
+     * ข้อ 10: ตรวจว่าบรรทัดนี้คิดเงินพนักงานหรือไม่ (ถ้า null ใช้ค่าของทั้งใบเพื่อให้ใบเก่าคงเดิม)
+     */
+    public function isLineChargeable(StockRequisitionItem $item): bool
+    {
+        if ($item->is_chargeable !== null) {
+            return (bool) $item->is_chargeable;
+        }
+        if (!empty($this->billing_type)) {
+            return $this->billing_type !== 'no_charge';
+        }
+        if ($this->is_payroll_deductible !== null) {
+            return (bool) $this->is_payroll_deductible;
+        }
+
+        return $this->purpose !== 'new_unit';
+    }
+
+    /**
+     * ข้อ 10: คำนวณ billing_type / is_payroll_deductible ของใบจากบรรทัด (มีอย่างน้อย 1 บรรทัดคิดเงิน = chargeable)
+     */
+    public function syncBillingFromItems(): void
+    {
+        $this->loadMissing('items');
+        $anyChargeable = $this->items->contains(fn (StockRequisitionItem $item) => $this->isLineChargeable($item));
+        $this->billing_type = $anyChargeable ? 'chargeable' : 'no_charge';
+        $this->is_payroll_deductible = $anyChargeable;
+    }
+
+    /** จำนวนสะสมที่เคยยืนยันรับและบันทึกในรอบการรับ (stock_requisition_receipt_items) แล้ว */
+    public function confirmedReceiptQtyFor(int $stockRequisitionItemId): int
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('stock_requisition_receipt_items')) {
+            return 0;
+        }
+
+        return (int) StockRequisitionReceiptItem::where('stock_requisition_item_id', $stockRequisitionItemId)
+            ->whereHas('receipt', fn ($q) => $q->where('stock_requisition_id', $this->id))
+            ->sum('quantity');
+    }
+
     public function getTotalAmountAttribute(): float
     {
         return (float) $this->items->sum(fn ($i) => $i->quantity * $i->unit_price);
@@ -292,22 +340,20 @@ class StockRequisition extends Model
     public function chargeableAmount(): float
     {
         return round((float) $this->items->sum(
-            fn ($i) => $this->chargeableQtyFor($i) * (float) $i->unit_price
+            fn ($i) => $this->isLineChargeable($i) ? ($this->chargeableQtyFor($i) * (float) $i->unit_price) : 0.0
         ), 2);
     }
 
-    /** การเงินตรวจยอดและเลือกงวดแล้ว (อาจยังรอผู้เบิกยืนยันรับ) */
+    /** การเงินตรวจยอดและเลือกงวดแล้ว (เฉพาะใบเก่าก่อนรอบที่ 2) */
     public function isPayrollVerifiedByFinance(): bool
     {
         return $this->payroll_notified_at !== null && trim((string) $this->payroll_period) !== '';
     }
 
+    /** ข้อ 2: ยกเลิกขั้นการเงินกดยืนยันเลือกงวดแล้ว (หักอัตโนมัติเมื่อพนักงานยืนยันรับ) */
     public function canFinanceVerifyPayroll(): bool
     {
-        return in_array($this->status, ['disbursed', 'completed'], true)
-            && $this->payroll_deduction_status === 'pending_deduction'
-            && !$this->isPayrollVerifiedByFinance()
-            && !in_array($this->discrepancy_status, ['open', 'reported'], true);
+        return false;
     }
 
     public static function generateRequisitionNo(int $parentId): string

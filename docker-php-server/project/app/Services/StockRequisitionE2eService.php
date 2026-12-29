@@ -7,6 +7,8 @@ use App\Models\PurchaseRequestItem;
 use App\Models\StockItem;
 use App\Models\StockMovement;
 use App\Models\StockRequisition;
+use App\Models\StockRequisitionReceipt;
+use App\Models\StockRequisitionReceiptItem;
 use App\Models\User;
 use App\Services\Warehouse\ProcurementNotifier;
 use App\Services\Warehouse\WarehouseNotifier;
@@ -44,16 +46,20 @@ class StockRequisitionE2eService
 
     /**
      * Flow 01 Wave 6: Tier 1 Head Approval with configurable executive threshold (default 5,000 THB).
+     * ข้อ 10: หัวหน้าคลังปรับคิดเงิน/ไม่คิดเงินรายบรรทัดได้ตอนอนุมัติ
+     *
+     * @param  array<int, bool|int|string>  $itemChargeable  map of stock_requisition_item_id => bool
      */
     public function headApprove(
         StockRequisition $requisition,
         int $userId,
         ?string $signature = null,
         ?float $overrideThreshold = null,
-        ?string $note = null
+        ?string $note = null,
+        array $itemChargeable = []
     ): StockRequisition {
-        return DB::transaction(function () use ($requisition, $userId, $signature, $overrideThreshold, $note) {
-            $locked = StockRequisition::with('items')->lockForUpdate()->findOrFail($requisition->id);
+        return DB::transaction(function () use ($requisition, $userId, $signature, $overrideThreshold, $note, $itemChargeable) {
+            $locked = StockRequisition::with('items.stockItem')->lockForUpdate()->findOrFail($requisition->id);
 
             if (!in_array($locked->status, ['pending', 'submitted'], true)) {
                 throw new InvalidArgumentException(__('ใบเบิกต้องอยู่ในสถานะรออนุมัติก่อนให้หัวหน้าคลังอนุมัติ'));
@@ -64,6 +70,35 @@ class StockRequisitionE2eService
             }
 
             $this->assertEnoughStockToApprove($locked);
+
+            // ข้อ 10: ปรับสถานะคิดเงินรายบรรทัดตอนอนุมัติ (พร้อมบันทึกประวัติการเปลี่ยน)
+            $billingChanges = [];
+            if ($itemChargeable !== [] && Schema::hasColumn('stock_requisition_items', 'is_chargeable')) {
+                foreach ($locked->items as $line) {
+                    if (!array_key_exists($line->id, $itemChargeable)) {
+                        continue;
+                    }
+                    $oldVal = $locked->isLineChargeable($line);
+                    $newVal = filter_var($itemChargeable[$line->id], FILTER_VALIDATE_BOOLEAN);
+                    if ($oldVal !== $newVal) {
+                        $billingChanges[] = sprintf(
+                            '%s: %s -> %s',
+                            $line->stockItem?->name ?? ('#' . $line->id),
+                            $oldVal ? 'คิดเงิน' : 'ไม่คิดเงิน',
+                            $newVal ? 'คิดเงิน' : 'ไม่คิดเงิน'
+                        );
+                    }
+                    $line->is_chargeable = $newVal;
+                    $line->save();
+                }
+                $locked->load('items.stockItem');
+                $locked->syncBillingFromItems();
+            }
+
+            if ($billingChanges !== []) {
+                $changeLog = '[หัวหน้าคลังปรับคิดเงิน #' . $userId . ': ' . implode(', ', $billingChanges) . ']';
+                $note = trim(($note ? $note . ' ' : '') . $changeLog);
+            }
 
             $threshold = $overrideThreshold;
             if ($threshold === null) {
@@ -162,12 +197,11 @@ class StockRequisitionE2eService
     }
 
     /**
-     * Flow 01: ผู้เบิกยืนยันรับครบ ใบเบิกปิดที่ขั้นนี้เท่านั้น
-     * ถ้าการเงินตรวจยอดและเลือกงวดไว้แล้ว สถานะเปลี่ยนเป็นหักเงินเดือนทันที ถ้ายัง ให้รอการเงิน
+     * ข้อ 1 & 2: ผู้เบิกยืนยันรับสินค้า -> สร้างรอบการรับและหักเงินเดือนทันที (ไม่ต้องรอการเงิน)
      */
-    public function confirmReceipt(StockRequisition $requisition, int $userId): StockRequisition
+    public function confirmReceipt(StockRequisition $requisition, int $userId, ?string $attachment = null): StockRequisition
     {
-        return DB::transaction(function () use ($requisition, $userId) {
+        return DB::transaction(function () use ($requisition, $userId, $attachment) {
             $locked = StockRequisition::with('items.stockItem')->lockForUpdate()->findOrFail($requisition->id);
 
             if ($locked->status === 'completed') {
@@ -192,56 +226,48 @@ class StockRequisitionE2eService
                 $item->save();
             }
 
-            // จ่ายบางส่วน: รับของรอบนี้แล้วแต่ยังไม่ปิดใบ เพื่อให้คลังจ่ายส่วนที่เหลือต่อได้
-            if ($locked->status === 'partially_disbursed') {
-                $locked->received_by = $userId;
-                $locked->received_at = now();
-                $locked->save();
-
-                return $locked->fresh(['warehouse', 'items.stockItem', 'disburser', 'receiver']);
+            $now = now();
+            $isLegacyIssueCharged = $this->isChargedByIssueDate($locked);
+            // สร้างรอบการรับและหักเงินเดือนทันทีสำหรับของที่รับเพิ่มในรอบนี้ (ยกเว้นใบเก่ามากที่คิดตามวันที่จ่ายของแล้ว)
+            if (!$isLegacyIssueCharged) {
+                $this->recordReceiptRound($locked, $userId, $attachment ?? $locked->received_attachment);
             }
 
-            [$totalRevenue, $totalCost] = $this->chargeTotals($locked);
+            // จ่ายบางส่วน: รับของรอบนี้แล้วและหักเงินรอบนี้แล้ว แต่ยังไม่ปิดใบเพื่อให้คลังจ่ายส่วนที่เหลือต่อได้
+            if ($locked->status === 'partially_disbursed') {
+                $locked->received_by = $userId;
+                $locked->received_at = $now;
+                if (!$isLegacyIssueCharged) {
+                    $this->syncPayrollDeductionStatus($locked);
+                }
+                $locked->save();
 
-            $now = now();
+                return $locked->fresh(['warehouse', 'items.stockItem', 'disburser', 'receiver', 'receipts.items']);
+            }
+
+            [$totalRevenue, $totalCost, $chargeableCost] = $this->chargeTotalsDetailed($locked);
+
             $locked->status = 'completed';
             $locked->received_by = $userId;
             $locked->received_at = $now;
             $locked->recorded_by = $userId;
             $locked->recorded_at = $now;
 
-            $billingType = $this->resolveBillingType($locked);
-
             if (Schema::hasColumn('stock_requisitions', 'total_cost_amount')) {
                 $locked->total_cost_amount = round($totalCost, 2);
             }
 
-            if ($billingType !== 'no_charge') {
-                if (Schema::hasColumn('stock_requisitions', 'payroll_deduction_status')) {
-                    // ใบเก่าที่เป็น none คิดเงินตามวันที่จ่ายของไปแล้ว ห้ามส่งเข้ารอหักซ้ำ
-                    if ($locked->payroll_deduction_status === 'pending_deduction' && $locked->isPayrollVerifiedByFinance()) {
-                        $this->markDeducted($locked);
-                    }
-                }
-                if (Schema::hasColumn('stock_requisitions', 'total_profit_amount')) {
-                    $locked->total_profit_amount = round($totalRevenue - $totalCost, 2);
-                }
-            } else {
-                if (Schema::hasColumn('stock_requisitions', 'payroll_deduction_status')) {
-                    $locked->payroll_deduction_status = 'none';
-                }
-                if (Schema::hasColumn('stock_requisitions', 'total_profit_amount')) {
-                    $locked->total_profit_amount = 0.0;
-                }
+            $hasChargeable = $locked->items->contains(fn ($i) => $locked->isLineChargeable($i));
+            if (Schema::hasColumn('stock_requisitions', 'total_profit_amount')) {
+                $locked->total_profit_amount = $hasChargeable ? round($totalRevenue - $chargeableCost, 2) : 0.0;
             }
 
+            if (!$isLegacyIssueCharged) {
+                $this->syncPayrollDeductionStatus($locked);
+            }
             $locked->save();
 
-            if ($locked->wasChanged('payroll_deduction_status') && $locked->payroll_deduction_status === 'deducted') {
-                $this->notifyDeducted($locked, $totalRevenue);
-            }
-
-            return $locked->fresh(['warehouse', 'items.stockItem', 'disburser', 'receiver']);
+            return $locked->fresh(['warehouse', 'items.stockItem', 'disburser', 'receiver', 'receipts.items']);
         }, 3);
     }
 
@@ -366,17 +392,15 @@ class StockRequisitionE2eService
             $locked->disbursed_by = $userId;
             $locked->disbursed_at = now();
 
-            $billingType = $this->resolveBillingType($locked);
-            $totalCost = $this->issuedCost($locked);
+            [$chargeRevenue, $totalCost, $chargeableCost] = $this->chargeTotalsDetailed($locked);
+            $hasChargeable = $locked->items->contains(fn ($i) => $locked->isLineChargeable($i));
             if (Schema::hasColumn('stock_requisitions', 'total_cost_amount')) {
                 $locked->total_cost_amount = $totalCost;
             }
             if (Schema::hasColumn('stock_requisitions', 'total_profit_amount')) {
-                $locked->total_profit_amount = $billingType !== 'no_charge' ? round($totalRevenue - $totalCost, 2) : 0.0;
+                $locked->total_profit_amount = $hasChargeable ? round($chargeRevenue - $chargeableCost, 2) : 0.0;
             }
-            if (Schema::hasColumn('stock_requisitions', 'payroll_deduction_status')) {
-                $locked->payroll_deduction_status = $billingType === 'no_charge' ? 'none' : 'pending_deduction';
-            }
+            $this->syncPayrollDeductionStatus($locked);
             $locked->save();
 
             $this->notifyUser(
@@ -386,9 +410,6 @@ class StockRequisitionE2eService
                 ['stock_requisition_id' => $locked->id]
             );
             $this->notifyLowStock($locked);
-            if ($allFullyIssued && $billingType !== 'no_charge') {
-                $this->notifyFinanceToVerify($locked, 'จ่ายของแล้ว กรุณาตรวจยอดและเลือกงวดหักเงินเดือน');
-            }
 
             return $locked->fresh(['warehouse', 'items.stockItem', 'disburser', 'receiver']);
         }, 3);
@@ -426,8 +447,11 @@ class StockRequisitionE2eService
                 throw new InvalidArgumentException(__('ใบเบิกนี้มีการแจ้งปัญหาค้างดำเนินการอยู่แล้ว'));
             }
 
-            if ($locked->payroll_deduction_status === 'deducted') {
-                throw new InvalidArgumentException(__('ใบเบิกนี้ยืนยันรับและหักเงินเดือนแล้ว กรุณาติดต่อฝ่ายคลังและการเงินโดยตรง'));
+            // ข้อ 1 & 2: ปฏิเสธเมื่อปิดใบแล้ว หรือเมื่อเคยยืนยันรับครบตามที่จ่ายแล้ว
+            $hasAnyReceipt = Schema::hasTable('stock_requisition_receipts') && $locked->receipts()->exists();
+            $hasUnconfirmedIssued = $locked->items->contains(fn ($item) => $locked->issuedQtyFor($item) > $locked->confirmedReceiptQtyFor((int) $item->id));
+            if ($locked->status === 'completed' || ($hasAnyReceipt && !$hasUnconfirmedIssued)) {
+                throw new InvalidArgumentException(__('ใบเบิกนี้ยืนยันรับครบตามที่จ่ายแล้ว กรุณาติดต่อฝ่ายคลังและการเงินโดยตรง'));
             }
 
             $hasProblemQty = false;
@@ -435,6 +459,13 @@ class StockRequisitionE2eService
                 $disbursed = (int) ($item->disbursed_qty ?: $item->quantity);
                 if (array_key_exists($item->id, $receivedQtyByItemId)) {
                     $received = max(0, (int) $receivedQtyByItemId[$item->id]);
+                    $alreadyConfirmed = $locked->confirmedReceiptQtyFor((int) $item->id);
+                    if ($received < $alreadyConfirmed) {
+                        throw new InvalidArgumentException(__('จำนวนที่ได้รับของ :item ต้องไม่น้อยกว่าที่ยืนยันรับและหักเงินเดือนไปแล้ว (:qty)', [
+                            'item' => $item->stockItem?->name ?? '-',
+                            'qty' => $alreadyConfirmed,
+                        ]));
+                    }
                     $item->received_qty = $received;
                     $item->shortage_qty = max(0, $disbursed - $received);
                     $hasProblemQty = $hasProblemQty || $item->shortage_qty > 0;
@@ -446,11 +477,9 @@ class StockRequisitionE2eService
                 throw new InvalidArgumentException(__('กรุณากรอกจำนวนที่ได้รับถูกต้องให้น้อยกว่าที่จ่ายอย่างน้อย 1 รายการ ถ้าได้ของผิดรุ่นทั้งหมดให้กรอก 0'));
             }
 
-            // ยอดที่การเงินตรวจไว้คิดจากของครบ เมื่อแจ้งขาดหรือผิดต้องตรวจยอดใหม่หลังคลังแก้ไข
-            if ($locked->payroll_deduction_status === 'pending_deduction') {
-                $locked->payroll_notified_at = null;
-                $locked->payroll_period = null;
-            }
+            // ข้อ 1: การกรอกจำนวนที่ได้รับถูกต้องถือเป็นการยืนยันรับส่วนนั้น -> สร้างรอบและหักเงินเดือนทันที
+            $this->recordReceiptRound($locked, $userId);
+            $this->syncPayrollDeductionStatus($locked);
 
             $locked->discrepancy_status = 'open';
             $locked->discrepancy_type = $discrepancyType;
@@ -515,6 +544,13 @@ class StockRequisitionE2eService
                 }
                 $issued = $locked->issuedQtyFor($item);
                 $received = (int) $receivedQtyByItemId[$item->id];
+                $alreadyConfirmed = $locked->confirmedReceiptQtyFor((int) $item->id);
+                if ($received < $alreadyConfirmed) {
+                    throw new InvalidArgumentException(__('จำนวนที่ได้รับของ :item ต้องไม่น้อยกว่าที่พนักงานยืนยันและหักเงินเดือนไปแล้ว (:qty)', [
+                        'item' => $item->stockItem?->name ?? '-',
+                        'qty' => $alreadyConfirmed,
+                    ]));
+                }
                 if ($received < 0 || $received > $issued) {
                     throw new InvalidArgumentException(__('จำนวนที่ได้รับของ :item ต้องไม่เกินจำนวนที่จ่าย :qty', ['item' => $item->stockItem?->name ?? '-', 'qty' => $issued]));
                 }
@@ -573,11 +609,14 @@ class StockRequisitionE2eService
                 $locked->discrepancy_notes = trim(($locked->discrepancy_notes ?? '') . "\n[Resolution: {$resolutionAction}] " . $notes);
             }
             if ($resolutionAction === 'reissue') {
-                $locked->total_cost_amount = $this->issuedCost($locked);
-                if ($this->resolveBillingType($locked) !== 'no_charge') {
-                    $locked->total_profit_amount = round($locked->chargeableAmount() - $locked->total_cost_amount, 2);
+                [$chargeRevenue, $totalCost, $chargeableCost] = $this->chargeTotalsDetailed($locked);
+                $hasChargeable = $locked->items->contains(fn ($i) => $locked->isLineChargeable($i));
+                $locked->total_cost_amount = $totalCost;
+                if (Schema::hasColumn('stock_requisitions', 'total_profit_amount')) {
+                    $locked->total_profit_amount = $hasChargeable ? round($chargeRevenue - $chargeableCost, 2) : 0.0;
                 }
             }
+            $this->syncPayrollDeductionStatus($locked);
             $locked->save();
 
             $this->notifyUser(
@@ -890,6 +929,170 @@ class StockRequisitionE2eService
 
             return $locked;
         }, 3);
+    }
+
+    /**
+     * ข้อ 1 & 2: สร้างรอบการรับ (stock_requisition_receipts) จากจำนวนที่รับเพิ่มในรอบนี้
+     * ของหนึ่งชิ้นถูกหักได้ครั้งเดียวเสมอ แม้กดซ้ำหรือแจ้งปัญหาหลายรอบ
+     */
+    protected function recordReceiptRound(StockRequisition $locked, int $actorId, ?string $attachment = null): ?StockRequisitionReceipt
+    {
+        if (!Schema::hasTable('stock_requisition_receipts') || !Schema::hasTable('stock_requisition_receipt_items')) {
+            return null;
+        }
+
+        $prevByItem = StockRequisitionReceiptItem::whereHas('receipt', fn ($q) => $q->where('stock_requisition_id', $locked->id))
+            ->selectRaw('stock_requisition_item_id, SUM(quantity) as qty')
+            ->groupBy('stock_requisition_item_id')
+            ->pluck('qty', 'stock_requisition_item_id');
+
+        $lines = [];
+        $roundAmount = 0.0;
+        $totalQty = 0;
+
+        foreach ($locked->items as $item) {
+            $cumGood = max(0, $locked->issuedQtyFor($item) - (int) $item->shortage_qty);
+            $prev = (int) ($prevByItem[$item->id] ?? 0);
+            $delta = max(0, $cumGood - $prev);
+            if ($delta <= 0) {
+                continue;
+            }
+            $isChargeable = $locked->isLineChargeable($item);
+            $lineAmount = $isChargeable ? round($delta * (float) $item->unit_price, 2) : 0.0;
+            $lines[] = [
+                'stock_requisition_item_id' => $item->id,
+                'quantity' => $delta,
+                'unit_price' => (float) $item->unit_price,
+                'is_chargeable' => $isChargeable,
+                'amount' => $lineAmount,
+            ];
+            $roundAmount += $lineAmount;
+            $totalQty += $delta;
+        }
+
+        if ($lines === []) {
+            return null;
+        }
+
+        $roundAmount = round($roundAmount, 2);
+        $now = now();
+        $roundNo = ((int) StockRequisitionReceipt::where('stock_requisition_id', $locked->id)->max('round_no')) + 1;
+        $payrollService = app(StockRequisitionPayrollDeductionService::class);
+        $chargeDate = $roundAmount > 0
+            ? $payrollService->resolveChargeDate((int) $locked->requester_id, (int) $locked->parent_id, $now, $locked->payroll_period)
+            : null;
+
+        $receipt = StockRequisitionReceipt::create([
+            'parent_id' => $locked->parent_id,
+            'stock_requisition_id' => $locked->id,
+            'round_no' => $roundNo,
+            'guard_user_id' => $locked->requester_id,
+            'received_by' => $actorId,
+            'received_at' => $now,
+            'charge_date' => $chargeDate?->toDateString(),
+            'amount' => $roundAmount,
+            'deduction_mode' => $locked->payroll_deduction_mode ?: StockRequisitionPayrollDeductionService::MODE_FULL,
+            'installments' => max(1, (int) ($locked->payroll_deduction_installments ?? 1)),
+            'received_attachment' => $attachment,
+        ]);
+
+        foreach ($lines as $line) {
+            StockRequisitionReceiptItem::create([
+                'receipt_id' => $receipt->id,
+                'stock_requisition_item_id' => $line['stock_requisition_item_id'],
+                'quantity' => $line['quantity'],
+                'unit_price' => $line['unit_price'],
+                'is_chargeable' => $line['is_chargeable'],
+                'amount' => $line['amount'],
+            ]);
+        }
+
+        if ($roundAmount > 0 && $chargeDate !== null) {
+            $this->notifyUser(
+                $locked->requester_id,
+                'แจ้งผลการหักเงินเดือนค่าเบิกอุปกรณ์',
+                sprintf(
+                    'หักเงินเดือน %s บาท จากของที่รับ %d ชิ้น ในงวดวันที่ %s (ใบเบิก %s รอบที่ %d)',
+                    number_format($roundAmount, 2),
+                    $totalQty,
+                    $chargeDate->format('d/m/Y'),
+                    $locked->requisition_no,
+                    $roundNo
+                ),
+                [
+                    'stock_requisition_id' => $locked->id,
+                    'receipt_id' => $receipt->id,
+                    'deducted_amount' => $roundAmount,
+                    'charge_date' => $chargeDate->toDateString(),
+                ]
+            );
+        }
+
+        return $receipt;
+    }
+
+    /**
+     * ข้อ 1 & 2: คำนวณ payroll_deduction_status จากรอบการรับและสถานะใบเบิก (ฟังก์ชันเดียว)
+     */
+    protected function syncPayrollDeductionStatus(StockRequisition $locked): void
+    {
+        if (!Schema::hasColumn('stock_requisitions', 'payroll_deduction_status')) {
+            return;
+        }
+
+        $hasChargeable = $locked->items->contains(fn ($i) => $locked->isLineChargeable($i));
+        if (!$hasChargeable) {
+            $locked->payroll_deduction_status = 'none';
+            return;
+        }
+
+        $chargedSum = Schema::hasTable('stock_requisition_receipts')
+            ? (float) StockRequisitionReceipt::where('stock_requisition_id', $locked->id)->sum('amount')
+            : 0.0;
+
+        if ($locked->status === 'completed') {
+            // ห้ามใช้ 'none' เมื่อเป็นใบคิดเงินแต่รับ 0 ชิ้น เพราะระบบจะคิดแบบใบเก่า
+            $locked->payroll_deduction_status = $chargedSum > 0 ? 'deducted' : 'not_charged';
+        } elseif ($chargedSum > 0) {
+            $locked->payroll_deduction_status = 'partially_deducted';
+        } else {
+            $locked->payroll_deduction_status = 'pending_deduction';
+        }
+    }
+
+    /**
+     * ยอดเรียกเก็บคิดจากรายการที่คิดเงินที่ได้รับจริง ต้นทุนรวมคิดทุกบรรทัด ส่วนต้นทุนเฉพาะบรรทัดคิดเงินใช้หากำไร
+     *
+     * @return array{0: float, 1: float, 2: float}
+     */
+    protected function chargeTotalsDetailed(StockRequisition $requisition): array
+    {
+        $revenue = $requisition->chargeableAmount();
+        $totalCost = $this->issuedCost($requisition);
+
+        $moved = StockMovement::where('stock_requisition_id', $requisition->id)
+            ->where('type', 'issue')
+            ->selectRaw('stock_item_id, SUM(quantity) as qty')
+            ->groupBy('stock_item_id')
+            ->pluck('qty', 'stock_item_id');
+
+        $chargeableCost = 0.0;
+        foreach ($requisition->items->groupBy('stock_item_id') as $stockItemId => $lines) {
+            $issuedAll = $lines->sum(fn ($line) => $requisition->issuedQtyFor($line));
+            $extra = max(0, (int) ($moved[$stockItemId] ?? 0) - $issuedAll);
+            $firstChargeableAssigned = false;
+            foreach ($lines->values() as $line) {
+                if (!$requisition->isLineChargeable($line)) {
+                    continue;
+                }
+                $unitCost = (float) ($line->unit_cost_snapshot ?: ($line->stockItem->unit_price ?? 0));
+                $extraForLine = !$firstChargeableAssigned ? $extra : 0;
+                $firstChargeableAssigned = true;
+                $chargeableCost += ($requisition->issuedQtyFor($line) + $extraForLine) * $unitCost;
+            }
+        }
+
+        return [$revenue, $totalCost, round($chargeableCost, 2)];
     }
 
     /**

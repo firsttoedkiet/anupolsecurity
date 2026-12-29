@@ -147,3 +147,14 @@ pay_rolls.salary
 | `resources/views/payroll/show.blade.php` | ใบ slip |
 | `resources/views/payroll/edit.blade.php` | แก้ไข payroll |
 | `resources/views/payroll-report/documents.blade.php` | รายงานโอนเงินรูปแบบ TMB |
+
+
+---
+
+## การหักค่าเบิกอุปกรณ์/เครื่องแบบ (อัปเดต 2026-12-29 — รอบที่ 2 ตามคำตอบเจ้าของผัง)
+
+- **จังหวะการหัก:** หักเงินเดือน **ทันทีต่อรอบการรับสินค้า** ที่พนักงานยืนยันรับ (ทั้งกรณีกดยืนยันรับครบ รับบางส่วน หรือแจ้งรับไม่ครบพร้อมระบุจำนวนที่ได้รับถูกต้อง) โดยไม่ต้องรอฝ่ายการเงินกดเลือกงวด
+- **โครงสร้างข้อมูล:** เก็บยอดหักแยกต่อรอบใน `stock_requisition_receipts` และ `stock_requisition_receipt_items` และกำหนดคิดเงิน/ไม่คิดเงินรายรายการใน `stock_requisition_items.is_chargeable` (ค่าว่าง = ใช้ค่าของทั้งใบสำหรับใบเก่า)
+- **การจับคู่งวด (`charge_date`):** ใช้วันที่ยืนยันรับตามเวลา `Asia/Bangkok` หากมี `PayRoll` ของพนักงาน (`guard_id`, `parent_id`) ที่ครอบคลุมวันนั้นออกไปแล้ว ระบบจะเลื่อนเป็น `end_date + 1 วัน` จนพ้นงวดที่ออกแล้ว เพื่อไม่ให้สลิปเก่าเปลี่ยนแปลง
+- **การผ่อนชำระ:** งวดที่ `k` คำนวณจาก `charge_date->addMonthsNoOverflow(k)` และแบ่งเศษตาม `installmentSliceAmount()` แก้ไขเงื่อนไขผ่อนภายหลังได้เฉพาะเมื่อยังไม่มีงวดใดออกเงินเดือนแล้ว
+- **ความเข้ากันได้กับใบเก่า:** ใบเก่าที่สถานะ `none` (คิดตามวันที่จ่ายของ) และใบ `deducted` ที่มี `payroll_period` โดยไม่มีรอบการรับ ยังใช้สูตรเดิมทุกประการ ใบค้างที่ `completed` + `pending_deduction` ใช้คำสั่ง `php artisan warehouse:backfill-requisition-receipts --dry-run` ตรวจสอบก่อนรันจริง

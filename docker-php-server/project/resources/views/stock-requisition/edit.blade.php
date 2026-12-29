@@ -114,6 +114,9 @@
                                     <th>{{ __('หน่วย') }}</th>
                                     <th>{{ __('ราคาขาย') }}</th>
                                     <th>{{ __('รวมเงิน') }}</th>
+                                    @unless ($selfOnly)
+                                        <th class="text-center">{{ __('คิดเงินพนักงาน') }}</th>
+                                    @endunless
                                     <th>{{ __('หมายเหตุ') }}</th>
                                     <th width="40"></th>
                                 </tr>
@@ -139,6 +142,12 @@
                                     @php $sell = (float) ($ritem->stockItem?->effectiveGuardDeductPrice() ?? $ritem->unit_price ?? 0); @endphp
                                     <td class="selling-price">{{ number_format($sell, 2) }}</td>
                                     <td class="row-total">{{ number_format($ritem->quantity * $sell, 2) }}</td>
+                                    @unless ($selfOnly)
+                                        <td class="text-center">
+                                            <input type="hidden" name="items[{{ $idx }}][is_chargeable]" value="0">
+                                            <input type="checkbox" name="items[{{ $idx }}][is_chargeable]" value="1" class="form-check-input item-chargeable-cb" @checked($req->isLineChargeable($ritem))>
+                                        </td>
+                                    @endunless
                                     <td><input type="text" name="items[{{ $idx }}][remark]" class="form-control" value="{{ $ritem->remark }}"></td>
                                     <td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td>
                                 </tr>
@@ -263,12 +272,18 @@
             $('#warehouse-id').on('change', applyWarehouseFilterToItemSelects);
             applyWarehouseFilterToItemSelects();
             $('input[name=purpose]').on('change', function(){ $('#purpose-other-group').toggle($(this).val()==='other'); });
+            $('#is-payroll-deductible').on('change', function(){ $('.item-chargeable-cb').prop('checked', $(this).is(':checked')); });
             var defaultUnit = @json(__('ชิ้น'));
             $('#add-item-row').on('click', function(){
                 var selPh = @json(__('Select'));
                 var html='<tr class="item-row"><td class="row-num">'+(rowIdx+1)+'</td><td><select name="items['+rowIdx+'][stock_item_id]" class="form-control form-select item-select basic-select" required><option value="">'+selPh+'</option>';
                 stockItems.forEach(function(s){ html+='<option value="'+s.id+'" data-warehouse="'+s.warehouse_id+'" data-name="'+s.name+'" data-code="'+s.code+'" data-selling-price="'+(s.selling_price||0)+'"'+(canManageStock ? ' data-quantity="'+(s.quantity||0)+'"' : '')+'>'+s.code+' - '+s.name+'</option>'; });
-                html+='</select></td><td class="item-name">-</td>'+(canManageStock ? '<td class="text-center stock-qty">-</td>' : '')+'<td><input type="number" name="items['+rowIdx+'][quantity]" class="form-control qty-input" min="1" value="1" required></td><td><input type="text" name="items['+rowIdx+'][unit]" class="form-control" value="'+defaultUnit+'" style="width:70px"></td><td class="selling-price">0</td><td class="row-total">0</td><td><input type="text" name="items['+rowIdx+'][remark]" class="form-control"></td><td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td></tr>';
+                html+='</select></td><td class="item-name">-</td>'+(canManageStock ? '<td class="text-center stock-qty">-</td>' : '')+'<td><input type="number" name="items['+rowIdx+'][quantity]" class="form-control qty-input" min="1" value="1" required></td><td><input type="text" name="items['+rowIdx+'][unit]" class="form-control" value="'+defaultUnit+'" style="width:70px"></td><td class="selling-price">0</td><td class="row-total">0</td>';
+                if (!selfOnly) {
+                    var masterChecked = $('#is-payroll-deductible').length ? $('#is-payroll-deductible').is(':checked') : true;
+                    html += '<td class="text-center"><input type="hidden" name="items['+rowIdx+'][is_chargeable]" value="0"><input type="checkbox" name="items['+rowIdx+'][is_chargeable]" value="1" class="form-check-input item-chargeable-cb"'+(masterChecked ? ' checked' : '')+'></td>';
+                }
+                html+='<td><input type="text" name="items['+rowIdx+'][remark]" class="form-control"></td><td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td></tr>';
                 $('#items-tbody').append(html); rowIdx++; $('.row-num').each(function(i){ $(this).text(i+1); });
                 applyWarehouseFilterToItemSelects();
             });

@@ -322,7 +322,7 @@ class StockRequisitionController extends Controller
 
         $req = StockRequisition::where('requester_id', $user->id)->findOrFail($id);
 
-        if ($req->status !== 'disbursed') {
+        if (!in_array($req->status, ['disbursed', 'partially_disbursed'], true)) {
             return response()->json(['success' => false, 'message' => __('สถานะไม่ถูกต้อง')], 400);
         }
 
@@ -378,8 +378,14 @@ class StockRequisitionController extends Controller
             return response()->json(['success' => false, 'message' => __('กรุณาแนบหลักฐานการรับสินค้าก่อนกดรับสินค้า')], 400);
         }
 
+        // กันไม่ให้ใช้ไฟล์แนบของรอบแรกซ้ำในรอบที่สอง
+        $alreadyUsed = $req->receipts()->where('received_attachment', $req->received_attachment)->exists();
+        if ($alreadyUsed) {
+            return response()->json(['success' => false, 'message' => __('กรุณาแนบหลักฐานการรับสินค้าของรอบนี้ก่อนกดรับสินค้า')], 400);
+        }
+
         try {
-            $updated = $this->requisitionE2eService->confirmReceipt($req, (int) $user->id);
+            $updated = $this->requisitionE2eService->confirmReceipt($req, (int) $user->id, $req->received_attachment);
 
             return response()->json([
                 'success' => true,
@@ -760,7 +766,7 @@ class StockRequisitionController extends Controller
 
     protected function formatRequisitionDetail($req)
     {
-        $req = $req->loadMissing(['warehouse', 'items.stockItem', 'disburser', 'receiver']);
+        $req = $req->loadMissing(['warehouse', 'items.stockItem', 'disburser', 'receiver', 'receipts.items']);
         $items = $req->items->map(fn ($i) => [
             'id' => $i->id,
             'stock_item_id' => $i->stock_item_id,
@@ -772,8 +778,19 @@ class StockRequisitionController extends Controller
             'received_qty' => $i->received_qty,
             'unit' => $i->unit ?? __('ชิ้น'),
             'unit_price' => (float) $i->unit_price,
+            'is_chargeable' => $req->isLineChargeable($i),
             'total_amount' => $i->quantity * $i->unit_price,
             'remark' => $i->remark,
+        ]);
+        $receipts = $req->receipts->map(fn ($rc) => [
+            'id' => $rc->id,
+            'round_no' => $rc->round_no,
+            'received_at' => $rc->received_at ? btDate($rc->received_at, 'd/m/Y H:i') : null,
+            'charge_date' => $rc->charge_date ? btDate($rc->charge_date, 'd/m/Y') : null,
+            'amount' => (float) $rc->amount,
+            'deduction_mode' => $rc->deduction_mode,
+            'installments' => (int) $rc->installments,
+            'total_qty' => (int) $rc->items->sum('quantity'),
         ]);
         $totalAmount = $req->items->sum(fn ($i) => $i->quantity * $i->unit_price);
         $user = request()->user();
@@ -801,6 +818,9 @@ class StockRequisitionController extends Controller
             'status_label' => StockRequisition::$statuses[$req->status] ?? $req->status,
             'billing_type' => $req->billing_type ?? 'chargeable',
             'payroll_deduction_status' => $req->payroll_deduction_status ?? 'none',
+            'payroll_deduction_status_label' => StockRequisition::$payrollDeductionStatuses[$req->payroll_deduction_status ?? 'none'] ?? ($req->payroll_deduction_status ?? 'none'),
+            'chargeable_amount' => $req->chargeableAmount(),
+            'receipts' => $receipts,
             'requires_executive_approval' => (bool) ($req->requires_executive_approval ?? false),
             'head_approval_note' => $req->head_approval_note,
             'executive_approval_note' => $req->executive_approval_note,

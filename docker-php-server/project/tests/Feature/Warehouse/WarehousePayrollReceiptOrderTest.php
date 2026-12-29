@@ -81,94 +81,61 @@ class WarehousePayrollReceiptOrderTest extends TestCase
         return $this->payroll->totalForUserInPeriod((int) $r->requester_id, 1, $start, $end);
     }
 
-    public function test_finance_first_waits_for_receipt_before_deducting(): void
+    public function test_receipt_confirm_deducts_immediately_without_finance(): void
     {
         $req = $this->disbursed();
         $this->assertSame(0.0, $this->total($req, '2026-12-01', '2026-12-31'));
 
-        $verified = $this->flow->confirmPayrollDeductionAndNotify($req, $this->user()->id, '2026-12');
-        $this->assertSame('disbursed', $verified->status);
-        $this->assertSame('pending_deduction', $verified->payroll_deduction_status);
-        $this->assertSame(0.0, $this->total($req, '2026-12-01', '2026-12-31'));
-
-        $received = $this->flow->confirmReceipt($verified, (int) $req->requester_id);
+        $received = $this->flow->confirmReceipt($req, (int) $req->requester_id);
         $this->assertSame('completed', $received->status);
         $this->assertSame('deducted', $received->payroll_deduction_status);
         $this->assertSame(500.0, $this->total($req, '2026-12-01', '2026-12-31'));
-    }
-
-    public function test_receipt_first_waits_for_finance_and_uses_selected_month(): void
-    {
-        $req = $this->disbursed();
-        $received = $this->flow->confirmReceipt($req, (int) $req->requester_id);
-        $this->assertSame('pending_deduction', $received->payroll_deduction_status);
-        $this->assertSame(0.0, $this->total($req, '2026-12-01', '2026-12-31'));
-
-        $done = $this->flow->confirmPayrollDeductionAndNotify($received, $this->user()->id, '2027-01');
-        $this->assertSame('deducted', $done->payroll_deduction_status);
-        $this->assertSame(0.0, $this->total($req, '2026-12-01', '2026-12-31'));
-        $this->assertSame(500.0, $this->total($req, '2027-01-01', '2027-01-31'));
-
-        $this->expectException(InvalidArgumentException::class);
-        $this->flow->confirmPayrollDeductionAndNotify($done, $this->user()->id, '2027-02');
     }
 
     public function test_each_period_layout_deducts_once(): void
     {
         $req = $this->disbursed();
         $this->flow->confirmReceipt($req, (int) $req->requester_id);
-        $this->flow->confirmPayrollDeductionAndNotify($req, $this->user()->id, '2026-12');
 
+        // รับ 28 ธ.ค. -> หักเฉพาะครึ่งหลัง (16–31 ธ.ค.) และงวด 26 ธ.ค.–25 ม.ค. ไม่ตกงวด 26 พ.ย.–25 ธ.ค.
         $this->assertSame(0.0, $this->total($req, '2026-12-01', '2026-12-15'));
         $this->assertSame(500.0, $this->total($req, '2026-12-16', '2026-12-31'));
-        // จ่ายของวันที่ 28 หลังงวด 26–25 ปิด แต่การเงินเลือกงวดนี้ ยอดต้องไม่หาย
-        $this->assertSame(500.0, $this->total($req, '2026-11-26', '2026-12-25'));
-        $this->assertSame(0.0, $this->total($req, '2026-12-26', '2027-01-25'));
+        $this->assertSame(0.0, $this->total($req, '2026-11-26', '2026-12-25'));
+        $this->assertSame(500.0, $this->total($req, '2026-12-26', '2027-01-25'));
     }
 
-    public function test_installments_start_at_selected_month_and_sum_to_total(): void
+    public function test_installments_start_at_receipt_date_and_sum_to_total(): void
     {
         $req = $this->disbursed(4, ['payroll_deduction_mode' => 'installment', 'payroll_deduction_installments' => 3]);
         $this->flow->confirmReceipt($req, (int) $req->requester_id);
-        $this->flow->confirmPayrollDeductionAndNotify($req, $this->user()->id, '2027-01');
 
-        $sum = $this->total($req, '2027-01-01', '2027-01-31')
-            + $this->total($req, '2027-02-01', '2027-02-28')
-            + $this->total($req, '2027-03-01', '2027-03-31');
-        $this->assertSame(0.0, $this->total($req, '2026-12-01', '2026-12-31'));
+        $sum = $this->total($req, '2026-12-01', '2026-12-31')
+            + $this->total($req, '2027-01-01', '2027-01-31')
+            + $this->total($req, '2027-02-01', '2027-02-28');
         $this->assertSame(1000.0, round($sum, 2));
-        $this->assertSame(0.0, $this->total($req, '2027-04-01', '2027-04-30'));
+        $this->assertSame(0.0, $this->total($req, '2027-03-01', '2027-03-31'));
     }
 
-    public function test_open_discrepancy_blocks_finance_and_only_received_quantity_is_charged(): void
+    public function test_discrepancy_deducts_received_quantity_immediately_and_closing_keeps_exact_total(): void
     {
         $req = $this->disbursed(3);
         $itemId = $req->items->first()->id;
         $reported = $this->flow->reportDiscrepancy($req, (int) $req->requester_id, 'short', [$itemId => 2], 'ขาด 1 ตัว');
-
-        try {
-            $this->flow->confirmPayrollDeductionAndNotify($reported, $this->user()->id, '2026-12');
-            $blocked = false;
-        } catch (InvalidArgumentException $e) {
-            $blocked = true;
-        }
-        $this->assertTrue($blocked);
+        $this->assertSame(500.0, $this->total($reported, '2026-12-01', '2026-12-31'));
 
         $this->flow->confirmDiscrepancyCheck($reported, $this->user()->id, 'short', [$itemId => 2], 'ขาดจริง');
         $resolved = $this->flow->resolveDiscrepancy($reported, $this->user()->id, 'resolved');
         $this->flow->confirmReceipt($resolved, (int) $req->requester_id);
-        $this->flow->confirmPayrollDeductionAndNotify($resolved, $this->user()->id, '2026-12');
         $this->assertSame(500.0, $this->total($req, '2026-12-01', '2026-12-31'));
     }
 
-    public function test_late_receipt_moves_past_period_forward(): void
+    public function test_late_receipt_charges_in_actual_receipt_month(): void
     {
         $req = $this->disbursed();
-        $this->flow->confirmPayrollDeductionAndNotify($req, $this->user()->id, '2026-12');
 
         $this->travelTo('2027-01-05 10:00:00');
         $received = $this->flow->confirmReceipt($req, (int) $req->requester_id);
-        $this->assertSame('2027-01', $received->payroll_period);
+        $this->assertSame('deducted', $received->payroll_deduction_status);
         $this->assertSame(0.0, $this->total($req, '2026-12-01', '2026-12-31'));
         $this->assertSame(500.0, $this->total($req, '2027-01-01', '2027-01-31'));
     }

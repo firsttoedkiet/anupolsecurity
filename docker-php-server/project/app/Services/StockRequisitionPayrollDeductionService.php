@@ -2,10 +2,13 @@
 
 namespace App\Services;
 
+use App\Models\PayRoll;
 use App\Models\StockRequisition;
+use App\Models\StockRequisitionReceipt;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
+use InvalidArgumentException;
 
 class StockRequisitionPayrollDeductionService
 {
@@ -36,42 +39,65 @@ class StockRequisitionPayrollDeductionService
     }
 
     /**
-     * ใบเบิกที่ผ่านขั้นตอนการเงินจะถูกหักเมื่อสถานะเป็น deducted ตามงวดที่การเงินเลือก
-     * ใบเก่าที่สถานะเป็น none ยังคิดตามวันที่จ่ายของ เพื่อไม่ให้ยอดในสลิปเดิมเปลี่ยน
+     * ข้อ 1 & 2: คำนวณยอดหักเงินเดือนของพนักงานในช่วงงวด
+     * - ใบที่มีรอบการรับ (stock_requisition_receipts) คิดจากรอบการรับเท่านั้น (รองรับ partially_disbursed / disbursed / completed)
+     * - ใบเก่าที่ไม่มีรอบการรับ คงสูตรเดิม 100% เพื่อไม่ให้สลิปเดิมเปลี่ยน
      *
      * @return array{items: Collection<int, StockRequisition>, total: float}
      */
     public function deductionsForUserInPeriod(int $requesterId, int $parentId, string $periodStart, string $periodEnd): array
     {
+        $hasReceiptsTable = Schema::hasTable('stock_requisition_receipts');
+
         $query = StockRequisition::query()
             ->where('requester_id', $requesterId)
             ->where('parent_id', $parentId)
-            ->whereIn('status', ['disbursed', 'completed'])
-            ->whereNotNull('disbursed_at');
-
-        // ใบที่การเงินตรวจแล้วใช้งวดที่เลือก ซึ่งอาจปิดก่อนวันที่จ่ายของ เช่น งวด 26–25
-        if (Schema::hasColumn('stock_requisitions', 'payroll_deduction_status')) {
-            $query->where(function ($q) use ($periodEnd) {
-                $q->where('payroll_deduction_status', 'deducted')
-                    ->orWhereDate('disbursed_at', '<=', $periodEnd);
+            ->whereIn('status', ['partially_disbursed', 'disbursed', 'completed'])
+            ->where(function ($q) use ($hasReceiptsTable, $periodEnd) {
+                if ($hasReceiptsTable) {
+                    $q->whereHas('receipts', fn ($rq) => $rq->where('amount', '>', 0));
+                }
+                $q->orWhere(function ($legacy) use ($periodEnd) {
+                    $legacy->whereIn('status', ['disbursed', 'completed'])
+                        ->whereNotNull('disbursed_at');
+                    if (Schema::hasColumn('stock_requisitions', 'payroll_deduction_status')) {
+                        $legacy->where(function ($s) use ($periodEnd) {
+                            $s->where('payroll_deduction_status', 'deducted')
+                                ->orWhere(function ($old) use ($periodEnd) {
+                                    $old->where('payroll_deduction_status', 'none')
+                                        ->whereDate('disbursed_at', '<=', $periodEnd);
+                                });
+                        });
+                    } else {
+                        $legacy->whereDate('disbursed_at', '<=', $periodEnd);
+                    }
+                    if ($this->hasPayrollDeductibleColumn()) {
+                        $legacy->where('is_payroll_deductible', true);
+                    }
+                });
             });
-        } else {
-            $query->whereDate('disbursed_at', '<=', $periodEnd);
-        }
 
-        if ($this->hasPayrollDeductibleColumn()) {
-            $query->where('is_payroll_deductible', true);
+        $with = ['items'];
+        if ($hasReceiptsTable) {
+            $with[] = 'receipts';
         }
 
         $items = $query
-            ->with('items')
+            ->with($with)
             ->orderBy('disbursed_at')
+            ->orderBy('id')
             ->get();
 
         $total = 0.0;
         $out = collect();
+        $seen = [];
 
         foreach ($items as $r) {
+            if (isset($seen[$r->id])) {
+                continue;
+            }
+            $seen[$r->id] = true;
+
             $amt = $this->deductionAmountForPeriod($r, $periodStart, $periodEnd);
             if ($amt <= 0) {
                 continue;
@@ -90,6 +116,23 @@ class StockRequisitionPayrollDeductionService
 
     public function deductionAmountForPeriod(StockRequisition $r, string $periodStart, string $periodEnd): float
     {
+        $ps = Carbon::parse($periodStart)->startOfDay();
+        $pe = Carbon::parse($periodEnd)->endOfDay();
+
+        // 1. ใบที่มีรอบการรับ -> คิดจากรอบการรับเท่านั้น (รวมหลายรอบของใบเดียวกัน)
+        if (Schema::hasTable('stock_requisition_receipts')) {
+            $receipts = $r->relationLoaded('receipts') ? $r->receipts : $r->receipts()->get();
+            if ($receipts->isNotEmpty()) {
+                return $this->receiptsAmountForPeriod($receipts, $ps, $pe);
+            }
+        }
+
+        // 2. ใบที่ไม่มีรอบการรับ: ตรวจสถานะ
+        $payrollStatus = (string) ($r->getAttributes()['payroll_deduction_status'] ?? 'none');
+        if (in_array($payrollStatus, ['pending_deduction', 'not_charged'], true)) {
+            return 0.0;
+        }
+
         if (! in_array($r->status, ['disbursed', 'completed'], true) || ! $r->disbursed_at) {
             return 0.0;
         }
@@ -98,10 +141,6 @@ class StockRequisitionPayrollDeductionService
             return 0.0;
         }
 
-        $payrollStatus = (string) ($r->getAttributes()['payroll_deduction_status'] ?? 'none');
-        if ($payrollStatus === 'pending_deduction') {
-            return 0.0;
-        }
         if ($payrollStatus === 'deducted') {
             $month = self::parsePayrollMonth((string) $r->payroll_period);
             if ($month !== null) {
@@ -109,8 +148,11 @@ class StockRequisitionPayrollDeductionService
                     ? $this->verifiedAmountForPeriod($r, $month, $periodStart, $periodEnd)
                     : 0.0;
             }
+            // กันไม่ให้ใบใหม่ที่ deducted แต่ไม่มี payroll_period ไหลไปคิดแบบใบเก่าด้วย total_amount
+            return 0.0;
         }
 
+        // 3. ใบเก่ามาก (none + คิดเงิน) -> ทางเดิมตามวันที่จ่ายของ
         $total = (float) $r->total_amount;
         if ($total <= 0) {
             return 0.0;
@@ -120,8 +162,6 @@ class StockRequisitionPayrollDeductionService
         $n = max(1, (int) ($r->payroll_deduction_installments ?? 1));
 
         $disbursed = Carbon::parse($r->disbursed_at)->startOfDay();
-        $ps = Carbon::parse($periodStart)->startOfDay();
-        $pe = Carbon::parse($periodEnd)->endOfDay();
 
         if ($disbursed->gt($pe)) {
             return 0.0;
@@ -144,6 +184,75 @@ class StockRequisitionPayrollDeductionService
         }
 
         return $this->installmentSliceAmount($total, $n, $k);
+    }
+
+    /**
+     * ข้อ 1 & 2: คำนวณยอดหักจากรอบการรับทั้งหมดของใบเบิกในงวด [ps, pe]
+     *
+     * @param  Collection<int, StockRequisitionReceipt>  $receipts
+     */
+    private function receiptsAmountForPeriod(Collection $receipts, Carbon $ps, Carbon $pe): float
+    {
+        $sum = 0.0;
+        foreach ($receipts as $receipt) {
+            $amount = (float) $receipt->amount;
+            if ($amount <= 0 || !$receipt->charge_date) {
+                continue;
+            }
+            $mode = (string) ($receipt->deduction_mode ?: self::MODE_FULL);
+            $n = $mode === self::MODE_INSTALLMENT ? max(2, (int) ($receipt->installments ?? 2)) : 1;
+            $base = Carbon::parse($receipt->charge_date)->startOfDay();
+
+            for ($k = 0; $k < $n; $k++) {
+                $due = $base->copy()->addMonthsNoOverflow($k);
+                if ($due->betweenIncluded($ps, $pe)) {
+                    $sum += $n === 1 ? $amount : $this->installmentSliceAmount($amount, $n, $k);
+                }
+            }
+        }
+
+        return round($sum, 2);
+    }
+
+    /**
+     * ข้อ 2: เลือก charge_date ของรอบการรับ ตามเวลา Asia/Bangkok
+     * ถ้างวดเงินเดือนที่ครอบคลุมวันนั้นออกเงินเดือนให้คนนี้แล้ว ให้เลื่อนเป็น end_date + 1 วันจนพ้น
+     */
+    public function resolveChargeDate(
+        int $guardUserId,
+        int $parentId,
+        Carbon $receivedAt,
+        ?string $legacyPayrollPeriod = null
+    ): Carbon {
+        $date = $receivedAt->copy()->timezone('Asia/Bangkok')->startOfDay();
+
+        if ($legacyPayrollPeriod !== null && trim($legacyPayrollPeriod) !== '') {
+            $legacyMonth = self::parsePayrollMonth($legacyPayrollPeriod);
+            if ($legacyMonth !== null && $legacyMonth->gt($date->copy()->startOfMonth())) {
+                $date = $legacyMonth->copy()->day(self::PERIOD_ANCHOR_DAY)->startOfDay();
+            }
+        }
+
+        if (!Schema::hasTable('pay_rolls')) {
+            return $date;
+        }
+
+        for ($i = 0; $i < 24; $i++) {
+            $existing = PayRoll::where('parent_id', $parentId)
+                ->where('guard_id', $guardUserId)
+                ->whereDate('start_date', '<=', $date->toDateString())
+                ->whereDate('end_date', '>=', $date->toDateString())
+                ->orderByDesc('end_date')
+                ->first(['end_date']);
+
+            if (!$existing || !$existing->end_date) {
+                break;
+            }
+
+            $date = Carbon::parse($existing->end_date)->addDay()->startOfDay();
+        }
+
+        return $date;
     }
 
     /**
@@ -188,12 +297,42 @@ class StockRequisitionPayrollDeductionService
     public function applySettings(StockRequisition $requisition, string $mode, int $installments): void
     {
         $mode = $mode === self::MODE_INSTALLMENT ? self::MODE_INSTALLMENT : self::MODE_FULL;
-        $requisition->payroll_deduction_mode = $mode;
-        if ($mode === self::MODE_INSTALLMENT) {
-            $requisition->payroll_deduction_installments = max(2, min(60, $installments));
-        } else {
-            $requisition->payroll_deduction_installments = 1;
+        $normalizedInstallments = $mode === self::MODE_INSTALLMENT ? max(2, min(60, $installments)) : 1;
+
+        if (Schema::hasTable('stock_requisition_receipts')) {
+            $receipts = $requisition->receipts()->where('amount', '>', 0)->get();
+            if ($receipts->isNotEmpty() && Schema::hasTable('pay_rolls')) {
+                foreach ($receipts as $receipt) {
+                    if (!$receipt->charge_date) {
+                        continue;
+                    }
+                    $oldMode = (string) ($receipt->deduction_mode ?: self::MODE_FULL);
+                    $oldN = $oldMode === self::MODE_INSTALLMENT ? max(2, (int) ($receipt->installments ?? 2)) : 1;
+                    $base = Carbon::parse($receipt->charge_date)->startOfDay();
+                    for ($k = 0; $k < $oldN; $k++) {
+                        $due = $base->copy()->addMonthsNoOverflow($k)->toDateString();
+                        $alreadyBilled = PayRoll::where('parent_id', $requisition->parent_id)
+                            ->where('guard_id', $receipt->guard_user_id)
+                            ->whereDate('start_date', '<=', $due)
+                            ->whereDate('end_date', '>=', $due)
+                            ->exists();
+                        if ($alreadyBilled) {
+                            throw new InvalidArgumentException(__('ไม่สามารถเปลี่ยนเงื่อนไขการผ่อนได้ เนื่องจากมีงวดที่ออกเงินเดือนไปแล้ว'));
+                        }
+                    }
+                }
+
+                // ยังไม่มีงวดใดออกเงินเดือน -> อัปเดตเงื่อนไขในรอบที่มีอยู่ให้สอดคล้องกัน
+                foreach ($receipts as $receipt) {
+                    $receipt->deduction_mode = $mode;
+                    $receipt->installments = $normalizedInstallments;
+                    $receipt->save();
+                }
+            }
         }
+
+        $requisition->payroll_deduction_mode = $mode;
+        $requisition->payroll_deduction_installments = $normalizedInstallments;
         $requisition->save();
     }
 

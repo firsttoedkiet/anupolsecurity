@@ -231,6 +231,7 @@
                                 <th>{{ __('หน่วย') }}</th>
                                 <th class="text-end">{{ __('ราคาขาย') }}</th>
                                 <th class="text-end">{{ __('รวมเงิน') }}</th>
+                                <th class="text-center">{{ __('คิดเงินพนักงาน') }}</th>
                                 <th>{{ __('หมายเหตุ') }}</th>
                             </tr>
                         </thead>
@@ -244,6 +245,13 @@
                                     <td>{{ $i->unit ?? __('ชิ้น') }}</td>
                                     <td class="text-end">{{ priceFormat($i->unit_price) }}</td>
                                     <td class="text-end">{{ priceFormat($i->total_amount) }}</td>
+                                    <td class="text-center">
+                                        @if ($req->isLineChargeable($i))
+                                            <span class="badge bg-info text-dark">{{ __('คิดเงิน') }}</span>
+                                        @else
+                                            <span class="badge bg-secondary">{{ __('ไม่คิดเงิน') }}</span>
+                                        @endif
+                                    </td>
                                     <td>{{ $i->remark ?? '-' }}</td>
                                 </tr>
                             @endforeach
@@ -252,10 +260,47 @@
                             <tr>
                                 <th colspan="6" class="text-end">{{ __('รวมทั้งสิ้น') }}</th>
                                 <th class="text-end">{{ priceFormat($req->total_amount) }}</th>
+                                <th class="text-center small text-muted">{{ __('ยอดหัก') }}: {{ priceFormat($req->chargeableAmount()) }}</th>
                                 <th></th>
                             </tr>
                         </tfoot>
                     </table>
+
+                    @if ($req->relationLoaded('receipts') && $req->receipts->isNotEmpty())
+                        <div class="card border mt-3 mb-3">
+                            <div class="card-header py-2">
+                                <h6 class="mb-0">{{ __('ประวัติรอบการรับและหักเงินเดือน') }}</h6>
+                            </div>
+                            <div class="card-body p-0">
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-bordered mb-0">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th class="text-center">{{ __('รอบที่') }}</th>
+                                                <th>{{ __('วันที่ยืนยันรับ') }}</th>
+                                                <th class="text-end">{{ __('จำนวนรับเพิ่ม') }}</th>
+                                                <th class="text-end">{{ __('ยอดหักเงินเดือน') }}</th>
+                                                <th>{{ __('งวดที่หัก (วันที่จับคู่งวด)') }}</th>
+                                                <th>{{ __('ผู้ยืนยันรับ') }}</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach ($req->receipts as $rc)
+                                                <tr>
+                                                    <td class="text-center wh-num">{{ $rc->round_no }}</td>
+                                                    <td class="wh-num">{{ $rc->received_at ? btDate($rc->received_at, 'd/m/Y H:i') : '-' }}</td>
+                                                    <td class="text-end wh-num">{{ number_format((int) $rc->items->sum('quantity')) }}</td>
+                                                    <td class="text-end wh-num">{{ priceFormat($rc->amount) }}</td>
+                                                    <td class="wh-num">{{ $rc->charge_date ? btDate($rc->charge_date, 'd/m/Y') : __('ไม่มียอดหัก') }}</td>
+                                                    <td>{{ $rc->receiver?->name ?? '-' }}</td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
 
                     @php
                         $discrepancyLabels = [
@@ -335,8 +380,7 @@
                             || ($req->status === 'pending_executive_approval' && $canExecutiveApproveReq)
                             || $canIssueReq
                             || $canConfirmReceiptWeb
-                            || (in_array($req->discrepancy_status, ['reported', 'open'], true) && $canDisburseReq)
-                            || ($req->canFinanceVerifyPayroll() && $canFinancePayroll);
+                            || (in_array($req->discrepancy_status, ['reported', 'open'], true) && $canDisburseReq);
                         $hasSecondaryActions = $canRejectReqWeb
                             || (in_array($req->status, ['draft', 'pending', 'submitted', 'approved', 'partially_disbursed'], true) && ($canDisburseReq || $currentUser->can('create purchase request')))
                             || $canReportDiscrepancyWeb;
@@ -386,9 +430,6 @@
                                     <span class="small text-muted">{{ __('ในคลังมี') }}: {{ $req->items->where('shortage_qty', '>', 0)->map(fn ($i) => ($i->stockItem?->name ?? '-') . ' ' . (int) $i->stockItem?->quantity)->implode(', ') ?: '-' }}</span>
                                 </form>
                             @endif
-                            @if ($req->canFinanceVerifyPayroll() && $canFinancePayroll)
-                                <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#confirmPayrollModal">{{ __('ตรวจสอบยอดหักเงินเดือน') }}</button>
-                            @endif
                         </div>
                         <div class="wh-action-dock-group">
                             @if (in_array($req->status, ['draft', 'pending', 'submitted', 'approved', 'partially_disbursed'], true) && ($currentUser->can('manage stock') || $currentUser->can('create purchase request')))
@@ -429,6 +470,34 @@
                     <div class="modal-body">
                         <label class="form-label">{{ __('ลายเซ็นผู้อนุมัติ') }}</label>
                         @include('partials.signature-pad-inline', ['roleKey' => $approveTier])
+                        @if ($approveTier === 'head' && $req->items->isNotEmpty())
+                            <div class="mt-3">
+                                <label class="form-label mb-1">{{ __('กำหนดการคิดเงินรายรายการ') }}</label>
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-bordered mb-0">
+                                        <thead>
+                                            <tr>
+                                                <th>{{ __('รายการ') }}</th>
+                                                <th class="text-end">{{ __('จำนวน') }}</th>
+                                                <th class="text-center">{{ __('คิดเงินพนักงาน') }}</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach ($req->items as $approveLine)
+                                                <tr>
+                                                    <td>{{ $approveLine->stockItem?->name ?? '-' }}</td>
+                                                    <td class="text-end wh-num">{{ $approveLine->quantity }}</td>
+                                                    <td class="text-center">
+                                                        <input type="hidden" name="item_chargeable[{{ $approveLine->id }}]" value="0">
+                                                        <input type="checkbox" class="form-check-input" name="item_chargeable[{{ $approveLine->id }}]" value="1" @checked($req->isLineChargeable($approveLine))>
+                                                    </td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        @endif
                         <label class="form-label mt-3" for="approval_note">{{ __('เหตุผลการอนุมัติ') }} @if ($approveTier === 'head')<span class="text-danger">*</span>@endif</label>
                         <textarea class="form-control" id="approval_note" name="approval_note" rows="3" maxlength="2000" @if ($approveTier === 'head') required @endif></textarea>
                     </div>
@@ -520,35 +589,6 @@
     </div>
     @endif
 
-    @if ($req->canFinanceVerifyPayroll() && $canFinancePayroll)
-    <div class="modal fade" id="confirmPayrollModal" tabindex="-1">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <form method="POST" action="{{ route('stock-requisition.confirm-payroll', $req->id) }}">
-                    @csrf
-                    <div class="modal-header">
-                        <h5 class="modal-title">{{ __('ตรวจสอบยอดหักเงินเดือน') }}</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                    </div>
-                    <div class="modal-body">
-                        <p class="mb-3">{{ __('ยอดที่จะหัก') }}: <strong class="wh-num">{{ number_format($req->chargeableAmount(), 2) }} {{ __('บาท') }}</strong></p>
-                        <label class="form-label" for="payroll_period">{{ __('รอบเงินเดือน') }}</label>
-                        <input type="month" id="payroll_period" name="payroll_period" class="form-control" value="{{ now()->format('Y-m') }}" pattern="\d{4}-\d{2}" placeholder="2026-12" required>
-                        <div class="form-text">{{ __('ถ้าจ่ายเดือนละสองงวด ระบบจะหักในงวดครึ่งเดือนหลัง') }}</div>
-                        @if ($req->status !== 'completed')
-                            <div class="form-text">{{ __('ระบบจะบันทึกหักเงินเดือนเมื่อผู้เบิกยืนยันรับของแล้ว') }}</div>
-                        @endif
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
-                        <button type="submit" class="btn btn-success">{{ __('ยืนยันและแจ้งผู้เบิก') }}</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-    @endif
-
     @if ($canCheckDiscrepancy)
     <div class="modal fade" id="checkDiscrepancyModal" tabindex="-1">
         <div class="modal-dialog modal-lg">
@@ -630,6 +670,9 @@
                         <div class="mb-3">
                             <label class="form-label">{{ __('จำนวนที่ได้รับถูกต้องแยกตามรายการ') }} <span class="text-danger">*</span></label>
                             <p class="text-muted small mb-2">{{ __('ของที่ผิดรุ่นหรือผิดไซส์ไม่นับว่าได้รับถูกต้อง ถ้าผิดทั้งหมดให้กรอก 0') }}</p>
+                            <div class="alert alert-warning py-2 small mb-2">
+                                <i class="ti ti-alert-triangle me-1"></i>{{ __('จำนวนที่ยืนยันว่าได้รับจะหักเงินเดือนทันที (เฉพาะรายการที่คิดเงิน)') }}
+                            </div>
                             <div class="table-responsive">
                                 <table class="table table-sm table-bordered mb-0">
                                     <thead>

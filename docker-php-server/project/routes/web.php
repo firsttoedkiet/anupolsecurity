@@ -462,7 +462,6 @@ Route::group(
         Route::post('stock-requisition/{id}/check-discrepancy', [\App\Http\Controllers\WarehouseE2eController::class, 'checkDiscrepancy'])->name('stock-requisition.check-discrepancy');
         Route::post('stock-requisition/{id}/resolve-discrepancy', [\App\Http\Controllers\WarehouseE2eController::class, 'resolveDiscrepancy'])->name('stock-requisition.resolve-discrepancy');
         Route::post('stock-requisition/{id}/shortage-pr', [\App\Http\Controllers\WarehouseE2eController::class, 'createShortagePr'])->name('stock-requisition.shortage-pr');
-        Route::post('stock-requisition/{id}/confirm-payroll', [\App\Http\Controllers\WarehouseE2eController::class, 'confirmPayrollDeduction'])->name('stock-requisition.confirm-payroll');
         Route::post('purchase-request/{id}/revise', [\App\Http\Controllers\WarehouseE2eController::class, 'revisePurchaseRequest'])->name('purchase-request.revise');
         Route::post('purchase-request/{id}/cancel', [\App\Http\Controllers\WarehouseE2eController::class, 'cancelPurchaseRequest'])->name('purchase-request.cancel');
         Route::post('purchase-order/{id}/revise', [\App\Http\Controllers\WarehouseE2eController::class, 'revisePurchaseOrder'])->name('purchase-order.revise');

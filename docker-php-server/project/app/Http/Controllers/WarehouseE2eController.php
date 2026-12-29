@@ -52,7 +52,8 @@ class WarehouseE2eController extends Controller
 
         try {
             $signature = $this->signatureStorage->store($request->input('signature_head'), 'warehouse/signatures');
-            $updated = $this->reqE2e->headApprove($req, (int) Auth::id(), $signature, null, $note);
+            $itemChargeable = is_array($request->input('item_chargeable')) ? $request->input('item_chargeable') : [];
+            $updated = $this->reqE2e->headApprove($req, (int) Auth::id(), $signature, null, $note, $itemChargeable);
             $msg = $updated->status === 'pending_executive_approval'
                 ? __('หัวหน้าคลังอนุมัติแล้ว — ยอดเกินวงเงิน ส่งต่อรอผู้บริหารอนุมัติ')
                 : __('หัวหน้าคลังอนุมัติใบเบิกเรียบร้อยแล้ว');

@@ -248,6 +248,8 @@ class StockRequisitionController extends Controller
             $req->created_by = \Auth::id();
             $req->save();
 
+            $actsForOthers = $this->access->actsForOthers(\Auth::user());
+            $hasLineChargeable = Schema::hasColumn('stock_requisition_items', 'is_chargeable');
             foreach ($request->items as $row) {
                 $item = StockItem::find($row['stock_item_id']);
                 $ri = new StockRequisitionItem();
@@ -256,8 +258,18 @@ class StockRequisitionController extends Controller
                 $ri->quantity = $row['quantity'];
                 $ri->unit = $row['unit'] ?? 'ชิ้น';
                 $ri->unit_price = $item ? $item->effectiveGuardDeductPrice() : 0;
+                if ($hasLineChargeable) {
+                    $ri->is_chargeable = ($actsForOthers && array_key_exists('is_chargeable', $row))
+                        ? filter_var($row['is_chargeable'], FILTER_VALIDATE_BOOLEAN)
+                        : $isPayrollDeductible;
+                }
                 $ri->remark = $row['remark'] ?? null;
                 $ri->save();
+            }
+            if ($hasLineChargeable) {
+                $req->load('items');
+                $req->syncBillingFromItems();
+                $req->save();
             }
 
             // ผู้เบิกให้ตัวเองไปหน้ารายละเอียดซึ่งมีปุ่มส่งใบเบิก
@@ -279,7 +291,7 @@ class StockRequisitionController extends Controller
         $id = decrypt($id);
         // จัดซื้อเปิดดูใบที่ของไม่พอได้ เพื่อเปิดใบขอซื้อจากใบเบิก
         if (\Auth::user()->can('create purchase request') || $this->access->canView(\Auth::user(), $this->findRequisition($id))) {
-            $req = StockRequisition::with(['requester', 'warehouse', 'items.stockItem', 'approver', 'disburser', 'receiver'])
+            $req = StockRequisition::with(['requester', 'warehouse', 'items.stockItem', 'approver', 'disburser', 'receiver', 'receipts.items', 'receipts.receiver'])
                 ->where('parent_id', parentId())
                 ->findOrFail($id);
             // ยอดคงเหลือแสดงเฉพาะผู้ที่ต้องตัดสินใจเรื่องของขาด
@@ -405,7 +417,9 @@ class StockRequisitionController extends Controller
                 $req->signed_attachment = null;
             }
             $originalStatus = $req->getOriginal('status');
-            $saved = DB::transaction(function () use ($req, $request, $originalStatus) {
+            $actsForOthers = $this->access->actsForOthers(\Auth::user());
+            $hasLineChargeable = Schema::hasColumn('stock_requisition_items', 'is_chargeable');
+            $saved = DB::transaction(function () use ($req, $request, $originalStatus, $actsForOthers, $hasLineChargeable, $isPayrollDeductible) {
                 // กันกรณีมีผู้อนุมัติหรือจ่ายของระหว่างที่กำลังแก้ไข
                 $current = StockRequisition::whereKey($req->id)->lockForUpdate()->value('status');
                 if ($current !== $originalStatus) {
@@ -421,8 +435,18 @@ class StockRequisitionController extends Controller
                     $ri->quantity = $row['quantity'];
                     $ri->unit = $row['unit'] ?? 'ชิ้น';
                     $ri->unit_price = $item ? $item->effectiveGuardDeductPrice() : 0;
+                    if ($hasLineChargeable) {
+                        $ri->is_chargeable = ($actsForOthers && array_key_exists('is_chargeable', $row))
+                            ? filter_var($row['is_chargeable'], FILTER_VALIDATE_BOOLEAN)
+                            : $isPayrollDeductible;
+                    }
                     $ri->remark = $row['remark'] ?? null;
                     $ri->save();
+                }
+                if ($hasLineChargeable) {
+                    $req->load('items');
+                    $req->syncBillingFromItems();
+                    $req->save();
                 }
 
                 return true;
@@ -793,7 +817,11 @@ class StockRequisitionController extends Controller
         $mode = $validated['payroll_deduction_mode'];
         $installments = (int) ($validated['payroll_deduction_installments'] ?? 2);
 
-        $this->stockRequisitionPayrollDeductionService->applySettings($req, $mode, $installments);
+        try {
+            $this->stockRequisitionPayrollDeductionService->applySettings($req, $mode, $installments);
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
 
         return redirect()->back()->with('success', __('บันทึกการหักเงินเดือนจากใบเบิกแล้ว'));
     }

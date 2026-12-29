@@ -207,13 +207,6 @@ class WarehouseDashboardService
             $query->orWhere(fn ($q) => $q->whereIn('status', ['pending', 'submitted'])
                 ->whereHas('items.stockItem', fn ($i) => $i->whereColumn('stock_items.quantity', '<', 'stock_requisition_items.quantity')));
         }
-        if ($canAny($finance)) {
-            $query->orWhere(fn ($q) => $q
-                ->whereIn('status', ['disbursed', 'completed'])
-                ->where('payroll_deduction_status', 'pending_deduction')
-                ->where(fn ($v) => $v->whereNull('payroll_notified_at')->orWhereNull('payroll_period')->orWhere('payroll_period', ''))
-                ->where($noOpenIssue));
-        }
     }
 
     /**

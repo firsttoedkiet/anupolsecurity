@@ -108,13 +108,11 @@ class WarehouseWave4E2eFlowTest extends TestCase
             $this->assertSame('disbursed', $full->status);
             $received = $svc->confirmReceipt($full, 1);
             $this->assertSame('completed', $received->status);
-            $period = now()->format('Y-m');
-            $paid = $svc->confirmPayrollDeductionAndNotify($received, 2, $period);
-            $this->assertSame('deducted', $paid->payroll_deduction_status);
-            $this->assertSame($period, $paid->payroll_period);
-            $this->assertNotNull($paid->payroll_notified_at);
+            // ข้อ 1 & 2: ยืนยันรับแล้วหักเงินเดือนทันทีผ่านรอบการรับ ไม่ต้องรอการเงิน
+            $this->assertSame('deducted', $received->payroll_deduction_status);
+            $this->assertSame(2, $received->receipts()->count());
             // เรียกเก็บ 10 ชิ้น แต่จ่ายออกจากคลังจริง 11 ชิ้นรวมของทดแทน
-            $this->assertSame(1300.0, (float) $paid->total_profit_amount); // 10 * 350 - 11 * 200
+            $this->assertSame(1300.0, (float) $received->total_profit_amount); // 10 * 350 - 11 * 200
         } finally {
             DB::rollBack();
         }
@@ -414,7 +412,6 @@ class WarehouseWave4E2eFlowTest extends TestCase
             'stock-requisition.check-discrepancy',
             'stock-requisition.resolve-discrepancy',
             'stock-requisition.shortage-pr',
-            'stock-requisition.confirm-payroll',
             'purchase-request.revise',
             'purchase-request.cancel',
             'purchase-order.revise',

@@ -15,6 +15,7 @@ class StockRequisitionItem extends Model
         'shortage_qty',
         'unit',
         'unit_price',
+        'is_chargeable',
         'unit_cost_snapshot',
         'remark',
     ];
@@ -25,6 +26,7 @@ class StockRequisitionItem extends Model
         'received_qty' => 'integer',
         'shortage_qty' => 'integer',
         'unit_price' => 'decimal:2',
+        'is_chargeable' => 'boolean',
         'unit_cost_snapshot' => 'decimal:2',
     ];
 

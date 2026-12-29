@@ -1640,6 +1640,7 @@ class MarketingWorkflowController extends Controller
                         'quantity' => (int) $row['quantity'],
                         'unit' => !empty($row['unit']) ? (string) $row['unit'] : 'ชิ้น',
                         'unit_price' => (float) $stockItem->effectiveGuardDeductPrice(),
+                        'is_chargeable' => false,
                         'remark' => $row['remark'] ?? null,
                     ]);
                 }

@@ -4,6 +4,18 @@
 
 ## รายการล่าสุด
 
+### 2026-12-29 — คลังตามคำตอบเจ้าของผัง รอบที่ 2 (เงินเดือน ข้อ 1, 2, 10)
+
+- **สถานะ** แก้โค้ด เทสต์ และเอกสารครบในเครื่อง (สาขา `development`) มี migration [add_requisition_receipt_charges](../../docker-php-server/project/database/migrations/2026_12_30_200000_add_requisition_receipt_charges.php) ยังไม่ขึ้น Dev และยังไม่ขึ้น Production
+- **เหตุผล** ปรับการหักเงินเดือนค่าเบิกอุปกรณ์ให้หักทันทีตามรอบที่พนักงานยืนยันรับโดยไม่ต้องรอการเงินกด และรองรับการเลือกคิดเงิน/ไม่คิดเงินทีละรายการในใบเดียวกัน
+- **จุดในโค้ด**
+  - **ตาราง & โมเดลใหม่:** `stock_requisition_receipts`, `stock_requisition_receipt_items` และ `stock_requisition_items.is_chargeable` (nullable) · [StockRequisitionReceipt](../../docker-php-server/project/app/Models/StockRequisitionReceipt.php), [StockRequisitionReceiptItem](../../docker-php-server/project/app/Models/StockRequisitionReceiptItem.php), [StockRequisition](../../docker-php-server/project/app/Models/StockRequisition.php) (`isLineChargeable()`, `syncBillingFromItems()`, สถานะ `partially_deducted` / `not_charged`)
+  - **คำนวณเงินเดือน:** [StockRequisitionPayrollDeductionService](../../docker-php-server/project/app/Services/StockRequisitionPayrollDeductionService.php) คิดยอดจากรอบการรับ (รองรับ `partially_disbursed` และรวมหลายรอบในใบเดียวกันเป็นรายการเดียวในสลิป) พร้อม `resolveChargeDate()` เลื่อนวันจับคู่งวดอัตโนมัติเมื่อออกเงินเดือนแล้ว และกันไม่ให้แก้เงื่อนไขผ่อนเมื่อมีงวดที่ออกเงินเดือนแล้ว คงสูตรเดิมสำหรับใบเก่า `none` และ `deducted + payroll_period`
+  - **ขั้นตอนยืนยันรับ & เลือกคิดเงินรายบรรทัด:** [StockRequisitionE2eService](../../docker-php-server/project/app/Services/StockRequisitionE2eService.php) สร้างรอบการรับและหักทันทีใน `confirmReceipt()` และ `reportDiscrepancy()`, กันลดจำนวนต่ำกว่าที่หักไปแล้วใน `confirmDiscrepancyCheck()`, รองรับหัวหน้าคลังปรับ `is_chargeable` รายบรรทัดตอน `headApprove()` พร้อมบันทึกประวัติ · ถอด route `stock-requisition.confirm-payroll` และคิวการเงินส่วนนี้ออกจาก [WarehouseDashboardService](../../docker-php-server/project/app/Services/Warehouse/WarehouseDashboardService.php) · [Api/StockRequisitionController](../../docker-php-server/project/app/Http/Controllers/Api/StockRequisitionController.php) รองรับ `partially_disbursed` ใน `uploadReceived()`/`receive()` และกันใช้ไฟล์แนบรอบเดิมซ้ำ
+  - **ใบค้างก่อนเปลี่ยนระบบ:** เพิ่มคำสั่ง `warehouse:backfill-requisition-receipts {--dry-run} {--parent_id=}` ([BackfillRequisitionReceiptsCommand](../../docker-php-server/project/app/Console/Commands/BackfillRequisitionReceiptsCommand.php)) ต้องรัน `--dry-run` บน Dev ให้ผู้ใช้อนุมัติก่อนรันจริง
+- **การตรวจสอบ** รัน `tests/Feature/Warehouse` บน `anupol_test` ผ่าน **178/178 tests** (รวม [WarehouseOwnerAnswersRound2Test](../../docker-php-server/project/tests/Feature/Warehouse/WarehouseOwnerAnswersRound2Test.php) 6 tests ใหม่) และ `php artisan view:cache` ผ่าน · อัปเดต [PAYROLL_ANALYSIS.md](../../docker-php-server/project/docs/PAYROLL_ANALYSIS.md) แล้ว · ยังไม่ได้ทดสอบหน้าจอบน Dev
+- **ทำต่อ** ดำเนินการรอบที่ 3 (ข้อ 4, 8, 15, 17, 21)
+
 ### 2026-12-29 — คลังตามคำตอบเจ้าของผัง รอบที่ 1 (ข้อ 3, 6, 11, 14, 16, 18, 19, 20)
 
 - **สถานะ** แก้โค้ด เทสต์ และคำแปลครบในเครื่อง (สาขา `development`) มี migration [add_warehouse_owner_answers_round1](../../docker-php-server/project/database/migrations/2026_12_30_100000_add_warehouse_owner_answers_round1.php) ยังไม่ขึ้น Dev และยังไม่ขึ้น Production

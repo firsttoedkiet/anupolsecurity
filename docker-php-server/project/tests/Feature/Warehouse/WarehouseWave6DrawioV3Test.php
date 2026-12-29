@@ -182,17 +182,12 @@ class WarehouseWave6DrawioV3Test extends TestCase
             $disbursedHigh = $service->disburse($approvedHigh, $disburserUser->id, null, 'courier');
             $this->assertSame('pending_deduction', $disbursedHigh->payroll_deduction_status);
 
-            // Confirm receipt chargeable -> stays 'pending_deduction' until Finance confirms, profit = 5*(1500-1000) = 2500
+            // ข้อ 2: ยืนยันรับแล้วหักเงินเดือนทันที (ไม่ต้องรอการเงิน), profit = 5*(1500-1000) = 2500
             $completedHigh = $service->confirmReceipt($disbursedHigh, $requesterUser->id);
             $this->assertSame('completed', $completedHigh->status);
-            $this->assertSame('pending_deduction', $completedHigh->payroll_deduction_status);
-            $this->assertNull($completedHigh->payroll_notified_at);
+            $this->assertSame('deducted', $completedHigh->payroll_deduction_status);
+            $this->assertSame(1, $completedHigh->receipts()->count());
             $this->assertSame(2500.0, (float) $completedHigh->total_profit_amount);
-
-            // Finance confirms payroll deduction -> becomes 'deducted' with payroll_notified_at
-            $deductedHigh = $service->confirmPayrollDeductionAndNotify($completedHigh, $execUser->id, '2026-12');
-            $this->assertSame('deducted', $deductedHigh->payroll_deduction_status);
-            $this->assertNotNull($deductedHigh->payroll_notified_at);
         } finally {
             DB::rollBack();
         }

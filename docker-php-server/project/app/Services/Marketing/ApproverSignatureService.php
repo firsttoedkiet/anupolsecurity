@@ -73,6 +73,9 @@ class ApproverSignatureService
         if ($binary === false) {
             throw ValidationException::withMessages(['signature' => __('รูปแบบลายเซ็นไม่ถูกต้อง')]);
         }
+        if (\App\Support\SignaturePng::isBlank($binary)) {
+            throw ValidationException::withMessages(['signature' => __('ยังไม่ได้วาดลายเซ็น กรุณาเซ็นชื่อในช่อง')]);
+        }
 
         return $binary;
     }

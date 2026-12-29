@@ -4,6 +4,16 @@
 
 ## รายการล่าสุด
 
+### 2026-12-29 — ลายเซ็นผู้อนุมัติในหน้าพิมพ์ และกันลายเซ็นเปล่า
+
+- **สถานะ** แก้แล้ว ไม่มี migration ขึ้น Dev พร้อม commit นี้ ยังไม่ขึ้น Production
+- **หน้าพิมพ์** [ใบเบิก](../../docker-php-server/project/resources/views/stock-requisition/print.blade.php) เพิ่มช่องหัวหน้าคลังและผู้บริหารเมื่อใบนั้นผ่านขั้นดังกล่าว [ใบสั่งซื้อ](../../docker-php-server/project/resources/views/purchase-order/print.blade.php) แยกช่องหัวหน้าคลังกับผู้อนุมัติ ทั้งสองใบแสดงชื่อและวันที่อนุมัติ เดิมลายเซ็นถูกเก็บแต่ไม่ถูกพิมพ์
+- **ใบลา** [หน้าพิมพ์](../../docker-php-server/project/resources/views/leave/print.blade.php) แสดงขั้น ชื่อ ผล และเวลาจาก `review_log` ผ่าน `history()` ใน [LeaveReviewService](../../docker-php-server/project/app/Services/LeaveReviewService.php) ใบที่ไม่ได้อนุมัติผ่านระบบยังใช้ช่องเซ็นบนกระดาษเดิม
+- **ลายเซ็นเปล่า** แตะช่องเซ็นโดยไม่ลากเส้นเคยถูกบันทึกเป็นภาพเปล่า ตอนนี้ [ช่องเซ็น](../../docker-php-server/project/resources/views/partials/signature-pad-inline.blade.php) นับเมื่อมีเส้น และ service ลายเซ็นทุกตัวใช้ [SignaturePng](../../docker-php-server/project/app/Support/SignaturePng.php) ปฏิเสธภาพเปล่า รวมถึงภาพจาก API มือถือที่ใช้ service เดียวกัน
+- **นอก Git** `public/js/custom.js` (ช่องเซ็นในหน้าต่าง popup) อยู่ในโฟลเดอร์ที่ Git ไม่เก็บ แก้บน Dev แยกแล้ว ตอนขึ้นเครื่องอื่นต้องย้าย `markDirty()` จาก `start()` ไป `move()` เอง ถ้าไม่ย้าย เซิร์ฟเวอร์ยังปฏิเสธภาพเปล่าให้
+- **การตรวจสอบ** [DocumentSignaturePrintTest](../../docker-php-server/project/tests/Feature/DocumentSignaturePrintTest.php) ผ่าน 5 tests และดูหน้าพิมพ์ทั้งสามแบบใน Chrome ชุดคลัง Wave2 Wave6 Round1 และ PDF ผ่าน `WarehouseGoLiveFixTest` ล้ม 2 ตัวเดิม (`test_h4…`, `test_l3_l4…`) `HrLeaveReviewTest` และ `MarketingSignatureListAndPreviewTest` ถูกข้ามในเครื่องนี้
+- **ทำต่อ** ภาพเปล่าและไฟล์ลายเซ็นที่หายใน Dev ยังไม่ได้แก้ ต้องเซ็นใหม่ และรอกำหนดว่าใครเซ็นช่องไหนได้ในใบลา ใบลาออก ใบแจ้งหนี้ ใบเสร็จ และใบลดหนี้ ซึ่งตอนนี้ผู้มีสิทธิ์แก้ไขเซ็นได้ทุกช่อง
+
 ### 2026-12-29 — หน้าแรก: เปิดใบวางบิลและใบเบิกจากรายการล่าสุดแล้ว error 500
 
 - **สถานะ** แก้แล้ว ไม่มี migration ขึ้น Dev พร้อม commit นี้ ยังไม่ขึ้น Production

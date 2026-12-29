@@ -199,6 +199,16 @@ class StockRequisition extends Model
         return $this->belongsTo(User::class, 'approved_by');
     }
 
+    public function headApprover()
+    {
+        return $this->belongsTo(User::class, 'head_approved_by');
+    }
+
+    public function executiveApprover()
+    {
+        return $this->belongsTo(User::class, 'executive_approved_by');
+    }
+
     public function disburser()
     {
         return $this->belongsTo(User::class, 'disbursed_by');

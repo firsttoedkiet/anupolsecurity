@@ -320,46 +320,46 @@
                     </tfoot>
                 </table>
 
+                @php
+                    $signers = [
+                        ['label' => __('ผู้เบิก'), 'path' => $req->requester_signature, 'name' => $req->requester_name ?? $req->requester?->name, 'at' => null],
+                        ['label' => __('ผู้บันทึก'), 'path' => $req->recorder_signature, 'name' => null, 'at' => null],
+                    ];
+                    if ($req->head_approved_by || $req->head_signature) {
+                        $signers[] = ['label' => __('หัวหน้าคลัง'), 'path' => $req->head_signature, 'name' => $req->headApprover?->name, 'at' => $req->head_approved_at];
+                    }
+                    if ($req->executive_approved_by || $req->executive_signature || $req->requires_executive_approval) {
+                        $signers[] = ['label' => __('ผู้บริหาร'), 'path' => $req->executive_signature, 'name' => $req->executiveApprover?->name, 'at' => $req->executive_approved_at];
+                    }
+                    $signers[] = ['label' => __('ผู้อนุมัติจ่าย'), 'path' => $req->approver_disburse_signature, 'name' => null, 'at' => null];
+                @endphp
                 <table class="sr-signature-table">
-                    <colgroup>
-                        <col style="width:33.33%">
-                        <col style="width:33.33%">
-                        <col style="width:33.34%">
-                    </colgroup>
                     <thead>
                         <tr>
-                            <th>{{ __('ผู้เบิก') }}</th>
-                            <th>{{ __('ผู้บันทึก') }}</th>
-                            <th>{{ __('ผู้อนุมัติจ่าย') }}</th>
+                            @foreach ($signers as $signer)
+                                <th>{{ $signer['label'] }}</th>
+                            @endforeach
                         </tr>
                     </thead>
                     <tbody>
                         <tr>
-                            <td class="sr-signature-cell">
-                                @if ($src = $sigSrc($req->requester_signature))
-                                    <img src="{{ $src }}" alt="" class="sr-signature-img">
-                                @endif
-                            </td>
-                            <td class="sr-signature-cell">
-                                @if ($src = $sigSrc($req->recorder_signature))
-                                    <img src="{{ $src }}" alt="" class="sr-signature-img">
-                                @endif
-                            </td>
-                            <td class="sr-signature-cell">
-                                @if ($src = $sigSrc($req->approver_disburse_signature))
-                                    <img src="{{ $src }}" alt="" class="sr-signature-img">
-                                @endif
-                            </td>
+                            @foreach ($signers as $signer)
+                                <td class="sr-signature-cell">
+                                    @if ($src = $sigSrc($signer['path']))
+                                        <img src="{{ $src }}" alt="" class="sr-signature-img">
+                                    @endif
+                                </td>
+                            @endforeach
                         </tr>
                         <tr>
-                            <td class="sr-name-cell">{{ $req->requester_name ?? $req->requester?->name ?? '' }}</td>
-                            <td class="sr-name-cell">&nbsp;</td>
-                            <td class="sr-name-cell">&nbsp;</td>
+                            @foreach ($signers as $signer)
+                                <td class="sr-name-cell">{{ $signer['name'] }}</td>
+                            @endforeach
                         </tr>
                         <tr>
-                            <td class="sr-date-cell">{{ __('วันที่') }}....................</td>
-                            <td class="sr-date-cell">{{ __('วันที่') }}....................</td>
-                            <td class="sr-date-cell">{{ __('วันที่') }}....................</td>
+                            @foreach ($signers as $signer)
+                                <td class="sr-date-cell">{{ __('วันที่') }} {{ $signer['at'] ? btDate($signer['at']) : '....................' }}</td>
+                            @endforeach
                         </tr>
                     </tbody>
                 </table>

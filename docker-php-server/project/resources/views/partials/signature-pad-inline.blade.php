@@ -58,7 +58,6 @@
             var p = getPos(e, canvas);
             ctx.beginPath();
             ctx.moveTo(p.x, p.y);
-            markDirty();
         }
         function move(e) {
             if (!drawing) return;
@@ -66,6 +65,7 @@
             var p = getPos(e, canvas);
             ctx.lineTo(p.x, p.y);
             ctx.stroke();
+            markDirty();
         }
         function stop() {
             drawing = false;

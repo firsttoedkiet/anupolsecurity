@@ -30,6 +30,10 @@ class WarehouseSignatureStorage
             throw new InvalidArgumentException(__('ขนาดลายเซ็นใหญ่เกินกำหนด'));
         }
 
+        if (\App\Support\SignaturePng::isBlank($binary)) {
+            throw new InvalidArgumentException(__('ยังไม่ได้วาดลายเซ็น กรุณาเซ็นชื่อในช่อง'));
+        }
+
         $path = trim($directory, '/') . '/' . Str::uuid() . '.png';
         Storage::disk('public')->put($path, $binary);
 

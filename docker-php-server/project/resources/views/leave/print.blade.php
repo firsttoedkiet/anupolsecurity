@@ -58,6 +58,7 @@
     $uApprover2 = $leaveSignUrl($leave->sign_approver_level2 ?? null);
     $uApprover3 = $leaveSignUrl($leave->sign_approver_level3 ?? null);
     $uApprover4 = $leaveSignUrl($leave->sign_approver_level4 ?? null);
+    $reviewHistory = app(\App\Services\LeaveReviewService::class)->history($leave);
 @endphp
     <div class="row" id="document-print">
         <div class="col-sm-12">
@@ -108,6 +109,8 @@
                     display: block;
                     object-fit: contain;
                 }
+                .leave-review-table { width: 100%; border-collapse: collapse; }
+                .leave-review-table th, .leave-review-table td { border: 1px solid #333; padding: 3px 8px; text-align: center; }
                 .leave-checkbox { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border: 1px solid #333; margin-right: 3px; vertical-align: middle; font-size: 10px; line-height: 1; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
                 .leave-checkbox.checked { background: #333 !important; color: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
                 .leave-section { margin-bottom: 8px !important; }
@@ -312,6 +315,26 @@
                     </div>
 
                     <div class="leave-section-sm fw-bold leave-form-subtitle mt-2">ผู้มีอำนาจอนุมัติ</div><br>
+                    @if ($reviewHistory)
+                        <table class="leave-review-table">
+                            <thead>
+                                <tr><th>ขั้นอนุมัติ</th><th>ผู้อนุมัติ</th><th>ผล</th><th>วันเวลา</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($reviewHistory as $step)
+                                    <tr>
+                                        <td>{{ $step['stage'] }}</td>
+                                        <td>{{ $step['name'] }}</td>
+                                        <td>{{ $step['approved'] === null ? 'รออนุมัติ' : ($step['approved'] ? 'อนุมัติ' : 'ไม่อนุมัติ') }}</td>
+                                        <td>{{ $step['at'] ? $step['at']->format('d/m/') . ($step['at']->year + 543) . $step['at']->format(' H:i') . ' น.' : '-' }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                        <div class="small mt-1">บันทึกจากระบบอนุมัติใบลา</div>
+                    @endif
+                    {{-- ช่องเซ็นบนกระดาษ ใช้กับใบที่ไม่ได้อนุมัติผ่านระบบ หรือมีภาพลายเซ็นอยู่แล้ว --}}
+                    @if (!$reviewHistory || $uApprover1 || $uApprover2 || $uApprover3 || $uApprover4)
                     <div class="d-flex align-items-end leave-section-sm flex-wrap gap-1">
                         <span class="leave-checkbox mb-1"></span> <span class="me-2">อนุมัติ</span>
                         <span class="leave-checkbox mb-1"></span> <span class="me-2">ไม่อนุมัติ สายตรวจ</span>
@@ -360,6 +383,7 @@
                         <span class="leave-paper-dots" style="width: 40px; flex-grow: 0;"></span> <span class="mx-1">/</span> <span class="leave-paper-dots" style="width: 40px; flex-grow: 0;"></span> <span class="mx-1">/</span> <span class="leave-paper-dots" style="width: 40px; flex-grow: 0;"></span>
                         <span class="ms-2">(อนุมัติได้เกิน 10 วัน)</span>
                     </div><br>
+                    @endif
 
                 </div>
             </div>

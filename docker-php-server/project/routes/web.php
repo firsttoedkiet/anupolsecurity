@@ -282,7 +282,6 @@ Route::group(
         //-------------------------------logged History-------------------------------------------
         // Audit logs are immutable (TOR SYS-07): delete routes intentionally removed.
         Route::get('logged/history', [UserController::class, 'loggedHistory'])->name('logged.history');
-        Route::get('logged/{id}/history/show', [UserController::class, 'loggedHistoryShow'])->name('logged.history.show');
         Route::get('logged/model-audits', [\App\Http\Controllers\ModelAuditController::class, 'index'])->name('model-audits.index');
         Route::get('logged/model-audits/{id}', [\App\Http\Controllers\ModelAuditController::class, 'show'])->where('id', '[0-9]+')->name('model-audits.show');
         Route::get('documents', [\App\Http\Controllers\DocumentCenterController::class, 'index'])->name('documents.index');

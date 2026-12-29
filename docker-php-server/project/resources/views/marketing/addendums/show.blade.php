@@ -34,13 +34,14 @@
                             <i class="ti ti-copy me-1"></i>{{ __('สร้างฉบับแก้ไข') }}
                         </button>
                     </form>
-                    <form method="POST" action="{{ route('marketing.revisions.void', ['contract_addendum', $addendum->id]) }}" class="d-inline" onsubmit="return confirm(@json(__('ยืนยันการยกเลิกบันทึกแนบท้ายนี้?')));">
-                        @csrf
-                        <input type="hidden" name="reason" value="{{ __('ยกเลิกบันทึกแนบท้ายสัญญา') }}">
-                        <button type="submit" class="btn btn-danger btn-sm">
-                            <i class="ti ti-ban me-1"></i>{{ __('ยกเลิกเอกสาร') }}
-                        </button>
-                    </form>
+                    @can('manage contract addendum')
+                        <form method="POST" action="{{ route('marketing.revisions.void', ['contract_addendum', $addendum->id]) }}" class="d-inline js-void-form">
+                            @csrf
+                            <button type="submit" class="btn btn-danger btn-sm">
+                                <i class="ti ti-ban me-1"></i>{{ __('ยกเลิกเอกสาร') }}
+                            </button>
+                        </form>
+                    @endcan
                 @endif
             </div>
         </div>

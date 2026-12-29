@@ -107,7 +107,7 @@
                             <tbody>
                                 @foreach ($expenses as $expense)
                                     <tr>
-                                        <td>{{ $expense->title }} </td>
+                                        <td><a href="{{ route('expense.show', encrypt($expense->id)) }}">{{ $expense->title }}</a></td>
                                         <td>{{ dateFormat($expense->date) }} </td>
                                         <td>{{ \App\Support\AccountTypeCatalog::label($expense->account_type) }}</td>
                                         <td>{{ priceFormat(formatDecimalDisplay($expense->amount)) }}</td>

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Expense;
+use App\Models\User;
+use App\Services\ApprovalService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -101,9 +103,16 @@ class ExpenseController extends Controller
     }
 
 
-    public function show(Expense $expense)
+    public function show($expense)
     {
-        //
+        $expense = Expense::where('parent_id', parentId())->findOrFail(decryptIdOr404($expense));
+        abort_unless(
+            \Auth::user()->can('manage expense') || ApprovalService::canViewRecord(\Auth::user(), $expense, (int) parentId()),
+            403
+        );
+        $names = User::whereIn('id', array_filter([$expense->created_by, $expense->approved_by]))->pluck('name', 'id');
+
+        return view('expense.show', compact('expense', 'names'));
     }
 
 

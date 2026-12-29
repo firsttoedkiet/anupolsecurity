@@ -49,7 +49,7 @@ class VoidManageController extends Controller
         'client' => ['model' => Client::class, 'label' => 'ลูกค้า', 'permission' => 'delete client'],
         'guard' => ['model' => Guard::class, 'label' => 'เจ้าหน้าที่รักษาความปลอดภัย', 'permission' => 'delete guard'],
         'contract' => ['model' => Contract::class, 'label' => 'สัญญา', 'permission' => 'delete contract'],
-        'contract-user' => ['model' => ContractUser::class, 'label' => 'สัญญาพนักงาน', 'permission' => 'delete contract user'],
+        'contract-user' => ['model' => ContractUser::class, 'label' => 'สัญญาพนักงาน', 'permission' => 'delete employee contract'],
         'quotation' => ['model' => Quotation::class, 'label' => 'ใบเสนอราคา', 'permission' => 'delete quotation'],
         'invoice-new' => ['model' => InvoiceNew::class, 'label' => 'ใบวางบิล', 'permission' => 'delete invoice-new'],
         'receipt' => ['model' => Receipt::class, 'label' => 'ใบเสร็จรับเงิน', 'permission' => 'delete receipt'],

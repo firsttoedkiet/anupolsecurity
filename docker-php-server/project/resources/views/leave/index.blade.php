@@ -197,8 +197,8 @@
                                         </td>
 
                                         @if (!$isTodayLeave)
-                                            <td>{{ dateFormat($leave->start_date) }}</td>
-                                            <td>{{ dateFormat($leave->end_date) }}</td>
+                                            <td>{{ btDate($leave->start_date) ?: '-' }}</td>
+                                            <td>{{ btDate($leave->end_date) ?: '-' }}</td>
                                         @endif
 
                                         <td>
@@ -284,6 +284,11 @@
                                                         @endif
                                                     @endif
                                                     {!! Form::open(['method' => 'DELETE', 'class' => 'js-void-form', 'route' => ['leave.destroy', encrypt($leave->id)]]) !!}
+                                                    <a href="{{ route('leave.show', encrypt($leave->id)) }}"
+                                                        class="btn btn-sm btn-outline-secondary" data-bs-toggle="tooltip"
+                                                        data-bs-original-title="{{ __('รายละเอียด') }}">
+                                                        <i data-feather="eye" class="w-4 h-4"></i>
+                                                    </a>
                                                     <a href="{{ route('leave.print', encrypt($leave->id)) }}" target="_blank"
                                                         class="btn btn-sm btn-outline-info" data-bs-toggle="tooltip"
                                                         data-bs-original-title="{{ __('พิมพ์ใบลา') }}">

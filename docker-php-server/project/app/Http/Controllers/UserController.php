@@ -13,6 +13,7 @@ use App\Services\UserBankAccountInputService;
 use App\Services\UserDeletionAssignmentService;
 use App\Services\UserExportService;
 use App\Services\UserImportService;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -22,6 +23,18 @@ use Spatie\Permission\Models\Role;
 
 class UserController extends Controller
 {
+    private const HIDDEN_ON_CREATE = ['client', 'security guard'];
+    private const HIDDEN_ON_EDIT = ['tenant', 'maintainer'];
+
+    /**
+     * บทบาทที่เลือกให้ผู้ใช้ได้: เฉพาะของบริษัทนี้ ใช้ชุดเดียวกันทั้งรายการในฟอร์มและตอนบันทึก
+     *
+     * @param  list<string>  $hiddenNames
+     */
+    private function assignableRoles(array $hiddenNames): Collection
+    {
+        return Role::where('parent_id', parentId())->whereNotIn('name', $hiddenNames)->get();
+    }
 
     public function index(Request $request)
     {
@@ -68,7 +81,7 @@ class UserController extends Controller
 
     public function create()
     {
-        $userRoles = Role::where('parent_id', parentId())->whereNotIn('name', ['client', 'security guard'])->get()->pluck('name', 'id');
+        $userRoles = $this->assignableRoles(self::HIDDEN_ON_CREATE)->pluck('name', 'id');
         return view('user.create', compact('userRoles'));
     }
 
@@ -145,7 +158,8 @@ class UserController extends Controller
                         'role' => 'required',
                         'bank_account_number' => 'nullable|string|max:32',
                         'bank_account_holder' => 'nullable|string|max:191',
-                    ]
+                    ],
+                    ['role.required' => __('Please select a role.')]
                 );
                 if ($validator->fails()) {
                     $messages = $validator->getMessageBag();
@@ -163,7 +177,10 @@ class UserController extends Controller
                         return redirect()->back()->with('error', __('Your user limit is over, please upgrade your subscription.'));
                     }
                 }
-                $userRole = Role::findById($request->role);
+                $userRole = $this->assignableRoles(self::HIDDEN_ON_CREATE)->find($request->role);
+                if (! $userRole) {
+                    return redirect()->back()->with('error', __('Invalid or unknown role.'));
+                }
                 $user = new User();
                 $user->name = $request->name;
                 $user->email = $request->email;
@@ -241,9 +258,13 @@ class UserController extends Controller
 
     public function edit($id)
     {
+        if (! \Auth::user()->can('edit user')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
         $id = decrypt($id);
         $user = User::inCurrentCompany()->findOrFail($id);
-        $userRoles = Role::where('parent_id', '=', parentId())->whereNotIn('name', ['tenant', 'maintainer'])->get()->pluck('name', 'id');
+        $userRoles = $this->assignableRoles(self::HIDDEN_ON_EDIT)->pluck('name', 'id');
 
 
         return view('user.edit', compact('user', 'userRoles'));
@@ -297,7 +318,8 @@ class UserController extends Controller
                         'role' => 'required',
                         'bank_account_number' => 'nullable|string|max:32',
                         'bank_account_holder' => 'nullable|string|max:191',
-                    ]
+                    ],
+                    ['role.required' => __('Please select a role.')]
                 );
                 if ($validator->fails()) {
                     $messages = $validator->getMessageBag();
@@ -305,7 +327,10 @@ class UserController extends Controller
                     return redirect()->back()->with('error', $messages->first());
                 }
 
-                $userRole = Role::findById($request->role);
+                $userRole = $this->assignableRoles(self::HIDDEN_ON_EDIT)->find($request->role);
+                if (! $userRole) {
+                    return redirect()->back()->with('error', __('Invalid or unknown role.'));
+                }
                 $user->name = $request->name;
                 $user->email = $request->email;
                 $user->phone_number = $request->phone_number;
@@ -512,19 +537,6 @@ class UserController extends Controller
             ->distinct()
             ->orderBy('module')
             ->pluck('module');
-    }
-
-    public function loggedHistoryShow($id)
-    {
-        $user = \Auth::user();
-
-        if ($user->type === 'super admin' || $user->can('manage logged history')) {
-            $histories = LoggedHistory::find($id);
-
-            return view('logged_history.show', compact('histories'));
-        }
-
-        return redirect()->back()->with('error', __('Permission Denied.'));
     }
 
     public function loggedHistoryDestroy($id)

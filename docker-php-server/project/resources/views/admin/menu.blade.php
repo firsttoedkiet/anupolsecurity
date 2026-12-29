@@ -1336,7 +1336,7 @@
                         </li>
                     @endif
                     @if (\Auth::user()->type == 'super admin')
-                        <li class="pc-item {{ in_array($routeName, ['logged.history', 'logged.history.show']) ? 'active' : '' }}">
+                        <li class="pc-item {{ in_array($routeName, ['logged.history']) ? 'active' : '' }}">
                             <a href="{{ route('logged.history') }}" class="pc-link">
                                 <span class="pc-micon"><i class="ti ti-history"></i></span>
                                 <span class="pc-mtext">{{ __('Usage History') }}</span>

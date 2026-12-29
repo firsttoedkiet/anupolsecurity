@@ -4,9 +4,10 @@
         @if (\Auth::user()->type != 'super admin')
             <div class="form-group col-md-6">
                 {{ Form::label('role', __('Assign Role'), ['class' => 'form-label']) }}
-                {!! Form::select('role', $userRoles, !empty($user->roles) ? $user->roles[0]->id : null, [
+                {!! Form::select('role', $userRoles, $user->roles->first()?->id, [
                     'class' => 'form-control hidesearch ',
                     'required' => 'required',
+                    'placeholder' => __('Select Role'),
                 ]) !!}
             </div>
         @endif

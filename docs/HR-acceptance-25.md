@@ -141,6 +141,7 @@ php vendor/bin/phpunit --do-not-cache-result --filter 'HrOperationsTest|HrLeaveR
 - **เกณฑ์ผ่าน** ปฏิเสธผู้ผิดสาย แจ้งเตือนตามลำดับ สถานะสุดท้ายตรงกันบนมือถือและเว็บ
 - **ตรวจอัตโนมัติ** หัวหน้า HR ผู้บริหาร ป้องกันผู้ไม่อยู่ในสาย (`test_office_chain`)
 - **ตรวจอัตโนมัติ** ใบลาที่พิมพ์แสดงขั้น ชื่อผู้อนุมัติ ผล และเวลา (`test_leave_print_shows_the_in_system_approvals`)
+- **ตรวจอัตโนมัติ** ผู้ขอ ผู้อนุมัติ และผู้รับมอบเปิดหน้ารายละเอียดใบลาจากกล่องรออนุมัติได้ คนอื่นเปิดไม่ได้ ([ApprovalSourceDocumentTest](../docker-php-server/project/tests/Feature/ApprovalSourceDocumentTest.php))
 - [ ] **รอทดสอบเพิ่มเติม** หัวหน้าแผนกอื่นและอุปกรณ์จริง
 - หลักฐาน / ผู้ทดสอบ / วันที่ / ผลจริง ____________________
 

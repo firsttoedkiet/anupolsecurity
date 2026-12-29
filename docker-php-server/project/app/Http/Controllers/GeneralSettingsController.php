@@ -56,6 +56,7 @@ class GeneralSettingsController extends Controller
         );
 
         // TOR SYS-02.8: ตำแหน่งที่ต้องบังคับ 2FA — ตัวเลือก role ของบริษัท (รวม role กลาง parent 0)
+        // บทบาทเจ้าของสร้างไว้ใต้ผู้ดูแลแพลตฟอร์ม จึงไม่อยู่ในรายการของบริษัท ต้องเพิ่มเอง
         $twofaRoleOptions = \Spatie\Permission\Models\Role::query()
             ->where('guard_name', 'web')
             ->where(function ($query) use ($parentId) {
@@ -63,6 +64,7 @@ class GeneralSettingsController extends Controller
             })
             ->orderBy('name')
             ->pluck('name')
+            ->prepend('owner')
             ->unique()
             ->values()
             ->all();

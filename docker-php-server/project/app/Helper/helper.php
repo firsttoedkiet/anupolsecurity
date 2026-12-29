@@ -2345,8 +2345,10 @@ if (!function_exists('QrCode2FA')) {
 
         $google2fa = new Google2FA();
 
-        // generate a secret
-        $secret = $google2fa->generateSecretKey();
+        // ใช้กุญแจเดิมจนกว่าจะเปิด 2FA สำเร็จ ถ้าสุ่มใหม่ทุกครั้งที่หน้านี้ถูกโหลด
+        // (เช่น แท็บที่สอง หรือรูปที่หาไม่เจอแล้วถูกส่งต่อมาหน้านี้) QR ที่เห็นอยู่จะใช้ไม่ได้
+        $pending = session('2fa_pending_user') === $user->id ? session('2fa_secret') : null;
+        $secret = $pending ?: $google2fa->generateSecretKey();
 
         // generate the QR code, indicating the address
         // of the web application and the user name
@@ -2364,7 +2366,7 @@ if (!function_exists('QrCode2FA')) {
 
         // store the current secret in the session
         // will be used when we enable 2FA (see below)
-        session(["2fa_secret" => $secret]);
+        session(["2fa_secret" => $secret, "2fa_pending_user" => $user->id]);
 
         return $qr_code;
     }
@@ -3225,6 +3227,18 @@ if (!function_exists('btDate')) {
             }
 
             return (string) $date;
+        }
+    }
+}
+
+if (!function_exists('decryptIdOr404')) {
+    /** เลขรายการที่เข้ารหัสใน URL ถ้าอ่านไม่ได้ให้เป็นไม่พบหน้า แทน error 500 */
+    function decryptIdOr404($value): int
+    {
+        try {
+            return (int) decrypt($value);
+        } catch (\Illuminate\Contracts\Encryption\DecryptException $e) {
+            abort(404);
         }
     }
 }

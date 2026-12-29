@@ -7,7 +7,9 @@ use App\Models\Leave;
 use App\Models\Notification;
 use App\Models\Scheduling;
 use App\Models\User;
+use App\Services\ApprovalService;
 use App\Services\LeaveApplicantService;
+use App\Services\LeaveReviewService;
 use App\Services\LeaveService;
 use App\Services\LeaveSignatureImageService;
 use App\Services\LineMessagingService;
@@ -164,9 +166,20 @@ class LeaveController extends Controller
     }
 
 
-    public function show(Leave $leave)
+    public function show($leave)
     {
-        //
+        $leave = Leave::with('guards')->where('parent_id', parentId())->findOrFail(decryptIdOr404($leave));
+        $user = auth()->user();
+        abort_unless(
+            ApprovalService::canViewRecord($user, $leave, (int) parentId())
+                || ($user->can('manage leave') && ! $this->leaveApplicantService->restrictsToOwnLeavesOnly($user)),
+            403
+        );
+
+        return view('leave.show', [
+            'leave' => $leave,
+            'reviewHistory' => app(LeaveReviewService::class)->history($leave),
+        ]);
     }
 
     /**

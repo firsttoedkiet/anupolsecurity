@@ -10,6 +10,7 @@ use App\Models\Leave;
 use App\Models\ReserveMoney;
 use App\Models\User;
 use App\Models\WithdrawMoney;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
@@ -110,7 +111,7 @@ class ApprovalService
                 'reason_column' => 'reject_reason',
                 'default_permissions' => ['approve expense', 'manage expense'],
                 'route' => 'expense.show',
-                'view_id' => 'raw',
+                'view_id' => 'encrypt',
             ],
         ];
     }
@@ -233,8 +234,14 @@ class ApprovalService
      */
     public static function eligibility(User $user, array $config, Model $record, int $parentId): array
     {
-        $amount = static::amountOf($config, $record);
+        return static::eligibilityForAmount($user, $config, static::amountOf($config, $record), $parentId);
+    }
 
+    /**
+     * @return array{can: bool, on_behalf_of: int|null}
+     */
+    private static function eligibilityForAmount(User $user, array $config, ?float $amount, int $parentId): array
+    {
         if (static::hasBaseAuthority($user, $config, $amount, $parentId)) {
             return ['can' => true, 'on_behalf_of' => null];
         }
@@ -316,6 +323,55 @@ class ApprovalService
         });
 
         return $items;
+    }
+
+    /** เปิดดูเอกสารต้นทางได้เมื่อเป็นผู้ขอเอง หรือมีสิทธิ์อนุมัติ (รวมที่ได้รับมอบหมาย) */
+    public static function canViewRecord(User $user, Model $record, int $parentId): bool
+    {
+        $config = static::configForModel($record);
+        if ($config === null) {
+            return false;
+        }
+        foreach ($config['creator_columns'] as $column) {
+            if ((int) $record->getAttribute($column) === (int) $user->id) {
+                return true;
+            }
+        }
+
+        return static::eligibility($user, $config, $record, $parentId)['can'];
+    }
+
+    /**
+     * การตัดสินใจล่าสุดที่ user นี้ดูได้: ที่ตนเองตัดสิน ที่มีผู้ตัดสินแทนตน และรายการที่ตนมีสิทธิ์อนุมัติ
+     * สิทธิ์ขึ้นกับโมดูลและวงเงินจึงกรองใน SQL ไม่ได้ ดูย้อนหลังไม่เกิน 300 รายการเพื่อไม่ให้หน้าช้า
+     *
+     * @return Collection<int, ApprovalDecision>
+     */
+    public static function recentDecisions(User $user, int $parentId, int $limit = 15): Collection
+    {
+        $allowed = [];
+
+        return ApprovalDecision::query()
+            ->where('parent_id', $parentId)
+            ->latest('id')
+            ->limit(300)
+            ->get()
+            ->filter(function (ApprovalDecision $decision) use ($user, $parentId, &$allowed): bool {
+                if (in_array((int) $user->id, [(int) $decision->decided_by, (int) $decision->on_behalf_of], true)) {
+                    return true;
+                }
+                $config = static::moduleFor($decision->module);
+                if ($config === null) {
+                    return in_array($user->type, ['super admin', 'owner'], true);
+                }
+                $amount = $decision->amount === null ? null : (float) $decision->amount;
+
+                return $allowed[$decision->module . '|' . ($amount ?? '-')]
+                    ??= static::eligibilityForAmount($user, $config, $amount, $parentId)['can'];
+            })
+            ->take($limit)
+            ->values()
+            ->load('decider');
     }
 
     private static function displayLabel(Model $record, array $config): string

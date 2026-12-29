@@ -4,6 +4,43 @@
 
 ## รายการล่าสุด
 
+### 2026-12-29 — แก้ 5 ข้อที่กระทบการใช้งานจริงในระบบหลัก (APV-03, UX-12, AUTH-12, USR-03, VOID-06)
+
+- **สถานะ** แก้โค้ดและเพิ่มเทสต์แล้วบน branch `feature/core-system` ทดสอบผ่านเบราว์เซอร์บนสำเนาในเครื่อง commit บน branch นี้แล้ว ยังไม่ push และยังไม่ deploy ไม่มี migration
+- **เหตุผลและสิ่งที่เปลี่ยน**
+  - APV-03, UX-12 เพิ่มหน้ารายละเอียด [ใบลา](../../docker-php-server/project/resources/views/leave/show.blade.php) และ [ค่าใช้จ่าย](../../docker-php-server/project/resources/views/expense/show.blade.php) เดิม `show()` ว่างเปล่า เปิดได้เฉพาะผู้ขอ ผู้มีสิทธิ์อนุมัติรวมผู้รับมอบ (`ApprovalService::canViewRecord()`) และผู้มีสิทธิ์จัดการโมดูล URL ใช้เลขที่เข้ารหัสทั้งคู่ ถ้าอ่านไม่ได้ขึ้น 404 ผ่าน `decryptIdOr404()` หน้ารายการใบลาแสดงวันที่เป็น พ.ศ.
+  - AUTH-12 [SettingController](../../docker-php-server/project/app/Http/Controllers/SettingController.php) ไม่เขียน `line_user_id` จากฟอร์มบัญชีอีก เพราะฟอร์มไม่มีช่องนี้ การบันทึกจึงล้างค่าทุกครั้ง การเชื่อมและยกเลิก LINE ทำผ่าน `SocialAuthController` เท่านั้น
+  - USR-03 ช่องบทบาทเริ่มที่ "เลือกบทบาท" ทั้งฟอร์มสร้างและแก้ไข ฟอร์มแก้ไขเดิมเลือกบทบาทแรกให้เองเมื่อบทบาทเดิมไม่อยู่ในรายการ
+  - VOID-06 [VoidManageController](../../docker-php-server/project/app/Http/Controllers/VoidManageController.php) ใช้สิทธิ์ `delete employee contract` กับสัญญาพนักงานให้ตรงกับหน้าที่ยกเลิก ส่วนข้อตกลงอัตราค่าจ้างและบันทึกแนบท้ายสัญญา [DocumentRevisionService](../../docker-php-server/project/app/Services/Marketing/DocumentRevisionService.php) ยกเลิกผ่าน `Voidable` แทนการเปลี่ยน `status` เป็น `void` สถานะเดิมจึงกลับมาครบเมื่อกู้คืน
+- **ผลกระทบกับทีมการตลาด** ข้อตกลงอัตราค่าจ้างและบันทึกแนบท้ายที่ยกเลิกหลังจากนี้ต้องกรอกเหตุผลจริง ต้องมีสิทธิ์ `manage minimum wage rate` หรือ `manage contract addendum` และย้ายไปอยู่หน้าจัดการรายการที่ถูกยกเลิก ไม่แสดงในตัวกรองสถานะ "ยกเลิก" ของหน้าเดิม เอกสารที่ยกเลิกไว้ก่อนหน้าไม่ถูกแตะและกู้คืนจากหน้านี้ไม่ได้
+- **การตรวจสอบ** เทสต์ใหม่ 12 กรณีผ่าน: [เอกสารต้นทาง](../../docker-php-server/project/tests/Feature/ApprovalSourceDocumentTest.php), [ข้อมูลบัญชี](../../docker-php-server/project/tests/Feature/AccountProfileTest.php), [กลุ่มสัญญา](../../docker-php-server/project/tests/Feature/ContractGroupVoidTest.php), [บทบาท](../../docker-php-server/project/tests/Feature/UserRoleAssignmentTest.php) และแก้ [เทสต์การยกเลิกของการตลาด](../../docker-php-server/project/tests/Feature/MarketingWageAddendumAndRevisionTest.php) ให้ตรงกับวิธียกเลิกใหม่ ชุดเดิมที่ไม่ล้างฐานข้อมูลไม่มีข้อที่เสียเพิ่ม (ไม่ผ่าน 80 ข้อเดิม) บนหน้าจอผ่านทั้ง 5 ข้อ และทดสอบกลุ่ม AUTH, USR, APV, VOID, UX ซ้ำ เหลือไม่ผ่านเฉพาะข้อเดิม VOID-02, UX-02 และ UX-11 ผลรวมใน `Core-System-Test-Cases.xlsx` ผ่าน 190 จาก 200 ข้อ งานหลังบ้าน 10 จาก 13 ข้อ
+- **พบเพิ่มและยังไม่แก้** ปุ่ม "ยกเลิกเอกสาร" ในหน้าสัญญาจ้าง รปภ. ที่เผยแพร่แล้วยังเปลี่ยนแค่ `status` เป็น `void` จึงกู้คืนจากหน้าจัดการไม่ได้ (การลบสัญญาฉบับร่างกู้คืนได้) ต้องให้ทีมการตลาดตัดสินใจเพราะกระทบหน้างานและใบวางบิลที่ผูกอยู่
+- **งานต่อ** รีวิว push แล้ว deploy ขึ้น Dev เพื่อทดสอบซ้ำ และแก้อีก 10 ข้อที่ไม่ผ่าน
+
+### 2026-12-29 — แยกข้อมูลรายงานเหตุการณ์ ประวัติเข้าระบบ และผลการอนุมัติ (APV-12)
+
+- **สถานะ** แก้โค้ดและเพิ่มเทสต์แล้วบน branch `feature/core-system` ทดสอบผ่านเบราว์เซอร์บนสำเนาในเครื่อง commit บน branch นี้แล้ว ยังไม่ push และยังไม่ deploy ไม่มี migration
+- **เหตุผลและสิ่งที่เปลี่ยน**
+  - [DailyIncidentReportController](../../docker-php-server/project/app/Http/Controllers/DailyIncidentReportController.php) ข้อมูล รปภ. ที่ฟอร์มดึงมาเติมค้นเฉพาะในบริษัทปัจจุบัน และการสร้างหรือแก้รายงานรับเฉพาะ `guard_id` ของบริษัทนี้ เดิมใส่เลขของบริษัทอื่นแล้วได้ตำแหน่งกับหน่วยงาน และชื่อ รปภ. จะแสดงในรายงาน
+  - ลบ route `logged.history.show` และ `loggedHistoryShow()` เพราะค้นจากเลข id โดยไม่ตรวจบริษัท ไม่มีลิงก์ใดเรียก และไม่มีไฟล์ view หน้านี้จึงขึ้น 500 อยู่แล้ว ข้อมูลไม่เคยแสดงออกมา หน้ารายการประวัติใช้ได้ตามเดิม
+  - ช่อง "การตัดสินใจล่าสุด" ใช้ `recentDecisions()` ใน [ApprovalService](../../docker-php-server/project/app/Services/ApprovalService.php) แสดงเฉพาะรายการที่ผู้ใช้ตัดสินเอง มีผู้ตัดสินแทน หรือมีสิทธิ์อนุมัติตามโมดูล วงเงิน และการมอบหมาย เดิมทุกคนในบริษัทที่เปิด URL ตรงเห็นทั้งหมดรวมเหตุผล
+- **ผลกระทบ** ผู้อนุมัติเห็นประวัติเฉพาะโมดูลและวงเงินของตน เจ้าของเห็นทั้งหมด ช่องนี้กรองจาก 300 รายการล่าสุดของบริษัท รายการที่เก่ากว่านั้นไม่แสดง
+- **การตรวจสอบ** เทสต์ใหม่ 6 ข้อผ่าน: [กล่องรออนุมัติ](../../docker-php-server/project/tests/Feature/ApprovalInboxAuthorityTest.php), [รายงานเหตุการณ์](../../docker-php-server/project/tests/Feature/DailyIncidentReportIsolationTest.php), [ประวัติเข้าระบบ](../../docker-php-server/project/tests/Feature/LoggedHistoryRouteTest.php) ชุดเดิมที่ไม่ล้างฐานข้อมูลไม่มีข้อที่เสียเพิ่ม (ไม่ผ่าน 80 ข้อเดิม) บนหน้าจอทดสอบเมนูอนุมัติซ้ำทั้ง 23 ข้อ ผ่าน 22 ข้อ เหลือ APV-03 ที่ไม่ผ่านตั้งแต่รอบแรก ผลอยู่ใน APV-12, OPS-12 และ OPS-13 ของ `Core-System-Test-Cases.xlsx` ผลรวมล่าสุดผ่าน 185 จาก 200 ข้อ และงานหลังบ้านผ่าน 10 จาก 13 ข้อ
+- **งานต่อ** รีวิว push แล้ว deploy ขึ้น Dev เพื่อทดสอบซ้ำ
+
+### 2026-12-29 — ปิดช่องโหว่สิทธิ์ผู้ใช้ หน้าข้อมูล รปภ. และการบังคับ 2FA กับเจ้าของบริษัท
+
+- **สถานะ** แก้โค้ดและเพิ่มเทสต์แล้วบน branch `feature/core-system` ทดสอบผ่านเบราว์เซอร์บนสำเนาในเครื่อง commit บน branch นี้แล้ว ยังไม่ push และยังไม่ deploy ไม่มี migration
+- **เหตุผลและสิ่งที่เปลี่ยน**
+  - [UserController](../../docker-php-server/project/app/Http/Controllers/UserController.php) ฟอร์มแก้ผู้ใช้ต้องมีสิทธิ์ `edit user` และการสร้างหรือแก้ผู้ใช้รับเฉพาะบทบาทที่ฟอร์มแสดง (`assignableRoles()`) เดิมส่งเลขบทบาทของบริษัทอื่น หรือบทบาท owner และ super admin เข้ามาได้
+  - [GuardController](../../docker-php-server/project/app/Http/Controllers/GuardController.php) อบรม อาวุธ และวันว่างใช้เลข id ธรรมดาใน URL จึงตรวจทุกคำขอว่า รปภ. อยู่ในบริษัทนี้ (`companyGuard()`) การลบต้องเป็นรายการของ รปภ. คนนั้น และฟอร์มต้องมีสิทธิ์สร้าง
+  - [TwoFaPolicy](../../docker-php-server/project/app/Support/TwoFaPolicy.php) อ่านการตั้งค่าของบริษัทผ่าน `CurrentCompany` เจ้าของจึงถูกบังคับตามที่ตั้งไว้ และหน้าตั้งค่าทั่วไปมีตัวเลือก `owner` ซึ่งเดิมไม่แสดงเพราะบทบาทนี้อยู่ใต้ผู้ดูแลแพลตฟอร์ม
+  - `QrCode2FA()` ใน [helper.php](../../docker-php-server/project/app/Helper/helper.php) ใช้กุญแจเดิมจนกว่าจะเปิด 2FA สำเร็จ เดิมสุ่มใหม่ทุกครั้งที่หน้าตั้งค่าโหลด ถ้ารูปโปรไฟล์หาย คำขอรูปของผู้ที่ถูกบังคับจะถูกส่งต่อมาหน้านี้ ทำให้ QR บนจอใช้ไม่ได้และเข้าใช้งานไม่ได้
+- **ผลกระทบ** บริษัทที่เคยเลือกบังคับบทบาท `owner` ไว้ เจ้าของที่ยังไม่เปิด 2FA จะถูกส่งไปหน้าตั้งค่าหลัง deploy ควรตรวจ `general_settings.twofa_required_roles` และแจ้งเจ้าของก่อน บทบาทที่ผู้ใช้ถืออยู่เดิมไม่ถูกเปลี่ยน
+- **การตรวจสอบ** เทสต์ใหม่ 14 ข้อผ่าน: [บทบาท](../../docker-php-server/project/tests/Feature/UserRoleAssignmentTest.php), [รปภ.](../../docker-php-server/project/tests/Feature/GuardSubPageIsolationTest.php), [2FA ของเจ้าของ](../../docker-php-server/project/tests/Feature/TwoFaOwnerPolicyTest.php) ชุดเดิมที่ไม่ล้างฐานข้อมูลไม่มีข้อที่เสียเพิ่ม (ไม่ผ่าน 80 ข้อเดิมเท่าก่อนแก้) รอบนี้รันก่อนแก้ `QrCode2FA()` หลังจากนั้นรันซ้ำเฉพาะชุด 2FA บทบาท และ รปภ. 22 ข้อ ผ่านหมด บนหน้าจอตรวจการแทรกเลขบทบาท การเข้าข้อมูล รปภ. ข้ามบริษัท และเจ้าของตั้ง 2FA จนใช้งานต่อได้ ผลอยู่ใน SET-51, OPS-10 และ OPS-11 ของ `Core-System-Test-Cases.xlsx` ผลรวมล่าสุดผ่าน 184 จาก 200 ข้อ และงานหลังบ้านผ่าน 8 จาก 11 ข้อ
+- **พบเพิ่ม** รายงานเหตุการณ์ประจำวันและหน้ารายละเอียดประวัติการเข้าสู่ระบบค้นจากเลข id โดยไม่ตรวจบริษัท แก้แล้วในรายการด้านบน
+- **งานต่อ** รีวิว แล้ว deploy ขึ้น Dev เพื่อทดสอบซ้ำ
+
 ### 2026-12-29 — แก้ 7 เรื่องจากผลทดสอบระบบหลัก และทดสอบซ้ำผ่าน 14 ข้อ
 
 - **สถานะ** แก้โค้ดและเพิ่มเทสต์แล้ว ทดสอบซ้ำบนสำเนาในเครื่องผ่านทั้ง 14 ข้อ commit บน branch `feature/core-system` ยังไม่ deploy ไม่มี migration ผลรวมใน เอกสาร test case (`Core-System-Test-Cases.xlsx`) เป็นผ่าน 183 จาก 199 ข้อ และงานหลังบ้านผ่าน 6 จาก 9 ข้อ ไฟล์ Excel พร้อมรูปมีขนาดราว 21 MB จึงไม่เก็บใน repo ขอไฟล์ได้จากผู้ดูแลระบบหลัก
@@ -17,8 +54,8 @@
 - **ผลกระทบ** API ใบลาของแอปปฏิเสธไฟล์แนบชนิดอื่นหรือไฟล์ใหญ่เกิน และรับประเภทการลาตามที่บริษัทตั้ง ไฟล์แนบเดิมไม่ถูกแตะ
 - **การตรวจสอบ** เทสต์ใหม่ 18 ข้อผ่าน: [แยกบริษัท](../../docker-php-server/project/tests/Feature/CompanyAccountIsolationTest.php), [ไฟล์แนบ](../../docker-php-server/project/tests/Feature/LeaveAttachmentTest.php), [รายการกลาง](../../docker-php-server/project/tests/Feature/OwnerCatalogTest.php), [หน้างานและการยกเลิก](../../docker-php-server/project/tests/Feature/ClientSiteHolidayAndVoidTest.php), [การเรียง](../../docker-php-server/project/tests/Feature/ComputedColumnSortTest.php) ชุดเดิมที่ไม่ล้างฐานข้อมูลให้ผลเท่ากับโค้ดก่อนแก้ คือไม่ผ่าน 80 ข้อเดิมทั้งสองฝั่งและไม่มีข้อใหม่ ทดสอบข้อใกล้เคียงผ่านเบราว์เซอร์อีก 55 ข้อ ผลไม่ถอยจากรอบแรก
 - **ยังไม่ได้ตรวจ** บน Dev การแนบไฟล์จากแอปจริง และอีก 16 ข้อที่ไม่ผ่านซึ่งยังไม่ได้แก้
-- **พบเพิ่มและยังไม่แก้** `users.edit` ไม่ตรวจสิทธิ์แก้ผู้ใช้ และ `users.update` รับบทบาทของบริษัทอื่นได้, หน้าอบรม อาวุธ และวันว่างของ รปภ. ไม่ตรวจบริษัท, `TwoFaPolicy` ไม่ใช้การบังคับ 2FA กับเจ้าของบริษัท
-- **งานต่อ** รีวิวแล้ว deploy ขึ้น Dev เพื่อทดสอบซ้ำ จากนั้นแก้ข้อที่พบเพิ่มเรื่องสิทธิ์ก่อนข้ออื่น
+- **พบเพิ่ม** (แก้แล้วในรายการด้านบน) `users.edit` ไม่ตรวจสิทธิ์แก้ผู้ใช้ และ `users.update` รับบทบาทของบริษัทอื่นได้, หน้าอบรม อาวุธ และวันว่างของ รปภ. ไม่ตรวจบริษัท, `TwoFaPolicy` ไม่ใช้การบังคับ 2FA กับเจ้าของบริษัท
+- **งานต่อ** รีวิวแล้ว deploy ขึ้น Dev เพื่อทดสอบซ้ำ
 
 ### 2026-12-29 — ผลทดสอบระบบหลัก (SYS) ผ่านเบราว์เซอร์ครบทุกข้อ พร้อมรูปหลักฐาน
 

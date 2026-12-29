@@ -4,9 +4,17 @@
 
 ## รายการล่าสุด
 
+### 2026-12-29 — deploy: ขึ้น Dev (port 8080) ที่โค้ด merge `2a5f17c` ทั้งเว็บและแอปมือถือ
+
+- **สถานะ** Dev รันโค้ด merge แล้ว (โค้ดใน `/root/anupolsecurity-dev/docker-php-server/project` เป็น bind-mount เข้า container `anupolsecurity-dev` ตรง ๆ) push `development` ขึ้น GitHub ที่ `2a5f17c` แล้ว ยังไม่ขึ้น Production
+- **วิธีทำ** backup `files.tar.gz` ที่ `/root/backups/dev-pre-2a5f17c/` → `rsync -az --delete` ยกเว้น `.env`, `storage/` (52G ข้อมูลจริงบน dev), `public/storage`, `node_modules/` → sync ต้นทาง `Mobile/` แล้ว `docker compose build mobile-dev && up -d` เมื่อ 09:34 ไม่ต้อง restart PHP (opcache `validate_timestamps=On`) ไม่ต้อง migrate (ตาราง `migrations` บน `anupol_dev` ครบทุกไฟล์แล้ว)
+- **จุดที่ต่างจากเดิม** dev เคยแก้ `composer.json/lock` เองบนเครื่อง (vendor เป็น dompdf v2.0.8) การ sync นี้ทำให้ตรงกับ repo: dompdf v3.1.6 พร้อม `bootstrap/cache/packages.php,services.php` ที่ตรงกับ vendor — ถ้า PDF เพี้ยนจากเดิมให้เทียบกับ backup
+- **การตรวจสอบ** `/` → 302 ไป login, `/login` → 200, `/mobile/` → 200, `RoleController` มีทั้ง middleware remote และ guard ท้องถิ่น, log ไม่มี error ใหม่ (มี 1 บรรทัดเก่า 28 ธ.ค. เรื่องคอลัมน์ `url`)
+- **ทำต่อ** owner ทดสอบ SYS-05/holiday และงานคลังบน Dev ด้วยบัญชีจริง, ยังไม่ได้ login ทดสอบจริง, แล้วค่อยพิจารณา Production
+
 ### 2026-12-29 — merge: รวม origin/development (คลัง/การตลาด/สิทธิ์ 40 commit) เข้า branch ท้องถิ่น (SYS batch 26 commit)
 
-- **สถานะ** merge อยู่ในเครื่องเท่านั้น ยังไม่ได้ push ขึ้น GitHub ของทั้งสองฝั่งไม่ถูก deploy เพิ่มจาก merge นี้
+- **สถานะ** merge แล้วที่ `2a5f17c` push ขึ้น GitHub และ deploy ขึ้น Dev แล้ว (ดูรายการข้างบน)
 - **เหตุผล** ทั้งสองฝั่งแก้เรื่องเดียวกันคู่ขนานกัน: การออกเลขเอกสารซ้ำและการกั้นสิทธิ์หน้า role/permission (TOR SYS-02/WH-08) จึงมี conflict 8 ไฟล์ ต้องเลือกแนวทางเดียว
 - **ที่ model 4 ตัว** ([GoodsReceipt](../../docker-php-server/project/app/Models/GoodsReceipt.php), [PurchaseOrder](../../docker-php-server/project/app/Models/PurchaseOrder.php), [PurchaseRequest](../../docker-php-server/project/app/Models/PurchaseRequest.php), [StockRequisition](../../docker-php-server/project/app/Models/StockRequisition.php)) ใช้ Concerns `HasRunningNumber` ของฝั่ง remote (อ่าน max + retry เมื่อชน unique) แทน transaction-in-generator ของท้องถิ่น แต่คง trait `AuditableChanges, Voidable` ของ SYS-07 ไว้ด้วยกันทั้งสาม trait
 - **RoleController / PermissionController** ใช้ middleware ตรวจสิทธิ์ของฝั่ง remote เป็นด่านเดียว (เทสต์ remote ต้อง assertSessionHas('error') ไม่ใช่ 403) ตัด `abort_unless` ท้องถิ่นที่รันไม่ได้หลัง middleware และตัด escalation-abort ใน store เพราะ `syncPermissions(grantable...)` กรองให้แล้ว คง guards ของท้องถิ่น 2 จุด: ห้ามลบ role ที่มีผู้ใช้, ตรวจ `Auth::check()` กัน null ใน middleware permission
@@ -14,7 +22,7 @@
 - **PurchaseOrderController.confirmReceived** ใช้ flow ของ remote ที่ส่งไปออกใบรับของเพื่อบันทึกผลตรวจก่อน (WH-08 กันผู้จัดทำยืนยันเองย้ายไปอยู่ที่ GoodsReceiptController แล้ว) โค้ด confirm ตรงของท้องถิ่นจึงตาย
 - **lang json** สะอาด duplicate keys 14 จุดจาก merge (english.json 13, thai.json 1) โดยคงค่าตัวสุดท้ายตามพฤติกรรม `json_decode`
 - **การตรวจสอบ** `php -l` ผ่านทั้ง 8 ไฟล์, เทสต์เทียบรายชุดกับ worktree ของ `origin/development` ใน container เดียวกัน: ชุดคลังให้ผล fail เท่ากันทุกตัว (เป็นปัญหา environment ที่บันทึกไว้แล้ว — Auth suite ทำลาย `anupol_test` กลางคัน และรันต้องเติม `-e APP_ENV=testing` เพราะ container ตั้ง APP_ENV=local ทับ phpunit.xml), เทสต์ฝั่งท้องถิ่น (Audit/Holiday/Wave2/Round1/MobileFlow01/wh08-role) เขียวหมด
-- **ทำต่อ** push `development` ขึ้น GitHub, รัน `tests/create-test-database.php` ก่อนรัน full suite ครั้งถัดไป
+- **ทำต่อ** รัน `tests/create-test-database.php` ก่อนรัน full suite ครั้งถัดไป (push และ deploy สำเร็จแล้วตามรายการข้างบน)
 
 ### 2026-12-29 — สิทธิ์: เซิร์ฟเวอร์ตรวจสิทธิ์จัดการบทบาททุกคำขอ และทดสอบสแกน QR
 

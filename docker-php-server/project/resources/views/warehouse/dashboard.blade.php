@@ -535,7 +535,21 @@
                             @endif
                         </div>
                     @else
-                        <div class="mb-3">
+                        @php $canCreateLowStockPr = Auth::user()->can('manage stock') || Auth::user()->can('create purchase request'); @endphp
+                        @if ($canCreateLowStockPr)
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 px-1">
+                                <div class="form-check mb-0">
+                                    <input class="form-check-input" type="checkbox" id="lowStockSelectAll">
+                                    <label class="form-check-label small fw-semibold" for="lowStockSelectAll">
+                                        {{ __('เลือกทั้งหมด') }}
+                                    </label>
+                                </div>
+                                <button type="button" class="btn btn-primary btn-sm" id="btnOpenLowStockBatchPr" disabled>
+                                    <i class="ti ti-shopping-cart-plus me-1"></i>{{ __('เปิด PR รวมที่เลือก') }} (<span id="lowStockSelectedCount">0</span>)
+                                </button>
+                            </div>
+                        @endif
+                        <div class="mb-3" style="max-height: 430px; overflow-y: auto; padding-right: 4px;">
                             @foreach ($openLowAlerts as $alert)
                                 @php
                                     $itemName = $alert->stockItem?->name ?? __('สินค้า #') . $alert->stock_item_id;
@@ -547,13 +561,27 @@
                                 @endphp
                                 <div class="wh-dash-alert-item {{ $currentQty <= 0 ? 'is-critical' : '' }}">
                                     <div class="wh-dash-alert-top">
-                                        <div>
-                                            <div class="wh-dash-alert-name">{{ $itemName }}</div>
-                                            <div class="wh-dash-alert-code">
-                                                {{ $itemCode }}
-                                                @if ($alert->warehouse)
-                                                    — {{ $alert->warehouse->name }}
-                                                @endif
+                                        <div class="d-flex align-items-start gap-2">
+                                            @if ($canCreateLowStockPr)
+                                                <input type="checkbox"
+                                                    class="form-check-input mt-1 lowstock-select-cb"
+                                                    value="{{ $alert->id }}"
+                                                    data-alert-id="{{ $alert->id }}"
+                                                    data-item-name="{{ $itemName }}"
+                                                    data-item-code="{{ $itemCode }}"
+                                                    data-current-qty="{{ $currentQty }}"
+                                                    data-min-stock="{{ $minStock }}"
+                                                    data-suggested-qty="{{ $suggestedOrder }}"
+                                                    aria-label="{{ __('เลือก') }} {{ $itemName }}">
+                                            @endif
+                                            <div>
+                                                <div class="wh-dash-alert-name">{{ $itemName }}</div>
+                                                <div class="wh-dash-alert-code">
+                                                    {{ $itemCode }}
+                                                    @if ($alert->warehouse)
+                                                        — {{ $alert->warehouse->name }}
+                                                    @endif
+                                                </div>
                                             </div>
                                         </div>
                                         @if ($currentQty <= 0)
@@ -595,6 +623,7 @@
                             <span>{{ __('ประวัติการจัดการล่าสุด') }}</span>
                             <span class="badge bg-light text-dark border wh-num">{{ $resolvedLowAlerts->count() }}</span>
                         </div>
+                        <div style="max-height: 280px; overflow-y: auto; padding-right: 4px;">
                         @foreach ($resolvedLowAlerts as $resolved)
                             <div class="wh-dash-resolved-item">
                                 <div>
@@ -620,6 +649,7 @@
                                 </div>
                             </div>
                         @endforeach
+                        </div>
                     @endif
                 </div>
             </div>
@@ -686,11 +716,138 @@
         </div>
     </div>
 
+    {{-- Modal: Batch Create PR from Multiple Low-Stock Alerts --}}
+    <div class="modal fade wh-modal-safe" id="lowStockBatchPrModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <form method="POST" action="{{ route('warehouse.dashboard.low-stock.create-pr-batch') }}" id="lowStockBatchPrForm">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title">{{ __('เปิด PR เติมสต็อกรวมหลายรายการ') }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('Close') }}"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="table-responsive mb-3" style="max-height: 320px; overflow-y: auto;">
+                            <table class="table table-sm table-bordered align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>{{ __('รายการสินค้า') }}</th>
+                                        <th class="text-center" style="width: 90px;">{{ __('คงเหลือ') }}</th>
+                                        <th class="text-center" style="width: 90px;">{{ __('ขั้นต่ำ') }}</th>
+                                        <th class="text-center" style="width: 130px;">{{ __('จำนวนสั่งซื้อ') }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="lowStockBatchPrBody"></tbody>
+                            </table>
+                        </div>
+                        <div class="mb-0">
+                            <label for="lowStockBatchPrNotes" class="form-label">{{ __('หมายเหตุเพิ่มเติม') }}</label>
+                            <textarea class="form-control" id="lowStockBatchPrNotes" name="notes" rows="2" placeholder="{{ __('ระบุเหตุผลหรือความเร่งด่วนในการสั่งซื้อ (ถ้ามี)') }}"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+                        <button type="submit" class="btn btn-primary">{{ __('ยืนยันเปิด PR เติมสต็อก') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     @push('script-page')
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             var prModalEl = document.getElementById('lowStockCreatePrModal');
             var reviewModalEl = document.getElementById('lowStockMarkReviewedModal');
+            var batchModalEl = document.getElementById('lowStockBatchPrModal');
+            var batchBody = document.getElementById('lowStockBatchPrBody');
+            var selectAllCb = document.getElementById('lowStockSelectAll');
+            var batchBtn = document.getElementById('btnOpenLowStockBatchPr');
+            var selectedCountEl = document.getElementById('lowStockSelectedCount');
+
+            function syncLowStockSelection() {
+                var cbs = Array.prototype.slice.call(document.querySelectorAll('.lowstock-select-cb'));
+                var checked = cbs.filter(function (cb) { return cb.checked; });
+                if (selectedCountEl) selectedCountEl.textContent = String(checked.length);
+                if (batchBtn) batchBtn.disabled = checked.length === 0;
+                if (selectAllCb) {
+                    selectAllCb.checked = cbs.length > 0 && checked.length === cbs.length;
+                    selectAllCb.indeterminate = checked.length > 0 && checked.length < cbs.length;
+                }
+            }
+
+            if (selectAllCb) {
+                selectAllCb.addEventListener('change', function () {
+                    document.querySelectorAll('.lowstock-select-cb').forEach(function (cb) {
+                        cb.checked = selectAllCb.checked;
+                    });
+                    syncLowStockSelection();
+                });
+            }
+
+            document.querySelectorAll('.lowstock-select-cb').forEach(function (cb) {
+                cb.addEventListener('change', syncLowStockSelection);
+            });
+
+            if (batchBtn && batchModalEl && batchBody) {
+                batchBtn.addEventListener('click', function () {
+                    var checked = Array.prototype.slice.call(document.querySelectorAll('.lowstock-select-cb:checked'));
+                    if (checked.length === 0) return;
+                    batchBody.innerHTML = '';
+                    checked.forEach(function (cb) {
+                        var aid = cb.getAttribute('data-alert-id');
+                        var name = cb.getAttribute('data-item-name') || '-';
+                        var code = cb.getAttribute('data-item-code') || '-';
+                        var cur = cb.getAttribute('data-current-qty') || '0';
+                        var min = cb.getAttribute('data-min-stock') || '0';
+                        var sug = cb.getAttribute('data-suggested-qty') || '1';
+
+                        var tr = document.createElement('tr');
+                        var tdItem = document.createElement('td');
+                        var hiddenId = document.createElement('input');
+                        hiddenId.type = 'hidden';
+                        hiddenId.name = 'alert_ids[]';
+                        hiddenId.value = aid;
+                        var strongName = document.createElement('div');
+                        strongName.className = 'fw-semibold';
+                        strongName.textContent = name;
+                        var smallCode = document.createElement('small');
+                        smallCode.className = 'text-muted';
+                        smallCode.textContent = code;
+                        tdItem.appendChild(hiddenId);
+                        tdItem.appendChild(strongName);
+                        tdItem.appendChild(smallCode);
+
+                        var tdCur = document.createElement('td');
+                        tdCur.className = 'text-center wh-num';
+                        tdCur.textContent = cur;
+
+                        var tdMin = document.createElement('td');
+                        tdMin.className = 'text-center wh-num';
+                        tdMin.textContent = min;
+
+                        var tdQty = document.createElement('td');
+                        var qtyInput = document.createElement('input');
+                        qtyInput.type = 'number';
+                        qtyInput.name = 'order_qtys[' + aid + ']';
+                        qtyInput.className = 'form-control form-control-sm text-center wh-num';
+                        qtyInput.min = '1';
+                        qtyInput.step = '1';
+                        qtyInput.required = true;
+                        qtyInput.value = sug;
+                        tdQty.appendChild(qtyInput);
+
+                        tr.appendChild(tdItem);
+                        tr.appendChild(tdCur);
+                        tr.appendChild(tdMin);
+                        tr.appendChild(tdQty);
+                        batchBody.appendChild(tr);
+                    });
+                    var notesEl = document.getElementById('lowStockBatchPrNotes');
+                    if (notesEl) notesEl.value = '';
+                    new bootstrap.Modal(batchModalEl).show();
+                });
+            }
 
             document.querySelectorAll('.btn-open-lowstock-pr').forEach(function (btn) {
                 btn.addEventListener('click', function () {

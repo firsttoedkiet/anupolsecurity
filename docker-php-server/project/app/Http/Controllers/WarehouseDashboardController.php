@@ -90,6 +90,52 @@ class WarehouseDashboardController extends Controller
         }
     }
 
+    public function createPrFromAlertsBatch(Request $request)
+    {
+        $user = Auth::user();
+        if (!$user || !(
+            $user->can('create purchase request')
+            || $user->can('manage purchase request')
+            || $user->can('manage stock')
+            || $user->can('manage warehouse')
+        )) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $validator = \Validator::make($request->all(), [
+            'alert_ids' => 'required|array|min:1',
+            'alert_ids.*' => 'required|integer',
+            'order_qtys' => 'required|array',
+            'order_qtys.*' => 'required|integer|min:1',
+            'notes' => 'nullable|string|max:1000',
+        ]);
+        if ($validator->fails()) {
+            return redirect()->back()->with('error', $validator->getMessageBag()->first())->withInput();
+        }
+
+        $alertIds = array_values(array_unique(array_map('intval', (array) $request->input('alert_ids', []))));
+        $qtysInput = (array) $request->input('order_qtys', []);
+        $alertQtyMap = [];
+        foreach ($alertIds as $aid) {
+            $alertQtyMap[$aid] = max(1, (int) ($qtysInput[$aid] ?? 1));
+        }
+
+        try {
+            $pr = $this->dashboardService->createPrFromAlertsBatch(
+                $alertQtyMap,
+                $request->input('notes'),
+                (int) parentId(),
+                (int) Auth::id()
+            );
+
+            return redirect()
+                ->route('purchase-request.show', encrypt($pr->id))
+                ->with('success', __('สร้างใบขอสั่งซื้อ (PR) เติมสต็อกรวม :count รายการเรียบร้อย', ['count' => $pr->items->count()]));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
     public function markAlertReviewed(Request $request, $id)
     {
         $user = Auth::user();

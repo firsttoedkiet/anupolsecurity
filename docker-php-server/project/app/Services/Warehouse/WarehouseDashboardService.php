@@ -385,6 +385,86 @@ class WarehouseDashboardService
     }
 
     /**
+     * Create a single Purchase Request (PR) from multiple open low-stock alerts at once.
+     *
+     * @param  array<int, int>  $alertQtyMap  Map of [alert_id => order_qty]
+     */
+    public function createPrFromAlertsBatch(array $alertQtyMap, ?string $notes, int $parentId, int $userId): PurchaseRequest
+    {
+        if ($alertQtyMap === []) {
+            throw new InvalidArgumentException(__('กรุณาเลือกรายการสินค้าอย่างน้อย 1 รายการ'));
+        }
+
+        foreach ($alertQtyMap as $qty) {
+            if ((int) $qty <= 0) {
+                throw new InvalidArgumentException(__('จำนวนที่ขอสั่งซื้อต้องมากกว่า 0'));
+            }
+        }
+
+        return DB::transaction(function () use ($alertQtyMap, $notes, $parentId, $userId) {
+            $alertIds = array_map('intval', array_keys($alertQtyMap));
+            $lockedAlerts = StockLowAlert::where('parent_id', $parentId)
+                ->whereIn('id', $alertIds)
+                ->where('status', StockLowAlert::STATUS_OPEN)
+                ->lockForUpdate()
+                ->get();
+
+            if ($lockedAlerts->isEmpty()) {
+                throw new InvalidArgumentException(__('ไม่พบรายการแจ้งเตือนที่ยังรอดำเนินการ'));
+            }
+
+            $stockItems = StockItem::whereIn('id', $lockedAlerts->pluck('stock_item_id')->unique()->all())
+                ->get()
+                ->keyBy('id');
+
+            $user = User::find($userId);
+
+            $pr = new PurchaseRequest();
+            $pr->document_no = PurchaseRequest::generateDocumentNo($parentId);
+            $pr->reference_no = PurchaseRequest::generateReferenceNo($parentId);
+            $pr->department = __('คลังสินค้า');
+            $pr->requester_id = $userId;
+            $pr->requester_name = $user?->name ?? 'System';
+            $pr->request_date = now()->toDateString();
+            $pr->purchase_reason = trim((string) $notes) ?: __('เติมสต็อกสินค้ารวม :count รายการจากแจ้งเตือนสต็อกต่ำ', ['count' => $lockedAlerts->count()]);
+            $pr->is_vat_applicable = false;
+            $pr->status = 'draft';
+            $pr->parent_id = $parentId;
+            $pr->created_by = $userId;
+            $pr->save();
+
+            foreach ($lockedAlerts as $lockedAlert) {
+                $stockItem = $stockItems->get($lockedAlert->stock_item_id);
+                if (!$stockItem) {
+                    continue;
+                }
+                $qty = (int) ($alertQtyMap[$lockedAlert->id] ?? 1);
+
+                $prItem = new PurchaseRequestItem();
+                $prItem->purchase_request_id = $pr->id;
+                $prItem->stock_item_id = $stockItem->id;
+                $prItem->item_name = $stockItem->name;
+                $prItem->unit = 'ชิ้น';
+                $prItem->quantity = max(1, $qty);
+                $prItem->unit_price = (float) $stockItem->unit_price;
+                $prItem->required_date = now()->addDays(7)->toDateString();
+                $prItem->save();
+
+                $lockedAlert->status = StockLowAlert::STATUS_PR_CREATED;
+                $lockedAlert->purchase_request_id = $pr->id;
+                $lockedAlert->reviewed_by = $userId;
+                $lockedAlert->reviewed_at = now();
+                $lockedAlert->review_notes = $notes;
+                $lockedAlert->save();
+            }
+
+            app(ProcurementNotifier::class)->requestDrafted($pr);
+
+            return $pr->load('items');
+        });
+    }
+
+    /**
      * Mark an open low-stock alert as reviewed without ordering.
      */
     public function markAlertReviewed(StockLowAlert $alert, string $notes, int $userId): StockLowAlert

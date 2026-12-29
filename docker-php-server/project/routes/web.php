@@ -493,6 +493,7 @@ Route::group(
         Route::resource('stock-category', \App\Http\Controllers\StockCategoryController::class);
         Route::get('warehouse/dashboard', [\App\Http\Controllers\WarehouseDashboardController::class, 'index'])->name('warehouse.dashboard');
         Route::post('warehouse/dashboard/check-low-stock', [\App\Http\Controllers\WarehouseDashboardController::class, 'checkLowStock'])->name('warehouse.dashboard.check-low-stock');
+        Route::post('warehouse/dashboard/low-stock/create-pr-batch', [\App\Http\Controllers\WarehouseDashboardController::class, 'createPrFromAlertsBatch'])->name('warehouse.dashboard.low-stock.create-pr-batch');
         Route::post('warehouse/dashboard/low-stock/{id}/create-pr', [\App\Http\Controllers\WarehouseDashboardController::class, 'createPrFromAlert'])->name('warehouse.dashboard.low-stock.create-pr');
         Route::post('warehouse/dashboard/low-stock/{id}/mark-reviewed', [\App\Http\Controllers\WarehouseDashboardController::class, 'markAlertReviewed'])->name('warehouse.dashboard.low-stock.mark-reviewed');
         Route::resource('warehouse', \App\Http\Controllers\WarehouseController::class);

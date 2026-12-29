@@ -14,6 +14,47 @@
     $pricing_feature_settings = getSettingsValByIdName(1, 'pricing_feature');
 @endphp
 <style>
+    nav.pc-sidebar {
+        --pc-sidebar-background: #1b2e48;
+        --pc-sidebar-color: #bccade;
+        --pc-sidebar-color-rgb: 188, 202, 222;
+        --pc-sidebar-caption-color: #a9c2de;
+        --pc-sidebar-active-color: #fff;
+        --pc-sidebar-active-color-rgb: 255, 255, 255;
+        --pc-sidebar-submenu-border-color: #38516d;
+        background: linear-gradient(180deg, #1b2d46, #233c5e);
+    }
+    nav.pc-sidebar .m-header { background: #fff; }
+    .pc-sidebar #pc-navbar .pc-caption label { color: var(--pc-sidebar-caption-color); }
+    .pc-sidebar #pc-navbar .pc-submenu { background: #192d46; }
+    .pc-sidebar #pc-navbar .pc-link { color: var(--pc-sidebar-color); }
+    .pc-sidebar #pc-navbar .pc-link :is(.pc-micon, .pc-mtext, .pc-arrow, .pc-micon i, .pc-arrow i) {
+        color: inherit !important;
+    }
+    .pc-sidebar #pc-navbar .pc-item.active > .pc-link .pc-micon i {
+        color: #fff !important;
+    }
+    .pc-sidebar #pc-navbar .pc-link:is(:hover, :focus-visible) {
+        background: #2b496e;
+        color: #fff;
+    }
+    .pc-sidebar #pc-navbar .pc-item.active > .pc-link,
+    .pc-sidebar #pc-navbar .pc-link.active {
+        background: linear-gradient(100deg, #3679c5, #30598d);
+        border-radius: 12px;
+        color: #fff;
+    }
+    .pc-sidebar #pc-navbar .pc-link:focus-visible {
+        outline: 2px solid #b6dcff;
+        outline-offset: -2px;
+    }
+    .pc-sidebar #pc-navbar-menu-filter {
+        background: #162a42;
+        border-color: #526b87;
+        color: #fff;
+    }
+    .pc-sidebar #pc-navbar-menu-filter::placeholder,
+    .pc-sidebar .pc-sidebar-search { color: #bdcee2; }
     .pc-sidebar-menu-caption-search .pc-sidebar-caption-row { align-items: center; }
     #pc-navbar-menu-filter { font-size: 0.8125rem; }
     #pc-navbar li.pc-item.menu-filter-hide { display: none !important; }

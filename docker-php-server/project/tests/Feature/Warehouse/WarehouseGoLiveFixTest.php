@@ -454,11 +454,13 @@ class WarehouseGoLiveFixTest extends TestCase
     public function test_h4_requester_receives_an_in_app_notification(): void
     {
         $req = $this->requisition($this->item(), 1);
+        $requester = User::find($req->requester_id);
+        $before = app(\App\Services\Marketing\UserNotificationService::class)->unreadCountForUser($requester);
         app(StockRequisitionE2eService::class)->disburse($req, 900);
         $note = UserNotification::where('user_id', $req->requester_id)->where('type', 'warehouse')->sole();
         $this->assertSame((int) $req->id, $note->related_id);
         $this->actingAs(User::find($req->requester_id));
-        $this->assertSame(1, app(\App\Services\Marketing\UserNotificationService::class)->unreadCountForUser(User::find($req->requester_id)));
+        $this->assertSame($before + 1, app(\App\Services\Marketing\UserNotificationService::class)->unreadCountForUser($requester));
     }
 
     public function test_l8_low_stock_alert_closes_after_restock(): void
@@ -954,7 +956,8 @@ class WarehouseGoLiveFixTest extends TestCase
         $english = $this->user(['approve stock requisition', 'manage stock requisition']);
         $english->forceFill(['lang' => 'english'])->save();
         $page = $this->actingAs($english)->get(route('stock-requisition.show', encrypt($req->id)))->assertOk();
-        $page->assertDontSee(StockRequisition::$statuses['submitted']);
+        // เมนูด้านข้างมีคำว่า "รออนุมัติ" จึงตรวจเฉพาะป้ายสถานะ
+        $this->assertDoesNotMatchRegularExpression('/>\s*' . preg_quote(StockRequisition::$statuses['submitted'], '/') . '\s*</u', $page->getContent());
 
         \Laravel\Sanctum\Sanctum::actingAs(User::find($req->requester_id));
         $path = "/api/stock-requisition/{$req->id}/confirm-receipt";
@@ -1272,5 +1275,17 @@ class WarehouseGoLiveFixTest extends TestCase
         // บทบาทของบริษัทอื่นแก้ไม่ได้
         $other = $role('other', ['approve purchase order'], 999999);
         $this->actingAs($admin)->put(route('role.update', encrypt($other->id)), $body(['manage stock']))->assertNotFound();
+    }
+
+    public function test_flow02_the_same_warehouse_person_prepares_and_records_the_receipt(): void
+    {
+        $item = $this->item(0, $this->warehouse()->id);
+        $po = $this->purchaseOrder($item, 5);
+        $clerk = $this->user(['edit goods receipt', 'manage goods receipt']);
+        $gr = GoodsReceipt::create(['reference_no' => 'GR-GL-' . uniqid(), 'purchase_order_id' => $po->id, 'receipt_date' => now()->toDateString(), 'received_by' => $clerk->id, 'warehouse_id' => $item->warehouse_id, 'status' => 'draft', 'receiver_signature' => 'sig.png', 'parent_id' => 1, 'created_by' => $clerk->id]);
+        GoodsReceiptItem::create(['goods_receipt_id' => $gr->id, 'purchase_order_item_id' => $po->items()->first()->id, 'stock_item_id' => $item->id, 'item_name' => $item->name, 'ordered_qty' => 5, 'received_quantity' => 5]);
+
+        $this->actingAs($clerk)->post(route('goods-receipt.confirm', encrypt($gr->id)))->assertSessionHas('success');
+        $this->assertSame(5, $this->qty($item));
     }
 }

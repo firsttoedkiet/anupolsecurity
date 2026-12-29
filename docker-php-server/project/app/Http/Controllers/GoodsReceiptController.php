@@ -278,11 +278,7 @@ class GoodsReceiptController extends Controller
         $pid = parentId();
         $gr = GoodsReceipt::where('parent_id', $pid)->findOrFail($id);
 
-        // TOR WH-08: ห้ามผู้จัดทำใบรับของยืนยันการรับเอง
-        if ($gr->created_by !== null && (int) $gr->created_by === (int) \Auth::id()) {
-            return redirect()->back()->with('error', __('ผู้จัดทำเอกสารไม่สามารถยืนยันการรับของเองได้'));
-        }
-
+        // Draw.io Flow 02: คลังคนเดียวกันทำใบตรวจรับ ตรวจของ และบันทึกเข้าสต็อก ขั้นนี้ไม่ใช่การอนุมัติ
         if ($gr->status !== 'draft') {
             return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
         }

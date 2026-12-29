@@ -42,6 +42,7 @@ class StockRequisition extends Model
         'executive_signature',
         'executive_approval_note',
         'billing_type',
+        'is_payroll_deductible',
         'payroll_deduction_status',
         'disbursed_by',
         'disbursed_at',
@@ -119,20 +120,20 @@ class StockRequisition extends Model
         'pending_executive_approval' => 'รอผู้บริหารอนุมัติ',
         'approved' => 'อนุมัติแล้ว',
         'partially_disbursed' => 'จ่ายบางส่วนแล้ว',
-        'disbursed' => 'จ่ายแล้ว',
-        'completed' => 'รับแล้ว',
+        'disbursed' => 'จัดส่งสินค้าแล้ว',
+        'completed' => 'จัดส่งสินค้าสำเร็จ',
         'rejected' => 'ไม่อนุมัติ/ส่งกลับแก้ไข',
     ];
 
     public static $billingTypes = [
-        'chargeable' => 'หักเงินเดือน / คิดค่าใช้จ่าย',
-        'no_charge' => 'ไม่คิดค่าใช้จ่าย (สวัสดิการ/หน้างาน)',
+        'chargeable' => 'คิดค่าใช้จ่าย',
+        'no_charge' => 'ไม่คิดค่าใช้จ่าย',
     ];
 
     public static $payrollDeductionStatuses = [
-        'none' => 'ไม่มีการหักเงินเดือน',
-        'pending_deduction' => 'รอหักเงินเดือน',
-        'deducted' => 'หักเงินเดือนแล้ว',
+        'none' => '-',
+        'pending_deduction' => 'ยังไม่หักเงินเดือน',
+        'deducted' => 'หักเงินเดือน',
     ];
 
     /**

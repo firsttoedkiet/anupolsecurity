@@ -13,6 +13,7 @@ class StockCountItem extends Model
         'system_qty',
         'counted_qty',
         'diff_qty',
+        'proposed_adjust_qty',
         'adjustment_reason',
         'lot_no',
         'unit_cost',
@@ -25,6 +26,7 @@ class StockCountItem extends Model
         'system_qty' => 'integer',
         'counted_qty' => 'integer',
         'diff_qty' => 'integer',
+        'proposed_adjust_qty' => 'integer',
         'unit_cost' => 'decimal:2',
         'variance_value' => 'decimal:2',
     ];

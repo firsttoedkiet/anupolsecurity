@@ -5,8 +5,10 @@ namespace App\Services;
 use App\Models\StockCount;
 use App\Models\StockCountItem;
 use App\Models\StockItem;
+use App\Models\StockRequisition;
 use App\Models\User;
 use App\Services\Warehouse\WarehouseNotifier;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
@@ -51,14 +53,15 @@ class StockCountService
     /**
      * Create a new StockCount snapshot for all items in the warehouse.
      */
-    public function createCount(int $warehouseId, ?string $countDate, ?int $warehouseKeeperId, int $parentId, int $createdBy, bool $freezeStockMovements = false, array $stockItemIds = []): StockCount
+    public function createCount(int $warehouseId, ?string $countDate, ?int $warehouseKeeperId, int $parentId, int $createdBy, bool $freezeStockMovements = false, array $stockItemIds = [], ?Carbon $cutoffAt = null): StockCount
     {
-        return DB::transaction(function () use ($warehouseId, $countDate, $warehouseKeeperId, $parentId, $createdBy, $freezeStockMovements, $stockItemIds) {
+        return DB::transaction(function () use ($warehouseId, $countDate, $warehouseKeeperId, $parentId, $createdBy, $freezeStockMovements, $stockItemIds, $cutoffAt) {
             $attrs = [
                 'parent_id' => $parentId,
                 'count_no' => StockCount::generateCountNo($parentId),
                 'warehouse_id' => $warehouseId,
                 'count_date' => $countDate ?: now()->toDateString(),
+                'cutoff_at' => $cutoffAt ?? now(),
                 'status' => 'draft',
                 'warehouse_keeper_id' => $warehouseKeeperId,
                 'created_by' => $createdBy,
@@ -111,6 +114,10 @@ class StockCountService
                 throw new InvalidArgumentException(__('ผู้ดูแลคลังไม่สามารถเป็นผู้ตรวจนับสินค้าของคลังตนเองได้'));
             }
 
+            if ($locked->cutoff_at && $locked->cutoff_at->isFuture()) {
+                throw new InvalidArgumentException(__('ยังไม่ถึงเวลาตัดยอด :time จึงยังบันทึกผลนับไม่ได้', ['time' => $locked->cutoff_at->format('d/m/Y H:i')]));
+            }
+
             foreach ($locked->items as $countItem) {
                 $payload = $items[$countItem->id] ?? null;
                 if ($payload === null) {
@@ -131,13 +138,15 @@ class StockCountService
                     throw new InvalidArgumentException(__('จำนวนที่นับได้ต้องไม่ติดลบ'));
                 }
 
-                // เทียบกับยอดในระบบ ณ เวลาที่บันทึกผลนับ เพื่อไม่ให้การรับหรือจ่ายก่อนหน้านี้กลายเป็นส่วนต่าง
+                // คลังระงับรับ–จ่ายตั้งแต่เวลาตัดยอด ยอดตอนบันทึกผลจึงเท่ากับยอด ณ เวลาตัดยอด
+                // อ่านใหม่ที่นี่เพราะรายการที่เกิดระหว่างสร้างใบกับเวลาตัดยอดต้องนับรวมด้วย
                 $stockItem = StockItem::whereKey($countItem->stock_item_id)->lockForUpdate()->first();
                 if ($stockItem) {
                     $countItem->system_qty = (int) $stockItem->quantity;
                 }
                 $countItem->counted_qty = $countedQty;
                 $countItem->diff_qty = $countedQty - (int) $countItem->system_qty;
+                $countItem->proposed_adjust_qty = null;
                 $countItem->adjustment_reason = $payload['adjustment_reason'] ?? $countItem->adjustment_reason;
                 $countItem->lot_no = $payload['lot_no'] ?? $countItem->lot_no;
                 if (!empty($payload['item_condition']) && in_array($payload['item_condition'], ['new', 'second_hand', 'repair'], true)) {
@@ -150,11 +159,57 @@ class StockCountService
             $locked->counted_at = now();
             $locked->verified_by = null;
             $locked->verified_at = null;
+            $locked->variance_explained_by = null;
+            $locked->variance_explained_at = null;
+            $locked->disbursement_issue = false;
+            $locked->faulty_requisition_id = null;
             $locked->status = 'counted';
             $locked->save();
-            $this->notifyPermission($locked, 'verify stock count', 'ใบตรวจนับรอตรวจผล', 'นับเสร็จแล้ว กรุณาตรวจผลนับ');
+            if ($locked->needsVarianceExplanation()) {
+                $this->notifyPermission($locked, 'count stock', 'ใบตรวจนับมีผลต่าง', 'กรุณาตรวจใบเบิกที่เกี่ยวข้อง แล้วแจ้งสาเหตุและจำนวนที่ขอปรับ');
+            } else {
+                $this->notifyPermission($locked, 'verify stock count', 'ใบตรวจนับรอตรวจผล', 'นับเสร็จแล้ว กรุณาตรวจผลนับ');
+            }
 
             return $locked->fresh('items.stockItem');
+        }, 3);
+    }
+
+    /**
+     * Flow 04: คลังแจ้งสาเหตุและเสนอจำนวนที่ขอปรับ หลังระบบเทียบแล้วพบผลต่าง
+     *
+     * @param array<int, array{adjustment_reason?: string, proposed_adjust_qty?: int|string}> $items keyed by stock_count_item_id
+     */
+    public function explainVariance(StockCount $count, array $items, int $userId): StockCount
+    {
+        return DB::transaction(function () use ($count, $items, $userId) {
+            $locked = StockCount::with('items.stockItem')->lockForUpdate()->findOrFail($count->id);
+            if ($locked->status !== 'counted') {
+                throw new InvalidArgumentException(__('แจ้งสาเหตุได้เฉพาะใบที่นับแล้วและรอตรวจผล'));
+            }
+            $variances = $locked->varianceItems();
+            if ($variances->isEmpty()) {
+                throw new InvalidArgumentException(__('ใบตรวจนับนี้ไม่มีผลต่าง'));
+            }
+
+            foreach ($variances as $item) {
+                $name = $item->stockItem?->name ?? '-';
+                $reason = trim((string) ($items[$item->id]['adjustment_reason'] ?? ''));
+                if ($reason === '') {
+                    throw new InvalidArgumentException(__('กรุณาระบุสาเหตุผลต่างของ :item', ['item' => $name]));
+                }
+                $diff = (int) $item->diff_qty;
+                $proposed = (int) ($items[$item->id]['proposed_adjust_qty'] ?? $diff);
+                if ($proposed < min(0, $diff) || $proposed > max(0, $diff)) {
+                    throw new InvalidArgumentException(__('จำนวนที่ขอปรับของ :item ต้องไม่เกินผลต่าง :diff', ['item' => $name, 'diff' => $diff]));
+                }
+                $item->update(['adjustment_reason' => $reason, 'proposed_adjust_qty' => $proposed]);
+            }
+
+            $locked->update(['variance_explained_by' => $userId, 'variance_explained_at' => now()]);
+            $this->notifyPermission($locked, 'verify stock count', 'ใบตรวจนับรอตรวจผล', 'คลังแจ้งสาเหตุและจำนวนที่ขอปรับแล้ว กรุณาตรวจผลนับ');
+
+            return $locked;
         }, 3);
     }
 
@@ -175,10 +230,6 @@ class StockCountService
 
             if ($locked->counted_by !== null && (int) $locked->counted_by === $userId) {
                 throw new InvalidArgumentException(__('ผู้ตรวจนับไม่สามารถยืนยันผลตรวจนับของตนเองได้'));
-            }
-
-            if ($locked->created_by !== null && (int) $locked->created_by === $userId) {
-                throw new InvalidArgumentException(__('ผู้สร้างใบตรวจนับไม่สามารถยืนยันรายการของตนเองได้'));
             }
 
             return $this->verifyStep2($locked, $userId);
@@ -257,6 +308,12 @@ class StockCountService
             if ($locked->counted_by !== null && (int) $locked->counted_by === $verifierId) {
                 throw new InvalidArgumentException(__('ผู้ตรวจนับไม่สามารถเป็นผู้ทวนสอบคนที่สองของตนเองได้'));
             }
+            if ($locked->created_by !== null && (int) $locked->created_by === $verifierId) {
+                throw new InvalidArgumentException(__('ผู้สร้างใบตรวจนับไม่สามารถยืนยันรายการของตนเองได้'));
+            }
+            if ($locked->needsVarianceExplanation()) {
+                throw new InvalidArgumentException(__('ใบนี้มีผลต่าง ต้องรอคลังแจ้งสาเหตุและจำนวนที่ขอปรับก่อน'));
+            }
 
             $hasVariance = $locked->items->contains(fn ($it) => $it->counted_qty !== null && (int) $it->diff_qty !== 0);
 
@@ -299,9 +356,14 @@ class StockCountService
                 $currentItem = StockItem::where('id', (int) $countItem->stock_item_id)
                     ->lockForUpdate()
                     ->firstOrFail();
-                $targetQty = $locked->freeze_stock_movements
+                // ปรับตามจำนวนที่คลังเสนอและผู้อนุมัติเห็นชอบ ใบเก่าที่ไม่มีจำนวนเสนอใช้ผลต่างทั้งหมด
+                $adjustQty = (int) ($countItem->proposed_adjust_qty ?? $countItem->diff_qty);
+                if ($adjustQty === 0) {
+                    continue;
+                }
+                $targetQty = $locked->freeze_stock_movements && $adjustQty === (int) $countItem->diff_qty
                     ? (int) $countItem->counted_qty
-                    : max(0, (int) $currentItem->quantity + (int) $countItem->diff_qty);
+                    : max(0, (int) $currentItem->quantity + $adjustQty);
 
                 // เก็บราคาทุน ณ วันที่ปรับยอด เพราะราคาสินค้าเปลี่ยนได้ภายหลัง
                 $countItem->unit_cost = $currentItem->unit_price;
@@ -369,11 +431,15 @@ class StockCountService
                 throw new InvalidArgumentException(__('ไม่สามารถส่งกลับนับซ้ำในสถานะปัจจุบันได้'));
             }
 
-            $locked->status = 'recount';
+            // rejected = ผู้อนุมัติไม่อนุมัติปรับยอด, recount = หัวหน้าคลังให้นับใหม่ ทั้งสองทางกลับไปนับ
+            $disapproved = $locked->status === 'verified_pending_approval';
+            $locked->status = $disapproved ? 'rejected' : 'recount';
             $locked->reject_reason = $trimmed;
             $locked->recount_count = ((int) ($locked->recount_count ?? 0)) + 1;
-            $locked->verified_by = $userId;
-            $locked->verified_at = now();
+            if (!$disapproved) {
+                $locked->verified_by = $userId;
+                $locked->verified_at = now();
+            }
             $locked->save();
             $this->notifyCounter($locked, $userId, $trimmed);
 
@@ -408,6 +474,34 @@ class StockCountService
     }
 
     /**
+     * Flow 04: พบใบเบิกผิดหรือตกหล่น ส่งกลับงานเบิก–จ่ายพร้อมอ้างใบเบิก รอผลแก้แล้วต้องนับใหม่
+     */
+    public function returnToDisbursement(StockCount $count, int $userId, string $reason, ?int $requisitionId): StockCount
+    {
+        return DB::transaction(function () use ($count, $userId, $reason, $requisitionId) {
+            $requisition = $requisitionId
+                ? StockRequisition::where('parent_id', $count->parent_id)
+                    ->whereHas('items', fn ($q) => $q->whereIn('stock_item_id', $count->varianceItems()->pluck('stock_item_id')))
+                    ->find($requisitionId)
+                : null;
+            if ($requisitionId && !$requisition) {
+                throw new InvalidArgumentException(__('ใบเบิกที่เลือกไม่มีสินค้าที่พบผลต่างในใบตรวจนับนี้'));
+            }
+
+            $held = $this->holdAdjustment($count, $userId, $reason);
+            $held->update(['disbursement_issue' => true, 'faulty_requisition_id' => $requisition?->id]);
+            $this->notifyPermission(
+                $held,
+                'disburse stock requisition',
+                'ตรวจนับพบใบเบิกผิดหรือตกหล่น',
+                ($requisition ? 'ใบเบิก ' . $requisition->requisition_no : 'จ่ายของโดยไม่มีใบเบิก') . ' กรุณาตรวจและแก้ไข เหตุผล: ' . trim($reason)
+            );
+
+            return $held;
+        }, 3);
+    }
+
+    /**
      * Flow 04 (D2): Resume a stock count from 'on_hold' to either 'verified_pending_approval' or 'recount'.
      * Enforces SoD and appends an audit note to hold_reason.
      *
@@ -426,6 +520,10 @@ class StockCountService
 
             if ($locked->status !== 'on_hold') {
                 throw new InvalidArgumentException(__('สามารถดำเนินการต่อได้เฉพาะใบตรวจนับที่อยู่ในสถานะพักรายการเท่านั้น'));
+            }
+
+            if ($locked->disbursement_issue && $targetStatus !== 'recount') {
+                throw new InvalidArgumentException(__('ใบนี้ส่งกลับไปแก้งานเบิก–จ่าย เมื่อแก้แล้วต้องนับใหม่'));
             }
 
             if ($targetStatus === 'verified_pending_approval') {

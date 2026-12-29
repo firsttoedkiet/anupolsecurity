@@ -151,6 +151,7 @@ class GoodsReceiptController extends Controller
         $receivedByPoItem = GoodsReceiptItem::getReceivedByPoItem($po->id);
         try {
             $this->goodsReceiptService->assertWithinPurchaseOrder($po, $request->items);
+            $this->goodsReceiptService->assertFailureExplained($request->items, $request->discrepancy_reason);
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage())->withInput();
         }
@@ -344,6 +345,12 @@ class GoodsReceiptController extends Controller
         ], $this->inlineSignatureRules()));
         if ($validator->fails()) {
             return redirect()->back()->with('error', $validator->getMessageBag()->first())->withInput();
+        }
+
+        try {
+            $this->goodsReceiptService->assertFailureExplained($request->items, $request->discrepancy_reason);
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage())->withInput();
         }
 
         $po = null;

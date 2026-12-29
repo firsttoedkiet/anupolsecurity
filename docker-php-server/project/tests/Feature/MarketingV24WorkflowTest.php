@@ -270,6 +270,7 @@ class MarketingV24WorkflowTest extends TestCase
         $this->assertNotNull($equ);
         $this->assertSame((int) $survey->id, (int) $equ->site_survey_info_id);
         $this->assertSame('new_unit', (string) $equ->purpose);
+        $this->assertSame(['no_charge', false], [$equ->billing_type, (bool) $equ->is_payroll_deductible]);
         if ($sampleStock) {
             $this->assertSame((int) $sampleStock->warehouse_id, (int) $equ->warehouse_id);
             $this->assertTrue(\App\Models\StockRequisitionItem::where('stock_requisition_id', $equ->id)->where('stock_item_id', $sampleStock->id)->exists());

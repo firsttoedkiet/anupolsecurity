@@ -103,7 +103,9 @@
                                                     @elseif ($ret->credit_applied_to_payroll)
                                                         <span class="badge bg-warning text-dark">{{ __('เคยหักกลบ รอการเงินตรวจ') }}</span>
                                                     @elseif ($financeStatus === 'payment_pending')
-                                                        <span class="badge bg-info text-dark">{{ __('รอดำเนินการจ่ายเงิน') }}</span>
+                                                        <span class="badge bg-info text-dark">{{ __(\App\Models\UniformReturn::$financeReviewStatuses['payment_pending']) }}</span>
+                                                    @elseif ($financeStatus === 'failed')
+                                                        <span class="badge bg-danger">{{ __(\App\Models\UniformReturn::$financeReviewStatuses['failed']) }}</span>
                                                     @elseif ($financeStatus === 'fix_required')
                                                         <span class="badge bg-danger">{{ __('แจ้งแก้ไขข้อมูล') }}</span>
                                                     @elseif ($ret->accounting_status === 'settled')

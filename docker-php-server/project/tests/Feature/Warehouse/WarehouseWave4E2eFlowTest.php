@@ -26,6 +26,8 @@ use Tests\TestCase;
 
 class WarehouseWave4E2eFlowTest extends TestCase
 {
+    use ExplainsVariance;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -179,6 +181,7 @@ class WarehouseWave4E2eFlowTest extends TestCase
                 'receipt_date' => now()->toDateString(),
                 'received_by' => 1,
                 'status' => 'draft',
+                'discrepancy_reason' => 'พื้นรองเท้าหลุด',
                 'parent_id' => 1,
                 'created_by' => 1,
             ]);
@@ -272,7 +275,7 @@ class WarehouseWave4E2eFlowTest extends TestCase
             $this->assertNull($approved->second_hand_stock_item_id);
 
             // Stage 4: Warehouse Intake creates -2ND stock (+2 with unit cost = 250)
-            $intaken = $svc->warehouseIntake($approved, 30);
+            $intaken = $svc->warehouseIntake($approved, 30, (int) $approved->quantity, 'usable');
             $this->assertSame('received', $intaken->warehouse_intake_status);
             $secondHand = StockItem::findOrFail($intaken->second_hand_stock_item_id);
             $this->assertSame(2, (int) $secondHand->quantity);
@@ -378,7 +381,7 @@ class WarehouseWave4E2eFlowTest extends TestCase
             $this->assertSame('counted', $recounted->status);
 
             // Step 2: Verifier (300) confirms -> moves to verified_pending_approval (stock still 20!)
-            $step2 = $svc->verifyStep2($recounted, 300);
+            $step2 = $svc->verifyStep2($this->explain($recounted), 300);
             $this->assertSame('verified_pending_approval', $step2->status);
             $this->assertSame(20, (int) StockItem::findOrFail($item->id)->quantity);
 

@@ -131,13 +131,13 @@ const StockRequisitionHistory = () => {
       icon: <CheckCircleOutline sx={{ fontSize: 14 }} />,
     },
     disbursed: {
-      label: t("จ่ายของแล้ว", "Handed Out"),
+      label: t("จัดส่งสินค้าแล้ว", "Delivered"),
       color: isDark ? "#ce93d8" : "#7b1fa2",
       bg: isDark ? "rgba(156,39,176,0.2)" : "#f3e5f5",
       icon: <LocalShipping sx={{ fontSize: 14 }} />,
     },
     completed: {
-      label: t("รับของแล้ว", "Received"),
+      label: t("จัดส่งสินค้าสำเร็จ", "Delivery Completed"),
       color: isDark ? "#fff" : "#2ca58d",
       bg: isDark ? "rgba(44,165,141,0.25)" : "rgba(44,165,141,0.15)",
       icon: <CheckCircleOutline sx={{ fontSize: 14 }} />,

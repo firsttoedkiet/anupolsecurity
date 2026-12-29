@@ -1609,10 +1609,10 @@ class MarketingWorkflowController extends Controller
                     'status' => 'pending',
                     'parent_id' => $parentId,
                     'created_by' => (int) $user->id,
+                    // อุปกรณ์ของหน่วยงานใหม่ ไม่หักเงินผู้ที่กดส่ง
+                    'billing_type' => 'no_charge',
+                    'is_payroll_deductible' => false,
                 ];
-                if (Schema::hasColumn('stock_requisitions', 'is_payroll_deductible')) {
-                    $attrs['is_payroll_deductible'] = false;
-                }
                 $existing = StockRequisition::create($attrs);
             } else {
                 if ($warehouseId) {
@@ -1622,6 +1622,8 @@ class MarketingWorkflowController extends Controller
                     $existing->purpose_other = mb_substr($validated['note'], 0, 190);
                 }
                 $existing->status = 'pending';
+                $existing->billing_type = 'no_charge';
+                $existing->is_payroll_deductible = false;
                 $existing->save();
             }
 

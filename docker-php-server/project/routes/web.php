@@ -447,6 +447,7 @@ Route::group(
         Route::post('stock-count/{id}/accounting', [\App\Http\Controllers\StockCountController::class, 'recordAccounting'])->name('stock-count.accounting');
         Route::post('stock-count/{id}/cancel', [\App\Http\Controllers\StockCountController::class, 'cancel'])->name('stock-count.cancel');
         Route::post('stock-count/{id}/verify-step2', [\App\Http\Controllers\WarehouseE2eController::class, 'verifyStockCountStep2'])->name('stock-count.verify-step2');
+        Route::post('stock-count/{id}/explain-variance', [\App\Http\Controllers\WarehouseE2eController::class, 'explainStockCountVariance'])->name('stock-count.explain-variance');
         Route::post('stock-count/{id}/approve-adjustment', [\App\Http\Controllers\WarehouseE2eController::class, 'approveStockCountAdjustment'])->name('stock-count.approve-adjustment');
         Route::post('stock-count/{id}/recount', [\App\Http\Controllers\WarehouseE2eController::class, 'requestStockCountRecount'])->name('stock-count.recount');
         Route::post('stock-count/{id}/hold-adjustment', [\App\Http\Controllers\WarehouseE2eController::class, 'holdStockCountAdjustment'])->name('stock-count.hold-adjustment');

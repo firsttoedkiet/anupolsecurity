@@ -22,6 +22,8 @@ use Tests\TestCase;
 
 class WarehouseWave3Test extends TestCase
 {
+    use ExplainsVariance;
+
     public function test_wh05_uniform_return_50pct_refund_second_hand_item_and_settle(): void
     {
         DB::beginTransaction();
@@ -140,7 +142,7 @@ class WarehouseWave3Test extends TestCase
             }
 
             // ผู้ทวนสอบ (30) ยืนยัน: มีผลต่างจึงรออนุมัติ และสต็อกยังไม่เปลี่ยน
-            $pending = $service->verify($counted, 30);
+            $pending = $service->verify($this->explain($counted, 20), 30);
             $this->assertSame('verified_pending_approval', $pending->status);
             $this->assertSame(10, (int) StockItem::findOrFail($item->id)->quantity);
 

@@ -38,8 +38,8 @@ const getStatusMap = (t: (th: string, en: string) => string): Record<string, { l
   pending_executive_approval: { label: t("รอผู้บริหารอนุมัติ", "Waiting for Boss Approval"), color: "#0277bd", bg: "#e1f5fe" },
   approved: { label: t("อนุมัติแล้ว", "Approved"), color: "#1565c0", bg: "#e3f2fd" },
   partially_disbursed: { label: t("จ่ายบางส่วนแล้ว", "Partially Handed Out"), color: "#0288d1", bg: "#e1f5fe" },
-  disbursed: { label: t("จ่ายของแล้ว", "Handed Out"), color: "#7b1fa2", bg: "#f3e5f5" },
-  completed: { label: t("รับของแล้ว", "Received"), color: "#2e7d32", bg: "#e8f5e9" },
+  disbursed: { label: t("จัดส่งสินค้าแล้ว", "Delivered"), color: "#7b1fa2", bg: "#f3e5f5" },
+  completed: { label: t("จัดส่งสินค้าสำเร็จ", "Delivery Completed"), color: "#2e7d32", bg: "#e8f5e9" },
   rejected: { label: t("ไม่อนุมัติ", "Rejected"), color: "#c62828", bg: "#ffebee" },
 });
 
@@ -340,18 +340,18 @@ const StockRequisitionDetail = () => {
               <Typography sx={{ fontSize: 14, color: secondaryColor }}>
                 <strong>{t("ประเภทใบเบิก:", "Charge Type:")}</strong>{" "}
                 {detail.billing_type === "no_charge"
-                  ? t("ไม่คิดเงิน (No Charge)", "No Charge")
-                  : t("คิดเงิน / หักเงินเดือน", "Paid / Salary Deduction")}
+                  ? t("ไม่คิดค่าใช้จ่าย", "No Charge")
+                  : t("คิดค่าใช้จ่าย", "Chargeable")}
               </Typography>
             )}
             {detail.payroll_deduction_status && (
               <Typography sx={{ fontSize: 14, color: secondaryColor }}>
                 <strong>{t("สถานะหักเงินเดือน:", "Salary Deduction:")}</strong>{" "}
                 {detail.payroll_deduction_status === "deducted"
-                  ? t("หักเงินเดือนแล้ว", "Deducted")
+                  ? t("หักเงินเดือน", "Deducted")
                   : detail.payroll_deduction_status === "pending_deduction"
-                    ? t("รอหักเงินเดือน", "Pending")
-                    : t("ไม่หักเงินเดือน", "No Deduction")}
+                    ? t("ยังไม่หักเงินเดือน", "Not Deducted Yet")
+                    : "-"}
               </Typography>
             )}
             <Typography sx={{ fontSize: 14, color: secondaryColor }}>

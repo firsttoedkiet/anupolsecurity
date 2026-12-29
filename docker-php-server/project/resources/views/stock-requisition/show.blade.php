@@ -63,10 +63,6 @@
                                 {!! \Collective\Html\FormFacade::close() !!}
                             @elseif ($req->status === 'submitted')
                                 <a href="{{ route('stock-requisition.print', encrypt($req->id)) }}" target="_blank" class="btn btn-secondary btn-sm"><i class="ti ti-printer"></i> {{ __('พิมพ์') }}</a>
-                            @elseif ($req->status === 'approved' && Gate::check('disburse stock requisition'))
-                                {!! \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['stock-requisition.disburse', encrypt($req->id)], 'class' => 'd-inline']) !!}
-                                <button type="submit" class="btn btn-success btn-sm">{{ __('จ่ายสินค้า') }}</button>
-                                {!! \Collective\Html\FormFacade::close() !!}
                             @elseif ($req->status === 'disbursed' && (Gate::check('manage stock requisition') || Auth::id() == $req->requester_id) && ($req->disbursed_by === null || (int) $req->disbursed_by !== (int) Auth::id()))
                                 @if (!$req->received_attachment)
                                     <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#uploadReceivedModal">{{ __('แนบหลักฐานการรับสินค้า') }}</button>
@@ -137,9 +133,9 @@
                             <div class="wh-kv-label">{{ __('ประเภทใบเบิก') }}</div>
                             <div class="wh-kv-value">
                                 @if ($reqBillingType === 'no_charge')
-                                    <span class="badge bg-secondary">{{ __('ไม่หักค่าใช้จ่าย') }}</span>
+                                    <span class="badge bg-secondary">{{ __(\App\Models\StockRequisition::$billingTypes['no_charge']) }}</span>
                                 @else
-                                    <span class="badge bg-info text-dark">{{ __('คิดค่าใช้จ่าย / หักเงินเดือน') }}</span>
+                                    <span class="badge bg-info text-dark">{{ __(\App\Models\StockRequisition::$billingTypes['chargeable']) }}</span>
                                 @endif
                             </div>
                         </div>
@@ -147,13 +143,13 @@
                             <div class="wh-kv-label">{{ __('สถานะหักเงินเดือน') }}</div>
                             <div class="wh-kv-value">
                                 @if ($reqPayrollStatus === 'deducted')
-                                    <span class="badge bg-success">{{ __('หักเงินเดือนแล้ว') }}</span>
+                                    <span class="badge bg-success">{{ __(\App\Models\StockRequisition::$payrollDeductionStatuses['deducted']) }}</span>
                                 @elseif ($reqPayrollStatus === 'pending_deduction' && $req->isPayrollVerifiedByFinance())
-                                    <span class="badge bg-info text-dark">{{ __('การเงินตรวจแล้ว รอยืนยันรับของ') }}</span>
+                                    <span class="badge bg-info text-dark">{{ __('ยังไม่หักเงินเดือน (การเงินตรวจแล้ว)') }}</span>
                                 @elseif ($reqPayrollStatus === 'pending_deduction')
-                                    <span class="badge bg-warning text-dark">{{ __('รอหักเงินเดือน') }}</span>
+                                    <span class="badge bg-warning text-dark">{{ __(\App\Models\StockRequisition::$payrollDeductionStatuses['pending_deduction']) }}</span>
                                 @else
-                                    <span class="badge bg-light text-dark border">{{ __('ไม่หักเงินเดือน') }}</span>
+                                    -
                                 @endif
                             </div>
                         </div>
@@ -311,6 +307,7 @@
                         $canExecutiveApproveReq = $currentUser->can('executive approve stock requisition') && !$isReqMaker
                             && (int) $req->head_approved_by !== (int) Auth::id();
                         $canDisburseReq = $currentUser->can('disburse stock requisition') || $currentUser->can('manage stock');
+                        $canIssueReq = in_array($req->status, ['approved', 'partially_disbursed'], true) && $canDisburseReq && !$isReqMaker;
                         $canFinancePayroll = ($currentUser->can('verify 3way match') || $currentUser->can('manage expense') || $currentUser->can('manage purchase tax report'))
                             && $reqBillingType !== 'no_charge';
                         $canActOnReceiptWeb = ($isRequester || $currentUser->can('manage stock requisition')) && !$isDisburser;
@@ -320,7 +317,7 @@
                             || ($req->status === 'pending_executive_approval' && $canExecutiveApproveReq);
                         $hasPrimaryActions = (in_array($req->status, ['pending', 'submitted'], true) && $canApproveReq)
                             || ($req->status === 'pending_executive_approval' && $canExecutiveApproveReq)
-                            || (in_array($req->status, ['approved', 'partially_disbursed'], true) && $canDisburseReq)
+                            || $canIssueReq
                             || $canConfirmReceiptWeb
                             || (in_array($req->discrepancy_status, ['reported', 'open'], true) && $canDisburseReq)
                             || ($req->canFinanceVerifyPayroll() && $canFinancePayroll);
@@ -347,7 +344,7 @@
                                     <i class="ti ti-shield-check me-1"></i>{{ __('ผู้บริหารอนุมัติ') }}
                                 </button>
                             @endif
-                            @if (in_array($req->status, ['approved', 'partially_disbursed'], true) && $canDisburseReq)
+                            @if ($canIssueReq)
                                 <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#partialDisburseModal">{{ __('บันทึกจ่ายสินค้าและวิธีจัดส่ง') }}</button>
                             @endif
                             @if ($canConfirmReceiptWeb)
@@ -449,7 +446,7 @@
     </div>
     @endif
 
-    @if (in_array($req->status, ['approved', 'partially_disbursed'], true) && $canDisburseReq)
+    @if ($canIssueReq)
     <div class="modal fade" id="partialDisburseModal" tabindex="-1">
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
@@ -461,8 +458,8 @@
                     </div>
                     <div class="modal-body">
                         <div class="mb-3">
-                            <label class="form-label">{{ __('ช่องทางจัดส่ง') }}</label>
-                            <select name="delivery_method" class="form-select">
+                            <label for="delivery_method" class="form-label">{{ __('ช่องทางจัดส่ง') }} <span class="text-danger">*</span></label>
+                            <select name="delivery_method" id="delivery_method" class="form-select" required>
                                 <option value="">{{ __('Select') }}</option>
                                 @foreach (\App\Models\StockRequisition::$deliveryMethods as $dmKey => $dmLabel)
                                     <option value="{{ $dmKey }}" {{ $req->delivery_method === $dmKey ? 'selected' : '' }}>{{ $dmLabel }}</option>

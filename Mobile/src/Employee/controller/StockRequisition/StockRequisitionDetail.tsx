@@ -43,8 +43,8 @@ const getStatusMap = (t: (th: string, en: string) => string): Record<string, { l
   pending_executive_approval: { label: t("รอผู้บริหารอนุมัติ", "Waiting for Boss Approval"), color: "#0277bd", bg: "#e1f5fe" },
   approved: { label: t("อนุมัติแล้ว", "Approved"), color: "#2ca58d", bg: "rgba(44,165,141,0.15)" },
   partially_disbursed: { label: t("จ่ายบางส่วนแล้ว", "Partially Handed Out"), color: "#0288d1", bg: "#e1f5fe" },
-  disbursed: { label: t("จ่ายของแล้ว", "Handed Out"), color: "#7b1fa2", bg: "#f3e5f5" },
-  completed: { label: t("รับของแล้ว", "Received"), color: "#2ca58d", bg: "rgba(44,165,141,0.15)" },
+  disbursed: { label: t("จัดส่งสินค้าแล้ว", "Delivered"), color: "#7b1fa2", bg: "#f3e5f5" },
+  completed: { label: t("จัดส่งสินค้าสำเร็จ", "Delivery Completed"), color: "#2ca58d", bg: "rgba(44,165,141,0.15)" },
   rejected: { label: t("ไม่อนุมัติ", "Rejected"), color: "#c62828", bg: "#ffebee" },
 });
 
@@ -63,6 +63,7 @@ const StockRequisitionDetail = () => {
   const [disbursing, setDisbursing] = useState(false);
   const [signature, setSignature] = useState("");
   const [confirmDisburseOpen, setConfirmDisburseOpen] = useState(false);
+  const [deliveryMethod, setDeliveryMethod] = useState("");
   const [confirmReceiptOpen, setConfirmReceiptOpen] = useState(false);
   const [confirmingReceipt, setConfirmingReceipt] = useState(false);
   const [discrepancyOpen, setDiscrepancyOpen] = useState(false);
@@ -121,7 +122,7 @@ const StockRequisitionDetail = () => {
     if (!id) return;
     try {
       setDisbursing(true);
-      const res = await Post(`stock-requisition/manager/${id}/disburse`, {});
+      const res = await Post(`stock-requisition/manager/${id}/disburse`, { delivery_method: deliveryMethod || detail?.delivery_method });
       if (res.data.success) {
         AddAlert(t("จ่ายของเรียบร้อยแล้ว", "Items handed out"), "success");
         setDetail(res.data.data);
@@ -340,18 +341,18 @@ const StockRequisitionDetail = () => {
               <Typography sx={{ fontSize: 14, color: secondaryColor }}>
                 <strong>{t("ประเภทใบเบิก:", "Charge Type:")}</strong>{" "}
                 {detail.billing_type === "no_charge"
-                  ? t("ไม่คิดเงิน (No Charge)", "No Charge")
-                  : t("คิดเงิน / หักเงินเดือน", "Paid / Salary Deduction")}
+                  ? t("ไม่คิดค่าใช้จ่าย", "No Charge")
+                  : t("คิดค่าใช้จ่าย", "Chargeable")}
               </Typography>
             )}
             {detail.payroll_deduction_status && (
               <Typography sx={{ fontSize: 14, color: secondaryColor }}>
                 <strong>{t("สถานะหักเงินเดือน:", "Salary Deduction:")}</strong>{" "}
                 {detail.payroll_deduction_status === "deducted"
-                  ? t("หักเงินเดือนแล้ว", "Deducted")
+                  ? t("หักเงินเดือน", "Deducted")
                   : detail.payroll_deduction_status === "pending_deduction"
-                    ? t("รอหักเงินเดือน", "Pending")
-                    : t("ไม่หักเงินเดือน", "No Deduction")}
+                    ? t("ยังไม่หักเงินเดือน", "Not Deducted Yet")
+                    : "-"}
               </Typography>
             )}
             <Typography sx={{ fontSize: 14, color: secondaryColor }}><strong>{t("วันเบิก:", "Request Date:")}</strong> {detail.requisition_date ?? detail.created_at}</Typography>
@@ -606,10 +607,29 @@ const StockRequisitionDetail = () => {
         <DialogContent>
           <Typography sx={{ color: secondaryColor, mb: 2 }}>
             {t(
-              'ระบบจะบันทึกว่าจ่ายของแล้วและตัดสต็อก สถานะจะเปลี่ยนเป็น "จ่ายของแล้ว" ต้องการทำต่อไหม?',
-              'This will save the hand out and update stock. Status will change to "Handed Out". Continue?'
+              'ระบบจะบันทึกว่าจ่ายของแล้วและตัดสต็อก สถานะจะเปลี่ยนเป็น "จัดส่งสินค้าแล้ว" ต้องการทำต่อไหม?',
+              'This will save the hand out and update stock. Status will change to "Delivered". Continue?'
             )}
           </Typography>
+          <Typography sx={{ fontSize: 14, fontWeight: 600, color: labelColor }}>{t("ช่องทางจัดส่ง", "Delivery method")}</Typography>
+          <RadioGroup
+            value={deliveryMethod || detail.delivery_method || ""}
+            onChange={(e) => setDeliveryMethod(e.target.value)}
+            sx={{ mb: 1.5 }}
+          >
+            {[
+              ["office", t("รับที่ออฟฟิศ", "Pick up at office")],
+              ["post", t("ส่งไปรษณีย์", "Post")],
+              ["courier", t("ฝากส่ง / พนักงานส่งของ", "Courier")],
+            ].map(([value, label]) => (
+              <FormControlLabel
+                key={value}
+                value={value}
+                control={<Radio size="small" />}
+                label={<Typography sx={{ fontSize: 14, color: labelColor }}>{label}</Typography>}
+              />
+            ))}
+          </RadioGroup>
           <Box sx={{ display: "flex", gap: 1.5, justifyContent: "flex-end" }}>
             <Button variant="outlined" onClick={() => setConfirmDisburseOpen(false)} disabled={disbursing} sx={{ borderColor: "#2ca58d", color: "#2ca58d", "&:hover": { borderColor: "#248f7a", bgcolor: "rgba(44,165,141,0.08)" } }}>
               {t("ยกเลิก", "Cancel")}
@@ -618,7 +638,7 @@ const StockRequisitionDetail = () => {
               variant="contained"
               startIcon={disbursing ? <CircularProgress size={18} color="inherit" /> : <CheckCircle />}
               onClick={handleDisburse}
-              disabled={disbursing}
+              disabled={disbursing || !(deliveryMethod || detail.delivery_method)}
               sx={{ bgcolor: "#2ca58d", "&:hover": { bgcolor: "#248f7a" } }}
             >
               {t("ยืนยันจ่ายของ", "Confirm")}

@@ -151,13 +151,16 @@
                     @php
                         $grUserForRepl = Auth::user();
                         $canPurchasingRepl = $grUserForRepl && ($grUserForRepl->can('manage purchase order') || $grUserForRepl->can('edit purchase order') || $grUserForRepl->can('create purchase order'));
-                        $totalClaimQty = $gr->items->sum(fn ($it) => (float) ($it->claim_qty ?? 0));
+                        $totalFailedQty = $gr->items->sum(fn ($it) => (float) $it->claim_qty + (float) $it->quarantine_qty);
+                        $totalUndeliveredQty = $gr->items->sum(fn ($it) => $it->undeliveredQty());
+                        $replPoOpen = $gr->purchaseOrder && in_array($gr->purchaseOrder->status, ['submitted', 'emergency_pending_approval'], true);
+                        $canOpenReplacementGr = $replPoOpen && $gr->status === 'received' && Gate::check('create goods receipt');
                         $vendorReplStatus = $gr->vendor_replacement_status ?? 'none';
-                        $showVendorReplPanel = !empty($gr->is_claim_required) || $totalClaimQty > 0 || $vendorReplStatus !== 'none' || !empty($gr->parent_gr_id);
+                        $showVendorReplPanel = !empty($gr->is_claim_required) || $totalFailedQty > 0 || ($totalUndeliveredQty > 0 && $replPoOpen) || $vendorReplStatus !== 'none' || !empty($gr->parent_gr_id);
                         $vendorReplBadge = match ($vendorReplStatus) {
                             'purchasing_contacted' => ['warning text-dark', __('จัดซื้อประสานผู้ขายแล้ว')],
                             'vendor_reshipped' => ['info text-dark', __('ผู้ขายจัดส่งสินค้าทดแทนแล้ว')],
-                            'resolved' => ['success', __('รับสินค้าทดแทนครบถ้วนแล้ว')],
+                            'resolved' => ['success', __('รับของที่ค้างครบแล้ว')],
                             default => ['secondary', __('รอจัดซื้อประสานผู้ขาย')],
                         };
                     @endphp
@@ -166,15 +169,19 @@
                             <div class="wh-3way-header">
                                 <h5 class="wh-3way-title">
                                     <i class="ti ti-truck-return text-warning"></i>
-                                    {{ __('ติดตามการส่งคืนและรับสินค้าทดแทนจากผู้ขาย') }}
+                                    {{ __('ติดตามของค้างส่ง ส่งคืน และรับสินค้าทดแทนจากผู้ขาย') }}
                                 </h5>
                                 <span class="badge bg-{{ $vendorReplBadge[0] }}">{{ $vendorReplBadge[1] }}</span>
                             </div>
                             <div class="wh-3way-body">
                                 <div class="wh-summary-strip mb-3">
                                     <div class="wh-kv-item">
-                                        <div class="wh-kv-label">{{ __('จำนวนที่แจ้งเคลม / ส่งคืน') }}</div>
-                                        <div class="wh-kv-value wh-num">{{ number_format($totalClaimQty, 0) }}</div>
+                                        <div class="wh-kv-label">{{ __('ไม่ผ่านตรวจ (ส่งคืน/เปลี่ยน)') }}</div>
+                                        <div class="wh-kv-value wh-num">{{ number_format($totalFailedQty, 0) }}</div>
+                                    </div>
+                                    <div class="wh-kv-item">
+                                        <div class="wh-kv-label">{{ __('ค้างส่ง') }}</div>
+                                        <div class="wh-kv-value wh-num">{{ number_format($totalUndeliveredQty, 0) }}</div>
                                     </div>
                                     <div class="wh-kv-item">
                                         <div class="wh-kv-label">{{ __('วันที่ผู้ขายส่งทดแทน') }}</div>
@@ -219,11 +226,6 @@
                                                         <i class="ti ti-truck-delivery me-1"></i>{{ __('ผู้ขายจัดส่งสินค้าทดแทนแล้ว') }}
                                                     </button>
                                                 @endif
-                                                @if ($gr->purchase_order_id)
-                                                    <a href="{{ route('goods-receipt.create-from-po', ['po_id' => $gr->purchase_order_id, 'parent_gr_id' => $gr->id]) }}" class="btn btn-outline-success btn-sm">
-                                                        <i class="ti ti-package-import me-1"></i>{{ __('เปิดใบรับของทดแทน (GR ใหม่)') }}
-                                                    </a>
-                                                @endif
                                             </div>
                                         </form>
                                     </div>
@@ -231,6 +233,11 @@
                                     <div class="alert alert-light border mb-0 text-muted small">
                                         <i class="ti ti-lock me-1"></i>{{ __('รอฝ่ายจัดซื้อประสานผู้ขายเพื่อส่งสินค้าทดแทน') }}
                                     </div>
+                                @endif
+                                @if ($canOpenReplacementGr && $vendorReplStatus !== 'resolved')
+                                    <a href="{{ route('goods-receipt.create-from-po', ['po_id' => $gr->purchase_order_id, 'parent_gr_id' => $gr->id]) }}" class="btn btn-outline-success btn-sm mt-3">
+                                        <i class="ti ti-package-import me-1"></i>{{ __('เปิดใบรับของทดแทน/ค้างส่ง (GR ใหม่)') }}
+                                    </a>
                                 @endif
                             </div>
                         </div>

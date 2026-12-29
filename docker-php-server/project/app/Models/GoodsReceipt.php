@@ -20,6 +20,7 @@ class GoodsReceipt extends Model
         'received_by',
         'warehouse_id',
         'notes',
+        'discrepancy_reason',
         'status',
         'signed_attachment',
         'receiver_signature',
@@ -104,6 +105,12 @@ class GoodsReceipt extends Model
     public function parentReceipt()
     {
         return $this->belongsTo(self::class, 'parent_gr_id');
+    }
+
+    /** จำนวนที่ต้องติดตามผู้ขาย ทั้งของไม่ผ่านตรวจและของค้างส่ง */
+    public function outstandingQty(): float
+    {
+        return (float) $this->items->sum(fn ($i) => $i->undeliveredQty() + (float) $i->claim_qty + (float) $i->quarantine_qty);
     }
 
     public function getTotalReceivedAttribute(): float

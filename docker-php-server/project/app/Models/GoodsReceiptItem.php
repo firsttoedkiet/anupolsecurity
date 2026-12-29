@@ -30,6 +30,12 @@ class GoodsReceiptItem extends Model
         return $this->belongsTo(PurchaseOrderItem::class);
     }
 
+    /** จำนวนที่ผู้ขายยังไม่ส่งในใบรับนี้ ไม่รวมของที่ส่งแล้วแต่ไม่ผ่านตรวจ */
+    public function undeliveredQty(): float
+    {
+        return max(0, (float) $this->backorder_qty - (float) $this->claim_qty - (float) $this->quarantine_qty);
+    }
+
     public function getAmountAttribute(): float
     {
         return (float) ($this->received_quantity * $this->unit_price);

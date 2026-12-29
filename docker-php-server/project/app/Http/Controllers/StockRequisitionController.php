@@ -23,7 +23,6 @@ use App\Services\WarehouseApprovalGuardService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -614,25 +613,6 @@ class StockRequisitionController extends Controller
                     $req->delivery_method
                 );
 
-                foreach ($updated->items as $item) {
-                    $fresh = $item->stockItem?->fresh();
-                    $minStock = (int) ($fresh?->min_stock ?? 0);
-                    if ($fresh && $minStock > 0 && (int) $fresh->quantity <= $minStock) {
-                        $this->notifyUsersByPermissions(
-                            $pid,
-                            ['manage stock', 'create purchase request'],
-                            __('แจ้งเตือนสต็อกต่ำกว่าจุดสั่งซื้อ: :name', ['name' => $fresh->name]),
-                            __('สินค้า :code :name คงเหลือ :qty (ขั้นต่ำ :min) แนะนำให้สร้างใบขอซื้อ (PR)', [
-                                'code' => $fresh->equipment_code,
-                                'name' => $fresh->name,
-                                'qty' => (int) $fresh->quantity,
-                                'min' => (int) $fresh->min_stock,
-                            ]),
-                            route('purchase-request.create')
-                        );
-                    }
-                }
-
                 return redirect()->route('stock-requisition.show', encrypt($updated->id))->with('success', __('จ่ายสินค้าเรียบร้อย'));
             } catch (InvalidArgumentException $e) {
                 return redirect()->back()->with('error', $e->getMessage());
@@ -743,6 +723,7 @@ class StockRequisitionController extends Controller
             $pr->requester_id = \Auth::id();
             $pr->requester_name = \Auth::user()->name;
             $pr->request_date = now()->toDateString();
+            $pr->purchase_reason = __('ของในคลังไม่พอสำหรับเปิดหน่วยงานใหม่');
             $pr->is_vat_applicable = false;
             $pr->status = 'draft';
             $pr->parent_id = $pid;
@@ -767,41 +748,6 @@ class StockRequisitionController extends Controller
 
         return redirect()->route('purchase-request.show', encrypt($pr->id))
             ->with('success', __('สร้างใบขอซื้อ (PR) สำหรับส่วนที่ขาดเรียบร้อย: :ref', ['ref' => $pr->reference_no]));
-    }
-
-    /**
-     * Send safe in-app notifications without ever blocking warehouse workflows.
-     *
-     * @param array<int, string> $permissions
-     */
-    protected function notifyUsersByPermissions(int $parentId, array $permissions, string $title, string $message, ?string $link = null): void
-    {
-        try {
-            $recipients = User::query()
-                ->where(function ($q) use ($parentId) {
-                    $q->where('parent_id', $parentId)->orWhere('id', $parentId);
-                })
-                ->get()
-                ->filter(function (User $u) use ($permissions) {
-                    foreach ($permissions as $perm) {
-                        if ($u->can($perm)) {
-                            return true;
-                        }
-                    }
-                    return false;
-                });
-
-            $notifier = app(\App\Services\Warehouse\WarehouseNotifier::class);
-            foreach ($recipients as $user) {
-                $notifier->send((int) $user->id, $title, $message, $link);
-            }
-        } catch (\Throwable $e) {
-            Log::warning('warehouse.notification.failed', [
-                'parent_id' => $parentId,
-                'title' => $title,
-                'error' => $e->getMessage(),
-            ]);
-        }
     }
 
     public function receive($id)

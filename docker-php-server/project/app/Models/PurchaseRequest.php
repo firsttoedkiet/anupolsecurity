@@ -21,6 +21,7 @@ class PurchaseRequest extends Model
         'stock_requisition_id',
         'requester_name',
         'request_date',
+        'purchase_reason',
         'is_vat_applicable',
         'status',
         'signed_attachment',

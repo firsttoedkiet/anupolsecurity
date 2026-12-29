@@ -342,6 +342,7 @@ class WarehouseDashboardService
             $pr->requester_id = $userId;
             $pr->requester_name = $user?->name ?? 'System';
             $pr->request_date = now()->toDateString();
+            $pr->purchase_reason = trim((string) $notes) ?: __('สต็อกถึงระดับแจ้งเตือน คงเหลือ :qty ขั้นต่ำ :min', ['qty' => (int) $stockItem->quantity, 'min' => (int) $stockItem->min_stock]);
             $pr->is_vat_applicable = false;
             $pr->status = 'draft';
             $pr->parent_id = (int) $lockedAlert->parent_id;

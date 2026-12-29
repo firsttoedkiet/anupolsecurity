@@ -45,6 +45,8 @@ class GoodsReceiptService
                 $this->assertWithinPurchaseOrder($lockedPo, $lockedGr->items->map(fn ($i) => $i->getAttributes())->all());
             }
 
+            $this->assertFailureExplained($lockedGr->items->map(fn ($i) => $i->getAttributes())->all(), $lockedGr->discrepancy_reason);
+
             $sortedItems = $lockedGr->items->sortBy('stock_item_id')->values();
             foreach ($sortedItems as $gri) {
                 if ($gri->stock_item_id && $gri->received_quantity > 0) {
@@ -81,7 +83,7 @@ class GoodsReceiptService
                 $parentGr = GoodsReceipt::where('parent_id', $lockedGr->parent_id)
                     ->lockForUpdate()
                     ->find((int) $lockedGr->parent_gr_id);
-                $claimed = $parentGr ? (float) $parentGr->items()->sum('claim_qty') : 0.0;
+                $claimed = $parentGr ? $parentGr->outstandingQty() : 0.0;
                 $replaced = (float) GoodsReceiptItem::whereHas('goodsReceipt', fn ($q) => $q
                     ->where('parent_gr_id', (int) $lockedGr->parent_gr_id)
                     ->where('status', 'received'))->sum('received_quantity');
@@ -102,6 +104,7 @@ class GoodsReceiptService
                     ->find($lockedGr->purchase_order_id);
 
                 if ($po && $po->isFullyReceived()) {
+                    $this->resolveVendorFollowUps($po);
                     $this->closeFullyReceived($po, $userId);
                 }
                 if ($po) {
@@ -111,6 +114,30 @@ class GoodsReceiptService
 
             return $lockedGr;
         }, 3);
+    }
+
+    /**
+     * ของไม่ผ่านตรวจต้องมีเหตุผล เพื่อให้จัดซื้อใช้ประสานผู้ขาย
+     *
+     * @param array<int, array<string, mixed>> $rows
+     */
+    public function assertFailureExplained(array $rows, ?string $reason): void
+    {
+        $failed = array_sum(array_map(fn ($row) => (float) ($row['claim_qty'] ?? 0) + (float) ($row['quarantine_qty'] ?? 0), $rows));
+        if ($failed > 0 && trim((string) $reason) === '') {
+            throw new InvalidArgumentException(__('มีของไม่ผ่านตรวจรับ กรุณาระบุเหตุผลรับของไม่ครบ/ผิดรายการ'));
+        }
+    }
+
+    /** ของครบตามใบสั่งซื้อแล้ว ปิดการติดตามผู้ขายของใบรับทุกใบในใบสั่งซื้อนี้ */
+    protected function resolveVendorFollowUps(PurchaseOrder $po): void
+    {
+        GoodsReceipt::with('items')
+            ->where('purchase_order_id', $po->id)
+            ->where('status', 'received')
+            ->get()
+            ->filter(fn ($gr) => $gr->vendor_replacement_status !== 'resolved' && $gr->outstandingQty() > 0)
+            ->each(fn ($gr) => $gr->forceFill(['vendor_replacement_status' => 'resolved'])->save());
     }
 
     /** แจ้งใบเบิกที่รอของและการเงินเมื่อมีของผ่านตรวจ และแจ้งจัดซื้อเมื่อมีของไม่ผ่าน */
@@ -127,7 +154,20 @@ class GoodsReceiptService
                 (int) $gr->parent_id,
                 ['create purchase order'],
                 'ของไม่ผ่านตรวจรับ: ' . $gr->reference_no,
-                'PO ' . $po->reference_no . ' มีของไม่ผ่านตรวจรับ: ' . $list . ' กรุณาประสานผู้ขายส่งคืนหรือเปลี่ยน',
+                'PO ' . $po->reference_no . ' มีของไม่ผ่านตรวจรับ: ' . $list . ' เหตุผล: ' . $gr->discrepancy_reason . ' กรุณาประสานผู้ขายส่งคืนหรือเปลี่ยน',
+                $grUrl,
+                'goods_receipt',
+                (int) $gr->id
+            );
+        }
+        $undelivered = $po->isFullyReceived() ? collect() : $gr->items->filter(fn ($i) => $i->undeliveredQty() > 0);
+        if ($undelivered->isNotEmpty()) {
+            $list = $undelivered->map(fn ($i) => $i->item_name . ' ' . $i->undeliveredQty() . ' ' . $i->unit)->implode(', ');
+            $notifier->sendToPermissions(
+                (int) $gr->parent_id,
+                ['create purchase order'],
+                'ผู้ขายส่งของไม่ครบ: ' . $gr->reference_no,
+                'PO ' . $po->reference_no . ' ค้างส่ง: ' . $list . ' กรุณาประสานผู้ขายส่งเพิ่ม',
                 $grUrl,
                 'goods_receipt',
                 (int) $gr->id

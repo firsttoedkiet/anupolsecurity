@@ -95,6 +95,10 @@
                         <span class="paper-label">{{ __('ภาษีมูลค่าเพิ่ม (VAT)') }}</span>
                         <div class="paper-input fixed-medium">{{ $pr->is_vat_applicable ? __('มี VAT') : __('ไม่มี VAT') }}@if ($pr->is_vat_applicable) ({{ number_format((float) config('vat.rate', 0.07) * 100, 0) }}%)@endif</div>
                     </div>
+                    <div class="paper-row">
+                        <span class="paper-label">{{ __('เหตุผลในการจัดซื้อ') }}</span>
+                        <div class="paper-input">{{ $pr->purchase_reason ?: '-' }}</div>
+                    </div>
 
                     <table class="table table-bordered mt-3" style="font-size: 12px;">
                         <thead>

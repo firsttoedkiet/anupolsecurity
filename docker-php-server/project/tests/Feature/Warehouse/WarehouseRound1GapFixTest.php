@@ -31,6 +31,8 @@ use Tests\TestCase;
 
 class WarehouseRound1GapFixTest extends TestCase
 {
+    use ExplainsVariance;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -274,7 +276,7 @@ class WarehouseRound1GapFixTest extends TestCase
             }
 
             // Stage 4 Warehouse intake receives -2ND (+2)
-            $intaken = $svc->warehouseIntake($approved, 30);
+            $intaken = $svc->warehouseIntake($approved, 30, 2, 'usable');
             $this->assertSame('received', $intaken->warehouse_intake_status);
             $secondHandId = $intaken->second_hand_stock_item_id;
             $this->assertSame(2, (int) StockItem::findOrFail($secondHandId)->quantity);
@@ -290,7 +292,7 @@ class WarehouseRound1GapFixTest extends TestCase
             $this->assertNull($resubmitted->employee_agreed);
             $reagreed = $svc->recordEmployeeAgreement($resubmitted, true, 'Employee agreed to revised 40% rate');
             $reapproved = $svc->approveBuyback($reagreed, 20);
-            $reintaken = $svc->warehouseIntake($reapproved, 30);
+            $reintaken = $svc->warehouseIntake($reapproved, 30, 2, 'usable');
             $this->assertSame(2, (int) StockItem::findOrFail($reintaken->second_hand_stock_item_id)->quantity);
 
             // รายการเก่าที่เคยกดหักกลบ ต้องระบุรายละเอียดก่อนจ่าย และจ่ายซ้ำไม่ได้
@@ -364,7 +366,7 @@ class WarehouseRound1GapFixTest extends TestCase
             $counted = $countService->recordCount($count, [
                 $countItem->id => ['counted_qty' => 18, 'adjustment_reason' => '2 missing'],
             ], 20);
-            $step2 = $countService->verifyStep2($counted, 30);
+            $step2 = $countService->verifyStep2($this->explain($counted, 20), 30);
             $held = $countService->holdAdjustment($step2, 40, 'Checking recent requisitions');
             $this->assertSame('on_hold', $held->status);
 

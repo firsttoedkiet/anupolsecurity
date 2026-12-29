@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\StockCount;
 use App\Models\StockItem;
 use App\Models\StockMovement;
+use App\Models\StockRequisition;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\StockCountService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
@@ -101,10 +103,21 @@ class StockCountController extends Controller
         $validated = $request->validate([
             'warehouse_id' => 'required|exists:warehouses,id',
             'count_date' => 'required|date',
+            'count_time' => 'nullable|date_format:H:i',
             'warehouse_keeper_id' => 'nullable|exists:users,id',
             'stock_item_ids' => 'nullable|array',
             'stock_item_ids.*' => 'integer',
         ]);
+
+        $cutoffAt = now();
+        if (!empty($validated['count_time'])) {
+            $cutoffAt = Carbon::parse($validated['count_date'] . ' ' . $validated['count_time']);
+            // เผื่อเวลาที่ใช้กรอกฟอร์ม เวลาที่ผ่านไปไม่นานถือเป็นตัดยอดทันที
+            if ($cutoffAt->lt(now()->subMinutes(30))) {
+                return redirect()->back()->with('error', __('เวลาตัดยอดต้องไม่ย้อนหลัง เพราะคลังอาจมีรับ–จ่ายไปแล้ว'))->withInput();
+            }
+            $cutoffAt = $cutoffAt->max(now());
+        }
 
         try {
             $count = $this->stockCountService->createCount(
@@ -114,7 +127,8 @@ class StockCountController extends Controller
                 (int) parentId(),
                 (int) Auth::id(),
                 true, // Flow 04: ระงับรับ–จ่ายจนปิดใบนับ เพื่อให้ผลนับเทียบกับยอด ณ เวลาตัดยอด
-                array_map('intval', $validated['stock_item_ids'] ?? [])
+                array_map('intval', $validated['stock_item_ids'] ?? []),
+                $cutoffAt
             );
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage())->withInput();
@@ -133,7 +147,7 @@ class StockCountController extends Controller
             abort(404);
         }
 
-        $stockCount->load(['warehouse', 'warehouseKeeper', 'counter', 'verifier', 'approver', 'holder', 'accountant', 'items.stockItem']);
+        $stockCount->load(['warehouse', 'warehouseKeeper', 'counter', 'verifier', 'approver', 'holder', 'accountant', 'faultyRequisition', 'varianceExplainer', 'items.stockItem']);
 
         $varianceItems = $stockCount->items->filter(
             fn ($it) => $it->counted_qty !== null && (int) $it->diff_qty !== 0
@@ -141,8 +155,15 @@ class StockCountController extends Controller
         $hasVariance = $varianceItems->isNotEmpty();
 
         $varianceMovements = collect();
+        $varianceRequisitions = collect();
         $varianceStockItemIds = $varianceItems->pluck('stock_item_id')->unique()->values()->all();
         if (!empty($varianceStockItemIds)) {
+            $varianceRequisitions = StockRequisition::where('parent_id', parentId())
+                ->whereIn('status', ['approved', 'partially_disbursed', 'disbursed', 'completed'])
+                ->whereHas('items', fn ($q) => $q->whereIn('stock_item_id', $varianceStockItemIds))
+                ->orderByDesc('id')
+                ->limit(50)
+                ->pluck('requisition_no', 'id');
             $varianceMovements = StockMovement::with(['stockItem', 'stockRequisition', 'goodsReceipt', 'creator'])
                 ->where('parent_id', parentId())
                 ->whereIn('stock_item_id', $varianceStockItemIds)
@@ -156,7 +177,7 @@ class StockCountController extends Controller
         $canRecordAccounting = $this->canRecordAccounting();
         $canViewCost = $canRecordAccounting || Auth::user()->can('view stock cost price');
 
-        return view('stock-count.show', compact('stockCount', 'hasVariance', 'varianceMovements', 'canRecordAccounting', 'canViewCost'));
+        return view('stock-count.show', compact('stockCount', 'hasVariance', 'varianceMovements', 'varianceRequisitions', 'canRecordAccounting', 'canViewCost'));
     }
 
     public function countForm($id)

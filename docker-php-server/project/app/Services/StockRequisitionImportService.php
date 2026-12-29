@@ -253,6 +253,8 @@ class StockRequisitionImportService
                 $req->purpose = $purposeKey;
                 $req->purpose_other = $purposeKey === 'other' ? $purposeOther : null;
                 $req->warehouse_id = $warehouse->id;
+                $req->billing_type = $purposeKey === 'new_unit' ? 'no_charge' : 'chargeable';
+                $req->is_payroll_deductible = $purposeKey !== 'new_unit';
                 $req->status = 'draft';
                 $req->parent_id = $parentId;
                 $req->created_by = $actor->id;

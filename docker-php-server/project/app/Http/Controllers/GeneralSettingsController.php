@@ -79,7 +79,7 @@ class GeneralSettingsController extends Controller
         $parentId = parentId();
         $fillable = (new GeneralSetting)->getFillable();
         // คอลัมน์ JSON catalog ตั้งตรงไม่ได้ — ให้ผ่าน *_rows ด้านล่างเท่านั้น (กัน POST ค่ามั่วเข้า DB)
-        $catalogKeys = ['leave_types', 'banks', 'document_types', 'holidays', 'holiday_work_positions', 'account_types', 'payment_methods', 'work_days', 'work_hours', 'line_alert_levels', 'twofa_required_roles', 'holiday_pay_rules'];
+        $catalogKeys = ['leave_types', 'banks', 'document_types', 'holidays', 'holiday_work_positions', 'account_types', 'payment_methods', 'work_days', 'work_hours', 'line_alert_levels', 'twofa_required_roles', 'holiday_pay_rules', 'place_types', 'lead_channels'];
         $data = [];
         foreach ($fillable as $key) {
             if ($key === 'parent_id' || in_array($key, $catalogKeys, true)) {
@@ -159,6 +159,19 @@ class GeneralSettingsController extends Controller
         if ($request->has('work_hours_rows')) {
             $clean = \App\Support\WorkScheduleCatalog::normalizeList((array) $request->input('work_hours_rows'));
             $data['work_hours'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
+        }
+
+        // TOR SYS-17.5: ประเภทสถานที่ (list of strings; "อื่นๆ" ระบบเติมเองเสมอ) — ล้าง = คืน default
+        if ($request->has('place_types_rows')) {
+            $clean = \App\Support\PlaceTypeCatalog::normalizeList((array) $request->input('place_types_rows'));
+            $data['place_types'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
+        }
+
+        // TOR SYS-17.5: แหล่งที่มาลูกค้า (value/label) — ล้าง = คืน default 8 ช่องทาง
+        if ($request->has('lead_channels_rows')) {
+            $rows = $request->input('lead_channels_rows');
+            $clean = \App\Support\LeadChannelCatalog::normalizeRows(is_array($rows) ? $rows : []);
+            $data['lead_channels'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
         }
 
         // TOR SYS-05: รายการวันหยุด — ล้างทั้งหมด = ไม่มีวันหยุดตั้งไว้

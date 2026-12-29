@@ -176,7 +176,7 @@ class ClientController extends Controller
                         'code' => 'LD-' . str_pad((string) $lead->id, 4, '0', STR_PAD_LEFT),
                         'contact' => (string) ($lead->name ?: '-'),
                         'phone' => (string) ($lead->phone ?: '-'),
-                        'channel_or_zone' => (string) __($pipelineData['channelOptions'][$chKey] ?? $chKey),
+                        'channel_or_zone' => (string) \App\Support\LeadChannelCatalog::label($chKey),
                         'status_label' => (string) __($pipelineData['statusOptions'][$stVal] ?? $stVal),
                         'status_badge' => $stBadge,
                         'created_at' => $lead->created_at,

@@ -560,6 +560,77 @@
         </div>
 
         <div class="col-sm-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5>{{ __('ประเภทสถานที่สำรวจ') }}</h5>
+                    <small class="text-muted">{{ __('รายการกลางสำหรับเลือกประเภทสถานที่ในฟอร์มสำรวจและใบเสนอราคา — เพิ่ม-ลบ-แก้ชื่อได้สูงสุด 15 รายการ; ล้างทั้งหมด = คืนค่าเริ่มต้น และตัวเลือก "อื่นๆ" มีเสมอ') }}</small>
+                </div>
+                <div class="card-body">
+                    @php
+                        $placeTypeNames = json_decode((string) ($settings['place_types'] ?? ''), true);
+                        if (! is_array($placeTypeNames) || $placeTypeNames === []) {
+                            $placeTypeNames = \App\Support\PlaceTypeCatalog::DEFAULTS;
+                        }
+                    @endphp
+                    <div id="place-type-rows" class="row">
+                        @foreach ($placeTypeNames as $placeTypeName)
+                            <div class="col-md-6 mb-2 catalog-row d-flex gap-2">
+                                <input type="text" name="place_types_rows[]" value="{{ $placeTypeName }}" class="form-control" maxlength="60">
+                                <button type="button" class="btn btn-outline-danger btn-sm catalog-remove flex-shrink-0">{{ __('ลบ') }}</button>
+                            </div>
+                        @endforeach
+                    </div>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-catalog-add="place-type-rows"
+                        data-row-template='{"name":"place_types_rows","type":"textlist","maxlength":60}'>
+                        <i class="ti ti-plus align-text-bottom"></i> {{ __('เพิ่มประเภทสถานที่') }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5>{{ __('แหล่งที่มาของลูกค้า (Lead Channels)') }}</h5>
+                    <small class="text-muted">{{ __('รายการกลางสำหรับช่องทางที่ลูกค้าเข้ามาติดต่อ — เพิ่ม-ลบ-แก้ชื่อได้สูงสุด 20 รายการ ตัวอักษรย่อต้องเป็น a-z0-9_- ความยาว 2-30; ล้างทั้งหมด = คืนค่าเริ่มต้น 8 ช่องทาง และข้อมูลเก่าที่ช่องทางถูกนำออกแล้วยังแสดงชื่อเดิมได้') }}</small>
+                </div>
+                <div class="card-body">
+                    @php
+                        $leadChannelRows = json_decode((string) ($settings['lead_channels'] ?? ''), true);
+                        if (! is_array($leadChannelRows) || $leadChannelRows === []) {
+                            $leadChannelRows = array_map(
+                                fn ($v, $l) => ['value' => $v, 'label' => $l],
+                                array_keys(\App\Support\LeadChannelCatalog::DEFAULTS),
+                                array_values(\App\Support\LeadChannelCatalog::DEFAULTS)
+                            );
+                        }
+                    @endphp
+                    <div id="lead-channel-rows" data-next-idx="{{ count($leadChannelRows) }}">
+                        @foreach ($leadChannelRows as $row)
+                            <div class="row g-2 mb-2 catalog-row">
+                                <div class="col-md-4">
+                                    <input type="text" name="lead_channels_rows[{{ $loop->index }}][value]" value="{{ $row['value'] ?? '' }}"
+                                        class="form-control" placeholder="{{ __('เช่น agent') }}" maxlength="30">
+                                </div>
+                                <div class="col-md-6">
+                                    <input type="text" name="lead_channels_rows[{{ $loop->index }}][label]" value="{{ $row['label'] ?? '' }}"
+                                        class="form-control" placeholder="{{ __('ชื่อที่แสดง เช่น ตัวแทนจำหน่าย') }}" maxlength="60">
+                                </div>
+                                <div class="col-md-2 d-grid">
+                                    <button type="button" class="btn btn-outline-danger btn-sm catalog-remove">{{ __('ลบ') }}</button>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-catalog-add="lead-channel-rows"
+                        data-row-template='{"name":"lead_channels_rows","valuePlaceholder":"{{ __('เช่น agent') }}","labelPlaceholder":"{{ __('ชื่อที่แสดง เช่น ตัวแทนจำหน่าย') }}"}'>
+                        <i class="ti ti-plus align-text-bottom"></i> {{ __('เพิ่มช่องทาง') }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-12">
             <div class="text-end">
                 {{ Form::submit(__('Save'), ['class' => 'btn btn-secondary btn-rounded']) }}
             </div>

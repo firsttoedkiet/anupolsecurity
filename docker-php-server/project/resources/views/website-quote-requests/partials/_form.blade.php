@@ -1,7 +1,7 @@
 @php
     /** @var \App\Models\WebsiteQuoteRequest|null $quoteRequest */
     $q = $quoteRequest ?? null;
-    $placeTypes = \App\Models\WebsiteQuoteRequest::PLACE_TYPES;
+    $placeTypes = \App\Support\PlaceTypeCatalog::options();
     $presetPlaceTypes = array_diff_key($placeTypes, ['อื่นๆ' => '']);
     $rawPlaceType = (string) old('place_type', $q?->place_type ?? '');
     $isOtherPlaceType = $rawPlaceType === 'อื่นๆ' || ($rawPlaceType !== '' && !array_key_exists($rawPlaceType, $presetPlaceTypes));

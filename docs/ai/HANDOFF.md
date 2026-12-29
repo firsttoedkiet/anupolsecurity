@@ -4,6 +4,14 @@
 
 ## รายการล่าสุด
 
+### 2026-12-29 — SYS-17.5 (ต่อ): "ประเภทสถานที่สำรวจ" และ "แหล่งที่มาลูกค้า" เป็น catalog กลาง — ทำโดย subagent, ตรวจซ้ำโดยหลักแล้ว
+
+- **สถานะ** โค้ด+migration+เทสต์เสร็จบน branch `development` ยังไม่ขึ้น Dev/Production (deploy ต้องรัน `php artisan migrate` — เพิ่ม `general_settings.place_types`, `general_settings.lead_channels`)
+- **เหตุผล** ต่อจาก 3 catalog แรก — สองรายการนี้ยัง hardcode: `WebsiteQuoteRequest::PLACE_TYPES` (ฟอร์ม website quote / แบบสำรวจ / client picker) และ `MarketingPipelineController::CHANNEL_LABELS_TH` (ตัวกรอง+ฟอร์ม follow-up+การแสดงผลของ pipeline)
+- **จุดในโค้ด** [PlaceTypeCatalog](../../docker-php-server/project/app/Support/PlaceTypeCatalog.php) แบบ list of strings เหมือน work_days (ค่าไทยตรง ๆ ตัดว่าง/ซ้ำ/เกิน 60 สูงสุด 15) — จุดพิเศษ: เติม "อื่นๆ" sentinel กลับเสมอแม้ผู้ดูแลลบ เพราะสามฟอร์มใช้ค่านี้เป็นตัวเปิดช่องกรอกเอง · [LeadChannelCatalog](../../docker-php-server/project/app/Support/LeadChannelCatalog.php) แบบ value/label (value a-z0-9_- 2–30, สูงสุด 20, default = 8 ช่องทางเดิม) — `label()` ถอยลำดับ catalog → ชื่อไทย legacy → ค่าดิบ ทำให้ lead เก่าที่ช่องทางถูกถอดยังแสดงได้ แต่ dropdown/ตัวกรองไม่เอาค่าที่ลบกลับเข้ามาปน (จงใจ) · จุดแสดงผล 5 แห่ง (pipeline index/show ×3, clients index, ClientController) เปลี่ยนเป็น `label()`; `thaiChannelOptions()` ใช้ catalog; สอง constant เดิมทำ @deprecated เก็บไว้เป็นเอกสาร · การ์ดใหม่ 2 ใบใน general-settings (`place_types_rows` textlist / `lead_channels_rows` value+label) + blacklist `$catalogKeys`
+- **การตรวจสอบ** [PlaceTypeLeadChannelCatalogTest](../../docker-php-server/project/tests/Feature/PlaceTypeLeadChannelCatalogTest.php) 12 เทสต์ 38 assertions ผ่าน (default ตรงของเดิม, บันทึก/ล้างจากหน้าจอ, แถวเสียถูกข้าม, POST JSON ตรงถูกบล็อก, "อื่นๆ" มีเสมอ, ฟอร์ม render ค่าใหม่, label fallback, cap) · regression `(Pipeline|SiteSurvey|WorkScheduleCatalog|AccountTypeCatalog|GeneralSettings|HolidayPayTest)` 30 เคสผ่านหมด · agent พิสูจน์ baseline ชุดใหญ่ `(Pipeline|SiteSurvey|Marketing|...)` 105 เคส: ล้ม 3 = ชื่อเดิมกับก่อนแก้ (stash เทียบแล้ว) · `php -l`, `migrate`, `view:cache`, สแกนอักษรแปลกผ่านหมด
+- **ทำต่อ** ลิสต์ hardcode ที่เหลือของ 17.5: deal stage (ผูก workflow หลายจุด — ต้องออกแบบก่อน) และ requisition purposes/delivery (ทีมอีกสายแก้ไฟล์คลังต่อเนื่อง — รอของนิ่ง); หลัง deploy ให้เจ้าของตั้งรายการจริงบน Dev แล้วลองฟอร์มสำรวจ/ตัวกรอง pipeline ด้วยมือ
+
 ### 2026-12-29 — SYS-05.7 ค่าจ้างเมื่อทำงานในวันหยุด (ค่าแนะนำบนสลิป + ตัวคูณตั้งได้) — ทำโดย subagent, ตรวจซ้ำโดยหลักแล้ว
 
 - **สถานะ** เสร็จบน branch `development` commit พร้อม push — เฉพาะเว็บ; ป้ายในแอปมือถือเป็นอีก repo ยังไม่ทำ (deploy ต้องรัน `php artisan migrate` — เพิ่ม `general_settings.holiday_pay_rules`)

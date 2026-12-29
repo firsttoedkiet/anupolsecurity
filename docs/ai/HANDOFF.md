@@ -4,6 +4,14 @@
 
 ## รายการล่าสุด
 
+### 2026-12-30 — ลายเซ็นผู้เบิก และรายการขอขายคืนชุด
+
+- **สถานะ** push และขึ้น Dev แล้ว ไม่มี migration Production ไม่ได้แตะ
+- **ผู้เบิก** ช่องผู้เบิกแสดงลายเซ็นเมื่อผู้เบิกส่งใบเอง ถ้าคนอื่นบันทึกแทนหรือไม่ได้ตั้งลายเซ็นไว้จะแสดงชื่อ แทนกติกาเดิมที่แสดงชื่อเสมอ และปิดข้อที่รอตัดสินใจในรายการถัดไป จุดแก้คือ [RequisitionSigners](../../docker-php-server/project/app/Services/Warehouse/RequisitionSigners.php)
+- **ขอขายคืนชุด** หน้าเว็บและ `GET /api/uniform-return/eligible-items` แสดงเฉพาะรายการที่ยังคืนได้ ผ่าน `getReturnableLines()` ใน [UniformReturnService](../../docker-php-server/project/app/Services/UniformReturnService.php) API เพิ่มฟิลด์ `returnable_qty` ส่วน `quantity` ยังหมายถึงจำนวนที่เบิก หน้าเว็บแสดงจำนวนที่คืนได้อีก แอปมือถือยังไม่แสดงตัวเลขนี้
+- **การตรวจสอบ** `tests/Feature/Warehouse` ผ่าน 225 ข้อ 2,192 assertions และ `MarketingWarehouseFixSpecTest` ผ่าน 8 ข้อ
+- **ค้างอยู่** ใบ REQ-2569-00144 บน Dev ที่สคริปต์ทดสอบกดจ่ายผิดใบ ยังไม่ได้แก้คืน
+
 ### 2026-12-30 — เดิน E2E เรื่องลายเซ็นบน Dev
 
 - **สถานะ** เดินบน Dev ที่ `8fa979e9` ด้วยบัญชีทดสอบ ไม่ได้แก้โค้ด Production ไม่ได้แตะ

@@ -16,7 +16,7 @@
             <div class="card">
                 <div class="card-header"><h5 class="mb-0">{{ __('ขอขายคืนชุด') }}</h5></div>
                 @if ($history->isEmpty())
-                    <div class="card-body text-muted">{{ __('ไม่พบชุดที่คุณเคยเบิก ถ้าได้รับชุดก่อนเริ่มใช้ระบบ กรุณาติดต่อคลัง') }}</div>
+                    <div class="card-body text-muted">{{ __('ไม่มีชุดที่ขายคืนได้ ถ้าได้รับชุดก่อนเริ่มใช้ระบบ กรุณาติดต่อคลัง') }}</div>
                 @else
                     <form method="POST" action="{{ route('uniform-return.request-submit') }}" enctype="multipart/form-data">
                         @csrf
@@ -27,7 +27,7 @@
                                     <option value="">{{ __('-- เลือกสินค้า --') }}</option>
                                     @foreach ($history as $row)
                                         @php $key = $row['requisition_id'] . ':' . $row['stock_item_id']; @endphp
-                                        <option value="{{ $key }}" @selected(old('line') === $key)>{{ $row['item_name'] }} — {{ $row['requisition_no'] }} ({{ __('เบิก :qty', ['qty' => $row['quantity']]) }})</option>
+                                        <option value="{{ $key }}" @selected(old('line') === $key)>{{ $row['item_name'] }} — {{ $row['requisition_no'] }} ({{ __('เบิก :qty คืนได้อีก :left', ['qty' => $row['quantity'], 'left' => $row['returnable_qty']]) }})</option>
                                     @endforeach
                                 </select>
                             </div>

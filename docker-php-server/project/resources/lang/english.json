@@ -8771,5 +8771,7 @@
     "ถ้าผู้รับของกดยืนยันเอง ระบบใช้ลายเซ็นในโปรไฟล์ ถ้าไม่มีลายเซ็นจะแสดงชื่อแทน": "When the receiver confirms, the profile signature is used. Without a signature, the name is shown instead",
     "ไม่ต้องเซ็นก็ได้": "Signing here is optional.",
     "กรุณาเลือกผู้ตรวจสอบและฝ่ายจัดซื้อก่อนกดตรวจเสร็จสิ้น": "Please select the inspector and the purchasing officer before completing the inspection",
-    "ช่องที่เป็นชื่อคุณ ระบบใช้ลายเซ็นในโปรไฟล์ ช่องที่ไม่มีลายเซ็นจะแสดงชื่อแทน": "Your own slot uses your profile signature. Slots without a signature show the name instead"
+    "ช่องที่เป็นชื่อคุณ ระบบใช้ลายเซ็นในโปรไฟล์ ช่องที่ไม่มีลายเซ็นจะแสดงชื่อแทน": "Your own slot uses your profile signature. Slots without a signature show the name instead",
+    "เบิก :qty คืนได้อีก :left": "issued :qty, :left left to return",
+    "ไม่มีชุดที่ขายคืนได้ ถ้าได้รับชุดก่อนเริ่มใช้ระบบ กรุณาติดต่อคลัง": "You have no uniform to sell back. If you received it before this system was in use, please contact the warehouse."
 }

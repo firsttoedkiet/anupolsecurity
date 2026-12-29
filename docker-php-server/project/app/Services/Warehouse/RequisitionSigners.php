@@ -8,7 +8,8 @@ use App\Services\Warehouse\Concerns\BuildsSignerSlots;
 /**
  * ช่องลงนามของใบเบิก ใช้ร่วมกันทั้งหน้าใบเบิก หน้าพิมพ์ และใบส่งมอบ
  *
- * ผู้เบิกแสดงชื่อแทนลายเซ็น ช่องอื่นแสดงลายเซ็นของคนที่ทำรายการจริง ถ้าไม่ได้ตั้งลายเซ็นไว้จะใช้ชื่อแทน
+ * แสดงลายเซ็นของคนที่ทำรายการจริง ถ้าไม่ได้ตั้งลายเซ็นไว้จะใช้ชื่อแทน
+ * ผู้เบิกได้ลายเซ็นเมื่อเป็นคนส่งใบเอง ถ้าคนอื่นบันทึกแทนจะแสดงแค่ชื่อ
  */
 class RequisitionSigners
 {
@@ -21,9 +22,12 @@ class RequisitionSigners
         // ใบเก่าไม่มีผู้ส่งบันทึกไว้ ใช้ผู้สร้างใบ
         $recorder = $req->recorderSigner ?? $req->creator;
 
+        $recorderSlot = $this->person(__('ผู้บันทึก'), $req->recorder_signature, $recorder, $req->recorder_signed_at ?? $req->created_at);
+        $ownSignature = $recorder && (int) $recorder->id === (int) $req->requester_id ? $recorderSlot['src'] : null;
+
         $signers = [
-            'requester' => ['label' => __('ผู้เบิก'), 'src' => null, 'text' => $requesterName, 'name' => $requesterName, 'at' => $req->requisition_date ?? $req->created_at],
-            'recorder' => $this->person(__('ผู้บันทึก'), $req->recorder_signature, $recorder, $req->recorder_signed_at ?? $req->created_at),
+            'requester' => ['label' => __('ผู้เบิก'), 'src' => $ownSignature, 'text' => $ownSignature ? null : $requesterName, 'name' => $requesterName, 'at' => $req->requisition_date ?? $req->created_at],
+            'recorder' => $recorderSlot,
         ];
         if ($req->warehouse_checked_by) {
             $signers['staff'] = $this->person(__('เจ้าหน้าที่คลัง'), $req->warehouse_check_signature, $req->warehouseChecker, $req->warehouse_checked_at);

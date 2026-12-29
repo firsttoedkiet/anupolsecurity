@@ -47,7 +47,7 @@ class UniformReturnController extends Controller
         }
 
         $parentId = $this->resolveParentId($user);
-        $history = $this->uniformReturnService->getEmployeeRequisitionHistory((int) $user->id, $parentId);
+        $history = $this->uniformReturnService->getReturnableLines((int) $user->id, $parentId);
 
         return response()->json([
             'success' => true,

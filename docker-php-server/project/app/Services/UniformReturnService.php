@@ -182,6 +182,39 @@ class UniformReturnService
     }
 
     /**
+     * รายการที่พนักงานยังขอขายคืนได้ รวมสินค้าเดียวกันในใบเบิกเดียวกันเป็นบรรทัดเดียว ตัดรายการที่คืนครบแล้วออก
+     *
+     * @return \Illuminate\Support\Collection<int, array<string, mixed>>
+     */
+    public function getReturnableLines(int $employeeId, int $parentId): \Illuminate\Support\Collection
+    {
+        $key = fn ($requisitionId, $itemId) => $requisitionId . ':' . $itemId;
+        $returned = $this->countedReturns($employeeId, $parentId)
+            ->get(['source_requisition_id', 'stock_item_id', 'quantity'])
+            ->groupBy(fn ($row) => $key($row->source_requisition_id, $row->stock_item_id))
+            ->map(fn ($rows) => (int) $rows->sum('quantity'));
+
+        return collect($this->getEmployeeRequisitionHistory($employeeId, $parentId)->all())
+            ->groupBy(fn ($row) => $key($row['requisition_id'], $row['stock_item_id']))
+            ->map(function ($rows, $lineKey) use ($returned) {
+                $issued = (int) $rows->sum('quantity');
+
+                return ['quantity' => $issued, 'returnable_qty' => $issued - (int) $returned->get($lineKey, 0)] + $rows->first();
+            })
+            ->filter(fn ($row) => $row['returnable_qty'] > 0)
+            ->values();
+    }
+
+    /** ใบรับคืนที่นับเป็นจำนวนที่คืนแล้ว ไม่รวมใบที่ไม่อนุมัติหรือพนักงานไม่ตกลงขาย */
+    private function countedReturns(int $employeeId, int $parentId)
+    {
+        return UniformReturn::where('parent_id', $parentId)
+            ->where('guard_user_id', $employeeId)
+            ->where(fn ($q) => $q->whereNull('approval_status')->orWhere('approval_status', '!=', 'rejected'))
+            ->where(fn ($q) => $q->whereNull('employee_agreed')->orWhere('employee_agreed', true));
+    }
+
+    /**
      * Flow 03: Submit buyback inspection (usable -> pending approval, or rejected -> closed with no credit).
      *
      * @param array<string, mixed> $data
@@ -677,13 +710,10 @@ class UniformReturnService
             return;
         }
 
-        $returned = (int) UniformReturn::where('parent_id', $parentId)
-            ->where('guard_user_id', $guardId)
+        $returned = (int) $this->countedReturns($guardId, $parentId)
             ->where('stock_item_id', $item->id)
             ->when($sourceId, fn ($q) => $q->where('source_requisition_id', $sourceId))
             ->when($ignoreReturnId, fn ($q) => $q->where('id', '!=', $ignoreReturnId))
-            ->where(fn ($q) => $q->whereNull('approval_status')->orWhere('approval_status', '!=', 'rejected'))
-            ->where(fn ($q) => $q->whereNull('employee_agreed')->orWhere('employee_agreed', true))
             ->sum('quantity');
         if ($quantity > $issued - $returned) {
             throw new InvalidArgumentException(__('จำนวนที่คืนเกินจำนวนที่พนักงานเคยเบิก คืนได้อีก :qty', ['qty' => max(0, $issued - $returned)]));

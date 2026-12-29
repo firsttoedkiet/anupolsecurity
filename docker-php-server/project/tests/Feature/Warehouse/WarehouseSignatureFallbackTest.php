@@ -142,6 +142,46 @@ class WarehouseSignatureFallbackTest extends TestCase
         $this->assertNull($receiver($signed, null));
     }
 
+    public function test_requester_slot_uses_the_signature_only_when_they_submit_it_themselves(): void
+    {
+        $signed = $this->user([], true);
+        $unsigned = $this->user();
+        $slot = function (User $requester, User $recorder) {
+            $req = (new StockRequisition())->forceFill(['requester_id' => $requester->id, 'requester_name' => $requester->name]);
+            $req->setRelation('requester', $requester)->setRelation('recorderSigner', $recorder);
+
+            return app(RequisitionSigners::class)->for($req)['requester'];
+        };
+        $this->assertNotNull($slot($signed, $signed)['src']);
+        $this->assertSame([null, $signed->name], [$slot($signed, $unsigned)['src'], $slot($signed, $unsigned)['text']]);
+        $this->assertSame([null, $unsigned->name], [$slot($unsigned, $signed)['src'], $slot($unsigned, $signed)['text']]);
+        $this->assertSame([null, $unsigned->name], [$slot($unsigned, $unsigned)['src'], $slot($unsigned, $unsigned)['text']]);
+    }
+
+    public function test_fully_returned_uniforms_are_not_offered_again(): void
+    {
+        $employee = $this->user();
+        $item = $this->item();
+        $req = StockRequisition::create([
+            'parent_id' => 1, 'requisition_no' => uniqid('REQ-SIG-'), 'requester_id' => $employee->id, 'requester_name' => $employee->name,
+            'purpose' => 'operational', 'requisition_date' => now()->toDateString(), 'status' => 'completed', 'created_by' => $employee->id,
+        ]);
+        foreach ([2, 1] as $quantity) {
+            $req->items()->create(['stock_item_id' => $item->id, 'quantity' => $quantity, 'unit' => 'ตัว', 'unit_price' => 250]);
+        }
+        $service = app(\App\Services\UniformReturnService::class);
+        $left = fn () => $service->getReturnableLines($employee->id, 1)->pluck('returnable_qty')->all();
+        $ask = fn (int $quantity) => $service->requestBuyback(['source_requisition_id' => $req->id, 'stock_item_id' => $item->id, 'quantity' => $quantity], 1, $employee->id);
+        $this->assertSame([3], $left());
+        $ask(1);
+        $this->assertSame([2], $left());
+        $last = $ask(2);
+        $this->assertSame([], $left());
+        // ใบที่ไม่อนุมัติไม่นับว่าคืนแล้ว
+        $last->forceFill(['approval_status' => 'rejected'])->save();
+        $this->assertSame([2], $left());
+    }
+
     public function test_site_survey_takes_the_surveyors_signature_only(): void
     {
         $service = app(SiteSurveyInfoSignatureImageService::class);

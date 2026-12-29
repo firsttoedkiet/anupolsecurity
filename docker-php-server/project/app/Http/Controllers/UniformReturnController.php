@@ -75,7 +75,7 @@ class UniformReturnController extends Controller
         if (!$this->canRequest()) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
-        $history = $this->uniformReturnService->getEmployeeRequisitionHistory((int) Auth::id(), (int) parentId());
+        $history = $this->uniformReturnService->getReturnableLines((int) Auth::id(), (int) parentId());
 
         return view('uniform-return.request', compact('history'));
     }

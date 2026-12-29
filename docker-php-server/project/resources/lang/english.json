@@ -8697,5 +8697,7 @@
     "ราคาที่คิดกับพนักงาน": "Price charged to employee",
     "ต้นทาง": "Origin",
     "รับเข้าคลัง (ภายนอก/ปรับเพิ่ม)": "External / Stock In",
-    "เบิกใช้งาน/จ่ายออก": "Issued / Disbursed"
+    "เบิกใช้งาน/จ่ายออก": "Issued / Disbursed",
+    "ใบขอซื้อนี้ออกใบสั่งซื้อครบแล้ว สั่งซ้ำไม่ได้": "This purchase request is already fully ordered and cannot be ordered again.",
+    "รายการ :item เกินจำนวนที่ยังสั่งได้จากใบขอซื้อนี้": "Item :item exceeds the quantity still available to order from this purchase request."
 }

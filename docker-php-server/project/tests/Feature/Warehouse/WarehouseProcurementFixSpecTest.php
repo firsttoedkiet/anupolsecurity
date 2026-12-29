@@ -221,6 +221,51 @@ class WarehouseProcurementFixSpecTest extends TestCase
         $this->assertSame(['emergency_pending_approval', 2], [$latest()->status, $notices($exec)]);
     }
 
+    public function test_purchase_request_cannot_be_ordered_twice(): void
+    {
+        $buyer = $this->user(['manage purchase order', 'create purchase order', 'edit purchase order']);
+        $item = $this->item(0);
+        $pr = PurchaseRequest::create(['document_no' => 'PR-' . uniqid(), 'reference_no' => 'PR-DUP-' . uniqid(), 'department' => 'WH', 'request_date' => now()->toDateString(), 'status' => 'submitted', 'parent_id' => 1, 'created_by' => $buyer->id]);
+        PurchaseRequestItem::create(['purchase_request_id' => $pr->id, 'stock_item_id' => $item->id, 'item_name' => 'Shirt', 'quantity' => 10, 'unit' => 'ตัว', 'unit_price' => 100]);
+        $order = fn (float $qty) => $this->post(route('purchase-order.store'), [
+            'to' => 'Vendor', 'order_date' => now()->toDateString(), 'submit_action' => 'draft', 'purchase_request_id' => encrypt($pr->id),
+            'items' => [['item_name' => 'Shirt', 'unit' => 'ตัว', 'quantity' => $qty, 'unit_price' => 100, 'stock_item_id' => $item->id]],
+        ]);
+        $orders = fn () => PurchaseOrder::where('purchase_request_id', $pr->id)->orderBy('id')->get();
+        $form = fn () => $this->get(route('purchase-order.create', ['from_pr' => encrypt($pr->id)]));
+        $list = fn () => $this->get(route('purchase-order.create-from-pr'))->assertOk();
+
+        $this->actingAs($buyer);
+        $order(6)->assertSessionHas('success');
+        $form()->assertOk()->assertSee('value="4"', false);
+        $order(5)->assertSessionHas('error');
+        $order(4)->assertSessionHas('success');
+        $this->assertCount(2, $orders());
+
+        // สั่งครบแล้ว: ไม่อยู่ในรายการ เปิดฟอร์มหรือส่งตรงก็ไม่ได้
+        $list()->assertDontSee($pr->reference_no);
+        $form()->assertRedirect(route('purchase-order.create-from-pr'));
+        $order(1)->assertSessionHas('error');
+        $this->put(route('purchase-order.update', encrypt($orders()[1]->id)), [
+            'to' => 'Vendor', 'order_date' => now()->toDateString(), 'submit_action' => 'draft',
+            'items' => [['item_name' => 'Shirt', 'unit' => 'ตัว', 'quantity' => 5, 'unit_price' => 100, 'stock_item_id' => $item->id]],
+        ])->assertSessionHas('error');
+        $this->assertSame([6.0, 4.0], $orders()->map(fn ($po) => (float) $po->items()->sum('quantity'))->all());
+
+        // ยกเลิกใบหนึ่ง จำนวนกลับมาสั่งได้
+        $orders()[1]->forceFill(['status' => 'cancelled'])->save();
+        $list()->assertSee($pr->reference_no);
+
+        // ใบที่ปิดนับเท่าที่รับจริง: รับ 6 จาก 6 เหลือสั่งได้ 4
+        $first = $orders()[0];
+        $first->forceFill(['status' => 'closed'])->save();
+        $receipt = GoodsReceipt::create(['reference_no' => 'GR-' . uniqid(), 'purchase_order_id' => $first->id, 'receipt_date' => now()->toDateString(), 'status' => 'received', 'parent_id' => 1, 'created_by' => $buyer->id]);
+        GoodsReceiptItem::create(['goods_receipt_id' => $receipt->id, 'stock_item_id' => $item->id, 'purchase_order_item_id' => $first->items()->value('id'), 'item_name' => 'Shirt', 'unit' => 'ตัว', 'order_quantity' => 6, 'received_quantity' => 6, 'unit_price' => 100]);
+        $order(5)->assertSessionHas('error');
+        $order(4)->assertSessionHas('success');
+        $form()->assertRedirect(route('purchase-order.create-from-pr'));
+    }
+
     public function test_wpf01_goods_receipt_draft_and_confirm_on_create_and_edit(): void
     {
         $store = $this->user(['create goods receipt', 'edit goods receipt', 'manage goods receipt']);

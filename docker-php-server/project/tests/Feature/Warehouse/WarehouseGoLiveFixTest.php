@@ -1315,7 +1315,7 @@ class WarehouseGoLiveFixTest extends TestCase
         $this->assertSame(1, PurchaseOrder::where('purchase_request_id', $pr->id)->count());
 
         $this->actingAs($buyer)->get(route('purchase-order.create'))->assertRedirect(route('purchase-order.create-from-pr'));
-        $this->actingAs($buyer)->get(route('purchase-order.create', ['from_pr' => encrypt($pr->id)]))->assertOk()->assertDontSee('name="is_emergency"', false);
+        $this->actingAs($buyer)->get(route('purchase-order.create', ['from_pr' => encrypt($this->draftRequest($buyer, $item, 'submitted')->id)]))->assertOk()->assertDontSee('name="is_emergency"', false);
         $this->actingAs($buyer)->post(route('unit-asset-register.transfer-request', 1), ['destination_type' => 'warehouse'])->assertSessionHas('error');
 
         // เกณฑ์ตรวจรับ WH-01.2: เปิดฟอร์มโดยไม่มี PR ได้เฉพาะ PO ฉุกเฉินที่ระบุเหตุผล

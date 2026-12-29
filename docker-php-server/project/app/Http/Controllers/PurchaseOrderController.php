@@ -11,6 +11,7 @@ use App\Services\GoodsReceiptService;
 use App\Services\PurchaseOrderService;
 use App\Services\PurchaseOrderSignatureImageService;
 use App\Services\Warehouse\ProcurementNotifier;
+use App\Services\Warehouse\PurchaseRequestOrderingService;
 use App\Services\Warehouse\WarehouseNotifier;
 use App\Services\WarehouseApprovalGuardService;
 use Illuminate\Http\Request;
@@ -63,6 +64,12 @@ class PurchaseOrderController extends Controller
                 } catch (\Exception $e) {
                     return redirect()->route('purchase-order.create-from-pr')->with('error', __('ไม่พบใบขอสั่งซื้อ'));
                 }
+                $pr->load('purchaseOrders.items');
+                $remaining = app(PurchaseRequestOrderingService::class)->remainingItems($pr);
+                if ($remaining->isEmpty() && $pr->items->isNotEmpty()) {
+                    return redirect()->route('purchase-order.create-from-pr')->with('error', __('ใบขอซื้อนี้ออกใบสั่งซื้อครบแล้ว สั่งซ้ำไม่ได้'));
+                }
+                $pr->setRelation('items', $remaining);
             } elseif (!config('warehouse.emergency_po_enabled')) {
                 return redirect()->route('purchase-order.create-from-pr');
             }
@@ -84,7 +91,7 @@ class PurchaseOrderController extends Controller
         if (\Auth::user()->can('create purchase order')) {
             $purchaseRequests = PurchaseRequest::with('items')
                 ->where('parent_id', parentId())
-                ->where('status', 'submitted')
+                ->whereIn('id', app(PurchaseRequestOrderingService::class)->openRequestIds((int) parentId()))
                 ->orderBy('created_at', 'desc')
                 ->paginate(20);
             return view('purchase-order.create-from-pr', compact('purchaseRequests'));
@@ -143,67 +150,82 @@ class PurchaseOrderController extends Controller
                 }
             }
 
-            $po = new PurchaseOrder();
-            $po->document_no = PurchaseOrder::generateDocumentNo(parentId());
-            $po->reference_no = PurchaseOrder::generateReferenceNo(parentId());
-            $po->to = $request->to;
-            $po->order_date = $request->order_date;
-            $po->is_vat_applicable = $request->boolean('is_vat_applicable');
-            $po->delivery_date = $request->delivery_date;
-            $po->delivery_location = $request->delivery_location;
-            $po->payment_terms = $request->payment_terms;
-            $paymentTermType = $request->input('payment_term_type', 'credit');
-            if (!in_array($paymentTermType, ['credit', 'cod'], true)) {
-                $paymentTermType = 'credit';
-            }
-            if (Schema::hasColumn('purchase_orders', 'payment_term_type')) {
-                $po->setAttribute('payment_term_type', $paymentTermType);
-            }
-            if (Schema::hasColumn('purchase_orders', 'credit_days')) {
-                $po->setAttribute(
-                    'credit_days',
-                    $paymentTermType === 'credit'
-                        ? ($request->filled('credit_days') ? (int) $request->input('credit_days') : 30)
-                        : null
-                );
-            }
-            $po->notes = $request->notes;
-            $po->proposer = $request->proposer;
-            $po->store_address = $request->store_address;
-            $po->store_phone = $request->store_phone;
-            // PO ฉุกเฉินส่งขออนุมัติย้อนหลังทันที เว้นแต่ผู้ใช้เลือกบันทึกแบบร่าง
-            $sendEmergency = $isEmergency && $request->input('submit_action') !== 'draft';
-            $po->status = $sendEmergency ? 'emergency_pending_approval' : 'draft';
-            $po->parent_id = parentId();
-            $po->created_by = \Auth::id();
-            if (Schema::hasColumn('purchase_orders', 'vendor_id')) {
-                $po->setAttribute('vendor_id', $request->filled('vendor_id') ? (int) $request->vendor_id : null);
-            }
-            if (Schema::hasColumn('purchase_orders', 'is_emergency')) {
-                $po->setAttribute('is_emergency', $isEmergency);
-            }
-            if (Schema::hasColumn('purchase_orders', 'emergency_reason')) {
-                $po->setAttribute('emergency_reason', $isEmergency ? $request->emergency_reason : null);
-            }
-            if ($sendEmergency && Schema::hasColumn('purchase_orders', 'emergency_requested_at')) {
-                $po->setAttribute('emergency_requested_at', now());
-                $po->setAttribute('emergency_overdue_notified_at', null);
-            }
-            $po->purchase_request_id = $approvedPr?->id;
-            $po->save();
+            try {
+                $po = DB::transaction(function () use ($request, $approvedPr, $isEmergency) {
+                    if ($approvedPr) {
+                        // ล็อกใบขอซื้อ กันสองคนออกใบสั่งซื้อจากใบเดียวกันพร้อมกัน
+                        $lockedPr = PurchaseRequest::lockForUpdate()->findOrFail($approvedPr->id);
+                        app(PurchaseRequestOrderingService::class)->assertCanOrder($lockedPr, $request->items);
+                    }
 
-            foreach ($request->items as $row) {
-                $item = new PurchaseOrderItem();
-                $item->purchase_order_id = $po->id;
-                $item->item_name = $row['item_name'];
-                $item->unit = $row['unit'];
-                $item->quantity = $row['quantity'];
-                $item->unit_price = $row['unit_price'];
-                if (!empty($row['stock_item_id'])) {
-                    $item->stock_item_id = $row['stock_item_id'];
-                }
-                $item->save();
+                    $po = new PurchaseOrder();
+                    $po->document_no = PurchaseOrder::generateDocumentNo(parentId());
+                    $po->reference_no = PurchaseOrder::generateReferenceNo(parentId());
+                    $po->to = $request->to;
+                    $po->order_date = $request->order_date;
+                    $po->is_vat_applicable = $request->boolean('is_vat_applicable');
+                    $po->delivery_date = $request->delivery_date;
+                    $po->delivery_location = $request->delivery_location;
+                    $po->payment_terms = $request->payment_terms;
+                    $paymentTermType = $request->input('payment_term_type', 'credit');
+                    if (!in_array($paymentTermType, ['credit', 'cod'], true)) {
+                        $paymentTermType = 'credit';
+                    }
+                    if (Schema::hasColumn('purchase_orders', 'payment_term_type')) {
+                        $po->setAttribute('payment_term_type', $paymentTermType);
+                    }
+                    if (Schema::hasColumn('purchase_orders', 'credit_days')) {
+                        $po->setAttribute(
+                            'credit_days',
+                            $paymentTermType === 'credit'
+                                ? ($request->filled('credit_days') ? (int) $request->input('credit_days') : 30)
+                                : null
+                        );
+                    }
+                    $po->notes = $request->notes;
+                    $po->proposer = $request->proposer;
+                    $po->store_address = $request->store_address;
+                    $po->store_phone = $request->store_phone;
+                    // PO ฉุกเฉินส่งขออนุมัติย้อนหลังทันที เว้นแต่ผู้ใช้เลือกบันทึกแบบร่าง
+                    $sendEmergency = $isEmergency && $request->input('submit_action') !== 'draft';
+                    $po->status = $sendEmergency ? 'emergency_pending_approval' : 'draft';
+                    $po->parent_id = parentId();
+                    $po->created_by = \Auth::id();
+                    if (Schema::hasColumn('purchase_orders', 'vendor_id')) {
+                        $po->setAttribute('vendor_id', $request->filled('vendor_id') ? (int) $request->vendor_id : null);
+                    }
+                    if (Schema::hasColumn('purchase_orders', 'is_emergency')) {
+                        $po->setAttribute('is_emergency', $isEmergency);
+                    }
+                    if (Schema::hasColumn('purchase_orders', 'emergency_reason')) {
+                        $po->setAttribute('emergency_reason', $isEmergency ? $request->emergency_reason : null);
+                    }
+                    if ($sendEmergency && Schema::hasColumn('purchase_orders', 'emergency_requested_at')) {
+                        $po->setAttribute('emergency_requested_at', now());
+                        $po->setAttribute('emergency_overdue_notified_at', null);
+                    }
+                    $po->purchase_request_id = $approvedPr?->id;
+                    $po->save();
+
+                    foreach ($request->items as $row) {
+                        $item = new PurchaseOrderItem();
+                        $item->purchase_order_id = $po->id;
+                        $item->item_name = $row['item_name'];
+                        $item->unit = $row['unit'];
+                        $item->quantity = $row['quantity'];
+                        $item->unit_price = $row['unit_price'];
+                        if (!empty($row['stock_item_id'])) {
+                            $item->stock_item_id = $row['stock_item_id'];
+                        }
+                        $item->save();
+                    }
+
+                    return $po;
+                });
+            } catch (InvalidArgumentException $e) {
+                return redirect()->back()->with('error', $e->getMessage())->withInput();
             }
+            $sendEmergency = $po->status === 'emergency_pending_approval';
 
             if ($sendEmergency) {
                 // ข้อ 8: แจ้งผู้บริหารทันทีเมื่อออกใบสั่งซื้อฉุกเฉิน
@@ -432,6 +454,13 @@ class PurchaseOrderController extends Controller
             ]);
             if ($validator->fails()) {
                 return redirect()->back()->with('error', $validator->getMessageBag()->first());
+            }
+            if ($po->purchaseRequest) {
+                try {
+                    app(PurchaseRequestOrderingService::class)->assertCanOrder($po->purchaseRequest, $request->items, (int) $po->id);
+                } catch (InvalidArgumentException $e) {
+                    return redirect()->back()->with('error', $e->getMessage())->withInput();
+                }
             }
 
             $po->to = $request->to;

@@ -163,7 +163,7 @@ class GoodsReceiptService
             self::CONFIRMED_NOTICE_PERMISSIONS,
             'ยืนยันรับของเข้าคลังแล้ว: ' . $gr->reference_no,
             ($po ? 'PO ' . ($po->reference_no ?: $po->document_no) . ' ' : '')
-                . 'รับเข้า ' . $gr->items->count() . ' รายการ รวม ' . number_format((float) $gr->items->sum('received_quantity'), 2) . ' หน่วย กดเพื่อดูใบรับของ',
+                . 'รับเข้า ' . $gr->items->count() . ' รายการ รวม ' . number_format((float) $gr->items->sum('received_quantity'), 0) . ' หน่วย กดเพื่อดูใบรับของ',
             route('goods-receipt.show', encrypt($gr->id)),
             'goods_receipt',
             (int) $gr->id,
@@ -312,7 +312,7 @@ class GoodsReceiptService
             if ($incoming[$poItem->id] > $remaining + 0.0001) {
                 throw new InvalidArgumentException(__('รายการ :item รับได้สูงสุด :max :unit', [
                     'item' => $poItem->item_name,
-                    'max' => number_format($remaining, 2),
+                    'max' => number_format($remaining, 0),
                     'unit' => $poItem->unit,
                 ]));
             }

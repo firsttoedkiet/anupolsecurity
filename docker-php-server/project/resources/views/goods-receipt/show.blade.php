@@ -109,8 +109,8 @@
                                     <td class="text-center">{{ $idx + 1 }}</td>
                                     <td>{{ $i->item_name }}</td>
                                     <td class="text-center">{{ $i->unit }}</td>
-                                    <td class="text-center">{{ number_format($i->order_quantity, 2) }}</td>
-                                    <td class="text-center">{{ number_format($i->received_quantity, 2) }}</td>
+                                    <td class="text-center">{{ number_format($i->order_quantity, 0) }}</td>
+                                    <td class="text-center">{{ number_format($i->received_quantity, 0) }}</td>
                                     <td class="text-center">{{ number_format((float) ($i->backorder_qty ?? 0), 0) }}</td>
                                     <td class="text-center">{{ number_format((float) ($i->claim_qty ?? 0), 0) }}</td>
                                     <td class="text-center">
@@ -413,8 +413,8 @@
                                                     @foreach ($gr->items as $grLine)
                                                         <tr>
                                                             <td>{{ $grLine->item_name }}</td>
-                                                            <td class="text-end wh-num">{{ number_format((float) ($grLine->order_quantity ?? $grLine->ordered_qty ?? 0), 2) }}</td>
-                                                            <td class="text-end wh-num">{{ number_format((float) $grLine->received_quantity, 2) }}</td>
+                                                            <td class="text-end wh-num">{{ number_format((float) ($grLine->order_quantity ?? $grLine->ordered_qty ?? 0), 0) }}</td>
+                                                            <td class="text-end wh-num">{{ number_format((float) $grLine->received_quantity, 0) }}</td>
                                                             <td class="text-end wh-num">{{ number_format((float) $grLine->unit_price, 2) }}</td>
                                                         </tr>
                                                     @endforeach

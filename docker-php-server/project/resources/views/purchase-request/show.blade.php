@@ -14,8 +14,13 @@
     @php
         $prSig = app(\App\Services\PurchaseRequestSignatureImageService::class);
         $prHasApproval = $prSig->hasApproverSignature($pr);
-        $canRejectPr = ($pr->status === 'draft' && Gate::check('edit purchase request'))
-            || ($pr->status === 'pending' && (Gate::check('approve purchase request') || Gate::check('edit purchase request')));
+        $isPrMaker = $pr->isMaker((int) Auth::id());
+        $canApprovePr = $pr->status === 'pending' && Gate::check('approve purchase request') && !$isPrMaker;
+        $canReturnPr = $canApprovePr;
+        $canEditPr = Gate::check('edit purchase request');
+        $canCancelPr = in_array($pr->status, ['draft', 'pending', 'rejected'], true)
+            && ($canEditPr || Gate::check('delete purchase request'))
+            && !$pr->purchaseOrders()->exists();
     @endphp
     <div class="row">
         <div class="col-12">
@@ -39,15 +44,6 @@
                             </span>
                         </div>
                         <div class="col-auto">
-                            @if ($pr->status === 'draft' && Gate::check('edit purchase request'))
-                                <a href="{{ route('purchase-request.edit', encrypt($pr->id)) }}" class="btn btn-secondary btn-sm">{{ __('Edit') }}</a>
-                                {!! \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['purchase-request.submit', encrypt($pr->id)], 'class' => 'd-inline']) !!}
-                                <button type="submit" class="btn btn-primary btn-sm">{{ __('ส่งใบขอสั่งซื้อ') }}</button>
-                                {!! \Collective\Html\FormFacade::close() !!}
-                            @endif
-                            @if ($pr->status === 'pending' && $canRejectPr)
-                                <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectModal">{{ __('ปฏิเสธ') }}</button>
-                            @endif
                             <a href="{{ route('purchase-request.print', encrypt($pr->id)) }}" target="_blank" class="btn btn-secondary btn-sm"><i class="ti ti-printer"></i> {{ __('พิมพ์') }}</a>
                             <a href="{{ route('purchase-request.index') }}" class="btn btn-light btn-sm">{{ __('Back') }}</a>
                         </div>
@@ -75,7 +71,12 @@
 
                     @if ($pr->status === 'rejected' && $pr->reject_reason)
                         <div class="alert alert-danger mb-3">
-                            <strong>{{ __('เหตุผลการปฏิเสธ') }}:</strong> {{ $pr->reject_reason }}
+                            <strong>{{ __('เหตุผลที่ส่งกลับแก้ไข') }}:</strong> {{ $pr->reject_reason }}
+                        </div>
+                    @endif
+                    @if ($pr->status === 'cancelled' && $pr->cancel_reason)
+                        <div class="alert alert-secondary mb-3">
+                            <strong>{{ __('เหตุผลการยกเลิก') }}:</strong> {{ $pr->cancel_reason }}
                         </div>
                     @endif
 
@@ -97,7 +98,7 @@
                                     <td class="text-center">{{ $idx + 1 }}</td>
                                     <td>{{ $i->item_name }}</td>
                                     <td class="text-center">{{ $i->unit }}</td>
-                                    <td class="text-center">{{ number_format($i->quantity, 2) }}</td>
+                                    <td class="text-center">{{ number_format($i->quantity, 0) }}</td>
                                     <td class="text-end">{{ priceFormat($i->unit_price) }}</td>
                                     <td class="text-center">{{ btDate($i->required_date, 'd/m/Y') ?? '-' }}</td>
                                     <td class="text-end">{{ priceFormat($i->total_amount) }}</td>
@@ -114,7 +115,7 @@
                             @endif
                         </tfoot>
                     </table>
-                    @if ($pr->status === 'pending' && (Gate::check('edit purchase request') || Gate::check('approve purchase request')))
+                    @if ($pr->status === 'pending' && ($canEditPr || $canApprovePr))
                     <div class="card border mb-3">
                         <div class="card-header py-2"><h6 class="mb-0">{{ __('ลายเซ็นในเอกสาร') }}</h6></div>
                         <div class="card-body">
@@ -139,16 +140,18 @@
                                 </div>
                                 <div class="col-md-4">
                                     <label class="form-label small">{{ __('ผู้อนุมัติ') }}</label>
-                                    @if (Gate::check('approve purchase request'))
+                                    @if ($canApprovePr)
                                         @include('partials.signature-pad-inline', ['roleKey' => 'approver', 'existingPath' => $pr->approver_signature])
                                     @else
                                         <div class="text-muted small">{{ $pr->approver_signature ? __('ลงลายเซ็นแล้ว') : __('รอลายเซ็น') }}</div>
                                     @endif
                                 </div>
                             </div>
+                            @unless ($canApprovePr)
                             <div class="mt-3">
-                                {{ \Collective\Html\FormFacade::submit(Gate::check('approve purchase request') ? __('บันทึกและอนุมัติ') : __('บันทึกลายเซ็น'), ['class' => 'btn btn-primary btn-sm']) }}
+                                {{ \Collective\Html\FormFacade::submit(__('บันทึกลายเซ็น'), ['class' => 'btn btn-primary btn-sm']) }}
                             </div>
+                            @endunless
                             {{ \Collective\Html\FormFacade::close() }}
                         </div>
                     </div>
@@ -168,19 +171,34 @@
                         </span>
                     </div>
                     @endif
-                    {{-- Flow 02: Revise / Cancel PR Action Dock --}}
-                    @if (in_array($pr->status, ['draft', 'pending', 'rejected'], true) && Gate::check('edit purchase request'))
+                    {{-- Flow 02: ยกเลิกอยู่ล่างซ้าย ปุ่มดำเนินการหลักอยู่ล่างขวา --}}
+                    @if ($canCancelPr || $canApprovePr || ($canEditPr && in_array($pr->status, ['draft', 'rejected'], true)))
                     <div class="wh-action-dock">
                         <div class="wh-action-dock-group">
-                            @if ($pr->status === 'rejected')
+                            @if ($canCancelPr)
+                                <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#cancelPrModal">{{ __('ยกเลิกใบขอสั่งซื้อ') }}</button>
+                            @endif
+                        </div>
+                        <div class="wh-action-dock-group">
+                            @if ($pr->status === 'draft' && $canEditPr)
+                                <a href="{{ route('purchase-request.edit', encrypt($pr->id)) }}" class="btn btn-secondary btn-sm">{{ __('Edit') }}</a>
+                                <form method="POST" action="{{ route('purchase-request.submit', encrypt($pr->id)) }}" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-primary btn-sm">{{ __('ส่งใบขอสั่งซื้อ') }}</button>
+                                </form>
+                            @endif
+                            @if ($canReturnPr)
+                                <button type="button" class="btn btn-warning btn-sm" data-bs-toggle="modal" data-bs-target="#rejectModal">{{ __('ส่งกลับแก้ไข') }}</button>
+                            @endif
+                            @if ($canApprovePr)
+                                <button type="submit" form="pr-sig-form" class="btn btn-primary btn-sm"><i class="ti ti-check"></i>{{ __('อนุมัติใบขอสั่งซื้อ') }}</button>
+                            @endif
+                            @if ($pr->status === 'rejected' && $canEditPr)
                                 <form method="POST" action="{{ route('purchase-request.revise', $pr->id) }}" class="d-inline">
                                     @csrf
                                     <button type="submit" class="btn btn-warning btn-sm">{{ __('นำกลับไปแก้ไขใบขอซื้อ') }}</button>
                                 </form>
                             @endif
-                        </div>
-                        <div class="wh-action-dock-group">
-                            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#cancelPrModal">{{ __('ยกเลิกใบขอซื้อ') }}</button>
                         </div>
                     </div>
                     @endif
@@ -189,14 +207,14 @@
         </div>
     </div>
 
-    @if (in_array($pr->status, ['draft', 'pending', 'rejected'], true) && Gate::check('edit purchase request'))
+    @if ($canCancelPr)
     <div class="modal fade" id="cancelPrModal" tabindex="-1">
         <div class="modal-dialog">
             <div class="modal-content">
                 <form method="POST" action="{{ route('purchase-request.cancel', $pr->id) }}">
                     @csrf
                     <div class="modal-header">
-                        <h5 class="modal-title">{{ __('ยกเลิกใบขอซื้อ (PR)') }}</h5>
+                        <h5 class="modal-title">{{ __('ยกเลิกใบขอสั่งซื้อ') }}</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                     </div>
                     <div class="modal-body">
@@ -213,22 +231,22 @@
     </div>
     @endif
 
-    @if ($canRejectPr)
+    @if ($canReturnPr)
     <div class="modal fade" id="rejectModal" tabindex="-1">
         <div class="modal-dialog">
             <div class="modal-content">
                 {{ \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['purchase-request.reject', encrypt($pr->id)]]) }}
                 <div class="modal-header">
-                    <h5 class="modal-title">{{ __('ปฏิเสธคำขอ') }}</h5>
+                    <h5 class="modal-title">{{ __('ส่งกลับแก้ไขใบขอสั่งซื้อ') }}</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
-                    {{ \Collective\Html\FormFacade::label('reject_reason', __('เหตุผลการปฏิเสธ'), ['class' => 'form-label']) }}
-                    {{ \Collective\Html\FormFacade::textarea('reject_reason', null, ['class' => 'form-control', 'rows' => 3, 'maxlength' => 2000, 'required' => 'required', 'placeholder' => __('กรุณาระบุเหตุผลที่ไม่อนุมัติ')]) }}
+                    {{ \Collective\Html\FormFacade::label('reject_reason', __('หมายเหตุ / เหตุผลที่ส่งกลับแก้ไข'), ['class' => 'form-label']) }}
+                    {{ \Collective\Html\FormFacade::textarea('reject_reason', null, ['class' => 'form-control', 'rows' => 3, 'maxlength' => 2000, 'required' => 'required', 'placeholder' => __('กรุณาระบุหมายเหตุ / เหตุผลที่ส่งกลับแก้ไข')]) }}
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
-                    <button type="submit" class="btn btn-danger">{{ __('ปฏิเสธ') }}</button>
+                    <button type="submit" class="btn btn-warning">{{ __('ยืนยันส่งกลับแก้ไข') }}</button>
                 </div>
                 {{ \Collective\Html\FormFacade::close() }}
             </div>

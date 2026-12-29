@@ -128,7 +128,7 @@
                                     <td class="text-center">{{ $idx + 1 }}</td>
                                     <td>{{ $i->item_name }}</td>
                                     <td class="text-center">{{ $i->unit }}</td>
-                                    <td class="text-center">{{ number_format($i->quantity, 2) }}</td>
+                                    <td class="text-center">{{ number_format($i->quantity, 0) }}</td>
                                     <td class="text-center">{{ number_format($i->unit_price, 2) }}</td>
                                     <td class="text-center">{{ number_format($i->quantity * $i->unit_price, 2) }}</td>
                                 </tr>

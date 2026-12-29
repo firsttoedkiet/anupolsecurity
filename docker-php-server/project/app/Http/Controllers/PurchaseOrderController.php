@@ -87,17 +87,31 @@ class PurchaseOrderController extends Controller
         return redirect()->back()->with('error', __('Permission Denied.'));
     }
 
-    public function createFromPr()
+    /** หน้าเลือกใบขอซื้อ หน้ารายการใบสั่งซื้อเรียกแบบ ?modal=1 เพื่อแสดงในหน้าต่างเดียวกัน */
+    public function createFromPr(Request $request)
     {
         if (\Auth::user()->can('create purchase order')) {
-            $purchaseRequests = PurchaseRequest::with('items')
+            $purchaseRequests = PurchaseRequest::with(['items', 'requester'])
                 ->where('parent_id', parentId())
                 ->whereIn('id', app(PurchaseRequestOrderingService::class)->openRequestIds((int) parentId()))
                 ->orderBy('created_at', 'desc')
-                ->paginate(20);
-            return view('purchase-order.create-from-pr', compact('purchaseRequests'));
+                ->get();
+            $view = $request->ajax() || $request->boolean('modal')
+                ? 'purchase-order.partials.pr-picker-table'
+                : 'purchase-order.create-from-pr';
+
+            return view($view, compact('purchaseRequests'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
+    }
+
+    /** @return array<string, string> */
+    private function quantityMessages(): array
+    {
+        return [
+            'items.*.quantity.integer' => __('จำนวนสินค้าต้องเป็นจำนวนเต็ม'),
+            'items.*.quantity.min' => __('จำนวนสินค้าต้องไม่น้อยกว่า 1'),
+        ];
     }
 
     public function store(Request $request)
@@ -127,9 +141,9 @@ class PurchaseOrderController extends Controller
                 'items' => 'required|array|min:1',
                 'items.*.item_name' => 'required|string|max:255',
                 'items.*.unit' => 'required|string|max:50',
-                'items.*.quantity' => 'required|numeric|min:0.01',
+                'items.*.quantity' => 'required|integer|min:1',
                 'items.*.unit_price' => 'required|numeric|min:0',
-            ]);
+            ], $this->quantityMessages());
             if ($validator->fails()) {
                 return redirect()->back()->with('error', $validator->getMessageBag()->first())->withInput();
             }
@@ -448,11 +462,11 @@ class PurchaseOrderController extends Controller
                 'items' => 'required|array|min:1',
                 'items.*.item_name' => 'required|string|max:255',
                 'items.*.unit' => 'required|string|max:50',
-                'items.*.quantity' => 'required|numeric|min:0.01',
+                'items.*.quantity' => 'required|integer|min:1',
                 'items.*.unit_price' => 'required|numeric|min:0',
                 'store_address' => 'nullable|string|max:500',
                 'store_phone' => 'nullable|string|max:50',
-            ]);
+            ], $this->quantityMessages());
             if ($validator->fails()) {
                 return redirect()->back()->with('error', $validator->getMessageBag()->first());
             }
@@ -559,7 +573,7 @@ class PurchaseOrderController extends Controller
             return $this->rejectEmergency($request, (int) $po->id);
         }
 
-        if (!in_array($po->status, ['draft', 'pending', 'pending_executive_approval'], true)) {
+        if (!in_array($po->status, ['pending', 'pending_executive_approval'], true)) {
             return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
         }
 
@@ -573,17 +587,12 @@ class PurchaseOrderController extends Controller
             if ($po->head_approved_by !== null && (int) $po->head_approved_by === $userId) {
                 return redirect()->back()->with('error', __('ผู้อนุมัติระดับหัวหน้าคลังไม่สามารถดำเนินการในขั้นตอนผู้บริหารซ้ำได้'));
             }
-        } elseif ($po->status === 'pending') {
-            if (!$user->can('approve purchase order') && !$user->can('edit purchase order')) {
-                return redirect()->back()->with('error', __('Permission Denied.'));
-            }
-            if ($user->can('approve purchase order') && !$user->can('edit purchase order') && (int) $po->created_by === $userId) {
-                return redirect()->back()->with('error', __('ผู้สร้างใบสั่งซื้อไม่สามารถปฏิเสธหรืออนุมัติใบสั่งซื้อของตนเองได้'));
-            }
         } else {
-            // draft
-            if (!$user->can('edit purchase order')) {
+            if (!$user->can('approve purchase order')) {
                 return redirect()->back()->with('error', __('Permission Denied.'));
+            }
+            if ((int) $po->created_by === $userId) {
+                return redirect()->back()->with('error', __('ผู้สร้างใบสั่งซื้อไม่สามารถปฏิเสธหรืออนุมัติใบสั่งซื้อของตนเองได้'));
             }
         }
 

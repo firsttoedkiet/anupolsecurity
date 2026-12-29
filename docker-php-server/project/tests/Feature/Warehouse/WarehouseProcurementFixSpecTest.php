@@ -321,7 +321,7 @@ class WarehouseProcurementFixSpecTest extends TestCase
             $notices = $this->noticesFor($receiver, $title);
             $this->assertCount(1, $notices);
             $this->assertStringContainsString($po->reference_no, $notices->first()->body);
-            $this->assertStringContainsString('10.00', $notices->first()->body);
+            $this->assertStringContainsString('รวม 10 หน่วย', $notices->first()->body);
         }
         $this->assertCount(0, $this->noticesFor($other, $title));
 

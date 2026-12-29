@@ -8733,5 +8733,17 @@
     "ใบสั่งซื้อรอผู้บริหารอนุมัติ": "Purchase orders awaiting executive approval",
     "ใบสั่งซื้อส่งแล้ว": "Sent purchase orders",
     "ตั้งค่า widget ของหน้านี้": "Widget settings for this page",
-    "สินค้า :item อยู่ในใบตรวจนับ :count ที่ยังไม่ปิด กรุณาทำใบนั้นให้เสร็จหรือยกเลิกก่อน": "Item :item is already in open stock count :count. Please finish or cancel that count first."
+    "สินค้า :item อยู่ในใบตรวจนับ :count ที่ยังไม่ปิด กรุณาทำใบนั้นให้เสร็จหรือยกเลิกก่อน": "Item :item is already in open stock count :count. Please finish or cancel that count first.",
+    "จำนวนสินค้าต้องเป็นจำนวนเต็ม": "Quantity must be a whole number",
+    "จำนวนสินค้าต้องไม่น้อยกว่า 1": "Quantity must be at least 1",
+    "ผู้จัดทำเอกสารไม่สามารถส่งกลับแก้ไขรายการของตนเองได้": "Document creator cannot return their own request",
+    "กรุณาระบุหมายเหตุ / เหตุผลที่ส่งกลับแก้ไข": "Please provide a reason for returning",
+    "ส่งกลับแก้ไขใบขอสั่งซื้อเรียบร้อย": "Purchase request returned for revision successfully",
+    "ยกเลิกใบขอสั่งซื้อ": "Cancel Purchase Request",
+    "อนุมัติใบขอสั่งซื้อ": "Approve Purchase Request",
+    "ส่งกลับแก้ไขใบขอสั่งซื้อ": "Return Purchase Request for Revision",
+    "หมายเหตุ / เหตุผลที่ส่งกลับแก้ไข": "Note / Reason for Returning",
+    "ใบขอซื้อถูกส่งกลับแก้ไข": "Purchase request returned for revision",
+    "ดูรายละเอียดใบขอซื้อ": "View Purchase Request Details",
+    "ค้นหาเลขที่ แผนก หรือผู้ขอซื้อ": "Search by number, department or requester"
 }

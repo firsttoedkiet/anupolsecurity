@@ -31,6 +31,14 @@
 @endpush
 
 @section('content')
+    @if (request()->boolean('embed'))
+        {{-- แสดงในหน้าต่างตัวอย่างของใบสั่งซื้อ จึงซ่อนเมนูและหัวหน้าเว็บ --}}
+        <style>
+            .pc-sidebar, .pc-header, .pc-footer, .page-header, .loader-bg, .action, .contextual-help { display: none !important; }
+            .pc-container { margin: 0 !important; top: 0 !important; min-height: 0 !important; }
+            .pc-container .pc-content { padding: 12px !important; }
+        </style>
+    @endif
     <div class="row" id="document-print" data-filename="{{ $pr->reference_no ?? $pr->document_no }}">
         <div class="col-sm-12">
             <div class="d-print-none card mb-3 action">

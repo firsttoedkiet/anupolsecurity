@@ -72,6 +72,15 @@ class PurchaseRequestController extends Controller
         return redirect()->back()->with('error', __('Permission Denied.'));
     }
 
+    /** @return array<string, string> */
+    private function quantityMessages(): array
+    {
+        return [
+            'items.*.quantity.integer' => __('จำนวนสินค้าต้องเป็นจำนวนเต็ม'),
+            'items.*.quantity.min' => __('จำนวนสินค้าต้องไม่น้อยกว่า 1'),
+        ];
+    }
+
     public function store(Request $request)
     {
         if (\Auth::user()->can('create purchase request')) {
@@ -88,10 +97,10 @@ class PurchaseRequestController extends Controller
                 'is_vat_applicable' => 'sometimes|boolean',
                 'items' => 'required|array|min:1',
                 'items.*.stock_item_id' => 'required|exists:stock_items,id',
-                'items.*.quantity' => 'required|numeric|min:0.01',
+                'items.*.quantity' => 'required|integer|min:1',
                 'items.*.unit_price' => 'required|numeric|min:0',
                 'items.*.required_date' => 'required|date',
-            ]);
+            ], $this->quantityMessages());
             if ($validator->fails()) {
                 return redirect()->back()->with('error', $validator->getMessageBag()->first());
             }
@@ -192,10 +201,10 @@ class PurchaseRequestController extends Controller
                 'is_vat_applicable' => 'sometimes|boolean',
                 'items' => 'required|array|min:1',
                 'items.*.stock_item_id' => 'required|exists:stock_items,id',
-                'items.*.quantity' => 'required|numeric|min:0.01',
+                'items.*.quantity' => 'required|integer|min:1',
                 'items.*.unit_price' => 'required|numeric|min:0',
                 'items.*.required_date' => 'required|date',
-            ]);
+            ], $this->quantityMessages());
             if ($validator->fails()) {
                 return redirect()->back()->with('error', $validator->getMessageBag()->first());
             }
@@ -345,21 +354,19 @@ class PurchaseRequestController extends Controller
         $pr = PurchaseRequest::where('parent_id', parentId())->findOrFail($id);
         $user = \Auth::user();
 
-        if (!in_array($pr->status, ['draft', 'pending'], true)) {
+        if ($pr->status !== 'pending') {
             return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
         }
-
-        $allowed = $pr->status === 'draft'
-            ? $user->can('edit purchase request')
-            : ($user->can('approve purchase request') || $user->can('edit purchase request'));
-
-        if (!$allowed) {
+        if (!$user->can('approve purchase request')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        if ($pr->isMaker((int) $user->id)) {
+            return redirect()->back()->with('error', __('ผู้จัดทำเอกสารไม่สามารถส่งกลับแก้ไขรายการของตนเองได้'));
         }
 
         $reason = trim((string) $request->input('reject_reason'));
         if ($reason === '') {
-            return redirect()->back()->with('error', __('กรุณาระบุเหตุผลที่ไม่อนุมัติ'));
+            return redirect()->back()->with('error', __('กรุณาระบุหมายเหตุ / เหตุผลที่ส่งกลับแก้ไข'));
         }
 
         $pr->status = 'rejected';
@@ -367,12 +374,13 @@ class PurchaseRequestController extends Controller
         $pr->save();
         $this->procurementNotifier->requestRejected($pr);
 
-        return redirect()->route('purchase-request.show', encrypt($pr->id))->with('success', __('ปฏิเสธคำขอเรียบร้อย'));
+        return redirect()->route('purchase-request.show', encrypt($pr->id))->with('success', __('ส่งกลับแก้ไขใบขอสั่งซื้อเรียบร้อย'));
     }
 
     public function print($id)
     {
-        if (\Auth::user()->can('manage purchase request')) {
+        // ผู้ทำใบสั่งซื้อเปิดดูใบขอซื้อที่อ้างอิงจากหน้าใบสั่งซื้อได้
+        if (\Auth::user()->canAny(['manage purchase request', 'manage purchase order', 'create purchase order', 'approve purchase order'])) {
             $id = decrypt($id);
             $pr = PurchaseRequest::with(['requester', 'items'])
                 ->where('parent_id', parentId())

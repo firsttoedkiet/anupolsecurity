@@ -1,0 +1,220 @@
+<?php
+
+namespace Tests\Feature\Warehouse;
+
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseOrderItem;
+use App\Models\PurchaseRequest;
+use App\Models\PurchaseRequestItem;
+use App\Models\StockItem;
+use App\Models\User;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Spatie\Permission\Models\Permission;
+use Tests\TestCase;
+
+/**
+ * Canva "Comment MK" หน้า 33-41 หมวดคลังสินค้า
+ */
+class WarehouseCanvaCommentMkFixTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('public');
+        Storage::fake('local');
+    }
+
+    private function user(array $permissions = []): User
+    {
+        $user = User::create([
+            'name' => 'MK ' . uniqid(),
+            'email' => 'mk_' . uniqid() . '@example.test',
+            'password' => Hash::make('password123'),
+            'type' => 'manager',
+            'parent_id' => 1,
+            'is_active' => 1,
+        ]);
+        foreach ($permissions as $permission) {
+            Permission::firstOrCreate(['name' => $permission, 'guard_name' => 'web']);
+            $user->givePermissionTo($permission);
+        }
+
+        return $user;
+    }
+
+    /** เจ้าหน้าที่คลัง ผู้จัดทำใบขอซื้อและใบสั่งซื้อ */
+    private function staff(): User
+    {
+        return $this->user([
+            'manage purchase request', 'create purchase request', 'edit purchase request',
+            'manage purchase order', 'create purchase order', 'edit purchase order',
+        ]);
+    }
+
+    /** หัวหน้าคลังไม่มีสิทธิ์แก้ไขใบขอซื้อ ตาม WarehousePermissionSeeder */
+    private function approver(): User
+    {
+        return $this->user(['manage purchase request', 'approve purchase request', 'manage purchase order', 'approve purchase order']);
+    }
+
+    private function item(): StockItem
+    {
+        return StockItem::create([
+            'equipment_code' => 'EQ-MK-' . uniqid(), 'name' => 'Shirt ' . uniqid(), 'quantity' => 0,
+            'unit_price' => 100, 'selling_price' => 250, 'guard_deduct_price' => 250, 'parent_id' => 1,
+        ]);
+    }
+
+    private function purchaseRequest(User $maker, string $status = 'pending', float $quantity = 7): PurchaseRequest
+    {
+        $pr = PurchaseRequest::create([
+            'document_no' => 'PRD-MK-' . uniqid(), 'reference_no' => 'PR-MK-' . uniqid(), 'department' => 'คลัง',
+            'requester_id' => $maker->id, 'requester_name' => $maker->name, 'request_date' => now()->toDateString(),
+            'purchase_reason' => 'ของใกล้หมด', 'status' => $status, 'parent_id' => 1, 'created_by' => $maker->id,
+        ]);
+        PurchaseRequestItem::create(['purchase_request_id' => $pr->id, 'stock_item_id' => $this->item()->id, 'item_name' => 'Shirt', 'quantity' => $quantity, 'unit' => 'ตัว', 'unit_price' => 100, 'required_date' => now()->toDateString()]);
+
+        return $pr->fresh('items');
+    }
+
+    private function purchaseOrder(User $maker, string $status = 'pending', array $attributes = []): PurchaseOrder
+    {
+        $po = PurchaseOrder::create(array_merge([
+            'document_no' => 'FM-MK-' . uniqid(), 'reference_no' => 'PO-MK-' . uniqid(), 'to' => 'MK Vendor',
+            'order_date' => now()->toDateString(), 'payment_term_type' => 'cod', 'status' => $status, 'parent_id' => 1, 'created_by' => $maker->id,
+        ], $attributes));
+        PurchaseOrderItem::create(['purchase_order_id' => $po->id, 'stock_item_id' => $this->item()->id, 'item_name' => 'Shirt', 'quantity' => 7, 'unit' => 'ตัว', 'unit_price' => 100]);
+
+        return $po->fresh('items');
+    }
+
+    // ==================== หน้า 33, 35, 37 ====================
+
+    public function test_only_the_approver_can_return_a_request_and_must_give_a_reason(): void
+    {
+        $staff = $this->staff();
+        $head = $this->approver();
+        $pr = $this->purchaseRequest($staff);
+        $url = route('purchase-request.reject', encrypt($pr->id));
+        $reason = ['reject_reason' => 'จำนวนมากเกินไป'];
+
+        $this->actingAs($staff)->post($url, $reason)->assertSessionHas('error');
+        $draft = $this->purchaseRequest($staff, 'draft');
+        $this->post(route('purchase-request.reject', encrypt($draft->id)), $reason)->assertSessionHas('error');
+        $this->assertSame(['pending', 'draft'], [$pr->fresh()->status, $draft->fresh()->status]);
+
+        // ผู้จัดทำหรือผู้ขอซื้อที่มีสิทธิ์อนุมัติด้วย ก็ส่งกลับใบของตนเองไม่ได้
+        $both = $this->user(['approve purchase request', 'edit purchase request']);
+        foreach ([['created_by' => $both->id], ['requester_id' => $both->id]] as $attributes) {
+            $own = $this->purchaseRequest($staff);
+            $own->forceFill($attributes)->save();
+            $this->actingAs($both)->post(route('purchase-request.reject', encrypt($own->id)), $reason)
+                ->assertSessionHas('error', __('ผู้จัดทำเอกสารไม่สามารถส่งกลับแก้ไขรายการของตนเองได้'));
+            $this->assertSame('pending', $own->fresh()->status);
+        }
+
+        $this->actingAs($head)->post($url, ['reject_reason' => '  '])->assertSessionHas('error', __('กรุณาระบุหมายเหตุ / เหตุผลที่ส่งกลับแก้ไข'));
+        $this->assertSame('pending', $pr->fresh()->status);
+        $this->post($url, $reason)->assertSessionHas('success');
+        $this->assertSame(['rejected', 'จำนวนมากเกินไป'], [$pr->fresh()->status, $pr->fresh()->reject_reason]);
+
+        $this->actingAs($staff)->get(route('purchase-request.show', encrypt($pr->id)))->assertOk()
+            ->assertSee(__('เหตุผลที่ส่งกลับแก้ไข'))->assertSee('จำนวนมากเกินไป');
+        $this->post(route('purchase-request.revise', $pr->id))->assertSessionHas('success');
+        $this->assertSame('draft', $pr->fresh()->status);
+        $this->post(route('purchase-request.submit', encrypt($pr->id)))->assertSessionHas('success');
+        $this->assertSame('pending', $pr->fresh()->status);
+    }
+
+    public function test_request_page_shows_cancel_to_staff_and_return_to_the_approver(): void
+    {
+        $staff = $this->staff();
+        $pr = $this->purchaseRequest($staff);
+        $show = fn () => $this->get(route('purchase-request.show', encrypt($pr->id)))->assertOk();
+
+        $this->actingAs($staff);
+        $show()->assertDontSee('id="rejectModal"', false)->assertSee('id="cancelPrModal"', false);
+        $this->actingAs($this->approver());
+        // ตารางสินค้า > ลายเซ็น > แถบปุ่ม
+        $show()->assertSee('id="rejectModal"', false)->assertDontSee('id="cancelPrModal"', false)
+            ->assertSeeInOrder([__('รายการสินค้า'), 'pr-sig-form', 'wh-action-dock', __('อนุมัติใบขอสั่งซื้อ')], false);
+
+        $this->actingAs($staff)->post(route('purchase-request.cancel', $pr->id), ['cancel_reason' => 'เลิกใช้แล้ว'])->assertSessionHas('success');
+        $show()->assertSee('เลิกใช้แล้ว')->assertDontSee('id="cancelPrModal"', false);
+    }
+
+    public function test_only_an_approver_who_is_not_the_maker_can_reject_an_order(): void
+    {
+        $staff = $this->staff();
+        $reason = ['reject_reason' => 'ราคาสูง'];
+        $po = $this->purchaseOrder($staff);
+        $draft = $this->purchaseOrder($staff, 'draft');
+
+        $this->actingAs($staff)->post(route('purchase-order.reject', $po->id), $reason)->assertSessionHas('error');
+        $this->post(route('purchase-order.reject', $draft->id), $reason)->assertSessionHas('error');
+        $this->assertSame(['pending', 'draft'], [$po->fresh()->status, $draft->fresh()->status]);
+        $this->actingAs($this->approver())->post(route('purchase-order.reject', $po->id), $reason)->assertSessionHas('success');
+        $this->assertSame('rejected', $po->fresh()->status);
+    }
+
+    // ==================== หน้า 34 ====================
+
+    public function test_quantities_are_shown_and_accepted_as_whole_numbers(): void
+    {
+        $staff = $this->staff();
+        $pr = $this->purchaseRequest($staff, 'submitted');
+        $po = $this->purchaseOrder($staff);
+        $this->actingAs($staff);
+        foreach ([route('purchase-request.show', encrypt($pr->id)), route('purchase-request.print', encrypt($pr->id)), route('purchase-order.show', encrypt($po->id)), route('purchase-order.print', encrypt($po->id))] as $url) {
+            $this->get($url)->assertOk()->assertSee('<td class="text-center">7</td>', false)->assertDontSee('>7.00<', false);
+        }
+        $this->get(route('purchase-order.create', ['from_pr' => encrypt($pr->id)]))->assertOk()
+            ->assertSee('min="1" step="1" value="7"', false);
+
+        $before = [PurchaseRequest::count(), PurchaseOrder::count()];
+        $line = $pr->items->first();
+        $request = fn ($quantity) => [
+            'department' => 'คลัง', 'requester_id' => $staff->id, 'request_date' => now()->toDateString(), 'purchase_reason' => 'x',
+            'items' => [['stock_item_id' => $line->stock_item_id, 'quantity' => $quantity, 'unit_price' => 100, 'required_date' => now()->toDateString()]],
+        ];
+        $order = fn ($quantity) => [
+            'to' => 'Vendor', 'order_date' => now()->toDateString(), 'purchase_request_id' => encrypt($pr->id),
+            'items' => [['item_name' => 'Shirt', 'unit' => 'ตัว', 'quantity' => $quantity, 'unit_price' => 100, 'stock_item_id' => $line->stock_item_id]],
+        ];
+        $whole = __('จำนวนสินค้าต้องเป็นจำนวนเต็ม');
+        $this->post(route('purchase-request.store'), $request('1.5'))->assertSessionHas('error', $whole);
+        $this->post(route('purchase-order.store'), $order('1.5'))->assertSessionHas('error', $whole);
+        $this->post(route('purchase-request.store'), $request(0))->assertSessionHas('error', __('จำนวนสินค้าต้องไม่น้อยกว่า 1'));
+        $this->assertSame($before, [PurchaseRequest::count(), PurchaseOrder::count()]);
+
+        $this->post(route('purchase-request.store'), $request(2))->assertSessionHas('success');
+        $this->post(route('purchase-order.store'), $order(2))->assertSessionHas('success');
+    }
+
+    // ==================== หน้า 36, 40 ====================
+
+    public function test_request_picker_and_preview_open_inside_the_order_page(): void
+    {
+        $pr = $this->purchaseRequest($this->staff(), 'submitted');
+        $buyer = $this->user(['manage purchase order', 'create purchase order']);
+        $this->actingAs($buyer)->get(route('purchase-order.index'))->assertOk()
+            ->assertSee('id="createPoFromPrModal"', false)->assertSee('id="prPreviewModal"', false);
+
+        $this->get(route('purchase-order.create-from-pr', ['modal' => 1]))->assertOk()
+            ->assertSee($pr->reference_no)->assertSee('data-preview-url', false)->assertDontSee('<html', false);
+        $this->get(route('purchase-order.create-from-pr'))->assertOk()->assertSee($pr->reference_no)->assertSee('<html', false);
+        $this->get(route('purchase-order.create', ['from_pr' => encrypt($pr->id)]))->assertOk()->assertSee('id="prPreviewModal"', false);
+
+        $po = $this->purchaseOrder($buyer, 'draft', ['purchase_request_id' => $pr->id]);
+        $this->get(route('purchase-order.show', encrypt($po->id)))->assertOk()->assertSee('id="prPreviewModal"', false);
+
+        // ผู้ทำใบสั่งซื้อไม่มีสิทธิ์จัดการใบขอซื้อ แต่เปิดดูใบที่อ้างอิงได้
+        $print = route('purchase-request.print', ['id' => encrypt($pr->id), 'embed' => 1]);
+        $this->get($print)->assertOk()->assertSee($pr->reference_no)->assertSee('.pc-sidebar, .pc-header', false);
+        $this->actingAs($this->user(['manage stock']))->get($print)->assertRedirect();
+    }
+}

@@ -131,12 +131,14 @@ class GoodsReceiptController extends Controller
             'items' => 'required|array|min:1',
             'items.*.item_name' => 'required|string|max:255',
             'items.*.unit' => 'required|string|max:50',
-            'items.*.order_quantity' => 'required|numeric|min:0',
-            'items.*.received_quantity' => 'required|numeric|min:0',
+            'items.*.order_quantity' => 'required|integer|min:0',
+            'items.*.received_quantity' => 'required|integer|min:0',
             'items.*.claim_qty' => 'nullable|numeric|min:0',
             'items.*.quarantine_qty' => 'nullable|numeric|min:0',
             'items.*.unit_price' => 'required|numeric|min:0',
         ], $this->inlineSignatureRules()), [
+            'items.*.order_quantity.integer' => __('จำนวนสินค้าต้องเป็นจำนวนเต็ม'),
+            'items.*.received_quantity.integer' => __('จำนวนสินค้าต้องเป็นจำนวนเต็ม'),
             'purchase_order_id.required' => __('ต้องอ้างอิงใบสั่งซื้อ (PO) ก่อนสร้างใบรับของ'),
         ]);
         if ($validator->fails()) {
@@ -354,12 +356,15 @@ class GoodsReceiptController extends Controller
             'items' => 'required|array|min:1',
             'items.*.item_name' => 'required|string|max:255',
             'items.*.unit' => 'required|string|max:50',
-            'items.*.order_quantity' => 'required|numeric|min:0',
-            'items.*.received_quantity' => 'required|numeric|min:0',
+            'items.*.order_quantity' => 'required|integer|min:0',
+            'items.*.received_quantity' => 'required|integer|min:0',
             'items.*.claim_qty' => 'nullable|numeric|min:0',
             'items.*.quarantine_qty' => 'nullable|numeric|min:0',
             'items.*.unit_price' => 'required|numeric|min:0',
-        ], $this->inlineSignatureRules()));
+        ], $this->inlineSignatureRules()), [
+            'items.*.order_quantity.integer' => __('จำนวนสินค้าต้องเป็นจำนวนเต็ม'),
+            'items.*.received_quantity.integer' => __('จำนวนสินค้าต้องเป็นจำนวนเต็ม'),
+        ]);
         if ($validator->fails()) {
             return redirect()->back()->with('error', $validator->getMessageBag()->first())->withInput();
         }

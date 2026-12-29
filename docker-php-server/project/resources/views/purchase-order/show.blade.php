@@ -48,44 +48,19 @@
                                 $canRejectPo = ($po->status === 'pending' && $canHeadApprovePo)
                                     || ($po->status === 'pending_executive_approval' && $canExecApprovePo)
                                     || ($po->status === 'emergency_pending_approval' && $canApproveEmergencyPo);
-                                $poHasReceipt = $po->is_emergency && \App\Models\GoodsReceipt::where('purchase_order_id', $po->id)->exists();
+                                $poAnyReceipt = \App\Models\GoodsReceipt::where('purchase_order_id', $po->id)->exists();
+                                $poHasReceipt = $po->is_emergency && $poAnyReceipt;
+                                $canEditPo = Gate::check('edit purchase order');
+                                $canCancelPo = in_array($po->status, ['draft', 'pending', 'pending_executive_approval', 'rejected'], true)
+                                    && ($canEditPo || Gate::check('delete purchase order')) && !$poAnyReceipt;
+                                $canReceivePo = in_array($po->status, ['submitted', 'emergency_pending_approval'], true)
+                                    && (Gate::check('edit goods receipt') || $canEditPo);
                             @endphp
                             <span class="badge bg-{{ $poBadgeClass }}">
                                 {{ $poStatusLabel }}
                             </span>
                         </div>
                         <div class="col-auto">
-                            @if ($po->status === 'draft' && Gate::check('edit purchase order'))
-                                <a href="{{ route('purchase-order.edit', encrypt($po->id)) }}" class="btn btn-secondary btn-sm">{{ __('Edit') }}</a>
-                                {!! \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['purchase-order.submit', encrypt($po->id)], 'class' => 'd-inline']) !!}
-                                <button type="submit" class="btn btn-primary btn-sm">{{ __('ส่งใบสั่งซื้อ') }}</button>
-                                {!! \Collective\Html\FormFacade::close() !!}
-                            @endif
-                            @if ($po->status === 'pending' && $canHeadApprovePo)
-                                <a href="#po-sig-form" class="btn btn-primary btn-sm">
-                                    <i class="ti ti-check me-1"></i>{{ __('หัวหน้าคลังอนุมัติ') }}
-                                </a>
-                            @endif
-                            @if ($po->status === 'pending_executive_approval' && $canExecApprovePo)
-                                <a href="#po-sig-form" class="btn btn-success btn-sm">
-                                    <i class="ti ti-shield-check me-1"></i>{{ __('ผู้บริหารอนุมัติ') }}
-                                </a>
-                                <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectModal">
-                                    <i class="ti ti-x me-1"></i>{{ __('ไม่อนุมัติ / ส่งกลับ') }}
-                                </button>
-                            @endif
-                            @if ($po->status === 'pending' && $canHeadApprovePo)
-                                <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectModal">{{ __('ปฏิเสธ') }}</button>
-                            @endif
-                            @if ($po->status === 'emergency_pending_approval' && $canApproveEmergencyPo)
-                                {!! \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['purchase-order.approve-emergency', encrypt($po->id)], 'class' => 'd-inline']) !!}
-                                <button type="submit" class="btn btn-success btn-sm">{{ __('อนุมัติย้อนหลัง (ฉุกเฉิน)') }}</button>
-                                {!! \Collective\Html\FormFacade::close() !!}
-                                <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectModal">{{ __('ไม่อนุมัติ (ฉุกเฉิน)') }}</button>
-                            @endif
-                            @if (in_array($po->status, ['submitted', 'emergency_pending_approval'], true) && (Gate::check('edit goods receipt') || Gate::check('edit purchase order')))
-                                <a href="{{ route('goods-receipt.create', ['from_po' => encrypt($po->id)]) }}" class="btn btn-primary btn-sm">{{ __('ตรวจและรับของ') }}</a>
-                            @endif
                             @php
                                 $pendingCloseReq = $po->pendingCloseRequest();
                                 $canRequestPartialClose = $po->status === 'submitted'
@@ -97,15 +72,7 @@
                             @if ($emergencyOverdueDays > 0)
                                 <span class="badge bg-danger align-self-center">{{ __('เกินกำหนดอนุมัติ :days วัน', ['days' => $emergencyOverdueDays]) }}</span>
                             @endif
-                            @if ($canRequestPartialClose)
-                                <button type="button" class="btn btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#closePartialModal">{{ __('ขอปิดใบสั่งซื้อที่รับไม่ครบ') }}</button>
-                            @endif
                             <a href="{{ route('purchase-order.print', encrypt($po->id)) }}" target="_blank" class="btn btn-secondary btn-sm"><i class="ti ti-printer"></i> {{ __('พิมพ์') }}</a>
-                            @if (Gate::check('delete purchase order'))
-                                {!! \Collective\Html\FormFacade::open(['method' => 'DELETE', 'route' => ['purchase-order.destroy', encrypt($po->id)], 'class' => 'd-inline js-void-form']) !!}
-                                <a href="#" class="btn btn-outline-danger btn-sm confirm_dialog">{{ __('Delete') }}</a>
-                                {!! \Collective\Html\FormFacade::close() !!}
-                            @endif
                             <a href="{{ route('purchase-order.index') }}" class="btn btn-light btn-sm">{{ __('Back') }}</a>
                         </div>
                     </div>
@@ -176,9 +143,9 @@
                     </div>
 
                     @if ($po->purchaseRequest)
-                    <div class="alert alert-info mb-3">
-                        <i class="ti ti-link"></i> {{ __('อ้างอิงจากใบขอสั่งซื้อ') }}:
-                        <a href="{{ route('purchase-request.show', encrypt($po->purchaseRequest->id)) }}">{{ $po->purchaseRequest->reference_no ?? $po->purchaseRequest->document_no }}</a>
+                    <div class="alert alert-info mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <span><i class="ti ti-link"></i> {{ __('อ้างอิงจากใบขอสั่งซื้อ') }}: {{ $po->purchaseRequest->reference_no ?? $po->purchaseRequest->document_no }}</span>
+                        @include('purchase-order.partials.pr-preview-button', ['previewPr' => $po->purchaseRequest])
                     </div>
                     @endif
                     <div class="row mb-3">
@@ -245,6 +212,11 @@
                         <strong>{{ __('ใบสั่งซื้อฉุกเฉิน — เหตุผล') }}:</strong> {{ $po->emergency_reason }}
                     </div>
                     @endif
+                    @if ($po->status === 'cancelled' && $po->cancel_reason)
+                    <div class="alert alert-secondary mb-3">
+                        <strong>{{ __('เหตุผลการยกเลิก') }}:</strong> {{ $po->cancel_reason }}
+                    </div>
+                    @endif
                     @if ($po->status === 'closed' && !empty($po->closed_reason))
                     <div class="alert alert-secondary mb-3">
                         <strong>{{ __('เหตุผลการปิด PO แบบรับไม่ครบ') }}:</strong> {{ $po->closed_reason }}
@@ -268,7 +240,7 @@
                                     <td class="text-center">{{ $idx + 1 }}</td>
                                     <td>{{ $i->item_name }}</td>
                                     <td class="text-center">{{ $i->unit }}</td>
-                                    <td class="text-center">{{ number_format($i->quantity, 2) }}</td>
+                                    <td class="text-center">{{ number_format($i->quantity, 0) }}</td>
                                     <td class="text-end">{{ priceFormat($i->unit_price) }}</td>
                                     <td class="text-end">{{ priceFormat($i->quantity * $i->unit_price) }}</td>
                                 </tr>
@@ -302,9 +274,6 @@
                                     @include('partials.signature-pad-inline', ['roleKey' => 'order_approver', 'existingPath' => null])
                                 </div>
                             </div>
-                            <div class="mt-3">
-                                {{ \Collective\Html\FormFacade::submit($po->status === 'pending_executive_approval' ? __('บันทึกและอนุมัติขั้นสุดท้าย') : __('บันทึกและส่งต่อผู้บริหาร'), ['class' => 'btn btn-primary btn-sm']) }}
-                            </div>
                             {{ \Collective\Html\FormFacade::close() }}
                         </div>
                     </div>
@@ -319,20 +288,54 @@
                         <span class="ms-2 d-inline-block"><img src="{{ asset('storage/' . ltrim($po->order_approver_signature, '/')) }}" alt="" class="img-fluid border rounded bg-white" style="max-height: 72px;"></span>
                     </div>
                     @endif
-                    @if (in_array($po->status, ['draft', 'pending', 'rejected'], true) && Gate::check('edit purchase order'))
+                    {{-- Flow 02: ยกเลิกและลบอยู่ล่างซ้าย ปุ่มดำเนินการหลักอยู่ล่างขวา --}}
+                    @if ($canCancelPo || Gate::check('delete purchase order') || $canRejectPo || $canReceivePo || $canRequestPartialClose || ($canEditPo && in_array($po->status, ['draft', 'rejected'], true)))
                     <div class="wh-action-dock">
                         <div class="wh-action-dock-group">
-                            @if ($po->status === 'rejected')
+                            @if ($canCancelPo)
+                                <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#cancelPoModal">{{ __('ยกเลิกใบสั่งซื้อ') }}</button>
+                            @endif
+                            @if (Gate::check('delete purchase order'))
+                                {!! \Collective\Html\FormFacade::open(['method' => 'DELETE', 'route' => ['purchase-order.destroy', encrypt($po->id)], 'class' => 'd-inline js-void-form']) !!}
+                                <a href="#" class="btn btn-outline-danger btn-sm confirm_dialog">{{ __('Delete') }}</a>
+                                {!! \Collective\Html\FormFacade::close() !!}
+                            @endif
+                        </div>
+                        <div class="wh-action-dock-group">
+                            @if ($po->status === 'draft' && $canEditPo)
+                                <a href="{{ route('purchase-order.edit', encrypt($po->id)) }}" class="btn btn-secondary btn-sm">{{ __('Edit') }}</a>
+                                <form method="POST" action="{{ route('purchase-order.submit', encrypt($po->id)) }}" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-primary btn-sm">{{ __('ส่งใบสั่งซื้อ') }}</button>
+                                </form>
+                            @endif
+                            @if ($po->status === 'pending' && $canHeadApprovePo)
+                                <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectModal">{{ __('ปฏิเสธ') }}</button>
+                                <button type="submit" form="po-sig-form" class="btn btn-primary btn-sm"><i class="ti ti-check"></i>{{ __('หัวหน้าคลังอนุมัติ') }}</button>
+                            @endif
+                            @if ($po->status === 'pending_executive_approval' && $canExecApprovePo)
+                                <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectModal"><i class="ti ti-x"></i>{{ __('ไม่อนุมัติ / ส่งกลับ') }}</button>
+                                <button type="submit" form="po-sig-form" class="btn btn-success btn-sm"><i class="ti ti-shield-check"></i>{{ __('ผู้บริหารอนุมัติ') }}</button>
+                            @endif
+                            @if ($po->status === 'emergency_pending_approval' && $canApproveEmergencyPo)
+                                <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectModal">{{ __('ไม่อนุมัติ (ฉุกเฉิน)') }}</button>
+                                <form method="POST" action="{{ route('purchase-order.approve-emergency', encrypt($po->id)) }}" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-success btn-sm">{{ __('อนุมัติย้อนหลัง (ฉุกเฉิน)') }}</button>
+                                </form>
+                            @endif
+                            @if ($canRequestPartialClose)
+                                <button type="button" class="btn btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#closePartialModal">{{ __('ขอปิดใบสั่งซื้อที่รับไม่ครบ') }}</button>
+                            @endif
+                            @if ($canReceivePo)
+                                <a href="{{ route('goods-receipt.create', ['from_po' => encrypt($po->id)]) }}" class="btn btn-primary btn-sm">{{ __('ตรวจและรับของ') }}</a>
+                            @endif
+                            @if ($po->status === 'rejected' && $canEditPo)
                                 <form method="POST" action="{{ route('purchase-order.revise', $po->id) }}" class="d-inline">
                                     @csrf
                                     <button type="submit" class="btn btn-warning btn-sm">{{ $poHasReceipt ? __('ส่งขออนุมัติย้อนหลังอีกครั้ง') : __('นำกลับไปแก้ไขใบสั่งซื้อ') }}</button>
                                 </form>
                             @endif
-                        </div>
-                        <div class="wh-action-dock-group">
-                            @unless ($poHasReceipt)
-                            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#cancelPoModal">{{ __('ยกเลิกใบสั่งซื้อ') }}</button>
-                            @endunless
                         </div>
                     </div>
                     @endif
@@ -388,7 +391,10 @@
         </div>
     </div>
     @endif
-    @if (in_array($po->status, ['draft', 'pending', 'rejected'], true) && Gate::check('edit purchase order'))
+    @if ($po->purchaseRequest)
+        @include('purchase-order.partials.pr-preview-modal')
+    @endif
+    @if ($canCancelPo)
     <div class="modal fade" id="cancelPoModal" tabindex="-1">
         <div class="modal-dialog">
             <div class="modal-content">

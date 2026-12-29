@@ -4,6 +4,17 @@
 
 ## รายการล่าสุด
 
+### 2026-12-30 — Canva Comment MK รอบ 1: ส่งกลับแก้ไข ปุ่ม จำนวนเต็ม และหน้าต่างใบขอซื้อ
+
+- **สถานะ** commit ในเครื่องที่สาขา `development` ยังไม่ push และยังไม่ขึ้น Dev รอผู้ใช้อนุมัติ Production ไม่ได้แตะ
+- **เหตุผล** ทำตาม Canva "Comment MK" หน้า 33–37 และ 40 ส่วนลายเซ็นจากโปรไฟล์อยู่รอบ 2 และขั้นส่งผู้ขายอยู่รอบ 3
+- **ส่งกลับแก้ไข** ใบขอซื้อส่งกลับได้เฉพาะผู้มีสิทธิ์ `approve purchase request` ที่ไม่ใช่ผู้สร้างหรือผู้ขอซื้อ เฉพาะสถานะ `pending` และต้องกรอกเหตุผล ค่าในฐานข้อมูลยังเป็น `rejected` เปลี่ยนเฉพาะชื่อที่แสดง ผู้จัดทำใช้ปุ่มยกเลิกแทน ใบสั่งซื้อจำกัดแบบเดียวกัน ผู้ที่มีแค่ `edit purchase order` ปฏิเสธไม่ได้แล้ว
+- **ปุ่ม** หน้ารายละเอียดใบขอซื้อและใบสั่งซื้อ ปุ่มยกเลิกอยู่ล่างซ้าย ปุ่มดำเนินการอยู่ล่างขวา หัวการ์ดเหลือพิมพ์และย้อนกลับ ฟอร์มสร้างและแก้ไขของใบขอซื้อ ใบสั่งซื้อ และใบรับของจัดแบบเดียวกัน ปุ่มยกเลิกใบสั่งซื้อแสดงในสถานะรอผู้บริหารด้วย ตรงกับที่ controller อนุญาตอยู่เดิม
+- **จำนวนเต็ม** แสดง กรอก และตรวจเป็นจำนวนเต็ม คอลัมน์ในฐานข้อมูลยังเป็น `decimal(15,2)` ใบเก่าที่มีเศษจะแสดงแบบปัดเศษ และฟอร์มจะตัดเศษทิ้ง
+- **หน้าต่าง** ปุ่มสร้างใบสั่งซื้อเปิดรายการใบขอซื้อในหน้าเดิม (`purchase-order/create-from-pr?modal=1`) หน้าเต็มยังใช้ได้ ใบขอซื้อที่อ้างอิงเปิดดูใน `#prPreviewModal` ผู้ที่มีสิทธิ์ดู สร้าง หรืออนุมัติใบสั่งซื้อเปิด `purchase-request/{id}/print` ได้แม้ไม่มีสิทธิ์จัดการใบขอซื้อ
+- **จุดในโค้ด** `reject()` และ `print()` ใน [PurchaseRequestController](../../docker-php-server/project/app/Http/Controllers/PurchaseRequestController.php) `createFromPr()` และ `reject()` ใน [PurchaseOrderController](../../docker-php-server/project/app/Http/Controllers/PurchaseOrderController.php) และ [partials ของใบสั่งซื้อ](../../docker-php-server/project/resources/views/purchase-order/partials/pr-picker-table.blade.php)
+- **การตรวจสอบ** `tests/Feature/Warehouse` ผ่าน 210 ข้อ 1,961 assertions มีเทสต์ใหม่ [WarehouseCanvaCommentMkFixTest](../../docker-php-server/project/tests/Feature/Warehouse/WarehouseCanvaCommentMkFixTest.php) และ `view:cache` ผ่าน คำแปลอังกฤษครบ ไม่มี migration
+
 ### 2026-12-30 — กันเปิดใบตรวจนับซ้ำกับสินค้าที่ยังนับค้าง
 
 - **เหตุผล** บน Dev มีใบตรวจนับทั้งคลังซ้ำกันหลายใบ ทำให้ยืนยันรับของไม่ได้จนกว่าจะปิดทุกใบ และถ้าอนุมัติทุกใบ ผลต่างจะถูกปรับยอดซ้ำ

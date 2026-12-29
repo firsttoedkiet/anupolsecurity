@@ -33,7 +33,7 @@ class ProcurementNotifier
 
     public function requestRejected(PurchaseRequest $pr): void
     {
-        $this->toUsers($pr, [$pr->created_by, $pr->requester_id], 'ใบขอซื้อไม่ได้รับอนุมัติ', 'ไม่ได้รับอนุมัติ เหตุผล: ' . $pr->reject_reason . ' แก้ไขแล้วส่งใหม่หรือยกเลิกได้');
+        $this->toUsers($pr, [$pr->created_by, $pr->requester_id], 'ใบขอซื้อถูกส่งกลับแก้ไข', 'ถูกส่งกลับแก้ไข เหตุผล: ' . $pr->reject_reason . ' แก้ไขแล้วส่งใหม่หรือยกเลิกได้');
     }
 
     public function requestCancelled(PurchaseRequest $pr, string $previousStatus): void

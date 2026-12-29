@@ -113,8 +113,8 @@
                                             <input type="text" name="items[{{ $idx }}][item_name]" class="form-control" required value="{{ $item->item_name }}">
                                         </td>
                                         <td><input type="text" name="items[{{ $idx }}][unit]" class="form-control" value="{{ $item->unit }}" style="width:80px" required></td>
-                                        <td><input type="number" name="items[{{ $idx }}][order_quantity]" class="form-control" min="0" step="0.01" value="{{ $item->order_quantity }}" style="width:90px"></td>
-                                        <td><input type="number" name="items[{{ $idx }}][received_quantity]" class="form-control qty-input" min="0" step="0.01" value="{{ $item->received_quantity }}" required style="width:90px"></td>
+                                        <td><input type="number" name="items[{{ $idx }}][order_quantity]" class="form-control" min="0" step="1" value="{{ (int) $item->order_quantity }}" style="width:90px"></td>
+                                        <td><input type="number" name="items[{{ $idx }}][received_quantity]" class="form-control qty-input" min="0" step="1" value="{{ (int) $item->received_quantity }}" required style="width:90px"></td>
                                         <td><input type="number" name="items[{{ $idx }}][claim_qty]" class="form-control" min="0" step="1" value="{{ $item->claim_qty ?? 0 }}" style="width:75px"></td>
                                         <td><input type="number" name="items[{{ $idx }}][quarantine_qty]" class="form-control" min="0" step="1" value="{{ $item->quarantine_qty ?? 0 }}" style="width:75px"></td>
                                         <td><input type="number" name="items[{{ $idx }}][unit_price]" class="form-control price-input" min="0" step="0.01" value="{{ $item->unit_price }}" style="width:100px"></td>
@@ -141,12 +141,14 @@
                 </div>
             </div>
 
-            <div class="mb-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                 <a href="{{ route('goods-receipt.index') }}" class="btn btn-light">{{ __('Cancel') }}</a>
-                <button type="submit" name="submit_action" value="draft" class="btn btn-outline-secondary">{{ __('บันทึกแบบร่าง') }}</button>
-                @can('edit goods receipt')
-                    <button type="submit" name="submit_action" value="confirm" class="btn btn-primary">{{ __('บันทึกและยืนยันรับของ') }}</button>
-                @endcan
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="submit" name="submit_action" value="draft" class="btn btn-outline-secondary">{{ __('บันทึกแบบร่าง') }}</button>
+                    @can('edit goods receipt')
+                        <button type="submit" name="submit_action" value="confirm" class="btn btn-primary">{{ __('บันทึกและยืนยันรับของ') }}</button>
+                    @endcan
+                </div>
             </div>
             {{ Form::close() }}
         </div>
@@ -168,8 +170,8 @@
                 var html = '<tr class="item-row"><td class="row-num">' + (rowIdx+1) + '</td>';
                 html += '<td><input type="text" name="items['+rowIdx+'][item_name]" class="form-control" required></td>';
                 html += '<td><input type="text" name="items['+rowIdx+'][unit]" class="form-control" value="'+defaultUnit+'" style="width:80px" required></td>';
-                html += '<td><input type="number" name="items['+rowIdx+'][order_quantity]" class="form-control" min="0" step="0.01" value="0" style="width:90px"></td>';
-                html += '<td><input type="number" name="items['+rowIdx+'][received_quantity]" class="form-control qty-input" min="0" step="0.01" value="1" required style="width:90px"></td>';
+                html += '<td><input type="number" name="items['+rowIdx+'][order_quantity]" class="form-control" min="0" step="1" value="0" style="width:90px"></td>';
+                html += '<td><input type="number" name="items['+rowIdx+'][received_quantity]" class="form-control qty-input" min="0" step="1" value="1" required style="width:90px"></td>';
                 html += '<td><input type="number" name="items['+rowIdx+'][claim_qty]" class="form-control" min="0" step="1" value="0" style="width:75px"></td>';
                 html += '<td><input type="number" name="items['+rowIdx+'][quarantine_qty]" class="form-control" min="0" step="1" value="0" style="width:75px"></td>';
                 html += '<td><input type="number" name="items['+rowIdx+'][unit_price]" class="form-control price-input" min="0" step="0.01" value="0" style="width:100px"></td>';

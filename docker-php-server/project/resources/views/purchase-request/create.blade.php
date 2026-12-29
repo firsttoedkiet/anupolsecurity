@@ -100,7 +100,7 @@
                                         </div>
                                     </td>
                                     <td class="item-name">-</td>
-                                    <td><input type="number" name="items[0][quantity]" class="form-control qty-input" min="0.01" step="0.01" value="1" required style="width:90px"></td>
+                                    <td><input type="number" name="items[0][quantity]" class="form-control qty-input" min="1" step="1" value="1" required style="width:90px"></td>
                                     <td><input type="text" name="items[0][unit]" class="form-control" value="{{ __('ชิ้น') }}" style="width:70px"></td>
                                     <td><input type="number" name="items[0][unit_price]" class="form-control price-input" min="0" step="0.01" value="0" style="width:100px"></td>
                                     <td><input type="date" name="items[0][required_date]" class="form-control" value="{{ date('Y-m-d') }}" required style="width:150px"></td>
@@ -131,12 +131,14 @@
                 </div>
             </div>
 
-            <div class="mb-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                 <a href="{{ route('purchase-request.index') }}" class="btn btn-light">{{ __('Cancel') }}</a>
-                <button type="submit" name="submit_action" value="draft" class="btn btn-outline-secondary">{{ __('บันทึกแบบร่าง') }}</button>
-                @can('edit purchase request')
-                    <button type="submit" name="submit_action" value="submit" class="btn btn-primary">{{ __('บันทึกและส่งใบขอสั่งซื้อ') }}</button>
-                @endcan
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="submit" name="submit_action" value="draft" class="btn btn-outline-secondary">{{ __('บันทึกแบบร่าง') }}</button>
+                    @can('edit purchase request')
+                        <button type="submit" name="submit_action" value="submit" class="btn btn-primary">{{ __('บันทึกและส่งใบขอสั่งซื้อ') }}</button>
+                    @endcan
+                </div>
             </div>
             {{ Form::close() }}
         </div>
@@ -317,7 +319,7 @@
                 var html = '<tr class="item-row"><td class="row-num">' + (rowIdx+1) + '</td>';
                 html += itemSelectHtml(rowIdx);
                 html += '<td class="item-name">-</td>';
-                html += '<td><input type="number" name="items['+rowIdx+'][quantity]" class="form-control qty-input" min="0.01" step="0.01" value="1" required style="width:90px"></td>';
+                html += '<td><input type="number" name="items['+rowIdx+'][quantity]" class="form-control qty-input" min="1" step="1" value="1" required style="width:90px"></td>';
                 html += '<td><input type="text" name="items['+rowIdx+'][unit]" class="form-control" value="'+defaultUnit+'" style="width:70px"></td>';
                 html += '<td><input type="number" name="items['+rowIdx+'][unit_price]" class="form-control price-input" min="0" step="0.01" value="0" style="width:100px"></td>';
                 html += '<td><input type="date" name="items['+rowIdx+'][required_date]" class="form-control" value="{{ date('Y-m-d') }}" required style="width:150px"></td>';

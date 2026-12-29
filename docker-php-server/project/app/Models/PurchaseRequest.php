@@ -50,7 +50,7 @@ class PurchaseRequest extends Model
         'draft' => 'แบบร่าง',
         'pending' => 'รอหัวหน้าคลังอนุมัติ',
         'submitted' => 'อนุมัติแล้ว',
-        'rejected' => 'ปฏิเสธ',
+        'rejected' => 'ส่งกลับแก้ไข',
         'cancelled' => 'ยกเลิก',
     ];
 
@@ -92,6 +92,12 @@ class PurchaseRequest extends Model
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /** ผู้สร้างใบหรือผู้ขอซื้อ อนุมัติหรือส่งกลับใบของตนเองไม่ได้ */
+    public function isMaker(int $userId): bool
+    {
+        return in_array($userId, [(int) $this->created_by, (int) $this->requester_id], true);
     }
 
     public function getTotalAmountAttribute(): float

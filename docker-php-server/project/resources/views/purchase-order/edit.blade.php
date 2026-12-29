@@ -98,7 +98,7 @@
                                             </div>
                                         </td>
                                         <td><input type="text" name="items[{{ $idx }}][unit]" class="form-control" value="{{ $item->unit }}" style="width:80px" required></td>
-                                        <td><input type="number" name="items[{{ $idx }}][quantity]" class="form-control qty-input" min="0.01" step="0.01" value="{{ $item->quantity }}" required style="width:90px"></td>
+                                        <td><input type="number" name="items[{{ $idx }}][quantity]" class="form-control qty-input" min="1" step="1" value="{{ (int) $item->quantity }}" required style="width:90px"></td>
                                         <td><input type="number" name="items[{{ $idx }}][unit_price]" class="form-control price-input" min="0" step="0.01" value="{{ $item->unit_price }}" required style="width:100px"></td>
                                         <td class="row-total text-end wh-num">{{ number_format($item->quantity * $item->unit_price, 2) }}</td>
                                         <td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td>
@@ -178,12 +178,14 @@
                 </div>
             </div>
 
-            <div class="mb-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                 <a href="{{ route('purchase-order.index') }}" class="btn btn-light">{{ __('Cancel') }}</a>
-                <button type="submit" name="submit_action" value="draft" class="btn btn-outline-secondary">{{ __('บันทึกแบบร่าง') }}</button>
-                @can('edit purchase order')
-                    <button type="submit" name="submit_action" value="submit" class="btn btn-primary">{{ __('บันทึกและส่งใบสั่งซื้อ') }}</button>
-                @endcan
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="submit" name="submit_action" value="draft" class="btn btn-outline-secondary">{{ __('บันทึกแบบร่าง') }}</button>
+                    @can('edit purchase order')
+                        <button type="submit" name="submit_action" value="submit" class="btn btn-primary">{{ __('บันทึกและส่งใบสั่งซื้อ') }}</button>
+                    @endcan
+                </div>
             </div>
             {{ Form::close() }}
         </div>
@@ -317,7 +319,7 @@
                 html += '<button type="button" class="btn btn-outline-info btn-sm btn-compare-price text-nowrap" data-stock-item-id="" title="{{ __('เปรียบเทียบราคาผู้ขาย') }}"><i class="ti ti-chart-bar"></i> {{ __('เปรียบเทียบราคา') }}</button>';
                 html += '</div></td>';
                 html += '<td><input type="text" name="items['+rowIdx+'][unit]" class="form-control" value="'+defaultUnit+'" style="width:80px" required></td>';
-                html += '<td><input type="number" name="items['+rowIdx+'][quantity]" class="form-control qty-input" min="0.01" step="0.01" value="1" required style="width:90px"></td>';
+                html += '<td><input type="number" name="items['+rowIdx+'][quantity]" class="form-control qty-input" min="1" step="1" value="1" required style="width:90px"></td>';
                 html += '<td><input type="number" name="items['+rowIdx+'][unit_price]" class="form-control price-input" min="0" step="0.01" value="0" required style="width:100px"></td>';
                 html += '<td class="row-total text-end wh-num">0.00</td>';
                 html += '<td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td></tr>';

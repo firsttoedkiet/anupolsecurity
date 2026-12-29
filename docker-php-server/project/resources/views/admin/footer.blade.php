@@ -21,7 +21,7 @@
                 <ul class="list-inline footer-link mb-0 justify-content-sm-end d-flex">
                     @foreach ($DefaultCustomPage as $item)
                         <li class="list-inline-item"><a href="{{ route('page', $item->slug) }}"
-                                target="_blank">{{ $item->title }}</a></li>
+                                target="_blank">{{ __($item->title) }}</a></li>
                     @endforeach
                 </ul>
             </div>
@@ -380,6 +380,26 @@
 <script>
     var successImg = '{{ asset('assets/images/notification/ok-48.png') }}';
     var errorImg = '{{ asset('assets/images/notification/high_priority-48.png') }}';
+    var dataTableTexts = {!! json_encode(collect([
+        'search' => 'ค้นหา:',
+        'emptyTable' => 'ยังไม่มีข้อมูลในตาราง',
+        'zeroRecords' => 'ไม่พบข้อมูลที่ตรงกับการค้นหา',
+        'info' => 'แสดง _START_ ถึง _END_ จาก _TOTAL_ รายการ',
+        'infoEmpty' => 'แสดง 0 ถึง 0 จาก 0 รายการ',
+        'infoFiltered' => '(กรองจากทั้งหมด _MAX_ รายการ)',
+        'lengthMenu' => 'แสดง _MENU_ รายการ',
+        'loadingRecords' => 'กำลังโหลดข้อมูล...',
+        'processing' => 'กำลังประมวลผล...',
+        'first' => 'หน้าแรก',
+        'last' => 'หน้าสุดท้าย',
+        'next' => 'ถัดไป',
+        'previous' => 'ก่อนหน้า',
+        'copy' => 'คัดลอก',
+        'csv' => 'ส่งออก CSV',
+        'excel' => 'ส่งออก Excel',
+        'print' => 'พิมพ์',
+        'columns' => 'เลือกคอลัมน์',
+    ])->map(fn ($text) => __($text)), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!};
     var custom_color = '{{ asset('assets/css/custom-color.css') }}';
     var style_preset = '{{ asset('assets/css/style-preset.css') }}';
 </script>

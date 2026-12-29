@@ -233,7 +233,8 @@ class WarehouseWave2Test extends TestCase
         $this->assertStringContainsString("can('approve emergency purchase order')", $poController);
         $this->assertStringContainsString("can('approve purchase order')", $poController);
         $this->assertStringContainsString("'closed_reason' => 'required|string|max:2000'", $poController);
-        $this->assertStringContainsString('goodsReceiptService->confirmFromPurchaseOrder', $poController);
+        // รับของจากหน้า PO ต้องผ่านหน้าตรวจรับ ไม่รับเข้าสต็อกทันที
+        $this->assertStringNotContainsString('goodsReceiptService->confirmFromPurchaseOrder', $poController);
     }
 
     public function test_wh03_three_slot_signature_map_and_blank_signature_disburse_allowed(): void

@@ -295,7 +295,7 @@ class StockMovementService
 
         $query = StockCount::where('warehouse_id', $warehouseId)
             ->where('freeze_stock_movements', true)
-            ->whereNotIn('status', ['verified']);
+            ->whereNotIn('status', ['verified', 'cancelled']);
 
         if ($parentId !== null) {
             $query->where('parent_id', $parentId);
@@ -419,7 +419,7 @@ class StockMovementService
         return $movement->goods_receipt_id === null
             && $movement->stock_requisition_id === null
             && $movement->type !== 'adjustment'
-            && $movement->reference_type !== 'stock_count';
+            && !in_array($movement->reference_type, ['stock_count', 'uniform_return'], true);
     }
 
     /**
@@ -439,6 +439,7 @@ class StockMovementService
                 throw new InvalidArgumentException(__('ไม่สามารถลบรายการที่เชื่อมกับเอกสารอื่นได้'));
             }
 
+            $this->assertItemsNotFrozen([$movement->stock_item_id, $movement->to_stock_item_id], $parentId);
             $this->reverseManualMovementEffects($movement);
             $movement->delete();
         }, 3);
@@ -471,6 +472,10 @@ class StockMovementService
                 throw new InvalidArgumentException(__('ไม่สามารถแก้ไขรายการที่เชื่อมกับเอกสารอื่นได้'));
             }
 
+            $this->assertItemsNotFrozen([$locked->stock_item_id, $locked->to_stock_item_id, $stockItemId], $parentId);
+            if ($toWarehouseId !== null) {
+                $this->assertWarehouseNotFrozen($toWarehouseId, $parentId);
+            }
             $this->reverseManualMovementEffects($locked);
 
             $newSource = $this->resolveStockItem($stockItemId, $parentId);
@@ -504,6 +509,17 @@ class StockMovementService
             $locked->timestamps = false;
             $locked->save();
         }, 3);
+    }
+
+    /**
+     * @param array<int, int|null> $stockItemIds
+     */
+    protected function assertItemsNotFrozen(array $stockItemIds, int $parentId): void
+    {
+        $warehouseIds = StockItem::whereIn('id', array_filter($stockItemIds))->whereNotNull('warehouse_id')->distinct()->pluck('warehouse_id');
+        foreach ($warehouseIds as $warehouseId) {
+            $this->assertWarehouseNotFrozen((int) $warehouseId, $parentId);
+        }
     }
 
     protected function reverseManualMovementEffects(StockMovement $m): void

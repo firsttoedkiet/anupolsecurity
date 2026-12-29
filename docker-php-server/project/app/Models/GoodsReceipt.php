@@ -3,12 +3,15 @@
 namespace App\Models;
 
 use App\Models\Concerns\AuditableChanges;
+use App\Models\Concerns\HasRunningNumber;
 use App\Models\Concerns\Voidable;
 use Illuminate\Database\Eloquent\Model;
 
 class GoodsReceipt extends Model
 {
-    use AuditableChanges, Voidable;
+    use AuditableChanges, HasRunningNumber, Voidable;
+
+    protected static array $runningNumbers = ['reference_no' => 'generateReferenceNo'];
 
     protected $fillable = [
         'reference_no',
@@ -57,14 +60,14 @@ class GoodsReceipt extends Model
     ];
 
     public static $threeWayMatchStatuses = [
-        'pending' => 'รอตรวจสอบ 3-Way Match',
+        'pending' => 'รอตรวจเอกสาร',
         'on_hold' => 'ระงับจ่าย (รอดำเนินการแก้ไข)',
         'matched' => 'ตรวจสอบตรงกันแล้ว',
     ];
 
     public static $paymentStatuses = [
         'unpaid' => 'ยังไม่ชำระ',
-        'ap_recorded' => 'ตั้งเจ้าหนี้ (AP) แล้ว',
+        'ap_recorded' => 'ตั้งเจ้าหนี้แล้ว',
         'paid' => 'ชำระเงินแล้ว',
     ];
 
@@ -110,22 +113,8 @@ class GoodsReceipt extends Model
 
     public static function generateReferenceNo(int $parentId): string
     {
-        return \Illuminate\Support\Facades\DB::transaction(function () use ($parentId) {
-            $prefix = 'GRPC-' . date('m') . '-';
+        $prefix = 'GRPC-' . date('m') . '-';
 
-            $values = static::where('parent_id', $parentId)
-                ->where('reference_no', 'like', $prefix . '%')
-                ->lockForUpdate()
-                ->pluck('reference_no');
-
-            $max = 0;
-            foreach ($values as $value) {
-                if (preg_match('#^' . preg_quote($prefix, '#') . '(\d+)$#', (string) $value, $m)) {
-                    $max = max($max, (int) $m[1]);
-                }
-            }
-
-            return $prefix . str_pad((string) ($max + 1), 4, '0', STR_PAD_LEFT);
-        }, 3);
+        return $prefix . str_pad((string) static::nextRunningNumber('reference_no', $prefix, $parentId), 4, '0', STR_PAD_LEFT);
     }
 }

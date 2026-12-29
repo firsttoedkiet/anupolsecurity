@@ -106,7 +106,7 @@
             <div class="wh-dash-kpi-meta">{{ __('PR และ PO ค้าง') }}</div>
         </div>
         <div class="wh-dash-kpi {{ $kpi3Way > 0 ? 'is-warn' : '' }}" style="--wh-kpi-accent: {{ $kpi3Way > 0 ? '#d97706' : '#cbd5e1' }};">
-            <div class="wh-dash-kpi-label">{{ __('รอตรวจ 3-Way / ชำระเงิน') }}</div>
+            <div class="wh-dash-kpi-label">{{ __('รอตรวจเอกสาร / ชำระเงิน') }}</div>
             <div class="wh-dash-kpi-value">{{ number_format($kpi3Way) }}</div>
             <div class="wh-dash-kpi-meta">{{ __('ใบรับของ (GR)') }}</div>
         </div>
@@ -215,7 +215,7 @@
                                                 <td class="text-center wh-num">{{ $req->items?->count() ?? 0 }}</td>
                                                 <td>
                                                     <span class="badge bg-{{ $reqBadge }}">
-                                                        {{ \App\Models\StockRequisition::$statuses[$req->status] ?? $req->status }}
+                                                        {{ __(\App\Models\StockRequisition::$statuses[$req->status] ?? $req->status) }}
                                                     </span>
                                                 </td>
                                                 <td class="text-end">
@@ -250,7 +250,7 @@
                         @else
                             {{-- GR Pending 3-Way Match / Payment --}}
                             <div class="wh-dash-subhead">
-                                <span>{{ __('ใบรับของรอตรวจ 3-Way Match / ชำระเงิน') }}</span>
+                                <span>{{ __('ใบรับของรอตรวจเอกสาร / ชำระเงิน') }}</span>
                                 <span class="badge bg-light text-dark border wh-num">{{ $flow02Grs->count() }}</span>
                             </div>
                             @if ($flow02Grs->isEmpty())
@@ -262,7 +262,7 @@
                                             <tr>
                                                 <th>{{ __('เลขที่ GR') }}</th>
                                                 <th>{{ __('เงื่อนไขชำระ') }}</th>
-                                                <th>{{ __('3-Way Match') }}</th>
+                                                <th>{{ __('ผลตรวจเอกสาร') }}</th>
                                                 <th>{{ __('สถานะชำระ') }}</th>
                                                 <th class="text-end">{{ __('จัดการ') }}</th>
                                             </tr>
@@ -298,7 +298,7 @@
                                                     </td>
                                                     <td>
                                                         <span class="badge bg-{{ $payBadge }}">
-                                                            {{ $grPay === 'paid' ? __('ชำระเงินแล้ว') : ($grPay === 'ap_recorded' ? __('บันทึก AP แล้ว') : __('ยังไม่ชำระ')) }}
+                                                            {{ $grPay === 'paid' ? __('ชำระเงินแล้ว') : ($grPay === 'ap_recorded' ? __('ตั้งเจ้าหนี้แล้ว') : __('ยังไม่ชำระ')) }}
                                                         </span>
                                                     </td>
                                                     <td class="text-end">
@@ -337,8 +337,8 @@
                                                     <td class="fw-semibold wh-num">{{ $pr->reference_no ?? $pr->document_no }}</td>
                                                     <td>{{ $pr->requester_name ?? $pr->department ?? '-' }}</td>
                                                     <td>
-                                                        <span class="badge bg-{{ $pr->status === 'approved' ? 'success' : 'warning' }}">
-                                                            {{ \App\Models\PurchaseRequest::$statuses[$pr->status] ?? $pr->status }}
+                                                        <span class="badge bg-{{ ['submitted' => 'success', 'rejected' => 'danger'][$pr->status] ?? 'warning' }}">
+                                                            {{ $pr->status === 'submitted' ? __('อนุมัติแล้ว รอออกใบสั่งซื้อ') : __(\App\Models\PurchaseRequest::$statuses[$pr->status] ?? $pr->status) }}
                                                         </span>
                                                     </td>
                                                     <td class="text-end">
@@ -377,8 +377,8 @@
                                                     <td class="fw-semibold wh-num">{{ $po->reference_no ?? $po->document_no }}</td>
                                                     <td>{{ $po->vendor?->name ?? $po->to ?? '-' }}</td>
                                                     <td>
-                                                        <span class="badge bg-{{ $po->status === 'emergency_pending_approval' ? 'danger' : ($po->status === 'pending_executive_approval' ? 'info' : ($po->status === 'submitted' ? 'primary' : 'warning')) }}">
-                                                            {{ \App\Models\PurchaseOrder::$statuses[$po->status] ?? $po->status }}
+                                                        <span class="badge bg-{{ in_array($po->status, ['emergency_pending_approval', 'rejected'], true) ? 'danger' : ($po->status === 'pending_executive_approval' ? 'info' : ($po->status === 'submitted' ? 'primary' : 'warning')) }}">
+                                                            {{ __(\App\Models\PurchaseOrder::$statuses[$po->status] ?? $po->status) }}
                                                         </span>
                                                     </td>
                                                     <td class="text-end">
@@ -399,10 +399,12 @@
                     <div class="tab-pane fade" id="tab-flow03" role="tabpanel">
                         @if ($flow03Queues->isEmpty())
                             <div class="wh-dash-empty">
-                                <div class="wh-dash-empty-title">{{ __('ไม่มีรายการรับคืนชุดมือสองรอส่งบัญชี') }}</div>
-                                <div class="wh-dash-empty-sub">{{ __('รายการรับคืนทั้งหมดบันทึกส่งบัญชีเรียบร้อยแล้ว') }}</div>
+                                <div class="wh-dash-empty-title">{{ __('ไม่มีรายการรับซื้อคืนชุดที่ค้างอยู่') }}</div>
+                                <div class="wh-dash-empty-sub">{{ __('ทุกรายการจ่ายเงินหรือยุติเรียบร้อยแล้ว') }}</div>
                                 <div class="d-flex justify-content-center gap-2 flex-wrap">
-                                    <a href="{{ route('uniform-return.create') }}" class="btn btn-primary btn-sm">{{ __('บันทึกรับคืนชุดมือสอง') }}</a>
+                                    @can('manage stock')
+                                        <a href="{{ route('uniform-return.create') }}" class="btn btn-primary btn-sm">{{ __('บันทึกรับคืนชุดมือสอง') }}</a>
+                                    @endcan
                                     <a href="{{ route('uniform-return.index') }}" class="btn btn-outline-secondary btn-sm">{{ __('ดูประวัติรับคืนทั้งหมด') }}</a>
                                 </div>
                             </div>
@@ -414,7 +416,7 @@
                                             <th>{{ __('เลขที่รับคืน') }}</th>
                                             <th>{{ __('พนักงาน') }}</th>
                                             <th class="text-end">{{ __('ยอดรับซื้อคืน') }}</th>
-                                            <th>{{ __('สถานะบัญชี') }}</th>
+                                            <th>{{ __('สถานะ') }}</th>
                                             <th class="text-end">{{ __('จัดการ') }}</th>
                                         </tr>
                                     </thead>
@@ -423,10 +425,10 @@
                                             <tr>
                                                 <td class="fw-semibold wh-num">{{ $ret->return_no ?? ('UR-' . $ret->id) }}</td>
                                                 <td>{{ $ret->guardUser?->name ?? '-' }}</td>
-                                                <td class="text-end wh-num">{{ priceFormat($ret->buyback_amount ?? 0) }}</td>
+                                                <td class="text-end wh-num">{{ priceFormat($ret->refund_amount ?? 0) }}</td>
                                                 <td>
-                                                    <span class="badge bg-{{ $ret->accounting_status === 'settled' ? 'success' : 'warning' }}">
-                                                        {{ \App\Models\UniformReturn::$accountingStatuses[$ret->accounting_status] ?? $ret->accounting_status }}
+                                                    <span class="badge bg-warning">
+                                                        {{ __($ret->stageLabel()) }}
                                                     </span>
                                                 </td>
                                                 <td class="text-end">
@@ -447,7 +449,7 @@
                         @if ($flow04Queues->isEmpty())
                             <div class="wh-dash-empty">
                                 <div class="wh-dash-empty-title">{{ __('ไม่มีใบตรวจนับสต็อกค้างดำเนินการ') }}</div>
-                                <div class="wh-dash-empty-sub">{{ __('สามารถเปิดรอบตรวจนับสต็อก (Blind Count) เพื่อตรวจสอบยอดคงเหลือจริงได้ทุกเมื่อ') }}</div>
+                                <div class="wh-dash-empty-sub">{{ __('สามารถเปิดรอบตรวจนับสต็อกเพื่อตรวจสอบยอดคงเหลือจริงได้ทุกเมื่อ') }}</div>
                                 <div class="d-flex justify-content-center gap-2 flex-wrap">
                                     <a href="{{ route('stock-count.create') }}" class="btn btn-primary btn-sm">{{ __('เปิดรอบตรวจนับสต็อก') }}</a>
                                     <a href="{{ route('stock-count.index') }}" class="btn btn-outline-secondary btn-sm">{{ __('ดูรายการตรวจนับทั้งหมด') }}</a>
@@ -483,7 +485,7 @@
                                                 <td class="wh-num">{{ $sc->count_date?->format('d/m/Y') ?? '-' }}</td>
                                                 <td>
                                                     <span class="badge bg-{{ $scBadge }}">
-                                                        {{ \App\Models\StockCount::$statuses[$sc->status] ?? $sc->status }}
+                                                        {{ $sc->status === 'verified' ? __('รอบันทึกบัญชีส่วนต่าง') : __(\App\Models\StockCount::$statuses[$sc->status] ?? $sc->status) }}
                                                     </span>
                                                 </td>
                                                 <td class="text-end">

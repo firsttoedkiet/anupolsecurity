@@ -1,6 +1,7 @@
 // HttpProvider.tsx - เพิ่ม debug
 import axios from "axios";
 import { HttpContext } from "./Context";
+import { getWarehouseLang } from "../utils/warehouseI18n";
 
 const __baseURL = import.meta.env.VITE_BASE;
 const __path = import.meta.env.VITE_PATH;
@@ -26,6 +27,7 @@ function HttpProvider({ children }) {
       if (token) {
         config.headers.Authorization = `Bearer ${token}`;
       }
+      config.headers["X-App-Lang"] = getWarehouseLang();
       return config;
     },
     (error) => {

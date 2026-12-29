@@ -67,7 +67,7 @@
                                             @php
                                                 $prBadge = match($pr->status) { 'submitted' => 'primary', 'pending' => 'warning', 'rejected' => 'danger', default => 'secondary' };
                                             @endphp
-                                            <span class="badge bg-{{ $prBadge }}">{{ \App\Models\PurchaseRequest::$statuses[$pr->status] ?? $pr->status }}</span>
+                                            <span class="badge bg-{{ $prBadge }}">{{ __(\App\Models\PurchaseRequest::$statuses[$pr->status] ?? $pr->status) }}</span>
                                         </td>
                                         <td>
                                             <a href="{{ route('purchase-request.show', encrypt($pr->id)) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('View') }}"><i data-feather="eye"></i></a>

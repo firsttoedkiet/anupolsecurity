@@ -19,7 +19,11 @@
                 </div>
                 <form method="POST" id="uniformReturnForm" action="{{ route('uniform-return.submit-buyback') }}">
                     @csrf
-                    <input type="hidden" name="source_requisition_id" id="source_requisition_id" value="{{ old('source_requisition_id') }}">
+                    <input type="hidden" name="source_requisition_id" id="source_requisition_id" value="{{ old('source_requisition_id', $buybackRequest?->source_requisition_id) }}">
+                    @if ($buybackRequest)
+                        <input type="hidden" name="buyback_request_id" value="{{ $buybackRequest->id }}">
+                        <input type="hidden" name="guard_user_id" value="{{ $buybackRequest->guard_user_id }}">
+                    @endif
                     <div class="card-body">
                         @if ($minMonths > 0)
                             <div class="alert alert-info mb-3">
@@ -29,6 +33,9 @@
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label class="form-label">{{ __('พนักงานที่คืนชุด') }} <span class="text-danger">*</span></label>
+                                @if ($buybackRequest)
+                                    <input type="text" class="form-control" value="{{ $buybackRequest->guardUser?->name }} ({{ $buybackRequest->return_no }})" readonly>
+                                @else
                                 @include('partials.employee-select', [
                                     'name' => 'guard_user_id',
                                     'id' => 'guard_user_id',
@@ -38,13 +45,14 @@
                                 ])
                                 <button type="button" id="btnLoadHistory" class="btn btn-outline-info btn-sm mt-2">{{ __('ดึงประวัติการเบิกเดิมของพนักงาน') }}</button>
                                 <div id="historyBox" class="mt-2 small" style="display:none;"></div>
+                                @endif
                             </div>
                             <div class="col-md-6">
                                 <label for="stock_item_id" class="form-label">{{ __('รายการชุด (ต้นทาง)') }} <span class="text-danger">*</span></label>
                                 <select name="stock_item_id" id="stock_item_id" class="form-select basic-select" required>
                                     <option value="">{{ __('-- เลือกสินค้า --') }}</option>
                                     @foreach ($stockItems as $si)
-                                        <option value="{{ $si->id }}" @selected((string) old('stock_item_id') === (string) $si->id)>
+                                        <option value="{{ $si->id }}" @selected((string) old('stock_item_id', $buybackRequest?->stock_item_id) === (string) $si->id)>
                                             {{ $si->equipment_code }} - {{ $si->name }} {{ $si->size ? "({$si->size})" : '' }}
                                         </option>
                                     @endforeach
@@ -52,7 +60,7 @@
                             </div>
                             <div class="col-md-4">
                                 <label for="quantity" class="form-label">{{ __('จำนวนที่คืน') }} <span class="text-danger">*</span></label>
-                                <input type="number" id="quantity" name="quantity" class="form-control" min="1" value="{{ old('quantity', 1) }}" required>
+                                <input type="number" id="quantity" name="quantity" class="form-control" min="1" value="{{ old('quantity', $buybackRequest?->quantity ?? 1) }}" required>
                             </div>
                             <div class="col-md-4">
                                 <label for="months_worked" class="form-label">{{ __('อายุงาน (เดือน)') }} <span class="text-danger">*</span></label>
@@ -64,7 +72,7 @@
                             </div>
                             <div class="col-md-4">
                                 <label for="original_price" class="form-label">{{ __('ราคาเต็มตั้งต้น (เว้นว่างเพื่อใช้ราคาหักค่าชุด)') }}</label>
-                                <input type="number" step="0.01" min="0" id="original_price" name="original_price" class="form-control" value="{{ old('original_price') }}">
+                                <input type="number" step="0.01" min="0" id="original_price" name="original_price" class="form-control" value="{{ old('original_price', $buybackRequest?->original_price) }}">
                             </div>
                             <div class="col-md-4">
                                 <label for="condition_status" class="form-label">{{ __('ผลตรวจสภาพชุด') }} <span class="text-danger">*</span></label>
@@ -87,7 +95,7 @@
                             </div>
                             <div class="col-12">
                                 <label for="notes" class="form-label">{{ __('หมายเหตุ') }}</label>
-                                <textarea id="notes" name="notes" rows="2" class="form-control">{{ old('notes') }}</textarea>
+                                <textarea id="notes" name="notes" rows="2" class="form-control">{{ old('notes', $buybackRequest?->notes) }}</textarea>
                             </div>
                         </div>
                     </div>

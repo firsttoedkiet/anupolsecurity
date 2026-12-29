@@ -98,6 +98,9 @@ class MarketingWorkflowLogService
         }
     }
 
+    /**
+     * @param list<string> $alsoNotifiedRoles บทบาทที่ได้รับเรื่องเดียวกันอยู่แล้ว ผู้ใช้ในบทบาทเหล่านี้จะไม่ได้รับซ้ำ
+     */
     public function notifyUser(
         int $parentId,
         int $userId,
@@ -106,10 +109,18 @@ class MarketingWorkflowLogService
         ?string $body = null,
         ?string $actionUrl = null,
         ?string $relatedType = null,
-        ?int $relatedId = null
+        ?int $relatedId = null,
+        array $alsoNotifiedRoles = []
     ): void {
         if (!Schema::hasTable('user_notifications')) {
             return;
+        }
+
+        if ($alsoNotifiedRoles !== []) {
+            $user = User::find($userId);
+            if ($user && array_intersect($alsoNotifiedRoles, $this->notifications->resolveRoleNames($user)) !== []) {
+                return;
+            }
         }
 
         try {

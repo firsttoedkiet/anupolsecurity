@@ -9,6 +9,7 @@ class StockLowAlert extends Model
     public const STATUS_OPEN = 'open';
     public const STATUS_PR_CREATED = 'pr_created';
     public const STATUS_REVIEWED_NO_ORDER = 'reviewed_no_order';
+    public const STATUS_RESTOCKED = 'restocked';
 
     protected $fillable = [
         'parent_id',
@@ -40,6 +41,7 @@ class StockLowAlert extends Model
         self::STATUS_OPEN => 'รอตรวจสอบ',
         self::STATUS_PR_CREATED => 'เปิด PR แล้ว',
         self::STATUS_REVIEWED_NO_ORDER => 'ตรวจสอบแล้ว (ยังไม่เติม)',
+        self::STATUS_RESTOCKED => 'เติมสต็อกแล้ว',
     ];
 
     public function stockItem()

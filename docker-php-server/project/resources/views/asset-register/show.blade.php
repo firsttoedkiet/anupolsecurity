@@ -105,12 +105,14 @@
                     default => 0,
                 };
             @endphp
-            <div class="card mt-3">
+            <div class="card mt-3 {{ config('warehouse.asset_transfer_enabled') || collect($transfers ?? [])->isNotEmpty() ? '' : 'd-none' }}">
                 <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <h5 class="mb-0">{{ __('การคืนและย้ายอุปกรณ์ประจำหน้างาน') }}</h5>
+                    @if (config('warehouse.asset_transfer_enabled') && Gate::check('edit unit asset register'))
                     <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createTransferRequestModal">
                         + {{ __('สร้างคำขอคืน/ย้ายอุปกรณ์') }}
                     </button>
+                    @endif
                 </div>
                 <div class="card-body">
                     <div class="wh-stepper">
@@ -155,13 +157,17 @@
                                             @if ($tr->exception_notes)<div class="text-danger small">{{ __('ผิดปกติ') }}: {{ $tr->exception_notes }}</div>@endif
                                             @if ($tr->exception_resolution)<div class="text-success small">{{ __('ผลพิจารณา') }}: {{ $tr->exception_resolution }}</div>@endif
                                         </td>
-                                        <td><span class="badge bg-{{ $tr->status === 'completed' ? 'success' : ($tr->status === 'exception' ? 'danger' : 'warning') }}">{{ \App\Models\AssetTransfer::$statuses[$tr->status] ?? $tr->status }}</span></td>
+                                        <td><span class="badge bg-{{ $tr->status === 'completed' ? 'success' : ($tr->status === 'exception' ? 'danger' : 'warning') }}">{{ __(\App\Models\AssetTransfer::$statuses[$tr->status] ?? $tr->status) }}</span></td>
                                         <td class="d-flex flex-wrap gap-1">
-                                            @if (in_array($tr->status, ['requested', 'scheduled'], true))
+                                            @php
+                                                $canReceiveTransfer = Gate::check($tr->destination_type === 'warehouse' ? 'manage stock' : 'edit unit asset register')
+                                                    && (int) $tr->handed_over_by !== (int) Auth::id();
+                                            @endphp
+                                            @if (in_array($tr->status, ['requested', 'scheduled'], true) && Gate::check('edit unit asset register'))
                                                 <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#handoverModal{{ $tr->id }}">{{ __('OP ส่งมอบ') }}</button>
-                                            @elseif ($tr->status === 'handed_over')
+                                            @elseif ($tr->status === 'handed_over' && $canReceiveTransfer)
                                                 <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#verifyReceiveModal{{ $tr->id }}">{{ __('คลังตรวจรับ') }}</button>
-                                            @elseif ($tr->status === 'exception')
+                                            @elseif ($tr->status === 'exception' && $canReceiveTransfer)
                                                 <button type="button" class="btn btn-outline-warning btn-sm" data-bs-toggle="modal" data-bs-target="#resolveExceptionModal{{ $tr->id }}">{{ __('บันทึกผลพิจารณา') }}</button>
                                             @else
                                                 <span class="text-muted small">—</span>

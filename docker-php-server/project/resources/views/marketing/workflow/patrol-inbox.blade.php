@@ -67,9 +67,9 @@
                                 <div class="col-md-6 col-xl-4">
                                     <div class="card border h-100 shadow-none" style="border-radius: 10px;">
                                         <div class="card-body d-flex flex-column">
-                                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
                                                 <span class="fw-bold text-nowrap" style="color: var(--mkt-navy);">{{ $sv->survey_no ?: ('SUR-' . $sv->id) }}</span>
-                                                <span class="mkt-pill {{ $stPill }}">{{ $stText }}</span>
+                                                <span class="mkt-pill text-wrap {{ $stPill }}">{{ $stText }}</span>
                                             </div>
                                             <h6 class="fw-bold mb-1">{{ $sv->establishment_name ?: '-' }}</h6>
                                             <p class="small text-muted mb-2"><i class="ti ti-map-pin me-1"></i>{{ \Illuminate\Support\Str::limit($sv->location ?: '-', 90) }}</p>

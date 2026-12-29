@@ -11,12 +11,16 @@ use App\Models\StockRequisition;
 use App\Models\UniformReturn;
 use App\Models\UnitAssetRegister;
 use App\Services\AssetTransferWorkflowService;
+use App\Services\PurchaseRequestSignatureImageService;
 use App\Services\StockCountService;
 use App\Services\StockRequisitionE2eService;
 use App\Services\UniformReturnService;
 use App\Services\Warehouse\FinanceThreeWayMatchService;
+use App\Services\Warehouse\ProcurementNotifier;
+use App\Services\Warehouse\WarehouseSignatureStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 
 class WarehouseE2eController extends Controller
@@ -26,7 +30,8 @@ class WarehouseE2eController extends Controller
         protected UniformReturnService $uniformReturnService,
         protected AssetTransferWorkflowService $assetTransferWorkflow,
         protected StockCountService $stockCountService,
-        protected FinanceThreeWayMatchService $threeWayMatchService
+        protected FinanceThreeWayMatchService $threeWayMatchService,
+        protected WarehouseSignatureStorage $signatureStorage
     ) {
     }
 
@@ -40,7 +45,8 @@ class WarehouseE2eController extends Controller
         $req = StockRequisition::where('parent_id', parentId())->findOrFail($this->resolveId($id));
 
         try {
-            $updated = $this->reqE2e->headApprove($req, (int) Auth::id(), $request->input('head_signature'));
+            $signature = $this->signatureStorage->store($request->input('signature_head'), 'warehouse/signatures');
+            $updated = $this->reqE2e->headApprove($req, (int) Auth::id(), $signature);
             $msg = $updated->status === 'pending_executive_approval'
                 ? __('หัวหน้าคลังอนุมัติแล้ว — ยอดเกินวงเงิน ส่งต่อรอผู้บริหารอนุมัติ')
                 : __('หัวหน้าคลังอนุมัติใบเบิกเรียบร้อยแล้ว');
@@ -58,7 +64,8 @@ class WarehouseE2eController extends Controller
         $req = StockRequisition::where('parent_id', parentId())->findOrFail($this->resolveId($id));
 
         try {
-            $updated = $this->reqE2e->executiveApprove($req, (int) Auth::id(), $request->input('executive_signature'));
+            $signature = $this->signatureStorage->store($request->input('signature_executive'), 'warehouse/signatures');
+            $updated = $this->reqE2e->executiveApprove($req, (int) Auth::id(), $signature);
             return redirect()->route('stock-requisition.show', encrypt($updated->id))->with('success', __('ผู้บริหารอนุมัติใบเบิกเรียบร้อยแล้ว'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
@@ -78,7 +85,9 @@ class WarehouseE2eController extends Controller
 
         try {
             $updated = $this->reqE2e->confirmReceipt($req, (int) Auth::id());
-            return redirect()->route('stock-requisition.show', encrypt($updated->id))->with('success', __('ยืนยันรับสินค้าเรียบร้อยแล้ว'));
+            return redirect()->route('stock-requisition.show', encrypt($updated->id))->with('success', $updated->status === 'completed'
+                ? __('ยืนยันรับสินค้าเรียบร้อยแล้ว')
+                : __('ยืนยันรับสินค้ารอบนี้แล้ว รอคลังจ่ายส่วนที่เหลือ'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
@@ -198,7 +207,7 @@ class WarehouseE2eController extends Controller
 
     public function createShortagePr(int $id)
     {
-        if (!Auth::user()->can('manage stock') && !Auth::user()->can('manage purchase request')) {
+        if (!Auth::user()->can('manage stock') && !Auth::user()->can('create purchase request')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
         $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
@@ -216,12 +225,15 @@ class WarehouseE2eController extends Controller
         if (!$this->canVerifyFinance(Auth::user())) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
-        $validated = $request->validate(['payroll_period' => 'required|string|max:50']);
+        $validated = $request->validate(['payroll_period' => ['required', 'string', 'regex:/^\d{4}-(0[1-9]|1[0-2])$/']]);
         $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
 
         try {
-            $this->reqE2e->confirmPayrollDeductionAndNotify($req, (int) Auth::id(), $validated['payroll_period']);
-            return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', __('ยืนยันผลหักเงินเดือน คำนวณกำไร และแจ้งเตือนผู้เบิกแล้ว'));
+            $updated = $this->reqE2e->confirmPayrollDeductionAndNotify($req, (int) Auth::id(), $validated['payroll_period']);
+            $msg = $updated->payroll_deduction_status === 'deducted'
+                ? __('บันทึกหักเงินเดือนเรียบร้อยแล้ว')
+                : __('ตรวจสอบยอดแล้ว ระบบจะบันทึกหักเงินเดือนเมื่อผู้เบิกยืนยันรับของ');
+            return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', $msg);
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
@@ -238,6 +250,7 @@ class WarehouseE2eController extends Controller
         if ($pr->status !== 'rejected') {
             return redirect()->back()->with('error', __('สามารถส่งแก้ไขได้เฉพาะใบขอซื้อที่ถูกปฏิเสธเท่านั้น'));
         }
+        app(PurchaseRequestSignatureImageService::class)->clearSignatures($pr);
         $pr->status = 'draft';
         $pr->save();
         return redirect()->route('purchase-request.edit', encrypt($pr->id))->with('success', __('เปิดใบขอซื้อกลับเป็นแบบร่างเพื่อแก้ไขแล้ว'));
@@ -256,11 +269,13 @@ class WarehouseE2eController extends Controller
         if ($pr->purchaseOrders()->exists()) {
             return redirect()->back()->with('error', __('ไม่สามารถยกเลิกใบขอซื้อที่มีใบสั่งซื้อเชื่อมโยงอยู่แล้ว'));
         }
+        $previousStatus = $pr->status;
         $pr->status = 'cancelled';
         $pr->cancel_reason = $validated['cancel_reason'];
         $pr->cancelled_by = (int) Auth::id();
         $pr->cancelled_at = now();
         $pr->save();
+        app(ProcurementNotifier::class)->requestCancelled($pr, $previousStatus);
         return redirect()->route('purchase-request.show', encrypt($pr->id))->with('success', __('ยกเลิกใบขอซื้อเรียบร้อยแล้ว'));
     }
 
@@ -272,6 +287,13 @@ class WarehouseE2eController extends Controller
         $po = PurchaseOrder::where('parent_id', parentId())->findOrFail($id);
         if ($po->status !== 'rejected') {
             return redirect()->back()->with('error', __('สามารถส่งแก้ไขได้เฉพาะใบสั่งซื้อที่ถูกปฏิเสธเท่านั้น'));
+        }
+        // มีใบรับของแล้วแก้รายการไม่ได้ เพราะใบรับของผูกกับรายการเดิม
+        if ($po->is_emergency && GoodsReceipt::where('purchase_order_id', $po->id)->exists()) {
+            $po->status = 'emergency_pending_approval';
+            $po->save();
+
+            return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ส่งขออนุมัติย้อนหลังอีกครั้งแล้ว'));
         }
         $po->status = 'draft';
         $po->save();
@@ -291,11 +313,13 @@ class WarehouseE2eController extends Controller
         if (GoodsReceipt::where('purchase_order_id', $po->id)->exists()) {
             return redirect()->back()->with('error', __('ไม่สามารถยกเลิกใบสั่งซื้อที่มีใบรับของเชื่อมโยงอยู่แล้ว'));
         }
+        $previousStatus = $po->status;
         $po->status = 'cancelled';
         $po->cancel_reason = $validated['cancel_reason'];
         $po->cancelled_by = (int) Auth::id();
         $po->cancelled_at = now();
         $po->save();
+        app(ProcurementNotifier::class)->orderCancelled($po, $previousStatus);
         return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ยกเลิกใบสั่งซื้อเรียบร้อยแล้ว'));
     }
 
@@ -305,20 +329,24 @@ class WarehouseE2eController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
         $po = PurchaseOrder::where('parent_id', parentId())->findOrFail($this->resolveId($id));
-        if (!in_array($po->status, ['draft', 'pending'], true)) {
+        if ($po->status !== 'pending') {
             return redirect()->back()->with('error', __('ใบสั่งซื้อไม่ได้อยู่ในสถานะรอหัวหน้าคลังอนุมัติ'));
         }
         if ((int) $po->created_by === (int) Auth::id()) {
             return redirect()->back()->with('error', __('ผู้สร้างใบสั่งซื้อไม่สามารถอนุมัติใบสั่งซื้อของตนเองได้'));
         }
 
+        try {
+            $signature = $this->signatureStorage->store($request->input('head_approver_signature'), 'warehouse/signatures');
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
         $po->head_approved_by = (int) Auth::id();
         $po->head_approved_at = now();
-        if ($request->filled('head_approver_signature')) {
-            $po->head_approver_signature = $request->input('head_approver_signature');
-        }
+        $po->head_approver_signature = $signature;
         $po->status = 'pending_executive_approval';
         $po->save();
+        app(ProcurementNotifier::class)->orderHeadApproved($po);
 
         return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('หัวหน้าคลังอนุมัติใบสั่งซื้อแล้ว ส่งต่อรอผู้บริหารอนุมัติ'));
     }
@@ -339,15 +367,21 @@ class WarehouseE2eController extends Controller
             return redirect()->back()->with('error', __('ผู้อนุมัติระดับหัวหน้าคลังไม่สามารถอนุมัติในขั้นตอนผู้บริหารซ้ำได้'));
         }
 
+        try {
+            $signature = $this->signatureStorage->store($request->input('executive_approver_signature'), 'warehouse/signatures');
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
         $po->executive_approved_by = (int) Auth::id();
         $po->executive_approved_at = now();
-        if ($request->filled('executive_approver_signature')) {
-            $po->executive_approver_signature = $request->input('executive_approver_signature');
-        }
+        $po->executive_approver_signature = $signature;
+        $po->order_approver_signature = $signature;
+        $po->order_approver_signed_by = (int) Auth::id();
         $po->status = 'submitted';
         $po->save();
 
         app(\App\Http\Controllers\PurchaseOrderController::class)->finalizeApprovedPurchaseOrder($po);
+        app(ProcurementNotifier::class)->orderApproved($po);
 
         return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ผู้บริหารอนุมัติใบสั่งซื้อเรียบร้อยแล้ว พร้อมส่งผู้ขาย'));
     }
@@ -382,7 +416,7 @@ class WarehouseE2eController extends Controller
 
         $msg = $action === 'contact_vendor'
             ? __('บันทึกการประสานผู้ขายเพื่อส่งคืน/เปลี่ยนสินค้าแล้ว')
-            : __('บันทึกผู้ขายจัดส่งสินค้าทดแทนแล้ว พร้อมสร้างใบรับของทดแทน');
+            : __('บันทึกผู้ขายจัดส่งสินค้าทดแทนแล้ว รอคลังตรวจรับของทดแทน');
 
         return redirect()->route('goods-receipt.show', encrypt($gr->id))->with('success', $msg);
     }
@@ -404,6 +438,7 @@ class WarehouseE2eController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
         $validated = $request->validate([
+            'buyback_request_id' => 'nullable|integer',
             'guard_user_id' => 'required|exists:users,id',
             'source_requisition_id' => 'nullable|exists:stock_requisitions,id',
             'stock_item_id' => 'required|exists:stock_items,id',
@@ -421,7 +456,10 @@ class WarehouseE2eController extends Controller
         ]);
 
         try {
-            $return = $this->uniformReturnService->submitBuybackRequest($validated, (int) parentId(), (int) Auth::id());
+            $buybackRequest = !empty($validated['buyback_request_id'])
+                ? UniformReturn::where('parent_id', parentId())->findOrFail($validated['buyback_request_id'])
+                : null;
+            $return = $this->uniformReturnService->submitBuybackRequest($validated, (int) parentId(), (int) Auth::id(), $buybackRequest);
             return redirect()->route('uniform-return.show', $return->id)->with('success', __('บันทึกคำขอรับซื้อคืนชุดเรียบร้อยแล้ว'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage())->withInput();
@@ -446,7 +484,7 @@ class WarehouseE2eController extends Controller
         }
 
         try {
-            $this->uniformReturnService->approveBuyback(
+            $updated = $this->uniformReturnService->approveBuyback(
                 $return,
                 (int) Auth::id(),
                 isset($validated['refund_rate']) ? (float) $validated['refund_rate'] : null,
@@ -454,7 +492,10 @@ class WarehouseE2eController extends Controller
                 isset($validated['repair_cost']) ? (float) $validated['repair_cost'] : null,
                 $validated['approval_signature'] ?? null
             );
-            return redirect()->route('uniform-return.show', $return->id)->with('success', __('อนุมัติเครดิตซื้อคืนเรียบร้อยแล้ว (รอฝ่ายคลังตรวจนับและรับเข้าสต็อกมือสอง -2ND)'));
+            if ($updated->approval_status !== 'approved') {
+                return redirect()->route('uniform-return.show', $return->id)->with('warning', __('เปลี่ยนอัตราคืนเงินแล้ว ต้องให้พนักงานตกลงใหม่ก่อนอนุมัติ'));
+            }
+            return redirect()->route('uniform-return.show', $return->id)->with('success', __('อนุมัติรับซื้อคืนแล้ว รอคลังตรวจนับและรับเข้าสต็อกมือสอง'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
@@ -465,6 +506,7 @@ class WarehouseE2eController extends Controller
         $validated = $request->validate([
             'agreed' => 'required|boolean',
             'notes' => 'nullable|string|max:2000',
+            'agreement_proof' => 'nullable|file|mimes:jpg,jpeg,png,pdf,webp|max:5120',
         ]);
         $return = UniformReturn::where('parent_id', parentId())->findOrFail($this->resolveId($id));
 
@@ -477,7 +519,9 @@ class WarehouseE2eController extends Controller
             $updated = $this->uniformReturnService->recordEmployeeAgreement(
                 $return,
                 (bool) $validated['agreed'],
-                $validated['notes'] ?? null
+                $validated['notes'] ?? null,
+                (int) Auth::id(),
+                $request->file('agreement_proof')
             );
             $msg = $updated->employee_agreed
                 ? __('บันทึกพนักงานตกลงขายคืนแล้ว ส่งต่อรออนุมัติเครดิต')
@@ -510,6 +554,7 @@ class WarehouseE2eController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
         $validated = $request->validate([
+            'quantity' => 'nullable|integer|min:1',
             'refund_rate' => 'nullable|numeric|min:0|max:1',
             'resale_price' => 'nullable|numeric|min:0',
             'notes' => 'nullable|string|max:2000',
@@ -533,7 +578,7 @@ class WarehouseE2eController extends Controller
 
         try {
             $updated = $this->uniformReturnService->warehouseIntake($return, (int) Auth::id());
-            return redirect()->route('uniform-return.show', $updated->id)->with('success', __('ตรวจนับและรับเข้าสต็อกมือสอง (-2ND) เรียบร้อยแล้ว'));
+            return redirect()->route('uniform-return.show', $updated->id)->with('success', __('ตรวจนับและรับเข้าสต็อกมือสองเรียบร้อยแล้ว'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
@@ -570,6 +615,7 @@ class WarehouseE2eController extends Controller
         }
         $validator = \Validator::make($request->all(), [
             'action' => 'required|in:fix_required,payment_pending,paid',
+            'finance_paid_amount' => 'nullable|numeric|min:0',
             'finance_payment_info' => 'nullable|string|max:2000',
             'finance_payment_proof' => 'nullable|file|mimes:jpg,jpeg,png,pdf,webp|max:5120',
             'return_to_warehouse' => 'nullable|boolean',
@@ -586,7 +632,8 @@ class WarehouseE2eController extends Controller
                 $request->input('finance_payment_info'),
                 $request->file('finance_payment_proof'),
                 (int) Auth::id(),
-                $request->boolean('return_to_warehouse')
+                $request->boolean('return_to_warehouse'),
+                $request->filled('finance_paid_amount') ? (float) $request->input('finance_paid_amount') : null
             );
             return redirect()->route('uniform-return.show', $updated->id)->with('success', __('บันทึกสถานะการจ่ายเงินคืนชุดพนักงานเรียบร้อยแล้ว'));
         } catch (InvalidArgumentException $e) {
@@ -614,32 +661,23 @@ class WarehouseE2eController extends Controller
         }
     }
 
-    public function applyBuybackCredit(int $id)
-    {
-        if (!$this->canVerifyFinance(Auth::user())) {
-            return redirect()->back()->with('error', __('Permission Denied.'));
-        }
-        $return = UniformReturn::where('parent_id', parentId())->findOrFail($id);
-
-        try {
-            $this->uniformReturnService->applyCreditToPayroll($return);
-            return redirect()->route('uniform-return.show', $return->id)->with('success', __('นำเครดิตซื้อคืนไปหักกลบยอด/ส่งบัญชีเรียบร้อยแล้ว'));
-        } catch (InvalidArgumentException $e) {
-            return redirect()->back()->with('error', $e->getMessage());
-        }
-    }
-
     // ==================== FLOW 04: Asset Transfer OP Workflow ====================
 
     public function createAssetTransferRequest(Request $request, int $id)
     {
+        if (!Auth::user()->can('edit unit asset register')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
         $validated = $request->validate([
             'destination_type' => 'required|in:warehouse,site',
             'transfer_type' => 'nullable|in:move,withdraw,swap',
-            'to_client_location_id' => 'nullable|exists:client_locations,id',
+            'to_client_location_id' => ['nullable', 'required_if:destination_type,site', Rule::exists('client_locations', 'id')->where('parent_id', parentId())],
             'scheduled_date' => 'nullable|date',
             'reason' => 'nullable|string|max:2000',
         ]);
+        if (!config('warehouse.asset_transfer_enabled')) {
+            return redirect()->back()->with('error', __('ปิดใช้การคืนหรือย้ายอุปกรณ์อยู่'));
+        }
         $register = UnitAssetRegister::where('parent_id', parentId())->findOrFail($id);
 
         try {
@@ -652,6 +690,9 @@ class WarehouseE2eController extends Controller
 
     public function handOverAssetTransfer(Request $request, int $id)
     {
+        if (!Auth::user()->can('edit unit asset register')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
         $validated = $request->validate([
             'serial_numbers' => 'nullable|string|max:2000',
             'condition_notes' => 'nullable|string|max:2000',
@@ -674,6 +715,9 @@ class WarehouseE2eController extends Controller
             'exception_notes' => 'nullable|string|max:2000',
         ]);
         $transfer = AssetTransfer::where('parent_id', parentId())->findOrFail($id);
+        if (!$this->canReceiveAsset($transfer)) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
 
         try {
             $this->assetTransferWorkflow->receiveAndVerify($transfer, $validated, (int) Auth::id());
@@ -690,6 +734,9 @@ class WarehouseE2eController extends Controller
             'warehouse_condition' => 'nullable|in:available,repair',
         ]);
         $transfer = AssetTransfer::where('parent_id', parentId())->findOrFail($id);
+        if (!$this->canReceiveAsset($transfer)) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
 
         try {
             $this->assetTransferWorkflow->resolveException(
@@ -762,7 +809,7 @@ class WarehouseE2eController extends Controller
 
         try {
             $this->stockCountService->holdAdjustment($count, (int) Auth::id(), $validated['hold_reason']);
-            return redirect()->route('stock-count.show', $count->id)->with('success', __('พักรายการตรวจนับ (On Hold) เรียบร้อยแล้ว'));
+            return redirect()->route('stock-count.show', $count->id)->with('success', __('พักรายการตรวจนับเรียบร้อยแล้ว'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
@@ -780,15 +827,17 @@ class WarehouseE2eController extends Controller
         $count = StockCount::where('parent_id', parentId())->findOrFail($this->resolveId($id));
 
         try {
-            $this->stockCountService->resumeFromHold(
+            $resumed = $this->stockCountService->resumeFromHold(
                 $count,
                 (int) Auth::id(),
                 $validated['target_status'],
                 $validated['note'] ?? null
             );
-            $msg = $validated['target_status'] === 'recount'
-                ? __('ปลดพักรายการและส่งกลับให้นับซ้ำเรียบร้อยแล้ว')
-                : __('ปลดพักรายการและส่งเข้าสู่ขั้นตอนอนุมัติปรับยอดเรียบร้อยแล้ว');
+            $msg = match ($resumed->status) {
+                'recount' => __('ปลดพักรายการและส่งกลับให้นับซ้ำเรียบร้อยแล้ว'),
+                'counted' => __('ปลดพักแล้ว ต้องทวนสอบผลนับก่อนส่งอนุมัติปรับยอด'),
+                default => __('ปลดพักรายการและส่งเข้าสู่ขั้นตอนอนุมัติปรับยอดเรียบร้อยแล้ว'),
+            };
             return redirect()->route('stock-count.show', $count->id)->with('success', $msg);
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
@@ -826,12 +875,15 @@ class WarehouseE2eController extends Controller
             ]), (int) Auth::id());
 
             $message = $updated->three_way_match_status === 'matched'
-                ? __('ยืนยันการตรวจสอบ 3-Way Match เรียบร้อย')
-                : __('ระงับจ่าย (On Hold) และแจ้งจัดซื้อเรียบร้อย');
+                ? __('ยืนยันว่าเอกสารตรงกันเรียบร้อย')
+                : __('ระงับจ่ายและแจ้งจัดซื้อเรียบร้อย');
 
-            return redirect()
+            $redirect = redirect()
                 ->route('goods-receipt.show', encrypt($updated->id))
                 ->with('success', $message);
+            $duplicates = $this->threeWayMatchService->duplicateInvoiceReceipts($updated);
+
+            return $duplicates === [] ? $redirect : $redirect->with('warning', __('เลขใบแจ้งหนี้นี้ใช้กับใบรับของ :receipts ของผู้ขายเดียวกันแล้ว กรุณาตรวจสอบก่อนจ่ายเงิน', ['receipts' => implode(', ', $duplicates)]));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage())->withInput();
         }
@@ -895,7 +947,7 @@ class WarehouseE2eController extends Controller
 
             return redirect()
                 ->route('goods-receipt.show', encrypt($updated->id))
-                ->with('success', __('บันทึกตั้งเจ้าหนี้ (AP) เรียบร้อย'));
+                ->with('success', __('บันทึกตั้งเจ้าหนี้เรียบร้อย'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage())->withInput();
         }
@@ -931,6 +983,14 @@ class WarehouseE2eController extends Controller
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage())->withInput();
         }
+    }
+
+    /** คืนคลังให้ผู้ดูแลสต็อกรับ ย้ายหน่วยงานให้ผู้ดูแลทะเบียนรับ และผู้ส่งต้องไม่รับเอง */
+    private function canReceiveAsset(AssetTransfer $transfer): bool
+    {
+        $permission = $transfer->destination_type === 'warehouse' ? 'manage stock' : 'edit unit asset register';
+
+        return Auth::user()->can($permission) && (int) $transfer->handed_over_by !== (int) Auth::id();
     }
 
     private function canVerifyFinance($user): bool

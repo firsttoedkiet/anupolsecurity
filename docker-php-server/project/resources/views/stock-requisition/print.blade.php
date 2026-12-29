@@ -264,7 +264,7 @@
                 <div class="sr-row">
                     <span class="sr-label">{{ __('วัตถุประสงค์การใช้งาน') }}</span>
                     <span class="sr-value flex-grow">
-                        {{ \App\Models\StockRequisition::$purposes[$req->purpose] ?? $req->purpose }}
+                        {{ __(\App\Models\StockRequisition::$purposes[$req->purpose] ?? $req->purpose) }}
                         @if($req->purpose === 'other') ({{ $req->purpose_other }}) @endif
                     </span>
                 </div>

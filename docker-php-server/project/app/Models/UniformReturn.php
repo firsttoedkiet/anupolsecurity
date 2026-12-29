@@ -2,10 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasRunningNumber;
 use Illuminate\Database\Eloquent\Model;
 
 class UniformReturn extends Model
 {
+    use HasRunningNumber;
+
+    protected static array $runningNumbers = ['return_no' => 'generateReturnNo'];
+
     protected $fillable = [
         'parent_id',
         'return_no',
@@ -32,6 +37,9 @@ class UniformReturn extends Model
         'approved_at',
         'employee_agreed',
         'employee_agreed_at',
+        'employee_agreed_by',
+        'employee_agreement_proof',
+        'finance_paid_amount',
         'approval_signature',
         'sendback_reason',
         'warehouse_verified_at',
@@ -77,6 +85,23 @@ class UniformReturn extends Model
         'settled' => 'ส่งบัญชี/เคลียร์ยอดแล้ว',
     ];
 
+    /** ขั้นที่กำลังรอ ใช้แสดงในรายการและภาพรวม */
+    public function stageLabel(): string
+    {
+        return match (true) {
+            $this->approval_status === 'requested' => 'รอคลังตรวจสภาพ',
+            $this->approval_status === 'cancelled' => 'พนักงานไม่ตกลง',
+            $this->approval_status === 'rejected' => 'ไม่อนุมัติ',
+            $this->approval_status === 'sent_back' => 'ส่งกลับแก้ไข',
+            $this->finance_review_status === 'paid' => 'จ่ายเงินแล้ว',
+            $this->finance_review_status === 'fix_required' => 'การเงินส่งกลับตรวจ',
+            $this->approval_status === 'approved' && $this->warehouse_intake_status !== 'received' => 'รอรับเข้าคลัง',
+            $this->approval_status === 'approved' => 'รอจ่ายเงิน',
+            $this->employee_agreed === null => 'รอพนักงานตกลง',
+            default => 'รออนุมัติ',
+        };
+    }
+
     public function guardUser()
     {
         return $this->belongsTo(User::class, 'guard_user_id');
@@ -99,30 +124,8 @@ class UniformReturn extends Model
 
     public static function generateReturnNo(int $parentId): string
     {
-        $month = date('m');
-        $year = date('Y');
-        $prefix = 'URN-' . $month . '-';
+        $prefix = 'URN-' . date('m') . '-';
 
-        $existingNos = static::where('parent_id', $parentId)
-            ->whereYear('created_at', $year)
-            ->where('return_no', 'like', $prefix . '%')
-            ->orderByDesc('id')
-            ->lockForUpdate()
-            ->pluck('return_no');
-
-        $maxSeq = 0;
-        foreach ($existingNos as $no) {
-            if (is_string($no) && str_starts_with($no, $prefix)) {
-                $suffix = substr($no, strlen($prefix));
-                if (ctype_digit($suffix)) {
-                    $seq = (int) $suffix;
-                    if ($seq > $maxSeq) {
-                        $maxSeq = $seq;
-                    }
-                }
-            }
-        }
-
-        return $prefix . str_pad((string) ($maxSeq + 1), 4, '0', STR_PAD_LEFT);
+        return $prefix . str_pad((string) static::nextRunningNumber('return_no', $prefix, $parentId), 4, '0', STR_PAD_LEFT);
     }
 }

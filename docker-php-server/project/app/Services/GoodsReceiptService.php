@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptItem;
 use App\Models\PurchaseOrder;
+use App\Models\StockRequisition;
+use App\Services\Warehouse\WarehouseNotifier;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
@@ -24,12 +26,23 @@ class GoodsReceiptService
     public function confirmReceipt(GoodsReceipt $gr, int $userId): GoodsReceipt
     {
         return DB::transaction(function () use ($gr, $userId) {
+            // ล็อก PO ก่อนใบรับของเสมอ เพื่อให้ใบรับของสองใบของ PO เดียวกันยืนยันทีละใบ
+            $lockedPo = $gr->purchase_order_id
+                ? PurchaseOrder::with('items')->lockForUpdate()->find($gr->purchase_order_id)
+                : null;
             $lockedGr = GoodsReceipt::with('items')
                 ->lockForUpdate()
                 ->findOrFail($gr->id);
 
             if ($lockedGr->status !== 'draft') {
                 throw new InvalidArgumentException(__('ใบรับของนี้ถูกยืนยันแล้วหรือสถานะไม่ถูกต้อง'));
+            }
+
+            if ($lockedGr->purchase_order_id) {
+                if (!$lockedPo || !in_array($lockedPo->status, ['submitted', 'emergency_pending_approval'], true)) {
+                    throw new InvalidArgumentException(__('สถานะใบสั่งซื้อไม่พร้อมสำหรับยืนยันรับของ'));
+                }
+                $this->assertWithinPurchaseOrder($lockedPo, $lockedGr->items->map(fn ($i) => $i->getAttributes())->all());
             }
 
             $sortedItems = $lockedGr->items->sortBy('stock_item_id')->values();
@@ -68,7 +81,11 @@ class GoodsReceiptService
                 $parentGr = GoodsReceipt::where('parent_id', $lockedGr->parent_id)
                     ->lockForUpdate()
                     ->find((int) $lockedGr->parent_gr_id);
-                if ($parentGr && Schema::hasColumn('goods_receipts', 'vendor_replacement_status')) {
+                $claimed = $parentGr ? (float) $parentGr->items()->sum('claim_qty') : 0.0;
+                $replaced = (float) GoodsReceiptItem::whereHas('goodsReceipt', fn ($q) => $q
+                    ->where('parent_gr_id', (int) $lockedGr->parent_gr_id)
+                    ->where('status', 'received'))->sum('received_quantity');
+                if ($parentGr && $replaced + 0.0001 >= $claimed && Schema::hasColumn('goods_receipts', 'vendor_replacement_status')) {
                     $parentGr->setAttribute('vendor_replacement_status', 'resolved');
                     if (Schema::hasColumn('goods_receipts', 'vendor_replacement_resolved_at')) {
                         $parentGr->setAttribute('vendor_replacement_resolved_at', now());
@@ -85,52 +102,123 @@ class GoodsReceiptService
                     ->find($lockedGr->purchase_order_id);
 
                 if ($po && $po->isFullyReceived()) {
-                    if (!in_array($po->status, ['closed', 'cancelled', 'rejected'], true)) {
-                        $po->status = 'closed';
-                        if (Schema::hasColumn('purchase_orders', 'closed_at') && empty($po->closed_at)) {
-                            $po->setAttribute('closed_at', now());
-                        }
-                        if (Schema::hasColumn('purchase_orders', 'closed_reason') && empty($po->closed_reason)) {
-                            $po->setAttribute('closed_reason', 'รับสินค้าครบตามใบสั่งซื้อแล้ว');
-                        }
-                        if (Schema::hasColumn('purchase_orders', 'closed_by') && empty($po->closed_by)) {
-                            $po->setAttribute('closed_by', $userId);
-                        }
-                        $po->save();
-                    }
-
-                    if (
-                        Schema::hasColumn('purchase_requests', 'stock_requisition_id')
-                        && $po->purchaseRequest
-                        && $po->purchaseRequest->stock_requisition_id
-                    ) {
-                        $req = \App\Models\StockRequisition::find($po->purchaseRequest->stock_requisition_id);
-                        if ($req && $req->requester_id && Schema::hasTable('notifications')) {
-                            try {
-                                \Illuminate\Support\Facades\DB::table('notifications')->insert([
-                                    'id' => (string) \Illuminate\Support\Str::uuid(),
-                                    'type' => 'App\\Notifications\\WarehouseStockArrivedNotification',
-                                    'notifiable_type' => \App\Models\User::class,
-                                    'notifiable_id' => (int) $req->requester_id,
-                                    'data' => json_encode([
-                                        'title' => 'สินค้าตามใบสั่งซื้อรับเข้าคลังครบแล้ว',
-                                        'message' => 'PO ' . $po->reference_no . ' รับเข้าครบแล้ว พร้อมตรวจสต็อกสำหรับใบเบิก ' . $req->requisition_no,
-                                        'stock_requisition_id' => $req->id,
-                                        'purchase_order_id' => $po->id,
-                                    ], JSON_UNESCAPED_UNICODE),
-                                    'created_at' => now(),
-                                    'updated_at' => now(),
-                                ]);
-                            } catch (\Throwable $e) {
-                                // Non-blocking notification
-                            }
-                        }
-                    }
+                    $this->closeFullyReceived($po, $userId);
+                }
+                if ($po) {
+                    $this->notifyReceiptResult($po, $lockedGr);
                 }
             }
 
             return $lockedGr;
         }, 3);
+    }
+
+    /** แจ้งใบเบิกที่รอของและการเงินเมื่อมีของผ่านตรวจ และแจ้งจัดซื้อเมื่อมีของไม่ผ่าน */
+    protected function notifyReceiptResult(PurchaseOrder $po, GoodsReceipt $gr): void
+    {
+        $notifier = app(WarehouseNotifier::class);
+        $grUrl = route('goods-receipt.show', encrypt($gr->id));
+        $accepted = (float) $gr->items->sum('received_quantity');
+        $failed = $gr->items->filter(fn ($i) => (float) $i->claim_qty + (float) $i->quarantine_qty > 0);
+
+        if ($failed->isNotEmpty()) {
+            $list = $failed->map(fn ($i) => $i->item_name . ' ' . (float) ($i->claim_qty + $i->quarantine_qty) . ' ' . $i->unit)->implode(', ');
+            $notifier->sendToPermissions(
+                (int) $gr->parent_id,
+                ['create purchase order'],
+                'ของไม่ผ่านตรวจรับ: ' . $gr->reference_no,
+                'PO ' . $po->reference_no . ' มีของไม่ผ่านตรวจรับ: ' . $list . ' กรุณาประสานผู้ขายส่งคืนหรือเปลี่ยน',
+                $grUrl,
+                'goods_receipt',
+                (int) $gr->id
+            );
+        }
+        if ($accepted <= 0) {
+            return;
+        }
+
+        $notifier->sendToPermissions(
+            (int) $gr->parent_id,
+            ['verify 3way match'],
+            'ใบรับของรอตรวจเอกสารจ่ายเงิน: ' . $gr->reference_no,
+            'PO ' . $po->reference_no . ' รับของแล้ว กรุณาตรวจใบสั่งซื้อ ใบรับของ และใบแจ้งหนี้',
+            $grUrl,
+            'goods_receipt',
+            (int) $gr->id
+        );
+
+        $req = $po->purchaseRequest?->stock_requisition_id
+            ? StockRequisition::find($po->purchaseRequest->stock_requisition_id)
+            : null;
+        if (!$req) {
+            return;
+        }
+        $full = $po->isFullyReceived();
+        $title = $full ? 'สินค้าตามใบสั่งซื้อรับเข้าคลังครบแล้ว' : 'สินค้าตามใบสั่งซื้อรับเข้าคลังบางส่วน';
+        $message = 'PO ' . $po->reference_no . ($full ? ' รับเข้าครบแล้ว' : ' รับเข้าบางส่วนแล้ว') . ' พร้อมตรวจสต็อกสำหรับใบเบิก ' . $req->requisition_no;
+        $reqUrl = route('stock-requisition.show', encrypt($req->id));
+        $notifier->send($req->requester_id, $title, $message, $reqUrl, 'stock_requisition', (int) $req->id);
+        $notifier->sendToPermissions((int) $req->parent_id, ['disburse stock requisition'], $title, $message, $reqUrl, 'stock_requisition', (int) $req->id);
+    }
+
+    /**
+     * ปิด PO ที่รับครบ ยกเว้น PO ฉุกเฉินที่ยังรออนุมัติย้อนหลัง
+     */
+    public function closeFullyReceived(PurchaseOrder $po, int $userId): void
+    {
+        if ($po->status !== 'submitted' || !$po->isFullyReceived()) {
+            return;
+        }
+
+        $po->status = 'closed';
+        if (empty($po->closed_at)) {
+            $po->setAttribute('closed_at', now());
+        }
+        if (empty($po->closed_reason)) {
+            $po->setAttribute('closed_reason', 'รับสินค้าครบตามใบสั่งซื้อแล้ว');
+        }
+        if (empty($po->closed_by)) {
+            $po->setAttribute('closed_by', $userId);
+        }
+        $po->save();
+    }
+
+    /**
+     * ตรวจว่าทุกบรรทัดที่รับอยู่ใน PO และยอดรวมไม่เกินจำนวนคงเหลือ
+     *
+     * @param array<int, array<string, mixed>> $rows
+     *
+     * @throws InvalidArgumentException
+     */
+    public function assertWithinPurchaseOrder(PurchaseOrder $po, array $rows): void
+    {
+        $received = GoodsReceiptItem::getReceivedByPoItem((int) $po->id);
+        $incoming = [];
+        foreach ($rows as $row) {
+            // จำนวนรับ = ของที่ผ่านตรวจและเข้าสต็อก ส่วนเคลมและพักตรวจนับแยก รวมกันต้องไม่เกินยอดคงเหลือ
+            $qty = (float) ($row['received_quantity'] ?? 0)
+                + (float) ($row['claim_qty'] ?? 0)
+                + (float) ($row['quarantine_qty'] ?? 0);
+            if ($qty <= 0) {
+                continue;
+            }
+            $poItem = $po->items->firstWhere('id', (int) ($row['purchase_order_item_id'] ?? 0));
+            if (!$poItem) {
+                throw new InvalidArgumentException(__('รายการ :item ไม่อยู่ในใบสั่งซื้อนี้ จึงรับเข้าไม่ได้', ['item' => $row['item_name'] ?? '-']));
+            }
+            if ($poItem->stock_item_id && !empty($row['stock_item_id']) && (int) $row['stock_item_id'] !== (int) $poItem->stock_item_id) {
+                throw new InvalidArgumentException(__('รายการ :item ไม่ตรงกับสินค้าในใบสั่งซื้อ', ['item' => $poItem->item_name]));
+            }
+            $incoming[$poItem->id] = ($incoming[$poItem->id] ?? 0) + $qty;
+            $remaining = max(0, (float) $poItem->quantity - (float) ($received[$poItem->id] ?? 0));
+            if ($incoming[$poItem->id] > $remaining + 0.0001) {
+                throw new InvalidArgumentException(__('รายการ :item รับได้สูงสุด :max :unit', [
+                    'item' => $poItem->item_name,
+                    'max' => number_format($remaining, 2),
+                    'unit' => $poItem->unit,
+                ]));
+            }
+        }
     }
 
     /**

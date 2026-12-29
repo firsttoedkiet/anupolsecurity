@@ -3,12 +3,15 @@
 namespace App\Models;
 
 use App\Models\Concerns\AuditableChanges;
+use App\Models\Concerns\HasRunningNumber;
 use App\Models\Concerns\Voidable;
 use Illuminate\Database\Eloquent\Model;
 
 class PurchaseRequest extends Model
 {
-    use AuditableChanges, Voidable;
+    use AuditableChanges, HasRunningNumber, Voidable;
+
+    protected static array $runningNumbers = ['document_no' => 'generateDocumentNo', 'reference_no' => 'generateReferenceNo'];
 
     protected $fillable = [
         'document_no',
@@ -40,8 +43,8 @@ class PurchaseRequest extends Model
 
     public static $statuses = [
         'draft' => 'แบบร่าง',
-        'pending' => 'รอเอกสารที่เซ็นแล้ว',
-        'submitted' => 'ส่งแล้ว',
+        'pending' => 'รอหัวหน้าคลังอนุมัติ',
+        'submitted' => 'อนุมัติแล้ว',
         'rejected' => 'ปฏิเสธ',
         'cancelled' => 'ยกเลิก',
     ];
@@ -93,43 +96,15 @@ class PurchaseRequest extends Model
 
     public static function generateDocumentNo(int $parentId): string
     {
-        return \Illuminate\Support\Facades\DB::transaction(function () use ($parentId) {
-            $prefix = 'FM-PC-' . date('m') . '-';
+        $prefix = 'FM-PC-' . date('m') . '-';
 
-            $values = static::where('parent_id', $parentId)
-                ->where('document_no', 'like', $prefix . '%')
-                ->lockForUpdate()
-                ->pluck('document_no');
-
-            $max = 0;
-            foreach ($values as $value) {
-                if (preg_match('#^' . preg_quote($prefix, '#') . '(\d+)$#', (string) $value, $m)) {
-                    $max = max($max, (int) $m[1]);
-                }
-            }
-
-            return $prefix . str_pad((string) ($max + 1), 4, '0', STR_PAD_LEFT);
-        }, 3);
+        return $prefix . str_pad((string) static::nextRunningNumber('document_no', $prefix, $parentId), 4, '0', STR_PAD_LEFT);
     }
 
     public static function generateReferenceNo(int $parentId): string
     {
-        return \Illuminate\Support\Facades\DB::transaction(function () use ($parentId) {
-            $prefix = 'PRPC-' . date('m') . '-';
+        $prefix = 'PRPC-' . date('m') . '-';
 
-            $values = static::where('parent_id', $parentId)
-                ->where('reference_no', 'like', $prefix . '%')
-                ->lockForUpdate()
-                ->pluck('reference_no');
-
-            $max = 0;
-            foreach ($values as $value) {
-                if (preg_match('#^' . preg_quote($prefix, '#') . '(\d+)$#', (string) $value, $m)) {
-                    $max = max($max, (int) $m[1]);
-                }
-            }
-
-            return $prefix . str_pad((string) ($max + 1), 4, '0', STR_PAD_LEFT);
-        }, 3);
+        return $prefix . str_pad((string) static::nextRunningNumber('reference_no', $prefix, $parentId), 4, '0', STR_PAD_LEFT);
     }
 }

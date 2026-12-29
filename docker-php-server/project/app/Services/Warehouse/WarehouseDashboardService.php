@@ -38,7 +38,7 @@ class WarehouseDashboardService
 
         $flow01Query = StockRequisition::with(['requester', 'items', 'warehouse'])
             ->where('parent_id', $parentId)
-            ->when($isRequesterOnly, function ($q) use ($user) {
+            ->when($isRequesterOnly || $user->type === 'security guard', function ($q) use ($user) {
                 $q->where('requester_id', (int) $user->id);
             })
             ->where(function ($q) use ($flow01Statuses) {
@@ -54,18 +54,39 @@ class WarehouseDashboardService
             ->limit(10)
             ->get();
 
+        // แต่ละคิวแสดงเฉพาะผู้ที่ทำงานในขั้นนั้นได้
+        $isFullAccess = in_array(strtolower(trim((string) ($user->type ?? ''))), ['super admin', 'owner'], true);
+        $canAny = fn (array $permissions): bool => $isFullAccess || $user->canAny($permissions);
+        $finance = ['verify 3way match', 'manage expense', 'manage purchase tax report'];
+        $hideUnless = fn (bool $allowed) => fn ($q) => $allowed ? $q : $q->whereRaw('1 = 0');
+        $canSeeAllPrs = $canAny(['manage purchase request', 'edit purchase request', 'approve purchase request', 'manage purchase order', 'create purchase order']);
+        $canSeePos = $canAny(['manage purchase order', 'create purchase order', 'approve purchase order', 'executive approve purchase order', 'approve emergency purchase order', 'manage goods receipt']);
+        $canSeeGrs = $canAny(array_merge(['manage goods receipt', 'manage purchase order'], $finance));
+        $canSeeReturns = $canAny(array_merge(['manage stock', 'approve uniform buyback'], $finance));
+        $canSeeCounts = $canAny(['manage stock', 'count stock', 'verify stock count', 'approve stock count']);
+        $canAccountCounts = $canAny($finance);
+        $canSeeLowStock = $canAny(['manage stock', 'manage warehouse', 'manage purchase request', 'create purchase request', 'manage purchase order', 'manage goods receipt']);
+
         $pendingPrsQuery = PurchaseRequest::with(['items', 'requester'])
+            ->when(!$canSeeAllPrs, fn ($q) => $q->where('requester_id', (int) $user->id))
             ->where('parent_id', $parentId)
-            ->whereIn('status', ['draft', 'pending']);
+            // submitted = อนุมัติแล้ว รอออกใบสั่งซื้อ / rejected = รอแก้ไขหรือยกเลิก
+            ->where(fn ($q) => $q
+                ->whereIn('status', ['draft', 'pending', 'rejected'])
+                ->orWhere(fn ($approved) => $approved
+                    ->where('status', 'submitted')
+                    ->whereDoesntHave('purchaseOrders', fn ($po) => $po->where('status', '!=', 'cancelled'))));
 
         $activePosQuery = PurchaseOrder::with(['items', 'purchaseRequest'])
+            ->tap($hideUnless($canSeePos))
             ->where('parent_id', $parentId)
-            ->whereIn('status', ['draft', 'pending', 'pending_executive_approval', 'emergency_pending_approval', 'submitted']);
+            ->whereIn('status', ['draft', 'pending', 'pending_executive_approval', 'emergency_pending_approval', 'submitted', 'rejected']);
 
         $has3WayCols = Schema::hasColumn('goods_receipts', 'three_way_match_status')
             && Schema::hasColumn('goods_receipts', 'payment_status');
 
         $grs3WayQuery = GoodsReceipt::with(['purchaseOrder', 'items.purchaseOrderItem', 'verifier'])
+            ->tap($hideUnless($canSeeGrs))
             ->where('parent_id', $parentId)
             ->where('status', 'received')
             ->when($has3WayCols, function ($q) {
@@ -91,24 +112,32 @@ class WarehouseDashboardService
         if (Schema::hasTable('uniform_returns')) {
             $uniformQuery = UniformReturn::with(['guardUser', 'stockItem'])
                 ->where('parent_id', $parentId)
-                ->where('accounting_status', 'pending_accounting');
+                ->when(!$canSeeReturns, fn ($q) => $q->where('guard_user_id', (int) $user->id))
+                ->where('accounting_status', 'pending_accounting')
+                ->whereNotIn('approval_status', ['rejected', 'cancelled']);
             $pendingUniformReturnsCount = (clone $uniformQuery)->count();
             $flow03Queues = (clone $uniformQuery)->orderByDesc('created_at')->limit(10)->get();
         }
 
         $pendingStockCountsCount = 0;
         $flow04Queues = collect();
-        if (Schema::hasTable('stock_counts')) {
+        if (($canSeeCounts || $canAccountCounts) && Schema::hasTable('stock_counts')) {
             $countQuery = StockCount::with(['warehouse', 'items'])
                 ->where('parent_id', $parentId)
-                ->whereIn('status', ['draft', 'recount', 'counted', 'verified_pending_approval', 'on_hold', 'rejected']);
+                ->where(fn ($q) => $q
+                    ->when($canSeeCounts, fn ($open) => $open->whereIn('status', ['draft', 'recount', 'counted', 'verified_pending_approval', 'on_hold', 'rejected']))
+                    // ปรับยอดแล้ว รอการเงินบันทึกบัญชีส่วนต่าง
+                    ->when($canAccountCounts, fn ($done) => $done->orWhere(fn ($v) => $v
+                        ->where('status', 'verified')
+                        ->where(fn ($ref) => $ref->whereNull('accounting_ref')->orWhere('accounting_ref', ''))
+                        ->whereHas('items', fn ($i) => $i->whereNotNull('variance_value')))));
             $pendingStockCountsCount = (clone $countQuery)->count();
             $flow04Queues = (clone $countQuery)->orderByDesc('created_at')->limit(10)->get();
         }
 
         $openLowStockCount = 0;
         $lowStockAlerts = collect();
-        if (Schema::hasTable('stock_low_alerts')) {
+        if ($canSeeLowStock && Schema::hasTable('stock_low_alerts')) {
             $openAlerts = StockLowAlert::with(['stockItem', 'warehouse', 'purchaseRequest', 'reviewer'])
                 ->where('parent_id', $parentId)
                 ->where('status', StockLowAlert::STATUS_OPEN)
@@ -180,6 +209,21 @@ class WarehouseDashboardService
             ->whereColumn('quantity', '<=', 'min_stock')
             ->get();
 
+        // ปิดแจ้งเตือนของสินค้าที่เติมจนเกินจุดต่ำสุดแล้ว
+        StockLowAlert::where('parent_id', $parentId)
+            ->where('status', StockLowAlert::STATUS_OPEN)
+            ->whereNotIn('stock_item_id', $items->pluck('id'))
+            ->update(['status' => StockLowAlert::STATUS_RESTOCKED, 'last_checked_at' => now()]);
+
+        // สินค้าที่มีใบขอซื้อจากแจ้งเตือนเดิมค้างอยู่ ไม่ต้องแจ้งซ้ำ
+        $alreadyOrdered = StockLowAlert::where('parent_id', $parentId)
+            ->where('status', StockLowAlert::STATUS_PR_CREATED)
+            ->whereHas('purchaseRequest', fn ($q) => $q
+                ->whereNotIn('status', ['rejected', 'cancelled'])
+                ->whereDoesntHave('purchaseOrders', fn ($po) => $po->where('status', 'closed')))
+            ->pluck('stock_item_id')
+            ->all();
+
         $checked = $items->count();
         $created = 0;
         $updated = 0;
@@ -199,7 +243,7 @@ class WarehouseDashboardService
                 $existing->last_checked_at = $now;
                 $existing->save();
                 $updated++;
-            } else {
+            } elseif (!in_array($item->id, $alreadyOrdered)) {
                 StockLowAlert::create([
                     'parent_id' => $parentId,
                     'stock_item_id' => $item->id,
@@ -261,55 +305,12 @@ class WarehouseDashboardService
             ->get()
             ->filter(static fn (User $u): bool => $u->can('manage stock') || $u->can('create purchase request'));
 
-        $useLaravelNotificationsTable = Schema::hasTable('notifications')
-            && Schema::hasColumn('notifications', 'notifiable_type')
-            && Schema::hasColumn('notifications', 'notifiable_id')
-            && Schema::hasColumn('notifications', 'data');
-
+        $notifier = app(WarehouseNotifier::class);
         $notified = 0;
         foreach ($recipients as $user) {
-            try {
-                if ($useLaravelNotificationsTable) {
-                    DB::table('notifications')->insert([
-                        'id' => (string) Str::uuid(),
-                        'type' => 'App\\Notifications\\WarehouseLowStockNotification',
-                        'notifiable_type' => User::class,
-                        'notifiable_id' => (int) $user->id,
-                        'data' => json_encode([
-                            'title' => $title,
-                            'message' => $message,
-                            'count' => count($lowStockItems),
-                            'stock_item_ids' => array_map(static fn (StockItem $i): int => (int) $i->id, $lowStockItems),
-                        ], JSON_UNESCAPED_UNICODE),
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                    ]);
-                } else {
-                    Log::info('warehouse.low_stock_notification', [
-                        'parent_id' => $parentId,
-                        'user_id' => (int) $user->id,
-                        'title' => $title,
-                        'message' => $message,
-                        'count' => count($lowStockItems),
-                    ]);
-                }
+            if ($notifier->send((int) $user->id, $title, $message, route('warehouse.dashboard'))) {
                 $notified++;
-            } catch (\Throwable $e) {
-                Log::warning('warehouse.low_stock_notification.failed', [
-                    'parent_id' => $parentId,
-                    'user_id' => (int) $user->id,
-                    'error' => $e->getMessage(),
-                ]);
             }
-        }
-
-        if ($notified === 0) {
-            Log::info('warehouse.low_stock_notification', [
-                'parent_id' => $parentId,
-                'title' => $title,
-                'message' => $message,
-                'count' => count($lowStockItems),
-            ]);
         }
 
         return $notified;

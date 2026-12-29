@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\StockCount;
+use App\Models\StockItem;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Models\Warehouse;
@@ -28,7 +29,30 @@ class StockCountController extends Controller
             || $user->can('count stock')
             || $user->can('verify stock count')
             || $user->can('approve stock count')
+            || $this->canRecordAccounting()
         );
+    }
+
+    protected function canRecordAccounting(): bool
+    {
+        return Auth::user()->can('verify 3way match') || Auth::user()->can('manage expense');
+    }
+
+    public function recordAccounting(Request $request, $id)
+    {
+        if (!$this->canRecordAccounting()) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $validated = $request->validate(['accounting_ref' => 'required|string|max:100']);
+        $count = StockCount::where('parent_id', parentId())->findOrFail($id);
+
+        try {
+            $this->stockCountService->recordAccounting($count, (int) Auth::id(), $validated['accounting_ref']);
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('stock-count.show', $count->id)->with('success', __('บันทึกเลขอ้างอิงบัญชีแล้ว'));
     }
 
     public function index()
@@ -37,7 +61,7 @@ class StockCountController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
-        $counts = StockCount::with(['warehouse', 'warehouseKeeper', 'counter', 'verifier'])
+        $counts = StockCount::with(['warehouse', 'warehouseKeeper', 'counter', 'verifier', 'items'])
             ->where('parent_id', parentId())
             ->orderByDesc('count_date')
             ->orderByDesc('id')
@@ -60,7 +84,12 @@ class StockCountController extends Controller
             ->pluck('name', 'id')
             ->toArray();
 
-        return view('stock-count.create', compact('warehouses', 'users'));
+        $stockItems = StockItem::where('parent_id', $parentId)
+            ->whereNotNull('warehouse_id')
+            ->orderBy('name')
+            ->get(['id', 'warehouse_id', 'equipment_code', 'name', 'size']);
+
+        return view('stock-count.create', compact('warehouses', 'users', 'stockItems'));
     }
 
     public function store(Request $request)
@@ -73,17 +102,23 @@ class StockCountController extends Controller
             'warehouse_id' => 'required|exists:warehouses,id',
             'count_date' => 'required|date',
             'warehouse_keeper_id' => 'nullable|exists:users,id',
-            'freeze_stock_movements' => 'sometimes|boolean',
+            'stock_item_ids' => 'nullable|array',
+            'stock_item_ids.*' => 'integer',
         ]);
 
-        $count = $this->stockCountService->createCount(
-            (int) $validated['warehouse_id'],
-            $validated['count_date'],
-            isset($validated['warehouse_keeper_id']) ? (int) $validated['warehouse_keeper_id'] : null,
-            (int) parentId(),
-            (int) Auth::id(),
-            $request->boolean('freeze_stock_movements')
-        );
+        try {
+            $count = $this->stockCountService->createCount(
+                (int) $validated['warehouse_id'],
+                $validated['count_date'],
+                isset($validated['warehouse_keeper_id']) ? (int) $validated['warehouse_keeper_id'] : null,
+                (int) parentId(),
+                (int) Auth::id(),
+                true, // Flow 04: ระงับรับ–จ่ายจนปิดใบนับ เพื่อให้ผลนับเทียบกับยอด ณ เวลาตัดยอด
+                array_map('intval', $validated['stock_item_ids'] ?? [])
+            );
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage())->withInput();
+        }
 
         return redirect()->route('stock-count.show', $count->id)->with('success', __('สร้างใบตรวจนับสต็อกเรียบร้อยแล้ว'));
     }
@@ -98,7 +133,7 @@ class StockCountController extends Controller
             abort(404);
         }
 
-        $stockCount->load(['warehouse', 'warehouseKeeper', 'counter', 'verifier', 'approver', 'holder', 'items.stockItem']);
+        $stockCount->load(['warehouse', 'warehouseKeeper', 'counter', 'verifier', 'approver', 'holder', 'accountant', 'items.stockItem']);
 
         $varianceItems = $stockCount->items->filter(
             fn ($it) => $it->counted_qty !== null && (int) $it->diff_qty !== 0
@@ -118,7 +153,10 @@ class StockCountController extends Controller
                 ->groupBy('stock_item_id');
         }
 
-        return view('stock-count.show', compact('stockCount', 'hasVariance', 'varianceMovements'));
+        $canRecordAccounting = $this->canRecordAccounting();
+        $canViewCost = $canRecordAccounting || Auth::user()->can('view stock cost price');
+
+        return view('stock-count.show', compact('stockCount', 'hasVariance', 'varianceMovements', 'canRecordAccounting', 'canViewCost'));
     }
 
     public function countForm($id)
@@ -151,6 +189,7 @@ class StockCountController extends Controller
             'items.*.counted_qty' => 'required|integer|min:0',
             'items.*.item_condition' => 'nullable|in:new,second_hand,repair',
             'items.*.adjustment_reason' => 'nullable|string|max:1000',
+            'items.*.lot_no' => 'nullable|string|max:255',
             'evidence_file' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
         ]);
 
@@ -189,7 +228,25 @@ class StockCountController extends Controller
         try {
             $this->stockCountService->verify($stockCount, (int) Auth::id());
 
-            return redirect()->route('stock-count.show', $stockCount->id)->with('success', __('ยืนยันผลตรวจนับและปรับยอดสต็อกเรียบร้อยแล้ว'));
+            return redirect()->route('stock-count.show', $stockCount->id)->with('success', __('ยืนยันผลตรวจนับเรียบร้อยแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function cancel(Request $request, $id)
+    {
+        if (!Auth::user()->can('verify stock count') && !Auth::user()->can('approve stock count')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $validated = $request->validate(['cancel_reason' => 'required|string|max:1500']);
+        $stockCount = StockCount::where('parent_id', parentId())->findOrFail($id);
+
+        try {
+            $this->stockCountService->cancel($stockCount, (int) Auth::id(), $validated['cancel_reason']);
+
+            return redirect()->route('stock-count.show', $stockCount->id)->with('success', __('ยกเลิกใบตรวจนับแล้ว'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }

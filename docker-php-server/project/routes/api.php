@@ -143,24 +143,26 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/guard/day-off/{entry}', [GuardDayOffController::class, 'update'])->whereNumber('entry');
     Route::delete('/guard/day-off/{entry}', [GuardDayOffController::class, 'destroy'])->whereNumber('entry');
 
-    Route::get('/stock-requisition/form-data', [ApiStockRequisitionController::class, 'formData']);
-    Route::post('/stock-requisition/submit', [ApiStockRequisitionController::class, 'submit']);
-    Route::get('/stock-requisition/history', [ApiStockRequisitionController::class, 'history']);
-    Route::get('/stock-requisition/{id}', [ApiStockRequisitionController::class, 'show']);
-    Route::post('/stock-requisition/{id}/upload-received', [ApiStockRequisitionController::class, 'uploadReceived']);
-    Route::post('/stock-requisition/{id}/receive', [ApiStockRequisitionController::class, 'receive']);
-    Route::post('/stock-requisition/{id}/confirm-receipt', [ApiStockRequisitionController::class, 'confirmReceipt']);
-    Route::post('/stock-requisition/{id}/report-discrepancy', [ApiStockRequisitionController::class, 'reportDiscrepancy']);
+    Route::middleware('api.locale')->group(function () {
+        Route::get('/stock-requisition/form-data', [ApiStockRequisitionController::class, 'formData']);
+        Route::post('/stock-requisition/submit', [ApiStockRequisitionController::class, 'submit']);
+        Route::get('/stock-requisition/history', [ApiStockRequisitionController::class, 'history']);
+        Route::get('/stock-requisition/{id}', [ApiStockRequisitionController::class, 'show']);
+        Route::post('/stock-requisition/{id}/upload-received', [ApiStockRequisitionController::class, 'uploadReceived']);
+        Route::post('/stock-requisition/{id}/receive', [ApiStockRequisitionController::class, 'receive']);
+        Route::post('/stock-requisition/{id}/confirm-receipt', [ApiStockRequisitionController::class, 'confirmReceipt']);
+        Route::post('/stock-requisition/{id}/report-discrepancy', [ApiStockRequisitionController::class, 'reportDiscrepancy']);
 
-    Route::get('/stock-requisition/manager/list', [ApiStockRequisitionController::class, 'managerList']);
-    Route::get('/stock-requisition/manager/{id}', [ApiStockRequisitionController::class, 'managerShow']);
-    Route::post('/stock-requisition/manager/{id}/upload-signed', [ApiStockRequisitionController::class, 'managerUploadSigned']);
-    Route::post('/stock-requisition/manager/{id}/disburse', [ApiStockRequisitionController::class, 'managerDisburse']);
-    Route::post('/stock-requisition/manager/{id}/confirm-receipt', [ApiStockRequisitionController::class, 'confirmReceipt']);
-    Route::post('/stock-requisition/manager/{id}/report-discrepancy', [ApiStockRequisitionController::class, 'reportDiscrepancy']);
+        Route::get('/stock-requisition/manager/list', [ApiStockRequisitionController::class, 'managerList']);
+        Route::get('/stock-requisition/manager/{id}', [ApiStockRequisitionController::class, 'managerShow']);
+        Route::post('/stock-requisition/manager/{id}/upload-signed', [ApiStockRequisitionController::class, 'managerUploadSigned']);
+        Route::post('/stock-requisition/manager/{id}/disburse', [ApiStockRequisitionController::class, 'managerDisburse']);
+        Route::post('/stock-requisition/manager/{id}/confirm-receipt', [ApiStockRequisitionController::class, 'confirmReceipt']);
+        Route::post('/stock-requisition/manager/{id}/report-discrepancy', [ApiStockRequisitionController::class, 'reportDiscrepancy']);
 
-    Route::get('/stock-barcode/lookup', [ApiStockBarcodeController::class, 'lookup']);
-    Route::post('/stock-barcode/action', [ApiStockBarcodeController::class, 'scanAction']);
+        Route::get('/stock-barcode/lookup', [ApiStockBarcodeController::class, 'lookup']);
+        Route::post('/stock-barcode/action', [ApiStockBarcodeController::class, 'scanAction']);
+    });
 
     Route::get('/payroll/history', [ApiPayRollController::class, 'history']);
     Route::get('/payroll/{id}', [ApiPayRollController::class, 'show']);

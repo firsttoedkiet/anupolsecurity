@@ -45,7 +45,7 @@
                                 @foreach (\App\Models\StockRequisition::$purposes as $key => $label)
                                     <div class="form-check">
                                         {{ Form::radio('purpose', $key, $req->purpose === $key, ['class' => 'form-check-input', 'id' => 'purpose_' . $key]) }}
-                                        {{ Form::label('purpose_' . $key, $label, ['class' => 'form-check-label']) }}
+                                        {{ Form::label('purpose_' . $key, __($label), ['class' => 'form-check-label']) }}
                                     </div>
                                 @endforeach
                             </div>

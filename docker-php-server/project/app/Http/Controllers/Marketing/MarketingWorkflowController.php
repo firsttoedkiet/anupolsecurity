@@ -459,7 +459,7 @@ class MarketingWorkflowController extends Controller
 
             $this->workflowLog->notifyRoles(
                 $parentId,
-                ['CEO', 'Test - CEO', 'owner'],
+                ['CEO', 'owner'],
                 'quotation_pending_executive',
                 __('ใบเสนอราคารอผู้บริหารอนุมัติ') . ': ' . $quotation->quotation_prefix_id,
                 ($quotation->customer_name ?: '-') . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $quotation->grand_total, 2)]),
@@ -487,7 +487,7 @@ class MarketingWorkflowController extends Controller
 
         $this->workflowLog->notifyRoles(
             $parentId,
-            ['Marketing Manager', 'Test - Marketing Manager', 'owner'],
+            ['Marketing Manager', 'owner'],
             'quotation_pending_mk_manager',
             __('ใบเสนอราคารอหัวหน้าฝ่ายการตลาดตรวจสอบ') . ': ' . $quotation->quotation_prefix_id,
             ($quotation->customer_name ?: '-') . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $quotation->grand_total, 2)]),
@@ -539,7 +539,7 @@ class MarketingWorkflowController extends Controller
 
             $this->workflowLog->notifyRoles(
                 $parentId,
-                ['CEO', 'Test - CEO', 'owner'],
+                ['CEO', 'owner'],
                 'quotation_pending_executive',
                 __('ใบเสนอราคารอผู้บริหารอนุมัติ') . ': ' . $quotation->quotation_prefix_id,
                 ($quotation->customer_name ?: '-') . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $quotation->grand_total, 2)]),
@@ -568,7 +568,7 @@ class MarketingWorkflowController extends Controller
 
         $this->workflowLog->notifyRoles(
             $parentId,
-            ['Marketing', 'Test - Marketing (MK)'],
+            ['Marketing'],
             'quotation_mk_manager_rejected',
             __('หัวหน้าฝ่ายการตลาดส่งกลับใบเสนอราคาให้แก้ไข') . ': ' . $quotation->quotation_prefix_id,
             (string) $data['mk_manager_note'],
@@ -693,7 +693,7 @@ class MarketingWorkflowController extends Controller
 
         $this->workflowLog->notifyRoles(
             $parentId,
-            ['Marketing', 'Test - Marketing (MK)', 'Marketing Manager', 'Test - Marketing Manager'],
+            ['Marketing', 'Marketing Manager'],
             'quotation_executive_rejected',
             __('ผู้บริหารส่งกลับใบเสนอราคาให้แก้ไข') . ': ' . $quotation->quotation_prefix_id,
             (string) $data['executive_note'],
@@ -960,6 +960,11 @@ class MarketingWorkflowController extends Controller
 
         $isReturnedFromRejection = in_array($fromStatus, ['mk_manager_rejected', 'executive_rejected', 'rejected'], true);
 
+        // แก้ตามที่ลูกค้าขอแล้ว เริ่มรอบอนุมัติและส่งลูกค้าใหม่
+        if ($contract->customer_sign_status === 'revision_requested') {
+            $contract->customer_sign_status = 'pending';
+        }
+
         // Support case where Marketing Officer & Marketing Manager are the same person (only on fresh draft, NEVER skip H-MK after rejection)
         if (!$isReturnedFromRejection && $request->boolean('direct_to_executive') && MarketingWorkflowLogService::isMarketingManager(Auth::user())) {
             $contract->mk_manager_note = __('หัวหน้าฝ่ายการตลาดจัดทำและตรวจสอบเอง');
@@ -982,7 +987,7 @@ class MarketingWorkflowController extends Controller
 
             $this->workflowLog->notifyRoles(
                 $parentId,
-                ['CEO', 'Test - CEO', 'owner'],
+                ['CEO', 'owner'],
                 'contract_pending_executive',
                 __('สัญญาจ้างรอผู้บริหารอนุมัติ') . ': ' . $contract->contract_no,
                 ($contract->employer_company_name ?: '-') . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $contract->total_amount, 2)]),
@@ -1010,7 +1015,7 @@ class MarketingWorkflowController extends Controller
 
         $this->workflowLog->notifyRoles(
             $parentId,
-            ['Marketing Manager', 'Test - Marketing Manager', 'owner'],
+            ['Marketing Manager', 'owner'],
             'contract_pending_mk_manager',
             __('สัญญาจ้างรอหัวหน้าฝ่ายการตลาดตรวจสอบ') . ': ' . $contract->contract_no,
             ($contract->employer_company_name ?: '-') . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $contract->total_amount, 2)]),
@@ -1063,7 +1068,7 @@ class MarketingWorkflowController extends Controller
 
             $this->workflowLog->notifyRoles(
                 $parentId,
-                ['CEO', 'Test - CEO', 'owner'],
+                ['CEO', 'owner'],
                 'contract_pending_executive',
                 __('สัญญาจ้างรอผู้บริหารอนุมัติ') . ': ' . $contract->contract_no,
                 ($contract->employer_company_name ?: '-') . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $contract->total_amount, 2)]),
@@ -1093,7 +1098,7 @@ class MarketingWorkflowController extends Controller
 
         $this->workflowLog->notifyRoles(
             $parentId,
-            ['Marketing', 'Test - Marketing (MK)'],
+            ['Marketing'],
             'contract_mk_manager_rejected',
             __('หัวหน้าฝ่ายการตลาดส่งกลับสัญญาให้แก้ไข') . ': ' . $contract->contract_no,
             (string) $data['mk_manager_note'],
@@ -1180,6 +1185,10 @@ class MarketingWorkflowController extends Controller
 
         if ($data['decision'] === 'approve') {
             $contract->executive_approval_status = 'approved';
+            // สัญญาที่ส่งตรวจไว้ก่อนมีการล้างสถานะตอนส่ง
+            if ($contract->customer_sign_status === 'revision_requested') {
+                $contract->customer_sign_status = 'pending';
+            }
             $contract->save();
             $signatureWarning = $this->signatures->stamp($contract, 'contractor', Auth::user());
             $this->refreshSignedPdf($contract);
@@ -1233,13 +1242,14 @@ class MarketingWorkflowController extends Controller
                 (string) $data['executive_note'],
                 route('marketing.v24.contract.show', $contract->id),
                 'security_employment_contracts',
-                (int) $contract->id
+                (int) $contract->id,
+                ['Marketing', 'Marketing Manager']
             );
         }
 
         $this->workflowLog->notifyRoles(
             $parentId,
-            ['Marketing', 'Test - Marketing (MK)', 'Marketing Manager', 'Test - Marketing Manager'],
+            ['Marketing', 'Marketing Manager'],
             'contract_executive_rejected',
             __('ผู้บริหารส่งกลับสัญญาให้แก้ไข') . ': ' . $contract->contract_no,
             (string) $data['executive_note'],

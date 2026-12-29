@@ -148,6 +148,15 @@ class WarehouseDashboardController extends Controller
             'manage expense',
             'count stock',
             'verify stock count',
+            'approve stock requisition',
+            'executive approve stock requisition',
+            'disburse stock requisition',
+            'approve purchase request',
+            'approve purchase order',
+            'executive approve purchase order',
+            'approve emergency purchase order',
+            'approve uniform buyback',
+            'approve stock count',
         ];
 
         foreach ($permissions as $permission) {

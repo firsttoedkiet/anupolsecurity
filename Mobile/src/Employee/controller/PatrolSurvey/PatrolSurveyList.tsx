@@ -209,7 +209,7 @@ const PatrolSurveyList = () => {
           </Button>
         </Paper>
       ) : (
-        <Stack spacing={1.5}>
+        <Stack spacing={1.5} sx={{ width: "100%", minWidth: 0 }}>
           {items.map((sv) => {
             const pill = getStatusColor(sv.status);
             return (

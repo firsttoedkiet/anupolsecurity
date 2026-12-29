@@ -30,6 +30,11 @@ class StockRequisitionE2eService
     ) {
     }
 
+    public function notifySubmitted(StockRequisition $requisition): void
+    {
+        $this->coreService->notifySubmitted($requisition);
+    }
+
     public function headApprove(
         StockRequisition $requisition,
         int $userId,
@@ -82,13 +87,14 @@ class StockRequisitionE2eService
         string $discrepancyType,
         string $discrepancyNotes,
         int $userId,
-        $discrepancyReceivedItems = null
+        $discrepancyReceivedItems = null,
+        array $receivedQtyByItemId = []
     ): StockRequisition {
         return $this->coreService->reportDiscrepancy(
             $requisition,
             $userId,
             $discrepancyType,
-            [],
+            $receivedQtyByItemId,
             $discrepancyNotes,
             $discrepancyReceivedItems
         );

@@ -4,10 +4,149 @@
 
 ## รายการล่าสุด
 
+### 2026-12-29 — merge: รวม origin/development (คลัง/การตลาด/สิทธิ์ 40 commit) เข้า branch ท้องถิ่น (SYS batch 26 commit)
+
+- **สถานะ** merge อยู่ในเครื่องเท่านั้น ยังไม่ได้ push ขึ้น GitHub ของทั้งสองฝั่งไม่ถูก deploy เพิ่มจาก merge นี้
+- **เหตุผล** ทั้งสองฝั่งแก้เรื่องเดียวกันคู่ขนานกัน: การออกเลขเอกสารซ้ำและการกั้นสิทธิ์หน้า role/permission (TOR SYS-02/WH-08) จึงมี conflict 8 ไฟล์ ต้องเลือกแนวทางเดียว
+- **ที่ model 4 ตัว** ([GoodsReceipt](../../docker-php-server/project/app/Models/GoodsReceipt.php), [PurchaseOrder](../../docker-php-server/project/app/Models/PurchaseOrder.php), [PurchaseRequest](../../docker-php-server/project/app/Models/PurchaseRequest.php), [StockRequisition](../../docker-php-server/project/app/Models/StockRequisition.php)) ใช้ Concerns `HasRunningNumber` ของฝั่ง remote (อ่าน max + retry เมื่อชน unique) แทน transaction-in-generator ของท้องถิ่น แต่คง trait `AuditableChanges, Voidable` ของ SYS-07 ไว้ด้วยกันทั้งสาม trait
+- **RoleController / PermissionController** ใช้ middleware ตรวจสิทธิ์ของฝั่ง remote เป็นด่านเดียว (เทสต์ remote ต้อง assertSessionHas('error') ไม่ใช่ 403) ตัด `abort_unless` ท้องถิ่นที่รันไม่ได้หลัง middleware และตัด escalation-abort ใน store เพราะ `syncPermissions(grantable...)` กรองให้แล้ว คง guards ของท้องถิ่น 2 จุด: ห้ามลบ role ที่มีผู้ใช้, ตรวจ `Auth::check()` กัน null ใน middleware permission
+- **API ใบเบิก** ([Api/StockRequisitionController](../../docker-php-server/project/app/Http/Controllers/Api/StockRequisitionController.php)) ใช้ flag `can_approve`/`can_disburse`/`$canActOnReceipt` ของ remote รวมกับวันที่ พ.ศ. ผ่าน `btDate` ของ SYS-20 (ไม่มีเทสต์ใดตรึงรูปแบบวันที่เป็น ค.ศ.)
+- **PurchaseOrderController.confirmReceived** ใช้ flow ของ remote ที่ส่งไปออกใบรับของเพื่อบันทึกผลตรวจก่อน (WH-08 กันผู้จัดทำยืนยันเองย้ายไปอยู่ที่ GoodsReceiptController แล้ว) โค้ด confirm ตรงของท้องถิ่นจึงตาย
+- **lang json** สะอาด duplicate keys 14 จุดจาก merge (english.json 13, thai.json 1) โดยคงค่าตัวสุดท้ายตามพฤติกรรม `json_decode`
+- **การตรวจสอบ** `php -l` ผ่านทั้ง 8 ไฟล์, เทสต์เทียบรายชุดกับ worktree ของ `origin/development` ใน container เดียวกัน: ชุดคลังให้ผล fail เท่ากันทุกตัว (เป็นปัญหา environment ที่บันทึกไว้แล้ว — Auth suite ทำลาย `anupol_test` กลางคัน และรันต้องเติม `-e APP_ENV=testing` เพราะ container ตั้ง APP_ENV=local ทับ phpunit.xml), เทสต์ฝั่งท้องถิ่น (Audit/Holiday/Wave2/Round1/MobileFlow01/wh08-role) เขียวหมด
+- **ทำต่อ** push `development` ขึ้น GitHub, รัน `tests/create-test-database.php` ก่อนรัน full suite ครั้งถัดไป
+
+### 2026-12-29 — สิทธิ์: เซิร์ฟเวอร์ตรวจสิทธิ์จัดการบทบาททุกคำขอ และทดสอบสแกน QR
+
+- **สถานะ** ขึ้น Dev แล้วที่ `bd94722b` ไม่มี migration ยังไม่ขึ้น Production ของเดิมบน Dev อยู่ที่ `/root/backups/dev-pre-bd94722b`
+- **เหตุผล** หน้า `/role` และ `/permission` ซ่อนเฉพาะปุ่ม ผู้ใช้ที่ล็อกอินแล้วทุกคนส่งคำขอตรงเพื่อเพิ่มสิทธิ์ได้ ช่องโหว่นี้มีมาตั้งแต่โค้ดชุดแรก รุ่นที่ยังไม่มี commit นี้จึงมีความเสี่ยงเดียวกัน
+- **กฎใหม่** [RoleController](../../docker-php-server/project/app/Http/Controllers/RoleController.php) ตรวจ `create role`, `edit role`, `delete role` มอบได้เฉพาะสิทธิ์ในบทบาทของผู้แก้ไข คงสิทธิ์ที่ผู้แก้ไขมองไม่เห็นไว้ และแก้ได้เฉพาะบทบาทของบริษัทตนเอง [PermissionController](../../docker-php-server/project/app/Http/Controllers/PermissionController.php) ใช้ได้เฉพาะ `super admin`
+- **ผลกระทบ** ใช้กับทุกแผนก ไม่ใช่เฉพาะคลัง ผู้ที่เคยแก้บทบาทโดยไม่มีสิทธิ์ข้างต้นจะแก้ไม่ได้แล้ว
+- **การตรวจสอบ** เทสต์คลังผ่าน 118/118 เปิดหน้าจอบน Dev เพิ่ม 16 ขั้น (รวม 307/307) ทั้ง 6 บทบาทถูกปฏิเสธ การสแกนใช้กล้องจำลองและรูป 20 ภาพ
+- **ทำต่อ** ติดตั้งบน Production และลองสแกนด้วยโทรศัพท์จริงบนเว็บที่เป็น https เพราะ Dev เป็น http เบราว์เซอร์จึงไม่ให้ใช้กล้อง
+
+### 2026-12-29 — คลัง: ของไม่พอต้องจัดซื้อก่อนอนุมัติ และทดสอบแบบเปิดหน้าจอครบทุก Flow
+
+- **สถานะ** ขึ้น Dev แล้วที่โค้ด `523d4a4c` ไม่มี migration และไม่ต้อง build แอปมือถือ ยังไม่ขึ้น Production ของเดิมบน Dev อยู่ที่ `/root/backups/dev-pre-107bdf2a` และ `/root/backups/dev-pre-523d4a4c`
+- **เหตุผล** เดินตาม Draw.io ผ่าน Chrome แบบสลับบัญชีจริง แล้วพบว่าหัวหน้าคลังอนุมัติใบเบิกได้แม้ของไม่พอ และผู้เบิกเห็นยอดคงเหลือในข้อความเตือน ซึ่งผิด WH-03.3
+- **อนุมัติใบเบิก** `headApprove` ใน [StockRequisitionE2eService](../../docker-php-server/project/app/Services/StockRequisitionE2eService.php) ไม่ให้ผ่านเมื่อของไม่พอ เว้นแต่ใบเบิกตั้ง `allow_partial_issue` หน้าใบเบิกแสดงรายการที่ขาดเฉพาะผู้ที่ดูแลสต็อก อนุมัติ หรือจัดซื้อ
+- **API** `submit` ใน [Api/StockRequisitionController](../../docker-php-server/project/app/Http/Controllers/Api/StockRequisitionController.php) ส่ง `available_qty` และ `shortage_qty` เฉพาะผู้มีสิทธิ์ `manage stock` แอปหรือระบบที่เรียกต้องรับได้เมื่อไม่มีสองช่องนี้
+- **สิทธิ์บน Dev** บทบาททดสอบของหัวหน้าคลังขาด `approve uniform buyback` จึงเพิ่มให้ตรงกับบทบาทจริงใน seeder เป็นการแก้ข้อมูลบน Dev ไม่ได้อยู่ในโค้ด
+- **การตรวจสอบ** เทสต์คลังผ่าน 117/117 และทดสอบแบบเปิดหน้าจอบน Dev ผ่าน 291/291 ขั้น ครบ Flow 00–04 รวมจ่ายบางส่วน PO ฉุกเฉิน คืนอุปกรณ์ และสิทธิ์
+- **ทำต่อ** ติดตั้งบน Production, ตั้งยอดขั้นต่ำของสินค้า, เปิดตัวรันงานตามเวลา และทดสอบสแกนด้วยโทรศัพท์จริง
+
+### 2026-12-29 — คลัง: ปรับให้ตรง Draw.io ทุกกล่องก่อนส่งมอบ
+
+- **สถานะ** ขึ้น Dev แล้วเมื่อ 2026-12-29 ไม่มี migration และไม่ต้อง build แอปมือถือ ยังไม่ขึ้น Production ของเดิมบน Dev อยู่ที่ `/root/backups/dev-pre-05d8d2cb`
+- **เหตุผล** ตรวจ Flow 01–05 ของ Draw.io ทีละกล่อง พบการแจ้งเตือนขาดเกือบทุกขั้น คิวงานบนภาพรวมไม่ครบ และกฎบางข้อไม่ตรงภาพ
+- **แจ้งเตือน** ทุกขั้นที่ภาพเขียนว่าแจ้งส่งเข้ากระดิ่งของผู้ที่ต้องทำต่อ `sendToPermissions()` ใน [WarehouseNotifier](../../docker-php-server/project/app/Services/Warehouse/WarehouseNotifier.php) หาผู้รับจากสิทธิ์และไม่ส่งให้ผู้กดเอง ใบขอซื้อและใบสั่งซื้อรวมไว้ที่ [ProcurementNotifier](../../docker-php-server/project/app/Services/Warehouse/ProcurementNotifier.php)
+- **ใบขอซื้อ** หัวหน้าคลังลงลายเซ็นคนเดียวก็อนุมัติ ช่องผู้จัดทำและผู้ตรวจสอบไม่บังคับ ไม่อนุมัติใบขอซื้อหรือใบสั่งซื้อต้องมีเหตุผล นำใบขอซื้อกลับไปแก้จะล้างลายเซ็นเดิม และอนุมัติเอกสารแบบร่างไม่ได้
+- **ใบสั่งซื้อ** `store` ใน [PurchaseOrderController](../../docker-php-server/project/app/Http/Controllers/PurchaseOrderController.php) รับเฉพาะใบที่อ้างใบขอซื้อที่อนุมัติแล้ว
+- **ใบเบิก** แจ้งของผิดหรือขาดต้องกรอกจำนวนที่ได้รับถูกต้อง ต้นทุนในกำไรนับของทดแทนด้วย จัดซื้อเปิดใบขอซื้อจากใบเบิกที่ของไม่พอได้ รับของบางส่วนก็แจ้งผู้เบิก
+- **รับซื้อคืน** พนักงานส่งคำขอเองที่ `uniform-return/request` สถานะ `approval_status = requested` คลังตรวจสภาพต่อด้วย `submitBuybackRequest` บนใบเดิม และตรวจชุดของตัวเองไม่ได้ ดู [UniformReturnService](../../docker-php-server/project/app/Services/UniformReturnService.php) พนักงานที่ใช้แต่แอปยังต้องให้คลังทำแทน
+- **ตรวจนับ** สร้างใบจากหน้าเว็บแล้วระงับรับ–จ่ายของคลังนั้นเสมอ
+- **ภาพรวม** [WarehouseDashboardService](../../docker-php-server/project/app/Services/Warehouse/WarehouseDashboardService.php) เพิ่มใบขอซื้อที่รอออกใบสั่งซื้อ เอกสารที่ถูกส่งกลับ และใบนับที่รอการเงินบันทึกบัญชี
+- **งานที่ไม่มีใน Draw.io แต่ต้องมีตามเกณฑ์ตรวจรับ** PO ฉุกเฉิน (WH-01.2) และการคืนหรือย้ายอุปกรณ์ (WH-07.2) เปิดใช้เป็นค่าเริ่มต้น ปิดได้ด้วย `WAREHOUSE_EMERGENCY_PO_ENABLED` และ `WAREHOUSE_ASSET_TRANSFER_ENABLED` ใน [config/warehouse.php](../../docker-php-server/project/config/warehouse.php) รายการที่ค้างอยู่ทำต่อจนจบได้ ฟอร์มใบสั่งซื้อที่เปิดโดยไม่มีใบขอซื้อเป็น PO ฉุกเฉินเสมอ
+- **งานตามเวลา** เตือนของใกล้หมดใช้ `warehouse:check-low-stock` ทุกวัน 07:30 เซิร์ฟเวอร์ต้องมีตัวรัน `php artisan schedule:run` ทุกนาที และสินค้าต้องตั้งยอดขั้นต่ำมากกว่า 0
+- **งานตามเวลาบน Dev** เพิ่ม service `warehouse-scheduler-dev` ใน `docker-compose.yml` ของ Dev รันเฉพาะ `warehouse:check-low-stock` ไม่เปิดงานอื่น
+- **การตรวจสอบ** เทสต์คลังผ่าน 115/115 และกดผ่าน Chrome บน Dev ด้วย 6 บทบาทครบ Flow 01–04 การแจ้งเตือนถึงผู้รับทุกขั้น ชุดอื่นใช้ยืนยันงานนี้ไม่ได้ เพราะ `tests/Feature/Auth` หยุดที่ความเข้ากันของ Doctrine DBAL และล้าง `anupol_test` ก่อนหยุด ให้สร้างฐานใหม่ด้วย [create-test-database.php](../../docker-php-server/project/tests/create-test-database.php) หลังรันชุดนั้น
+- **ทำต่อ** ทีมคลังกำหนดยอดขั้นต่ำของสินค้า และผู้ดูแล Production ตั้งตัวรันงานตามเวลา
+
+### 2026-12-29 — คลัง: ไม่อนุมัติ PO ฉุกเฉินย้อนหลังได้
+
+- **สถานะ** ขึ้น Dev แล้วเมื่อ 2026-12-29 ที่โค้ด `0c5a62fd` ไม่มี migration และไม่ต้อง build แอปมือถือ ยังไม่ขึ้น Production ของเดิมบน Dev อยู่ที่ `/root/backups/dev-pre-b6778f7a`
+- **เหตุผล** เดิมผู้อนุมัติ PO ฉุกเฉินทำได้เพียงอนุมัติหรือปล่อยค้าง
+- **กฎใหม่** [PurchaseOrderController](../../docker-php-server/project/app/Http/Controllers/PurchaseOrderController.php) `reject` รับสถานะ `emergency_pending_approval` ใช้สิทธิ์ `approve emergency purchase order` ต้องระบุเหตุผล ผู้สร้างทำเองไม่ได้ และแจ้งเตือนผู้สร้าง การอนุมัติและไม่อนุมัติล็อกแถว PO จึงสำเร็จได้ผลเดียว
+- **หลังไม่อนุมัติ** ถ้ายังไม่มีใบรับของ แก้ไขหรือยกเลิกได้ ถ้ามีใบรับของแล้วแก้รายการไม่ได้แต่ส่งขออนุมัติใหม่ได้ ดู `revisePurchaseOrder` ใน [WarehouseE2eController](../../docker-php-server/project/app/Http/Controllers/WarehouseE2eController.php) ทั้งสองทางกลับไปรออนุมัติย้อนหลัง ไม่เข้าการอนุมัติสองชั้นของ PO ปกติ
+- **ผลกระทบ** ของที่รับแล้วยังอยู่ในสต็อก ตั้งหนี้หรือจ่ายเงินไม่ได้จนกว่าจะอนุมัติ ระบบยังไม่มีขั้นตอนคืนของผู้ขายสำหรับกรณีนี้
+- **การตรวจสอบ** เทสต์คลังผ่าน 107/107 และกดผ่าน Chrome บน Dev ทั้งก่อนและหลังรับของ รวมบทบาทที่ไม่เห็นปุ่มและการตั้งหนี้ที่ถูกบล็อก (`POPC-12-0005`, `POPC-12-0006`)
+
+### 2026-12-29 — คลัง: แอปมือถือใช้สิทธิ์ใบเบิกชุดเดียวกับเว็บ
+
+- **สถานะ** ขึ้น Dev แล้วเมื่อ 2026-12-29 ที่โค้ด `4265fa21` ไม่มี migration แต่ต้อง build แอปมือถือ ยังไม่ขึ้น Production ของเดิมบน Dev อยู่ที่ `/root/backups/dev-pre-4265fa21` image มือถือเดิมติด tag `pre-4265fa21`
+- **กฎใหม่** [API StockRequisitionController](../../docker-php-server/project/app/Http/Controllers/Api/StockRequisitionController.php) เลิกตรวจ `users.type` เป็น `owner` หรือ `manager` การดูรายการและยืนยันรับแทนใช้ `manage stock requisition` ส่วน รปภ. ทำได้เฉพาะใบของตนเอง การอนุมัติและจ่ายของใช้สิทธิ์เดิม
+- **ผลกระทบ** บัญชี `manager` ที่ไม่มี `manage stock requisition` จะดูใบเบิกในแอปไม่ได้ ซึ่งตรงกับเว็บ
+- **หน้าจอ** API ส่ง `can_approve` และ `can_disburse` ให้ [StockRequisitionDetail](../../Mobile/src/Employee/controller/StockRequisition/StockRequisitionDetail.tsx) ใช้แสดงปุ่ม และ `can_confirm_receipt` เป็น `false` สำหรับผู้จ่าย เพิ่ม `warehouse head` ใน [employeePortalRoles](../../Mobile/src/Employee/employeePortalRoles.ts) เพื่อให้หัวหน้าคลังเข้าแอปได้
+- **ยังไม่มีในแอป** การอนุมัติชั้นผู้บริหารและการไม่อนุมัติ ต้องทำบนเว็บ และ OP ขอเบิกในแอปไม่ได้ เพราะเปิดเฉพาะ รปภ. และสายตรวจ
+- **การตรวจสอบ** เทสต์คลังผ่าน 105/105 และกดผ่าน Chrome ที่จอขนาดโทรศัพท์บน Dev ตั้งแต่หัวหน้าคลังอนุมัติ คลังจ่าย จน OP ยืนยันรับใบ `REQ-2569-00094` คนที่ไม่มีสิทธิ์ไม่เห็นปุ่มและเรียก API ตรงได้ 403
+- **ทดสอบเพิ่มบน Dev** สายตรวจขอเบิก ขอเกินสต็อก แจ้งของขาด และยืนยันรับในแอปผ่านครบ คลังกดจ่ายพร้อมกันสองเครื่องจ่ายครั้งเดียว ส่งใบเบิกพร้อมกันได้เลขไม่ซ้ำ และคืนอุปกรณ์เข้าคลังผ่านเบราว์เซอร์ได้ทั้งกรณีตรงและชำรุด
+- **บน Dev** ยกเลิกใบนับทดสอบ `CNT-12-0001` และ `CNT-12-0002` ที่ระงับคลังแล้ว และเปลี่ยนรหัสบัญชีทดสอบ `test.*` ทั้ง 10 บัญชี
+- **ทำต่อ** ผู้ดูแล Production ตรวจข้อมูลเดิมด้วยชุด SQL อ่านอย่างเดียวที่อยู่กับเอกสารคลัง และทดสอบบนโทรศัพท์จริงรวมกล้องสแกน QR
+
+### 2026-12-29 — คลัง: เลขเอกสารไม่ซ้ำ บัญชีส่วนต่างตรวจนับ ข้อความสองภาษา และฐานข้อมูลทดสอบแยก
+
+- **สถานะ** ขึ้น Dev แล้วเมื่อ 2026-12-29 ที่โค้ด `548d7160` ยังไม่ขึ้น Production ซึ่งต้องรัน migration ใหม่ 2 ตัวและ build แอปมือถือ ของเดิมบน Dev อยู่ที่ `/root/backups/dev-pre-548d7160` image มือถือเดิมติด tag `pre-548d7160`
+- **เลขเอกสาร** [2026_12_29_110000](../../docker-php-server/project/database/migrations/2026_12_29_110000_add_unique_running_numbers.php) เพิ่ม unique index ถ้าพบเลขซ้ำจะหยุดและแสดงรายการก่อนแก้ตาราง [HasRunningNumber](../../docker-php-server/project/app/Models/Concerns/HasRunningNumber.php) ออกเลขถัดไปแล้วบันทึกใหม่เมื่อเลขชนกัน
+- **ตรวจนับ** [2026_12_29_120000](../../docker-php-server/project/database/migrations/2026_12_29_120000_add_variance_value_to_stock_counts.php) เพิ่มล็อต ราคาต่อหน่วย มูลค่าส่วนต่าง และเลขอ้างอิงบัญชี มูลค่าคิดตอนอนุมัติปรับยอดจากจำนวนที่เปลี่ยนจริง × ราคาทุน การเงินบันทึกเลขอ้างอิงที่ `stock-count.accounting` ผ่าน [StockCountService](../../docker-php-server/project/app/Services/StockCountService.php) ล็อตเป็นข้อความที่ผู้นับกรอก ระบบยังไม่แยกสต็อกตามล็อต
+- **ภาษา** ข้อความจาก service และสถานะในหน้าคลังแปลได้แล้ว API ใบเบิกและบาร์โค้ดอ่านภาษาจาก header `X-App-Lang` (`th` หรือ `en`) ผ่าน [SetApiLocale](../../docker-php-server/project/app/Http/Middleware/SetApiLocale.php) เฉพาะกลุ่ม route ของคลัง
+- **ความเป็นส่วนตัว** ผู้ที่มีเพียงสิทธิ์ใบเบิกเห็นรายการรับซื้อคืนเฉพาะของตนเอง เดิมเห็นราคาและข้อมูลจ่ายเงินของทุกคน ฟอร์มประเมินเปิดได้เฉพาะผู้มี `manage stock` ดู [UniformReturnController](../../docker-php-server/project/app/Http/Controllers/UniformReturnController.php) และภาพรวมคลังของ รปภ. แสดงเฉพาะใบเบิกของตนเอง ดู [WarehouseDashboardService](../../docker-php-server/project/app/Services/Warehouse/WarehouseDashboardService.php)
+- **ฐานข้อมูลทดสอบ** [phpunit.xml](../../docker-php-server/project/phpunit.xml) ใช้ `anupol_test` แทน `anupol` เพราะ `tests/Feature/Auth` ใช้ `RefreshDatabase` ซึ่งล้างทั้งฐาน สร้างด้วย [create-test-database.php](../../docker-php-server/project/tests/create-test-database.php) แล้วรัน `php artisan migrate` โดยตั้ง `DB_DATABASE=anupol_test` ถ้ารันเทสต์ Auth ต้องสร้างใหม่
+- **การตรวจสอบ** เทสต์คลังผ่าน 103/103 แอปมือถือ build ผ่าน และกดผ่าน Chrome ทั้งในเครื่องและบน Dev ด้วย 6 บทบาทครบ Flow 01–04 รวมการลองทำนอกสิทธิ์และ PO ฉุกเฉิน การสลับภาษาทดสอบในเครื่อง เอกสารทดสอบบน Dev อยู่ในคลัง `E2E-2912` เทสต์ `ExampleTest` ยังไม่ผ่านเพราะหน้าแรก redirect ซึ่งเป็นอยู่ก่อนงานนี้
+- **มือถือที่ยังใช้ไม่ได้** `managerList` ใน [API StockRequisitionController](../../docker-php-server/project/app/Http/Controllers/Api/StockRequisitionController.php) รับเฉพาะ `owner` และ `manager` OP และคลังจึงเห็นเมนูแต่ได้ 403 เป็นอยู่ก่อนงานนี้ แก้แล้วในรายการด้านบน
+- **ข้อมูลในเครื่อง** ฐาน `anupol` ของผู้พัฒนามีเลขใบเบิกซ้ำหนึ่งคู่ จึงเปลี่ยนเลขใบหลังก่อนรัน migration เครื่องอื่นอาจพบแบบเดียวกัน
+- **ทำต่อ** ตรวจเลขซ้ำและใบเดิมบน Production ก่อนขึ้น ทดสอบบนโทรศัพท์จริง และเปลี่ยนรหัสบัญชีทดสอบบน Dev
+
+### 2026-12-29 — คลัง: แก้กฎคลังก่อน Go-Live (อนุมัติใหม่ รับของตาม PO ตรวจนับ ของไม่ครบ และสิทธิ์)
+
+- **สถานะ** ขึ้น Dev แล้วเมื่อ 2026-12-29 ที่โค้ด `9d742640` ยังไม่ขึ้น Production ไฟล์ ฐานข้อมูล และ asset มือถือเดิมบน Dev อยู่ที่ `/root/backups/dev-pre-9d742640` image มือถือเดิมติด tag `pre-9d742640`
+- **ใบเบิก** แก้ใบที่อนุมัติแล้วจะกลับไป `submitted` และล้างผลอนุมัติ อนุมัติทั้ง 2 ชั้นต้องลงลายเซ็นและเป็นคนละคน จ่ายบางส่วนต้องเปิด `allow_partial_issue` และการยืนยันรับรอบแรกไม่ปิดใบ ปุ่มจ่ายทดแทนตัดสต็อกจริง ปุ่มขอซื้อของที่ขาดสร้าง PR และคืนยอดค้างจ่าย ดู [StockRequisitionE2eService](../../docker-php-server/project/app/Services/StockRequisitionE2eService.php)
+- **จำนวนที่คิดเงิน** เปลี่ยนเป็น `disbursed_qty − shortage_qty` ใน [StockRequisition](../../docker-php-server/project/app/Models/StockRequisition.php)
+- **รับของ** [GoodsReceiptService](../../docker-php-server/project/app/Services/GoodsReceiptService.php) ล็อก PO แล้วตรวจยอดคงเหลือทุกครั้ง `received_quantity` หมายถึงของที่ผ่านตรวจเท่านั้น รวมเคลมและพักตรวจแล้วต้องไม่เกิน PO ปุ่มรับของในหน้า PO พาไปหน้าใบรับของแทนการรับเข้าทันที PO ฉุกเฉินปิดหรือจ่ายเงินไม่ได้จนกว่าจะอนุมัติ และการจ่ายเงินต้องแนบหลักฐาน
+- **ตรวจนับ** ยอดระบบอ่านใหม่ตอนบันทึกผลนับ `verify()` ไม่ปรับยอดอีกแล้ว เลือกนับเฉพาะรายการได้ และยกเลิกใบได้ (สถานะ `cancelled`)
+- **สต็อก** หน้าแก้ไขสินค้าเปลี่ยนจำนวนไม่ได้ และย้ายคลังไม่ได้ถ้ายังมีของ ต้องใช้การโอน
+- **รับซื้อคืน** พนักงานกดตกลงเอง หรือผู้อื่นที่ไม่ใช่ผู้ประเมินราคากดแทนพร้อมหลักฐาน เปลี่ยนอัตราหรือจำนวนแล้วต้องตกลงใหม่
+- **แจ้งเตือน** งานคลังส่งเข้ากระดิ่งผ่าน [WarehouseNotifier](../../docker-php-server/project/app/Services/Warehouse/WarehouseNotifier.php) เพราะตาราง `notifications` ไม่มีคอลัมน์ผู้รับ
+- **เลขเอกสาร** 6 model ใช้ [HasRunningNumber](../../docker-php-server/project/app/Models/Concerns/HasRunningNumber.php) (เลขสูงสุด + 1) ยังไม่มี unique index
+- **ตอนขึ้น Production** (บน Dev ทำครบแล้ว) รัน migration [2026_12_29_100000](../../docker-php-server/project/database/migrations/2026_12_29_100000_add_uniform_return_consent_and_paid_amount.php) (เพิ่ม 3 คอลัมน์ใน `uniform_returns`) รัน `WarehousePermissionSeeder` ซึ่งเพิ่มสิทธิ์ให้ Finance, Purchasing, Operations, CEO และ Warehouse Head โดยไม่ถอนสิทธิ์เดิม และ build แอปมือถือ ในเครื่องรันเฉพาะ migration นี้แล้ว
+- **การตรวจสอบ** เทสต์คลังผ่าน 98/98 ด้วย PHP 8.2 รวม [WarehouseGoLiveFixTest](../../docker-php-server/project/tests/Feature/Warehouse/WarehouseGoLiveFixTest.php) ชุด HR, Marketing, Patrol และ SiteSurvey ผ่าน 97 ข้าม 31 แอปมือถือ build ผ่าน บน Dev ส่งคำสั่งด้วยบัญชีทดสอบ 6 บทบาทผ่านเส้นทางหลักของ Flow 01–04 แล้ว rollback ผลสิทธิ์และการบล็อกตรงตามกฎ ยังไม่ได้กดผ่านเบราว์เซอร์และมือถือ
+- **ข้อมูลเดิมบน Dev** ไม่พบรับเกิน PO เลขซ้ำ หรือใบที่เสี่ยงหักซ้ำ ใบนับ `CNT-12-0001` และ `CNT-12-0002` ยังระงับคลังอยู่
+- **ทำต่อ** ตรวจข้อมูลเดิมบน Production ก่อนขึ้น กดทดสอบบนเบราว์เซอร์และมือถือ แล้วจึงเพิ่ม unique index ของเลขเอกสาร มูลค่าส่วนต่างและล็อตของการตรวจนับรอเจ้าของงานตัดสิน
+
+### 2026-12-29 — คลัง: หักเงินเดือนเมื่อการเงินตรวจและผู้เบิกยืนยันรับครบ และเลิกหักกลบค่าชุด
+
+- **สถานะ** ขึ้น Dev พร้อมรายการด้านบนที่โค้ด `9d742640` ไม่มี migration
+- **ใบเบิก** การเงินตรวจยอดแล้วใบไม่ปิด สถานะเป็น `deducted` เมื่อการเงินเลือกเดือนแล้วและผู้เบิกยืนยันรับแล้ว ทำขั้นใดก่อนก็ได้ ถ้ามีเรื่องของไม่ครบค้างอยู่ การเงินตรวจยอดไม่ได้ ดู [StockRequisitionE2eService](../../docker-php-server/project/app/Services/StockRequisitionE2eService.php)
+- **เงินเดือน** [StockRequisitionPayrollDeductionService](../../docker-php-server/project/app/Services/StockRequisitionPayrollDeductionService.php) หักเฉพาะใบ `deducted` ตาม `payroll_period` (`YYYY-MM`) และจำนวนที่ได้รับจริง ถ้าจ่ายเดือนละสองงวดจะหักในงวดที่มีวันที่ 25 มีผลกับเงินเดือนพนักงาน รปภ. และรายงานกำไรขาดทุน
+- **ใบเดิม** สถานะ `none` ยังคิดตามวันที่จ่ายของเหมือนเดิม และส่งเข้าขั้นตอนการเงินไม่ได้ เพื่อกันหักซ้ำ
+- **รับซื้อคืนชุด** ลบ route `uniform-return.apply-credit` พนักงานรับเงินผ่านการเงินทางเดียว รายการเดิมที่มี `credit_applied_to_payroll` จ่ายได้เมื่อระบุรายละเอียด ดู [UniformReturnService](../../docker-php-server/project/app/Services/UniformReturnService.php)
+- **ต้องตรวจก่อนขึ้น Dev และ Production** สลิปคำนวณยอดใหม่ทุกครั้งที่เปิด ใบ `pending_deduction` ที่เคยอยู่ในสลิปจะหายจากสลิปนั้นและอาจถูกหักซ้ำเมื่อการเงินตรวจ ส่วนใบ `deducted` เดิมจะย้ายไปอยู่เดือนตาม `payroll_period` ให้ไล่ตรวจสองกลุ่มนี้กับงวดที่จ่ายเงินไปแล้ว
+- **การตรวจสอบ** เทสต์คลังผ่านในเครื่อง 67 เทสต์ ด้วย PHP 8.2 รวม [WarehousePayrollReceiptOrderTest](../../docker-php-server/project/tests/Feature/Warehouse/WarehousePayrollReceiptOrderTest.php) ยังไม่ได้ทดสอบผ่านเบราว์เซอร์
+- **ทำต่อ** ดูรายการ "แก้กฎคลังก่อน Go-Live" ด้านบน
+
+### 2026-12-28 — หน้าเว็บงานสำรวจของสายตรวจบนโทรศัพท์
+
+- **สถานะ** ไม่มี migration ขึ้น Dev ในรอบเดียวกับ commit นี้ ยังไม่ขึ้น Production
+- **หัวข้อหน้า** เส้นทางเมนูที่ยาวเคยบีบหัวข้อเป็นหลายบรรทัด [marketing-ui.css](../../docker-php-server/project/public/css/marketing-ui.css) จึงให้เส้นทางเมนูลงบรรทัดใหม่เมื่อจอแคบกว่า 768px มีผลกับทุกหน้าที่ใช้ `.mkt-page`
+- **ป้ายสถานะ** ใน [รายการงานสำรวจ](../../docker-php-server/project/resources/views/marketing/workflow/patrol-inbox.blade.php) ป้ายลงบรรทัดใหม่เมื่อที่ไม่พอ จึงไม่ล้นขอบการ์ด
+- **การตรวจสอบ** ชุด Marketing, Patrol, SiteSurvey, ThaiPdf และ Client ผ่านในเครื่อง และวัดการแสดงผลที่จอ 320, 360, 390, 768 และ 1440px
+
+### 2026-12-28 — แจ้งเตือนไม่ซ้ำ ใบเสนอราคาจบหน้าเดียว ชื่อขั้นตอนในประวัติ และขึ้นแอปมือถือบน Dev
+
+- **สถานะ** ไม่มี migration ยังไม่ขึ้น Production
+- **แจ้งเตือน** ขั้นตอนการตลาดส่งตามชื่อบทบาทจริงเท่านั้น บัญชีทดสอบได้รับผ่าน `users.type` จึงไม่ต้องส่งชื่อ `Test - …` ซ้ำอีก ถ้าผู้สร้างเอกสารอยู่ในบทบาทที่ได้รับแล้ว ให้ส่งบทบาทนั้นเป็นอาร์กิวเมนต์สุดท้ายของ `notifyUser()` ใน [MarketingWorkflowLogService](../../docker-php-server/project/app/Services/Marketing/MarketingWorkflowLogService.php) เพื่อไม่ให้ได้สองรายการ
+- **PDF ใบเสนอราคา** [document-pdf](../../docker-php-server/project/resources/views/quotation/document-pdf.blade.php) ลดระยะขอบและช่องว่าง และกำหนดความกว้างคอลัมน์ที่ช่องข้อมูลเพราะ dompdf ไม่อ่านจาก `<col>` ทำให้ 5 รายการทั่วไปพร้อมหมายเหตุ 5 บรรทัดจบในหน้าเดียว (ชื่อตำแหน่งที่ยาวสองบรรทัดได้ 3 รายการ) ถ้ายาวกว่านั้นหมายเหตุท้ายเอกสารจะย้ายไปหน้าใหม่ทั้งชุด
+- **ประวัติการดำเนินงาน** [workflow-timeline](../../docker-php-server/project/resources/views/marketing/partials/workflow-timeline.blade.php) มีชื่อครบทุกขั้นตอน เทสต์จะล้มเมื่อเพิ่มขั้นตอนใหม่โดยไม่ใส่ชื่อ
+- **หน้าจอ** ฟอร์มและรายละเอียดลูกค้ามีคำแปลอังกฤษครบ ตารางลูกค้าเป้าหมายพอดีจอ 1440px หน้าเข้าสู่ระบบไม่เรียก `backend-font.js` เมื่อไม่มีไฟล์
+- **แอปมือถือ** การแก้ป้ายสถานะใน `11028adc` ยังไม่เคยขึ้น Dev จนถึงรอบนี้ และรายการงานสำรวจยังกว้างเกินจอเมื่อที่อยู่ยาว จึงให้ [รายการ](../../Mobile/src/Employee/controller/PatrolSurvey/PatrolSurveyList.tsx) และ [รายละเอียด](../../Mobile/src/Employee/controller/PatrolSurvey/PatrolSurveyDetail.tsx) กว้างเท่าพื้นที่จอ
+- **วิธีขึ้นแอปมือถือบน Dev** ใน `/root/anupolsecurity-dev` รัน `docker compose up -d --no-deps --build mobile-dev` แล้วคัดลอก `/usr/share/nginx/html/assets/` จาก container `anupol-mobile-dev` ไปไว้ใน `docker-php-server/project/public/mobile/assets/` เพราะ nginx ของ Dev อ่านไฟล์ assets จากที่นั่น ถ้าไม่คัดลอกแอปจะขึ้นหน้าว่าง Production ต้อง build แอปมือถือเช่นกัน และต้องตรวจการตั้งค่า nginx ของ Production ก่อนว่าอ่าน assets จากที่ใด
+- **การตรวจสอบ** ชุด Marketing, SiteSurvey, PatrolSiteSurvey และ ThaiPdf ผ่านในเครื่อง 98 เทสต์ ขึ้น Dev แล้วเมื่อ 2026-12-28 และทดสอบบนเบราว์เซอร์จริงผ่านทั้ง workflow ตั้งแต่ใบสำรวจถึงการเงินสร้างใบวางบิลแบบชุด รวมหน้าสำรวจบนมือถือที่จอ 360px ลบข้อมูลทดสอบแล้ว
+
+### 2026-12-28 — วงเงินรับผิดใน PDF สัญญา ล็อกสัญญาหลังอนุมัติรอบใหม่ สิทธิ์พิมพ์ของสายตรวจ เมนู HR และคำแปลที่ค้าง
+
+- **สถานะ** ขึ้น Dev แล้วที่โค้ด `48d3a325` และทดสอบซ้ำบนเว็บผ่านทั้ง 4 จุด ไม่มี migration ยังไม่ขึ้น Production ไฟล์เดิมบน Dev อยู่ที่ `/root/backups/dev-pre-48d3a325`
+- **ที่มา** ทดสอบทั้งสายงานบน Dev ด้วย 8 บทบาทแล้วพบ 4 จุด
+- **วงเงินรับผิดข้อ 3.7** เดิมพิมพ์ 50,000 บาทตายตัว ตอนนี้ใช้ค่าที่บันทึกในสัญญาผ่าน `liabilityCapText()` ใน [SecurityEmploymentContract](../../docker-php-server/project/app/Models/SecurityEmploymentContract.php) ค่า 0 ใช้ 50,000 ตามแบบมาตรฐาน **ก่อนขึ้น Production** ให้ตรวจสัญญาที่ `liability_cap_amount` ไม่ใช่ 50,000 เพราะหน้าพิมพ์จะแสดงตามค่านั้น ไฟล์ PDF ที่สร้างไว้แล้วไม่เปลี่ยนจนกว่าจะบันทึกหรืออนุมัติใหม่
+- **ลูกค้าขอแก้ไขสัญญา** เมื่อส่งตรวจใหม่ `customer_sign_status` กลับเป็น `pending` ใน [MarketingWorkflowController](../../docker-php-server/project/app/Http/Controllers/Marketing/MarketingWorkflowController.php) และ `isApprovalLocked()` ล็อกทุกสัญญาที่ผู้บริหารอนุมัติแล้ว สัญญาเดิมที่ค้าง `approved` กับ `revision_requested` จะล็อกด้วย ถ้าต้องแก้ให้บันทึกว่าลูกค้าขอแก้ไขอีกครั้ง
+- **สิทธิ์** สายตรวจพิมพ์ใบสำรวจที่มอบหมายให้ตัวเองได้ ใบอื่นยังต้องมี `manage site survey info` เมนูตารางงานแสดงเฉพาะผู้มี `manage scheduling` ตรงกับสิทธิ์ของหน้า HR จึงไม่เห็นเมนูนี้
+- **คำแปล** ปุ่มและข้อความของ DataTables มาจาก `dataTableTexts` ใน [footer](../../docker-php-server/project/resources/views/admin/footer.blade.php) ลิงก์ท้ายหน้าแปลจากชื่อหน้าในฐานข้อมูล
+- **ต้องอัปโหลดเอง** `public/js/custom.js` ถูก `.gitignore` ตัดออก จึงไม่มากับ git ถ้าไม่อัปโหลด ปุ่ม DataTables จะเป็นภาษาไทยเหมือนเดิมแต่ใช้งานได้
+- **การตรวจสอบ** ชุด Marketing, SiteSurvey, PatrolSiteSurvey และ ThaiPdf ผ่านในเครื่อง 93 เทสต์ เทสต์ใหม่ 4 เทสต์อยู่ใน [MarketingWorkflowRoleGuardTest](../../docker-php-server/project/tests/Feature/MarketingWorkflowRoleGuardTest.php)
+
 ### 2026-12-28 — เก็บงานละเอียด 5 จุด (เลขที่สัญญา, Modal ใบวางบิลชุด, PDF ใบวางบิล, ฟอร์มลูกค้า, ป้ายสถานะมือถือ)
 
 - **สถานะ** แก้ครบ 5 จุดแล้วและขึ้น Dev (`http://45.136.237.141:8080`) ไม่มี migration ยังไม่ขึ้น Production
 - **เลขที่สัญญา (`document_sequences`)** [SecurityEmploymentContract::generateContractNo](../../docker-php-server/project/app/Models/SecurityEmploymentContract.php) ตรวจเลขลำดับสูงสุดที่มีอยู่จริงในปี พ.ศ. นั้นก่อนออกเลขถัดไป และปรับ `document_sequences.last_number` ให้ทันเสมอเพื่อไม่ให้ชนเลขเดิมหรือตกไปออกเลขสุ่ม พร้อม sync ตัวนับบน Dev แล้ว
+- **แก้ตามหลัง** รอบแรก (`11028adc`) อ้างคอลัมน์ `period` ซึ่งไม่มีในตาราง คอลัมน์จริงชื่อ `period_key` ทำให้สร้างสัญญาได้ error 500 ทุกครั้งและเทสต์ล้ม 5 จาก 89 แก้ชื่อคอลัมน์แล้ว ชุด Marketing, SiteSurvey, PatrolSiteSurvey และ ThaiPdf ผ่าน 89 เทสต์ ให้รันชุดนี้ก่อนขึ้น Dev ทุกครั้งที่แตะการออกเลข
 - **ยืนยันก่อนออกใบวางบิลชุด** [batch-create](../../docker-php-server/project/resources/views/invoice-new/batch-create.blade.php) เพิ่ม [confirm-submit-modal](../../docker-php-server/project/resources/views/marketing/partials/confirm-submit-modal.blade.php) แสดงจำนวนสัญญาและยอดรวมสุทธิก่อนกดสร้างใบวางบิล
 - **PDF ใบวางบิลบรรทัดเดี่ยว** [billing-pdf](../../docker-php-server/project/resources/views/layouts/billing-pdf.blade.php) แสดงจำนวน ราคาต่อหน่วย และจำนวนเงินสำหรับรายการที่ไม่มีรายการย่อย (`children->isEmpty()`)
 - **ฟอร์มลูกค้า 2 ภาษา** [clients/create](../../docker-php-server/project/resources/views/clients/create.blade.php) และ [clients/edit](../../docker-php-server/project/resources/views/clients/edit.blade.php) แปลตัวเลือก `Pending` / `Runing` / `Completed` เป็นไทย/อังกฤษตามภาษาที่ใช้งานโดยคงค่า DB เดิม

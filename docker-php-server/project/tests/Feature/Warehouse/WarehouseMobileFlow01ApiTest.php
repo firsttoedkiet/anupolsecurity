@@ -144,6 +144,8 @@ class WarehouseMobileFlow01ApiTest extends TestCase
         try {
             $guard = $this->createTestUser('security guard', 1);
             $manager = $this->createTestUser('manager', 1);
+            \Spatie\Permission\Models\Permission::firstOrCreate(['name' => 'manage stock requisition', 'guard_name' => 'web']);
+            $manager->givePermissionTo('manage stock requisition');
             $req = $this->createDisbursedRequisition($guard, 1, 'disbursed');
 
             // Validation rejects invalid discrepancy_type or empty notes
@@ -158,6 +160,7 @@ class WarehouseMobileFlow01ApiTest extends TestCase
             $res = $this->postJson("/api/stock-requisition/{$req->id}/report-discrepancy", [
                 'discrepancy_type' => 'shortage',
                 'discrepancy_notes' => 'Received only 1 hat instead of 2',
+                'received_qty' => [$req->items()->first()->id => 1],
             ]);
             $res->assertStatus(200)
                 ->assertJsonPath('success', true)
@@ -184,6 +187,7 @@ class WarehouseMobileFlow01ApiTest extends TestCase
             $res2 = $this->postJson("/api/stock-requisition/manager/{$req2->id}/report-discrepancy", [
                 'discrepancy_type' => 'wrong_item',
                 'discrepancy_notes' => 'Wrong size delivered',
+                'received_qty' => [$req2->items()->first()->id => 0],
             ]);
             $res2->assertStatus(200)
                 ->assertJsonPath('success', true)

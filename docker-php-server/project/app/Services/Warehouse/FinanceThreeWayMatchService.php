@@ -118,11 +118,11 @@ class FinanceThreeWayMatchService
                 ->findOrFail($gr->id);
 
             if ($lockedGr->status !== 'received') {
-                throw new InvalidArgumentException(__('ต้องยืนยันการรับของก่อนทำ 3-Way Match'));
+                throw new InvalidArgumentException(__('ต้องยืนยันการรับของก่อนตรวจเอกสาร'));
             }
 
             if ($lockedGr->three_way_match_status === 'matched') {
-                throw new InvalidArgumentException(__('ใบรับของนี้ผ่านการตรวจสอบ 3-Way Match แล้ว'));
+                throw new InvalidArgumentException(__('ใบรับของนี้ผ่านการตรวจเอกสารแล้ว'));
             }
 
             $invoiceNo = trim((string) ($data['invoice_no'] ?? ''));
@@ -163,8 +163,32 @@ class FinanceThreeWayMatchService
 
             $lockedGr->save();
 
+            if ($lockedGr->three_way_match_status === 'on_hold') {
+                $this->notify($lockedGr, ['create purchase order'], 'เอกสารไม่ตรง พักจ่าย', 'พักจ่ายเงิน เหตุผล: ' . $lockedGr->hold_reason . ' กรุณาประสานผู้ขายแก้ใบแจ้งหนี้');
+            }
+
             return $lockedGr->fresh(['purchaseOrder', 'items.purchaseOrderItem', 'verifier']);
         });
+    }
+
+    /**
+     * ใบรับของใบอื่นของผู้ขายเดียวกันที่ใช้เลขใบแจ้งหนี้นี้แล้ว (หนึ่งใบแจ้งหนี้อาจครอบคลุมหลายใบรับ จึงใช้เตือน ไม่ห้าม)
+     *
+     * @return list<string>
+     */
+    public function duplicateInvoiceReceipts(GoodsReceipt $gr): array
+    {
+        $vendor = $gr->purchaseOrder?->to;
+        if (!$gr->invoice_no || !$vendor) {
+            return [];
+        }
+
+        return GoodsReceipt::where('parent_id', $gr->parent_id)
+            ->where('id', '!=', $gr->id)
+            ->where('invoice_no', $gr->invoice_no)
+            ->whereHas('purchaseOrder', fn ($q) => $q->where('to', $vendor))
+            ->pluck('reference_no')
+            ->all();
     }
 
     /**
@@ -178,7 +202,7 @@ class FinanceThreeWayMatchService
             $lockedGr = GoodsReceipt::lockForUpdate()->findOrFail($gr->id);
 
             if ($lockedGr->three_way_match_status !== 'on_hold') {
-                throw new InvalidArgumentException(__('สามารถส่งใบแจ้งหนี้แก้ไขได้เฉพาะรายการที่ถูกระงับจ่าย (On Hold) เท่านั้น'));
+                throw new InvalidArgumentException(__('สามารถส่งใบแจ้งหนี้แก้ไขได้เฉพาะรายการที่ถูกระงับจ่ายเท่านั้น'));
             }
 
             $invoiceNo = trim((string) ($data['invoice_no'] ?? ''));
@@ -198,9 +222,35 @@ class FinanceThreeWayMatchService
                 $lockedGr->finance_notes = $data['finance_notes'];
             }
             $lockedGr->save();
+            $this->notify($lockedGr, ['verify 3way match'], 'ใบแจ้งหนี้แก้ไขแล้วรอตรวจ', 'ส่งใบแจ้งหนี้ ' . $invoiceNo . ' ฉบับแก้ไขแล้ว กรุณาตรวจเอกสารอีกครั้ง');
 
             return $lockedGr->fresh(['purchaseOrder', 'items.purchaseOrderItem', 'verifier']);
         });
+    }
+
+    /** @param list<string> $permissions */
+    protected function notify(GoodsReceipt $gr, array $permissions, string $title, string $text): void
+    {
+        app(WarehouseNotifier::class)->sendToPermissions(
+            (int) $gr->parent_id,
+            $permissions,
+            $title . ': ' . $gr->reference_no,
+            $gr->reference_no . ' ' . $text,
+            route('goods-receipt.show', encrypt($gr->id)),
+            'goods_receipt',
+            (int) $gr->id
+        );
+    }
+
+    /**
+     * PO ฉุกเฉินรับของก่อนได้ แต่ต้องอนุมัติย้อนหลังก่อนตั้งหนี้หรือจ่ายเงิน
+     */
+    protected function assertPurchaseOrderApproved(GoodsReceipt $gr): void
+    {
+        $po = $gr->purchaseOrder;
+        if ($po && ($po->status === 'emergency_pending_approval' || ($po->is_emergency && empty($po->emergency_approved_by)))) {
+            throw new InvalidArgumentException(__('ใบสั่งซื้อฉุกเฉินต้องได้รับอนุมัติก่อนตั้งหนี้หรือจ่ายเงิน'));
+        }
     }
 
     /**
@@ -214,12 +264,14 @@ class FinanceThreeWayMatchService
                 ->findOrFail($gr->id);
 
             if ($lockedGr->three_way_match_status !== 'matched') {
-                throw new InvalidArgumentException(__('ต้องผ่านการตรวจสอบ 3-Way Match ก่อนบันทึกตั้งเจ้าหนี้ (AP)'));
+                throw new InvalidArgumentException(__('ต้องผ่านการตรวจเอกสารก่อนบันทึกตั้งเจ้าหนี้'));
             }
+
+            $this->assertPurchaseOrderApproved($lockedGr);
 
             $termType = $this->resolvePaymentTermType($lockedGr);
             if ($termType !== 'credit') {
-                throw new InvalidArgumentException(__('การบันทึกตั้งเจ้าหนี้ (AP) ใช้สำหรับเงื่อนไขการชำระเงินแบบเครดิตเท่านั้น'));
+                throw new InvalidArgumentException(__('การบันทึกตั้งเจ้าหนี้ใช้สำหรับเงื่อนไขการชำระเงินแบบเครดิตเท่านั้น'));
             }
 
             if ($lockedGr->payment_status === 'paid') {
@@ -249,16 +301,22 @@ class FinanceThreeWayMatchService
                 ->findOrFail($gr->id);
 
             if ($lockedGr->three_way_match_status !== 'matched') {
-                throw new InvalidArgumentException(__('ต้องผ่านการตรวจสอบ 3-Way Match ก่อนยืนยันการชำระเงิน'));
+                throw new InvalidArgumentException(__('ต้องผ่านการตรวจเอกสารก่อนยืนยันการชำระเงิน'));
             }
 
             if ($lockedGr->payment_status === 'paid') {
                 throw new InvalidArgumentException(__('ใบรับของนี้ชำระเงินเรียบร้อยแล้ว'));
             }
 
+            $this->assertPurchaseOrderApproved($lockedGr);
+
             $termType = $this->resolvePaymentTermType($lockedGr);
             if ($termType === 'credit' && $lockedGr->payment_status !== 'ap_recorded') {
-                throw new InvalidArgumentException(__('เงื่อนไขการชำระเงินแบบเครดิตต้องบันทึกตั้งเจ้าหนี้ (AP) ก่อนยืนยันการชำระเงิน'));
+                throw new InvalidArgumentException(__('เงื่อนไขการชำระเงินแบบเครดิตต้องบันทึกตั้งเจ้าหนี้ก่อนยืนยันการชำระเงิน'));
+            }
+
+            if (!$proof && !$lockedGr->payment_proof) {
+                throw new InvalidArgumentException(__('กรุณาแนบหลักฐานการจ่ายเงิน'));
             }
 
             $lockedGr->payment_term_type = $termType;

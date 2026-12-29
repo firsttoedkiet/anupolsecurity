@@ -22,12 +22,12 @@ class AssetTransferWorkflowService
     ): AssetTransfer {
         $destinationType = (string) ($data['destination_type'] ?? 'site');
         if (!in_array($destinationType, ['warehouse', 'site'], true)) {
-            throw new InvalidArgumentException('ประเภทปลายทางต้องเป็น warehouse หรือ site');
+            throw new InvalidArgumentException(__('ประเภทปลายทางต้องเป็นคลังหรือหน่วยงาน'));
         }
 
         $transferType = (string) ($data['transfer_type'] ?? ($destinationType === 'warehouse' ? AssetTransfer::TYPE_WITHDRAW : AssetTransfer::TYPE_MOVE));
         if (!array_key_exists($transferType, AssetTransfer::$types)) {
-            throw new InvalidArgumentException('ประเภทการย้าย/คืนอุปกรณ์ไม่ถูกต้อง');
+            throw new InvalidArgumentException(__('ประเภทการย้าย/คืนอุปกรณ์ไม่ถูกต้อง'));
         }
 
         return DB::transaction(function () use ($register, $data, $parentId, $requestedBy, $destinationType, $transferType) {
@@ -57,7 +57,7 @@ class AssetTransferWorkflowService
         return DB::transaction(function () use ($transfer, $data, $userId) {
             $locked = AssetTransfer::lockForUpdate()->findOrFail($transfer->id);
             if (!in_array($locked->status, ['requested', 'scheduled'], true)) {
-                throw new InvalidArgumentException('สถานะรายการไม่พร้อมสำหรับการส่งมอบจากหน้างาน');
+                throw new InvalidArgumentException(__('สถานะรายการไม่พร้อมสำหรับการส่งมอบจากหน้างาน'));
             }
 
             $locked->serial_numbers = $data['serial_numbers'] ?? $locked->serial_numbers;
@@ -76,7 +76,7 @@ class AssetTransferWorkflowService
         return DB::transaction(function () use ($transfer, $data, $userId) {
             $locked = AssetTransfer::with('register')->lockForUpdate()->findOrFail($transfer->id);
             if ($locked->status !== 'handed_over') {
-                throw new InvalidArgumentException('ต้องรอฝ่ายปฏิบัติการส่งมอบอุปกรณ์ก่อนทำการตรวจรับ');
+                throw new InvalidArgumentException(__('ต้องรอฝ่ายปฏิบัติการส่งมอบอุปกรณ์ก่อนทำการตรวจรับ'));
             }
 
             $isMatched = (bool) ($data['is_matched'] ?? true);
@@ -87,7 +87,7 @@ class AssetTransferWorkflowService
             if (!$isMatched) {
                 $notes = trim((string) ($data['exception_notes'] ?? ''));
                 if ($notes === '') {
-                    throw new InvalidArgumentException('กรุณาระบุรายละเอียดอุปกรณ์ขาด/ชำรุด/ไม่ตรงรายการ');
+                    throw new InvalidArgumentException(__('กรุณาระบุรายละเอียดอุปกรณ์ขาด/ชำรุด/ไม่ตรงรายการ'));
                 }
                 $locked->exception_notes = $notes;
                 $locked->status = 'exception';
@@ -112,13 +112,13 @@ class AssetTransferWorkflowService
     ): AssetTransfer {
         $trimmed = trim($resolution);
         if ($trimmed === '') {
-            throw new InvalidArgumentException('กรุณาระบุผลการพิจารณาจัดการกรณีสูญหายหรือชำรุด');
+            throw new InvalidArgumentException(__('กรุณาระบุผลการพิจารณาจัดการกรณีสูญหายหรือชำรุด'));
         }
 
         return DB::transaction(function () use ($transfer, $trimmed, $warehouseCondition, $userId) {
             $locked = AssetTransfer::with('register')->lockForUpdate()->findOrFail($transfer->id);
             if ($locked->status !== 'exception') {
-                throw new InvalidArgumentException('รายการนี้ไม่ได้อยู่ในสถานะรอพิจารณาความผิดปกติ');
+                throw new InvalidArgumentException(__('รายการนี้ไม่ได้อยู่ในสถานะรอพิจารณาความผิดปกติ'));
             }
 
             $locked->exception_resolution = $trimmed;

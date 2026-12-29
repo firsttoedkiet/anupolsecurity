@@ -15,11 +15,16 @@
             <div class="card">
                 <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <h5 class="mb-0">{{ __('รายการรับคืนชุดมือสอง') }}</h5>
+                    <div class="d-flex flex-wrap gap-2">
+                    @if ($canRequest)
+                        <a href="{{ route('uniform-return.request') }}" class="btn btn-outline-secondary btn-sm text-nowrap">{{ __('ขอขายคืนชุดของฉัน') }}</a>
+                    @endif
                     @if (Auth::user()?->can('manage stock'))
                         <a href="{{ route('uniform-return.create') }}" class="btn btn-secondary btn-sm text-nowrap">
                             <i class="ti ti-circle-plus align-text-bottom"></i> {{ __('บันทึกรับคืนชุด') }}
                         </a>
                     @endif
+                    </div>
                 </div>
                 <div class="card-body pt-0">
                     <div class="table-responsive">
@@ -49,6 +54,7 @@
                                             'sent_back' => ['warning text-dark', __('ส่งกลับแก้ไข')],
                                             'rejected' => ['danger', __('ไม่อนุมัติ')],
                                             'cancelled' => ['secondary', __('ยกเลิก')],
+                                            'requested' => ['info text-dark', __('รอคลังตรวจสภาพ')],
                                             default => ['warning text-dark', __('รออนุมัติ')],
                                         };
                                     @endphp
@@ -67,7 +73,7 @@
                                         <td class="text-end wh-num">{{ number_format((float) $ret->resale_price, 2) }}</td>
                                         <td>
                                             <div class="d-flex flex-wrap gap-1">
-                                                @if (($ret->condition_status ?? 'usable') === 'usable')
+                                                @if ($approvalStatus !== 'requested' && ($ret->condition_status ?? 'usable') === 'usable')
                                                     @if ($empAgreed === true)
                                                         <span class="badge bg-info text-dark">{{ __('พนักงานตกลง') }}</span>
                                                     @elseif ($empAgreed === false)
@@ -81,13 +87,13 @@
 
                                                 @if ($approvalStatus === 'approved' || in_array($intakeStatus, ['received', 'discrepancy', 'returned_to_employee'], true))
                                                     @if ($intakeStatus === 'received')
-                                                        <span class="badge bg-primary">{{ __('รับเข้า -2ND แล้ว') }}</span>
+                                                        <span class="badge bg-primary">{{ __('รับเข้าสต็อกมือสองแล้ว') }}</span>
                                                     @elseif ($intakeStatus === 'discrepancy')
                                                         <span class="badge bg-danger">{{ __('ตรวจนับไม่ตรง') }}</span>
                                                     @elseif ($intakeStatus === 'returned_to_employee')
                                                         <span class="badge bg-secondary">{{ __('คืนชุดให้พนักงาน') }}</span>
                                                     @else
-                                                        <span class="badge bg-light text-dark border">{{ __('รอรับเข้า -2ND') }}</span>
+                                                        <span class="badge bg-light text-dark border">{{ __('รอรับเข้าสต็อกมือสอง') }}</span>
                                                     @endif
                                                 @endif
 
@@ -95,13 +101,13 @@
                                                     @if ($financeStatus === 'paid')
                                                         <span class="badge bg-success">{{ __('จ่ายเงินแล้ว') }}</span>
                                                     @elseif ($ret->credit_applied_to_payroll)
-                                                        <span class="badge bg-success">{{ __('หักกลบเครดิตแล้ว') }}</span>
+                                                        <span class="badge bg-warning text-dark">{{ __('เคยหักกลบ รอการเงินตรวจ') }}</span>
                                                     @elseif ($financeStatus === 'payment_pending')
                                                         <span class="badge bg-info text-dark">{{ __('รอดำเนินการจ่ายเงิน') }}</span>
                                                     @elseif ($financeStatus === 'fix_required')
                                                         <span class="badge bg-danger">{{ __('แจ้งแก้ไขข้อมูล') }}</span>
                                                     @elseif ($ret->accounting_status === 'settled')
-                                                        <span class="badge bg-success">{{ \App\Models\UniformReturn::$accountingStatuses[$ret->accounting_status] ?? $ret->accounting_status }}</span>
+                                                        <span class="badge bg-success">{{ __(\App\Models\UniformReturn::$accountingStatuses[$ret->accounting_status] ?? $ret->accounting_status) }}</span>
                                                     @elseif ($intakeStatus === 'received')
                                                         <span class="badge bg-secondary">{{ __('รอการเงินตรวจสอบ') }}</span>
                                                     @endif

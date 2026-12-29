@@ -7,7 +7,7 @@
 <div class="row">
     <div class="form-group col-md-6">
         {{ Form::label('type', __('ประเภท'), ['class' => 'form-label']) }}
-        {{ Form::select('type', \App\Models\StockMovement::$types, old('type', optional($movementModel)->type ?? 'receive'), ['class' => 'form-control form-select', 'id' => 'movement-type']) }}
+        {{ Form::select('type', array_map('__', \App\Models\StockMovement::$types), old('type', optional($movementModel)->type ?? 'receive'), ['class' => 'form-control form-select', 'id' => 'movement-type']) }}
     </div>
     <div class="form-group col-md-6" id="warehouse-filter-group" style="display: none;">
         {{ Form::label('filter_warehouse_id', __('กรองตามคลัง'), ['class' => 'form-label']) }}

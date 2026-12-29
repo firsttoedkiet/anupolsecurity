@@ -72,7 +72,9 @@
                                             <td>{{ $reg->check_date?->format('Y-m-d') ?? '-' }}</td>
                                             <td class="text-end">{{ $reg->lines->count() }}</td>
                                             <td>
+                                                @if (config('warehouse.asset_transfer_enabled'))
                                                 <a href="{{ route('unit-asset-register.transfer-form', $reg->id) }}" class="btn btn-sm btn-outline-primary">{{ __('ย้าย/ถอน') }}</a>
+                                                @endif
                                             </td>
                                         </tr>
                                     @endforeach

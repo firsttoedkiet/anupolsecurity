@@ -59,20 +59,20 @@ class WarehouseApprovalGuardService
         if ($requiredPermission !== null && $requiredPermission !== '') {
             $user = User::find($userId);
             if (!$user || !$user->can($requiredPermission)) {
-                throw new InvalidArgumentException("ไม่มีสิทธิ์ดำเนินการ: ต้องมีสิทธิ์ '{$requiredPermission}'");
+                throw new InvalidArgumentException(__('คุณไม่มีสิทธิ์ดำเนินการรายการนี้'));
             }
         }
 
         if (in_array($slot, self::APPROVAL_SLOTS, true)) {
             $createdBy = $doc->getAttribute('created_by');
             if ($createdBy !== null && (int) $createdBy === $userId) {
-                throw new InvalidArgumentException('ผู้จัดทำเอกสารไม่สามารถอนุมัติรายการของตนเองได้');
+                throw new InvalidArgumentException(__('ผู้จัดทำเอกสารไม่สามารถอนุมัติรายการของตนเองได้'));
             }
         }
 
         $slotMap = $this->getSlotMap($doc);
         if (!array_key_exists($slot, $slotMap)) {
-            throw new InvalidArgumentException("ไม่พบช่องลงนาม '{$slot}' สำหรับเอกสารประเภท " . class_basename($doc));
+            throw new InvalidArgumentException(__('ไม่พบช่องลงนามสำหรับเอกสารนี้'));
         }
 
         foreach ($slotMap as $otherSlot => $column) {
@@ -81,7 +81,7 @@ class WarehouseApprovalGuardService
             }
             $existingSigner = $doc->getAttribute($column);
             if ($existingSigner !== null && (int) $existingSigner === $userId) {
-                throw new InvalidArgumentException("ไม่สามารถลงนามซ้ำข้ามช่องบนเอกสารเดียวกันได้ (ลงนามไปแล้วในช่อง '{$otherSlot}')");
+                throw new InvalidArgumentException(__('คุณลงนามในเอกสารนี้แล้ว ต้องให้คนอื่นลงนามช่องนี้'));
             }
         }
     }
@@ -93,7 +93,7 @@ class WarehouseApprovalGuardService
     {
         $slotMap = $this->getSlotMap($doc);
         if (!array_key_exists($slot, $slotMap)) {
-            throw new InvalidArgumentException("ไม่พบช่องลงนาม '{$slot}' สำหรับเอกสารประเภท " . class_basename($doc));
+            throw new InvalidArgumentException(__('ไม่พบช่องลงนามสำหรับเอกสารนี้'));
         }
 
         $column = $slotMap[$slot];
@@ -122,6 +122,6 @@ class WarehouseApprovalGuardService
             }
         }
 
-        throw new InvalidArgumentException('ไม่รองรับการตรวจสอบช่องลงนามสำหรับเอกสารประเภท ' . class_basename($doc));
+        throw new InvalidArgumentException(__('ไม่พบช่องลงนามสำหรับเอกสารนี้'));
     }
 }

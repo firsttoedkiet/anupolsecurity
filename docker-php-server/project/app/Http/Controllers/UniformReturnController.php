@@ -23,7 +23,6 @@ class UniformReturnController extends Controller
 
         return (bool) ($user && (
             $user->can('manage stock')
-            || $user->can('manage stock requisition')
             || $user->can('create stock movement')
             || $user->can('approve uniform buyback')
             || $user->can('verify 3way match')
@@ -45,22 +44,66 @@ class UniformReturnController extends Controller
 
     public function index()
     {
-        if (!$this->canAccess()) {
+        // Requesters only see their own returns: the list carries prices and payout details.
+        $ownOnly = !$this->canAccess();
+        if ($ownOnly && !$this->canRequest()) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
         $returns = UniformReturn::with(['guardUser', 'stockItem', 'secondHandStockItem'])
             ->where('parent_id', parentId())
+            ->when($ownOnly, fn ($query) => $query->where('guard_user_id', Auth::id()))
             ->orderByDesc('returned_at')
             ->orderByDesc('id')
             ->paginate(20);
 
-        return view('uniform-return.index', compact('returns'));
+        $canRequest = $this->canRequest();
+
+        return view('uniform-return.index', compact('returns', 'canRequest'));
     }
 
-    public function create()
+    protected function canRequest(): bool
     {
-        if (!$this->canAccess()) {
+        $user = Auth::user();
+
+        return (bool) ($user && ($user->can('create stock requisition') || $user->can('manage stock requisition')));
+    }
+
+    /** Flow 03.2: พนักงานเลือกชุดที่เคยเบิกแล้วส่งคำขอขายคืนเอง */
+    public function requestForm()
+    {
+        if (!$this->canRequest()) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $history = $this->uniformReturnService->getEmployeeRequisitionHistory((int) Auth::id(), (int) parentId());
+
+        return view('uniform-return.request', compact('history'));
+    }
+
+    public function submitRequest(Request $request)
+    {
+        if (!$this->canRequest()) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $validated = $request->validate([
+            'line' => ['required', 'string', 'regex:/^\d+:\d+$/'],
+            'quantity' => 'required|integer|min:1',
+            'notes' => 'nullable|string|max:2000',
+        ]);
+        [$validated['source_requisition_id'], $validated['stock_item_id']] = explode(':', $validated['line']);
+
+        try {
+            $return = $this->uniformReturnService->requestBuyback($validated, (int) parentId(), (int) Auth::id());
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage())->withInput();
+        }
+
+        return redirect()->route('uniform-return.show', $return->id)->with('success', __('ส่งคำขอขายคืนแล้ว กรุณานำชุดไปให้คลังตรวจ'));
+    }
+
+    public function create(Request $request)
+    {
+        if (!Auth::user()?->can('manage stock')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
@@ -77,7 +120,11 @@ class UniformReturnController extends Controller
 
         $minMonths = (int) config('warehouse.uniform_return_min_months', 0);
 
-        return view('uniform-return.create', compact('users', 'stockItems', 'minMonths'));
+        $buybackRequest = $request->filled('request')
+            ? UniformReturn::with('guardUser')->where('parent_id', $parentId)->where('approval_status', 'requested')->findOrFail((int) $request->input('request'))
+            : null;
+
+        return view('uniform-return.create', compact('users', 'stockItems', 'minMonths', 'buybackRequest'));
     }
 
     public function store(Request $request)
@@ -119,7 +166,7 @@ class UniformReturnController extends Controller
         if (
             $return->approval_status !== 'approved'
             || $return->warehouse_intake_status !== 'received'
-            || ($return->finance_review_status !== 'paid' && !$return->credit_applied_to_payroll)
+            || $return->finance_review_status !== 'paid'
         ) {
             return redirect()
                 ->route('uniform-return.show', $return->id)

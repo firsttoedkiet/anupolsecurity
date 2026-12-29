@@ -140,9 +140,11 @@ class UserNotificationService
     }
 
     /**
+     * บทบาทที่ใช้จับคู่แจ้งเตือน: role ในระบบสิทธิ์รวมกับ users.type
+     *
      * @return list<string>
      */
-    private function resolveRoleNames(User $user): array
+    public function resolveRoleNames(User $user): array
     {
         $names = [];
         if (method_exists($user, 'getRoleNames')) {

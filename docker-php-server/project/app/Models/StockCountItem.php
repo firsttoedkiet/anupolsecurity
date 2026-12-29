@@ -14,6 +14,9 @@ class StockCountItem extends Model
         'counted_qty',
         'diff_qty',
         'adjustment_reason',
+        'lot_no',
+        'unit_cost',
+        'variance_value',
     ];
 
     protected $casts = [
@@ -22,6 +25,8 @@ class StockCountItem extends Model
         'system_qty' => 'integer',
         'counted_qty' => 'integer',
         'diff_qty' => 'integer',
+        'unit_cost' => 'decimal:2',
+        'variance_value' => 'decimal:2',
     ];
 
     public function stockCount()

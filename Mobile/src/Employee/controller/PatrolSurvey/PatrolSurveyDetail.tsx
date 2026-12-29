@@ -237,7 +237,7 @@ const PatrolSurveyDetail = () => {
           <CircularProgress sx={{ color: "#2ca58d" }} />
         </Box>
       ) : (
-        <Stack spacing={2}>
+        <Stack spacing={2} sx={{ width: "100%", minWidth: 0 }}>
           {/* Site Header Card */}
           <Paper
             elevation={0}

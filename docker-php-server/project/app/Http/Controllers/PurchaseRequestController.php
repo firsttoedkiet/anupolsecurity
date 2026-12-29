@@ -9,6 +9,7 @@ use App\Models\StockItem;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\PurchaseRequestSignatureImageService;
+use App\Services\Warehouse\ProcurementNotifier;
 use App\Services\WarehouseApprovalGuardService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -18,7 +19,8 @@ class PurchaseRequestController extends Controller
 {
     public function __construct(
         protected PurchaseRequestSignatureImageService $purchaseRequestSignatureImageService,
-        protected WarehouseApprovalGuardService $approvalGuardService
+        protected WarehouseApprovalGuardService $approvalGuardService,
+        protected ProcurementNotifier $procurementNotifier
     ) {
     }
 
@@ -244,14 +246,15 @@ class PurchaseRequestController extends Controller
             }
             $pr->status = 'pending';
             $pr->save();
-            return redirect()->route('purchase-request.show', encrypt($pr->id))->with('success', __('ส่งใบขอสั่งซื้อเรียบร้อย กรุณาแนบเอกสารที่เซ็นแล้ว'));
+            $this->procurementNotifier->requestSubmitted($pr);
+            return redirect()->route('purchase-request.show', encrypt($pr->id))->with('success', __('ส่งใบขอซื้อให้หัวหน้าคลังอนุมัติแล้ว'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
     }
 
     public function saveSignatures(Request $request, $id)
     {
-        if (!\Auth::user()->can('edit purchase request')) {
+        if (!\Auth::user()->can('edit purchase request') && !\Auth::user()->can('approve purchase request')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
@@ -272,9 +275,20 @@ class PurchaseRequestController extends Controller
                 $signingSlots[] = $slot;
             }
         }
+        foreach (['preparer', 'reviewer', 'approver'] as $slot) {
+            $permission = $slot === 'approver' ? 'approve purchase request' : 'edit purchase request';
+            if ($request->input('signature_clear_' . $slot) === '1' && !\Auth::user()->can($permission)) {
+                return redirect()->back()->with('error', __('Permission Denied.'));
+            }
+        }
         foreach ($signingSlots as $slot) {
             try {
-                $this->approvalGuardService->assertCanSign($pr, $slot, (int) \Auth::id());
+                $this->approvalGuardService->assertCanSign(
+                    $pr,
+                    $slot,
+                    (int) \Auth::id(),
+                    $slot === 'approver' ? 'approve purchase request' : 'edit purchase request'
+                );
             } catch (InvalidArgumentException $e) {
                 return redirect()->back()->with('error', $e->getMessage())->withInput();
             }
@@ -290,14 +304,18 @@ class PurchaseRequestController extends Controller
         foreach ($signingSlots as $slot) {
             $this->approvalGuardService->recordSigner($pr, $slot, (int) \Auth::id());
         }
-        if (!$this->purchaseRequestSignatureImageService->hasAllSignatures($pr)) {
+        // Flow 02: หัวหน้าคลังอนุมัติคนเดียวก็พอ ช่องผู้จัดทำและผู้ตรวจสอบลงเพิ่มได้แต่ไม่บังคับ
+        if (!$this->purchaseRequestSignatureImageService->hasApproverSignature($pr)) {
             $pr->save();
-            return redirect()->back()->with('error', __('กรุณาลงลายเซ็นครบทุกช่อง'))->withInput();
+            return $signingSlots === []
+                ? redirect()->back()->with('error', __('กรุณาลงลายเซ็นผู้อนุมัติ'))->withInput()
+                : redirect()->back()->with('success', __('บันทึกลายเซ็นแล้ว รอผู้อนุมัติลงนาม'));
         }
         $pr->status = 'submitted';
         $pr->save();
+        $this->procurementNotifier->requestApproved($pr);
 
-        return redirect()->route('purchase-request.show', encrypt($pr->id))->with('success', __('ส่งเอกสารเรียบร้อย'));
+        return redirect()->route('purchase-request.show', encrypt($pr->id))->with('success', __('อนุมัติใบขอซื้อแล้ว ส่งต่อให้จัดซื้อออกใบสั่งซื้อ'));
     }
 
     public function reject(Request $request, $id)
@@ -318,9 +336,15 @@ class PurchaseRequestController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
+        $reason = trim((string) $request->input('reject_reason'));
+        if ($reason === '') {
+            return redirect()->back()->with('error', __('กรุณาระบุเหตุผลที่ไม่อนุมัติ'));
+        }
+
         $pr->status = 'rejected';
-        $pr->reject_reason = $request->reject_reason;
+        $pr->reject_reason = $reason;
         $pr->save();
+        $this->procurementNotifier->requestRejected($pr);
 
         return redirect()->route('purchase-request.show', encrypt($pr->id))->with('success', __('ปฏิเสธคำขอเรียบร้อย'));
     }

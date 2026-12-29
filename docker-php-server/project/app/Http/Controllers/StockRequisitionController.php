@@ -172,7 +172,7 @@ class StockRequisitionController extends Controller
                     'code' => $i->equipment_code,
                     'name' => $i->name . ($i->size ? ' (' . $i->size . ')' : ''),
                     'item_condition' => $isSecondHand ? 'second_hand' : 'new',
-                    'item_condition_label' => $isSecondHand ? __('มือสอง (-2ND)') : __('ใหม่'),
+                    'item_condition_label' => $isSecondHand ? __('ชุดมือสอง') : __('ใหม่'),
                     'selling_price' => $i->effectiveGuardDeductPrice(),
                 ];
                 if ($canManageStock) {
@@ -266,7 +266,7 @@ class StockRequisitionController extends Controller
 
             $redirect = redirect()->route('stock-requisition.edit', encrypt($req->id))->with('success', __('สร้างใบเบิกเรียบร้อย'));
             if ($shortageWarnings !== []) {
-                $redirect->with('warning', __('สินค้าบางรายการสต็อกไม่เพียงพอ: :items — สามารถกดเปิดใบขอซื้อเฉพาะส่วนขาด (Flow 02) ได้จากหน้ารายละเอียดใบเบิก', [
+                $redirect->with('warning', __('ของในคลังไม่พอ: :items เมื่อส่งใบเบิกแล้ว ระบบจะแจ้งจัดซื้อให้', [
                     'items' => implode(', ', $shortageWarnings),
                 ]));
             }
@@ -277,12 +277,18 @@ class StockRequisitionController extends Controller
 
     public function show($id)
     {
-        if (\Auth::user()->can('manage stock requisition')) {
+        // จัดซื้อเปิดดูใบที่ของไม่พอได้ เพื่อเปิดใบขอซื้อจากใบเบิก
+        if (\Auth::user()->can('manage stock requisition') || \Auth::user()->can('create purchase request')) {
             $id = decrypt($id);
             $req = StockRequisition::with(['requester', 'warehouse', 'items.stockItem', 'approver', 'disburser', 'receiver'])
                 ->where('parent_id', parentId())
                 ->findOrFail($id);
-            return view('stock-requisition.show', compact('req'));
+            // ยอดคงเหลือแสดงเฉพาะผู้ที่ต้องตัดสินใจเรื่องของขาด
+            $stockShortages = in_array($req->status, ['pending', 'submitted'], true)
+                && \Auth::user()->canAny(['manage stock', 'approve stock requisition', 'create purchase request'])
+                    ? app(\App\Services\StockRequisitionE2eService::class)->stockShortages($req)
+                    : [];
+            return view('stock-requisition.show', compact('req', 'stockShortages'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
     }
@@ -313,7 +319,7 @@ class StockRequisitionController extends Controller
                     'code' => $i->equipment_code,
                     'name' => $i->name . ($i->size ? ' (' . $i->size . ')' : ''),
                     'item_condition' => $isSecondHand ? 'second_hand' : 'new',
-                    'item_condition_label' => $isSecondHand ? __('มือสอง (-2ND)') : __('ใหม่'),
+                    'item_condition_label' => $isSecondHand ? __('ชุดมือสอง') : __('ใหม่'),
                     'selling_price' => $i->effectiveGuardDeductPrice(),
                 ];
                 if ($canManageStock) {
@@ -373,8 +379,13 @@ class StockRequisitionController extends Controller
             if (Schema::hasColumn('stock_requisitions', 'allow_partial_issue')) {
                 $req->allow_partial_issue = $request->boolean('allow_partial_issue');
             }
+            $needsReapproval = $req->status === 'approved';
             if ($req->status === 'rejected') {
                 $req->status = 'draft';
+                $req->clearApprovals();
+            } elseif ($needsReapproval) {
+                $req->status = 'submitted';
+                $req->clearApprovals();
             }
             $req->warehouse_id = $request->warehouse_id;
             $req->requisition_date = $request->requisition_date;
@@ -402,24 +413,38 @@ class StockRequisitionController extends Controller
                 $req->recorder_signature = null;
                 $req->signed_attachment = null;
             }
-            $req->save();
+            $originalStatus = $req->getOriginal('status');
+            $saved = DB::transaction(function () use ($req, $request, $originalStatus) {
+                // กันกรณีมีผู้อนุมัติหรือจ่ายของระหว่างที่กำลังแก้ไข
+                $current = StockRequisition::whereKey($req->id)->lockForUpdate()->value('status');
+                if ($current !== $originalStatus) {
+                    return false;
+                }
+                $req->save();
+                $req->items()->delete();
+                foreach ($request->items as $row) {
+                    $item = StockItem::find($row['stock_item_id']);
+                    $ri = new StockRequisitionItem();
+                    $ri->stock_requisition_id = $req->id;
+                    $ri->stock_item_id = $row['stock_item_id'];
+                    $ri->quantity = $row['quantity'];
+                    $ri->unit = $row['unit'] ?? 'ชิ้น';
+                    $ri->unit_price = $item ? $item->effectiveGuardDeductPrice() : 0;
+                    $ri->remark = $row['remark'] ?? null;
+                    $ri->save();
+                }
 
-            $req->items()->delete();
-            foreach ($request->items as $row) {
-                $item = StockItem::find($row['stock_item_id']);
-                $ri = new StockRequisitionItem();
-                $ri->stock_requisition_id = $req->id;
-                $ri->stock_item_id = $row['stock_item_id'];
-                $ri->quantity = $row['quantity'];
-                $ri->unit = $row['unit'] ?? 'ชิ้น';
-                $ri->unit_price = $item ? $item->effectiveGuardDeductPrice() : 0;
-                $ri->remark = $row['remark'] ?? null;
-                $ri->save();
+                return true;
+            }, 3);
+            if (!$saved) {
+                return redirect()->back()->with('error', __('สถานะใบเบิกเปลี่ยนไประหว่างแก้ไข กรุณาเปิดใบเบิกใหม่'));
             }
 
-            $redirect = redirect()->route('stock-requisition.index')->with('success', __('แก้ไขใบเบิกเรียบร้อย'));
+            $redirect = redirect()->route('stock-requisition.index')->with('success', $needsReapproval
+                ? __('แก้ไขใบเบิกแล้ว ต้องอนุมัติใหม่ก่อนจ่ายสินค้า')
+                : __('แก้ไขใบเบิกเรียบร้อย'));
             if ($shortageWarnings !== []) {
-                $redirect->with('warning', __('สินค้าบางรายการสต็อกไม่เพียงพอ: :items — สามารถกดเปิดใบขอซื้อเฉพาะส่วนขาด (Flow 02) ได้จากหน้ารายละเอียดใบเบิก', [
+                $redirect->with('warning', __('ของในคลังไม่พอ: :items เมื่อส่งใบเบิกแล้ว ระบบจะแจ้งจัดซื้อให้', [
                     'items' => implode(', ', $shortageWarnings),
                 ]));
             }
@@ -460,13 +485,7 @@ class StockRequisitionController extends Controller
             }
             $req->status = 'submitted';
             $req->save();
-            $this->notifyUsersByPermissions(
-                parentId(),
-                ['approve stock requisition', 'disburse stock requisition'],
-                __('ใบเบิกรออนุมัติ/จ่ายสินค้า: :no', ['no' => $req->requisition_no]),
-                __('มีใบเบิก :no รอตรวจสอบและจ่ายสินค้า', ['no' => $req->requisition_no]),
-                route('stock-requisition.show', encrypt($req->id))
-            );
+            $this->requisitionE2eService->notifySubmitted($req);
             return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', __('ส่งใบเบิกเรียบร้อย'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
@@ -762,37 +781,10 @@ class StockRequisitionController extends Controller
                     return false;
                 });
 
-            $useLaravelNotificationsTable = Schema::hasTable('notifications')
-                && Schema::hasColumn('notifications', 'notifiable_type')
-                && Schema::hasColumn('notifications', 'notifiable_id')
-                && Schema::hasColumn('notifications', 'data');
-
-            if ($useLaravelNotificationsTable) {
-                foreach ($recipients as $user) {
-                    DB::table('notifications')->insert([
-                        'id' => (string) Str::uuid(),
-                        'type' => 'App\\Notifications\\WarehouseWorkflowNotification',
-                        'notifiable_type' => User::class,
-                        'notifiable_id' => (int) $user->id,
-                        'data' => json_encode([
-                            'title' => $title,
-                            'message' => $message,
-                            'link' => $link,
-                        ], JSON_UNESCAPED_UNICODE),
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                    ]);
-                }
-                return;
+            $notifier = app(\App\Services\Warehouse\WarehouseNotifier::class);
+            foreach ($recipients as $user) {
+                $notifier->send((int) $user->id, $title, $message, $link);
             }
-
-            Log::info('warehouse.notification', [
-                'parent_id' => $parentId,
-                'recipient_ids' => $recipients->pluck('id')->values()->all(),
-                'title' => $title,
-                'message' => $message,
-                'link' => $link,
-            ]);
         } catch (\Throwable $e) {
             Log::warning('warehouse.notification.failed', [
                 'parent_id' => $parentId,
@@ -881,7 +873,10 @@ class StockRequisitionController extends Controller
                 ->first();
             if ($stockItem && (int) $stockItem->quantity < $totalQty) {
                 $name = $stockItem->name . ($stockItem->size ? ' (' . $stockItem->size . ')' : '');
-                $warnings[] = sprintf('%s (มี %d / ขอเบิก %d)', $name, (int) $stockItem->quantity, (int) $totalQty);
+                // WH-03.3: ผู้เบิกต้องไม่เห็นยอดคงเหลือ
+                $warnings[] = \Auth::user()->can('manage stock')
+                    ? sprintf('%s (มี %d / ขอเบิก %d)', $name, (int) $stockItem->quantity, (int) $totalQty)
+                    : $name;
             }
         }
         return $warnings;

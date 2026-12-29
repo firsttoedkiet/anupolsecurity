@@ -78,6 +78,7 @@ class WarehousePermissionSeeder extends Seeder
             'approve purchase request',
             'manage purchase order',
             'approve purchase order',
+            'approve uniform buyback',
             'manage goods receipt',
             'manage unit asset register',
             'count stock',
@@ -88,6 +89,26 @@ class WarehousePermissionSeeder extends Seeder
         $existingPerms = Permission::whereIn('name', $whHeadPerms)->pluck('name')->all();
         if (!empty($existingPerms)) {
             $whHeadRole->givePermissionTo($existingPerms);
+        }
+
+        // สิทธิ์ขั้นต่ำของบทบาทอื่นใน Flow คลัง เติมให้เฉพาะบทบาทและสิทธิ์ที่มีอยู่แล้ว ไม่ถอนสิทธิ์เดิม
+        $rolePermissions = [
+            'Finance' => ['verify 3way match', 'manage goods receipt'],
+            'Purchasing' => [
+                'manage purchase request', 'create purchase request', 'edit purchase request',
+                'manage purchase order', 'create purchase order', 'edit purchase order', 'manage goods receipt',
+            ],
+            'Operations' => ['manage stock requisition', 'create stock requisition', 'manage unit asset register', 'edit unit asset register'],
+            'CEO' => [
+                'executive approve stock requisition', 'executive approve purchase order',
+                'approve emergency purchase order', 'approve stock count',
+            ],
+        ];
+        foreach ($rolePermissions as $roleName => $names) {
+            $available = Permission::whereIn('name', $names)->pluck('name')->all();
+            foreach (Role::where('name', $roleName)->get() as $role) {
+                $role->givePermissionTo($available);
+            }
         }
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();

@@ -26,6 +26,12 @@ use Tests\TestCase;
 
 class WarehouseWave4E2eFlowTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        \Illuminate\Support\Facades\Storage::fake('public');
+    }
+
     public function test_flow01_reject_loop_partial_disburse_discrepancy_shortage_pr_and_payroll_profit(): void
     {
         DB::beginTransaction();
@@ -84,19 +90,28 @@ class WarehouseWave4E2eFlowTest extends TestCase
             $this->assertSame('open', $reported->discrepancy_status);
             $this->assertSame(1, (int) $reported->items->first()->shortage_qty);
 
-            // 4. Create Shortage PR directly from requisition (Flow 01 -> Flow 02)
-            $pr = $svc->createShortagePrFromRequisition($reported, 2);
+            // 4. แก้ปัญหาด้วยการขอซื้อของที่ขาด ระบบสร้าง PR และคืนเป็นยอดค้างจ่าย
+            $resolved = $svc->resolveDiscrepancy($reported, 2, 'shortage_pr', 'เปิด PR แล้ว');
+            $this->assertSame('resolved', $resolved->discrepancy_status);
+            $this->assertSame('partially_disbursed', $resolved->status);
+            $this->assertSame(2, (int) $resolved->items->first()->disbursed_qty);
+            $pr = PurchaseRequest::where('stock_requisition_id', $reported->id)->sole();
             $this->assertSame($reported->id, (int) $pr->stock_requisition_id);
             $this->assertSame(1, (int) $pr->items->first()->quantity);
 
-            // 5. Resolve discrepancy & confirm payroll deduction + profit
-            $resolved = $svc->resolveDiscrepancy($reported, 2, 'create_shortage_pr', 'เปิด PR แล้ว');
-            $this->assertSame('resolved', $resolved->discrepancy_status);
-
-            $paid = $svc->confirmPayrollDeductionAndNotify($resolved, 2, '2026-12');
-            $this->assertSame('2026-12', $paid->payroll_period);
+            // 5. ของเข้าแล้วจ่ายส่วนที่เหลือ 8 ตัว จากนั้นยืนยันรับและหักเงินเดือน
+            StockItem::whereKey($item->id)->update(['quantity' => 8]);
+            $full = $svc->disburse($resolved, 2, null, 'post');
+            $this->assertSame('disbursed', $full->status);
+            $received = $svc->confirmReceipt($full, 1);
+            $this->assertSame('completed', $received->status);
+            $period = now()->format('Y-m');
+            $paid = $svc->confirmPayrollDeductionAndNotify($received, 2, $period);
+            $this->assertSame('deducted', $paid->payroll_deduction_status);
+            $this->assertSame($period, $paid->payroll_period);
             $this->assertNotNull($paid->payroll_notified_at);
-            $this->assertSame(450.0, (float) $paid->total_profit_amount);
+            // เรียกเก็บ 10 ชิ้น แต่จ่ายออกจากคลังจริง 11 ชิ้นรวมของทดแทน
+            $this->assertSame(1300.0, (float) $paid->total_profit_amount); // 10 * 350 - 11 * 200
         } finally {
             DB::rollBack();
         }
@@ -153,7 +168,7 @@ class WarehouseWave4E2eFlowTest extends TestCase
                 'purchase_order_id' => $po->id,
                 'stock_item_id' => $item->id,
                 'item_name' => $item->name,
-                'quantity' => 5,
+                'quantity' => 7,
                 'unit' => 'คู่',
                 'unit_price' => 400,
             ]);
@@ -174,7 +189,7 @@ class WarehouseWave4E2eFlowTest extends TestCase
                 'stock_item_id' => $item->id,
                 'item_name' => $item->name,
                 'unit' => 'คู่',
-                'order_quantity' => 5,
+                'order_quantity' => 7,
                 'received_quantity' => 5,
                 'quarantine_qty' => 2,
                 'inspection_status' => 'partial',
@@ -185,6 +200,11 @@ class WarehouseWave4E2eFlowTest extends TestCase
 
             // Only received_quantity (5) added to stock, NOT quarantine_qty (2)
             $this->assertSame(15, (int) StockItem::findOrFail($item->id)->quantity);
+            $this->assertFalse($po->fresh('items')->isFullyReceived());
+
+            // ของทดแทน 2 คู่มาถึง จึงครบ PO
+            app(GoodsReceiptService::class)->confirmFromPurchaseOrder($po->fresh('items'), 1);
+            $this->assertSame(17, (int) StockItem::findOrFail($item->id)->quantity);
             $this->assertTrue($po->fresh('items')->isFullyReceived());
         } finally {
             DB::rollBack();
@@ -259,10 +279,10 @@ class WarehouseWave4E2eFlowTest extends TestCase
             $this->assertSame(250.0, (float) $secondHand->unit_price);
             $this->assertSame(300.0, (float) $secondHand->selling_price);
 
-            // Stage 5: Apply credit to payroll
-            $applied = $svc->applyCreditToPayroll($intaken);
-            $this->assertTrue($applied->credit_applied_to_payroll);
-            $this->assertSame('settled', $applied->accounting_status);
+            // Stage 5: Finance pays the employee, never through payroll
+            $paid = $svc->processFinancePayout($intaken, 'paid', 'โอนเงินแล้ว', \Illuminate\Http\UploadedFile::fake()->create('slip.pdf', 10), 40, false, (float) $intaken->credit_amount);
+            $this->assertSame('paid', $paid->finance_review_status);
+            $this->assertFalse((bool) $paid->credit_applied_to_payroll);
         } finally {
             DB::rollBack();
         }
@@ -398,7 +418,6 @@ class WarehouseWave4E2eFlowTest extends TestCase
             'uniform-return.submit-buyback',
             'uniform-return.approve-buyback',
             'uniform-return.reject-buyback',
-            'uniform-return.apply-credit',
             'unit-asset-register.transfer-request',
             'asset-transfer.handover',
             'asset-transfer.verify-receive',

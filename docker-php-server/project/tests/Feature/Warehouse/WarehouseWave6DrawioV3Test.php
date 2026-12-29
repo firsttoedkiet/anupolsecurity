@@ -25,6 +25,12 @@ use Tests\TestCase;
 
 class WarehouseWave6DrawioV3Test extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        \Illuminate\Support\Facades\Storage::fake('public');
+    }
+
     private function createUserWithPermissions(array $permissions = [], string $type = 'manager'): User
     {
         $user = User::create([
@@ -211,7 +217,7 @@ class WarehouseWave6DrawioV3Test extends TestCase
 
             // Tier 1: Head approves -> pending_executive_approval
             $this->actingAs($head)
-                ->post(route('purchase-order.head-approve', $po->id), ['head_approver_signature' => 'HeadSig'])
+                ->post(route('purchase-order.head-approve', $po->id), ['head_approver_signature' => 'data:image/png;base64,' . base64_encode("\x89PNG\r\n\x1a\n")])
                 ->assertRedirect();
 
             $po->refresh();
@@ -221,7 +227,7 @@ class WarehouseWave6DrawioV3Test extends TestCase
 
             // Tier 2: Executive approves -> submitted
             $this->actingAs($exec)
-                ->post(route('purchase-order.executive-approve', $po->id), ['executive_approver_signature' => 'ExecSig'])
+                ->post(route('purchase-order.executive-approve', $po->id), ['executive_approver_signature' => 'data:image/png;base64,' . base64_encode("\x89PNG\r\n\x1a\n")])
                 ->assertRedirect();
 
             $po->refresh();
@@ -338,7 +344,7 @@ class WarehouseWave6DrawioV3Test extends TestCase
 
             // Stage 5: Finance payout -> paid + duplicate guard
             $proof = UploadedFile::fake()->create('payout.pdf', 80, 'application/pdf');
-            $paid = $service->processFinancePayout($intaken, 'paid', 'Transferred to employee KBank', $proof, 40);
+            $paid = $service->processFinancePayout($intaken, 'paid', 'Transferred to employee KBank', $proof, 40, false, 400.0);
             $this->assertSame('paid', $paid->finance_review_status);
             $this->assertSame('settled', $paid->accounting_status);
             $this->assertSame(40, (int) $paid->finance_paid_by);

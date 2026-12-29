@@ -28,11 +28,7 @@
                                 {{ Form::close() }}
                                 @if (Gate::check('create purchase order'))
                                     <div class="d-flex flex-wrap gap-2">
-                                        <a class="btn btn-sm btn-outline-secondary text-nowrap" href="{{ route('purchase-order.create-from-pr') }}">
-                                            <i class="ti ti-file-plus align-text-bottom"></i>
-                                            {{ __('สร้างจาก PR') }}
-                                        </a>
-                                        <a class="btn btn-sm btn-secondary text-nowrap" href="{{ route('purchase-order.create') }}">
+                                        <a class="btn btn-sm btn-secondary text-nowrap" href="{{ route('purchase-order.create-from-pr') }}">
                                             <i class="ti ti-circle-plus align-text-bottom"></i>
                                             {{ __('สร้างใบสั่งซื้อ') }}
                                         </a>
@@ -71,7 +67,7 @@
                                             @php
                                                 $poBadge = match($po->status) { 'submitted' => 'primary', 'pending' => 'warning', 'rejected' => 'danger', default => 'secondary' };
                                             @endphp
-                                            <span class="badge bg-{{ $poBadge }}">{{ \App\Models\PurchaseOrder::$statuses[$po->status] ?? $po->status }}</span>
+                                            <span class="badge bg-{{ $poBadge }}">{{ __(\App\Models\PurchaseOrder::$statuses[$po->status] ?? $po->status) }}</span>
                                         </td>
                                         <td>
                                             <a href="{{ route('purchase-order.show', encrypt($po->id)) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('View') }}"><i data-feather="eye"></i></a>

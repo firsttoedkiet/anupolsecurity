@@ -350,11 +350,12 @@ class SiteSurveyInfoController extends Controller
 
     public function print(int $site_survey_info): View|RedirectResponse
     {
-        if (! \Auth::user()->can('manage site survey info')) {
+        $record = $this->siteSurveyInfoRepository->findForParentOrFail($site_survey_info, parentId());
+        $isAssignedPatrol = ! empty($record->patrol_user_id) && (int) $record->patrol_user_id === (int) \Auth::id();
+
+        if (! $isAssignedPatrol && ! \Auth::user()->can('manage site survey info')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
-
-        $record = $this->siteSurveyInfoRepository->findForParentOrFail($site_survey_info, parentId());
 
         return view('site-survey-info.print', [
             'record' => $record,

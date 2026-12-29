@@ -68,7 +68,7 @@
                                             @php
                                                 $grBadge = $gr->status === 'received' ? 'primary' : 'secondary';
                                             @endphp
-                                            <span class="badge bg-{{ $grBadge }}">{{ \App\Models\GoodsReceipt::$statuses[$gr->status] ?? $gr->status }}</span>
+                                            <span class="badge bg-{{ $grBadge }}">{{ __(\App\Models\GoodsReceipt::$statuses[$gr->status] ?? $gr->status) }}</span>
                                         </td>
                                         <td>
                                             <a href="{{ route('goods-receipt.show', encrypt($gr->id)) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('View') }}"><i data-feather="eye"></i></a>

@@ -3,12 +3,15 @@
 namespace App\Models;
 
 use App\Models\Concerns\AuditableChanges;
+use App\Models\Concerns\HasRunningNumber;
 use App\Models\Concerns\Voidable;
 use Illuminate\Database\Eloquent\Model;
 
 class StockRequisition extends Model
 {
-    use AuditableChanges, Voidable;
+    use AuditableChanges, HasRunningNumber, Voidable;
+
+    protected static array $runningNumbers = ['requisition_no' => 'generateRequisitionNo'];
 
     protected $fillable = [
         'requisition_no',
@@ -130,6 +133,21 @@ class StockRequisition extends Model
         'deducted' => 'หักเงินเดือนแล้ว',
     ];
 
+    /**
+     * ล้างผลอนุมัติทุกชั้น ใช้เมื่อเนื้อหาใบเบิกเปลี่ยนและต้องอนุมัติใหม่
+     */
+    public function clearApprovals(): void
+    {
+        foreach ([
+            'head_approved_by', 'head_approved_at', 'head_signature',
+            'executive_approved_by', 'executive_approved_at', 'executive_signature',
+            'approved_by', 'approved_at',
+        ] as $column) {
+            $this->setAttribute($column, null);
+        }
+        $this->requires_executive_approval = false;
+    }
+
     /** @return list<string> */
     public static function editableStatuses(): array
     {
@@ -143,7 +161,7 @@ class StockRequisition extends Model
 
     public function canDelete(): bool
     {
-        return in_array($this->status, self::editableStatuses(), true);
+        return in_array($this->status, ['draft', 'submitted', 'rejected'], true);
     }
 
     public function requester()
@@ -201,25 +219,66 @@ class StockRequisition extends Model
         return (float) $this->items->sum(fn ($i) => $i->quantity * $i->unit_price);
     }
 
+    /**
+     * จำนวนที่จ่ายจริงของรายการ ใบเก่าที่จ่ายก่อนมี disbursed_qty จะเป็น 0 ทุกบรรทัด จึงใช้จำนวนที่ขอ
+     */
+    public function issuedQtyFor(StockRequisitionItem $item): int
+    {
+        $hasIssuedQty = $this->items->contains(fn ($i) => (int) $i->disbursed_qty > 0);
+
+        return $hasIssuedQty ? (int) $item->disbursed_qty : (int) $item->quantity;
+    }
+
+    /**
+     * จำนวนที่คิดเงินกับผู้เบิก = จำนวนที่จ่าย หักส่วนที่แจ้งว่าไม่ได้รับและคลังยังไม่จ่ายทดแทน
+     */
+    public function chargeableQtyFor(StockRequisitionItem $item): int
+    {
+        return max(0, $this->issuedQtyFor($item) - (int) $item->shortage_qty);
+    }
+
+    /** ผู้เบิกยืนยันรับของที่จ่ายมาแล้วครบทุกชิ้น (ใบที่จ่ายบางส่วนอาจยังมีของรอจ่าย) */
+    public function isIssuedStockReceived(): bool
+    {
+        return $this->items->every(fn ($i) => (int) $i->disbursed_qty === 0
+            || ($i->received_qty !== null && (int) $i->received_qty + (int) $i->shortage_qty >= (int) $i->disbursed_qty));
+    }
+
+    public function awaitsReceiptConfirmation(): bool
+    {
+        if (in_array($this->discrepancy_status, ['open', 'reported'], true)) {
+            return false;
+        }
+
+        return $this->status === 'disbursed'
+            || ($this->status === 'partially_disbursed' && !$this->isIssuedStockReceived());
+    }
+
+    public function chargeableAmount(): float
+    {
+        return round((float) $this->items->sum(
+            fn ($i) => $this->chargeableQtyFor($i) * (float) $i->unit_price
+        ), 2);
+    }
+
+    /** การเงินตรวจยอดและเลือกงวดแล้ว (อาจยังรอผู้เบิกยืนยันรับ) */
+    public function isPayrollVerifiedByFinance(): bool
+    {
+        return $this->payroll_notified_at !== null && trim((string) $this->payroll_period) !== '';
+    }
+
+    public function canFinanceVerifyPayroll(): bool
+    {
+        return in_array($this->status, ['disbursed', 'completed'], true)
+            && $this->payroll_deduction_status === 'pending_deduction'
+            && !$this->isPayrollVerifiedByFinance()
+            && !in_array($this->discrepancy_status, ['open', 'reported'], true);
+    }
+
     public static function generateRequisitionNo(int $parentId): string
     {
-        return \Illuminate\Support\Facades\DB::transaction(function () use ($parentId) {
-            $year = date('Y') + 543; // พ.ศ.
-            $prefix = 'REQ-' . $year . '-';
+        $prefix = 'REQ-' . (date('Y') + 543) . '-';
 
-            $values = static::where('parent_id', $parentId)
-                ->where('requisition_no', 'like', $prefix . '%')
-                ->lockForUpdate()
-                ->pluck('requisition_no');
-
-            $max = 0;
-            foreach ($values as $value) {
-                if (preg_match('#^' . preg_quote($prefix, '#') . '(\d+)$#', (string) $value, $m)) {
-                    $max = max($max, (int) $m[1]);
-                }
-            }
-
-            return $prefix . str_pad((string) ($max + 1), 5, '0', STR_PAD_LEFT);
-        }, 3);
+        return $prefix . str_pad((string) static::nextRunningNumber('requisition_no', $prefix, $parentId), 5, '0', STR_PAD_LEFT);
     }
 }

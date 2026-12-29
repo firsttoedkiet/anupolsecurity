@@ -45,14 +45,16 @@
                                 ])
                             </div>
                             <div class="col-12">
-                                <input type="hidden" name="freeze_stock_movements" value="0">
-                                <div class="form-check form-switch">
-                                    <input class="form-check-input" type="checkbox" id="freeze_stock_movements" name="freeze_stock_movements" value="1" @checked(old('freeze_stock_movements'))>
-                                    <label class="form-check-label fw-medium" for="freeze_stock_movements">
-                                        {{ __('ควบคุม/ระงับการรับ–จ่ายสินค้าระหว่างตรวจนับ') }}
-                                    </label>
-                                </div>
-                                <small class="text-muted">{{ __('เปิดใช้งานเพื่อล็อกความเคลื่อนไหวสต็อกชั่วคราวจนกว่าจะตรวจนับเสร็จสิ้น') }}</small>
+                                <label for="stock_item_ids" class="form-label">{{ __('สินค้าที่จะนับ') }}</label>
+                                <select name="stock_item_ids[]" id="stock_item_ids" class="form-select" multiple size="8">
+                                    @foreach ($stockItems as $si)
+                                        <option value="{{ $si->id }}" data-warehouse="{{ $si->warehouse_id }}" @selected(in_array($si->id, (array) old('stock_item_ids', [])))>{{ $si->equipment_code }} {{ $si->name }}@if ($si->size) ({{ $si->size }})@endif</option>
+                                    @endforeach
+                                </select>
+                                <small class="text-muted">{{ __('ไม่เลือก = นับทุกรายการในคลัง') }}</small>
+                            </div>
+                            <div class="col-12">
+                                <div class="alert alert-info mb-0">{{ __('เมื่อสร้างใบตรวจนับ ระบบจะระงับการรับ–จ่ายของคลังนี้จนกว่าจะปิดหรือยกเลิกใบ เพื่อให้ผลนับตรงกับยอด ณ เวลาตัดยอด') }}</div>
                             </div>
                         </div>
                     </div>
@@ -65,3 +67,19 @@
         </div>
     </div>
 @endsection
+@push('script-page')
+<script>
+    $(function () {
+        var $warehouse = $('#warehouse_id'), $items = $('#stock_item_ids'), $all = $items.find('option').clone();
+        function showItems(keepSelected) {
+            var chosen = keepSelected ? ($items.val() || []) : [];
+            $items.empty().append($all.filter(function () {
+                return String($(this).data('warehouse')) === String($warehouse.val());
+            }).clone());
+            $items.val(chosen);
+        }
+        $warehouse.on('change', function () { showItems(false); });
+        showItems(true);
+    });
+</script>
+@endpush

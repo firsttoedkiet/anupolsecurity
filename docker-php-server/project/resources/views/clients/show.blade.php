@@ -215,7 +215,7 @@
                                         <table class="table table-hover">
                                             <thead>
                                                 <tr>
-                                                    <th class="text-nowrap">รหัสไซต์</th>
+                                                    <th class="text-nowrap">{{ __('รหัสไซต์') }}</th>
                                                     <th>{{ __('Site Name') }}</th>
                                                     <th>{{ __('Site Instruction') }}</th>
                                                     <th>{{ __('Latitude') }}</th>
@@ -302,8 +302,8 @@
 (function() {
     var spotQrModal = null;
     var spotQrUi = @json([
-        'orderLabel' => 'ลำดับจุด',
-        'nameLabel' => 'ชื่อจุด',
+        'orderLabel' => __('ลำดับจุด'),
+        'nameLabel' => __('ชื่อจุด'),
     ]);
     function spotQrDownloadComposite(body, spotOrder, spotName, loc, sub, labels) {
         var canvas = body.querySelector('canvas');

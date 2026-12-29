@@ -10,8 +10,11 @@ use App\Models\Vendor;
 use App\Services\GoodsReceiptService;
 use App\Services\PurchaseOrderService;
 use App\Services\PurchaseOrderSignatureImageService;
+use App\Services\Warehouse\ProcurementNotifier;
+use App\Services\Warehouse\WarehouseNotifier;
 use App\Services\WarehouseApprovalGuardService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -60,6 +63,8 @@ class PurchaseOrderController extends Controller
                 } catch (\Exception $e) {
                     return redirect()->route('purchase-order.create-from-pr')->with('error', __('ไม่พบใบขอสั่งซื้อ'));
                 }
+            } elseif (!config('warehouse.emergency_po_enabled')) {
+                return redirect()->route('purchase-order.create-from-pr');
             }
             $vendors = Schema::hasTable('vendors') ? Vendor::forDropdown(parentId())->toArray() : [];
             $stockItems = StockItem::where('parent_id', parentId())
@@ -117,6 +122,21 @@ class PurchaseOrderController extends Controller
             }
 
             $isEmergency = $request->boolean('is_emergency');
+            if ($isEmergency && !config('warehouse.emergency_po_enabled')) {
+                return redirect()->back()->with('error', __('ปิดใช้ใบสั่งซื้อฉุกเฉินอยู่ กรุณาออกใบสั่งซื้อจากใบขอซื้อที่อนุมัติแล้ว'))->withInput();
+            }
+
+            // Flow 02: ใบสั่งซื้อปกติต้องอ้างอิงใบขอซื้อที่อนุมัติแล้ว
+            $approvedPr = null;
+            if (!$isEmergency) {
+                try {
+                    $approvedPr = PurchaseRequest::where('parent_id', parentId())->where('status', 'submitted')->find(decrypt((string) $request->purchase_request_id));
+                } catch (\Exception $e) {
+                }
+                if (!$approvedPr) {
+                    return redirect()->route('purchase-order.create-from-pr')->with('error', __('ใบสั่งซื้อต้องอ้างอิงใบขอซื้อที่อนุมัติแล้ว กรุณาเลือกใบขอซื้อก่อน'));
+                }
+            }
 
             $po = new PurchaseOrder();
             $po->document_no = PurchaseOrder::generateDocumentNo(parentId());
@@ -158,16 +178,7 @@ class PurchaseOrderController extends Controller
             if (Schema::hasColumn('purchase_orders', 'emergency_reason')) {
                 $po->setAttribute('emergency_reason', $isEmergency ? $request->emergency_reason : null);
             }
-            if (!$isEmergency && $request->filled('purchase_request_id')) {
-                try {
-                    $prId = decrypt($request->purchase_request_id);
-                    $pr = PurchaseRequest::where('parent_id', parentId())->where('status', 'submitted')->find($prId);
-                    if ($pr) {
-                        $po->purchase_request_id = $prId;
-                    }
-                } catch (\Exception $e) {
-                }
-            }
+            $po->purchase_request_id = $approvedPr?->id;
             $po->save();
 
             foreach ($request->items as $row) {
@@ -212,8 +223,16 @@ class PurchaseOrderController extends Controller
             if ($po->status !== 'draft') {
                 return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
             }
+            // PO ฉุกเฉินที่แก้ไขหลังไม่อนุมัติ ต้องกลับไปขออนุมัติย้อนหลังเหมือนเดิม
+            if ($po->is_emergency) {
+                $po->status = 'emergency_pending_approval';
+                $po->save();
+
+                return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ส่งขออนุมัติย้อนหลังอีกครั้งแล้ว'));
+            }
             $po->status = 'pending';
             $po->save();
+            app(ProcurementNotifier::class)->orderSubmitted($po);
             return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ส่งใบสั่งซื้อเรียบร้อย กรุณาลงลายเซ็นผู้อนุมัติในเอกสาร'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
@@ -253,6 +272,9 @@ class PurchaseOrderController extends Controller
             if ((int) $po->created_by === $userId) {
                 return redirect()->back()->with('error', __('ผู้สร้างใบสั่งซื้อไม่สามารถอนุมัติใบสั่งซื้อของตนเองได้'));
             }
+            if (!$request->filled('signature_order_approver')) {
+                return redirect()->back()->with('error', __('กรุณาลงลายเซ็นผู้อนุมัติ'))->withInput();
+            }
 
             try {
                 $this->purchaseOrderSignatureImageService->syncInlineSignatures($po, $request);
@@ -272,10 +294,15 @@ class PurchaseOrderController extends Controller
                 $po->head_approved_at = now();
             }
             if (Schema::hasColumn('purchase_orders', 'head_approver_signature') && !empty($po->order_approver_signature)) {
-                $po->head_approver_signature = $po->order_approver_signature;
+                // เก็บสำเนาแยก เพราะไฟล์เดิมจะถูกลบเมื่อผู้บริหารเซ็น
+                $copy = 'warehouse/signatures/po-head-' . $po->id . '-' . \Str::uuid() . '.png';
+                if (\Storage::disk('public')->exists($po->order_approver_signature) && \Storage::disk('public')->copy($po->order_approver_signature, $copy)) {
+                    $po->head_approver_signature = $copy;
+                }
             }
             $po->status = 'pending_executive_approval';
             $po->save();
+            app(ProcurementNotifier::class)->orderHeadApproved($po);
 
             return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('หัวหน้าคลังลงนามอนุมัติแล้ว ส่งต่อรอผู้บริหารอนุมัติ'));
         }
@@ -295,6 +322,9 @@ class PurchaseOrderController extends Controller
                 $this->approvalGuardService->assertCanSign($po, 'order_approver', $userId);
             } catch (InvalidArgumentException $e) {
                 return redirect()->back()->with('error', $e->getMessage())->withInput();
+            }
+            if (!$request->filled('signature_order_approver')) {
+                return redirect()->back()->with('error', __('กรุณาลงลายเซ็นผู้อนุมัติ'))->withInput();
             }
 
             try {
@@ -322,6 +352,7 @@ class PurchaseOrderController extends Controller
             $po->save();
 
             $this->finalizeApprovedPurchaseOrder($po);
+            app(ProcurementNotifier::class)->orderApproved($po);
 
             return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ผู้บริหารอนุมัติใบสั่งซื้อเรียบร้อยแล้ว พร้อมส่งผู้ขาย'));
         }
@@ -468,6 +499,10 @@ class PurchaseOrderController extends Controller
         $user = \Auth::user();
         $userId = (int) \Auth::id();
 
+        if ($po->status === 'emergency_pending_approval') {
+            return $this->rejectEmergency($request, (int) $po->id);
+        }
+
         if (!in_array($po->status, ['draft', 'pending', 'pending_executive_approval'], true)) {
             return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
         }
@@ -496,11 +531,62 @@ class PurchaseOrderController extends Controller
             }
         }
 
+        $reason = trim((string) $request->input('reject_reason'));
+        if ($reason === '') {
+            return redirect()->back()->with('error', __('กรุณาระบุเหตุผลที่ไม่อนุมัติ'));
+        }
+
         $po->status = 'rejected';
-        $po->reject_reason = $request->reject_reason;
+        $po->reject_reason = $reason;
         $po->save();
+        app(ProcurementNotifier::class)->orderRejected($po);
 
         return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ปฏิเสธคำขอเรียบร้อย'));
+    }
+
+    /**
+     * ไม่อนุมัติ PO ฉุกเฉินย้อนหลัง ของที่รับแล้วยังอยู่ในสต็อก แต่จ่ายเงินไม่ได้จนกว่าจะอนุมัติ
+     */
+    private function rejectEmergency(Request $request, int $id)
+    {
+        if (!\Auth::user()->can('approve emergency purchase order')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $validator = \Validator::make($request->all(), ['reject_reason' => 'required|string|max:2000'], [
+            'reject_reason.required' => __('กรุณาระบุเหตุผลที่ไม่อนุมัติ'),
+        ]);
+        if ($validator->fails()) {
+            return redirect()->back()->with('error', $validator->getMessageBag()->first());
+        }
+
+        try {
+            $po = DB::transaction(function () use ($request, $id) {
+                $po = PurchaseOrder::where('parent_id', parentId())->lockForUpdate()->findOrFail($id);
+                if ($po->status !== 'emergency_pending_approval') {
+                    throw new InvalidArgumentException(__('สถานะไม่ถูกต้อง'));
+                }
+                $this->approvalGuardService->assertCanSign($po, 'order_approver', (int) \Auth::id());
+                $po->status = 'rejected';
+                $po->reject_reason = trim((string) $request->input('reject_reason'));
+                $po->save();
+
+                return $po;
+            });
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        app(WarehouseNotifier::class)->send(
+            $po->created_by ? (int) $po->created_by : null,
+            'ใบสั่งซื้อฉุกเฉินไม่ได้รับอนุมัติ',
+            'PO ' . $po->reference_no . ' ไม่ได้รับอนุมัติ เหตุผล: ' . $po->reject_reason,
+            route('purchase-order.show', encrypt($po->id)),
+            'purchase_order',
+            (int) $po->id
+        );
+
+        return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ไม่อนุมัติใบสั่งซื้อฉุกเฉินแล้ว'));
     }
 
     public function approveEmergency($id)
@@ -510,28 +596,32 @@ class PurchaseOrderController extends Controller
         }
 
         $id = decrypt($id);
-        $po = PurchaseOrder::with('items')->where('parent_id', parentId())->findOrFail($id);
-        if ($po->status !== 'emergency_pending_approval') {
-            return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
-        }
 
         try {
-            $this->approvalGuardService->assertCanSign($po, 'order_approver', (int) \Auth::id());
+            $po = DB::transaction(function () use ($id) {
+                $po = PurchaseOrder::with('items')->where('parent_id', parentId())->lockForUpdate()->findOrFail($id);
+                if ($po->status !== 'emergency_pending_approval') {
+                    throw new InvalidArgumentException(__('สถานะไม่ถูกต้อง'));
+                }
+                $this->approvalGuardService->assertCanSign($po, 'order_approver', (int) \Auth::id());
+                $this->approvalGuardService->recordSigner($po, 'order_approver', (int) \Auth::id());
+                if (Schema::hasColumn('purchase_orders', 'emergency_approved_by')) {
+                    $po->setAttribute('emergency_approved_by', (int) \Auth::id());
+                }
+                if (Schema::hasColumn('purchase_orders', 'emergency_approved_at')) {
+                    $po->setAttribute('emergency_approved_at', now());
+                }
+                $po->status = 'submitted';
+                $po->save();
+
+                return $po;
+            });
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
 
-        $this->approvalGuardService->recordSigner($po, 'order_approver', (int) \Auth::id());
-        if (Schema::hasColumn('purchase_orders', 'emergency_approved_by')) {
-            $po->setAttribute('emergency_approved_by', (int) \Auth::id());
-        }
-        if (Schema::hasColumn('purchase_orders', 'emergency_approved_at')) {
-            $po->setAttribute('emergency_approved_at', now());
-        }
-        $po->status = 'submitted';
-        $po->save();
-
         $this->finalizeApprovedPurchaseOrder($po);
+        $this->goodsReceiptService->closeFullyReceived($po, (int) \Auth::id());
 
         return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('อนุมัติใบสั่งซื้อฉุกเฉินเรียบร้อย'));
     }
@@ -545,18 +635,8 @@ class PurchaseOrderController extends Controller
         $id = decrypt($id);
         $po = PurchaseOrder::with('items')->where('parent_id', parentId())->findOrFail($id);
 
-        // TOR WH-08: ห้ามผู้จัดทำ PO ยืนยันรับของจากใบสั่งซื้อของตนเอง
-        if ($po->created_by !== null && (int) $po->created_by === (int) \Auth::id()) {
-            return redirect()->back()->with('error', __('ผู้จัดทำเอกสารไม่สามารถยืนยันการรับของเองได้'));
-        }
-
-        try {
-            $gr = $this->goodsReceiptService->confirmFromPurchaseOrder($po, (int) \Auth::id());
-
-            return redirect()->route('goods-receipt.show', encrypt($gr->id))->with('success', __('ยืนยันรับของจากใบสั่งซื้อเรียบร้อย'));
-        } catch (InvalidArgumentException $e) {
-            return redirect()->back()->with('error', $e->getMessage());
-        }
+        // รับของต้องบันทึกผลตรวจคุณภาพในใบรับของก่อนเสมอ
+        return redirect()->route('goods-receipt.create', ['from_po' => encrypt($po->id)]);
     }
 
     public function closePartial(Request $request, $id)
@@ -576,7 +656,10 @@ class PurchaseOrderController extends Controller
 
         $id = decrypt($id);
         $po = PurchaseOrder::where('parent_id', parentId())->findOrFail($id);
-        if (!in_array($po->status, ['submitted', 'emergency_pending_approval'], true)) {
+        if ($po->status === 'emergency_pending_approval') {
+            return redirect()->back()->with('error', __('ต้องอนุมัติใบสั่งซื้อฉุกเฉินก่อนปิด'));
+        }
+        if ($po->status !== 'submitted') {
             return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
         }
 

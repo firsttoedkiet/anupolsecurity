@@ -11,6 +11,11 @@
 @endsection
 
 @section('content')
+    @php
+        $canCancelCount = !in_array($stockCount->status, ['verified', 'cancelled'], true)
+            && (Gate::check('verify stock count') || Gate::check('approve stock count'));
+        $showVarianceValue = $canViewCost && $stockCount->status === 'verified' && $stockCount->items->contains(fn ($it) => $it->variance_value !== null);
+    @endphp
     <div class="row">
         <div class="col-12">
             <div class="card">
@@ -42,7 +47,7 @@
                                     : asset($evidencePath);
                             }
                         @endphp
-                        <span class="badge bg-{{ $badge }} ms-1">{{ \App\Models\StockCount::$statuses[$stockCount->status] ?? $stockCount->status }}</span>
+                        <span class="badge bg-{{ $badge }} ms-1">{{ __(\App\Models\StockCount::$statuses[$stockCount->status] ?? $stockCount->status) }}</span>
                         @if (!empty($stockCount->freeze_stock_movements) && $stockCount->status !== 'verified')
                             <span class="badge bg-dark ms-1">
                                 <i class="ti ti-snowflake me-1"></i>{{ __('ล็อกไม่ให้รับ–จ่ายของระหว่างนับ') }}
@@ -96,6 +101,9 @@
                             <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#resumeRecountModal">
                                 <i class="ti ti-refresh me-1"></i>{{ __('ปลดพัก → ส่งกลับให้นับซ้ำ') }}
                             </button>
+                        @endif
+                        @if ($canCancelCount)
+                            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#cancelCountModal">{{ __('ยกเลิกใบตรวจนับ') }}</button>
                         @endif
                         <a href="{{ route('stock-count.index') }}" class="btn btn-outline-secondary btn-sm">{{ __('กลับ') }}</a>
                     </div>
@@ -198,6 +206,9 @@
                                         <th class="text-center">{{ __('ยอดระบบ') }}</th>
                                         <th class="text-center">{{ __('ยอดนับจริง') }}</th>
                                         <th class="text-center">{{ __('ผลต่าง') }}</th>
+                                        @if ($showVarianceValue)
+                                            <th class="text-end">{{ __('มูลค่าส่วนต่าง (บาท)') }}</th>
+                                        @endif
                                     @endif
                                     <th>{{ __('เหตุผลปรับยอด / คำอธิบายผลต่าง') }}</th>
                                 </tr>
@@ -210,13 +221,21 @@
                                     <tr class="{{ $isItemVariance && in_array($stockCount->status, ['counted', 'verified_pending_approval', 'on_hold', 'verified'], true) ? 'table-warning' : '' }}">
                                         <td>{{ $idx + 1 }}</td>
                                         <td>{{ $item->stockItem?->equipment_code ?? '-' }}</td>
-                                        <td>{{ $item->stockItem?->name ?? '-' }}</td>
+                                        <td>
+                                            {{ $item->stockItem?->name ?? '-' }}
+                                            @if ($item->lot_no)
+                                                <div class="small text-muted">{{ __('ล็อต') }}: {{ $item->lot_no }}</div>
+                                            @endif
+                                        </td>
                                         @if (in_array($stockCount->status, ['counted', 'verified_pending_approval', 'on_hold', 'verified'], true))
                                             <td class="text-center wh-num">{{ $item->system_qty }}</td>
                                             <td class="text-center wh-num">{{ $item->counted_qty ?? '-' }}</td>
                                             <td class="text-center wh-num fw-bold {{ $item->diff_qty < 0 ? 'text-danger' : ($item->diff_qty > 0 ? 'text-success' : '') }}">
                                                 {{ $item->diff_qty > 0 ? '+' . $item->diff_qty : $item->diff_qty }}
                                             </td>
+                                            @if ($showVarianceValue)
+                                                <td class="text-end wh-num">{{ $item->variance_value === null ? '-' : number_format((float) $item->variance_value, 2) }}</td>
+                                            @endif
                                         @endif
                                         <td>
                                             @if (!empty($item->adjustment_reason))
@@ -232,6 +251,32 @@
                             </tbody>
                         </table>
                     </div>
+
+                    @if ($showVarianceValue)
+                        <div class="border rounded p-3 mt-3">
+                            <div class="fw-semibold mb-2">
+                                {{ __('มูลค่าส่วนต่างรวม') }}:
+                                <span class="wh-num">{{ number_format((float) $stockCount->items->sum('variance_value'), 2) }}</span> {{ __('บาท') }}
+                            </div>
+                            @if ($stockCount->accounting_ref)
+                                <div>{{ __('เลขอ้างอิงบัญชี') }}: <strong>{{ $stockCount->accounting_ref }}</strong></div>
+                                <div class="small text-muted">{{ $stockCount->accountant?->name }} {{ $stockCount->accounting_recorded_at?->format('d/m/Y H:i') }}</div>
+                            @elseif ($canRecordAccounting)
+                                <form method="POST" action="{{ route('stock-count.accounting', $stockCount->id) }}" class="row g-2 align-items-end">
+                                    @csrf
+                                    <div class="col-md-5">
+                                        <label for="accounting_ref" class="form-label">{{ __('เลขอ้างอิงบัญชี') }} <span class="text-danger">*</span></label>
+                                        <input type="text" id="accounting_ref" name="accounting_ref" class="form-control" maxlength="100" value="{{ old('accounting_ref') }}" required>
+                                    </div>
+                                    <div class="col-auto">
+                                        <button type="submit" class="btn btn-primary">{{ __('บันทึกบัญชีส่วนต่าง') }}</button>
+                                    </div>
+                                </form>
+                            @else
+                                <div class="text-muted">{{ __('รอฝ่ายการเงินบันทึกบัญชีส่วนต่าง') }}</div>
+                            @endif
+                        </div>
+                    @endif
 
                     @if ($hasVariance && in_array($stockCount->status, ['counted', 'verified_pending_approval', 'on_hold', 'verified'], true))
                         <div class="card border mt-4 mb-0">
@@ -297,7 +342,7 @@
                                                         <tbody>
                                                             @foreach ($itemMovements->take(10) as $mv)
                                                                 @php
-                                                                    $mvTypeLabel = \App\Models\StockMovement::$types[$mv->type] ?? ($mv->type === 'adjustment' ? __('ปรับยอดตรวจนับ') : $mv->type);
+                                                                    $mvTypeLabel = isset(\App\Models\StockMovement::$types[$mv->type]) ? __(\App\Models\StockMovement::$types[$mv->type]) : ($mv->type === 'adjustment' ? __('ปรับยอดตรวจนับ') : $mv->type);
                                                                     $mvTypeBadge = match ($mv->type) {
                                                                         'receive' => 'success',
                                                                         'issue' => 'danger',
@@ -312,12 +357,12 @@
                                                                     <td class="text-center wh-num fw-semibold">{{ $mv->quantity }}</td>
                                                                     <td class="small">
                                                                         @if ($mv->stock_requisition_id && $mv->stockRequisition)
-                                                                            <a href="{{ route('stock-requisition.show', $mv->stock_requisition_id) }}" class="text-decoration-none fw-semibold">
+                                                                            <a href="{{ route('stock-requisition.show', encrypt($mv->stock_requisition_id)) }}" class="text-decoration-none fw-semibold">
                                                                                 {{ $mv->stockRequisition->requisition_no ?? ('REQ #' . $mv->stock_requisition_id) }}
                                                                             </a>
-                                                                            <span class="badge bg-light text-dark border ms-1">{{ $mv->stockRequisition->status ?? '' }}</span>
+                                                                            <span class="badge bg-light text-dark border ms-1">{{ __(\App\Models\StockRequisition::$statuses[$mv->stockRequisition->status] ?? (string) $mv->stockRequisition->status) }}</span>
                                                                         @elseif ($mv->goods_receipt_id && $mv->goodsReceipt)
-                                                                            <span class="fw-semibold">{{ $mv->goodsReceipt->gr_no ?? ('GR #' . $mv->goods_receipt_id) }}</span>
+                                                                            <span class="fw-semibold">{{ $mv->goodsReceipt->reference_no ?? ('GR #' . $mv->goods_receipt_id) }}</span>
                                                                         @elseif (!empty($mv->reference))
                                                                             <span>{{ $mv->reference }}</span>
                                                                         @else
@@ -416,6 +461,30 @@
                 </div>
             </div>
         @endif
+    @endif
+    @if ($canCancelCount)
+        <div class="modal fade wh-modal-safe" id="cancelCountModal" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form method="POST" action="{{ route('stock-count.cancel', $stockCount->id) }}">
+                        @csrf
+                        <div class="modal-header">
+                            <h5 class="modal-title">{{ __('ยกเลิกใบตรวจนับ') }}</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p class="small text-muted mb-2">{{ __('ยอดสต็อกไม่เปลี่ยน และคลังที่ระงับไว้จะรับ–จ่ายได้ตามปกติ') }}</p>
+                            <label for="cancel_reason" class="form-label">{{ __('เหตุผลการยกเลิก') }}</label>
+                            <textarea name="cancel_reason" id="cancel_reason" rows="3" class="form-control" required></textarea>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+                            <button type="submit" class="btn btn-danger">{{ __('ยกเลิกใบตรวจนับ') }}</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
     @endif
     @if ($stockCount->status === 'on_hold' && $canHoldCount)
         <div class="modal fade wh-modal-safe" id="resumeApprovalModal" tabindex="-1">

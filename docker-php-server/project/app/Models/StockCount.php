@@ -2,13 +2,21 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasRunningNumber;
 use Illuminate\Database\Eloquent\Model;
 
 class StockCount extends Model
 {
+    use HasRunningNumber;
+
+    protected static array $runningNumbers = ['count_no' => 'generateCountNo'];
+
     protected $fillable = [
         'parent_id',
         'count_no',
+        'accounting_ref',
+        'accounting_recorded_by',
+        'accounting_recorded_at',
         'warehouse_id',
         'count_date',
         'status',
@@ -44,6 +52,7 @@ class StockCount extends Model
         'freeze_stock_movements' => 'boolean',
         'held_by' => 'integer',
         'held_at' => 'datetime',
+        'accounting_recorded_at' => 'datetime',
         'created_by' => 'integer',
     ];
 
@@ -55,6 +64,7 @@ class StockCount extends Model
         'on_hold' => 'พักรายการ (รอตรวจสอบ)',
         'verified' => 'ยืนยันและปรับยอดแล้ว',
         'rejected' => 'ปฏิเสธ/ให้นับใหม่',
+        'cancelled' => 'ยกเลิก',
     ];
 
     public function warehouse()
@@ -87,6 +97,19 @@ class StockCount extends Model
         return $this->belongsTo(User::class, 'approved_by');
     }
 
+    /** ใบที่ปรับยอดแล้วและมีมูลค่าส่วนต่าง แต่การเงินยังไม่ลงเลขอ้างอิงบัญชี */
+    public function needsAccounting(): bool
+    {
+        return $this->status === 'verified'
+            && !$this->accounting_ref
+            && $this->items->contains(fn ($item) => $item->variance_value !== null);
+    }
+
+    public function accountant()
+    {
+        return $this->belongsTo(User::class, 'accounting_recorded_by');
+    }
+
     public function holder()
     {
         return $this->belongsTo(User::class, 'held_by');
@@ -99,21 +122,8 @@ class StockCount extends Model
 
     public static function generateCountNo(int $parentId): string
     {
-        $month = date('m');
-        $prefix = 'CNT-' . $month . '-';
+        $prefix = 'CNT-' . date('m') . '-';
 
-        $latest = static::where('parent_id', $parentId)
-            ->whereYear('created_at', date('Y'))
-            ->where('count_no', 'like', $prefix . '%')
-            ->orderByDesc('id')
-            ->lockForUpdate()
-            ->value('count_no');
-
-        $nextSeq = 1;
-        if (is_string($latest) && preg_match('/-(\d+)$/', $latest, $matches)) {
-            $nextSeq = ((int) $matches[1]) + 1;
-        }
-
-        return $prefix . str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT);
+        return $prefix . str_pad((string) static::nextRunningNumber('count_no', $prefix, $parentId), 4, '0', STR_PAD_LEFT);
     }
 }

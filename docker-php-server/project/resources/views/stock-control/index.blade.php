@@ -36,8 +36,8 @@
                         <div class="col-6 col-sm-3 col-md-2">
                             <label class="form-label">{{ __('เดือน') }}</label>
                             <select name="month" class="form-select basic-select">
-                                @foreach ([1=>'มกราคม',2=>'กุมภาพันธ์',3=>'มีนาคม',4=>'เมษายน',5=>'พฤษภาคม',6=>'มิถุนายน',7=>'กรกฎาคม',8=>'สิงหาคม',9=>'กันยายน',10=>'ตุลาคม',11=>'พฤศจิกายน',12=>'ธันวาคม'] as $m => $name)
-                                    <option value="{{ $m }}" {{ (int) ($month ?? now()->month) === $m ? 'selected' : '' }}>{{ __($name) }}</option>
+                                @foreach (range(1, 12) as $m)
+                                    <option value="{{ $m }}" {{ (int) ($month ?? now()->month) === $m ? 'selected' : '' }}>{{ now()->startOfYear()->month($m)->locale(app()->getLocale() === 'thai' ? 'th' : 'en')->translatedFormat('F') }}</option>
                                 @endforeach
                             </select>
                         </div>

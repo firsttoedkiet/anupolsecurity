@@ -398,7 +398,7 @@
                             </form>
 
                             <div class="table-responsive">
-                                <table class="table table-hover align-middle mkt-table-compact">
+                                <table class="table table-hover align-middle mkt-table-compact mkt-table-wrap-head">
                                     <thead class="table-light">
                                         <tr>
                                             <th>#</th>
@@ -465,8 +465,9 @@
                                                 </td>
                                                 <td>{{ $lead->assignedUser?->name ?? '-' }}</td>
                                                 <td class="text-end">
-                                                    <a href="{{ route('marketing.pipeline.show', $lead->id) }}" class="btn btn-sm btn-primary">
-                                                        <i class="ti ti-eye me-1"></i>{{ __('ดูรายละเอียด') }}
+                                                    <a href="{{ route('marketing.pipeline.show', $lead->id) }}" class="btn btn-sm btn-primary"
+                                                        title="{{ __('ดูรายละเอียด') }}" aria-label="{{ __('ดูรายละเอียด') }}">
+                                                        <i class="ti ti-eye"></i>
                                                     </a>
                                                 </td>
                                             </tr>

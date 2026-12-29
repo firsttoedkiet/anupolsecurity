@@ -9,17 +9,22 @@ use Spatie\Permission\Models\Role;
 class PermissionController extends Controller
 {
     /**
-     * การสร้าง/ลบ permission definitions เป็นงานระดับแพลตฟอร์ม (ข้ามทุก tenant)
-     * จึงจำกัดเฉพาะ super admin เท่านั้น — TOR SYS-02
+     * รายการสิทธิ์ใช้ร่วมกันทั้งระบบ จัดการได้เฉพาะผู้ดูแลระบบ
+     * (การสร้าง/ลบ permission definitions เป็นงานระดับแพลตฟอร์ม ข้ามทุก tenant — TOR SYS-02 / WH-08)
      */
-    private function authorizeSuperAdmin(): void
+    public function __construct()
     {
-        abort_unless(\Auth::check() && \Auth::user()->type === 'super admin', 403);
+        $this->middleware(function (Request $request, \Closure $next) {
+            if (!\Auth::check() || \Auth::user()->type !== 'super admin') {
+                return redirect()->back()->with('error', __('Permission Denied.'));
+            }
+
+            return $next($request);
+        });
     }
 
     public function index()
     {
-        $this->authorizeSuperAdmin();
         $permissionData = Permission::orderBy('id')->paginate(datatableListPerPage())->withQueryString();
 
         return view('user_permission.index', compact('permissionData'));
@@ -28,7 +33,6 @@ class PermissionController extends Controller
 
     public function create()
     {
-        $this->authorizeSuperAdmin();
         $userRoles = Role::get()->pluck('name', 'id');
         return view('user_permission.create', compact('userRoles'));
     }
@@ -36,8 +40,6 @@ class PermissionController extends Controller
 
     public function store(Request $request)
     {
-        $this->authorizeSuperAdmin();
-
         $validator = \Validator::make(
             $request->all(), [
                 'title' => 'required',
@@ -66,7 +68,6 @@ class PermissionController extends Controller
 
     public function destroy($id)
     {
-        $this->authorizeSuperAdmin();
         $permission = Permission::find($id);
         if (! $permission) {
             return redirect()->back()->with('error', 'Permission not found.');

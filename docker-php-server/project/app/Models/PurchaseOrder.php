@@ -3,12 +3,15 @@
 namespace App\Models;
 
 use App\Models\Concerns\AuditableChanges;
+use App\Models\Concerns\HasRunningNumber;
 use App\Models\Concerns\Voidable;
 use Illuminate\Database\Eloquent\Model;
 
 class PurchaseOrder extends Model
 {
-    use AuditableChanges, Voidable;
+    use AuditableChanges, HasRunningNumber, Voidable;
+
+    protected static array $runningNumbers = ['document_no' => 'generateDocumentNo', 'reference_no' => 'generateReferenceNo'];
 
     protected $fillable = [
         'document_no',
@@ -60,7 +63,7 @@ class PurchaseOrder extends Model
     ];
 
     public static $paymentTermTypes = [
-        'credit' => 'เครดิต (วางบิล / AP)',
+        'credit' => 'เครดิต (วางบิล)',
         'cod' => 'ชำระเมื่อรับสินค้า (COD)',
     ];
 
@@ -68,6 +71,7 @@ class PurchaseOrder extends Model
         'draft' => 'แบบร่าง',
         'pending' => 'รอเอกสารที่เซ็นแล้ว',
         'pending_executive_approval' => 'รอผู้บริหารอนุมัติ',
+        'emergency_pending_approval' => 'รอการอนุมัติย้อนหลัง',
         'submitted' => 'ส่งแล้ว',
         'closed' => 'ปิดใบสั่งซื้อ',
         'rejected' => 'ปฏิเสธ',
@@ -111,44 +115,16 @@ class PurchaseOrder extends Model
 
     public static function generateDocumentNo(int $parentId): string
     {
-        return \Illuminate\Support\Facades\DB::transaction(function () use ($parentId) {
-            $prefix = 'FM-PC-' . date('m') . '-';
+        $prefix = 'FM-PC-' . date('m') . '-';
 
-            $values = static::where('parent_id', $parentId)
-                ->where('document_no', 'like', $prefix . '%')
-                ->lockForUpdate()
-                ->pluck('document_no');
-
-            $max = 0;
-            foreach ($values as $value) {
-                if (preg_match('#^' . preg_quote($prefix, '#') . '(\d+)$#', (string) $value, $m)) {
-                    $max = max($max, (int) $m[1]);
-                }
-            }
-
-            return $prefix . str_pad((string) ($max + 1), 2, '0', STR_PAD_LEFT);
-        }, 3);
+        return $prefix . str_pad((string) static::nextRunningNumber('document_no', $prefix, $parentId), 2, '0', STR_PAD_LEFT);
     }
 
     public static function generateReferenceNo(int $parentId): string
     {
-        return \Illuminate\Support\Facades\DB::transaction(function () use ($parentId) {
-            $prefix = 'POPC-' . date('m') . '-';
+        $prefix = 'POPC-' . date('m') . '-';
 
-            $values = static::where('parent_id', $parentId)
-                ->where('reference_no', 'like', $prefix . '%')
-                ->lockForUpdate()
-                ->pluck('reference_no');
-
-            $max = 0;
-            foreach ($values as $value) {
-                if (preg_match('#^' . preg_quote($prefix, '#') . '(\d+)$#', (string) $value, $m)) {
-                    $max = max($max, (int) $m[1]);
-                }
-            }
-
-            return $prefix . str_pad((string) ($max + 1), 4, '0', STR_PAD_LEFT);
-        }, 3);
+        return $prefix . str_pad((string) static::nextRunningNumber('reference_no', $prefix, $parentId), 4, '0', STR_PAD_LEFT);
     }
 
     /**

@@ -35,6 +35,8 @@
         $isReturnedStatus = in_array($execStatus, ['mk_manager_rejected', 'executive_rejected', 'rejected'], true);
         $canEditContract = !$isCeoOnly
             && $signStatus !== 'signed'
+            && !$contract->isPendingApproval()
+            && !$contract->isApprovalLocked()
             && ($u->can('edit security employment contract') || $u->can('manage marketing workspace'))
             && (in_array($execStatus, ['draft', 'mk_manager_rejected', 'executive_rejected', 'rejected'], true) || $signStatus === 'revision_requested');
         $contractTotalGuards = $contract->items->sum('total_count')
@@ -551,7 +553,7 @@
                         {{-- Step 4 & 5: Approved -> Send to Client, then Confirm Signed (MK ONLY, NEVER CEO) --}}
                         @if ($execStatus === 'approved' && $signStatus !== 'signed')
                             @if ($canMarketing)
-                                @if ($signStatus === 'pending')
+                                @if (in_array($signStatus, ['pending', 'revision_requested'], true))
                                     <button type="button"
                                         class="btn btn-primary w-100"
                                         data-bs-toggle="modal"

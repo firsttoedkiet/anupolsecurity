@@ -201,6 +201,124 @@ class MarketingWorkflowRoleGuardTest extends TestCase
         $this->assertSame('pending_mk_manager', $contract->fresh()->executive_approval_status);
     }
 
+    public function test_contract_reapproved_after_customer_revision_is_locked_and_can_be_sent_again(): void
+    {
+        $contract = $this->contract(['executive_approval_status' => 'approved', 'customer_sign_status' => 'sent_to_client']);
+        $editUrl = route('security-employment-contract.edit', encrypt($contract->id));
+        $page = route('marketing.v24.contract.show', $contract->id);
+        $sendUrl = route('marketing.workflow.contract.send-to-client', $contract->id);
+
+        $this->actingAs($this->users['mk'])->post(route('marketing.workflow.contract.customer-sign', $contract->id), [
+            'decision' => 'revision_requested',
+            'customer_revision_note' => 'ปรับชื่อผู้ลงนาม',
+        ])->assertRedirect();
+        $this->get($editUrl)->assertOk();
+
+        $this->post(route('marketing.workflow.contract.submit-mk-manager', $contract->id))->assertRedirect();
+        $this->assertSame('pending', $contract->fresh()->customer_sign_status);
+        $this->actingAs($this->users['mk_manager'])->post(route('marketing.workflow.contract.mk-manager-review', $contract->id), ['decision' => 'approve']);
+        $this->actingAs($this->users['ceo'])->post(route('marketing.workflow.contract.executive-review', $contract->id), ['decision' => 'approve']);
+        $this->assertSame('approved', $contract->fresh()->executive_approval_status);
+
+        $html = $this->actingAs($this->users['mk'])->get($page)->assertOk()->getContent();
+        $this->assertStringContainsString($sendUrl, $html);
+        $this->assertStringNotContainsString('/edit"', $html);
+        $this->get($editUrl)->assertRedirect()->assertSessionHas('error');
+
+        // สัญญาที่ค้างสถานะเดิมไว้ก่อนแก้ ต้องล็อกและส่งลูกค้าต่อได้เช่นกัน
+        $stuck = $this->contract(['executive_approval_status' => 'approved', 'customer_sign_status' => 'revision_requested']);
+        $this->get(route('security-employment-contract.edit', encrypt($stuck->id)))->assertRedirect()->assertSessionHas('error');
+        $this->get(route('marketing.v24.contract.show', $stuck->id))->assertOk()
+            ->assertSee(route('marketing.workflow.contract.send-to-client', $stuck->id), false);
+    }
+
+    public function test_contract_document_prints_the_liability_cap_that_was_saved(): void
+    {
+        $clause = fn (array $attributes) => preg_replace('/\s+/u', ' ', strip_tags(view(
+            'employment-contract.partials.verbatim-clauses_formatted',
+            ['contract' => $this->contract($attributes)]
+        )->render()));
+
+        $this->assertStringContainsString('ในวงเงินไม่เกิน 60,000.- บาท (หกหมื่นบาทถ้วน) ต่อครั้ง', $clause(['liability_cap_amount' => 60000]));
+        $this->assertStringContainsString('ในวงเงินไม่เกิน 50,000.- บาท (ห้าหมื่นบาทถ้วน) ต่อครั้ง', $clause(['liability_cap_amount' => 0]));
+        $this->assertStringContainsString('ในวงเงินไม่เกิน 75,000.50 บาท (เจ็ดหมื่นห้าพันบาทห้าสิบสตางค์) ต่อครั้ง', $clause(['liability_cap_amount' => 75000.5]));
+    }
+
+    public function test_patrol_prints_only_the_survey_assigned_to_them(): void
+    {
+        $mine = $this->survey(['patrol_user_id' => $this->users['patrol']->id, 'status' => 'patrol_assigned']);
+        $other = $this->survey();
+
+        $this->actingAs($this->users['patrol'])->get(route('site-survey-info.print', $mine->id))->assertOk()->assertSee('Guard Co.');
+        $this->get(route('site-survey-info.print', $other->id))->assertRedirect()->assertSessionHas('error');
+    }
+
+    public function test_schedule_menu_follows_the_permission_of_its_page_and_shared_texts_follow_the_language(): void
+    {
+        foreach (['hr', 'mk'] as $role) {
+            $user = $this->users[$role];
+            $html = $this->actingAs($user)->get(route('marketing.v24.contract.show', $this->contract()->id))->assertOk()->getContent();
+            $this->assertSame($user->can('manage scheduling'), str_contains($html, route('today.scheduling')), $role);
+        }
+
+        $user->forceFill(['lang' => 'english'])->save();
+        $html = $this->actingAs($user->fresh())->get(route('marketing.v24.contract.show', $this->contract()->id))->getContent();
+        $this->assertStringContainsString('"columns":"Choose columns"', $html);
+        $this->assertStringNotContainsString('นโยบายความเป็นส่วนตัว', $html);
+    }
+
+    public function test_each_workflow_step_notifies_a_person_once(): void
+    {
+        $contract = $this->contract(['executive_approval_status' => 'pending_mk_manager', 'created_by' => $this->users['mk']->id]);
+        $received = fn (string $role, string $type) => app(UserNotificationService::class)->unreadForUser($this->users[$role], 100)
+            ->filter(fn ($n) => $n->type === $type && (int) $n->related_id === (int) $contract->id)->count();
+
+        $this->actingAs($this->users['mk_manager'])->post(route('marketing.workflow.contract.mk-manager-review', $contract->id), ['decision' => 'approve']);
+        $this->assertSame(1, $received('ceo', 'contract_pending_executive'));
+
+        $this->actingAs($this->users['ceo'])->post(route('marketing.workflow.contract.executive-review', $contract->id), ['decision' => 'reject', 'executive_note' => 'แก้ไข']);
+        $this->assertSame(1, $received('mk', 'contract_executive_rejected'));
+        $this->assertSame(1, $received('mk_manager', 'contract_executive_rejected'));
+
+        // ผู้สร้างที่ไม่ได้อยู่ฝ่ายการตลาดยังได้รับแจ้งเป็นรายบุคคล
+        $contract->fresh()->forceFill(['executive_approval_status' => 'pending_executive', 'created_by' => $this->users['op']->id])->save();
+        $this->post(route('marketing.workflow.contract.executive-review', $contract->id), ['decision' => 'reject', 'executive_note' => 'แก้ไข']);
+        $this->assertSame(1, $received('op', 'contract_executive_rejected'));
+    }
+
+    public function test_timeline_names_every_step_the_marketing_flow_records(): void
+    {
+        $labels = file_get_contents(resource_path('views/marketing/partials/workflow-timeline.blade.php'));
+        $source = '';
+        foreach (['Http/Controllers/Marketing/MarketingWorkflowController.php', 'Http/Controllers/Marketing/MarketingV24PagesController.php', 'Http/Controllers/Api/PatrolSiteSurveyMobileController.php', 'Http/Controllers/PersonnelRequestController.php', 'Services/SiteSurveyInfoService.php'] as $file) {
+            $source .= str_replace("\r\n", "\n", file_get_contents(app_path($file)));
+        }
+        preg_match_all("/'(?:quotation|contract|site_survey)',\s*\(int\) [^,]+,\s*([^\n]+),\n/", $source, $matches);
+        preg_match_all("/'([a-z_]+)'/", implode(' ', $matches[1]), $actions);
+        $this->assertGreaterThan(20, count(array_unique($actions[1])));
+        foreach (array_unique($actions[1]) as $action) {
+            $this->assertStringContainsString("'{$action}' =>", $labels, $action);
+        }
+    }
+
+    public function test_client_pages_have_an_english_text_for_every_label(): void
+    {
+        $english = json_decode(file_get_contents(resource_path('lang/english.json')), true);
+        foreach (glob(resource_path('views/clients/*.blade.php')) as $file) {
+            preg_match_all("/__\\('([^']*[ก-๙][^']*)'/u", file_get_contents($file), $matches);
+            foreach ($matches[1] as $text) {
+                $this->assertArrayHasKey($text, $english, basename($file));
+                $this->assertDoesNotMatchRegularExpression('/[ก-๙]/u', $english[$text], $text);
+            }
+        }
+    }
+
+    public function test_login_page_requests_only_scripts_that_exist(): void
+    {
+        $html = $this->get(route('login'))->assertOk()->getContent();
+        $this->assertSame(file_exists(public_path('js/backend-font.js')), str_contains($html, 'js/backend-font.js'));
+    }
+
     public function test_customer_response_is_locked_once_a_contract_exists(): void
     {
         $quotation = $this->quotation(['approval_status' => 'approved', 'customer_status' => 'accepted']);

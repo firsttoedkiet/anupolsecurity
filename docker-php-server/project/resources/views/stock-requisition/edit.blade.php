@@ -20,6 +20,10 @@
                     <div class="row">
                         <div class="form-group col-md-4">
                             {{ Form::label('requester_id', __('ชื่อผู้เบิก'), ['class' => 'form-label']) }}
+                            @if ($selfOnly)
+                                <input type="text" class="form-control" value="{{ Auth::user()->name }}" readonly>
+                                <input type="hidden" name="requester_id" id="requester-id" value="{{ Auth::id() }}">
+                            @else
                             @php
                                 $usersClean = collect($users ?? [])->reject(fn ($label, $key) => $key === '' || $key === null)->toArray();
                             @endphp
@@ -30,6 +34,7 @@
                                 'selected' => old('requester_id', $req->requester_id),
                                 'required' => true,
                             ])
+                            @endif
                         </div>
                         <div class="form-group col-md-4">
                             {{ Form::label('requester_position', __('ตำแหน่ง'), ['class' => 'form-label']) }}
@@ -72,6 +77,7 @@
                                 <label class="form-check-label" for="allow_partial_issue">{{ __('อนุญาตให้จ่ายสินค้าบางส่วนได้หากสต็อกไม่ครบ') }}</label>
                             </div>
                         </div>
+                        @unless ($selfOnly)
                         <div class="form-group col-md-12 mt-2">
                             <input type="hidden" name="is_payroll_deductible" value="0">
                             <div class="form-check">
@@ -79,6 +85,7 @@
                                 <label class="form-check-label" for="is-payroll-deductible">{{ __('หักค่าชุดพนักงาน') }}</label>
                             </div>
                         </div>
+                        @endunless
                     </div>
                 </div>
             </div>

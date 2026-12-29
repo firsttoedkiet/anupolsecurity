@@ -12,6 +12,7 @@
 
 @section('content')
     @php
+        $access = app(\App\Services\StockRequisitionAccess::class);
         $sigSvc = app(\App\Services\StockRequisitionSignatureImageService::class);
         $hasAllSigs = $sigSvc->hasAllSignatures($req);
         $safectClientUserId = null;
@@ -53,10 +54,10 @@
                             </span>
                         </div>
                         <div class="col-auto">
-                            @if ($req->canEdit() && Gate::check('edit stock requisition'))
+                            @if ($access->canEdit(Auth::user(), $req))
                                 <a href="{{ route('stock-requisition.edit', encrypt($req->id)) }}" class="btn btn-secondary btn-sm">{{ __('Edit') }}</a>
                             @endif
-                            @if ($req->status === 'draft' && Gate::check('edit stock requisition'))
+                            @if ($access->canSubmit(Auth::user(), $req))
                                 {!! \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['stock-requisition.submit', encrypt($req->id)], 'class' => 'd-inline']) !!}
                                 <button type="submit" class="btn btn-primary btn-sm">{{ __('ส่งใบเบิก') }}</button>
                                 {!! \Collective\Html\FormFacade::close() !!}

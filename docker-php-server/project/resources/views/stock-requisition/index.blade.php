@@ -10,6 +10,7 @@
 @endsection
 
 @section('content')
+    @php $access = app(\App\Services\StockRequisitionAccess::class); @endphp
     @if (session('error'))
         <div class="alert alert-danger alert-dismissible fade show" role="alert">
             <strong>{{ __('Import failed') }}:</strong> {{ session('error') }}
@@ -56,9 +57,11 @@
                         <div class="col-12 col-xl-auto">
                             <div class="wh-toolbar">
                                 {{ \Collective\Html\FormFacade::open(['method' => 'GET', 'url' => route('stock-requisition.index'), 'class' => 'wh-filter-form js-sr-index-filter-form']) }}
+                                @unless ($ownOnly)
                                 <div class="wh-select-wrap" style="--wh-select-w: 210px;">
                                     {{ \Collective\Html\FormFacade::select('client_id', ['' => __('หน่วยงาน (ทั้งหมด)')] + ($clientFilterOptions ?? collect())->toArray(), request('client_id'), ['class' => 'form-control form-select form-select-sm basic-select', 'id' => 'sr_filter_client_id', 'aria-label' => __('หน่วยงาน')]) }}
                                 </div>
+                                @endunless
                                 <div class="wh-select-wrap" style="--wh-select-w: 150px;">
                                     {{ \Collective\Html\FormFacade::select('status', ['' => __('ทั้งหมด')] + \App\Models\StockRequisition::$statuses, request('status'), ['class' => 'form-control form-select form-select-sm basic-select', 'id' => 'sr_filter_status', 'aria-label' => __('สถานะ')]) }}
                                 </div>
@@ -77,6 +80,8 @@
                                         <i class="ti ti-file-import align-text-bottom"></i>
                                         {{ __('stock requisition import excel btn') }}
                                     </button>
+                                @endif
+                                @if ($access->canCreate(Auth::user()))
                                     <a class="btn btn-sm btn-secondary text-nowrap" href="{{ route('stock-requisition.create') }}">
                                         <i class="ti ti-circle-plus align-text-bottom"></i>
                                         {{ __('สร้างใบเบิก') }}
@@ -128,10 +133,10 @@
                                         <td>
                                             <div class="d-inline-flex align-items-center flex-wrap gap-2">
                                                 <a href="{{ route('stock-requisition.show', encrypt($r->id)) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('View') }}"><i data-feather="eye"></i></a>
-                                                @can('edit stock requisition')
-                                                    @if ($r->canEdit())
+                                                @if ($access->canEdit(Auth::user(), $r))
                                                         <a href="{{ route('stock-requisition.edit', encrypt($r->id)) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('Edit') }}"><i data-feather="edit"></i></a>
-                                                    @endif
+                                                @endif
+                                                @can('edit stock requisition')
                                                     <a href="#" role="button" class="avtar avtar-xs btn-link-secondary"
                                                         title="{{ __('กำหนดการหัก') }}"
                                                         data-bs-toggle="modal" data-bs-target="#payrollDeductionModal"

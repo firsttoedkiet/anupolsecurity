@@ -346,7 +346,7 @@
     Gate::check('manage asset handover') ||
     Gate::check('manage asset inspection') ||
     Gate::check('manage asset incident report') ||
-    Gate::check('manage stock requisition') ||
+    $canRequestStock ||
     Gate::check('manage safect stock report') ||
     Gate::check('manage calibration history') ||
     Gate::check('manage central vehicle request')
@@ -408,7 +408,7 @@
                     <a class="pc-link" href="{{ route('asset-incident-report.index') }}">{{ __('รายงานแจ้งเหตุทรัพย์สิน') }}</a>
                 </li>
             @endif
-            @if (Gate::check('manage stock requisition'))
+            @if ($canRequestStock)
                 <li class="pc-item {{ in_array($routeName ?? '', ['stock-requisition.index', 'stock-requisition.create', 'stock-requisition.edit', 'stock-requisition.show'], true) ? 'active' : '' }}">
                     <a class="pc-link" href="{{ route('stock-requisition.index') }}">{{ __('ใบเบิกพัสดุ') }}</a>
                 </li>

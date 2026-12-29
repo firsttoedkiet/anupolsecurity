@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Exports\StockRequisitionImportTemplateExport;
 use App\Services\StockMovementService;
+use App\Services\StockRequisitionAccess;
 use App\Services\StockRequisitionE2eService;
 use App\Services\StockRequisitionImportService;
 use App\Services\StockRequisitionPayrollDeductionService;
@@ -38,6 +39,7 @@ class StockRequisitionController extends Controller
         protected StockRequisitionPayrollDeductionService $stockRequisitionPayrollDeductionService,
         protected StockRequisitionImportService $stockRequisitionImportService,
         protected StockRequisitionE2eService $requisitionE2eService,
+        protected StockRequisitionAccess $access,
     ) {
     }
 
@@ -102,16 +104,17 @@ class StockRequisitionController extends Controller
 
     public function index(Request $request)
     {
-        if (\Auth::user()->can('manage stock requisition')) {
+        if ($this->access->canOpenList(\Auth::user())) {
             $query = StockRequisition::with(['requester', 'warehouse', 'items.stockItem'])
                 ->where('parent_id', parentId());
-            if (\Auth::user()->type === 'security guard') {
-                $query->where('requester_id', \Auth::id());
+            $ownOnly = $this->access->seesOnlyOwn(\Auth::user());
+            if ($ownOnly) {
+                $query->where(fn ($q) => $q->where('requester_id', \Auth::id())->orWhere('created_by', \Auth::id()));
             }
             if ($request->filled('status')) {
                 $query->where('status', $request->status);
             }
-            if ($request->filled('client_id')) {
+            if (!$ownOnly && $request->filled('client_id')) {
                 $cid = (int) $request->client_id;
                 $client = User::query()
                     ->where('parent_id', parentId())
@@ -141,20 +144,21 @@ class StockRequisitionController extends Controller
                 }
             }
             $requisitions = $query->orderBy('created_at', 'desc')->paginate(20);
-            $clientFilterOptions = User::query()
+            $clientFilterOptions = $ownOnly ? collect() : User::query()
                 ->where('parent_id', parentId())
                 ->where('type', 'client')
                 ->orderBy('name')
                 ->pluck('name', 'id');
-            return view('stock-requisition.index', compact('requisitions', 'clientFilterOptions'));
+            return view('stock-requisition.index', compact('requisitions', 'clientFilterOptions', 'ownOnly'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
     }
 
     public function create()
     {
-        if (\Auth::user()->can('create stock requisition')) {
-            $users = User::where('parent_id', parentId())->orderBy('name')->get()->pluck('name', 'id');
+        if ($this->access->canCreate(\Auth::user())) {
+            $selfOnly = !$this->access->actsForOthers(\Auth::user());
+            $users = User::where('parent_id', parentId())->when($selfOnly, fn ($q) => $q->whereKey(\Auth::id()))->orderBy('name')->get()->pluck('name', 'id');
             $users->prepend(__('Select'), '');
             $warehouses = Warehouse::forDropdown();
             $canManageStock = \Auth::user()->can('manage stock');
@@ -183,15 +187,15 @@ class StockRequisitionController extends Controller
             $userIds = $users->keys()->filter(fn ($k) => $k !== '')->values()->all();
             $userDetails = $this->getRequesterDetails(collect($userIds));
             $userDetailsJson = json_encode($userDetails);
-            $isSecurityGuard = \Auth::user()->type === 'security guard';
-            return view('stock-requisition.create', compact('users', 'warehouses', 'stockItems', 'stockItemsJson', 'userDetailsJson', 'isSecurityGuard', 'canManageStock'));
+            return view('stock-requisition.create', compact('users', 'warehouses', 'stockItems', 'stockItemsJson', 'userDetailsJson', 'selfOnly', 'canManageStock'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
     }
 
     public function store(Request $request)
     {
-        if (\Auth::user()->can('create stock requisition')) {
+        if ($this->access->canCreate(\Auth::user())) {
+            $this->forceOwnRequest($request);
             $validator = \Validator::make($request->all(), [
                 'requester_id' => 'required|exists:users,id',
                 'requester_position' => 'nullable|string|max:255',
@@ -233,15 +237,7 @@ class StockRequisitionController extends Controller
             $req->warehouse_id = $request->warehouse_id;
             $req->requisition_date = $request->requisition_date;
             $req->status = 'draft';
-            $isPayrollDeductible = $request->has('is_payroll_deductible')
-                ? $request->boolean('is_payroll_deductible')
-                : ($request->purpose !== 'new_unit');
-            if ($request->filled('billing_type') && in_array($request->input('billing_type'), ['chargeable', 'no_charge'], true)) {
-                $billingType = (string) $request->input('billing_type');
-                $isPayrollDeductible = $billingType !== 'no_charge';
-            } else {
-                $billingType = $isPayrollDeductible ? 'chargeable' : 'no_charge';
-            }
+            [$isPayrollDeductible, $billingType] = $this->resolveBilling($request);
             if (Schema::hasColumn('stock_requisitions', 'is_payroll_deductible')) {
                 $req->is_payroll_deductible = $isPayrollDeductible;
             }
@@ -264,7 +260,10 @@ class StockRequisitionController extends Controller
                 $ri->save();
             }
 
-            $redirect = redirect()->route('stock-requisition.edit', encrypt($req->id))->with('success', __('สร้างใบเบิกเรียบร้อย'));
+            // ผู้เบิกให้ตัวเองไปหน้ารายละเอียดซึ่งมีปุ่มส่งใบเบิก
+            $redirect = $this->access->actsForOthers(\Auth::user())
+                ? redirect()->route('stock-requisition.edit', encrypt($req->id))->with('success', __('สร้างใบเบิกเรียบร้อย'))
+                : redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', __('บันทึกร่างแล้ว ตรวจรายการแล้วกดส่งใบเบิก'));
             if ($shortageWarnings !== []) {
                 $redirect->with('warning', __('ของในคลังไม่พอ: :items เมื่อส่งใบเบิกแล้ว ระบบจะแจ้งจัดซื้อให้', [
                     'items' => implode(', ', $shortageWarnings),
@@ -277,9 +276,9 @@ class StockRequisitionController extends Controller
 
     public function show($id)
     {
+        $id = decrypt($id);
         // จัดซื้อเปิดดูใบที่ของไม่พอได้ เพื่อเปิดใบขอซื้อจากใบเบิก
-        if (\Auth::user()->can('manage stock requisition') || \Auth::user()->can('create purchase request')) {
-            $id = decrypt($id);
+        if (\Auth::user()->can('create purchase request') || $this->access->canView(\Auth::user(), $this->findRequisition($id))) {
             $req = StockRequisition::with(['requester', 'warehouse', 'items.stockItem', 'approver', 'disburser', 'receiver'])
                 ->where('parent_id', parentId())
                 ->findOrFail($id);
@@ -295,13 +294,13 @@ class StockRequisitionController extends Controller
 
     public function edit($id)
     {
-        if (\Auth::user()->can('edit stock requisition')) {
-            $id = decrypt($id);
-            $req = StockRequisition::with('items.stockItem')->where('parent_id', parentId())->findOrFail($id);
-            if (! $req->canEdit()) {
+        $req = $this->findRequisition(decrypt($id))->load('items.stockItem');
+        if ($this->access->canView(\Auth::user(), $req)) {
+            if (! $this->access->canEdit(\Auth::user(), $req)) {
                 return redirect()->route('stock-requisition.show', encrypt($req->id))->with('error', __('ไม่สามารถแก้ไขได้'));
             }
-            $users = User::where('parent_id', parentId())->orderBy('name')->get()->pluck('name', 'id');
+            $selfOnly = !$this->access->actsForOthers(\Auth::user());
+            $users = User::where('parent_id', parentId())->when($selfOnly, fn ($q) => $q->whereKey(\Auth::id()))->orderBy('name')->get()->pluck('name', 'id');
             $users->prepend(__('Select'), '');
             $warehouses = Warehouse::forDropdown();
             $canManageStock = \Auth::user()->can('manage stock');
@@ -330,19 +329,19 @@ class StockRequisitionController extends Controller
             $userIds = $users->keys()->filter(fn ($k) => $k !== '')->values()->all();
             $userDetails = $this->getRequesterDetails(collect($userIds));
             $userDetailsJson = json_encode($userDetails);
-            return view('stock-requisition.edit', compact('req', 'users', 'warehouses', 'stockItems', 'stockItemsJson', 'userDetailsJson', 'canManageStock'));
+            return view('stock-requisition.edit', compact('req', 'users', 'warehouses', 'stockItems', 'stockItemsJson', 'userDetailsJson', 'selfOnly', 'canManageStock'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
     }
 
     public function update(Request $request, $id)
     {
-        if (\Auth::user()->can('edit stock requisition')) {
-            $id = decrypt($id);
-            $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
-            if (! $req->canEdit()) {
+        $req = $this->findRequisition(decrypt($id));
+        if ($this->access->canView(\Auth::user(), $req)) {
+            if (! $this->access->canEdit(\Auth::user(), $req)) {
                 return redirect()->back()->with('error', __('ไม่สามารถแก้ไขได้'));
             }
+            $this->forceOwnRequest($request);
             $validator = \Validator::make($request->all(), [
                 'requester_id' => 'required|exists:users,id',
                 'requester_position' => 'nullable|string|max:255',
@@ -389,15 +388,7 @@ class StockRequisitionController extends Controller
             }
             $req->warehouse_id = $request->warehouse_id;
             $req->requisition_date = $request->requisition_date;
-            $isPayrollDeductible = $request->has('is_payroll_deductible')
-                ? $request->boolean('is_payroll_deductible')
-                : ($request->purpose !== 'new_unit');
-            if ($request->filled('billing_type') && in_array($request->input('billing_type'), ['chargeable', 'no_charge'], true)) {
-                $billingType = (string) $request->input('billing_type');
-                $isPayrollDeductible = $billingType !== 'no_charge';
-            } else {
-                $billingType = $isPayrollDeductible ? 'chargeable' : 'no_charge';
-            }
+            [$isPayrollDeductible, $billingType] = $this->resolveBilling($request);
             if (Schema::hasColumn('stock_requisitions', 'is_payroll_deductible')) {
                 $req->is_payroll_deductible = $isPayrollDeductible;
             }
@@ -477,12 +468,11 @@ class StockRequisitionController extends Controller
 
     public function submit($id)
     {
-        if (\Auth::user()->can('edit stock requisition')) {
-            $id = decrypt($id);
-            $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
-            if ($req->status !== 'draft') {
-                return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
-            }
+        $req = $this->findRequisition(decrypt($id));
+        if ($req->status !== 'draft') {
+            return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
+        }
+        if ($this->access->canSubmit(\Auth::user(), $req)) {
             $req->status = 'submitted';
             $req->save();
             $this->requisitionE2eService->notifySubmitted($req);
@@ -493,9 +483,8 @@ class StockRequisitionController extends Controller
 
     public function print($id)
     {
-        if (\Auth::user()->can('manage stock requisition')) {
-            $id = decrypt($id);
-            $req = StockRequisition::with(['requester', 'warehouse', 'items.stockItem'])->where('parent_id', parentId())->findOrFail($id);
+        $req = $this->findRequisition(decrypt($id))->load(['requester', 'warehouse', 'items.stockItem']);
+        if ($this->access->canView(\Auth::user(), $req)) {
             return view('stock-requisition.print', compact('req'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
@@ -840,6 +829,38 @@ class StockRequisitionController extends Controller
         $this->stockRequisitionPayrollDeductionService->applySettings($req, $mode, $installments);
 
         return redirect()->back()->with('success', __('บันทึกการหักเงินเดือนจากใบเบิกแล้ว'));
+    }
+
+    private function findRequisition($id): StockRequisition
+    {
+        return StockRequisition::where('parent_id', parentId())->findOrFail($id);
+    }
+
+    /** ผู้ที่เบิกแทนคนอื่นไม่ได้ เป็นผู้เบิกเองเสมอ ไม่ว่าฟอร์มจะส่งชื่อใครมา */
+    private function forceOwnRequest(Request $request): void
+    {
+        if (!$this->access->actsForOthers(\Auth::user())) {
+            $request->merge(['requester_id' => \Auth::id()]);
+        }
+    }
+
+    /**
+     * ผู้เบิกให้ตัวเองเลือกไม่ได้ว่าจะหักเงินเดือนหรือไม่ ระบบกำหนดจากวัตถุประสงค์เหมือนฝั่งมือถือ
+     *
+     * @return array{0: bool, 1: string}
+     */
+    private function resolveBilling(Request $request): array
+    {
+        $deductible = $request->purpose !== 'new_unit';
+        if ($this->access->actsForOthers(\Auth::user())) {
+            if (in_array($request->input('billing_type'), ['chargeable', 'no_charge'], true)) {
+                $deductible = $request->input('billing_type') !== 'no_charge';
+            } elseif ($request->has('is_payroll_deductible')) {
+                $deductible = $request->boolean('is_payroll_deductible');
+            }
+        }
+
+        return [$deductible, $deductible ? 'chargeable' : 'no_charge'];
     }
 
     protected function validateWarehouseItemsExist(array $items, int $warehouseId, int $parentId): ?string

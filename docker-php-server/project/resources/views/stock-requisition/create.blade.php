@@ -20,7 +20,7 @@
                     <div class="row">
                         <div class="form-group col-md-4">
                             {{ Form::label('requester_id', __('ชื่อผู้เบิก'), ['class' => 'form-label']) }}
-                            @if (!empty($isSecurityGuard))
+                            @if ($selfOnly)
                                 <input type="text" class="form-control" value="{{ Auth::user()->name }}" readonly>
                                 <input type="hidden" name="requester_id" id="requester-id" value="{{ Auth::id() }}">
                             @else
@@ -77,6 +77,7 @@
                                 <label class="form-check-label" for="allow_partial_issue">{{ __('อนุญาตให้จ่ายสินค้าบางส่วนได้หากสต็อกไม่ครบ') }}</label>
                             </div>
                         </div>
+                        @unless ($selfOnly)
                         <div class="form-group col-md-12 mt-2">
                             <input type="hidden" name="is_payroll_deductible" value="0">
                             <div class="form-check">
@@ -84,6 +85,7 @@
                                 <label class="form-check-label" for="is-payroll-deductible">{{ __('หักค่าชุดพนักงาน') }}</label>
                             </div>
                         </div>
+                        @endunless
                     </div>
                 </div>
             </div>
@@ -162,7 +164,7 @@
     <script>
         var stockItems = {!! $stockItemsJson !!};
         var userDetails = {!! $userDetailsJson ?? '{}' !!};
-        var isSecurityGuard = {{ !empty($isSecurityGuard) ? 'true' : 'false' }};
+        var selfOnly = {{ $selfOnly ? 'true' : 'false' }};
         var canManageStock = {{ !empty($canManageStock) ? 'true' : 'false' }};
         function initSrWarehouseRequesterSelect2() {
             if (typeof jQuery === 'undefined' || !jQuery.fn.select2) {
@@ -225,7 +227,7 @@
             $('#requester-id').on('change', function(){
                 fillRequesterDetails($(this).val());
             });
-            if (isSecurityGuard) {
+            if (selfOnly) {
                 fillRequesterDetails($('#requester-id').val());
             } else {
                 $('#requester-id').trigger('change');

@@ -8,6 +8,8 @@
     $navPendingMkWorkspace = $navPendingMkWorkspace ?? 0;
     $isOwnerOrSuperAdmin = in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true);
 
+    $canRequestStock = app(\App\Services\StockRequisitionAccess::class)->canOpenList(\Auth::user());
+
     // Staff Management exact child visibility
     $canShowPatrolUserHistory = !$isPatrolOnlyMenu && (Gate::check('manage patrol work') || Gate::check('show patrol work') || Gate::check('manage user'));
     $canShowLoggedHistory = ($pricing_feature_settings == 'off' || ($subscription && $subscription->enabled_logged_history == 1)) && Gate::check('manage logged history');
@@ -972,6 +974,7 @@
                     );
                 @endphp
                 @if (
+                        $canRequestStock ||
                         Gate::check('manage job description') ||
                         Gate::check('manage list of event participants') ||
                         Gate::check('manage list of internal auditors') ||

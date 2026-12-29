@@ -234,7 +234,9 @@
         nav.pc-sidebar-hide .menu-footer button { margin: 0; }
         .pc-sidebar-hide #sidebar-fold svg { transform: scaleX(-1); }
     }
-    .pc-container td :is(a,button)[data-row-action] {
+    .pc-container :is(a,button)[data-row-action] {
+        align-self: center;
+        justify-self: center;
         display: inline-flex !important;
         align-items: center;
         justify-content: center;
@@ -253,17 +255,24 @@
         box-shadow: none !important;
     }
     [data-row-action="view"] { --action-color: #f59e0b; }
-    [data-row-action="edit"] { --action-color: #00a98f; }
-    [data-row-action="delete"] { --action-color: #f04438; }
-    .pc-container td [data-row-action] > span:not([data-feather]) { display: none !important; }
-    .pc-container td [data-row-action] :is(svg,i) {
+    .pc-container td:has([data-row-action]) .avtar.avtar-xs:not([data-row-action]) {
+        vertical-align: middle;
+        border-radius: 10px;
+    }
+    [data-row-action="document"] { --action-color: #102a49; }
+    [data-row-action="manage"] { --action-color: #24598f; }
+    [data-row-action="print"], [data-row-action="edit"] { --action-color: #00a98f; }
+    [data-row-action="approve"] { --action-color: #15965a; }
+    [data-row-action="delete"], [data-row-action="reject"] { --action-color: #f04438; }
+    .pc-container [data-row-action] > span:not([data-feather]) { display: none !important; }
+    .pc-container [data-row-action] :is(svg,i) {
         width: 18px !important;
         height: 18px !important;
         font-size: 18px !important;
         margin: 0 !important;
         pointer-events: none;
     }
-    .pc-container td [data-row-action]:is(:hover,:focus-visible) {
+    .pc-container [data-row-action]:is(:hover,:focus-visible) {
         outline: 1px solid currentColor;
         outline-offset: -2px;
     }
@@ -1987,25 +1996,47 @@
 (function () {
     // Preserve the original links, permission checks, confirmation handlers and accessible names.
     function styleTableActions(root) {
-        var selector = '.pc-container td :is(a,button):not([data-row-action],.dropdown-item,.dropdown-toggle,.d-none,[hidden])';
+        var selector = '.pc-container :is(td :is(a,button), button.catalog-remove, button.leave-type-remove):not([data-row-action],.dropdown-item,.dropdown-toggle,.d-none,[hidden])';
         var controls = Array.from(root.querySelectorAll(selector));
         if (root.matches(selector)) controls.push(root);
         controls.forEach(function (el) {
             if (!el.matches('.btn,.avtar,[role="button"],button') && !el.querySelector('i,svg')) return;
             var text = el.textContent.trim();
-            var type = /^(ดู|แสดง|รายละเอียด|ดูข้อมูล|ดูรายละเอียด|view|show|details?)$/i.test(text) ? 'view'
-                : /^(แก้ไข|edit)$/i.test(text) ? 'edit'
+            var type = /^(ดู|เปิดดู|เปิดดูรายละเอียด|เปิดรายละเอียด|แสดง|รายละเอียด|ดูข้อมูล|ดูรายละเอียด|view|open|view details?|show|details?)$/i.test(text) ? 'view'
+                : /^(แก้ไข|แก้ไขข้อมูล|edit)$/i.test(text) ? 'edit'
                 : /^(ลบ|delete)$/i.test(text) ? 'delete' : '';
+            // The warehouse receipt review link opens a detail page. Leave workflow buttons alone.
+            if (text === 'ตรวจสอบ' && el.matches('a.btn[href*="/goods-receipt/"]')) type = 'view';
+            if (/^(อนุมัติ|อนุมัติขั้นนี้|approve)$/i.test(text)) type = 'approve';
+            if (/^(ไม่อนุมัติ|ปฏิเสธ|reject)$/i.test(text)) type = 'reject';
+            if (/^(เปิดจัดการ|manage)$/i.test(text)) type = 'manage';
+            if (/^(พิมพ์|print)$/i.test(text)) type = 'print';
+            if (/^(เอกสาร|document)$/i.test(text)) type = 'document';
             if (text && !type) return;
             var icon = el.querySelector(':scope > :is(i,svg,[data-feather])');
             if (!type && icon) {
+                if (icon.matches('[data-feather="file"],[data-feather="file-text"],.feather-file,.feather-file-text,.ti-file,.ti-file-text')) type = 'document';
+                if (icon.matches('[data-feather="printer"],.feather-printer,.ti-printer,.fa-print,.ph-printer')) type = 'print';
                 if (icon.matches('[data-feather="eye"],.feather-eye,.ti-eye,.fa-eye,.ph-eye')) type = 'view';
                 if (icon.matches('[data-feather="edit"],.feather-edit,.ti-edit,.ti-pencil,.ph-pencil-simple,.fa-edit')) type = 'edit';
                 if (icon.matches('[data-feather^="trash"],.feather-trash-2,.feather-trash,.ti-trash,.ph-trash,.fa-trash')) type = 'delete';
             }
+            var actionHint = [el.title, el.getAttribute('data-bs-original-title'), el.getAttribute('aria-label'), el.className, el.value].join(' ');
+            if (!text && icon) {
+                if (/approve|อนุมัติ/i.test(actionHint) && icon.matches('.ti-check,.feather-check,.feather-check-circle,[data-feather="check"],[data-feather="check-circle"]')) type = 'approve';
+                if (/reject|ปฏิเสธ|ไม่อนุมัติ/i.test(actionHint) && icon.matches('.ti-x,.feather-x,.feather-x-circle,.feather-user-x,[data-feather="x"],[data-feather="x-circle"],[data-feather="user-x"]')) type = 'reject';
+            }
             if (!type) return;
-            var names = {view: 'ดู', edit: 'แก้ไข', delete: 'ลบ'};
-            var glyph = {view: 'eye', edit: 'edit', delete: 'trash-2'}[type];
+            var names = {document: 'เอกสาร', manage: 'เปิดจัดการ', print: 'พิมพ์', view: 'ดู', edit: 'แก้ไข', delete: 'ลบ', approve: 'อนุมัติ', reject: 'ปฏิเสธ'};
+            var glyph = {document: 'file', manage: 'arrow-up-right', print: 'printer', view: 'eye', edit: 'edit', delete: 'trash-2', approve: 'check', reject: 'x'}[type];
+            if (type === 'approve' || type === 'reject' || type === 'document') {
+                var mark = document.createElement('i');
+                mark.className = 'ti ti-' + glyph;
+                mark.setAttribute('aria-hidden', 'true');
+                if (icon) icon.replaceWith(mark);
+                else el.prepend(mark);
+                icon = mark;
+            }
             if (!icon && !(window.feather && window.feather.icons && window.feather.icons[glyph])) return;
             if (!icon) el.insertAdjacentHTML('afterbegin', window.feather.icons[glyph].toSvg({'aria-hidden': 'true'}));
             var label = el.getAttribute('aria-label') || text || el.title || el.getAttribute('data-bs-original-title') || names[type];
@@ -2040,7 +2071,7 @@
         new MutationObserver(function (records) {
             records.forEach(function (record) {
                 record.addedNodes.forEach(function (node) {
-                    if (node.nodeType === 1 && (node.closest('table') || node.querySelector('table'))) styleTableActions(node);
+                    if (node.nodeType === 1 && (node.closest('table') || node.matches('.catalog-remove,.leave-type-remove') || node.querySelector('table,.catalog-remove,.leave-type-remove'))) styleTableActions(node);
                 });
             });
         }).observe(content, {childList: true, subtree: true});

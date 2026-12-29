@@ -49,19 +49,51 @@ class InvoiceController extends Controller
         return view('invoice.create', compact('User'));
     }
 
+    /**
+     * TOR SYS-01.3: ฟอร์มใบวางบิลต้องตรวจรหัสอ้างอิงว่ามีอยู่จริงและอยู่ในการดูแลของบริษัท
+     * ลูกค้าต้องเป็น users.type=client ของ tenant นี้ และทุกไซต์ต้องเป็นของลูกค้าคนนั้น
+     */
+    private function validatedInvoiceForm(Request $request): \Illuminate\Validation\Validator
+    {
+        $validator = \Validator::make(
+            $request->all(),
+            [
+                'client' => 'required|integer|min:1',
+                'invoice_date' => 'required|date',
+                'due_date' => 'required|date',
+                'location.*' => 'required|integer|min:1',
+                'amount.*' => 'required|numeric|min:0',
+            ]
+        );
+
+        $validator->after(function ($v) use ($request) {
+            $clientId = (int) $request->input('client');
+            if ($clientId <= 0) {
+                return;
+            }
+            $client = Client::where('user_id', $clientId)->where('parent_id', parentId())->first();
+            if (! $client) {
+                $v->errors()->add('client', __('ไม่พบลูกค้ารายนี้ในรายชื่อของบริษัท — กรุณาเลือกลูกค้าใหม่'));
+
+                return;
+            }
+            $siteIds = array_values(array_unique(array_filter(array_map('intval', (array) $request->input('location', [])))));
+            if ($siteIds === []) {
+                return;
+            }
+            $owned = ClientLocation::where('client_id', $client->id)->whereIn('id', $siteIds)->pluck('id')->all();
+            if (count($owned) !== count($siteIds)) {
+                $v->errors()->add('location', __('ไซต์ที่เลือกไม่มีในรายชื่อไซต์ของลูกค้า — กรุณาเลือกไซต์ใหม่'));
+            }
+        });
+
+        return $validator;
+    }
+
     public function store(Request $request)
     {
         if (\Auth::user()->can('create invoice')) {
-            $validator = \Validator::make(
-                $request->all(),
-                [
-                    'client' => 'required',
-                    'invoice_date' => 'required',
-                    'due_date' => 'required',
-                    'location.*' => 'required',
-                    'amount.*' => 'required'
-                ]
-            );
+            $validator = $this->validatedInvoiceForm($request);
             if ($validator->fails()) {
                 $messages = $validator->getMessageBag();
                 return redirect()->back()->with('error', $messages->first());
@@ -121,7 +153,10 @@ class InvoiceController extends Controller
     {
         if (\Auth::user()->can('show invoice')) {
             $id = Crypt::decrypt($ids);
-            $item = $invoice = Invoice::find($id);
+            $item = $invoice = Invoice::where('parent_id', parentId())->find($id);
+            if (! $invoice) {
+                return redirect()->route('invoice.index')->with('error', __('Invoice not found.'));
+            }
             $invoicePaymentSettings = invoicePaymentSettings($invoice->parent_id);
             $invoicePayments = InvoicePayment::where('invoice_id', $invoice->id)
                 ->orderByDesc('id')
@@ -138,7 +173,10 @@ class InvoiceController extends Controller
     {
         if (\Auth::user()->can('edit invoice')) {
             $id = Crypt::decrypt($ids);
-            $Invoice = Invoice::find($id);
+            $Invoice = Invoice::where('parent_id', parentId())->find($id);
+            if (! $Invoice) {
+                return redirect()->route('invoice.index')->with('error', __('Invoice not found.'));
+            }
             $Invoice->client = $Invoice->client_id;
             $User = User::where('parent_id', '=', parentId())->whereIn('type', ['client'])->orderBy('id', 'desc')->get()->pluck('name', 'id')->prepend('', __('Select client'));
             $ClientLocation = Client::where('user_id', $Invoice->client_id)->where('parent_id', parentId())->with('location')->first()->location->pluck('site_name', 'id');
@@ -152,22 +190,16 @@ class InvoiceController extends Controller
     public function update(Request $request, $id)
     {
         if (\Auth::user()->can('edit invoice')) {
-            $validator = \Validator::make(
-                $request->all(),
-                [
-                    'client' => 'required',
-                    'invoice_date' => 'required',
-                    'due_date' => 'required',
-                    'location.*' => 'required',
-                    'amount.*' => 'required'
-                ]
-            );
+            $validator = $this->validatedInvoiceForm($request);
             if ($validator->fails()) {
                 $messages = $validator->getMessageBag();
                 return redirect()->back()->with('error', $messages->first());
             }
             $id = Crypt::decrypt($id);
-            $Invoice = Invoice::find($id);
+            $Invoice = Invoice::where('parent_id', parentId())->find($id);
+            if (! $Invoice) {
+                return redirect()->route('invoice.index')->with('error', __('Invoice not found.'));
+            }
             $Invoice->client_id = $request->client;
             $Invoice->invoice_date = $request->invoice_date;
             $Invoice->due_date = $request->due_date;
@@ -194,11 +226,11 @@ class InvoiceController extends Controller
         if (\Auth::user()->can('delete invoice')) {
             $id = decrypt($id);
 
-            $Invoice = Invoice::find($id);
-            InvoiceItem::where('invoice_id', $id)->delete();
-            InvoicePayment::where('invoice_id', $id)->delete();
+            $Invoice = Invoice::where('parent_id', parentId())->find($id);
 
             if (!empty($Invoice)) {
+                InvoiceItem::where('invoice_id', $id)->delete();
+                InvoicePayment::where('invoice_id', $id)->delete();
                 $Invoice->delete();
                 return redirect()->route('Invoice.index')->with('success', __('Invoice successfully deleted.'));
             } else {
@@ -227,7 +259,10 @@ class InvoiceController extends Controller
 
     public function invoicePaymentCreate($invoice_id)
     {
-        $invoice = Invoice::find($invoice_id);
+        $invoice = Invoice::where('parent_id', parentId())->find($invoice_id);
+        if (!$invoice) {
+            return redirect()->route('invoice.index')->with('error', __('Invoice not found.'));
+        }
         $paymentMethod = Invoice::$paymentMethod;
         $InvoicePaymentData = $invoice->InvoicePaymentData();
 
@@ -241,7 +276,10 @@ class InvoiceController extends Controller
     public function invoicePaymentStore(Request $request, $invoice_id)
     {
         if (\Auth::user()->can('invoice payment')) {
-            $invoice = Invoice::find($invoice_id);
+            $invoice = Invoice::where('parent_id', parentId())->find($invoice_id);
+            if (!$invoice) {
+                return redirect()->route('invoice.index')->with('error', __('Invoice not found.'));
+            }
             $InvoicePaymentData = $invoice->InvoicePaymentData();
             $dueAmount = $InvoicePaymentData['due_amount1'];
             $validator = \Validator::make(
@@ -315,7 +353,10 @@ class InvoiceController extends Controller
     public function invoicePaymentDestroy($invoice_id, $id)
     {
         if (\Auth::user()->can('delete invoice payment')) {
-            $payment = InvoicePayment::find($id);
+            $payment = InvoicePayment::where('parent_id', parentId())->find($id);
+            if (!$payment) {
+                return redirect()->back()->with('error', __('Invoice payment not found.'));
+            }
             $payment->delete();
             return redirect()->back()->with('success', __('Invoice payment successfully deleted.'));
         } else {

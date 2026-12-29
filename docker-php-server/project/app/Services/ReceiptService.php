@@ -12,6 +12,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class ReceiptService
@@ -540,9 +541,9 @@ class ReceiptService
             'customer_name' => 'nullable|string|max:255',
             'customer_address' => 'nullable|string',
             'customer_tax_id' => 'nullable|string|max:50',
-            'client_id' => 'nullable|exists:users,id',
+            'client_id' => 'nullable|integer|' . Rule::exists('users', 'id')->where('parent_id', $parentId),
             'client_location_id' => 'nullable|integer|exists:client_locations,id',
-            'invoice_new_id' => 'nullable|exists:invoice_new,id',
+            'invoice_new_id' => 'nullable|' . Rule::exists('invoice_new', 'id')->where('parent_id', $parentId),
             'book_no' => 'nullable|string|max:20',
             'ref_no' => 'nullable|string|max:50',
             'vat_included' => 'nullable|boolean',
@@ -550,7 +551,7 @@ class ReceiptService
             'period_end_date' => 'nullable|date',
             'groups' => 'required|array|min:1',
             'groups.*.description' => 'required|string',
-            'groups.*.invoice_new_id' => 'nullable|exists:invoice_new,id',
+            'groups.*.invoice_new_id' => 'nullable|' . Rule::exists('invoice_new', 'id')->where('parent_id', $parentId),
             'groups.*.children' => 'nullable|array',
             'groups.*.children.*.description' => 'required|string',
             'groups.*.children.*.quantity' => 'required|numeric|min:0.01',

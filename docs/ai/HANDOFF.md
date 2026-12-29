@@ -4,6 +4,14 @@
 
 ## รายการล่าสุด
 
+### 2026-12-29 — อนุมัติ: กล่องรออนุมัติ error 500 สำหรับผู้ใช้ที่ไม่ใช่เจ้าของบริษัท
+
+- **สถานะ** แก้แล้ว ไม่มี migration ขึ้น Dev พร้อม commit นี้ ยังไม่ขึ้น Production
+- **เหตุผล** `modules()` ใน [ApprovalService](../../docker-php-server/project/app/Services/ApprovalService.php) ไม่มีคีย์ `module` แต่การตรวจสิทธิ์ใช้คีย์นี้ owner และ super admin ข้ามการตรวจจึงไม่พบปัญหา ผู้ใช้อื่นเปิดกล่องหรือกดอนุมัติจากกล่องไม่ได้
+- **ผลกระทบ** ผู้ที่มีสิทธิ์อนุมัติตามโมดูล matrix หรือการมอบหมาย เริ่มใช้กล่องรวมได้จริง โมดูลใหม่ใน `modules()` ต้องใส่คีย์ `module` ให้ตรงกับชื่อคีย์หลัก
+- **การตรวจสอบ** [ApprovalInboxAuthorityTest](../../docker-php-server/project/tests/Feature/ApprovalInboxAuthorityTest.php) 4 เทสต์ ล้มกับโค้ดเดิมและผ่านกับโค้ดใหม่ ครอบคลุมสิทธิ์ matrix และการมอบหมาย ชุดการตลาดและ ThaiPdf ไม่มีเทสต์ล้ม เทสต์ HR ถูกข้ามเพราะไม่มีบัญชีทดสอบ `AuditReferenceIntegrityTest`, `HolidayPolicyTest` และ `ExampleTest` ใช้ `RefreshDatabase` เหมือนชุด Auth จึงล้าง `anupol_test` ให้สร้างฐานใหม่หลังรัน
+- **ทำต่อ** ให้ผู้มีสิทธิ์อนุมัติแต่ละแผนกลองใช้กล่องบน Dev ก่อนขึ้น Production
+
 ### 2026-12-29 — การตลาด: ลายเซ็นผู้บริหารไม่ขึ้นในสัญญาที่สร้างจากใบเสนอราคา
 
 - **สถานะ** ขึ้น Dev แล้วที่ `b16bef93` ไม่มี migration ยังไม่ขึ้น Production ไฟล์เดิมและฐานข้อมูล Dev ก่อนแก้อยู่ที่ `/root/backups/dev-pre-b16bef93`

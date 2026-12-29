@@ -45,6 +45,7 @@ class ApprovalService
 
         return self::$moduleCache = [
             'leave' => [
+                'module' => 'leave',
                 'label' => 'ใบลา',
                 'model' => Leave::class,
                 'status_column' => 'status',
@@ -61,6 +62,7 @@ class ApprovalService
                 'view_id' => 'encrypt',
             ],
             'reserve-money' => [
+                'module' => 'reserve-money',
                 'label' => 'ใบเงินสำรองจ่าย',
                 'model' => ReserveMoney::class,
                 'status_column' => 'status',
@@ -77,6 +79,7 @@ class ApprovalService
                 'view_id' => 'encrypt',
             ],
             'withdraw-money' => [
+                'module' => 'withdraw-money',
                 'label' => 'ใบเบิกเงิน',
                 'model' => WithdrawMoney::class,
                 'status_column' => 'status',
@@ -93,6 +96,7 @@ class ApprovalService
                 'view_id' => 'encrypt',
             ],
             'expense' => [
+                'module' => 'expense',
                 'label' => 'ค่าใช้จ่าย (คีย์มือ)',
                 'model' => Expense::class,
                 'status_column' => 'approval_status',
@@ -118,9 +122,9 @@ class ApprovalService
 
     public static function configForModel(Model $model): ?array
     {
-        foreach (static::modules() as $module => $config) {
+        foreach (static::modules() as $config) {
             if ($model instanceof $config['model']) {
-                return $config + ['module' => $module];
+                return $config;
             }
         }
 

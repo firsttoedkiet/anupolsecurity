@@ -2,6 +2,7 @@
 @include('partials.flatpickr-dmy-form-assets')
 @php
 use Collective\Html\FormFacade as Form;
+$isOpOrAdmin = \App\Services\Marketing\MarketingWorkflowLogService::isOperationsStaff(\Auth::user());
 @endphp
 @section('page-title')
     {{ __('สัญญาว่าจ้างรักษาความปลอดภัย') }}
@@ -95,11 +96,11 @@ use Collective\Html\FormFacade as Form;
                             <thead>
                                 <tr>
                                     <th style="width: 16%;">{{ __('เลขที่สัญญา') }}</th>
-                                    <th style="width: 36%;">{{ __('ผู้ว่าจ้าง') }}</th>
+                                    <th style="width: 30%;">{{ __('ผู้ว่าจ้าง') }}</th>
                                     <th style="width: 12%;">{{ __('วันที่ทำสัญญา') }}</th>
                                     <th style="width: 12%;">{{ __('วันสิ้นสุด') }}</th>
                                     <th style="width: 10%;">{{ __('สถานะ') }}</th>
-                                    <th style="width: 14%;">{{ __('Action') }}</th>
+                                    <th style="width: 20%;">{{ __('Action') }}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -128,16 +129,38 @@ use Collective\Html\FormFacade as Form;
                                             </span>
                                         </td>
                                         <td>
-                                            <a href="{{ route('security-employment-contract.show', encrypt($row->id)) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('View') }}"><i data-feather="eye"></i></a>
-                                            <a href="{{ route('security-employment-contract.print', encrypt($row->id)) }}" target="_blank" class="avtar avtar-xs btn-link-secondary" title="{{ __('Print') }}"><i data-feather="printer"></i></a>
-                                            @if (!$row->isPendingApproval() && !$row->isApprovalLocked() && Gate::check('edit security employment contract'))
-                                                <a href="{{ route('security-employment-contract.edit', encrypt($row->id)) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('Edit') }}"><i data-feather="edit"></i></a>
-                                            @endif
-                                            @if ($row->status === 'draft' && !$row->isPendingApproval() && !$row->isApprovalLocked() && Gate::check('delete security employment contract'))
-                                                {!! Form::open(['method' => 'DELETE', 'route' => ['security-employment-contract.destroy', encrypt($row->id)], 'class' => 'd-inline js-void-form']) !!}
-                                                <a href="#" class="avtar avtar-xs btn-link-danger confirm_dialog" title="{{ __('Delete') }}"><i data-feather="trash-2"></i></a>
-                                                {!! Form::close() !!}
-                                            @endif
+                                            <div class="d-flex flex-wrap align-items-center gap-1">
+                                                <a href="{{ route('security-employment-contract.show', encrypt($row->id)) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('View') }}"><i data-feather="eye"></i></a>
+                                                <a href="{{ route('security-employment-contract.print', encrypt($row->id)) }}" target="_blank" class="avtar avtar-xs btn-link-secondary" title="{{ __('Print') }}"><i data-feather="printer"></i></a>
+                                                @if (!$row->isPendingApproval() && !$row->isApprovalLocked() && Gate::check('edit security employment contract'))
+                                                    <a href="{{ route('security-employment-contract.edit', encrypt($row->id)) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('Edit') }}"><i data-feather="edit"></i></a>
+                                                @endif
+                                                @if ($row->status === 'draft' && !$row->isPendingApproval() && !$row->isApprovalLocked() && Gate::check('delete security employment contract'))
+                                                    {!! Form::open(['method' => 'DELETE', 'route' => ['security-employment-contract.destroy', encrypt($row->id)], 'class' => 'd-inline js-void-form']) !!}
+                                                    <a href="#" class="avtar avtar-xs btn-link-danger confirm_dialog" title="{{ __('Delete') }}"><i data-feather="trash-2"></i></a>
+                                                    {!! Form::close() !!}
+                                                @endif
+                                                @if ($isOpOrAdmin && ($row->customer_sign_status ?? '') === 'signed')
+                                                    @if (\Illuminate\Support\Facades\Route::has('operations.v24.contract.work.equipment'))
+                                                        <a href="{{ route('operations.v24.contract.work.equipment', $row->id) }}"
+                                                           class="btn btn-sm btn-warning text-dark rounded-pill py-0 px-2 d-inline-flex align-items-center gap-1"
+                                                           data-bs-toggle="tooltip"
+                                                           data-bs-placement="top"
+                                                           title="{{ __('เบิกอุปกรณ์') }}">
+                                                            <i class="ti ti-package"></i><span>{{ __('เบิกอุปกรณ์') }}</span>
+                                                        </a>
+                                                    @endif
+                                                    @if (\Illuminate\Support\Facades\Route::has('operations.v24.contract.work.manpower'))
+                                                        <a href="{{ route('operations.v24.contract.work.manpower', $row->id) }}"
+                                                           class="btn btn-sm btn-primary rounded-pill py-0 px-2 d-inline-flex align-items-center gap-1"
+                                                           data-bs-toggle="tooltip"
+                                                           data-bs-placement="top"
+                                                           title="{{ __('ขอกำลังพล') }}">
+                                                            <i class="ti ti-users"></i><span>{{ __('ขอกำลังพล') }}</span>
+                                                        </a>
+                                                    @endif
+                                                @endif
+                                            </div>
                                         </td>
                                     </tr>
                                 @empty

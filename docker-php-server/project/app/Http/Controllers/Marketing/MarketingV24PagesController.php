@@ -322,6 +322,10 @@ class MarketingV24PagesController extends Controller
     {
         $parentId = (int) parentId();
         $statusFilter = (string) $request->query('status', 'all');
+        $activeTab = (string) $request->query('tab', 'surveys');
+        if (!in_array($activeTab, ['surveys', 'handoffs'], true)) {
+            $activeTab = 'surveys';
+        }
 
         $query = SiteSurveyInfo::query()
             ->where('parent_id', $parentId)
@@ -341,10 +345,87 @@ class MarketingV24PagesController extends Controller
             ->pluck('total', 'status')
             ->toArray();
 
+        $pendingSurveyCount = (int) ($statusCounts['requested'] ?? 0) + (int) ($statusCounts['patrol_completed'] ?? 0);
+
+        $signedContracts = SecurityEmploymentContract::query()
+            ->where('parent_id', $parentId)
+            ->where('customer_sign_status', 'signed')
+            ->with(['items', 'quotation.siteSurvey', 'client.users'])
+            ->orderByDesc('signed_received_date')
+            ->orderByDesc('id')
+            ->limit(100)
+            ->get();
+
+        $contractIds = $signedContracts->pluck('id')->all();
+
+        $equByContract = $contractIds !== []
+            ? StockRequisition::query()
+                ->where('parent_id', $parentId)
+                ->whereIn('security_employment_contract_id', $contractIds)
+                ->orderByDesc('id')
+                ->get()
+                ->unique('security_employment_contract_id')
+                ->keyBy('security_employment_contract_id')
+            : collect();
+
+        $prByContract = $contractIds !== []
+            ? PersonnelRequest::query()
+                ->where('parent_id', $parentId)
+                ->whereIn('security_employment_contract_id', $contractIds)
+                ->orderByDesc('id')
+                ->get()
+                ->unique('security_employment_contract_id')
+                ->keyBy('security_employment_contract_id')
+            : collect();
+
+        $manpowerReadyByContract = ($contractIds !== [] && \Illuminate\Support\Facades\Schema::hasTable('marketing_workflow_logs'))
+            ? \App\Models\MarketingWorkflowLog::query()
+                ->where('parent_id', $parentId)
+                ->where('subject_type', 'contract')
+                ->where('action', 'manpower_internal_ready')
+                ->whereIn('subject_id', $contractIds)
+                ->get()
+                ->keyBy('subject_id')
+            : collect();
+
+        $handoffRows = $signedContracts->map(function (SecurityEmploymentContract $contract) use ($equByContract, $prByContract, $manpowerReadyByContract): array {
+            $linkedEqu = $equByContract->get($contract->id);
+            $linkedPr = $prByContract->get($contract->id);
+            $manpowerReady = $manpowerReadyByContract->has($contract->id);
+            $needsEqu = !$linkedEqu;
+            $needsManpower = !$linkedPr && !$manpowerReady;
+            $isPendingOp = $needsEqu || $needsManpower;
+
+            return [
+                'contract' => $contract,
+                'linkedEqu' => $linkedEqu,
+                'linkedPr' => $linkedPr,
+                'manpowerReady' => $manpowerReady,
+                'guardNeed' => $contract->requiredHeadcount($contract->quotation?->siteSurvey),
+                'needsEqu' => $needsEqu,
+                'needsManpower' => $needsManpower,
+                'isPendingOp' => $isPendingOp,
+            ];
+        })->sort(static function (array $a, array $b): int {
+            if ($a['isPendingOp'] !== $b['isPendingOp']) {
+                return $a['isPendingOp'] ? -1 : 1;
+            }
+
+            return ((int) $b['contract']->id) <=> ((int) $a['contract']->id);
+        })->values();
+
+        $pendingHandoffCount = $handoffRows->where('isPendingOp', true)->count();
+        $isOpOrAdmin = MarketingWorkflowLogService::isOperationsStaff(Auth::user());
+
         return view('marketing.v24.op-survey-index', [
             'surveys' => $surveys,
             'statusFilter' => $statusFilter,
             'statusCounts' => $statusCounts,
+            'activeTab' => $activeTab,
+            'handoffRows' => $handoffRows,
+            'pendingSurveyCount' => $pendingSurveyCount,
+            'pendingHandoffCount' => $pendingHandoffCount,
+            'isOpOrAdmin' => $isOpOrAdmin,
         ]);
     }
 

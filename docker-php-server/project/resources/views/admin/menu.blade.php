@@ -17,6 +17,48 @@
 
     // Patrol Work submenu exact child visibility (matches PatrolWorkController / PatrolWorkAssignmentController)
     $canShowOpSurveys = \Illuminate\Support\Facades\Route::has('operations.v24.surveys.index') && (Gate::check('manage op site survey') || $isOwnerOrSuperAdmin);
+    $canShowMkHandoffNav = \Illuminate\Support\Facades\Route::has('marketing.handoff.index') && (Gate::check('manage new site handoff') || $isOwnerOrSuperAdmin);
+    $isOpOrAdminMenu = \App\Services\Marketing\MarketingWorkflowLogService::isOperationsStaff(\Auth::user());
+    $navPendingOpHandoffs = 0;
+    if (($canShowOpSurveys || $canShowMkHandoffNav) && \Auth::check() && (\Auth::user()->type ?? '') !== 'super admin') {
+        try {
+            $opParentId = (int) parentId();
+            $signedContractIds = \App\Models\SecurityEmploymentContract::query()
+                ->where('parent_id', $opParentId)
+                ->where('customer_sign_status', 'signed')
+                ->pluck('id');
+            if ($signedContractIds->isNotEmpty()) {
+                $equContractIds = \App\Models\StockRequisition::query()
+                    ->where('parent_id', $opParentId)
+                    ->whereIn('security_employment_contract_id', $signedContractIds)
+                    ->pluck('security_employment_contract_id')
+                    ->flip();
+                $prContractIds = \App\Models\PersonnelRequest::query()
+                    ->where('parent_id', $opParentId)
+                    ->whereIn('security_employment_contract_id', $signedContractIds)
+                    ->pluck('security_employment_contract_id')
+                    ->flip();
+                $manpowerReadyIds = \Illuminate\Support\Facades\Schema::hasTable('marketing_workflow_logs')
+                    ? \App\Models\MarketingWorkflowLog::query()
+                        ->where('parent_id', $opParentId)
+                        ->where('subject_type', 'contract')
+                        ->where('action', 'manpower_internal_ready')
+                        ->whereIn('subject_id', $signedContractIds)
+                        ->pluck('subject_id')
+                        ->flip()
+                    : collect();
+                foreach ($signedContractIds as $cid) {
+                    $hasEqu = $equContractIds->has($cid);
+                    $hasManpower = $prContractIds->has($cid) || $manpowerReadyIds->has($cid);
+                    if (!$hasEqu || !$hasManpower) {
+                        $navPendingOpHandoffs++;
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            $navPendingOpHandoffs = 0;
+        }
+    }
     $canShowPatrolInbox = \Illuminate\Support\Facades\Route::has('marketing.workflow.patrol.inbox') && (Gate::check('manage patrol site survey') || $isOwnerOrSuperAdmin);
     $canShowPatrolAssignments = !$isPatrolOnlyMenu && (Gate::check('manage patrol work') || Gate::check('show patrol work') || Gate::check('create patrol work') || Gate::check('edit patrol work'));
     $canShowPatrolWorkIndex = Gate::check('manage patrol work') || Gate::check('show patrol work') || Gate::check('create patrol work');
@@ -223,10 +265,10 @@
                 </li>
                 @php
                     // ค่าตั้งต้น: ใช้ร่วมกันนอก branch (super admin ไม่ได้เข้า @else ด้านล่าง)
-                    $isPatrolOnlyMenu = false;
-                    $navPendingOpSurveys = 0;
-                    $navPendingPatrolSurveys = 0;
-                    $navPendingMkWorkspace = 0;
+                    $isPatrolOnlyMenu = $isPatrolOnlyMenu ?? false;
+                    $navPendingOpSurveys = $navPendingOpSurveys ?? 0;
+                    $navPendingPatrolSurveys = $navPendingPatrolSurveys ?? 0;
+                    $navPendingMkWorkspace = $navPendingMkWorkspace ?? 0;
                 @endphp
                 @if (\Auth::user()->type == 'super admin')
                     @if (Gate::check('manage user'))
@@ -516,11 +558,14 @@
                             </a>
                             <ul class="pc-submenu" style="display: {{ $patrolWorkMenuOpen ? 'block' : 'none' }}">
                                 @if ($canShowOpSurveys)
+                                    @php
+                                        $navOpHubBadge = (int) $navPendingOpSurveys + (int) $navPendingOpHandoffs;
+                                    @endphp
                                     <li class="pc-item {{ in_array($routeName, ['operations.v24.surveys.index', 'operations.v24.surveys.show'], true) ? 'active' : '' }}">
                                         <a class="pc-link d-flex justify-content-between align-items-center" href="{{ route('operations.v24.surveys.index') }}">
-                                            <span>{{ __('คำขอสำรวจหน้างาน') }}</span>
-                                            @if ($navPendingOpSurveys > 0)
-                                                <span class="badge bg-danger rounded-pill ms-1">{{ $navPendingOpSurveys }}</span>
+                                            <span>{{ __('ศูนย์งานฝ่ายปฏิบัติการ') }}</span>
+                                            @if ($navOpHubBadge > 0)
+                                                <span class="badge bg-danger rounded-pill ms-1">{{ $navOpHubBadge }}</span>
                                             @endif
                                         </a>
                                     </li>
@@ -1096,7 +1141,12 @@
                                 @endif
                                 @if ($canShowMkHandoff)
                                     <li class="pc-item {{ ($routeName ?? '') === 'marketing.handoff.index' ? 'active' : '' }}">
-                                        <a class="pc-link" href="{{ route('marketing.handoff.index') }}">{{ __('ส่งต่อเปิดหน่วยงานใหม่') }}</a>
+                                        <a class="pc-link d-flex justify-content-between align-items-center" href="{{ route('marketing.handoff.index') }}">
+                                            <span>{{ __('ส่งต่อเปิดหน่วยงานใหม่') }}</span>
+                                            @if ($isOpOrAdminMenu && $navPendingOpHandoffs > 0)
+                                                <span class="badge bg-danger rounded-pill ms-1">{{ $navPendingOpHandoffs }}</span>
+                                            @endif
+                                        </a>
                                     </li>
                                 @endif
                                 @if ($canShowMkWebsiteQuote)

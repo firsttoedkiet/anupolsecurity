@@ -11,7 +11,10 @@
 @endsection
 
 @section('content')
-    @php $canOperateSurvey = \App\Services\Marketing\MarketingWorkflowLogService::isOperationsStaff(auth()->user()); @endphp
+    @php
+        $canOperateSurvey = \App\Services\Marketing\MarketingWorkflowLogService::isOperationsStaff(auth()->user());
+        $isOpOrAdmin = $canOperateSurvey;
+    @endphp
 <style>
     .mkt-sticky-table-wrap {
         max-height: 62vh;
@@ -129,6 +132,11 @@
                     </select>
                 </div>
                 <div class="col-md-5 d-flex gap-2 flex-wrap justify-content-md-end">
+                    @if ($isOpOrAdmin && \Illuminate\Support\Facades\Route::has('operations.v24.surveys.index'))
+                        <a href="{{ route('operations.v24.surveys.index', ['tab' => 'handoffs']) }}" class="btn mkt-btn-navy">
+                            <i class="ti ti-building-community"></i>{{ __('ศูนย์งานเปิดหน่วยงาน (OP)') }}
+                        </a>
+                    @endif
                     @if (\Illuminate\Support\Facades\Route::has('stock-requisition.new-site-check'))
                         <a href="{{ route('stock-requisition.new-site-check') }}" class="btn mkt-btn-ghost">
                             <i class="ti ti-package"></i>{{ __('ตรวจสต็อกคลังสินค้า') }}
@@ -232,6 +240,26 @@
                                         </td>
                                         <td class="text-end">
                                             <div class="mkt-actions">
+                                                @if ($isOpOrAdmin && $contract && ($contract->customer_sign_status ?? '') === 'signed')
+                                                    @if (\Illuminate\Support\Facades\Route::has('operations.v24.contract.work.equipment'))
+                                                        <a href="{{ route('operations.v24.contract.work.equipment', $contract->id) }}"
+                                                           class="btn btn-sm btn-warning text-dark py-1 px-2"
+                                                           data-bs-toggle="tooltip"
+                                                           data-bs-placement="top"
+                                                           title="{{ __('เบิกอุปกรณ์') }}">
+                                                            <i class="ti ti-package"></i> {{ __('เบิกอุปกรณ์') }}
+                                                        </a>
+                                                    @endif
+                                                    @if (\Illuminate\Support\Facades\Route::has('operations.v24.contract.work.manpower'))
+                                                        <a href="{{ route('operations.v24.contract.work.manpower', $contract->id) }}"
+                                                           class="btn btn-sm mkt-btn-navy py-1 px-2"
+                                                           data-bs-toggle="tooltip"
+                                                           data-bs-placement="top"
+                                                           title="{{ __('ขอกำลังพล') }}">
+                                                            <i class="ti ti-users"></i> {{ __('ขอกำลังพล') }}
+                                                        </a>
+                                                    @endif
+                                                @endif
                                                 @if ($contract && $contract->status !== 'published' && $contract->canOpenSite())
                                                     <form method="POST" action="{{ route('security-employment-contract.confirm-open-site', $contract->id) }}" class="d-inline">
                                                         @csrf

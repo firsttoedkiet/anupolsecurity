@@ -437,4 +437,33 @@ class MarketingWorkflowRoleGuardTest extends TestCase
         $this->actingAs($this->users['op'])->post(route('marketing.workflow.survey.op-review', $late->id), ['decision' => 'approve'])->assertSessionHas('success');
         $this->assertNull($quotation->fresh()->site_survey_info_id);
     }
+
+    public function test_operations_action_hub_handoffs_tab_shows_signed_contract_and_work_links(): void
+    {
+        $contract = $this->signedContract();
+
+        $this->actingAs($this->users['op'])
+            ->get(route('operations.v24.surveys.index', ['tab' => 'handoffs']))
+            ->assertOk()
+            ->assertSee($contract->contract_no)
+            ->assertSee(route('operations.v24.contract.work.equipment', $contract->id), false)
+            ->assertSee(route('operations.v24.contract.work.manpower', $contract->id), false);
+    }
+
+    public function test_client_cannot_access_operations_action_hub_handoffs_tab(): void
+    {
+        $clientUser = User::where('type', 'client')->where('is_active', 1)->first()
+            ?? User::forceCreate([
+                'name' => 'Test Client',
+                'email' => 'test.client.' . uniqid() . '@anupol.local',
+                'password' => bcrypt('password'),
+                'type' => 'client',
+                'parent_id' => $this->users['mk']->parent_id,
+                'is_active' => 1,
+            ]);
+
+        $this->actingAs($clientUser)
+            ->get(route('operations.v24.surveys.index', ['tab' => 'handoffs']))
+            ->assertForbidden();
+    }
 }

@@ -215,7 +215,7 @@
                                                 <td class="text-center wh-num">{{ $req->items?->count() ?? 0 }}</td>
                                                 <td>
                                                     <span class="badge bg-{{ $reqBadge }}">
-                                                        {{ __(\App\Models\StockRequisition::$statuses[$req->status] ?? $req->status) }}
+                                                        {{ $req->statusLabel() }}
                                                     </span>
                                                     @if (in_array($req->status, ['submitted', 'pending'], true) && $req->stock_ready_notified_at)
                                                         <span class="badge bg-success ms-1">{{ __('ของเข้าแล้ว รอพิจารณา') }}</span>

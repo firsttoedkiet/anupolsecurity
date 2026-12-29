@@ -83,30 +83,30 @@
         <tr>
             <td style="border: none; width: 33%; text-align: center; vertical-align: top;">
                 <strong>{{ __('Proposer') }}</strong><br>
+                @php $approval = \App\Services\Marketing\ApproverSignatureService::approval($quotation, 'proposer'); @endphp
                 @if($p1 = $qPdfSigPath($quotation->sign_proposer ?? null))
                     <div class="signature-line">
                         <img src="data:image/png;base64,{{ base64_encode(file_get_contents($p1)) }}" alt="" class="signature-image">
                     </div>
                 @else
-                    <div class="signature-line"></div>
+                    <div class="signature-line" style="padding-top: 20px; min-height: 22px;">{{ $approval['name'] ?? '' }}</div>
                 @endif
-                @php $stamped = \App\Services\Marketing\ApproverSignatureService::isStamped($quotation->sign_proposer); @endphp
-                ({{ $stamped ? ($quotation->mkManagerReviewer?->name ?? '______________________') : '______________________' }})<br>
+                ({{ $approval['name'] ?? '______________________' }})<br>
                 {{ __('Sales Manager') }}<br>
-                วันที่ {{ $stamped ? dateFormatThaiBuddhist($quotation->mk_manager_reviewed_at) : '______________________' }}
+                วันที่ {{ $approval ? dateFormatThaiBuddhist($approval['at']) : '______________________' }}
             </td>
             <td style="border: none; width: 33%; text-align: center; vertical-align: top;">
                 <strong>{{ __('Managing Director') }}</strong><br>
+                @php $approval = \App\Services\Marketing\ApproverSignatureService::approval($quotation, 'managing_director'); @endphp
                 @if($p2 = $qPdfSigPath($quotation->sign_managing_director ?? null))
                     <div class="signature-line">
                         <img src="data:image/png;base64,{{ base64_encode(file_get_contents($p2)) }}" alt="" class="signature-image">
                     </div>
                 @else
-                    <div class="signature-line"></div>
+                    <div class="signature-line" style="padding-top: 20px; min-height: 22px;">{{ $approval['name'] ?? '' }}</div>
                 @endif
-                @php $stamped = \App\Services\Marketing\ApproverSignatureService::isStamped($quotation->sign_managing_director); @endphp
-                ({{ $stamped ? ($quotation->executiveReviewer?->name ?? '______________________') : '______________________' }})<br>
-                วันที่ {{ $stamped ? dateFormatThaiBuddhist($quotation->executive_reviewed_at) : '______________________' }}
+                ({{ $approval['name'] ?? '______________________' }})<br>
+                วันที่ {{ $approval ? dateFormatThaiBuddhist($approval['at']) : '______________________' }}
             </td>
             <td style="border: none; width: 33%; text-align: center; vertical-align: top;">
                 <strong>{{ __('Approved to proceed according to this quotation document') }}</strong><br>

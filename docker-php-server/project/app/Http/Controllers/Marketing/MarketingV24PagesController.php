@@ -392,7 +392,7 @@ class MarketingV24PagesController extends Controller
             $linkedEqu = $equByContract->get($contract->id);
             $linkedPr = $prByContract->get($contract->id);
             $manpowerReady = $manpowerReadyByContract->has($contract->id);
-            $needsEqu = !$linkedEqu;
+            $needsEqu = !$linkedEqu || $linkedEqu->isContractDraft();
             $needsManpower = !$linkedPr && !$manpowerReady;
             $isPendingOp = $needsEqu || $needsManpower;
 
@@ -698,7 +698,7 @@ class MarketingV24PagesController extends Controller
             ->with(['items.stockItem', 'warehouse'])
             ->first();
 
-        if (!$linkedEqu) {
+        if (!$linkedEqu || $linkedEqu->isContractDraft()) {
             abort_unless(\App\Services\Marketing\MarketingWorkflowLogService::isOperationsStaff(Auth::user()), 403, __('เฉพาะฝ่ายปฏิบัติการเท่านั้นที่ทำขั้นตอนนี้ได้'));
             if ($contract->customer_sign_status !== 'signed') {
                 return redirect()->route('marketing.v24.contract.show', $contract->id)
@@ -739,74 +739,25 @@ class MarketingV24PagesController extends Controller
     }
 
     /**
-     * Auto-pull equipment rows from:
-     * 1) Existing StockRequisition items
-     * 2) Structured equipment_items selected by Patrol on SiteSurveyInfo
-     * 3) Parsed equipment_notes text from SiteSurveyInfo (e.g. "วิทยุสื่อสาร 4 เครื่อง, เสื้อจราจร 4 ตัว") with fuzzy Warehouse match
+     * แถวของใบเบิกในหน้าสัญญา: ใช้ใบเบิกที่มีอยู่ก่อน ถ้ายังไม่มีดึงจากใบสำรวจหน้างาน
+     * ร่างที่การตลาดส่งมาจะแสดงของในใบสำรวจที่ยังจับคู่กับคลังไม่ได้ด้วย ให้ฝ่ายปฏิบัติการเลือกเอง
      */
     private function buildPrefilledEquipmentRows(?StockRequisition $linkedEqu, ?SiteSurveyInfo $survey, $stockItems): array
     {
-        if ($linkedEqu && $linkedEqu->items && $linkedEqu->items->isNotEmpty()) {
-            return $linkedEqu->items->map(fn ($ei) => [
-                'stock_item_id' => (int) $ei->stock_item_id,
-                'quantity' => (int) $ei->quantity,
-                'unit' => (string) ($ei->unit ?: 'ชิ้น'),
-                'remark' => (string) ($ei->remark ?? ''),
-            ])->values()->all();
+        $fromSurvey = app(\App\Services\Marketing\SurveyEquipmentRows::class)->for($survey, $stockItems);
+        if (!$linkedEqu || ($linkedEqu->isContractDraft() && $linkedEqu->items->isEmpty())) {
+            return $fromSurvey;
         }
 
-        if ($survey && !empty($survey->equipment_items) && is_array($survey->equipment_items)) {
-            $rows = [];
-            foreach ($survey->equipment_items as $it) {
-                $rows[] = [
-                    'stock_item_id' => !empty($it['stock_item_id']) ? (int) $it['stock_item_id'] : null,
-                    'quantity' => max(1, (int) ($it['quantity'] ?? 1)),
-                    'unit' => (string) ($it['unit'] ?? 'ชิ้น'),
-                    'remark' => (string) ($it['name'] ?? 'ดึงจากใบสำรวจ'),
-                ];
-            }
-            if (!empty($rows)) {
-                return $rows;
-            }
-        }
+        $rows = $linkedEqu->items->map(fn ($ei) => [
+            'stock_item_id' => (int) $ei->stock_item_id,
+            'quantity' => (int) $ei->quantity,
+            'unit' => (string) ($ei->unit ?: 'ชิ้น'),
+            'remark' => (string) ($ei->remark ?? ''),
+        ])->values()->all();
 
-        $raw = trim((string) ($survey?->equipment_notes ?? ''));
-        if ($raw === '') {
-            return [];
-        }
-
-        $parts = array_values(array_filter(array_map('trim', preg_split('/[,;\n]+/', $raw))));
-        $rows = [];
-        foreach ($parts as $part) {
-            $qty = 1;
-            $unit = 'ชิ้น';
-            $nameOnly = $part;
-            if (preg_match('/^(.*?)\s+(\d+)\s*([^\d\s]*)$/u', $part, $m)) {
-                $nameOnly = trim($m[1]);
-                $qty = max(1, (int) $m[2]);
-                if (trim($m[3]) !== '') {
-                    $unit = trim($m[3]);
-                }
-            }
-
-            $matchedId = null;
-            $needle = mb_strtolower($nameOnly);
-            foreach ($stockItems as $si) {
-                $siName = mb_strtolower((string) $si->name);
-                if ($needle !== '' && (str_contains($siName, $needle) || str_contains($needle, $siName))) {
-                    $matchedId = (int) $si->id;
-                    break;
-                }
-            }
-
-            $rows[] = [
-                'stock_item_id' => $matchedId,
-                'quantity' => $qty,
-                'unit' => $unit,
-                'remark' => 'จากใบสำรวจ: ' . $part,
-            ];
-        }
-
-        return $rows;
+        return $linkedEqu->isContractDraft()
+            ? array_merge($rows, array_values(array_filter($fromSurvey, fn ($row) => empty($row['stock_item_id']))))
+            : $rows;
     }
 }

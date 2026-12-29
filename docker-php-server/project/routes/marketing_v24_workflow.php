@@ -95,6 +95,8 @@ Route::middleware(['auth', 'XSS', 'staff'])->prefix('marketing/workflow')->name(
         ->name('contract.handoff-hr');
     Route::post('contract/{id}/manpower-internal-ready', [MarketingWorkflowController::class, 'confirmInternalManpower'])
         ->name('contract.manpower-internal-ready');
+    Route::post('contract/{id}/handoff-equipment-draft', [MarketingWorkflowController::class, 'handoffEquipmentDraftToOp'])
+        ->name('contract.handoff-equipment-draft');
     Route::post('contract/{id}/handoff-equipment', [MarketingWorkflowController::class, 'handoffEquipmentToWarehouse'])
         ->name('contract.handoff-equipment');
 });

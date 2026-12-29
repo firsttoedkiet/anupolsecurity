@@ -216,6 +216,7 @@ Route::group(
 
         Route::post('settings/twilio', [SettingController::class, 'twilio'])->name('setting.twilio');
         Route::post('settings/contract', [SettingController::class, 'Contract'])->name('setting.contract');
+        Route::post('settings/warehouse', [SettingController::class, 'warehouseData'])->name('setting.warehouse');
         Route::post('settings/marketing', [SettingController::class, 'marketingData'])->name('setting.marketing');
 
         //-------------------------------Role & Permissions-------------------------------------------
@@ -453,6 +454,7 @@ Route::group(
         Route::post('stock-count/{id}/hold-adjustment', [\App\Http\Controllers\WarehouseE2eController::class, 'holdStockCountAdjustment'])->name('stock-count.hold-adjustment');
         Route::post('stock-count/{id}/resume-hold', [\App\Http\Controllers\WarehouseE2eController::class, 'resumeStockCountFromHold'])->name('stock-count.resume-hold');
         // Warehouse Wave 4 & Wave 6 E2E Flow Routes (Flow 01-04)
+        Route::post('stock-requisition/{id}/staff-approve', [\App\Http\Controllers\WarehouseE2eController::class, 'staffApproveRequisition'])->name('stock-requisition.staff-approve');
         Route::post('stock-requisition/{id}/head-approve', [\App\Http\Controllers\WarehouseE2eController::class, 'headApproveRequisition'])->name('stock-requisition.head-approve');
         Route::post('stock-requisition/{id}/executive-approve', [\App\Http\Controllers\WarehouseE2eController::class, 'executiveApproveRequisition'])->name('stock-requisition.executive-approve');
         Route::post('stock-requisition/{id}/confirm-receipt', [\App\Http\Controllers\WarehouseE2eController::class, 'confirmReceiptRequisition'])->name('stock-requisition.confirm-receipt');

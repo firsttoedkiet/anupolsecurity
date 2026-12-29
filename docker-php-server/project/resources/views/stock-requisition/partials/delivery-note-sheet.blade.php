@@ -1,14 +1,16 @@
 {{-- Flow 01 "เตรียมอุปกรณ์และใบส่งมอบ": แผ่นใบเบิกพร้อมลายเซ็นผู้อนุมัติพิมพ์ต่อท้ายแผ่นนี้ --}}
 @php
     $isIssued = $req->disbursed_at !== null;
-    $dnSigners = [
-        ['label' => __('หัวหน้าคลัง (ผู้อนุมัติ)'), 'path' => $req->head_signature, 'name' => $req->headApprover?->name, 'at' => $req->head_approved_at],
-    ];
-    if ($req->requires_executive_approval || $req->executive_approved_by) {
-        $dnSigners[] = ['label' => __('ผู้บริหาร (ผู้อนุมัติ)'), 'path' => $req->executive_signature, 'name' => $req->executiveApprover?->name, 'at' => $req->executive_approved_at];
+    $reqSigners = app(\App\Services\Warehouse\RequisitionSigners::class)->for($req);
+    $dnSigners = [];
+    if (isset($reqSigners['head'])) {
+        $dnSigners[] = array_merge($reqSigners['head'], ['label' => __('หัวหน้าคลัง (ผู้อนุมัติ)')]);
     }
-    $dnSigners[] = ['label' => __('ผู้ส่งมอบ'), 'path' => null, 'name' => $req->disburser?->name, 'at' => $req->disbursed_at];
-    $dnSigners[] = ['label' => __('ผู้รับของ'), 'path' => null, 'name' => $req->receiver?->name ?? $req->requester_name, 'at' => $req->received_at];
+    if (isset($reqSigners['executive'])) {
+        $dnSigners[] = array_merge($reqSigners['executive'], ['label' => __('ผู้บริหาร (ผู้อนุมัติ)')]);
+    }
+    $dnSigners[] = array_merge($reqSigners['disburser'], ['label' => __('ผู้ส่งมอบ')]);
+    $dnSigners[] = ['label' => __('ผู้รับของ'), 'src' => null, 'name' => $req->receiver?->name ?? $req->requester_name, 'at' => $req->received_at];
 @endphp
 <div class="sr-page" style="page-break-after: always; break-after: page;">
     @include('partials.print-company-letterhead', ['letterheadRowClass' => 'row align-items-start mb-2 pb-2 print-header'])

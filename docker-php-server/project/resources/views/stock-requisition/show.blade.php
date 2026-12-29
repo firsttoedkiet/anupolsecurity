@@ -13,8 +13,6 @@
 @section('content')
     @php
         $access = app(\App\Services\StockRequisitionAccess::class);
-        $sigSvc = app(\App\Services\StockRequisitionSignatureImageService::class);
-        $hasAllSigs = $sigSvc->hasAllSignatures($req);
         $safectClientUserId = null;
         $affTrim = trim((string) ($req->requester_affiliation ?? ''));
         if ($affTrim !== '') {
@@ -50,7 +48,7 @@
                                 };
                             @endphp
                             <span class="badge bg-{{ $reqStatusBadge }}">
-                                {{ __(\App\Models\StockRequisition::$statuses[$req->status] ?? $req->status) }}
+                                {{ $req->statusLabel() }}
                             </span>
                             @if (in_array($req->status, ['submitted', 'pending'], true) && $req->stock_ready_notified_at)
                                 <span class="badge bg-success ms-1">{{ __('ของเข้าแล้ว รอพิจารณา') }}</span>
@@ -91,44 +89,40 @@
                     </div>
                 </div>
                 <div class="card-body">
-                    {{-- Flow 01: 2-Tier Approval Stepper & Status Strip --}}
+                    {{-- Flow 01: 3-Tier Approval Stepper & Status Strip --}}
                     @php
                         $reqBillingType = $req->billing_type ?? (($req->is_payroll_deductible ?? ($req->purpose !== 'new_unit')) ? 'chargeable' : 'no_charge');
                         $reqPayrollStatus = $req->payroll_deduction_status ?? ($req->payroll_notified_at ? 'deducted' : 'none');
                         $reqNeedsExec = (bool) ($req->requires_executive_approval ?? false) || $req->status === 'pending_executive_approval' || !empty($req->executive_approved_at);
                         $reqStage = match ($req->status) {
                             'draft' => 0,
-                            'pending', 'submitted' => 1,
-                            'pending_executive_approval' => 2,
-                            'approved' => 3,
-                            'partially_disbursed', 'disbursed' => 4,
-                            'completed' => 5,
+                            'pending', 'submitted' => $req->warehouse_checked_at === null ? 1 : 2,
+                            'pending_executive_approval' => 3,
+                            'approved' => 4,
+                            'partially_disbursed', 'disbursed' => 5,
+                            'completed' => 6,
                             'rejected' => -1,
                             default => 1,
                         };
+                        // ขั้นที่ใบนี้ต้องผ่าน เรียงตามลำดับ [ลำดับสถานะ, ชื่อขั้น]
+                        $reqSteps = array_values(array_filter([
+                            [1, __('เจ้าหน้าที่คลังตรวจ')],
+                            [2, __('หัวหน้าคลังอนุมัติ')],
+                            $reqNeedsExec ? [3, __('ผู้บริหารอนุมัติ')] : null,
+                            [4, __('จัดส่งสินค้า')],
+                            [5, __('ยืนยันรับสำเร็จ')],
+                        ]));
                     @endphp
                     <div class="wh-stepper mb-3">
                         <div class="wh-step {{ $reqStage >= 1 ? 'is-done' : ($reqStage === 0 ? 'is-active' : 'is-alert') }}">
                             <span class="wh-step-dot">1</span>{{ __('ส่งคำขอ') }}
                         </div>
-                        <span class="wh-step-sep"></span>
-                        <div class="wh-step {{ $reqStage >= 2 || ($reqStage >= 3 && !$reqNeedsExec) ? 'is-done' : ($reqStage === 1 ? 'is-active' : ($reqStage === -1 ? 'is-alert' : '')) }}">
-                            <span class="wh-step-dot">2</span>{{ __('หัวหน้าคลังอนุมัติ') }}
-                        </div>
-                        @if ($reqNeedsExec)
+                        @foreach ($reqSteps as $stepIdx => [$stepStage, $stepLabel])
                             <span class="wh-step-sep"></span>
-                            <div class="wh-step {{ $reqStage >= 3 ? 'is-done' : ($reqStage === 2 ? 'is-active' : '') }}">
-                                <span class="wh-step-dot">3</span>{{ __('ผู้บริหารอนุมัติ (เกินวงเงิน)') }}
+                            <div class="wh-step {{ $reqStage > $stepStage ? 'is-done' : ($reqStage === $stepStage ? 'is-active' : '') }}">
+                                <span class="wh-step-dot">{{ $stepIdx + 2 }}</span>{{ $stepLabel }}
                             </div>
-                        @endif
-                        <span class="wh-step-sep"></span>
-                        <div class="wh-step {{ $reqStage >= 4 ? 'is-done' : ($reqStage === 3 ? 'is-active' : '') }}">
-                            <span class="wh-step-dot">{{ $reqNeedsExec ? 4 : 3 }}</span>{{ __('จัดส่งสินค้า') }}
-                        </div>
-                        <span class="wh-step-sep"></span>
-                        <div class="wh-step {{ $reqStage >= 5 ? 'is-done' : ($reqStage === 4 ? 'is-active' : '') }}">
-                            <span class="wh-step-dot">{{ $reqNeedsExec ? 5 : 4 }}</span>{{ __('ยืนยันรับสำเร็จ') }}
-                        </div>
+                        @endforeach
                     </div>
 
                     <div class="wh-summary-strip mb-3">
@@ -160,7 +154,7 @@
                             <div class="wh-kv-label">{{ __('สถานะใบเบิก') }}</div>
                             <div class="wh-kv-value">
                                 <span class="badge bg-{{ $reqStatusBadge }}">
-                                    {{ __(\App\Models\StockRequisition::$statuses[$req->status] ?? $req->status) }}
+                                    {{ $req->statusLabel() }}
                                 </span>
                             </div>
                         </div>
@@ -191,34 +185,6 @@
                             <strong>{{ __('หลักฐานการรับสินค้า') }}:</strong>
                             <a href="{{ Storage::url('upload/stock-requisition/' . $req->received_attachment) }}" target="_blank" class="ms-2"><i class="ti ti-file"></i> {{ __('ดูไฟล์') }}</a>
                         </div>
-                    @endif
-
-                    @if ($req->status === 'submitted' && Gate::check('edit stock requisition'))
-                    <div class="card border mb-3">
-                        <div class="card-header py-2"><h6 class="mb-0">{{ __('ลายเซ็นในเอกสาร') }}</h6></div>
-                        <div class="card-body">
-                            <p class="text-muted small">{{ __('ลายเซ็น 3 ช่อง (ผู้เบิก, ผู้บันทึก, ผู้อนุมัติจ่าย) — ผู้มีสิทธิ์จ่ายสินค้าสามารถจ่ายสินค้าได้ทันทีแม้ยังไม่ครบทั้ง 3 ช่อง') }}</p>
-                            {{ \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['stock-requisition.signatures', encrypt($req->id)], 'id' => 'stock-requisition-sig-form']) }}
-                            <div class="row g-3">
-                                <div class="col-md-4">
-                                    <label class="form-label small">{{ __('ผู้เบิก') }}</label>
-                                    @include('partials.signature-pad-inline', ['roleKey' => 'requester', 'existingPath' => $req->requester_signature])
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label small">{{ __('ผู้บันทึก') }}</label>
-                                    @include('partials.signature-pad-inline', ['roleKey' => 'recorder', 'existingPath' => $req->recorder_signature])
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label small">{{ __('ผู้อนุมัติจ่าย') }}</label>
-                                    @include('partials.signature-pad-inline', ['roleKey' => 'approver_disburse', 'existingPath' => $req->approver_disburse_signature])
-                                </div>
-                            </div>
-                            <div class="mt-3">
-                                {{ \Collective\Html\FormFacade::submit(__('บันทึกลายเซ็น'), ['class' => 'btn btn-primary btn-sm']) }}
-                            </div>
-                            {{ \Collective\Html\FormFacade::close() }}
-                        </div>
-                    </div>
                     @endif
 
                     <table class="table table-bordered mt-3">
@@ -265,6 +231,36 @@
                             </tr>
                         </tfoot>
                     </table>
+
+                    {{-- ลายเซ็นของผู้ทำรายการจริง ดึงจากโปรไฟล์อัตโนมัติ --}}
+                    <div class="table-responsive" id="requisition-signers">
+                        <table class="table table-bordered text-center align-middle mb-3">
+                            <thead class="table-light">
+                                <tr>
+                                    @foreach ($signers as $signer)
+                                        <th>{{ $signer['label'] }}</th>
+                                    @endforeach
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    @foreach ($signers as $signer)
+                                        <td>
+                                            <div class="d-flex align-items-center justify-content-center" style="min-height: 56px;">
+                                                @if ($signer['src'])
+                                                    <img src="{{ $signer['src'] }}" alt="{{ $signer['label'] }}" style="max-height: 56px; max-width: 100%;">
+                                                @elseif ($signer['text'])
+                                                    <span class="fw-semibold">{{ $signer['text'] }}</span>
+                                                @endif
+                                            </div>
+                                            <div class="small">{{ $signer['name'] ?? '-' }}</div>
+                                            <div class="small text-muted">{{ $signer['at'] ? btDate($signer['at'], 'd/m/Y') : '-' }}</div>
+                                        </td>
+                                    @endforeach
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
 
                     @if ($req->relationLoaded('receipts') && $req->receipts->isNotEmpty())
                         <div class="card border mt-3 mb-3">
@@ -342,6 +338,9 @@
                                     </div>
                                 </div>
                             @endif
+                            @if ($req->warehouse_check_note)
+                                <p class="mb-1"><strong>{{ __('หมายเหตุการตรวจ (เจ้าหน้าที่คลัง)') }}:</strong> {{ $req->warehouse_check_note }}</p>
+                            @endif
                             @if ($req->head_approval_note)
                                 <p class="mb-1"><strong>{{ __('เหตุผลการอนุมัติ (หัวหน้าคลัง)') }}:</strong> {{ $req->head_approval_note }}</p>
                             @endif
@@ -362,10 +361,15 @@
                         $isReqMaker = ((int) $req->created_by === (int) Auth::id()) || ((int) $req->requester_id === (int) Auth::id());
                         $isRequester = (int) $req->requester_id === (int) Auth::id();
                         $isDisburser = $req->disbursed_by !== null && (int) $req->disbursed_by === (int) Auth::id();
-                        $canApproveReq = $currentUser->can('approve stock requisition') && !$isReqMaker;
-                        $canExecutiveApproveReq = $currentUser->can('executive approve stock requisition') && !$isReqMaker
-                            && (int) $req->head_approved_by !== (int) Auth::id();
-                        $canDisburseReq = $currentUser->can('disburse stock requisition') || $currentUser->can('manage stock');
+                        // เห็นปุ่มเฉพาะขั้นของตัวเอง: เจ้าหน้าที่คลัง → หัวหน้าคลัง → ผู้บริหาร
+                        $approveTier = $access->canDecide($currentUser, $req) ? $req->approvalStage() : null;
+                        $approveTierLabel = match ($approveTier) {
+                            'staff' => __('เจ้าหน้าที่คลังอนุมัติ'),
+                            'head' => __('หัวหน้าคลังอนุมัติ'),
+                            'executive' => __('ผู้บริหารอนุมัติ'),
+                            default => null,
+                        };
+                        $canDisburseReq = $access->canDisburse($currentUser);
                         $canIssueReq = in_array($req->status, ['approved', 'partially_disbursed'], true) && $canDisburseReq && !$isReqMaker;
                         $canCheckDiscrepancy = $req->needsDiscrepancyCheck() && $canDisburseReq
                             && !in_array((int) Auth::id(), [(int) $req->requester_id, (int) $req->discrepancy_reported_by], true);
@@ -374,10 +378,8 @@
                         $canActOnReceiptWeb = ($isRequester || $currentUser->can('manage stock requisition')) && !$isDisburser;
                         $canConfirmReceiptWeb = $req->awaitsReceiptConfirmation() && $canActOnReceiptWeb;
                         $canReportDiscrepancyWeb = $canConfirmReceiptWeb;
-                        $canRejectReqWeb = (in_array($req->status, ['draft', 'pending', 'submitted'], true) && $canApproveReq)
-                            || ($req->status === 'pending_executive_approval' && $canExecutiveApproveReq);
-                        $hasPrimaryActions = (in_array($req->status, ['pending', 'submitted'], true) && $canApproveReq)
-                            || ($req->status === 'pending_executive_approval' && $canExecutiveApproveReq)
+                        $canRejectReqWeb = $approveTier !== null;
+                        $hasPrimaryActions = $approveTier !== null
                             || $canIssueReq
                             || $canConfirmReceiptWeb
                             || (in_array($req->discrepancy_status, ['reported', 'open'], true) && $canDisburseReq);
@@ -394,14 +396,9 @@
                     @if ($hasPrimaryActions || $hasSecondaryActions)
                     <div class="wh-action-dock">
                         <div class="wh-action-dock-group">
-                            @if (in_array($req->status, ['pending', 'submitted'], true) && $canApproveReq)
+                            @if ($approveTier)
                                 <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#approveReqModal">
-                                    <i class="ti ti-check me-1"></i>{{ __('หัวหน้าคลังอนุมัติ') }}
-                                </button>
-                            @endif
-                            @if ($req->status === 'pending_executive_approval' && $canExecutiveApproveReq)
-                                <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#approveReqModal">
-                                    <i class="ti ti-shield-check me-1"></i>{{ __('ผู้บริหารอนุมัติ') }}
+                                    <i class="ti ti-check me-1"></i>{{ $approveTierLabel }}
                                 </button>
                             @endif
                             @if ($canIssueReq)
@@ -452,11 +449,6 @@
         </div>
     </div>
 
-    @php
-        $approveTier = in_array($req->status, ['pending', 'submitted'], true) && $canApproveReq
-            ? 'head'
-            : ($req->status === 'pending_executive_approval' && $canExecutiveApproveReq ? 'executive' : null);
-    @endphp
     @if ($approveTier)
     <div class="modal fade wh-modal-safe" id="approveReqModal" tabindex="-1">
         <div class="modal-dialog">
@@ -464,11 +456,18 @@
                 <form method="POST" action="{{ route('stock-requisition.' . $approveTier . '-approve', $req->id) }}">
                     @csrf
                     <div class="modal-header">
-                        <h5 class="modal-title">{{ $approveTier === 'head' ? __('หัวหน้าคลังอนุมัติ') : __('ผู้บริหารอนุมัติ') }}</h5>
+                        <h5 class="modal-title">{{ $approveTierLabel }}</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                     </div>
                     <div class="modal-body">
                         <label class="form-label">{{ __('ลายเซ็นผู้อนุมัติ') }}</label>
+                        @php $mySignature = app(\App\Services\Marketing\ApproverSignatureService::class)->previewDataUrl($currentUser); @endphp
+                        @if ($mySignature)
+                            <div class="mb-1"><img src="{{ $mySignature }}" alt="{{ __('ลายเซ็นของฉัน') }}" class="border rounded bg-white" style="max-height: 72px;"></div>
+                            <div class="small text-muted">{{ __('ใช้ลายเซ็นจากโปรไฟล์ให้แล้ว ถ้าต้องการเซ็นใหม่ให้วาดด้านล่าง') }}</div>
+                        @else
+                            <div class="small text-muted">{{ __('ไม่เซ็นก็ได้ ระบบจะแสดงชื่อของคุณแทน') }}</div>
+                        @endif
                         @include('partials.signature-pad-inline', ['roleKey' => $approveTier])
                         @if ($approveTier === 'head' && $req->items->isNotEmpty())
                             <div class="mt-3">
@@ -498,8 +497,8 @@
                                 </div>
                             </div>
                         @endif
-                        <label class="form-label mt-3" for="approval_note">{{ __('เหตุผลการอนุมัติ') }} @if ($approveTier === 'head')<span class="text-danger">*</span>@endif</label>
-                        <textarea class="form-control" id="approval_note" name="approval_note" rows="3" maxlength="2000" @if ($approveTier === 'head') required @endif></textarea>
+                        <label class="form-label mt-3" for="approval_note">{{ __('หมายเหตุการอนุมัติ (ไม่บังคับ)') }}</label>
+                        <textarea class="form-control" id="approval_note" name="approval_note" rows="3" maxlength="2000"></textarea>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>

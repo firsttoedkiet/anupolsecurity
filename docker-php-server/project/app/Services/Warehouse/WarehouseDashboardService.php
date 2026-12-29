@@ -12,6 +12,7 @@ use App\Models\StockLowAlert;
 use App\Models\StockRequisition;
 use App\Models\UniformReturn;
 use App\Models\User;
+use App\Services\StockRequisitionAccess;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -190,13 +191,14 @@ class WarehouseDashboardService
         if ($user->type === 'security guard') {
             return;
         }
-        if ($canAny(['approve stock requisition'])) {
-            $query->orWhereIn('status', ['pending', 'submitted']);
-        }
-        if ($canAny(['executive approve stock requisition'])) {
-            $query->orWhere('status', 'pending_executive_approval');
-        }
-        if ($canAny(['disburse stock requisition', 'manage stock'])) {
+        $access = app(StockRequisitionAccess::class);
+        match ($access->approvalTier($user)) {
+            StockRequisitionAccess::TIER_STAFF => $query->orWhere(fn ($q) => $q->whereIn('status', ['pending', 'submitted'])->whereNull('warehouse_checked_at')),
+            StockRequisitionAccess::TIER_HEAD => $query->orWhere(fn ($q) => $q->whereIn('status', ['pending', 'submitted'])->whereNotNull('warehouse_checked_at')),
+            StockRequisitionAccess::TIER_EXECUTIVE => $query->orWhere('status', 'pending_executive_approval'),
+            default => null,
+        };
+        if ($access->canDisburse($user)) {
             $query->orWhere('status', 'approved')
                 ->orWhereIn('discrepancy_status', ['open', 'reported'])
                 ->orWhere(fn ($q) => $q->where('status', 'partially_disbursed')

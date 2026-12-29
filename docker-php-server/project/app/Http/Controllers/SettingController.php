@@ -1050,6 +1050,28 @@ class SettingController extends Controller
     }
 
     // ---------------------- Marketing Settings (MK-07) ----------------------
+    /** วงเงินใบเบิกที่ต้องส่งผู้บริหาร (0 = ส่งทุกใบ, เว้นว่าง = ค่าเริ่มต้น) */
+    public function warehouseData(Request $request)
+    {
+        abort_unless(\Auth::user()->can('manage general settings'), 403, __('Permission Denied.'));
+
+        $key = 'warehouse_requisition_executive_threshold';
+        $validator = \Validator::make($request->all(), [$key => 'nullable|numeric|min:0|max:999999999']);
+        if ($validator->fails()) {
+            return redirect()->back()->with('error', $validator->messages()->first())->with('tab', 'warehouse_settings')->withInput();
+        }
+
+        \DB::insert(
+            'INSERT INTO settings (`value`, `name`, `parent_id`) VALUES (?, ?, ?)
+        ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)',
+            [(string) ($request->input($key) ?? \App\Services\StockRequisitionE2eService::DEFAULT_EXECUTIVE_THRESHOLD), $key, parentId()]
+        );
+
+        return redirect()->back()
+            ->with('success', __('บันทึกการตั้งค่าคลังแล้ว'))
+            ->with('tab', 'warehouse_settings');
+    }
+
     public function marketingData(Request $request)
     {
         $user = \Auth::user();

@@ -31,6 +31,10 @@ class StockRequisition extends Model
         'status',
         'approved_by',
         'approved_at',
+        'warehouse_checked_by',
+        'warehouse_checked_at',
+        'warehouse_check_signature',
+        'warehouse_check_note',
         'head_approved_by',
         'head_approved_at',
         'head_signature',
@@ -86,6 +90,9 @@ class StockRequisition extends Model
     protected $casts = [
         'requisition_date' => 'date',
         'approved_at' => 'datetime',
+        'warehouse_checked_at' => 'datetime',
+        'recorder_signed_at' => 'datetime',
+        'approver_disburse_signed_at' => 'datetime',
         'head_approved_at' => 'datetime',
         'executive_approved_at' => 'datetime',
         'requires_executive_approval' => 'boolean',
@@ -150,6 +157,7 @@ class StockRequisition extends Model
     public function clearApprovals(): void
     {
         foreach ([
+            'warehouse_checked_by', 'warehouse_checked_at', 'warehouse_check_signature', 'warehouse_check_note',
             'head_approved_by', 'head_approved_at', 'head_signature', 'head_approval_note',
             'executive_approved_by', 'executive_approved_at', 'executive_signature', 'executive_approval_note',
             'approved_by', 'approved_at', 'stock_ready_notified_at',
@@ -157,6 +165,31 @@ class StockRequisition extends Model
             $this->setAttribute($column, null);
         }
         $this->requires_executive_approval = false;
+    }
+
+    /** ขั้นอนุมัติที่ใบนี้รออยู่: staff | head | executive หรือ null เมื่อไม่ได้รออนุมัติ */
+    public function approvalStage(): ?string
+    {
+        return match (true) {
+            in_array($this->status, ['pending', 'submitted'], true) => $this->warehouse_checked_at === null ? 'staff' : 'head',
+            $this->status === 'pending_executive_approval' => 'executive',
+            default => null,
+        };
+    }
+
+    public function statusLabel(): string
+    {
+        return match ($this->approvalStage()) {
+            'staff' => __('รอเจ้าหน้าที่คลังตรวจ'),
+            'head' => __('รอหัวหน้าคลังอนุมัติ'),
+            default => __(self::$statuses[$this->status] ?? $this->status),
+        };
+    }
+
+    /** ร่างใบเบิกเปิดหน่วยงานที่สร้างจากสัญญา รอฝ่ายปฏิบัติการตรวจและส่ง */
+    public function isContractDraft(): bool
+    {
+        return $this->status === 'draft' && (int) $this->security_employment_contract_id > 0;
     }
 
     public function canPrintDeliveryNote(): bool
@@ -213,6 +246,16 @@ class StockRequisition extends Model
     public function approver()
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function warehouseChecker()
+    {
+        return $this->belongsTo(User::class, 'warehouse_checked_by');
+    }
+
+    public function recorderSigner()
+    {
+        return $this->belongsTo(User::class, 'recorder_signed_by');
     }
 
     public function headApprover()

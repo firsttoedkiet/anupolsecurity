@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\PatrolWorkService;
 use App\Services\StockMovementService;
+use App\Services\StockRequisitionAccess;
 use App\Services\Warehouse\StockRequisitionE2eService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -82,6 +83,8 @@ class StockRequisitionController extends Controller
                     'unit_price' => $i->effectiveGuardDeductPrice(),
                     'selling_price' => $i->effectiveGuardDeductPrice(),
                 ];
+                // ผู้เบิกทั่วไปรู้แค่มีของหรือไม่ ส่วนยอดคงเหลือเห็นเฉพาะคลัง
+                $row['in_stock'] = (int) $i->quantity > 0;
                 if ($canManageStock) {
                     $row['quantity'] = (int) $i->quantity;
                 }
@@ -163,6 +166,7 @@ class StockRequisitionController extends Controller
         $req->purpose_other = $request->input('purpose_other');
         $req->warehouse_id = $request->input('warehouse_id');
         $req->requisition_date = $request->input('requisition_date') ?: now()->toDateString();
+        $req->clearApprovals();
         $req->status = 'submitted';
         // ผู้ขอเลือกเองไม่ได้ว่าจะคิดเงินหรือไม่ ระบบกำหนดจากวัตถุประสงค์ ใบที่ส่งใหม่โดยไม่เปลี่ยนวัตถุประสงค์คงค่าที่สำนักงานตั้งไว้
         if (! $resubmitting || $req->isDirty('purpose')) {
@@ -197,7 +201,7 @@ class StockRequisitionController extends Controller
         if (! $saved) {
             return response()->json(['success' => false, 'message' => __('ใบเบิกนี้ถูกส่งใหม่ไปแล้ว')], 422);
         }
-        $this->requisitionE2eService->notifySubmitted($req);
+        $this->requisitionE2eService->submit($req, $user);
 
         $hasShortage = $shortageItems !== [];
 
@@ -254,7 +258,7 @@ class StockRequisitionController extends Controller
                 'item_count' => $item->items->count(),
                 'total_amount' => $totalAmount,
                 'status' => $item->status,
-                'status_label' => StockRequisition::$statuses[$item->status] ?? $item->status,
+                'status_label' => $item->statusLabel(),
                 'requisition_date' => btDate(($item->requisition_date ?? $item->created_at)),
                 'created_at' => btDate($item->created_at),
             ];
@@ -559,7 +563,7 @@ class StockRequisitionController extends Controller
                 'item_count' => $item->items->count(),
                 'total_amount' => $totalAmount,
                 'status' => $item->status,
-                'status_label' => StockRequisition::$statuses[$item->status] ?? $item->status,
+                'status_label' => $item->statusLabel(),
                 'requisition_date' => btDate(($item->requisition_date ?? $item->created_at)),
                 'created_at' => btDate($item->created_at),
             ];
@@ -598,21 +602,21 @@ class StockRequisitionController extends Controller
     }
 
     /**
-     * Flow 01: หัวหน้าคลังอนุมัติพร้อมเหตุผลและลายเซ็นที่วาดในแอป (สิทธิ์ approve stock requisition)
+     * อนุมัติใบเบิกตามขั้นของผู้ใช้ (เจ้าหน้าที่คลัง → หัวหน้าคลัง → ผู้บริหาร) หมายเหตุไม่บังคับ
      */
     public function managerApprove(Request $request, $id)
     {
         $user = $request->user();
-        if (!$user->can('approve stock requisition')) {
+        $tier = app(StockRequisitionAccess::class)->approvalTier($user);
+        if ($tier === null) {
             return response()->json(['success' => false, 'message' => __('Access denied.')], 403);
         }
 
         $validator = \Validator::make($request->all(), [
-            'signature' => 'required|string|max:750000',
-            'approval_note' => 'required|string|max:2000',
-        ], [
-            'signature.required' => __('กรุณาลงลายเซ็นผู้อนุมัติ'),
-            'approval_note.required' => __('กรุณาระบุเหตุผลการอนุมัติ'),
+            'signature' => 'nullable|string|max:750000',
+            'approval_note' => 'nullable|string|max:2000',
+            // แอปรุ่นเก่าอนุมัติด้วยการแนบไฟล์ ซึ่งไม่ถูกเก็บแล้ว
+            'signed_attachment' => 'prohibited',
         ]);
         if ($validator->fails()) {
             return response()->json(['success' => false, 'message' => $validator->errors()->first()], 422);
@@ -627,20 +631,34 @@ class StockRequisitionController extends Controller
             return response()->json(['success' => false, 'message' => 'ไม่สามารถอนุมัติใบเบิกที่ตนเองจัดทำได้'], 403);
         }
 
-        if (!in_array($req->status, ['submitted', 'pending'], true)) {
+        $stage = $req->approvalStage();
+        if ($stage === null) {
             return response()->json(['success' => false, 'message' => __('สถานะไม่ถูกต้อง')], 400);
+        }
+        // แต่ละคนอนุมัติได้เฉพาะขั้นของตัวเอง
+        if ($tier !== $stage) {
+            return response()->json(['success' => false, 'message' => __('คุณไม่มีสิทธิ์อนุมัติใบเบิกในขั้นนี้')], 403);
         }
 
         try {
-            $signature = app(\App\Services\Warehouse\WarehouseSignatureStorage::class)->store($request->input('signature'), 'warehouse/signatures');
-            $updated = $this->requisitionE2eService->headApprove($req, (int) $user->id, $signature, null, trim($request->input('approval_note')));
+            $signature = $request->filled('signature')
+                ? app(\App\Services\Warehouse\WarehouseSignatureStorage::class)->store($request->input('signature'), 'warehouse/signatures')
+                : app(\App\Services\Marketing\ApproverSignatureService::class)->copyToDocument($user, 'warehouse/signatures');
+            $note = trim((string) $request->input('approval_note')) ?: null;
+            $updated = match ($stage) {
+                StockRequisitionAccess::TIER_STAFF => $this->requisitionE2eService->staffApprove($req, (int) $user->id, $signature, $note),
+                StockRequisitionAccess::TIER_HEAD => $this->requisitionE2eService->headApprove($req, (int) $user->id, $signature, null, $note),
+                default => $this->requisitionE2eService->executiveApprove($req, (int) $user->id, $signature, $note),
+            };
 
             $updated = StockRequisition::with(['warehouse', 'items.stockItem', 'disburser', 'receiver'])
                 ->find($updated->id);
 
-            $msg = $updated->status === 'pending_executive_approval'
-                ? __('อนุมัติขั้นที่ 1 เรียบร้อย — ยอดเกินวงเงิน ส่งต่อรอผู้บริหารอนุมัติ')
-                : __('อนุมัติใบเบิกเรียบร้อย');
+            $msg = match ($updated->approvalStage()) {
+                StockRequisitionAccess::TIER_HEAD => __('ตรวจใบเบิกแล้ว ส่งต่อหัวหน้าคลังอนุมัติ'),
+                StockRequisitionAccess::TIER_EXECUTIVE => __('หัวหน้าคลังอนุมัติแล้ว ส่งต่อผู้บริหารอนุมัติ'),
+                default => __('อนุมัติใบเบิกเรียบร้อย'),
+            };
 
             return response()->json([
                 'success' => true,
@@ -653,12 +671,12 @@ class StockRequisitionController extends Controller
     }
 
     /**
-     * จ่ายสินค้า (สิทธิ์ disburse stock requisition หรือ manage stock)
+     * จ่ายสินค้า (เจ้าหน้าที่คลังหรือหัวหน้าคลัง ผู้บริหารทำไม่ได้)
      */
     public function managerDisburse(Request $request, $id)
     {
         $user = $request->user();
-        if (!$user->can('disburse stock requisition') && !$user->can('manage stock')) {
+        if (!app(StockRequisitionAccess::class)->canDisburse($user)) {
             return response()->json(['success' => false, 'message' => __('Access denied.')], 403);
         }
 
@@ -794,6 +812,7 @@ class StockRequisitionController extends Controller
         ]);
         $totalAmount = $req->items->sum(fn ($i) => $i->quantity * $i->unit_price);
         $user = request()->user();
+        $access = app(StockRequisitionAccess::class);
         $isMaker = in_array((int) $user->id, [(int) $req->requester_id, (int) $req->created_by], true);
         $canActOnReceipt = $req->awaitsReceiptConfirmation() && $this->canActOnRequisitionReceipt($user, $req);
 
@@ -815,7 +834,7 @@ class StockRequisitionController extends Controller
             'warehouse_name' => $req->warehouse?->name ?? '-',
             'can_resubmit' => $req->status === 'rejected' && (int) $req->requester_id === (int) $user->id,
             'status' => $req->status,
-            'status_label' => StockRequisition::$statuses[$req->status] ?? $req->status,
+            'status_label' => $req->statusLabel(),
             'billing_type' => $req->billing_type ?? 'chargeable',
             'payroll_deduction_status' => $req->payroll_deduction_status ?? 'none',
             'payroll_deduction_status_label' => StockRequisition::$payrollDeductionStatuses[$req->payroll_deduction_status ?? 'none'] ?? ($req->payroll_deduction_status ?? 'none'),
@@ -850,11 +869,12 @@ class StockRequisitionController extends Controller
             'discrepancy_check_note' => $req->discrepancy_check_note,
             'discrepancy_reported_at' => $req->discrepancy_reported_at ? btDate($req->discrepancy_reported_at, 'd/m/Y H:i') : null,
             'discrepancy_resolved_at' => $req->discrepancy_resolved_at ? btDate($req->discrepancy_resolved_at, 'd/m/Y H:i') : null,
-            'can_approve' => in_array($req->status, ['submitted', 'pending'], true)
-                && !$isMaker
-                && $user->can('approve stock requisition'),
+            'can_approve' => $access->canDecide($user, $req),
+            'approval_stage' => $req->approvalStage(),
+            'warehouse_check_note' => $req->warehouse_check_note,
             'can_disburse' => in_array($req->status, ['approved', 'partially_disbursed'], true)
-                && ($user->can('disburse stock requisition') || $user->can('manage stock')),
+                && !$isMaker
+                && $access->canDisburse($user),
             'can_confirm_receipt' => $canActOnReceipt,
             'can_report_discrepancy' => $canActOnReceipt,
             'created_at' => btDate($req->created_at),

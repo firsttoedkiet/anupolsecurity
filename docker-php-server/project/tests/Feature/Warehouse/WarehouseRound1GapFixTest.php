@@ -112,6 +112,7 @@ class WarehouseRound1GapFixTest extends TestCase
             $service = app(StockRequisitionE2eService::class);
 
             // Head approves > 5000 -> pending_executive_approval
+            $service->staffApprove($req, 902);
             $pendingExec = $service->headApprove($req, $head->id, 'head-sig', 5000.0);
             $this->assertSame('pending_executive_approval', $pendingExec->status);
 

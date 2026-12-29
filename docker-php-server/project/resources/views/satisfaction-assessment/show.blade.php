@@ -39,37 +39,6 @@
                         </a>
                     </div>
                 </div>
-                @if (Gate::check('edit satisfaction assessment'))
-                <div class="card-body border-bottom py-3 bg-white">
-                    <h6 class="mb-2">{{ __('ลายเซ็นในเอกสาร') }}</h6>
-                    <p class="text-muted small mb-2">{{ __('ลงลายเซ็นแล้วกดบันทึก (จะแทนที่ไฟล์แนบเดิมถ้ามี)') }}</p>
-                    {{ \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['satisfaction-assessment.signatures', encrypt($assessment->id)], 'id' => 'sa-sig-form']) }}
-                    @include('partials.signature-pad-inline', ['roleKey' => 'signatory', 'existingPath' => $assessment->signatory_signature])
-                    <div class="mt-2">
-                        {{ \Collective\Html\FormFacade::submit(__('บันทึกลายเซ็น'), ['class' => 'btn btn-primary btn-sm']) }}
-                    </div>
-                    {{ \Collective\Html\FormFacade::close() }}
-                </div>
-                @endif
-                @if ($assessment->signed_attachment)
-                    <div class="alert alert-success mb-0 rounded-0">
-                        <strong>{{ __('ไฟล์ที่เซ็นแล้ว') }}:</strong>
-                        <a href="{{ Storage::url('upload/satisfaction-assessment/' . $assessment->signed_attachment) }}" target="_blank" class="ms-2">
-                            <i class="ti ti-file"></i> {{ __('ดูไฟล์') }}
-                        </a>
-                    </div>
-                @elseif ($saHasSig && $assessment->signatory_signature && \Illuminate\Support\Facades\Storage::disk('public')->exists($assessment->signatory_signature))
-                    <div class="alert alert-success mb-0 rounded-0">
-                        <strong>{{ __('ลายเซ็นในเอกสาร') }}:</strong>
-                        <span class="ms-2 d-inline-block align-middle">
-                            <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($assessment->signatory_signature) }}" alt="" class="img-fluid border rounded bg-white" style="max-height: 72px;">
-                        </span>
-                    </div>
-                @elseif (Gate::check('edit satisfaction assessment'))
-                    <div class="alert alert-warning mb-0 rounded-0">
-                        <strong>{{ __('ลายเซ็น') }}:</strong> {{ __('ยังไม่มี — ลงลายเซ็นด้านบน') }}
-                    </div>
-                @endif
                 <div class="card-body p-4 d-flex justify-content-center" style="background-color: #f8f9fa;">
                     <style>
                         .assessment-print-box { width: 100%; max-width: 900px; background-color: #fff; border: 1px solid #000; color: #000; font-family: "Sarabun", sans-serif; font-size: 14px; line-height: 1.4; }
@@ -231,6 +200,37 @@
                         </div>
                     </div>
                 </div>
+                @if (Gate::check('edit satisfaction assessment'))
+                <div class="card-body border-bottom py-3 bg-white">
+                    <h6 class="mb-2">{{ __('ลายเซ็นในเอกสาร') }}</h6>
+                    <p class="text-muted small mb-2">{{ __('ลงลายเซ็นแล้วกดบันทึก (จะแทนที่ไฟล์แนบเดิมถ้ามี)') }}</p>
+                    {{ \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['satisfaction-assessment.signatures', encrypt($assessment->id)], 'id' => 'sa-sig-form']) }}
+                    @include('partials.signature-pad-inline', ['roleKey' => 'signatory', 'existingPath' => $assessment->signatory_signature])
+                    <div class="mt-2">
+                        {{ \Collective\Html\FormFacade::submit(__('บันทึกลายเซ็น'), ['class' => 'btn btn-primary btn-sm']) }}
+                    </div>
+                    {{ \Collective\Html\FormFacade::close() }}
+                </div>
+                @endif
+                @if ($assessment->signed_attachment)
+                    <div class="alert alert-success mb-0 rounded-0">
+                        <strong>{{ __('ไฟล์ที่เซ็นแล้ว') }}:</strong>
+                        <a href="{{ Storage::url('upload/satisfaction-assessment/' . $assessment->signed_attachment) }}" target="_blank" class="ms-2">
+                            <i class="ti ti-file"></i> {{ __('ดูไฟล์') }}
+                        </a>
+                    </div>
+                @elseif ($saHasSig && $assessment->signatory_signature && \Illuminate\Support\Facades\Storage::disk('public')->exists($assessment->signatory_signature))
+                    <div class="alert alert-success mb-0 rounded-0">
+                        <strong>{{ __('ลายเซ็นในเอกสาร') }}:</strong>
+                        <span class="ms-2 d-inline-block align-middle">
+                            <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($assessment->signatory_signature) }}" alt="" class="img-fluid border rounded bg-white" style="max-height: 72px;">
+                        </span>
+                    </div>
+                @elseif (Gate::check('edit satisfaction assessment'))
+                    <div class="alert alert-warning mb-0 rounded-0">
+                        <strong>{{ __('ลายเซ็น') }}:</strong> {{ __('ยังไม่มี — ลงลายเซ็นด้านบน') }}
+                    </div>
+                @endif
             </div>
         </div>
     </div>

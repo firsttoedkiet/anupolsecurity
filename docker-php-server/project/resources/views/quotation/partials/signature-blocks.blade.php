@@ -1,3 +1,7 @@
+@php
+    $proposerApproval = \App\Services\Marketing\ApproverSignatureService::approval($quotation, 'proposer');
+    $directorApproval = \App\Services\Marketing\ApproverSignatureService::approval($quotation, 'managing_director');
+@endphp
 <div class="quotation-signature-section mt-2">
     <div class="quotation-signature-box">
     <table class="quotation-signature-table" role="presentation">
@@ -18,6 +22,8 @@
                 <div class="quotation-signature-line">
                     @if($quotation->sign_proposer && \Illuminate\Support\Facades\Storage::disk('public')->exists($quotation->sign_proposer))
                         <img src="{{ asset('storage/' . ltrim($quotation->sign_proposer, '/')) }}" alt="">
+                    @elseif($proposerApproval)
+                        <span class="quotation-signature-name">{{ $proposerApproval['name'] }}</span>
                     @endif
                 </div>
             </td>
@@ -25,6 +31,8 @@
                 <div class="quotation-signature-line">
                     @if($quotation->sign_managing_director && \Illuminate\Support\Facades\Storage::disk('public')->exists($quotation->sign_managing_director))
                         <img src="{{ asset('storage/' . ltrim($quotation->sign_managing_director, '/')) }}" alt="">
+                    @elseif($directorApproval)
+                        <span class="quotation-signature-name">{{ $directorApproval['name'] }}</span>
                     @endif
                 </div>
             </td>
@@ -38,15 +46,13 @@
         </tr>
         <tr class="quotation-signature-meta">
             <td>
-                @php($stamped = \App\Services\Marketing\ApproverSignatureService::isStamped($quotation->sign_proposer))
-                <p class="mb-0">({{ $stamped ? ($quotation->mkManagerReviewer?->name ?? '______________________') : '______________________' }})</p>
+                <p class="mb-0">({{ $proposerApproval['name'] ?? '______________________' }})</p>
                 <p class="mb-0">{{ __('Sales Manager') }}</p>
-                <p class="quotation-signature-date mb-0">วันที่ {{ $stamped ? dateFormatThaiBuddhist($quotation->mk_manager_reviewed_at) : '______________________' }}</p>
+                <p class="quotation-signature-date mb-0">วันที่ {{ $proposerApproval ? dateFormatThaiBuddhist($proposerApproval['at']) : '______________________' }}</p>
             </td>
             <td>
-                @php($stamped = \App\Services\Marketing\ApproverSignatureService::isStamped($quotation->sign_managing_director))
-                <p class="mb-0">({{ $stamped ? ($quotation->executiveReviewer?->name ?? '______________________') : '______________________' }})</p>
-                <p class="quotation-signature-date mb-0">วันที่ {{ $stamped ? dateFormatThaiBuddhist($quotation->executive_reviewed_at) : '______________________' }}</p>
+                <p class="mb-0">({{ $directorApproval['name'] ?? '______________________' }})</p>
+                <p class="quotation-signature-date mb-0">วันที่ {{ $directorApproval ? dateFormatThaiBuddhist($directorApproval['at']) : '______________________' }}</p>
             </td>
             <td>
                 <p class="mb-0">(______________________)</p>

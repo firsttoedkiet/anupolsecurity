@@ -34,41 +34,6 @@
                     </div>
                 </div>
                 <div class="card-body">
-                    @if (Gate::check('edit measure risk level'))
-                    <div class="card border mb-3">
-                        <div class="card-header py-2"><h6 class="mb-0">{{ __('ลายเซ็นในเอกสาร') }}</h6></div>
-                        <div class="card-body">
-                            <p class="text-muted small mb-2">{{ __('ลงลายเซ็นแล้วกดบันทึก (จะแทนที่ไฟล์แนบเดิมถ้ามี)') }}</p>
-                            {{ \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['measure-risk-leve.signatures', encrypt($record->id)], 'id' => 'mrl-sig-form']) }}
-                            @include('partials.signature-pad-inline', ['roleKey' => 'signatory', 'existingPath' => $record->signatory_signature])
-                            <div class="mt-2">
-                                {{ \Collective\Html\FormFacade::submit(__('บันทึกลายเซ็น'), ['class' => 'btn btn-primary btn-sm']) }}
-                            </div>
-                            {{ \Collective\Html\FormFacade::close() }}
-                        </div>
-                    </div>
-                    @endif
-
-                    @if ($record->signed_attachment)
-                    <div class="alert alert-success mb-3">
-                        <strong>{{ __('ไฟล์ที่แนบกลับ') }}:</strong>
-                        <a href="{{ Storage::url('upload/measure-risk-level/' . $record->signed_attachment) }}" target="_blank" class="ms-2">
-                            <i class="ti ti-file"></i> {{ __('ดูไฟล์') }}
-                        </a>
-                    </div>
-                    @elseif ($mrlHasSig && $record->signatory_signature && \Illuminate\Support\Facades\Storage::disk('public')->exists($record->signatory_signature))
-                    <div class="alert alert-success mb-3">
-                        <strong>{{ __('ลายเซ็นในเอกสาร') }}:</strong>
-                        <span class="ms-2 d-inline-block align-middle">
-                            <img src="{{ asset('storage/' . ltrim($record->signatory_signature, '/')) }}" alt="" class="img-fluid border rounded bg-white" style="max-height: 72px;">
-                        </span>
-                    </div>
-                    @elseif (Gate::check('edit measure risk level'))
-                    <div class="alert alert-warning mb-3">
-                        <strong>{{ __('ลายเซ็น / ไฟล์แนบ') }}:</strong> {{ __('ยังไม่มี — ลงลายเซ็นด้านบน หรือใช้เมนูแนบเอกสารตอนสร้างรายการ') }}
-                    </div>
-                    @endif
-
                     <div class="row mb-4">
                         <div class="col-md-6">
                             <p><strong>{{ __('ชื่อหน่วยงาน') }}:</strong> {{ $record->organization_name ?? '-' }}</p>
@@ -108,6 +73,40 @@
                         {{ __('คะแนนรวม') }}: {{ $record->total_score ?? 0 }} / 200
                         | {{ __('ความเสี่ยงเมื่อคิดเป็นเปอร์เซ็นต์') }}: {{ $record->risk_percentage ? $record->risk_percentage . '%' : '-' }}
                     </div>
+                    @if (Gate::check('edit measure risk level'))
+                    <div class="card border mb-3">
+                        <div class="card-header py-2"><h6 class="mb-0">{{ __('ลายเซ็นในเอกสาร') }}</h6></div>
+                        <div class="card-body">
+                            <p class="text-muted small mb-2">{{ __('ลงลายเซ็นแล้วกดบันทึก (จะแทนที่ไฟล์แนบเดิมถ้ามี)') }}</p>
+                            {{ \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['measure-risk-leve.signatures', encrypt($record->id)], 'id' => 'mrl-sig-form']) }}
+                            @include('partials.signature-pad-inline', ['roleKey' => 'signatory', 'existingPath' => $record->signatory_signature])
+                            <div class="mt-2">
+                                {{ \Collective\Html\FormFacade::submit(__('บันทึกลายเซ็น'), ['class' => 'btn btn-primary btn-sm']) }}
+                            </div>
+                            {{ \Collective\Html\FormFacade::close() }}
+                        </div>
+                    </div>
+                    @endif
+
+                    @if ($record->signed_attachment)
+                    <div class="alert alert-success mb-3">
+                        <strong>{{ __('ไฟล์ที่แนบกลับ') }}:</strong>
+                        <a href="{{ Storage::url('upload/measure-risk-level/' . $record->signed_attachment) }}" target="_blank" class="ms-2">
+                            <i class="ti ti-file"></i> {{ __('ดูไฟล์') }}
+                        </a>
+                    </div>
+                    @elseif ($mrlHasSig && $record->signatory_signature && \Illuminate\Support\Facades\Storage::disk('public')->exists($record->signatory_signature))
+                    <div class="alert alert-success mb-3">
+                        <strong>{{ __('ลายเซ็นในเอกสาร') }}:</strong>
+                        <span class="ms-2 d-inline-block align-middle">
+                            <img src="{{ asset('storage/' . ltrim($record->signatory_signature, '/')) }}" alt="" class="img-fluid border rounded bg-white" style="max-height: 72px;">
+                        </span>
+                    </div>
+                    @elseif (Gate::check('edit measure risk level'))
+                    <div class="alert alert-warning mb-3">
+                        <strong>{{ __('ลายเซ็น / ไฟล์แนบ') }}:</strong> {{ __('ยังไม่มี — ลงลายเซ็นด้านบน หรือใช้เมนูแนบเอกสารตอนสร้างรายการ') }}
+                    </div>
+                    @endif
                 </div>
             </div>
         </div>

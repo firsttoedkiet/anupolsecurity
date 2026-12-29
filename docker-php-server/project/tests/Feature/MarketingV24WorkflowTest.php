@@ -240,6 +240,11 @@ class MarketingV24WorkflowTest extends TestCase
 
         $this->post(route('marketing.workflow.contract.customer-sign', $contract->id), [
             'decision' => 'signed',
+        ])->assertSessionHasErrors('signed_attachment');
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $this->post(route('marketing.workflow.contract.customer-sign', $contract->id), [
+            'decision' => 'signed',
+            'signed_attachment' => \Illuminate\Http\UploadedFile::fake()->create('signed.pdf', 20, 'application/pdf'),
         ])->assertRedirect();
         $contract->refresh();
         $this->assertSame('signed', $contract->customer_sign_status);

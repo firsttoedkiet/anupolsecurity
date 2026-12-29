@@ -10,6 +10,7 @@ use App\Models\StockRequisition;
 use App\Models\StockRequisitionReceipt;
 use App\Models\StockRequisitionReceiptItem;
 use App\Models\User;
+use App\Services\Marketing\ApproverSignatureService;
 use App\Services\Warehouse\ProcurementNotifier;
 use App\Services\Warehouse\WarehouseNotifier;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +19,7 @@ use InvalidArgumentException;
 
 /**
  * Flow 01 & Flow 02 E2E Service (Unified Web & Mobile):
- * - 2-Tier Approval (Head / Executive > threshold) with Maker != Approver SoD
+ * - 3-Tier Approval (Warehouse staff / Head / Executive > threshold) with Maker != Approver SoD
  * - Reject & return to requester for revision (X loop, including pending_executive_approval)
  * - Partial or full disbursement with delivery method & cost/profit snapshot
  * - Recipient discrepancy reporting (standardized status = 'open') & warehouse resolution (Z / A loop)
@@ -40,8 +41,63 @@ class StockRequisitionE2eService
     ];
 
     public function __construct(
-        protected StockMovementService $stockMovementService
+        protected StockMovementService $stockMovementService,
+        protected StockRequisitionAccess $access
     ) {
+    }
+
+    /**
+     * ส่งใบเบิกเข้าคิวขั้นที่ 1 (เจ้าหน้าที่คลัง) พร้อมบันทึกผู้บันทึกและลายเซ็นจากโปรไฟล์ของคนที่กดส่ง
+     */
+    public function submit(StockRequisition $requisition, User $user): StockRequisition
+    {
+        $requisition->clearApprovals();
+        $requisition->status = 'submitted';
+        $this->stampActor($requisition, 'recorder', $user->id);
+        $requisition->save();
+        $this->notifySubmitted($requisition);
+
+        return $requisition;
+    }
+
+    /**
+     * ขั้นที่ 1: เจ้าหน้าที่คลังตรวจแล้วส่งต่อหัวหน้าคลัง
+     */
+    public function staffApprove(StockRequisition $requisition, int $userId, ?string $signature = null, ?string $note = null): StockRequisition
+    {
+        return DB::transaction(function () use ($requisition, $userId, $signature, $note) {
+            $locked = StockRequisition::lockForUpdate()->findOrFail($requisition->id);
+            if ($locked->approvalStage() !== StockRequisitionAccess::TIER_STAFF) {
+                throw new InvalidArgumentException(__('ใบเบิกนี้ไม่ได้รอเจ้าหน้าที่คลังตรวจ'));
+            }
+            if ((int) $locked->created_by === $userId || (int) $locked->requester_id === $userId) {
+                throw new InvalidArgumentException(__('ผู้ขอเบิกไม่สามารถอนุมัติคำขอเบิกของตนเองได้'));
+            }
+
+            $locked->warehouse_checked_by = $userId;
+            $locked->warehouse_checked_at = now();
+            $locked->warehouse_check_signature = $signature;
+            $locked->warehouse_check_note = $note;
+            $locked->save();
+
+            $this->notifyTier(
+                $locked,
+                StockRequisitionAccess::TIER_HEAD,
+                'ใบเบิกรอหัวหน้าคลังอนุมัติ: ' . $locked->requisition_no,
+                'เจ้าหน้าที่คลังตรวจใบเบิก ' . $locked->requisition_no . ' แล้ว รอหัวหน้าคลังอนุมัติ'
+            );
+
+            return $locked->fresh('items.stockItem');
+        }, 3);
+    }
+
+    /** บันทึกผู้ทำรายการจริงลงช่องลายเซ็น พร้อมสำเนาลายเซ็นจากโปรไฟล์ (ไม่มีลายเซ็นจะแสดงเฉพาะชื่อ) */
+    private function stampActor(StockRequisition $requisition, string $slot, int $userId): void
+    {
+        $requisition->setAttribute($slot . '_signature', app(ApproverSignatureService::class)
+            ->copyToDocument(User::find($userId), 'upload/stock-requisition/pads'));
+        $requisition->setAttribute($slot . '_signed_by', $userId);
+        $requisition->setAttribute($slot . '_signed_at', now());
     }
 
     /**
@@ -63,6 +119,14 @@ class StockRequisitionE2eService
 
             if (!in_array($locked->status, ['pending', 'submitted'], true)) {
                 throw new InvalidArgumentException(__('ใบเบิกต้องอยู่ในสถานะรออนุมัติก่อนให้หัวหน้าคลังอนุมัติ'));
+            }
+
+            if ($locked->warehouse_checked_at === null) {
+                throw new InvalidArgumentException(__('ต้องให้เจ้าหน้าที่คลังตรวจใบเบิกก่อน หัวหน้าคลังจึงจะอนุมัติได้'));
+            }
+
+            if ((int) $locked->warehouse_checked_by === $userId) {
+                throw new InvalidArgumentException(__('ผู้ตรวจขั้นเจ้าหน้าที่คลังไม่สามารถอนุมัติขั้นหัวหน้าคลังในใบเดียวกันได้'));
             }
 
             if ((int) $locked->created_by === $userId || (int) $locked->requester_id === $userId) {
@@ -100,14 +164,11 @@ class StockRequisitionE2eService
                 $note = trim(($note ? $note . ' ' : '') . $changeLog);
             }
 
-            $threshold = $overrideThreshold;
-            if ($threshold === null) {
-                $appSettings = function_exists('settings') ? settings() : [];
-                $threshold = (float) ($appSettings['warehouse_requisition_executive_threshold'] ?? 5000);
-            }
+            $threshold = $overrideThreshold ?? self::executiveThreshold();
 
             $totalAmount = (float) $locked->items->sum(fn ($i) => (float) $i->quantity * (float) $i->unit_price);
-            $requiresExec = $totalAmount > $threshold;
+            // วงเงิน 0 = ส่งผู้บริหารทุกใบ รวมใบที่ไม่มียอดเงิน
+            $requiresExec = $threshold <= 0 || $totalAmount > $threshold;
 
             if (Schema::hasColumn('stock_requisitions', 'head_approved_by')) {
                 $locked->head_approved_by = $userId;
@@ -137,11 +198,13 @@ class StockRequisitionE2eService
             $locked->save();
 
             if ($requiresExec) {
-                $this->notifyPermissions(
+                $this->notifyTier(
                     $locked,
-                    ['executive approve stock requisition'],
-                    'ใบเบิกเกินวงเงินรอผู้บริหารอนุมัติ: ' . $locked->requisition_no,
-                    sprintf('ใบเบิก %s ยอด %s บาท เกินวงเงิน %s บาท รอผู้บริหารอนุมัติ', $locked->requisition_no, number_format($totalAmount, 2), number_format($threshold, 2))
+                    StockRequisitionAccess::TIER_EXECUTIVE,
+                    'ใบเบิกรอผู้บริหารอนุมัติ: ' . $locked->requisition_no,
+                    $threshold <= 0
+                        ? sprintf('ใบเบิก %s ยอด %s บาท รอผู้บริหารอนุมัติ', $locked->requisition_no, number_format($totalAmount, 2))
+                        : sprintf('ใบเบิก %s ยอด %s บาท เกินวงเงิน %s บาท รอผู้บริหารอนุมัติ', $locked->requisition_no, number_format($totalAmount, 2), number_format($threshold, 2))
                 );
             } else {
                 $this->notifyReadyToDisburse($locked);
@@ -149,6 +212,16 @@ class StockRequisitionE2eService
 
             return $locked->fresh('items.stockItem');
         }, 3);
+    }
+
+    public const DEFAULT_EXECUTIVE_THRESHOLD = 5000.0;
+
+    /** วงเงินที่ต้องส่งผู้บริหาร จากหน้าตั้งค่าระบบ (เว้นว่าง = ค่าเริ่มต้น) */
+    public static function executiveThreshold(): float
+    {
+        $value = settings()['warehouse_requisition_executive_threshold'] ?? null;
+
+        return is_numeric($value) ? max(0.0, (float) $value) : self::DEFAULT_EXECUTIVE_THRESHOLD;
     }
 
     /**
@@ -283,7 +356,7 @@ class StockRequisitionE2eService
 
         return DB::transaction(function () use ($requisition, $userId, $trimmed) {
             $locked = StockRequisition::lockForUpdate()->findOrFail($requisition->id);
-            if (!in_array($locked->status, ['draft', 'submitted', 'pending', 'pending_executive_approval'], true)) {
+            if ($locked->approvalStage() === null) {
                 throw new InvalidArgumentException(__('สามารถปฏิเสธได้เฉพาะใบเบิกที่ยังไม่ได้อนุมัติหรือจ่ายสินค้า'));
             }
 
@@ -391,6 +464,7 @@ class StockRequisitionE2eService
             $locked->status = $allFullyIssued ? 'disbursed' : 'partially_disbursed';
             $locked->disbursed_by = $userId;
             $locked->disbursed_at = now();
+            $this->stampActor($locked, 'approver_disburse', $userId);
 
             [$chargeRevenue, $totalCost, $chargeableCost] = $this->chargeTotalsDetailed($locked);
             $hasChargeable = $locked->items->contains(fn ($i) => $locked->isLineChargeable($i));
@@ -1170,14 +1244,14 @@ class StockRequisitionE2eService
         return $requisition->purpose === 'new_unit' ? 'no_charge' : 'chargeable';
     }
 
-    /** แจ้งหัวหน้าคลังว่ามีใบเบิกรออนุมัติ และส่งรายการที่ของไม่พอให้จัดซื้อ */
+    /** แจ้งเจ้าหน้าที่คลังว่ามีใบเบิกรอตรวจ และส่งรายการที่ของไม่พอให้จัดซื้อ */
     public function notifySubmitted(StockRequisition $requisition): void
     {
-        $this->notifyPermissions(
+        $this->notifyTier(
             $requisition,
-            ['approve stock requisition', 'disburse stock requisition'],
-            'ใบเบิกรออนุมัติ/จ่ายสินค้า: ' . $requisition->requisition_no,
-            'มีใบเบิก ' . $requisition->requisition_no . ' รอตรวจสอบและจ่ายสินค้า'
+            StockRequisitionAccess::TIER_STAFF,
+            'ใบเบิกรอเจ้าหน้าที่คลังตรวจ: ' . $requisition->requisition_no,
+            'มีใบเบิก ' . $requisition->requisition_no . ' รอเจ้าหน้าที่คลังตรวจ'
         );
 
         $short = $requisition->items()->with('stockItem')->get()->groupBy('stock_item_id')
@@ -1201,14 +1275,26 @@ class StockRequisitionE2eService
     {
         $this->notifyPermissions(
             $requisition,
-            ['disburse stock requisition'],
+            ['disburse stock requisition', 'manage stock'],
             'ใบเบิกอนุมัติแล้ว รอจ่ายของ: ' . $requisition->requisition_no,
-            'ใบเบิก ' . $requisition->requisition_no . ' อนุมัติแล้ว กรุณาเตรียมและจ่ายของ'
+            'ใบเบิก ' . $requisition->requisition_no . ' อนุมัติแล้ว กรุณาเตรียมและจ่ายของ',
+            fn (User $user) => $this->access->canDisburse($user)
         );
     }
 
+    /** แจ้งเฉพาะผู้ที่ตัดสินใบเบิกในขั้นนั้นได้ */
+    private function notifyTier(StockRequisition $requisition, string $tier, string $title, string $message): void
+    {
+        $permissions = match ($tier) {
+            StockRequisitionAccess::TIER_EXECUTIVE => ['executive approve stock requisition'],
+            StockRequisitionAccess::TIER_HEAD => ['approve stock requisition'],
+            default => ['disburse stock requisition', 'manage stock'],
+        };
+        $this->notifyPermissions($requisition, $permissions, $title, $message, fn (User $user) => $this->access->approvalTier($user) === $tier);
+    }
+
     /** @param list<string> $permissions */
-    protected function notifyPermissions(StockRequisition $requisition, array $permissions, string $title, string $message): void
+    protected function notifyPermissions(StockRequisition $requisition, array $permissions, string $title, string $message, ?callable $only = null): void
     {
         app(WarehouseNotifier::class)->sendToPermissions(
             (int) $requisition->parent_id,
@@ -1217,7 +1303,8 @@ class StockRequisitionE2eService
             $message,
             route('stock-requisition.show', encrypt($requisition->id)),
             'stock_requisition',
-            (int) $requisition->id
+            (int) $requisition->id,
+            $only
         );
     }
 
@@ -1279,7 +1366,6 @@ class StockRequisitionE2eService
             ->map(fn ($id) => (int) $id)
             ->all();
 
-        $notifier = app(WarehouseNotifier::class);
         $hasCol = Schema::hasColumn('stock_requisitions', 'stock_ready_notified_at');
 
         foreach ($requisitions as $req) {
@@ -1314,14 +1400,11 @@ class StockRequisitionE2eService
                 $req->forceFill(['stock_ready_notified_at' => now()])->save();
             }
 
-            $notifier->sendToPermissions(
-                $parentId,
-                ['approve stock requisition'],
+            $this->notifyTier(
+                $req,
+                $req->approvalStage(),
                 __('ของเข้าครบแล้ว รอพิจารณาใบเบิก') . ': ' . $req->requisition_no,
-                __('ของเข้าครบแล้ว กรุณาพิจารณาใบเบิก :no', ['no' => $req->requisition_no]),
-                route('stock-requisition.show', encrypt($req->id)),
-                'stock_requisition',
-                (int) $req->id
+                __('ของเข้าครบแล้ว กรุณาพิจารณาใบเบิก :no', ['no' => $req->requisition_no])
             );
         }
     }

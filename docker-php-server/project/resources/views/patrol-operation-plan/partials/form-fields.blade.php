@@ -108,33 +108,6 @@
     </div>
 </div>
 
-<div class="row g-3 mb-3">
-    <div class="col-md-6">
-        <label class="form-label" for="patrol_prepared_by">{{ __('patrol operation plan prepared by name') }}</label>
-        <input type="text" name="prepared_by_name" id="patrol_prepared_by" class="form-control" value="{{ $preparedBy }}" maxlength="255" autocomplete="name">
-    </div>
-    <div class="col-md-6">
-        <label class="form-label" for="patrol_prepared_at">{{ __('patrol operation plan prepared at') }}</label>
-        <input type="date" name="prepared_at" id="patrol_prepared_at" class="form-control" value="{{ $preparedAt }}">
-    </div>
-    <div class="col-12">
-        <label class="form-label">{{ __('patrol operation plan signature') }} — {{ __('patrol operation plan preparer role') }}</label>
-        @include('partials.signature-pad-inline', ['roleKey' => 'prepared', 'existingPath' => $planModel?->prepared_signature])
-    </div>
-    <div class="col-md-6">
-        <label class="form-label" for="patrol_approved_by">{{ __('patrol operation plan approved by name') }}</label>
-        <input type="text" name="approved_by_name" id="patrol_approved_by" class="form-control" value="{{ $approvedBy }}" maxlength="255" autocomplete="name">
-    </div>
-    <div class="col-md-6">
-        <label class="form-label" for="patrol_approved_at">{{ __('patrol operation plan approved at') }}</label>
-        <input type="date" name="approved_at" id="patrol_approved_at" class="form-control" value="{{ $approvedAt }}">
-    </div>
-    <div class="col-12">
-        <label class="form-label">{{ __('patrol operation plan signature') }} — {{ __('patrol operation plan approver role') }}</label>
-        @include('partials.signature-pad-inline', ['roleKey' => 'approved', 'existingPath' => $planModel?->approved_signature])
-    </div>
-</div>
-
 <p class="small text-muted mb-2">{{ __('patrol operation plan grid help') }}</p>
 
 <div class="table-responsive mb-2 patrol-form-grid patrol-form-grid--checkboxes" style="max-height: 70vh;">
@@ -176,6 +149,33 @@
     </table>
 </div>
 <button type="button" class="btn btn-sm btn-outline-secondary mb-3" id="patrol-add-row">{{ __('patrol operation plan add row') }}</button>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-6">
+        <label class="form-label" for="patrol_prepared_by">{{ __('patrol operation plan prepared by name') }}</label>
+        <input type="text" name="prepared_by_name" id="patrol_prepared_by" class="form-control" value="{{ $preparedBy }}" maxlength="255" autocomplete="name">
+    </div>
+    <div class="col-md-6">
+        <label class="form-label" for="patrol_prepared_at">{{ __('patrol operation plan prepared at') }}</label>
+        <input type="date" name="prepared_at" id="patrol_prepared_at" class="form-control" value="{{ $preparedAt }}">
+    </div>
+    <div class="col-12">
+        <label class="form-label">{{ __('patrol operation plan signature') }} — {{ __('patrol operation plan preparer role') }}</label>
+        @include('partials.signature-pad-inline', ['roleKey' => 'prepared', 'existingPath' => $planModel?->prepared_signature])
+    </div>
+    <div class="col-md-6">
+        <label class="form-label" for="patrol_approved_by">{{ __('patrol operation plan approved by name') }}</label>
+        <input type="text" name="approved_by_name" id="patrol_approved_by" class="form-control" value="{{ $approvedBy }}" maxlength="255" autocomplete="name">
+    </div>
+    <div class="col-md-6">
+        <label class="form-label" for="patrol_approved_at">{{ __('patrol operation plan approved at') }}</label>
+        <input type="date" name="approved_at" id="patrol_approved_at" class="form-control" value="{{ $approvedAt }}">
+    </div>
+    <div class="col-12">
+        <label class="form-label">{{ __('patrol operation plan signature') }} — {{ __('patrol operation plan approver role') }}</label>
+        @include('partials.signature-pad-inline', ['roleKey' => 'approved', 'existingPath' => $planModel?->approved_signature])
+    </div>
+</div>
 
 @push('script-page')
 <script>

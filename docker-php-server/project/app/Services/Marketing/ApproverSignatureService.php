@@ -93,6 +93,18 @@ class ApproverSignatureService
             : null;
     }
 
+    /** สำเนาลายเซ็นในโปรไฟล์ไปเก็บกับเอกสาร คืนพาธใน disk public หรือ null เมื่อยังไม่ได้ตั้งลายเซ็น */
+    public function copyToDocument(?User $user, string $directory): ?string
+    {
+        if (!$this->hasSignature($user)) {
+            return null;
+        }
+        $path = trim($directory, '/') . '/user-' . $user->id . self::STAMP_MARK . Str::random(12) . '.png';
+        Storage::disk(self::DOCUMENT_DISK)->put($path, Storage::disk(self::PROFILE_DISK)->get($user->e_signature_path));
+
+        return $path;
+    }
+
     // --- ประทับลงเอกสาร ----------------------------------------------------
 
     /**
@@ -100,10 +112,6 @@ class ApproverSignatureService
      */
     public function stamp(Model $document, string $role, User $approver): ?string
     {
-        if (!$this->hasSignature($approver)) {
-            return __('คุณยังไม่ได้บันทึกลายเซ็น เอกสารนี้จึงยังไม่มีลายเซ็นของคุณ บันทึกได้ที่เมนูโปรไฟล์ > ลายเซ็นของฉัน');
-        }
-
         // สัญญาพิมพ์ชื่อผู้ลงนามไว้ใต้ช่อง จึงประทับได้เฉพาะเมื่อเป็นชื่อเดียวกับผู้อนุมัติ
         if ($document instanceof SecurityEmploymentContract) {
             $nameColumn = $role === 'contractor' ? 'contractor_rep_name' : 'contractor_witness_name';
@@ -112,6 +120,12 @@ class ApproverSignatureService
                 return __('ไม่ได้ใส่ลายเซ็นอัตโนมัติ เพราะชื่อผู้ลงนามในสัญญาคือ :name ไม่ตรงกับชื่อของคุณ', ['name' => $printedName]);
             }
             $document->{$nameColumn} = $approver->name;
+        }
+
+        if (!$this->hasSignature($approver)) {
+            $document->save();
+
+            return __('คุณยังไม่ได้ตั้งลายเซ็น ระบบจึงใส่ชื่อของคุณแทน ตั้งลายเซ็นได้ที่เมนูโปรไฟล์ > ลายเซ็นของฉัน');
         }
 
         $column = $this->config($document, $role)['column'];
@@ -139,6 +153,44 @@ class ApproverSignatureService
         }
         $document->save();
         array_map([$this, 'deleteDocumentFile'], $old);
+    }
+
+    /**
+     * ผู้อนุมัติและเวลาที่พิมพ์ในช่องลงนาม ใช้ชื่อแทนลายเซ็นเมื่อผู้อนุมัติไม่ได้ตั้งลายเซ็นไว้
+     * คืน null เมื่อขั้นนั้นยังไม่อนุมัติ หรือมีคนวาดลายเซ็นบนเอกสารเองจึงไม่รู้ว่าเป็นใคร
+     *
+     * @return array{name: string, at: mixed}|null
+     */
+    public static function approval(Model $document, string $role): ?array
+    {
+        $config = self::APPROVER_ROLES[get_class($document)][$role];
+        $path = $document->{$config['column']};
+        $isExecutiveStep = $config['reviewer'] === 'executive_reviewed_by';
+        if ($path) {
+            $approved = self::isStamped($path);
+        } else {
+            $status = $document instanceof Quotation ? $document->approval_status : $document->executive_approval_status;
+            $approved = in_array($status, $isExecutiveStep ? ['approved'] : ['pending_executive', 'approved'], true);
+        }
+        $reviewer = $approved ? ($isExecutiveStep ? $document->executiveReviewer : $document->mkManagerReviewer) : null;
+
+        return $reviewer
+            ? ['name' => (string) $reviewer->name, 'at' => $document->{$isExecutiveStep ? 'executive_reviewed_at' : 'mk_manager_reviewed_at'}]
+            : null;
+    }
+
+    /** ชื่อที่ใช้แทนลายเซ็นในสัญญา ใช้ได้เมื่อผู้อนุมัติเป็นคนเดียวกับชื่อที่พิมพ์ใต้ช่อง */
+    public static function contractNameInPlaceOfSignature(SecurityEmploymentContract $contract, string $role): ?string
+    {
+        $column = self::APPROVER_ROLES[SecurityEmploymentContract::class][$role]['column'];
+        $path = $contract->{$column};
+        if ($path && Storage::disk(self::DOCUMENT_DISK)->exists($path)) {
+            return null;
+        }
+        $name = self::approval($contract, $role)['name'] ?? null;
+        $printed = $contract->{$role === 'contractor' ? 'contractor_rep_name' : 'contractor_witness_name'};
+
+        return $name !== null && Str::squish($name) === Str::squish((string) $printed) ? $name : null;
     }
 
     public static function isStamped(?string $path): bool

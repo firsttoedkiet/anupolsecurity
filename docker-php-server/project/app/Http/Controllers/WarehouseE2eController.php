@@ -13,6 +13,8 @@ use App\Models\UnitAssetRegister;
 use App\Services\AssetTransferWorkflowService;
 use App\Services\PurchaseRequestSignatureImageService;
 use App\Services\StockCountService;
+use App\Services\Marketing\ApproverSignatureService;
+use App\Services\StockRequisitionAccess;
 use App\Services\StockRequisitionE2eService;
 use App\Services\UniformReturnService;
 use App\Services\Warehouse\FinanceThreeWayMatchService;
@@ -27,6 +29,7 @@ class WarehouseE2eController extends Controller
 {
     public function __construct(
         protected StockRequisitionE2eService $reqE2e,
+        protected StockRequisitionAccess $access,
         protected UniformReturnService $uniformReturnService,
         protected AssetTransferWorkflowService $assetTransferWorkflow,
         protected StockCountService $stockCountService,
@@ -37,25 +40,55 @@ class WarehouseE2eController extends Controller
 
     // ==================== FLOW 01: Stock Requisition E2E ====================
 
-    public function headApproveRequisition(Request $request, $id)
+    /** ลำดับอนุมัติใบเบิก: เจ้าหน้าที่คลัง → หัวหน้าคลัง → ผู้บริหาร แต่ละคนทำได้เฉพาะขั้นของตัวเอง */
+    private function requisitionForTier(string $tier, $id): StockRequisition
     {
-        if (!Auth::user()->can('approve stock requisition')) {
-            return redirect()->back()->with('error', __('Permission Denied.'));
-        }
-        $req = StockRequisition::where('parent_id', parentId())->findOrFail($this->resolveId($id));
+        abort_unless($this->access->approvalTier(Auth::user()) === $tier, 403, __('คุณไม่มีสิทธิ์อนุมัติใบเบิกในขั้นนี้'));
 
-        // Flow 01: หัวหน้าคลังบันทึกเหตุผลและลายเซ็นอิเล็กทรอนิกส์
-        $note = trim((string) $request->input('approval_note'));
-        if ($note === '' || mb_strlen($note) > 2000) {
-            return redirect()->back()->with('error', __('กรุณาระบุเหตุผลการอนุมัติ ไม่เกิน 2,000 ตัวอักษร'));
+        return StockRequisition::where('parent_id', parentId())->findOrFail($this->resolveId($id));
+    }
+
+    /** หมายเหตุไม่บังคับกรอก */
+    private function approvalNote(Request $request): ?string
+    {
+        return $request->validate(['approval_note' => 'nullable|string|max:2000'])['approval_note'] ?? null;
+    }
+
+    /** ใช้ลายเซ็นที่วาด ถ้าไม่ได้วาดใช้ลายเซ็นในโปรไฟล์ ถ้าไม่มีทั้งคู่คืน null และเอกสารจะแสดงชื่อแทน */
+    private function approvalSignature(Request $request, string $field): ?string
+    {
+        if (!$request->filled($field)) {
+            return app(ApproverSignatureService::class)->copyToDocument(Auth::user(), 'warehouse/signatures');
         }
+
+        return $this->signatureStorage->store($request->input($field), 'warehouse/signatures');
+    }
+
+    public function staffApproveRequisition(Request $request, $id)
+    {
+        $req = $this->requisitionForTier(StockRequisitionAccess::TIER_STAFF, $id);
+        $note = $this->approvalNote($request);
 
         try {
-            $signature = $this->signatureStorage->store($request->input('signature_head'), 'warehouse/signatures');
+            $updated = $this->reqE2e->staffApprove($req, (int) Auth::id(), $this->approvalSignature($request, 'signature_staff'), $note);
+
+            return redirect()->route('stock-requisition.show', encrypt($updated->id))->with('success', __('ตรวจใบเบิกแล้ว ส่งต่อหัวหน้าคลังอนุมัติ'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function headApproveRequisition(Request $request, $id)
+    {
+        $req = $this->requisitionForTier(StockRequisitionAccess::TIER_HEAD, $id);
+        $note = $this->approvalNote($request);
+
+        try {
+            $signature = $this->approvalSignature($request, 'signature_head');
             $itemChargeable = is_array($request->input('item_chargeable')) ? $request->input('item_chargeable') : [];
             $updated = $this->reqE2e->headApprove($req, (int) Auth::id(), $signature, null, $note, $itemChargeable);
             $msg = $updated->status === 'pending_executive_approval'
-                ? __('หัวหน้าคลังอนุมัติแล้ว — ยอดเกินวงเงิน ส่งต่อรอผู้บริหารอนุมัติ')
+                ? __('หัวหน้าคลังอนุมัติแล้ว ส่งต่อผู้บริหารอนุมัติ')
                 : __('หัวหน้าคลังอนุมัติใบเบิกเรียบร้อยแล้ว');
             return redirect()->route('stock-requisition.show', encrypt($updated->id))->with('success', $msg);
         } catch (InvalidArgumentException $e) {
@@ -65,15 +98,12 @@ class WarehouseE2eController extends Controller
 
     public function executiveApproveRequisition(Request $request, $id)
     {
-        if (!Auth::user()->can('executive approve stock requisition')) {
-            return redirect()->back()->with('error', __('Permission Denied.'));
-        }
-        $req = StockRequisition::where('parent_id', parentId())->findOrFail($this->resolveId($id));
+        $req = $this->requisitionForTier(StockRequisitionAccess::TIER_EXECUTIVE, $id);
+        $note = $this->approvalNote($request);
 
         try {
-            $signature = $this->signatureStorage->store($request->input('signature_executive'), 'warehouse/signatures');
-            $note = mb_substr(trim((string) $request->input('approval_note')), 0, 2000);
-            $updated = $this->reqE2e->executiveApprove($req, (int) Auth::id(), $signature, $note ?: null);
+            $signature = $this->approvalSignature($request, 'signature_executive');
+            $updated = $this->reqE2e->executiveApprove($req, (int) Auth::id(), $signature, $note);
             return redirect()->route('stock-requisition.show', encrypt($updated->id))->with('success', __('ผู้บริหารอนุมัติใบเบิกเรียบร้อยแล้ว'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
@@ -105,11 +135,12 @@ class WarehouseE2eController extends Controller
     {
         $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
 
-        // ขั้นรอผู้บริหาร ผู้บริหารเท่านั้นที่ตัดสินได้
-        $permission = $req->status === 'pending_executive_approval' ? 'executive approve stock requisition' : 'approve stock requisition';
-        if (!Auth::user()->can($permission)) {
-            return redirect()->back()->with('error', __('Permission Denied.'));
+        // ส่งกลับได้เฉพาะผู้ที่ใบเบิกกำลังรออยู่ในขั้นนั้น
+        $stage = $req->approvalStage();
+        if ($stage === null) {
+            return redirect()->back()->with('error', __('สามารถปฏิเสธได้เฉพาะใบเบิกที่ยังไม่ได้อนุมัติหรือจ่ายสินค้า'));
         }
+        abort_unless($this->access->approvalTier(Auth::user()) === $stage, 403, __('คุณไม่มีสิทธิ์อนุมัติใบเบิกในขั้นนี้'));
         $validated = $request->validate(['rejection_reason' => 'required|string|max:2000']);
 
         if ((int) $req->created_by === (int) Auth::id() || (int) $req->requester_id === (int) Auth::id()) {
@@ -126,9 +157,7 @@ class WarehouseE2eController extends Controller
 
     public function disburseRequisition(Request $request, int $id)
     {
-        if (!Auth::user()->can('disburse stock requisition') && !Auth::user()->can('manage stock')) {
-            return redirect()->back()->with('error', __('Permission Denied.'));
-        }
+        abort_unless($this->access->canDisburse(Auth::user()), 403, __('เฉพาะเจ้าหน้าที่คลังเท่านั้นที่บันทึกจ่ายสินค้าได้'));
         $validated = $request->validate([
             'delivery_method' => 'nullable|in:office,post,courier',
             'items' => 'nullable|array',
@@ -200,9 +229,7 @@ class WarehouseE2eController extends Controller
     /** คลังตรวจและยืนยันรายการที่ผู้เบิกแจ้งว่าขาดหรือผิด */
     public function checkDiscrepancy(Request $request, int $id)
     {
-        if (!Auth::user()->can('manage stock') && !Auth::user()->can('disburse stock requisition')) {
-            return redirect()->back()->with('error', __('Permission Denied.'));
-        }
+        abort_unless($this->access->canDisburse(Auth::user()), 403, __('เฉพาะเจ้าหน้าที่คลังเท่านั้นที่ทำขั้นตอนนี้ได้'));
         $validated = $request->validate([
             'discrepancy_type' => 'required|in:short,wrong_item,both',
             'discrepancy_check_note' => 'required|string|max:2000',
@@ -227,9 +254,7 @@ class WarehouseE2eController extends Controller
 
     public function resolveDiscrepancy(Request $request, int $id)
     {
-        if (!Auth::user()->can('manage stock') && !Auth::user()->can('disburse stock requisition')) {
-            return redirect()->back()->with('error', __('Permission Denied.'));
-        }
+        abort_unless($this->access->canDisburse(Auth::user()), 403, __('เฉพาะเจ้าหน้าที่คลังเท่านั้นที่ทำขั้นตอนนี้ได้'));
         $validated = $request->validate([
             'resolution_action' => 'required|in:resolved,reissue,shortage_pr',
             'resolution_notes' => 'nullable|string|max:2000',

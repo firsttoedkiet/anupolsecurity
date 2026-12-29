@@ -132,6 +132,7 @@ class WarehouseWave6DrawioV3Test extends TestCase
                 $this->assertSame('submitted', $reqLow->fresh()->status);
             }
 
+            $service->staffApprove($reqLow, 902);
             $approvedLow = $service->headApprove($reqLow, $headUser->id, 'sig-head', 5000.0);
             $this->assertSame('approved', $approvedLow->status);
             $this->assertFalse((bool) $approvedLow->requires_executive_approval);
@@ -169,6 +170,7 @@ class WarehouseWave6DrawioV3Test extends TestCase
                 'unit_price' => 1500,
             ]);
 
+            $service->staffApprove($reqHigh, 902);
             $pendingExec = $service->headApprove($reqHigh, $headUser->id, 'sig-head', 5000.0);
             $this->assertSame('pending_executive_approval', $pendingExec->status);
             $this->assertTrue((bool) $pendingExec->requires_executive_approval);

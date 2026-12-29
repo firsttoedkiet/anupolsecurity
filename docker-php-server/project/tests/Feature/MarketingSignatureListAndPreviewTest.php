@@ -38,6 +38,8 @@ class MarketingSignatureListAndPreviewTest extends TestCase
     private function png(): string
     {
         $image = imagecreatetruecolor(60, 20);
+        imagefill($image, 0, 0, imagecolorallocate($image, 255, 255, 255));
+        imageline($image, 5, 5, 50, 15, imagecolorallocate($image, 0, 0, 0));
         ob_start();
         imagepng($image);
 
@@ -258,7 +260,7 @@ class MarketingSignatureListAndPreviewTest extends TestCase
         $this->assertNotSame($first, $second);
         Storage::disk('public')->assertMissing($first);
         $this->assertStringStartsWith('%PDF', Storage::disk('public')->get($second));
-        $this->actingAs($this->mk)->get(route('security-employment-contract.attachments.download', [$contract->id, 'signed']))->assertOk();
+        $this->actingAs($this->mk)->get(signedDownloadUrl('security-employment-contract.attachments.download', [encrypt($contract->id), 'signed']))->assertOk();
 
         // ลูกค้าขอแก้ไข ลายเซ็นถูกล้าง PDF เดิมต้องหายไปด้วย
         $this->post(route('marketing.workflow.contract.customer-sign', $contract->id), ['decision' => 'revision_requested', 'customer_revision_note' => 'แก้ที่อยู่']);

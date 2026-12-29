@@ -31,6 +31,7 @@
                 $equContractIds = \App\Models\StockRequisition::query()
                     ->where('parent_id', $opParentId)
                     ->whereIn('security_employment_contract_id', $signedContractIds)
+                    ->where('status', '!=', 'draft')
                     ->pluck('security_employment_contract_id')
                     ->flip();
                 $prContractIds = \App\Models\PersonnelRequest::query()
@@ -80,13 +81,15 @@
         || Gate::check('count stock')
         || Gate::check('verify stock count')
         || Gate::any(['approve stock requisition', 'executive approve stock requisition', 'disburse stock requisition', 'approve purchase request', 'approve purchase order', 'executive approve purchase order', 'approve emergency purchase order', 'approve uniform buyback', 'approve stock count']);
-    $canShowStockMenu = $canShowWarehouseDashboard
-        || Gate::check('manage stock category')
-        || Gate::check('manage stock movement')
-        || Gate::check('create stock movement')
-        || Gate::check('manage vendor selection')
-        || Gate::check('manage unit asset register')
-        || Gate::check('approve uniform buyback');
+    // ฝ่ายการตลาดไม่ได้ทำงานคลัง จึงไม่แสดงหมวดนี้แม้บทบาทจะมีสิทธิ์ใบเบิก
+    $canShowStockMenu = !\App\Services\Marketing\MarketingWorkflowLogService::isMarketingOnly(Auth::user())
+        && ($canShowWarehouseDashboard
+            || Gate::check('manage stock category')
+            || Gate::check('manage stock movement')
+            || Gate::check('create stock movement')
+            || Gate::check('manage vendor selection')
+            || Gate::check('manage unit asset register')
+            || Gate::check('approve uniform buyback'));
 
     // Business Management caption visibility = exact OR of rendered children
     $canShowBusinessManagement = Gate::check('manage guard')

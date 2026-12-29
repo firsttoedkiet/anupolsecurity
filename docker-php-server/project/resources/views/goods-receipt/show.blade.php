@@ -76,17 +76,6 @@
                         @endif
                     </div>
 
-                    @if ($receiverSigUrl)
-                    <div class="alert alert-success mb-3">
-                        <strong>{{ __('ลายเซ็นผู้รับของ') }}:</strong>
-                        <span class="ms-2 d-inline-block align-middle"><img src="{{ $receiverSigUrl }}" alt="" class="img-fluid border rounded bg-white" style="max-height: 72px;"></span>
-                    </div>
-                    @elseif ($gr->status === 'draft')
-                    <div class="alert alert-warning mb-3">
-                        <strong>{{ __('ลายเซ็นผู้รับของ') }}:</strong> {{ __('กรุณาลงลายเซ็นในหน้าแก้ไขก่อนกดรับของ') }}
-                    </div>
-                    @endif
-
                     <table class="table table-bordered mt-3">
                         <thead>
                             <tr>
@@ -146,6 +135,16 @@
                             @endif
                         </tfoot>
                     </table>
+                    @if ($receiverSigUrl)
+                    <div class="alert alert-success mb-3">
+                        <strong>{{ __('ลายเซ็นผู้รับของ') }}:</strong>
+                        <span class="ms-2 d-inline-block align-middle"><img src="{{ $receiverSigUrl }}" alt="" class="img-fluid border rounded bg-white" style="max-height: 72px;"></span>
+                    </div>
+                    @elseif ($gr->status === 'draft')
+                    <div class="alert alert-warning mb-3">
+                        <strong>{{ __('ลายเซ็นผู้รับของ') }}:</strong> {{ __('กรุณาลงลายเซ็นในหน้าแก้ไขก่อนกดรับของ') }}
+                    </div>
+                    @endif
 
                     {{-- Flow 02: Vendor Return / Replacement Tracking --}}
                     @php

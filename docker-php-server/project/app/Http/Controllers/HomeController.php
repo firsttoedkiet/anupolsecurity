@@ -755,7 +755,7 @@ class HomeController extends Controller
                         'code' => $req->requisition_no ?: ('REQ-' . $req->id),
                         'title' => $req->requester_name ?: '-',
                         'subtitle' => ($req->purpose ?: '-') . ($req->requisition_date ? ' | ' . btDate($req->requisition_date, 'd/m/Y') : ''),
-                        'status_label' => __(StockRequisition::$statuses[$st] ?? $st),
+                        'status_label' => $req->statusLabel(),
                         'status_tone' => $stTone,
                         'updated_at' => btDate($req->updated_at, 'd/m/Y H:i'),
                         'url' => route('stock-requisition.show', encrypt($req->id)),

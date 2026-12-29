@@ -96,13 +96,10 @@ const StockRequisitionDetail = () => {
   }, [id]);
 
   const handleApprove = async () => {
-    if (!id || !signature || !approvalNote.trim()) {
-      AddAlert(t("กรุณาระบุเหตุผลและลงลายเซ็น", "Please enter a reason and sign"), "error");
-      return;
-    }
+    if (!id) return;
     try {
       setApproving(true);
-      const res = await Post(`stock-requisition/manager/${id}/approve`, { signature, approval_note: approvalNote.trim() });
+      const res = await Post(`stock-requisition/manager/${id}/approve`, { signature: signature || null, approval_note: approvalNote.trim() || null });
       if (res.data.success) {
         AddAlert(res.data.message || t("อนุมัติใบเบิกแล้ว", "Request approved"), "success");
         setDetail(res.data.data);
@@ -488,25 +485,24 @@ const StockRequisitionDetail = () => {
 
           {canApprove && (
             <Box sx={{ mt: 2, p: 2, bgcolor: "rgba(44,165,141,0.08)", borderRadius: 3, border: "1px solid rgba(44,165,141,0.3)" }}>
-              <Typography sx={{ fontWeight: 600, fontSize: 15, mb: 1.5, color: labelColor }}>{t("อนุมัติใบเบิก", "Approve Request")}</Typography>
+              <Typography sx={{ fontWeight: 600, fontSize: 15, mb: 1.5, color: labelColor }}>{detail.approval_stage === "staff" ? t("เจ้าหน้าที่คลังตรวจใบเบิก", "Warehouse Staff Check") : t("อนุมัติใบเบิก", "Approve Request")}</Typography>
               <TextField
                 fullWidth
                 multiline
                 minRows={2}
-                required
-                label={t("เหตุผลการอนุมัติ", "Approval reason")}
+                label={t("หมายเหตุ (ไม่บังคับ)", "Note (optional)")}
                 value={approvalNote}
                 onChange={(e) => setApprovalNote(e.target.value)}
                 inputProps={{ maxLength: 2000 }}
                 sx={{ mb: 1.5 }}
               />
-              <Typography sx={{ fontSize: 13, color: secondaryColor, mb: 0.5 }}>{t("ลายเซ็นผู้อนุมัติ", "Approver signature")}</Typography>
+              <Typography sx={{ fontSize: 13, color: secondaryColor, mb: 0.5 }}>{t("ลายเซ็น (ไม่บังคับ) ถ้าไม่เซ็น ระบบใช้ลายเซ็นที่ตั้งไว้ หรือใช้ชื่อของคุณแทน", "Signature (optional). If left blank, your saved signature or your name is used.")}</Typography>
               <ApplicantSignaturePad value={signature} onChange={setSignature} />
               <Button
                 variant="contained"
                 fullWidth
                 onClick={handleApprove}
-                disabled={!signature || !approvalNote.trim() || approving}
+                disabled={approving}
                 sx={{ mt: 1.5, py: 1.5, borderRadius: 3, bgcolor: "#2ca58d", "&:hover": { bgcolor: "#248f7a" } }}
               >
                 {approving ? <CircularProgress size={22} color="inherit" /> : t("อนุมัติ", "Approve")}

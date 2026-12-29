@@ -12,19 +12,6 @@
     </ul>
 @endsection
 
-@php
-    $sigSrc = function (?string $path) {
-        if ($path === null || $path === '') {
-            return null;
-        }
-        if (!\Illuminate\Support\Facades\Storage::disk('public')->exists($path)) {
-            return null;
-        }
-
-        return asset('storage/' . ltrim($path, '/'));
-    };
-@endphp
-
 @push('script-page')
 <script>
     $(document).on('click', '.print', function() {
@@ -323,20 +310,7 @@
                     </tfoot>
                 </table>
 
-                @php
-                    $signers = [
-                        ['label' => __('ผู้เบิก'), 'path' => $req->requester_signature, 'name' => $req->requester_name ?? $req->requester?->name, 'at' => null],
-                        ['label' => __('ผู้บันทึก'), 'path' => $req->recorder_signature, 'name' => null, 'at' => null],
-                    ];
-                    if ($req->head_approved_by || $req->head_signature) {
-                        $signers[] = ['label' => __('หัวหน้าคลัง'), 'path' => $req->head_signature, 'name' => $req->headApprover?->name, 'at' => $req->head_approved_at];
-                    }
-                    if ($req->executive_approved_by || $req->executive_signature || $req->requires_executive_approval) {
-                        $signers[] = ['label' => __('ผู้บริหาร'), 'path' => $req->executive_signature, 'name' => $req->executiveApprover?->name, 'at' => $req->executive_approved_at];
-                    }
-                    $signers[] = ['label' => __('ผู้อนุมัติจ่าย'), 'path' => $req->approver_disburse_signature, 'name' => null, 'at' => null];
-                @endphp
-                @include('stock-requisition.partials.signature-table', ['signers' => $signers])
+                @include('stock-requisition.partials.signature-table', ['signers' => app(\App\Services\Warehouse\RequisitionSigners::class)->for($req)])
                 @include('stock-requisition.partials.approval-notes')
             </div>
             </div>

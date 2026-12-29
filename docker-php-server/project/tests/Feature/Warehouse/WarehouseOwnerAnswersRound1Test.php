@@ -388,6 +388,7 @@ class WarehouseOwnerAnswersRound1Test extends TestCase
             ->where('title', 'like', '%ของเข้าครบแล้ว%')
             ->count();
 
+        app(\App\Services\StockRequisitionE2eService::class)->staffApprove($req, 902);
         // มี 2 ขอ 5 รับเข้า 1 (รวม 3) -> ยังขาด ไม่แจ้ง
         $receive(1);
         $this->assertSame(0, $countNotif($head->id));

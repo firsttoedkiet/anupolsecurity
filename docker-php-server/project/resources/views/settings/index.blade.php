@@ -231,6 +231,23 @@
                                     </li>
                                 @endif
 
+                                @can('manage general settings')
+                                    <li class="nav-item">
+                                        <a class="nav-link {{ !empty($activeTab) && $activeTab == 'warehouse_settings' ? ' active ' : '' }}"
+                                            id="profile-tab-warehouse" data-bs-toggle="tab" href="#warehouse_settings" role="tab"
+                                            aria-selected="{{ !empty($activeTab) && $activeTab == 'warehouse_settings' ? 'true' : 'false' }}">
+                                            <div class="d-flex align-items-center">
+                                                <div class="flex-shrink-0">
+                                                    <i class="ti ti-package me-2 f-20"></i>
+                                                </div>
+                                                <div class="flex-grow-1 ms-2">
+                                                    <h5 class="mb-0">{{ __('ตั้งค่าคลัง') }}</h5>
+                                                    <small class="text-muted">{{ __('วงเงินอนุมัติใบเบิก') }}</small>
+                                                </div>
+                                            </div>
+                                        </a>
+                                    </li>
+                                @endcan
                                 @if (Gate::check('manage general settings') || Gate::check('manage marketing pipeline') || Gate::check('manage marketing dashboard'))
                                     <li class="nav-item">
                                         <a class="nav-link {{ !empty($activeTab) && $activeTab == 'marketing_settings' ? ' active ' : '' }}"
@@ -1113,6 +1130,21 @@
                                     </div>
                                 @endif
 
+                                @can('manage general settings')
+                                    <div class="tab-pane {{ !empty($activeTab) && $activeTab == 'warehouse_settings' ? ' active show ' : '' }}"
+                                        id="warehouse_settings" role="tabpanel" aria-labelledby="profile-tab-warehouse">
+                                        {{ Form::open(['route' => ['setting.warehouse'], 'method' => 'post']) }}
+                                        <div class="form-group">
+                                            {{ Form::label('warehouse_requisition_executive_threshold', __('วงเงินเบิกอุปกรณ์ที่ต้องส่งผู้บริหาร (CEO) อนุมัติ (บาท)'), ['class' => 'form-label fw-semibold']) }}
+                                            {{ Form::number('warehouse_requisition_executive_threshold', \App\Services\StockRequisitionE2eService::executiveThreshold(), ['class' => 'form-control', 'min' => 0, 'max' => 999999999, 'step' => '0.01']) }}
+                                            <small class="text-muted d-block mt-1">{{ __('ใบเบิกที่ยอดเกินจำนวนนี้ต้องให้ผู้บริหารอนุมัติต่อจากหัวหน้าคลัง ใส่ 0 เพื่อส่งผู้บริหารทุกใบ') }}</small>
+                                        </div>
+                                        <div class="text-end mt-3">
+                                            {{ Form::submit(__('Save'), ['class' => 'btn btn-secondary btn-rounded']) }}
+                                        </div>
+                                        {{ Form::close() }}
+                                    </div>
+                                @endcan
                                 @if (Gate::check('manage general settings') || Gate::check('manage marketing pipeline') || Gate::check('manage marketing dashboard'))
                                     <div class="tab-pane mkt-page {{ !empty($activeTab) && $activeTab == 'marketing_settings' ? ' active show ' : '' }}"
                                         id="marketing_settings" role="tabpanel" aria-labelledby="profile-tab-marketing">

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\StockRequisition;
 use App\Models\User;
+use App\Services\Marketing\MarketingWorkflowLogService;
 use App\Support\AccountType;
 
 /**
@@ -13,6 +14,44 @@ use App\Support\AccountType;
  */
 class StockRequisitionAccess
 {
+    /** ลำดับอนุมัติใบเบิก: เจ้าหน้าที่คลัง → หัวหน้าคลัง → ผู้บริหาร */
+    public const TIER_STAFF = 'staff';
+    public const TIER_HEAD = 'head';
+    public const TIER_EXECUTIVE = 'executive';
+
+    /** ผู้ใช้หนึ่งคนอยู่ได้ขั้นเดียว โดยนับขั้นสูงสุดที่มีสิทธิ์ เพื่อไม่ให้ทำแทนขั้นอื่น */
+    public function approvalTier(User $user): ?string
+    {
+        if ($user->can('executive approve stock requisition')) {
+            return self::TIER_EXECUTIVE;
+        }
+        if ($user->can('approve stock requisition')) {
+            return self::TIER_HEAD;
+        }
+
+        return $user->canAny(['disburse stock requisition', 'manage stock']) && !$this->isPurchasing($user)
+            ? self::TIER_STAFF
+            : null;
+    }
+
+    /** ใบนี้อยู่ในขั้นที่ผู้ใช้คนนี้ตัดสินได้ และไม่ใช่ใบของตัวเอง */
+    public function canDecide(User $user, StockRequisition $requisition): bool
+    {
+        $stage = $requisition->approvalStage();
+
+        return $stage !== null
+            && $this->approvalTier($user) === $stage
+            && !$this->isOwn($user, $requisition)
+            && !in_array((int) $user->id, [(int) $requisition->warehouse_checked_by, (int) $requisition->head_approved_by], true);
+    }
+
+    /** จ่ายของได้เฉพาะเจ้าหน้าที่คลังและหัวหน้าคลังที่มีสิทธิ์ ผู้บริหารอนุมัติอย่างเดียว */
+    public function canDisburse(User $user): bool
+    {
+        return $user->canAny(['disburse stock requisition', 'manage stock'])
+            && in_array($this->approvalTier($user), [self::TIER_STAFF, self::TIER_HEAD], true);
+    }
+
     public function canCreate(User $user): bool
     {
         return $user->can('create stock requisition') || $this->isStaff($user);
@@ -36,11 +75,16 @@ class StockRequisitionAccess
 
     public function canView(User $user, StockRequisition $requisition): bool
     {
-        return !$this->seesOnlyOwn($user) || $this->isOwn($user, $requisition);
+        return $this->isOperationsHandoff($user, $requisition) || !$this->seesOnlyOwn($user) || $this->isOwn($user, $requisition);
     }
 
     public function canEdit(User $user, StockRequisition $requisition): bool
     {
+        // ร่างที่การตลาดส่งมาจากสัญญา ฝ่ายปฏิบัติการเป็นผู้ตรวจ แก้ และส่ง
+        if ($requisition->isContractDraft()) {
+            return $this->isOperationsHandoff($user, $requisition);
+        }
+
         if ($user->can('edit stock requisition') && $this->canView($user, $requisition)) {
             return $requisition->canEdit();
         }
@@ -59,6 +103,20 @@ class StockRequisitionAccess
     public function canSetPayrollDeduction(User $user, StockRequisition $requisition): bool
     {
         return $user->can('edit stock requisition') && $this->actsForOthers($user) && $this->canView($user, $requisition);
+    }
+
+    private function isOperationsHandoff(User $user, StockRequisition $requisition): bool
+    {
+        return $requisition->isContractDraft() && MarketingWorkflowLogService::isOperationsStaff($user);
+    }
+
+    /** ฝ่ายจัดซื้อถือสิทธิ์สต็อกเพื่อเปิดใบขอซื้อ แต่ไม่ใช่เจ้าหน้าที่คลัง */
+    private function isPurchasing(User $user): bool
+    {
+        $roles = $user->getRoleNames()->push((string) $user->type);
+
+        return $roles->contains(fn ($name) => preg_match('/purchas|จัดซื้อ/iu', (string) $name) === 1)
+            && !$roles->contains(fn ($name) => preg_match('/warehouse|คลัง/iu', (string) $name) === 1);
     }
 
     private function isOwn(User $user, StockRequisition $requisition): bool

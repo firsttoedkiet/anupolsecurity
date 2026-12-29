@@ -12,10 +12,14 @@ use App\Models\StockItem;
 use App\Models\StockRequisition;
 use App\Models\StockRequisitionItem;
 use App\Models\User;
+use App\Models\Warehouse;
+use App\Services\Marketing\ClientAutoProvisionService;
 use App\Services\Marketing\DocumentSequenceService;
 use App\Services\Marketing\ApproverSignatureService;
 use App\Services\Marketing\MarketingWorkflowLogService;
+use App\Services\Marketing\SurveyEquipmentRows;
 use App\Services\SecurityEmploymentContractAutoSignedPdfService;
+use App\Services\StockRequisitionE2eService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -30,7 +34,9 @@ class MarketingWorkflowController extends Controller
     public function __construct(
         protected MarketingWorkflowLogService $workflowLog,
         protected ApproverSignatureService $signatures,
-        protected SecurityEmploymentContractAutoSignedPdfService $contractPdf
+        protected SecurityEmploymentContractAutoSignedPdfService $contractPdf,
+        protected ClientAutoProvisionService $clientProvision,
+        protected StockRequisitionE2eService $requisitionFlow
     ) {}
 
     /** สร้าง PDF สัญญาใหม่ให้ตรงกับลายเซ็นล่าสุด ถ้าสร้างไม่ได้ต้องไม่ขวางการอนุมัติ */
@@ -1081,10 +1087,10 @@ class MarketingWorkflowController extends Controller
         }
 
         $this->signatures->clearApprovals($contract);
-        $this->refreshSignedPdf($contract);
         $contract->executive_approval_status = 'mk_manager_rejected';
         $contract->revision_no = ((int) ($contract->revision_no ?: 1)) + 1;
         $contract->save();
+        $this->refreshSignedPdf($contract);
 
         $this->workflowLog->record(
             $parentId,
@@ -1218,10 +1224,10 @@ class MarketingWorkflowController extends Controller
         }
 
         $this->signatures->clearApprovals($contract);
-        $this->refreshSignedPdf($contract);
         $contract->executive_approval_status = 'executive_rejected';
         $contract->revision_no = ((int) ($contract->revision_no ?: 1)) + 1;
         $contract->save();
+        $this->refreshSignedPdf($contract);
 
         $this->workflowLog->record(
             $parentId,
@@ -1305,19 +1311,25 @@ class MarketingWorkflowController extends Controller
         $data = $request->validate([
             'decision' => 'required|in:signed,revision_requested',
             'customer_revision_note' => 'required_if:decision,revision_requested|nullable|string|max:2000',
-            'signed_attachment' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('document'),
+            // ต้องมีหลักฐานที่ลูกค้าลงนาม เว้นแต่มีไฟล์ที่อัปโหลดไว้แล้ว
+            'signed_attachment' => ($contract->hasUploadedSignedFile() ? 'nullable' : 'required_if:decision,signed')
+                . '|file|mimes:pdf,jpg,jpeg,png|max:10240',
+        ], [
+            'signed_attachment.required_if' => __('กรุณาแนบไฟล์สัญญาที่ลูกค้าลงนามแล้ว'),
+            'signed_attachment.mimes' => __('ไฟล์สัญญาต้องเป็น PDF, JPG หรือ PNG'),
+            'signed_attachment.max' => __('ไฟล์สัญญาต้องไม่เกิน 10 MB'),
         ]);
 
         $fromStatus = (string) ($contract->customer_sign_status ?? 'sent_to_client');
 
         if ($data['decision'] === 'revision_requested') {
             $this->signatures->clearApprovals($contract);
-            $this->refreshSignedPdf($contract);
             $contract->customer_sign_status = 'revision_requested';
             $contract->customer_revision_note = $data['customer_revision_note'];
             $contract->executive_approval_status = 'draft';
             $contract->revision_no = ((int) ($contract->revision_no ?: 1)) + 1;
             $contract->save();
+            $this->refreshSignedPdf($contract);
 
             $this->workflowLog->record(
                 $parentId,
@@ -1341,7 +1353,11 @@ class MarketingWorkflowController extends Controller
         $contract->customer_revision_note = null;
         $contract->signed_received_date = Carbon::today();
         $contract->status = SecurityEmploymentContract::STATUS_PUBLISHED;
-        $contract->save();
+        DB::transaction(function () use ($contract) {
+            $contract->save();
+            // ปิดการขายแล้ว: สร้างหรือผูกลูกค้าปัจจุบันและหน้างานให้ทันที
+            $this->clientProvision->provision($contract);
+        });
 
         $this->workflowLog->record(
             $parentId,
@@ -1537,6 +1553,90 @@ class MarketingWorkflowController extends Controller
         return redirect()->route('personnel-request.show', $pr->id)->with('success', __('สร้าง/ส่งใบขอกำลังพล (#:id) ให้เจ้าหน้าที่ฝ่ายบุคคลเรียบร้อยแล้ว', ['id' => $pr->id]));
     }
 
+    /**
+     * MWF-03: การตลาดส่งข้อมูลให้ฝ่ายปฏิบัติการ ระบบสร้างใบเบิกฉบับร่างจากใบสำรวจหน้างานรอไว้ให้
+     */
+    public function handoffEquipmentDraftToOp(int $id): RedirectResponse
+    {
+        $this->authorizeMarketing();
+        $parentId = (int) parentId();
+        $contract = SecurityEmploymentContract::query()->where('parent_id', $parentId)->with(['quotation.siteSurvey'])->findOrFail($id);
+
+        if ($notSigned = $this->rejectUnlessSigned($contract)) {
+            return $notSigned;
+        }
+
+        $survey = $this->resolveLinkedSurvey($contract);
+        [$req, $created] = DB::transaction(function () use ($parentId, $contract, $survey) {
+            SecurityEmploymentContract::whereKey($contract->id)->lockForUpdate()->first();
+            $existing = StockRequisition::where('parent_id', $parentId)->where('security_employment_contract_id', $contract->id)->first();
+            if ($existing) {
+                return [$existing, false];
+            }
+
+            $stockItems = StockItem::where('parent_id', $parentId)->whereNotNull('warehouse_id')->orderBy('name')->get();
+            $rows = collect(app(SurveyEquipmentRows::class)->for($survey, $stockItems))
+                ->filter(fn ($row) => $stockItems->contains('id', $row['stock_item_id']));
+
+            $req = StockRequisition::create([
+                'requisition_no' => StockRequisition::generateRequisitionNo($parentId),
+                // ผู้เบิกจริงคือฝ่ายปฏิบัติการที่ตรวจและกดส่ง
+                'requester_name' => 'ฝ่ายปฏิบัติการ (OP)',
+                'requester_affiliation' => 'ฝ่ายปฏิบัติการ (OP)',
+                'purpose' => 'new_unit',
+                'purpose_other' => mb_substr((string) ($survey?->equipment_notes ?: 'อุปกรณ์เปิดหน่วยงานใหม่ตามสัญญา ' . $contract->contract_no), 0, 190),
+                'warehouse_id' => $rows->map(fn ($row) => $stockItems->firstWhere('id', $row['stock_item_id'])->warehouse_id)->mode()[0]
+                    ?? Warehouse::where('parent_id', $parentId)->value('id'),
+                'client_location_id' => $contract->employer_client_location_id,
+                'security_employment_contract_id' => (int) $contract->id,
+                'site_survey_info_id' => $survey?->id,
+                'requisition_date' => Carbon::today(),
+                'status' => 'draft',
+                'parent_id' => $parentId,
+                'created_by' => (int) Auth::id(),
+                'billing_type' => 'no_charge',
+                'is_payroll_deductible' => false,
+            ]);
+            foreach ($rows as $row) {
+                StockRequisitionItem::create($row + [
+                    'stock_requisition_id' => $req->id,
+                    'unit_price' => (float) $stockItems->firstWhere('id', $row['stock_item_id'])->effectiveGuardDeductPrice(),
+                    'is_chargeable' => false,
+                ]);
+            }
+
+            return [$req, true];
+        });
+
+        if (!$created) {
+            return redirect()->route('marketing.v24.contract.show', $contract->id)
+                ->with('info', __('สัญญานี้มีใบเบิกอุปกรณ์แล้ว (:no)', ['no' => $req->requisition_no]));
+        }
+
+        $this->workflowLog->record(
+            $parentId,
+            'contract',
+            (int) $contract->id,
+            'handoff_equipment_draft',
+            'signed',
+            'equipment_draft_op',
+            __('ฝ่ายการตลาดส่งข้อมูลเปิดใบเบิกอุปกรณ์ :no ให้ฝ่ายปฏิบัติการตรวจ', ['no' => $req->requisition_no])
+        );
+        $this->workflowLog->notifyRoles(
+            $parentId,
+            ['Operations'],
+            'mk_equipment_draft_op',
+            __('มีร่างใบเบิกอุปกรณ์รอตรวจและส่งคลัง') . ': ' . $req->requisition_no,
+            ($contract->employer_company_name ?: '-') . ' | ' . $contract->contract_no,
+            route('operations.v24.contract.work.equipment', $contract->id),
+            'stock_requisitions',
+            (int) $req->id
+        );
+
+        return redirect()->route('marketing.v24.contract.show', $contract->id)
+            ->with('success', __('สร้างร่างใบเบิกอุปกรณ์ :no และแจ้งฝ่ายปฏิบัติการแล้ว', ['no' => $req->requisition_no]));
+    }
+
     public function handoffEquipmentToWarehouse(Request $request, int $id): RedirectResponse
     {
         $this->authorizeOperations();
@@ -1558,7 +1658,7 @@ class MarketingWorkflowController extends Controller
             ->where('security_employment_contract_id', $contract->id)
             ->first();
 
-        if ($existingReq) {
+        if ($existingReq && !$existingReq->isContractDraft()) {
             return redirect()
                 ->route('stock-requisition.show', encrypt($existingReq->id))
                 ->with('info', __('ใบเบิกอุปกรณ์ (:no) ถูกส่งให้ฝ่ายคลังสินค้าเรียบร้อยแล้ว', ['no' => $existingReq->requisition_no]));
@@ -1575,10 +1675,15 @@ class MarketingWorkflowController extends Controller
         ]);
 
         $req = DB::transaction(function () use ($parentId, $contract, $survey, $user, $validated) {
+            SecurityEmploymentContract::whereKey($contract->id)->lockForUpdate()->first();
             $existing = StockRequisition::query()
                 ->where('parent_id', $parentId)
                 ->where('security_employment_contract_id', $contract->id)
                 ->first();
+            // มีคนส่งไปแล้วระหว่างที่เปิดหน้านี้อยู่
+            if ($existing && !$existing->isContractDraft()) {
+                return $existing;
+            }
 
             $equipSummary = $survey && !empty($survey->equipment_notes)
                 ? $survey->equipment_notes
@@ -1606,7 +1711,7 @@ class MarketingWorkflowController extends Controller
                     'security_employment_contract_id' => (int) $contract->id,
                     'site_survey_info_id' => $survey ? (int) $survey->id : null,
                     'requisition_date' => Carbon::today(),
-                    'status' => 'pending',
+                    'status' => 'draft',
                     'parent_id' => $parentId,
                     'created_by' => (int) $user->id,
                     // อุปกรณ์ของหน่วยงานใหม่ ไม่หักเงินผู้ที่กดส่ง
@@ -1621,7 +1726,11 @@ class MarketingWorkflowController extends Controller
                 if (!empty($validated['note'])) {
                     $existing->purpose_other = mb_substr($validated['note'], 0, 190);
                 }
-                $existing->status = 'pending';
+                // ฝ่ายปฏิบัติการที่ตรวจและส่งร่าง เป็นผู้เบิกของใบนี้
+                $existing->requester_id = (int) $user->id;
+                $existing->requester_name = (string) $user->name;
+                $existing->requester_position = (string) ($user->type ?? 'Operations');
+                $existing->requisition_date = Carbon::today();
                 $existing->billing_type = 'no_charge';
                 $existing->is_payroll_deductible = false;
                 $existing->save();
@@ -1646,7 +1755,7 @@ class MarketingWorkflowController extends Controller
                 }
             }
 
-            return $existing;
+            return $this->requisitionFlow->submit($existing, $user);
         });
 
         $itemCount = StockRequisitionItem::where('stock_requisition_id', $req->id)->count();
@@ -1663,7 +1772,7 @@ class MarketingWorkflowController extends Controller
 
         $this->workflowLog->notifyRoles(
             $parentId,
-            ['Resource', 'Purchasing'],
+            ['Purchasing'],
             'op_equipment_sent_wh',
             __('รับใบเบิกอุปกรณ์เปิดหน่วยงานใหม่') . ': ' . $req->requisition_no,
             ($contract->employer_company_name ?: '-') . ' | ' . ($itemCount > 0 ? __(':count รายการจากคลัง', ['count' => $itemCount]) : ($req->purpose_other ?: '-')),

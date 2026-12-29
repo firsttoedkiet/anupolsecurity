@@ -302,6 +302,10 @@
         margin: 0 auto;
         border-bottom: 1px dotted #000;
     }
+    {{ $styleScope }} .quotation-signature-name {
+        display: block;
+        padding-top: 14px;
+    }
     {{ $styleScope }} .quotation-signature-line img {
         display: block;
         margin: 0 auto 2px;

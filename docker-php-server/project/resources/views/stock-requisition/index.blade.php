@@ -117,7 +117,7 @@
                                         <td>{{ $r->warehouse?->name ?? '-' }}</td>
                                         <td>{{ $r->items->count() }}</td>
                                         <td>{{ priceFormat($r->total_amount) }}</td>
-                                        <td><span class="badge bg-{{ $r->status === 'completed' ? 'success' : ($r->status === 'draft' ? 'secondary' : 'primary') }}">{{ __(\App\Models\StockRequisition::$statuses[$r->status] ?? $r->status) }}</span></td>
+                                        <td><span class="badge bg-{{ $r->status === 'completed' ? 'success' : ($r->status === 'draft' ? 'secondary' : 'primary') }}">{{ $r->statusLabel() }}</span></td>
                                         <td>
                                             @php
                                                 $pdMode = $r->payroll_deduction_mode ?? 'full';

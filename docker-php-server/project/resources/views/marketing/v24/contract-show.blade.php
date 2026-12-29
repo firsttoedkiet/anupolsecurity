@@ -124,6 +124,11 @@
                                 <i class="ti ti-edit me-1"></i> {{ __('แก้ไขรายละเอียดสัญญา') }}
                             </a>
                         @endif
+                        @if ($contract->hasUploadedSignedFile() && Auth::user()->canAny(['manage security employment contract', 'show security employment contract']))
+                            <a href="{{ signedDownloadUrl('security-employment-contract.attachments.download', [encrypt($contract->id), 'signed']) }}" class="btn btn-sm btn-success">
+                                <i class="ti ti-download me-1"></i> {{ __('ดาวน์โหลดสัญญาที่ลงนาม') }}
+                            </a>
+                        @endif
                         <a href="{{ route('security-employment-contract.print', encrypt($contract->id)) }}" target="_blank" class="btn btn-sm btn-outline-secondary">
                             <i class="ti ti-printer me-1"></i> {{ __('พิมพ์สัญญา') }}
                         </a>
@@ -293,20 +298,35 @@
                             </div>
                         </div>
                         <div class="col-md-6">
-                            <div class="mkt-handoff-card {{ !$isSigned ? 'is-locked' : ($linkedEqu ? 'is-done' : '') }}">
-                                <span class="mkt-pill mkt-pill-warning align-self-start mb-2">{{ __('ปฏิบัติการ → แผนกการคลัง') }}</span>
+                            @php $equDraft = $linkedEqu && $linkedEqu->isContractDraft(); @endphp
+                            <div class="mkt-handoff-card {{ !$isSigned ? 'is-locked' : ($linkedEqu && !$equDraft ? 'is-done' : '') }}">
+                                <span class="mkt-pill mkt-pill-warning align-self-start mb-2">{{ __('การตลาด → ฝ่ายปฏิบัติการ → แผนกการคลัง') }}</span>
                                 <h6 class="fw-bold mb-1">{{ __('ใบเบิกอุปกรณ์เปิดหน่วยงาน') }}</h6>
                                 <p class="small text-muted mb-3">
-                                    @if ($linkedEqu)
+                                    @if ($equDraft)
+                                        {{ __('มีร่างใบเบิกแล้ว รอฝ่ายปฏิบัติการตรวจและส่งให้คลัง') }}: <strong>{{ $linkedEqu->requisition_no }}</strong>
+                                    @elseif ($linkedEqu)
                                         {{ __('ส่งใบเบิกเลขที่') }} <strong>{{ $linkedEqu->requisition_no }}</strong> {{ __('ให้แผนกการคลังแล้ว') }}
                                     @elseif (!$isSigned)
                                         {{ __('เปิดใช้งานเมื่อลูกค้าลงนามสัญญาเรียบร้อย') }}
                                     @else
-                                        {{ __('ฝ่ายปฏิบัติการเลือกอุปกรณ์จากคลังเพื่อส่งเบิกเตรียมเปิดหน่วยงาน') }}
+                                        {{ __('ดึงรายการอุปกรณ์จากใบสำรวจมาสร้างร่างใบเบิก ให้ฝ่ายปฏิบัติการตรวจและส่งคลัง') }}
                                     @endif
                                 </p>
+                                @if ($isSigned && !$linkedEqu && $canMarketing)
+                                    <form method="POST" action="{{ route('marketing.workflow.contract.handoff-equipment-draft', $contract->id) }}" class="mt-auto" data-confirm-title="{{ __('ยืนยันส่งข้อมูลให้ฝ่ายปฏิบัติการ') }}" data-confirm-desc="{{ __('ระบบจะสร้างร่างใบเบิกจากรายการในใบสำรวจ และแจ้งฝ่ายปฏิบัติการให้ตรวจ') }}" data-confirm-label="{{ __('ยืนยันส่งข้อมูล') }}" data-confirm-class="btn-primary">
+                                        @csrf
+                                        <button type="submit" class="btn btn-sm btn-primary w-100">
+                                            <i class="ti ti-send me-1"></i> {{ __('ส่งข้อมูลเปิดใบเบิกอุปกรณ์ให้ฝ่ายปฏิบัติการ') }}
+                                        </button>
+                                    </form>
+                                @endif
                                 @if ($isSigned && $isOpOrAdmin)
-                                    @if ($linkedEqu)
+                                    @if ($equDraft)
+                                        <a href="{{ route('operations.v24.contract.work.equipment', $contract->id) }}" class="btn btn-sm btn-warning mt-auto w-100">
+                                            <i class="ti ti-edit me-1"></i> {{ __('ตรวจและส่งร่างใบเบิก') }}
+                                        </a>
+                                    @elseif ($linkedEqu)
                                         <div class="d-flex flex-column gap-1 mt-auto">
                                             <a href="{{ route('stock-requisition.show', encrypt($linkedEqu->id)) }}" class="btn btn-sm btn-outline-success w-100">
                                                 <i class="ti ti-package me-1"></i> {{ __('เปิดใบเบิกในคลัง') }} ({{ $linkedEqu->requisition_no }})
@@ -316,15 +336,17 @@
                                             </a>
                                         </div>
                                     @else
-                                        <a href="{{ route('operations.v24.contract.work.equipment', $contract->id) }}" class="btn btn-sm btn-warning mt-auto w-100">
+                                        <a href="{{ route('operations.v24.contract.work.equipment', $contract->id) }}" class="btn btn-sm btn-warning {{ $canMarketing ? 'mt-1' : 'mt-auto' }} w-100">
                                             <i class="ti ti-package me-1"></i> {{ __('สร้างใบเบิกอุปกรณ์') }}
                                         </a>
                                     @endif
-                                @elseif ($isSigned)
-                                    <span class="mkt-pill {{ $linkedEqu ? 'mkt-pill-success' : 'mkt-pill-muted' }} justify-content-center py-2 mt-auto w-100">
-                                        {{ $linkedEqu ? __('ส่งใบเบิกแล้ว') . ' (' . $linkedEqu->requisition_no . ')' : __('รอฝ่ายปฏิบัติการดำเนินการ') }}
+                                @elseif ($isSigned && $linkedEqu)
+                                    <span class="mkt-pill {{ $equDraft ? 'mkt-pill-warning' : 'mkt-pill-success' }} justify-content-center py-2 mt-auto w-100">
+                                        {{ $equDraft ? __('ส่งข้อมูลแล้ว รอฝ่ายปฏิบัติการตรวจ') : __('ส่งใบเบิกแล้ว') . ' (' . $linkedEqu->requisition_no . ')' }}
                                     </span>
-                                @else
+                                @elseif ($isSigned && !$canMarketing)
+                                    <span class="mkt-pill mkt-pill-muted justify-content-center py-2 mt-auto w-100">{{ __('รอฝ่ายการตลาดส่งข้อมูล') }}</span>
+                                @elseif (!$isSigned)
                                     <button type="button" class="btn btn-sm btn-light border text-muted mt-auto w-100" disabled>{{ __('รอลูกค้าลงนาม') }}</button>
                                 @endif
                             </div>
@@ -576,6 +598,7 @@
                                     data-desc="{{ __('เมื่อยืนยันแล้วระบบจะเปลี่ยนสถานะสัญญาเป็นลงนามแล้วและแจ้งเตือนฝ่ายการเงิน + ฝ่ายปฏิบัติการ') }}"
                                     data-decision="signed"
                                     data-show-file="1"
+                                    data-file-required="{{ $contract->hasUploadedSignedFile() ? '0' : '1' }}"
                                     data-confirm-label="{{ __('ยืนยันลูกค้าลงนามแล้ว') }}"
                                     data-confirm-class="btn-success">
                                     <i class="ti ti-signature me-1"></i> {{ __('ยืนยันลูกค้าลงนามสัญญาแล้ว') }}
@@ -637,8 +660,9 @@
                             <textarea id="ctModalNoteInput" rows="3" class="form-control form-control-sm" placeholder=""></textarea>
                         </div>
                         <div class="mb-2 d-none" id="ctModalFileWrap">
-                            <label for="ctModalFileInput" class="form-label small fw-semibold">{{ __('แนบไฟล์สัญญาที่มีลายเซ็นลูกค้า (PDF หรือรูปภาพ — ไม่บังคับ)') }}</label>
+                            <label for="ctModalFileInput" class="form-label small fw-semibold">{{ __('ไฟล์สัญญาที่ลูกค้าลงนามแล้ว') }} <span class="text-danger" id="ctModalFileRequired">*</span></label>
                             <input type="file" name="signed_attachment" id="ctModalFileInput" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png" disabled>
+                            <div class="form-text" id="ctModalFileHint"></div>
                         </div>
                     </div>
                     <div class="modal-footer">
@@ -655,6 +679,13 @@
         (function () {
             var modalEl = document.getElementById('ctWorkflowActionModal');
             if (!modalEl) return;
+            var signedFile = document.getElementById('ctModalFileInput');
+            signedFile.addEventListener('invalid', function () {
+                signedFile.setCustomValidity(@json(__('กรุณาแนบไฟล์สัญญาที่ลูกค้าลงนามแล้ว')));
+            });
+            signedFile.addEventListener('change', function () {
+                signedFile.setCustomValidity('');
+            });
             modalEl.addEventListener('show.bs.modal', function (event) {
                 var btn = event.relatedTarget;
                 if (!btn) return;
@@ -708,11 +739,20 @@
                     fileWrap.classList.remove('d-none');
                     fileInput.disabled = false;
                     fileInput.value = '';
+                    var fileRequired = btn.getAttribute('data-file-required') === '1';
+                    fileInput.required = fileRequired;
+                    document.getElementById('ctModalFileRequired').classList.toggle('d-none', !fileRequired);
+                    document.getElementById('ctModalFileHint').textContent = fileRequired
+                        ? @json(__('ต้องแนบไฟล์ PDF, JPG หรือ PNG ไม่เกิน 10 MB'))
+                        : @json(__('มีไฟล์ที่ลงนามแล้วในระบบ แนบใหม่ได้ถ้าต้องการเปลี่ยน'));
                 } else {
                     fileWrap.classList.add('d-none');
                     fileInput.disabled = true;
+                    fileInput.required = false;
                     fileInput.value = '';
                 }
+
+                fileInput.setCustomValidity('');
 
                 confirmBtn.textContent = btn.getAttribute('data-confirm-label') || '{{ __('ยืนยัน') }}';
                 confirmBtn.className = 'btn btn-sm ' + (btn.getAttribute('data-confirm-class') || 'btn-primary');

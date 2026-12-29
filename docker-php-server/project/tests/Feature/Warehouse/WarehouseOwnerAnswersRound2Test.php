@@ -254,6 +254,7 @@ class WarehouseOwnerAnswersRound2Test extends TestCase
                 ['item' => $itemA, 'qty' => 1, 'price' => 100, 'is_chargeable' => true],
                 ['item' => $itemB, 'qty' => 1, 'price' => 200, 'is_chargeable' => true],
             ], ['status' => 'submitted']);
+            $flow->staffApprove($reqSub, 902);
             $approved = $flow->headApprove($reqSub, 901, 'sig', null, 'อนุมัติ', [
                 $reqSub->items[0]->id => true,
                 $reqSub->items[1]->id => false,

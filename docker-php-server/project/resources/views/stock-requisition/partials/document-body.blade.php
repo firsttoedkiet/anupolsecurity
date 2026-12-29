@@ -1,16 +1,3 @@
-@php
-    $sigSrc = $sigSrc ?? function (?string $path): ?string {
-        if ($path === null || $path === '') {
-            return null;
-        }
-        if (! \Illuminate\Support\Facades\Storage::disk('public')->exists($path)) {
-            return null;
-        }
-
-        return asset('storage/' . ltrim($path, '/'));
-    };
-@endphp
-
 @if (empty($layoutEditorMode))
     @include('partials.document-layout-styles', [
         'templateKey' => 'stock-requisition',
@@ -91,39 +78,6 @@
             </tfoot>
         </table>
 
-        <table class="sr-signature-table">
-            <thead>
-                <tr>
-                    <th>{{ __('ผู้ขอเบิก') }}</th>
-                    <th>{{ __('ผู้อนุมัติเบิก') }}</th>
-                    <th>{{ __('ผู้อนุมัติจ่าย') }}</th>
-                    <th>{{ __('ผู้รับพัสดุ') }}</th>
-                    <th>{{ __('ผู้ลงบันทึก') }}</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr>
-                    @foreach (['requester_signature', 'approver_issue_signature', 'approver_disburse_signature', 'material_receiver_signature', 'recorder_signature'] as $sigField)
-                        <td class="sr-signature-cell">
-                            @if ($src = $sigSrc($req->{$sigField} ?? null))
-                                <img src="{{ $src }}" alt="" style="max-height:48px;max-width:100%;">
-                            @endif
-                        </td>
-                    @endforeach
-                </tr>
-                <tr>
-                    <td class="sr-name-cell">{{ $req->requester_name ?? $req->requester?->name ?? '' }}</td>
-                    <td class="sr-name-cell">&nbsp;</td>
-                    <td class="sr-name-cell">&nbsp;</td>
-                    <td class="sr-name-cell">&nbsp;</td>
-                    <td class="sr-name-cell">&nbsp;</td>
-                </tr>
-                <tr>
-                    @for ($c = 0; $c < 5; $c++)
-                        <td class="sr-date-cell">{{ __('วันที่') }}....................</td>
-                    @endfor
-                </tr>
-            </tbody>
-        </table>
+        @include('stock-requisition.partials.signature-table', ['signers' => app(\App\Services\Warehouse\RequisitionSigners::class)->for($req)])
     </div>
 </div>

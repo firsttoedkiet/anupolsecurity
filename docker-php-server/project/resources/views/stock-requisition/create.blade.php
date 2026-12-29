@@ -163,11 +163,16 @@
 
             <div class="mb-3">
                 <a href="{{ route('stock-requisition.index') }}" class="btn btn-light">{{ __('Cancel') }}</a>
-                {{ Form::submit(__('บันทึก'), ['class' => 'btn btn-secondary']) }}
+                <button type="submit" name="submit_action" value="draft" class="btn btn-secondary">{{ __('บันทึกร่าง') }}</button>
+                <button type="submit" name="submit_action" value="submit" class="btn btn-primary js-submit-requisition">
+                    <i class="ti ti-send me-1"></i>{{ __('บันทึกและส่งใบเบิก') }}
+                </button>
             </div>
             {{ Form::close() }}
         </div>
     </div>
+
+    @include('stock-requisition.partials.submit-confirm')
 
     @push('script-page')
     <script>

@@ -203,6 +203,12 @@ class MarketingWorkflowLogService
             || self::isMarketingManager($user);
     }
 
+    /** ทำงานฝ่ายการตลาดอย่างเดียว ไม่รวมเจ้าของ ผู้บริหาร และฝ่ายปฏิบัติการ */
+    public static function isMarketingOnly(?User $user): bool
+    {
+        return self::isMarketingStaff($user) && !self::isExecutive($user) && !self::isOperationsStaff($user);
+    }
+
     /**
      * ฝ่ายปฏิบัติการ รวมเจ้าของระบบ
      */

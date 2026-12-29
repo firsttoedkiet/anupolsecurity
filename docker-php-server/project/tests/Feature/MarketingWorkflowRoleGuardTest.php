@@ -164,14 +164,16 @@ class MarketingWorkflowRoleGuardTest extends TestCase
 
     public function test_quotation_and_contract_commands_are_for_marketing_only(): void
     {
+        \Illuminate\Support\Facades\Storage::fake('public');
         $approved = ['executive_approval_status' => 'approved'];
         $this->assertOnlyRolesCan(self::MARKETING, fn () => $this->quotation(), 'marketing.workflow.quotation.submit-mk-manager');
         $this->assertOnlyRolesCan(self::MARKETING, fn () => $this->quotation(['approval_status' => 'approved']), 'marketing.workflow.quotation.customer-response', ['decision' => 'accepted']);
         $this->assertOnlyRolesCan(self::MARKETING, fn () => $this->quotation(['approval_status' => 'approved', 'customer_status' => 'accepted']), 'marketing.workflow.quotation.create-contract');
         $this->assertOnlyRolesCan(self::MARKETING, fn () => $this->contract(), 'marketing.workflow.contract.submit-mk-manager');
         $this->assertOnlyRolesCan(self::MARKETING, fn () => $this->contract($approved), 'marketing.workflow.contract.send-to-client');
-        $this->assertOnlyRolesCan(self::MARKETING, fn () => $this->contract($approved), 'marketing.workflow.contract.customer-sign', ['decision' => 'signed']);
+        $this->assertOnlyRolesCan(self::MARKETING, fn () => $this->contract($approved), 'marketing.workflow.contract.customer-sign', ['decision' => 'signed', 'signed_attachment' => \Illuminate\Http\UploadedFile::fake()->create('signed.pdf', 20, 'application/pdf')]);
         $this->assertOnlyRolesCan(self::MARKETING, fn () => $this->signedContract(), 'marketing.workflow.contract.handoff-billing');
+        $this->assertOnlyRolesCan(self::MARKETING, fn () => $this->signedContract(), 'marketing.workflow.contract.handoff-equipment-draft');
     }
 
     public function test_contract_returned_by_executive_goes_back_to_marketing_and_must_pass_the_manager_again(): void

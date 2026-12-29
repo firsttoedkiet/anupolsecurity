@@ -207,9 +207,10 @@ class StockRequisitionController extends Controller
                 'items' => 'required|array|min:1',
                 'items.*.stock_item_id' => 'required|exists:stock_items,id',
                 'items.*.quantity' => 'required|integer|min:1',
+                'submit_action' => 'nullable|in:draft,submit',
             ]);
             if ($validator->fails()) {
-                return redirect()->back()->with('error', $validator->getMessageBag()->first());
+                return redirect()->back()->with('error', $validator->getMessageBag()->first())->withInput();
             }
 
             $pid = parentId();
@@ -272,6 +273,10 @@ class StockRequisitionController extends Controller
                 $req->save();
             }
 
+            if ($request->input('submit_action') === 'submit') {
+                return $this->submitAndShow($req);
+            }
+
             // ผู้เบิกให้ตัวเองไปหน้ารายละเอียดซึ่งมีปุ่มส่งใบเบิก
             $redirect = $this->access->actsForOthers(\Auth::user())
                 ? redirect()->route('stock-requisition.edit', encrypt($req->id))->with('success', __('สร้างใบเบิกเรียบร้อย'))
@@ -294,12 +299,13 @@ class StockRequisitionController extends Controller
             $req = StockRequisition::with(['requester', 'warehouse', 'items.stockItem', 'approver', 'disburser', 'receiver', 'receipts.items', 'receipts.receiver'])
                 ->where('parent_id', parentId())
                 ->findOrFail($id);
+            $signers = app(\App\Services\Warehouse\RequisitionSigners::class)->for($req);
             // ยอดคงเหลือแสดงเฉพาะผู้ที่ต้องตัดสินใจเรื่องของขาด
             $stockShortages = in_array($req->status, ['pending', 'submitted'], true)
                 && \Auth::user()->canAny(['manage stock', 'approve stock requisition', 'create purchase request'])
                     ? app(\App\Services\StockRequisitionE2eService::class)->stockShortages($req)
                     : [];
-            return view('stock-requisition.show', compact('req', 'stockShortages'));
+            return view('stock-requisition.show', compact('req', 'stockShortages', 'signers'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
     }
@@ -365,9 +371,10 @@ class StockRequisitionController extends Controller
                 'items' => 'required|array|min:1',
                 'items.*.stock_item_id' => 'required|exists:stock_items,id',
                 'items.*.quantity' => 'required|integer|min:1',
+                'submit_action' => 'nullable|in:draft,submit',
             ]);
             if ($validator->fails()) {
-                return redirect()->back()->with('error', $validator->getMessageBag()->first());
+                return redirect()->back()->with('error', $validator->getMessageBag()->first())->withInput();
             }
 
             $pid = parentId();
@@ -390,11 +397,11 @@ class StockRequisitionController extends Controller
             if (Schema::hasColumn('stock_requisitions', 'allow_partial_issue')) {
                 $req->allow_partial_issue = $request->boolean('allow_partial_issue');
             }
-            $needsReapproval = $req->status === 'approved';
+            $needsReapproval = $req->status === 'approved' || $req->warehouse_checked_at !== null;
             if ($req->status === 'rejected') {
                 $req->status = 'draft';
                 $req->clearApprovals();
-            } elseif ($needsReapproval) {
+            } elseif ($req->status === 'approved') {
                 $req->status = 'submitted';
                 $req->clearApprovals();
             }
@@ -455,6 +462,14 @@ class StockRequisitionController extends Controller
                 return redirect()->back()->with('error', __('สถานะใบเบิกเปลี่ยนไประหว่างแก้ไข กรุณาเปิดใบเบิกใหม่'));
             }
 
+            if ($req->status === 'draft' && $request->input('submit_action') === 'submit') {
+                return $this->submitAndShow($req);
+            }
+            // แก้ใบที่ส่งแล้ว ต้องเริ่มอนุมัติใหม่ตั้งแต่เจ้าหน้าที่คลัง
+            if ($req->status === 'submitted') {
+                $this->requisitionE2eService->submit($req, \Auth::user());
+            }
+
             $redirect = redirect()->route('stock-requisition.index')->with('success', $needsReapproval
                 ? __('แก้ไขใบเบิกแล้ว ต้องอนุมัติใหม่ก่อนจ่ายสินค้า')
                 : __('แก้ไขใบเบิกเรียบร้อย'));
@@ -500,12 +515,16 @@ class StockRequisitionController extends Controller
             return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
         }
         if ($this->access->canSubmit(\Auth::user(), $req)) {
-            $req->status = 'submitted';
-            $req->save();
-            $this->requisitionE2eService->notifySubmitted($req);
-            return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', __('ส่งใบเบิกเรียบร้อย'));
+            return $this->submitAndShow($req);
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
+    }
+
+    private function submitAndShow(StockRequisition $req): RedirectResponse
+    {
+        $this->requisitionE2eService->submit($req, \Auth::user());
+
+        return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', __('ส่งใบเบิกแล้ว รอเจ้าหน้าที่คลังตรวจ'));
     }
 
     public function print($id)
@@ -608,41 +627,39 @@ class StockRequisitionController extends Controller
 
     public function disburse($id)
     {
-        if (\Auth::user()->can('disburse stock requisition') || \Auth::user()->can('manage stock')) {
-            $id = decrypt($id);
-            $pid = parentId();
+        abort_unless($this->access->canDisburse(\Auth::user()), 403, __('เฉพาะเจ้าหน้าที่คลังเท่านั้นที่บันทึกจ่ายสินค้าได้'));
+        $id = decrypt($id);
+        $pid = parentId();
 
-            // TOR SYS-02: ห้ามผู้จัดทำ/ผู้ขอจ่ายสินค้าใบเบิกของตนเอง
-            $authId = (int) \Auth::id();
-            $existingReq = StockRequisition::where('parent_id', $pid)->find($id);
-            if ($existingReq
-                && ((int) $existingReq->requester_id === $authId
-                    || ($existingReq->created_by !== null && (int) $existingReq->created_by === $authId))) {
-                return redirect()->back()->with('error', __('ไม่สามารถจ่ายสินค้าใบเบิกที่ตนเองจัดทำหรือเป็นผู้ขอได้'));
-            }
-
-            try {
-                $req = StockRequisition::with('items.stockItem')
-                    ->where('parent_id', $pid)
-                    ->findOrFail($id);
-
-                if (!in_array($req->status, ['approved', 'partially_disbursed'], true)) {
-                    throw new InvalidArgumentException(__('ใบเบิกต้องผ่านการอนุมัติก่อนจึงจะสามารถจ่ายสินค้าได้'));
-                }
-
-                $updated = $this->requisitionE2eService->disburse(
-                    $req,
-                    (int) \Auth::id(),
-                    null,
-                    $req->delivery_method
-                );
-
-                return redirect()->route('stock-requisition.show', encrypt($updated->id))->with('success', __('จ่ายสินค้าเรียบร้อย'));
-            } catch (InvalidArgumentException $e) {
-                return redirect()->back()->with('error', $e->getMessage());
-            }
+        // TOR SYS-02: ห้ามผู้จัดทำ/ผู้ขอจ่ายสินค้าใบเบิกของตนเอง
+        $authId = (int) \Auth::id();
+        $existingReq = StockRequisition::where('parent_id', $pid)->find($id);
+        if ($existingReq
+            && ((int) $existingReq->requester_id === $authId
+                || ($existingReq->created_by !== null && (int) $existingReq->created_by === $authId))) {
+            return redirect()->back()->with('error', __('ไม่สามารถจ่ายสินค้าใบเบิกที่ตนเองจัดทำหรือเป็นผู้ขอได้'));
         }
-        return redirect()->back()->with('error', __('Permission Denied.'));
+
+        try {
+            $req = StockRequisition::with('items.stockItem')
+                ->where('parent_id', $pid)
+                ->findOrFail($id);
+
+            if (!in_array($req->status, ['approved', 'partially_disbursed'], true)) {
+                throw new InvalidArgumentException(__('ใบเบิกต้องผ่านการอนุมัติก่อนจึงจะสามารถจ่ายสินค้าได้'));
+            }
+
+            $updated = $this->requisitionE2eService->disburse(
+                $req,
+                (int) \Auth::id(),
+                null,
+                $req->delivery_method
+            );
+
+            return redirect()->route('stock-requisition.show', encrypt($updated->id))->with('success', __('จ่ายสินค้าเรียบร้อย'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
     }
 
     public function newSiteCheck(Request $request)

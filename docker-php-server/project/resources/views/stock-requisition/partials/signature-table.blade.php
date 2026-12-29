@@ -10,8 +10,10 @@
         <tr>
             @foreach ($signers as $signer)
                 <td class="sr-signature-cell">
-                    @if ($src = $sigSrc($signer['path']))
-                        <img src="{{ $src }}" alt="" class="sr-signature-img">
+                    @if (!empty($signer['src']))
+                        <img src="{{ $signer['src'] }}" alt="{{ $signer['label'] }}" class="sr-signature-img">
+                    @elseif (!empty($signer['text']))
+                        {{ $signer['text'] }}
                     @endif
                 </td>
             @endforeach

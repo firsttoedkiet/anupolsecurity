@@ -18,18 +18,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { HttpContext, MainContext } from "@/context/Context";
 import AppLayout from "@/_layout/Applayout";
 import { useWarehouseLang } from "@/utils/warehouseI18n";
-
-interface StockItemOption {
-  id: number;
-  warehouse_id: number;
-  equipment_code: string;
-  name: string;
-  /** ราคาขายต่อหน่วย (API ส่งเป็น unit_price และ/หรือ selling_price) */
-  unit_price: number;
-  selling_price?: number;
-  /** ซ่อนจากผู้เบิกทั่วไปตาม WH-03 (ส่งเฉพาะผู้มีสิทธิ์ manage stock) */
-  quantity?: number;
-}
+import StockItemPicker, { sellingPrice, StockItemOption } from "./StockItemPicker";
 
 interface FormItem {
   stock_item_id: number;
@@ -155,12 +144,7 @@ const StockRequisitionForm = () => {
     return si ? `${si.equipment_code} - ${si.name}` : t("เลือกรายการ", "Choose item");
   };
 
-  const getSellingPrice = (stockItemId: number) => {
-    const si = stockItems.find((s) => s.id === stockItemId);
-    if (!si) return 0;
-    const sp = si.selling_price;
-    return sp != null && !Number.isNaN(Number(sp)) ? Number(sp) : Number(si.unit_price) || 0;
-  };
+  const getSellingPrice = (stockItemId: number) => sellingPrice(stockItems.find((s) => s.id === stockItemId));
 
   const getItemStockQty = (stockItemId: number): number | null => {
     const si = stockItems.find((s) => s.id === stockItemId);
@@ -486,96 +470,13 @@ const StockRequisitionForm = () => {
                 <Delete fontSize="small" />
               </IconButton>
             </Box>
-            <FormControl fullWidth size="small" sx={{ mb: 1, minWidth: 0, ...inputSx }}>
-              <InputLabel>{t("เลือกรายการ", "Choose Item")}</InputLabel>
-              <Select
-                value={item.stock_item_id || ""}
-                label={t("เลือกรายการ", "Choose Item")}
-                displayEmpty
-                onChange={(e) => updateItem(idx, "stock_item_id", Number(e.target.value))}
-                renderValue={(selected) => {
-                  if (selected === "" || selected === 0) {
-                    return (
-                      <Typography component="span" sx={{ color: "text.secondary" }}>
-                        <em>{t("-- เลือก --", "-- Choose --")}</em>
-                      </Typography>
-                    );
-                  }
-                  const si = stockItems.find((s) => s.id === Number(selected));
-                  if (!si) return "";
-                  return (
-                    <Typography
-                      component="span"
-                      sx={{
-                        display: "block",
-                        maxWidth: "100%",
-                        whiteSpace: "normal",
-                        wordBreak: "break-word",
-                        overflowWrap: "break-word",
-                      }}
-                    >
-                      {si.equipment_code} - {si.name}
-                    </Typography>
-                  );
-                }}
-                sx={{
-                  ...inputSx,
-                  "& .MuiSelect-select": {
-                    whiteSpace: "normal",
-                    wordBreak: "break-word",
-                    overflowWrap: "break-word",
-                    textOverflow: "clip",
-                    alignItems: "flex-start",
-                    maxWidth: "100%",
-                  },
-                }}
-              >
-                <MenuItem value="">
-                  <em>{t("-- เลือก --", "-- Choose --")}</em>
-                </MenuItem>
-                {filteredStockItems.map((si) => {
-                  const sell = si.selling_price != null ? Number(si.selling_price) : Number(si.unit_price) || 0;
-                  return (
-                    <MenuItem
-                      key={si.id}
-                      value={si.id}
-                      sx={{
-                        whiteSpace: "normal",
-                        alignItems: "flex-start",
-                        py: 0.75,
-                      }}
-                    >
-                      <Box sx={{ display: "flex", flexDirection: "column", gap: 0.35, width: "100%", minWidth: 0 }}>
-                        <Typography
-                          component="span"
-                          sx={{ fontWeight: 600, fontSize: 14, wordBreak: "break-word", overflowWrap: "break-word" }}
-                        >
-                          {si.equipment_code} - {si.name}
-                        </Typography>
-                        <Box
-                          sx={{
-                            display: "flex",
-                            flexWrap: "wrap",
-                            alignItems: "baseline",
-                            columnGap: 1,
-                            rowGap: 0,
-                          }}
-                        >
-                          <Typography component="span" variant="caption" sx={{ color: secondaryColor, lineHeight: 1.2 }}>
-                            {t("ราคา", "Price")} ฿{sell.toLocaleString()}
-                          </Typography>
-                          {typeof si.quantity === "number" && (
-                            <Typography component="span" variant="caption" sx={{ color: secondaryColor, lineHeight: 1.2 }}>
-                              {t("มีในคลัง:", "In stock:")} {si.quantity}
-                            </Typography>
-                          )}
-                        </Box>
-                      </Box>
-                    </MenuItem>
-                  );
-                })}
-              </Select>
-            </FormControl>
+            <StockItemPicker
+              items={filteredStockItems}
+              value={item.stock_item_id}
+              onChange={(stockItemId) => updateItem(idx, "stock_item_id", stockItemId)}
+              t={t}
+              inputSx={inputSx}
+            />
             {item.stock_item_id > 0 && (() => {
               const availQty = getItemStockQty(item.stock_item_id);
               return (

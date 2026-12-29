@@ -111,6 +111,24 @@ class SecurityEmploymentContract extends Model
         return $d->day . ' เดือน ' . ($months[(int) $d->format('n')] ?? '') . ' พ.ศ. ' . $be;
     }
 
+    public function mkManagerReviewer()
+    {
+        return $this->belongsTo(User::class, 'mk_manager_reviewed_by');
+    }
+
+    public function executiveReviewer()
+    {
+        return $this->belongsTo(User::class, 'executive_reviewed_by');
+    }
+
+    /** มีไฟล์สัญญาที่คนอัปโหลดเอง (ไม่ใช่ PDF ที่ระบบสร้าง) */
+    public function hasUploadedSignedFile(): bool
+    {
+        return $this->signed_attachment
+            && !str_starts_with(basename($this->signed_attachment), 'auto-sec-')
+            && \Illuminate\Support\Facades\Storage::disk('public')->exists($this->signed_attachment);
+    }
+
     public function client()
     {
         return $this->belongsTo(Client::class, 'client_id');

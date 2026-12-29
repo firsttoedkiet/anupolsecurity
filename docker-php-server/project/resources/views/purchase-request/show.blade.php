@@ -73,6 +73,47 @@
                         </div>
                     </div>
 
+                    @if ($pr->status === 'rejected' && $pr->reject_reason)
+                        <div class="alert alert-danger mb-3">
+                            <strong>{{ __('เหตุผลการปฏิเสธ') }}:</strong> {{ $pr->reject_reason }}
+                        </div>
+                    @endif
+
+                    <table class="table table-bordered mt-3">
+                        <thead>
+                            <tr>
+                                <th style="width: 50px;">{{ __('ลำดับ') }}</th>
+                                <th>{{ __('รายการสินค้า') }}</th>
+                                <th class="text-center">{{ __('หน่วยนับ') }}</th>
+                                <th class="text-center">{{ __('จำนวน') }}</th>
+                                <th class="text-end">{{ __('ราคา/หน่วย') }}</th>
+                                <th class="text-center">{{ __('วันที่ต้องการ') }}</th>
+                                <th class="text-end">{{ __('รวมเงิน') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($pr->items as $idx => $i)
+                                <tr>
+                                    <td class="text-center">{{ $idx + 1 }}</td>
+                                    <td>{{ $i->item_name }}</td>
+                                    <td class="text-center">{{ $i->unit }}</td>
+                                    <td class="text-center">{{ number_format($i->quantity, 2) }}</td>
+                                    <td class="text-end">{{ priceFormat($i->unit_price) }}</td>
+                                    <td class="text-center">{{ btDate($i->required_date, 'd/m/Y') ?? '-' }}</td>
+                                    <td class="text-end">{{ priceFormat($i->total_amount) }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                        <tfoot>
+                            @if ($pr->is_vat_applicable)
+                                <tr><th colspan="6" class="text-end">{{ __('รวมเงิน (ก่อน VAT)') }}</th><th class="text-end">{{ priceFormat($pr->total_amount) }}</th></tr>
+                                <tr><th colspan="6" class="text-end">{{ __('ภาษีมูลค่าเพิ่ม') }} ({{ number_format((float) config('vat.rate', 0.07) * 100, 0) }}%)</th><th class="text-end">{{ priceFormat($pr->vat_amount) }}</th></tr>
+                                <tr><th colspan="6" class="text-end">{{ __('รวมสุทธิ') }}</th><th class="text-end">{{ priceFormat($pr->grand_total) }}</th></tr>
+                            @else
+                                <tr><th colspan="6" class="text-end">{{ __('รวมทั้งสิ้น') }}</th><th class="text-end">{{ priceFormat($pr->total_amount) }}</th></tr>
+                            @endif
+                        </tfoot>
+                    </table>
                     @if ($pr->status === 'pending' && (Gate::check('edit purchase request') || Gate::check('approve purchase request')))
                     <div class="card border mb-3">
                         <div class="card-header py-2"><h6 class="mb-0">{{ __('ลายเซ็นในเอกสาร') }}</h6></div>
@@ -127,48 +168,6 @@
                         </span>
                     </div>
                     @endif
-
-                    @if ($pr->status === 'rejected' && $pr->reject_reason)
-                        <div class="alert alert-danger mb-3">
-                            <strong>{{ __('เหตุผลการปฏิเสธ') }}:</strong> {{ $pr->reject_reason }}
-                        </div>
-                    @endif
-
-                    <table class="table table-bordered mt-3">
-                        <thead>
-                            <tr>
-                                <th style="width: 50px;">{{ __('ลำดับ') }}</th>
-                                <th>{{ __('รายการสินค้า') }}</th>
-                                <th class="text-center">{{ __('หน่วยนับ') }}</th>
-                                <th class="text-center">{{ __('จำนวน') }}</th>
-                                <th class="text-end">{{ __('ราคา/หน่วย') }}</th>
-                                <th class="text-center">{{ __('วันที่ต้องการ') }}</th>
-                                <th class="text-end">{{ __('รวมเงิน') }}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($pr->items as $idx => $i)
-                                <tr>
-                                    <td class="text-center">{{ $idx + 1 }}</td>
-                                    <td>{{ $i->item_name }}</td>
-                                    <td class="text-center">{{ $i->unit }}</td>
-                                    <td class="text-center">{{ number_format($i->quantity, 2) }}</td>
-                                    <td class="text-end">{{ priceFormat($i->unit_price) }}</td>
-                                    <td class="text-center">{{ btDate($i->required_date, 'd/m/Y') ?? '-' }}</td>
-                                    <td class="text-end">{{ priceFormat($i->total_amount) }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                        <tfoot>
-                            @if ($pr->is_vat_applicable)
-                                <tr><th colspan="6" class="text-end">{{ __('รวมเงิน (ก่อน VAT)') }}</th><th class="text-end">{{ priceFormat($pr->total_amount) }}</th></tr>
-                                <tr><th colspan="6" class="text-end">{{ __('ภาษีมูลค่าเพิ่ม') }} ({{ number_format((float) config('vat.rate', 0.07) * 100, 0) }}%)</th><th class="text-end">{{ priceFormat($pr->vat_amount) }}</th></tr>
-                                <tr><th colspan="6" class="text-end">{{ __('รวมสุทธิ') }}</th><th class="text-end">{{ priceFormat($pr->grand_total) }}</th></tr>
-                            @else
-                                <tr><th colspan="6" class="text-end">{{ __('รวมทั้งสิ้น') }}</th><th class="text-end">{{ priceFormat($pr->total_amount) }}</th></tr>
-                            @endif
-                        </tfoot>
-                    </table>
                     {{-- Flow 02: Revise / Cancel PR Action Dock --}}
                     @if (in_array($pr->status, ['draft', 'pending', 'rejected'], true) && Gate::check('edit purchase request'))
                     <div class="wh-action-dock">

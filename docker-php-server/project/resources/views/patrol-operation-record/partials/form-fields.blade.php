@@ -125,47 +125,6 @@
     </div>
 </div>
 
-<div class="row g-3 mb-3">
-    <div class="col-md-6">
-        <label class="form-label" for="patrol_record_prepared_user_id">{{ __('patrol operation record prepared by name') }} <span class="text-danger">*</span></label>
-        @if ($patrolStaffUsers->isEmpty())
-            <div class="alert alert-warning mb-2 py-2 small">
-                {{ __('patrol operation record no patrol staff', ['role' => $patrolRoleName]) }}
-            </div>
-        @endif
-        <select name="prepared_user_id" id="patrol_record_prepared_user_id" class="form-control basic-select hidesearch @error('prepared_user_id') is-invalid @enderror" required>
-            <option value="">{{ __('Select') }}</option>
-            @foreach ($patrolStaffUsers as $staff)
-                <option value="{{ $staff->id }}" data-name="{{ $staff->name }}" @selected((string) $preparedUserId === (string) $staff->id)>{{ $staff->name }}</option>
-            @endforeach
-        </select>
-        <input type="hidden" name="prepared_by_name" id="patrol_record_prepared_by" value="{{ $preparedBy }}">
-        @error('prepared_user_id')
-            <div class="invalid-feedback d-block">{{ $message }}</div>
-        @enderror
-    </div>
-    <div class="col-md-6">
-        <label class="form-label" for="patrol_record_prepared_at">{{ __('patrol operation record prepared at') }}</label>
-        <input type="date" name="prepared_at" id="patrol_record_prepared_at" class="form-control" value="{{ $preparedAt }}">
-    </div>
-    <div class="col-12">
-        <label class="form-label">{{ __('patrol operation record signature') }} — {{ __('patrol operation record preparer role') }}</label>
-        @include('partials.signature-pad-inline', ['roleKey' => 'prepared', 'existingPath' => $recordModel?->prepared_signature])
-    </div>
-    <div class="col-md-6">
-        <label class="form-label" for="patrol_record_approved_by">{{ __('patrol operation record approved by name') }}</label>
-        <input type="text" name="approved_by_name" id="patrol_record_approved_by" class="form-control" value="{{ $approvedBy }}" maxlength="255" autocomplete="name">
-    </div>
-    <div class="col-md-6">
-        <label class="form-label" for="patrol_record_approved_at">{{ __('patrol operation record approved at') }}</label>
-        <input type="date" name="approved_at" id="patrol_record_approved_at" class="form-control" value="{{ $approvedAt }}">
-    </div>
-    <div class="col-12">
-        <label class="form-label">{{ __('patrol operation record signature') }} — {{ __('patrol operation record approver role') }}</label>
-        @include('partials.signature-pad-inline', ['roleKey' => 'approved', 'existingPath' => $recordModel?->approved_signature])
-    </div>
-</div>
-
 <p class="small text-muted mb-2">{{ __('patrol operation record grid help') }}</p>
 <p class="small text-muted mb-2">{{ __('patrol operation record grid help preparer') }}</p>
 
@@ -211,6 +170,47 @@
 <div class="d-flex flex-wrap gap-2 mb-3">
     <button type="button" class="btn btn-sm btn-outline-primary" id="patrol-record-sync-visits">{{ __('patrol operation record sync visits') }}</button>
     <button type="button" class="btn btn-sm btn-outline-secondary" id="patrol-record-add-row">{{ __('patrol operation record add row') }}</button>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-6">
+        <label class="form-label" for="patrol_record_prepared_user_id">{{ __('patrol operation record prepared by name') }} <span class="text-danger">*</span></label>
+        @if ($patrolStaffUsers->isEmpty())
+            <div class="alert alert-warning mb-2 py-2 small">
+                {{ __('patrol operation record no patrol staff', ['role' => $patrolRoleName]) }}
+            </div>
+        @endif
+        <select name="prepared_user_id" id="patrol_record_prepared_user_id" class="form-control basic-select hidesearch @error('prepared_user_id') is-invalid @enderror" required>
+            <option value="">{{ __('Select') }}</option>
+            @foreach ($patrolStaffUsers as $staff)
+                <option value="{{ $staff->id }}" data-name="{{ $staff->name }}" @selected((string) $preparedUserId === (string) $staff->id)>{{ $staff->name }}</option>
+            @endforeach
+        </select>
+        <input type="hidden" name="prepared_by_name" id="patrol_record_prepared_by" value="{{ $preparedBy }}">
+        @error('prepared_user_id')
+            <div class="invalid-feedback d-block">{{ $message }}</div>
+        @enderror
+    </div>
+    <div class="col-md-6">
+        <label class="form-label" for="patrol_record_prepared_at">{{ __('patrol operation record prepared at') }}</label>
+        <input type="date" name="prepared_at" id="patrol_record_prepared_at" class="form-control" value="{{ $preparedAt }}">
+    </div>
+    <div class="col-12">
+        <label class="form-label">{{ __('patrol operation record signature') }} — {{ __('patrol operation record preparer role') }}</label>
+        @include('partials.signature-pad-inline', ['roleKey' => 'prepared', 'existingPath' => $recordModel?->prepared_signature])
+    </div>
+    <div class="col-md-6">
+        <label class="form-label" for="patrol_record_approved_by">{{ __('patrol operation record approved by name') }}</label>
+        <input type="text" name="approved_by_name" id="patrol_record_approved_by" class="form-control" value="{{ $approvedBy }}" maxlength="255" autocomplete="name">
+    </div>
+    <div class="col-md-6">
+        <label class="form-label" for="patrol_record_approved_at">{{ __('patrol operation record approved at') }}</label>
+        <input type="date" name="approved_at" id="patrol_record_approved_at" class="form-control" value="{{ $approvedAt }}">
+    </div>
+    <div class="col-12">
+        <label class="form-label">{{ __('patrol operation record signature') }} — {{ __('patrol operation record approver role') }}</label>
+        @include('partials.signature-pad-inline', ['roleKey' => 'approved', 'existingPath' => $recordModel?->approved_signature])
+    </div>
 </div>
 
 @push('script-page')

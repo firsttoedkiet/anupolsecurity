@@ -27,7 +27,8 @@
                 'remark' => (string) ($pr['remark'] ?? ''),
             ];
         }
-        $isEquSent = !empty($linkedEqu);
+        $isEquDraft = $linkedEqu && $linkedEqu->isContractDraft();
+        $isEquSent = $linkedEqu && !$isEquDraft;
     @endphp
     <div class="mkt-page">
     <div class="row justify-content-center">
@@ -44,6 +45,8 @@
                         </div>
                         @if ($isEquSent)
                             <span class="mkt-pill mkt-pill-success"><i class="ti ti-circle-check"></i> {{ __('ส่งใบเบิกแล้ว') }} ({{ $linkedEqu->requisition_no }})</span>
+                        @elseif ($isEquDraft)
+                            <span class="mkt-pill mkt-pill-warning">{{ __('ร่างรอตรวจ') }} ({{ $linkedEqu->requisition_no }})</span>
                         @else
                             <span class="mkt-pill mkt-pill-info">{{ __('เตรียมส่งต่อแผนกการคลัง') }}</span>
                         @endif
@@ -60,6 +63,11 @@
                                         <i class="ti ti-external-link me-1"></i> {{ __('เปิดใบเบิกในระบบคลัง') }}
                                     </a>
                                 </div>
+                            </div>
+                        @endif
+                        @if ($isEquDraft)
+                            <div class="alert alert-warning py-2 px-3 mb-3 small">
+                                {{ __('ฝ่ายการตลาดสร้างร่างนี้จากใบสำรวจ กรุณาตรวจรายการและจำนวน แล้วกดส่งให้คลัง') }}
                             </div>
                         @endif
                         <fieldset @disabled($isEquSent)>

@@ -236,10 +236,12 @@ class MarketingMultiRoleE2ETest extends TestCase
         ])->assertRedirect();
         $this->assertSame('approved', $contract->fresh()->executive_approval_status);
 
+        \Illuminate\Support\Facades\Storage::fake('public');
         $this->actingAs($mk);
         $this->post(route('marketing.workflow.contract.send-to-client', $contract->id))->assertRedirect();
         $this->post(route('marketing.workflow.contract.customer-sign', $contract->id), [
             'decision' => 'signed',
+            'signed_attachment' => \Illuminate\Http\UploadedFile::fake()->create('signed.pdf', 20, 'application/pdf'),
         ])->assertRedirect();
         $this->assertSame('signed', $contract->fresh()->customer_sign_status);
 
@@ -282,7 +284,7 @@ class MarketingMultiRoleE2ETest extends TestCase
         }
 
         $this->actingAs($wh);
-        $this->assertTrue(UserNotification::where('role_name', 'Resource')->where('related_id', $equ->id)->exists());
+        $this->assertTrue(UserNotification::where('user_id', $wh->id)->where('related_id', $equ->id)->exists());
         $this->get(route('stock-requisition.show', encrypt($equ->id)))->assertOk();
     }
 }

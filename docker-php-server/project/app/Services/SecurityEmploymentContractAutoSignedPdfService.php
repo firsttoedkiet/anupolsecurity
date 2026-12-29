@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\SecurityEmploymentContract;
+use App\Services\Marketing\ApproverSignatureService;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -53,6 +54,8 @@ class SecurityEmploymentContractAutoSignedPdfService
             || $contract->contractor_signature
             || $contract->employer_witness_signature
             || $contract->contractor_witness_signature
+            || ApproverSignatureService::contractNameInPlaceOfSignature($contract, 'contractor')
+            || ApproverSignatureService::contractNameInPlaceOfSignature($contract, 'contractor_witness')
         );
     }
 

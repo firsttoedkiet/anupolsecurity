@@ -35,6 +35,16 @@ class StockRequisitionE2eService
         $this->coreService->notifySubmitted($requisition);
     }
 
+    public function submit(StockRequisition $requisition, \App\Models\User $user): StockRequisition
+    {
+        return $this->coreService->submit($requisition, $user);
+    }
+
+    public function staffApprove(StockRequisition $requisition, int $userId, ?string $signature = null, ?string $note = null): StockRequisition
+    {
+        return $this->coreService->staffApprove($requisition, $userId, $signature, $note);
+    }
+
     public function headApprove(
         StockRequisition $requisition,
         int $userId,

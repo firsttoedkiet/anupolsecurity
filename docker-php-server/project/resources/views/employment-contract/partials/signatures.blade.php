@@ -14,6 +14,10 @@
 
         return \Illuminate\Support\Facades\Storage::disk('public')->url($path);
     };
+    // ผู้อนุมัติที่ไม่ได้ตั้งลายเซ็น ใช้ชื่อแทนในช่องลงนาม
+    $nameFor = fn (string $role) => \App\Services\Marketing\ApproverSignatureService::contractNameInPlaceOfSignature($c, $role);
+    $contractorName = $nameFor('contractor');
+    $witnessName = $nameFor('contractor_witness');
 @endphp
 <div class="mt-5 mb-5" style="page-break-inside: avoid;">
     <div class="mb-5 c-para">
@@ -25,22 +29,24 @@
         @php
             $signatories = [
                 [
-                    [$c->employer_signature, __('ผู้ว่าจ้าง', [], 'thai'), $c->employer_rep_name, $c->employer_name_with_site],
-                    [$c->contractor_signature, __('ผู้รับจ้าง', [], 'thai'), $c->contractor_rep_name, $c->contractor_company_name],
+                    [$c->employer_signature, __('ผู้ว่าจ้าง', [], 'thai'), $c->employer_rep_name, $c->employer_name_with_site, null],
+                    [$c->contractor_signature, __('ผู้รับจ้าง', [], 'thai'), $c->contractor_rep_name, $c->contractor_company_name, $contractorName],
                 ],
                 [
-                    [$c->employer_witness_signature, __('พยาน (ฝ่ายผู้ว่าจ้าง)', [], 'thai'), $c->employer_witness_name, $c->employer_name_with_site],
-                    [$c->contractor_witness_signature, __('พยาน (ฝ่ายผู้รับจ้าง)', [], 'thai'), $c->contractor_witness_name, $c->contractor_company_name],
+                    [$c->employer_witness_signature, __('พยาน (ฝ่ายผู้ว่าจ้าง)', [], 'thai'), $c->employer_witness_name, $c->employer_name_with_site, null],
+                    [$c->contractor_witness_signature, __('พยาน (ฝ่ายผู้รับจ้าง)', [], 'thai'), $c->contractor_witness_name, $c->contractor_company_name, $witnessName],
                 ],
             ];
         @endphp
         <table class="ec-sig-table">
             @foreach ($signatories as $pair)
                 <tr>
-                    @foreach ($pair as [$path, $role, $name, $company])
+                    @foreach ($pair as [$path, $role, $name, $company, $signedName])
                         <td>
                             @if ($src = $sigSrc($path))
                                 <div><img src="{{ $src }}" alt="" class="ec-sig-img"/></div>
+                            @elseif ($signedName)
+                                <div>{{ $signedName }}</div>
                             @endif
                             <div>{{ __('ลงชื่อ', [], 'thai') }}........................................{{ $role }}</div>
                             <div>( {{ $name ?: '........................................' }} )</div>
@@ -63,6 +69,8 @@
         <div class="col-6 mb-5 pb-3">
             @if ($src = $sigSrc($c->contractor_signature))
                 <div class="mb-2"><img src="{{ $src }}" alt="" class="ec-sig-img"/></div>
+            @elseif ($contractorName)
+                <div class="mb-2">{{ $contractorName }}</div>
             @endif
             <div>{{ __('ลงชื่อ', [], 'thai') }}....................................................{{ __('ผู้รับจ้าง', [], 'thai') }}</div>
             <div class="mt-2 text-center" style="display:inline-block; min-width: 250px;">( {{ $c->contractor_rep_name }} )</div>
@@ -79,6 +87,8 @@
         <div class="col-6 mb-4">
             @if ($src = $sigSrc($c->contractor_witness_signature))
                 <div class="mb-2"><img src="{{ $src }}" alt="" class="ec-sig-img"/></div>
+            @elseif ($witnessName)
+                <div class="mb-2">{{ $witnessName }}</div>
             @endif
             <div>{{ __('ลงชื่อ', [], 'thai') }}.....................................................{{ __('พยาน (ฝ่ายผู้รับจ้าง)', [], 'thai') }}</div>
             <div class="mt-2 text-center" style="display:inline-block; min-width: 250px;">( {{ $c->contractor_witness_name ?: '                                        ' }} )</div>

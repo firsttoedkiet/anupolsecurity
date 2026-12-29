@@ -527,7 +527,7 @@ class SecurityEmploymentContractController extends Controller
             abort(404);
         }
 
-        return $disk->download($path, $type . '-contract-' . $contract->id . '.pdf');
+        return $disk->download($path, $type . '-contract-' . $contract->id . '.' . (pathinfo($path, PATHINFO_EXTENSION) ?: 'pdf'));
     }
 
     /**

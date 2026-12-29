@@ -586,7 +586,7 @@ class WarehouseProcurementFixSpecTest extends TestCase
 
     public function test_wpf07_requester_first_then_finance_deducts(): void
     {
-        $finance = $this->user(['manage payroll']);
+        $finance = $this->user(['verify 3way match']);
         $notified = $this->user(['verify 3way match']);
         $req = app(StockRequisitionE2eService::class)->disburse($this->approvedRequisition(), 900, null, 'office');
         $requester = User::find($req->requester_id);
@@ -630,12 +630,13 @@ class WarehouseProcurementFixSpecTest extends TestCase
     public function test_wpf07_others_cannot_check_payroll(): void
     {
         $req = app(StockRequisitionE2eService::class)->disburse($this->approvedRequisition(), 900, null, 'office');
-        // รปภ. มีสิทธิ์ manage payroll ในบทบาท แต่ไม่ใช่ฝ่ายการเงิน
+        // manage payroll มีในหลายบทบาทที่ไม่ใช่ฝ่ายการเงิน
+        $hr = $this->user(['manage payroll']);
         $guard = $this->user(['manage payroll']);
         $guard->forceFill(['type' => 'security guard'])->save();
         $store = $this->user(['manage stock requisition', 'disburse stock requisition']);
 
-        foreach ([$guard, $store] as $user) {
+        foreach ([$guard, $store, $hr] as $user) {
             $this->actingAs($user->fresh())->post(route('stock-requisition.confirm-payroll', $req->id), ['payroll_period' => now()->format('Y-m')])->assertSessionHas('error');
             $this->assertNull($req->fresh()->payroll_notified_at);
         }

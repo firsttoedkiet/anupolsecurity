@@ -71,13 +71,13 @@ class StockRequisitionAccess
 
     /**
      * WPF-07: ฝ่ายการเงินตรวจยอดหักเงินเดือน เห็นใบเบิกทุกใบเพื่อตรวจยอด แต่แก้ใบหรือจ่ายของไม่ได้
-     * บทบาท รปภ. มีสิทธิ์ manage payroll ไว้ดูสลิปตัวเอง จึงต้องกันออก
+     * ไม่ใช้สิทธิ์ manage payroll เพราะหลายบทบาทนอกฝ่ายการเงินมีไว้ รวมถึง HR และ รปภ.
      */
     public function canVerifyPayroll(User $user): bool
     {
         return !$this->isFieldStaff($user)
             && !$user->getRoleNames()->contains(fn ($name) => in_array(AccountType::normalize($name), ['security guard', 'security_guard', 'patrol'], true))
-            && (in_array($user->type, ['owner', 'super admin'], true) || $user->canAny(['verify 3way match', 'manage payroll']));
+            && (in_array($user->type, ['owner', 'super admin'], true) || $user->can('verify 3way match'));
     }
 
     public function seesOnlyOwn(User $user): bool

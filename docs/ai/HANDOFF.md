@@ -18,10 +18,10 @@
 - **กติกาที่เปลี่ยน** เดิมหักเงินเดือนทันทีเมื่อผู้เบิกยืนยันรับ ตอนนี้หักเมื่อครบทั้งการเงินตรวจยอดและผู้เบิกยืนยันรับ ทำขั้นใดก่อนก็ได้ ตาม Draw.io Flow 01 และสเปก WPF-07 ส่วนที่หักไปแล้วไม่เปลี่ยน
 - **จุดในโค้ด** [StockRequisitionE2eService](../../docker-php-server/project/app/Services/StockRequisitionE2eService.php) แจ้งการเงินหลังจ่ายของและหลังผู้เบิกยืนยันรับ รอบรับที่ `charge_date` ว่างและมียอดคือรอบที่รอการเงิน ถ้าจ่ายของเพิ่มภายหลัง การเงินต้องตรวจส่วนเพิ่มอีกครั้ง
 - **หน้าจอ** หน้าใบเบิกมี[กล่องฝ่ายการเงิน](../../docker-php-server/project/resources/views/stock-requisition/partials/finance-payroll.blade.php) แยกต้นทุนต่อหน่วย (ราคาทุนตอนจ่ายของ) กับราคาที่คิดกับพนักงาน รายการใบเบิกมีตัวกรอง `status=awaiting_finance` เมนูคลังมีป้ายจำนวน และแดชบอร์ดคลังแสดงใบที่รอการเงิน ทุกจุดใช้ `StockRequisition::awaitingFinancePayroll()`
-- **สิทธิ์** `StockRequisitionAccess::canVerifyPayroll()` ให้ `verify 3way match`, `manage payroll`, owner และ super admin ผู้มีสิทธิ์นี้ดูใบเบิกได้ทุกใบ แต่แก้หรือจ่ายของไม่ได้ กัน รปภ. และสายตรวจออก เพราะบทบาท รปภ. มี `manage payroll` อยู่ แจ้งเตือนส่งเฉพาะผู้มี `verify 3way match`
+- **สิทธิ์** `StockRequisitionAccess::canVerifyPayroll()` ให้ `verify 3way match`, owner และ super admin ผู้มีสิทธิ์นี้ดูใบเบิกได้ทุกใบ แต่แก้หรือจ่ายของไม่ได้ ผู้ใช้ให้ตัด `manage payroll` ออกจากที่สเปกเขียน เพราะ HR, CEO และ รปภ. มีสิทธิ์นี้ด้วย แจ้งเตือนส่งเฉพาะผู้มี `verify 3way match`
 - **ฐานข้อมูล** migration [add_payroll_verified_by](../../docker-php-server/project/database/migrations/2026_12_30_600000_add_payroll_verified_by.php) เพิ่มชื่อผู้ตรวจ ต้องรันก่อนใช้โค้ดนี้
 - **การตรวจสอบ** `tests/Feature/Warehouse` ผ่าน 202 ข้อ รวมทั้งสองลำดับ การเงินก่อนและผู้เบิกก่อน เทสต์เดิมที่ล็อกกติกาหักทันทีปรับตามกติกาใหม่แล้ว `view:cache` ผ่าน บน Dev เปิดดูคิวและกล่องการเงินด้วยบัญชีการเงินแล้ว มีใบรอตรวจ 7 ใบ ยังไม่ได้กดยืนยันจริงบน Dev
-- **ทำต่อ** ฐานข้อมูลอื่นให้รัน migration ไฟล์นี้ด้วย `--path` และให้เจ้าของระบบทบทวนว่าบทบาทใดควรมี `manage payroll`
+- **ทำต่อ** ฐานข้อมูลอื่นให้รัน migration ไฟล์นี้ด้วย `--path`
 
 ### 2026-12-29 — คลัง จัดซื้อ และรับซื้อคืนชุด 6 ข้อ (WPF-01 ถึง WPF-06)
 

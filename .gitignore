@@ -12,7 +12,13 @@ docker-php-server/project/database/DB/anupol_serve.sql
 WP-Website/.env
 history.txt
 
+# DB dumps/backup — ห้าม track
+backups/
+
 # secrets — ห้าม track ไฟล์ env (ใช้ .env.example เป็นแม่แบบแทน)
+.env
+.env.local
+.env.*.local
 docker-php-server/project/env.txt
 docker-php-server/node-scheduler/env.txt
 docker-php-server/.env

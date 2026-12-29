@@ -41,6 +41,17 @@ class ThaiPdfDocumentsTest extends TestCase
         $this->owner = $owner;
         Storage::fake('public');
 
+        // เครื่องติดตั้งจริงได้สิทธิ์จาก NewPermission() ผ่าน seeder แต่ฐานข้อมูลทดสอบเปล่ามีเฉพาะสิทธิ์การตลาด
+        // จึงเพิ่มเฉพาะสิทธิ์ที่คลาสนี้ต้องใช้ (pdf ตรวจสอบสิทธิ์ก่อนส่งเอกสาร)
+        $ownerRole = \Spatie\Permission\Models\Role::findByName('owner', 'web');
+        foreach (['show invoice-new', 'show receipt'] as $permissionName) {
+            $ownerRole->givePermissionTo(
+                \Spatie\Permission\Models\Permission::firstOrCreate(['name' => $permissionName, 'guard_name' => 'web'])
+            );
+        }
+        $this->app[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
+        $this->owner = User::find($this->owner->id);
+
         // ย้ายที่เก็บไฟล์ไปโฟลเดอร์ว่าง จึงไม่มี storage/fonts เหมือนเครื่องที่เพิ่งติดตั้ง
         $this->originalStorage = $this->app->storagePath();
         // dompdf จำพาธฟอนต์ไว้ตลอดโปรเซส ทุกเทสต์จึงใช้พาธเดียวกันแต่เริ่มจากโฟลเดอร์ว่าง

@@ -18,14 +18,25 @@ use Srmklive\PayPal\Services\PayPal as PayPalClient;
 class InvoiceController extends Controller
 {
 
-    public function index()
+    public function index(Request $request)
     {
         if (\Auth::user()->can('manage invoice')) {
             $Invoices_query = Invoice::where('parent_id', parentId());
             if (auth()->user()->type == 'client') {
                 $Invoices_query->Where('client_id', auth()->user()->id);
             }
-            $Invoices = $Invoices_query->orderBy('id', 'desc')->paginate(datatableListPerPage())->withQueryString();
+            // TOR SYS-06: ค้น/เรียง server-side ทั้งตาราง
+            $Invoices = applyListSearchSort(
+                $Invoices_query,
+                $request,
+                [
+                    'invoice_prefix_id' => true,
+                    'notes' => true,
+                    'client' => fn ($q, $term) => $q->orWhereHas('clients', fn ($c) => $c->where('name', 'like', '%'.$term.'%')),
+                ],
+                ['id', 'invoice_prefix_id', 'invoice_date', 'due_date', 'created_at'],
+                'id', 'desc'
+            )->paginate(datatableListPerPage())->withQueryString();
             return view('invoice.index', compact('Invoices'));
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));

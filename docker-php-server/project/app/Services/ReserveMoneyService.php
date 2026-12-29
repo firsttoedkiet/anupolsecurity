@@ -31,7 +31,8 @@ class ReserveMoneyService
         int $perPage = 20,
         ?string $status = null,
         ?string $startDate = null,
-        ?string $endDate = null
+        ?string $endDate = null,
+        ?\Illuminate\Http\Request $request = null
     ) {
         return $this->repository->getPaginatedByParent(
             $parentId,
@@ -39,7 +40,8 @@ class ReserveMoneyService
             $perPage,
             $status,
             $startDate,
-            $endDate
+            $endDate,
+            $request
         );
     }
 

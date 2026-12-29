@@ -57,6 +57,12 @@
                     </ul>
                     <form method="GET" action="{{ route('reserve-money.index') }}" class="mb-3">
                         <div class="row g-2 align-items-end">
+                            <div class="col-12 col-md-auto">
+                                <label class="form-label" for="rm_filter_search">{{ __('ค้นหา') }}</label>
+                                <input type="text" id="rm_filter_search" name="search" class="form-control"
+                                    value="{{ request('search') }}" maxlength="120" autocomplete="off"
+                                    placeholder="{{ __('ชื่อผู้ขอเบิก / บัญชีโอน / ชื่อบัญชี') }}">
+                            </div>
                             <div class="col-auto">
                                 <label class="form-label" for="rm_filter_status">{{ __('สถานะ') }}</label>
                                 <select name="status" id="rm_filter_status" class="form-control form-select">
@@ -108,10 +114,10 @@
                                                 aria-label="{{ __('Reserve money bulk select pending') }}">
                                         </th>
                                     @endif
-                                    <th>{{ __('วันที่') }}</th>
-                                    <th>{{ __('ชื่อผู้ขอเบิก') }}</th>
-                                    <th>{{ __('ประเภท') }}</th>
-                                    <th>{{ __('สถานะ') }}</th>
+                                    @include('partials.sortable-th', ['col' => 'reserve_date', 'label' => __('วันที่')])
+                                    @include('partials.sortable-th', ['col' => 'requester_name', 'label' => __('ชื่อผู้ขอเบิก')])
+                                    @include('partials.sortable-th', ['col' => 'type', 'label' => __('ประเภท')])
+                                    @include('partials.sortable-th', ['col' => 'status', 'label' => __('สถานะ')])
                                     <th class="text-end">{{ __('จำนวนเงิน') }}</th>
                                     <th width="180">{{ __('Action') }}</th>
                                 </tr>

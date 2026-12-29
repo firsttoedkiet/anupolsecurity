@@ -68,8 +68,14 @@ class QuotationController extends Controller
             $query->whereIn('id', $idsByStatus->get($activeStatus, []));
         }
 
-        $quotations = $query->with('client', 'items', 'creator')
-            ->orderByDesc('id')
+        // TOR SYS-06: เรียงลำดับ server-side (การค้นหาใช้ filter q ของหน้านี้เองแล้ว)
+        $quotations = applyListSearchSort(
+            $query->with('client', 'items', 'creator'),
+            $request,
+            [],
+            ['id', 'quotation_prefix_id', 'customer_name', 'work_location', 'quotation_date', 'created_at'],
+            'id', 'desc'
+        )
             ->paginate(datatableListPerPage())
             ->withQueryString();
 

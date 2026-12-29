@@ -59,12 +59,23 @@ class StockRequisitionAccess
 
     public function canOpenList(User $user): bool
     {
-        return $user->can('manage stock requisition') || $this->canCreate($user);
+        return $user->can('manage stock requisition') || $this->canCreate($user) || $this->canVerifyPayroll($user);
+    }
+
+    /**
+     * WPF-07: ฝ่ายการเงินตรวจยอดหักเงินเดือน เห็นใบเบิกทุกใบเพื่อตรวจยอด แต่แก้ใบหรือจ่ายของไม่ได้
+     * บทบาท รปภ. มีสิทธิ์ manage payroll ไว้ดูสลิปตัวเอง จึงต้องกันออก
+     */
+    public function canVerifyPayroll(User $user): bool
+    {
+        return !$this->isFieldStaff($user)
+            && !$user->getRoleNames()->contains(fn ($name) => in_array(AccountType::normalize($name), ['security guard', 'security_guard', 'patrol'], true))
+            && (in_array($user->type, ['owner', 'super admin'], true) || $user->canAny(['verify 3way match', 'manage payroll']));
     }
 
     public function seesOnlyOwn(User $user): bool
     {
-        return $this->isFieldStaff($user) || !$user->can('manage stock requisition');
+        return $this->isFieldStaff($user) || (!$user->can('manage stock requisition') && !$this->canVerifyPayroll($user));
     }
 
     /** เลือกผู้เบิกเป็นคนอื่น และกำหนดได้ว่าใบนั้นหักเงินเดือนหรือไม่ */

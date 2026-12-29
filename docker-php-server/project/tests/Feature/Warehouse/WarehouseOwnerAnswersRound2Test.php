@@ -112,6 +112,12 @@ class WarehouseOwnerAnswersRound2Test extends TestCase
         return $req->fresh('items.stockItem');
     }
 
+    /** WPF-07: การเงินตรวจยอดก่อน จึงหักเมื่อผู้เบิกยืนยันรับ */
+    private function verified(StockRequisition $req): StockRequisition
+    {
+        return app(StockRequisitionE2eService::class)->confirmPayrollDeductionAndNotify($req->fresh(), 901, '2026-12')->fresh('items.stockItem');
+    }
+
     private function assertBlocked(callable $fn): void
     {
         try {
@@ -122,7 +128,7 @@ class WarehouseOwnerAnswersRound2Test extends TestCase
         }
     }
 
-    public function test_full_issue_confirm_deducts_immediately_without_finance(): void
+    public function test_full_issue_deducts_on_receipt_after_finance_check(): void
     {
         Carbon::setTestNow(Carbon::create(2026, 12, 10, 10, 0, 0, 'Asia/Bangkok'));
         try {
@@ -131,7 +137,7 @@ class WarehouseOwnerAnswersRound2Test extends TestCase
             $flow = app(StockRequisitionE2eService::class);
             $payroll = app(StockRequisitionPayrollDeductionService::class);
 
-            $req = $flow->disburse($this->makeRequisition($guard, [['item' => $item, 'qty' => 3]]), 900);
+            $req = $this->verified($flow->disburse($this->makeRequisition($guard, [['item' => $item, 'qty' => 3]]), 900));
             $this->assertSame(0.0, $payroll->totalForUserInPeriod($guard->id, 1, '2026-12-01', '2026-12-31'));
 
             $done = $flow->confirmReceipt($req, $guard->id);
@@ -148,7 +154,7 @@ class WarehouseOwnerAnswersRound2Test extends TestCase
         }
     }
 
-    public function test_discrepancy_deducts_2_immediately_then_resend_deducts_3rd_and_blocks_lowering(): void
+    public function test_discrepancy_deducts_2_after_finance_check_then_resend_deducts_3rd_and_blocks_lowering(): void
     {
         Carbon::setTestNow(Carbon::create(2026, 12, 10, 10, 0, 0, 'Asia/Bangkok'));
         try {
@@ -157,7 +163,7 @@ class WarehouseOwnerAnswersRound2Test extends TestCase
             $flow = app(StockRequisitionE2eService::class);
             $payroll = app(StockRequisitionPayrollDeductionService::class);
 
-            $req = $flow->disburse($this->makeRequisition($guard, [['item' => $item, 'qty' => 3]]), 900);
+            $req = $this->verified($flow->disburse($this->makeRequisition($guard, [['item' => $item, 'qty' => 3]]), 900));
             $lineId = $req->items->first()->id;
 
             // แจ้งได้ 2 จาก 3 -> หัก 200 ทันที
@@ -172,7 +178,8 @@ class WarehouseOwnerAnswersRound2Test extends TestCase
             $checked = $flow->confirmDiscrepancyCheck($reported, 900, 'short', [$lineId => 2], 'ขาดจริง 1');
             $prepared = $flow->resolveDiscrepancy($checked, 900, 'reissue');
             $disbursed2 = $flow->disburse($prepared, 900, null, 'office');
-            $done = $flow->confirmReceipt($disbursed2, $guard->id);
+            // ของที่จ่ายเพิ่มต้องให้การเงินตรวจอีกครั้ง
+            $done = $flow->confirmReceipt($this->verified($disbursed2), $guard->id);
 
             $this->assertSame('completed', $done->status);
             $this->assertSame('deducted', $done->payroll_deduction_status);
@@ -201,7 +208,7 @@ class WarehouseOwnerAnswersRound2Test extends TestCase
             $req = $this->makeRequisition($guard, [['item' => $item, 'qty' => 3]], ['allow_partial_issue' => true]);
             $lineId = $req->items->first()->id;
             $partial = $flow->disburse($req, 900, [$lineId => 2]);
-            $confirmed = $flow->confirmReceipt($partial, $guard->id);
+            $confirmed = $flow->confirmReceipt($this->verified($partial), $guard->id);
 
             $this->assertSame('partially_disbursed', $confirmed->status);
             $this->assertSame('partially_deducted', $confirmed->payroll_deduction_status);
@@ -238,7 +245,7 @@ class WarehouseOwnerAnswersRound2Test extends TestCase
                 ['item' => $itemA, 'qty' => 1, 'price' => 100, 'is_chargeable' => true],
                 ['item' => $itemB, 'qty' => 1, 'price' => 200, 'is_chargeable' => false],
             ]);
-            $done = $flow->confirmReceipt($flow->disburse($req, 900), $guard->id);
+            $done = $flow->confirmReceipt($this->verified($flow->disburse($req, 900)), $guard->id);
             $this->assertSame(100.0, $payroll->totalForUserInPeriod($guard->id, 1, '2026-12-01', '2026-12-31'));
 
             // ไม่คิดเงินทั้งใบ -> หัก 0
@@ -278,7 +285,7 @@ class WarehouseOwnerAnswersRound2Test extends TestCase
         try {
             $guard = $this->makeUser();
             $item = $this->makeItem(100);
-            $req = $flow->confirmReceipt($flow->disburse($this->makeRequisition($guard, [['item' => $item, 'qty' => 1]]), 900), $guard->id);
+            $req = $flow->confirmReceipt($this->verified($flow->disburse($this->makeRequisition($guard, [['item' => $item, 'qty' => 1]]), 900)), $guard->id);
             $this->assertSame(0.0, $payroll->totalForUserInPeriod($guard->id, 1, '2026-11-26', '2026-12-25'));
             $this->assertSame(100.0, $payroll->totalForUserInPeriod($guard->id, 1, '2026-12-26', '2027-01-25'));
 
@@ -294,7 +301,7 @@ class WarehouseOwnerAnswersRound2Test extends TestCase
                 'start_date' => '2026-12-26',
                 'end_date' => '2027-01-25',
             ]);
-            $req2 = $flow->confirmReceipt($flow->disburse($this->makeRequisition($guard2, [['item' => $item, 'qty' => 1]]), 900), $guard2->id);
+            $req2 = $flow->confirmReceipt($this->verified($flow->disburse($this->makeRequisition($guard2, [['item' => $item, 'qty' => 1]]), 900)), $guard2->id);
             $this->assertSame('2027-01-26', $req2->receipts()->first()->charge_date->toDateString());
             $this->assertSame(0.0, $payroll->totalForUserInPeriod($guard2->id, 1, '2026-12-26', '2027-01-25'));
             $this->assertSame(100.0, $payroll->totalForUserInPeriod($guard2->id, 1, '2027-01-26', '2027-02-25'));
@@ -305,7 +312,7 @@ class WarehouseOwnerAnswersRound2Test extends TestCase
                 'payroll_deduction_mode' => 'installment',
                 'payroll_deduction_installments' => 3,
             ]);
-            $flow->confirmReceipt($flow->disburse($req3, 900), $guard3->id);
+            $flow->confirmReceipt($this->verified($flow->disburse($req3, 900)), $guard3->id);
             $this->assertSame(33.33, $payroll->totalForUserInPeriod($guard3->id, 1, '2026-12-26', '2027-01-25'));
             $this->assertSame(33.33, $payroll->totalForUserInPeriod($guard3->id, 1, '2027-01-26', '2027-02-25'));
             $this->assertSame(33.34, $payroll->totalForUserInPeriod($guard3->id, 1, '2027-02-26', '2027-03-25'));

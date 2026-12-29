@@ -1411,9 +1411,10 @@ class WarehouseGoLiveFixTest extends TestCase
         $flow = app(StockRequisitionE2eService::class);
         $colleague = $this->user(['disburse stock requisition']);
         $req = $flow->disburse($this->requisition($this->item(), 5), 900);
+        $flow->confirmPayrollDeductionAndNotify($req, 901, now()->format('Y-m'));
 
         $line = $req->items->first();
-        // ข้อ 1 & 2: แจ้งได้ 3 จาก 5 -> หัก 3 ตัวทันที (partially_deducted) และแจ้งคลังทั้งฝ่าย
+        // การเงินตรวจแล้ว แจ้งได้ 3 จาก 5 -> หัก 3 ตัว (partially_deducted) และแจ้งคลังทั้งฝ่าย
         $this->assertNotifies($colleague, fn () => $flow->reportDiscrepancy($req->fresh(), (int) $req->requester_id, 'short', [$line->id => 3], 'ขาด'), 'แจ้งของขาด');
         $this->assertSame('partially_deducted', $req->fresh()->payroll_deduction_status);
 
@@ -1426,7 +1427,9 @@ class WarehouseGoLiveFixTest extends TestCase
         $flow->disburse($req->fresh(), 900, null, 'post');
         $this->assertSame('partially_deducted', $req->fresh()->payroll_deduction_status);
         $done = $flow->confirmReceipt($req->fresh(), (int) $req->requester_id);
-        $this->assertSame('deducted', $done->payroll_deduction_status);
+        // ของที่จ่ายเพิ่มยังไม่หักจนกว่าการเงินจะตรวจอีกครั้ง
+        $this->assertSame('partially_deducted', $done->payroll_deduction_status);
+        $this->assertSame('deducted', $flow->confirmPayrollDeductionAndNotify($done, 901, now()->format('Y-m'))->payroll_deduction_status);
     }
 
     public function test_dio_only_the_executive_rejects_at_the_executive_stage(): void
@@ -1832,8 +1835,8 @@ class WarehouseGoLiveFixTest extends TestCase
         $this->assertSame([$pending->id], $see(['approve stock requisition']));
         $this->assertSame([$executive->id], $see(['executive approve stock requisition']));
         $this->assertSame([$approved->id], $see(['disburse stock requisition']));
-        // ข้อ 2: ยกเลิกคิวการเงินตรวจยอดหักเงินเดือนแล้ว
-        $this->assertSame([], $see(['verify 3way match']));
+        // WPF-07: จ่ายของคิดเงินแล้วรอการเงินตรวจยอดหักเงินเดือน
+        $this->assertSame([$payroll->id], $see(['verify 3way match']));
         $this->assertSame([], $see(['manage stock requisition']));
     }
 }

@@ -83,6 +83,7 @@ class StockRequisition extends Model
         'payroll_deduction_installments',
         'payroll_period',
         'payroll_notified_at',
+        'payroll_verified_by',
         'total_cost_amount',
         'total_profit_amount',
         'created_by',
@@ -284,6 +285,11 @@ class StockRequisition extends Model
         return $this->belongsTo(User::class, 'recorded_by');
     }
 
+    public function payrollVerifier()
+    {
+        return $this->belongsTo(User::class, 'payroll_verified_by');
+    }
+
     public function receipts()
     {
         return $this->hasMany(StockRequisitionReceipt::class, 'stock_requisition_id')->orderBy('round_no');
@@ -389,16 +395,34 @@ class StockRequisition extends Model
         ), 2);
     }
 
-    /** การเงินตรวจยอดและเลือกงวดแล้ว (เฉพาะใบเก่าก่อนรอบที่ 2) */
+    /** การเงินตรวจยอดและเลือกงวดของของที่จ่ายล่าสุดแล้ว */
     public function isPayrollVerifiedByFinance(): bool
     {
         return $this->payroll_notified_at !== null && trim((string) $this->payroll_period) !== '';
     }
 
-    /** ข้อ 2: ยกเลิกขั้นการเงินกดยืนยันเลือกงวดแล้ว (หักอัตโนมัติเมื่อพนักงานยืนยันรับ) */
+    /** ใบนี้รอการเงินตรวจยอดหักเงินเดือน ใช้เงื่อนไขเดียวกับคิวงานและตัวกรอง */
     public function canFinanceVerifyPayroll(): bool
     {
-        return false;
+        return $this->exists && static::whereKey($this->id)->awaitingFinancePayroll()->exists();
+    }
+
+    /**
+     * WPF-07: จ่ายของคิดเงินแล้วแต่การเงินยังไม่ตรวจยอด และยังมียอดที่ยังไม่ได้หัก
+     * ใบที่แจ้งของขาดค้างอยู่ต้องรอคลังแก้ก่อน เพราะยอดยังเปลี่ยนได้
+     */
+    public function scopeAwaitingFinancePayroll($query)
+    {
+        return $query->whereIn('status', ['disbursed', 'partially_disbursed', 'completed'])
+            ->whereIn('payroll_deduction_status', ['pending_deduction', 'partially_deducted'])
+            ->where(fn ($q) => $q->where('billing_type', '!=', 'no_charge')->orWhereNull('billing_type'))
+            ->where(fn ($q) => $q->whereNull('payroll_notified_at')->orWhereNull('payroll_period')->orWhere('payroll_period', ''))
+            ->where(fn ($q) => $q->whereNull('discrepancy_status')->orWhereNotIn('discrepancy_status', ['open', 'reported']))
+            ->where(fn ($q) => $q
+                ->whereHas('receipts', fn ($r) => $r->where('amount', '>', 0)->whereNull('charge_date'))
+                ->orWhereHas('items', fn ($i) => $i
+                    ->where(fn ($c) => $c->where('is_chargeable', true)->orWhereNull('is_chargeable'))
+                    ->whereRaw('COALESCE(disbursed_qty, 0) - COALESCE(shortage_qty, 0) > (SELECT COALESCE(SUM(ri.quantity), 0) FROM stock_requisition_receipt_items ri WHERE ri.stock_requisition_item_id = stock_requisition_items.id)')));
     }
 
     public static function generateRequisitionNo(int $parentId): string

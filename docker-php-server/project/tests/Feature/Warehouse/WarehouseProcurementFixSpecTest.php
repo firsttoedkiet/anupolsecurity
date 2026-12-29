@@ -10,12 +10,18 @@ use App\Models\PurchaseRequest;
 use App\Models\PurchaseRequestItem;
 use App\Models\StockCount;
 use App\Models\StockItem;
+use App\Models\StockRequisition;
+use App\Models\StockRequisitionItem;
 use App\Models\UniformReturn;
 use App\Models\User;
 use App\Models\UserNotification;
 use App\Models\Warehouse;
 use App\Services\StockCountService;
+use App\Services\StockRequisitionAccess;
+use App\Services\StockRequisitionE2eService;
+use App\Services\StockRequisitionPayrollDeductionService;
 use App\Services\UniformReturnService;
+use App\Services\Warehouse\WarehouseDashboardService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
@@ -25,7 +31,7 @@ use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /**
- * WPF-01 ถึง WPF-06 ตาม WAREHOUSE_PROCUREMENT_FIX_SPEC_2026-12-29
+ * WPF-01 ถึง WPF-07 ตาม WAREHOUSE_PROCUREMENT_FIX_SPEC_2026-12-29
  */
 class WarehouseProcurementFixSpecTest extends TestCase
 {
@@ -476,5 +482,136 @@ class WarehouseProcurementFixSpecTest extends TestCase
         $count->update(['status' => 'counted']);
         $this->actingAs($this->user(['manage stock', 'count stock']))->get(route('stock-count.show', $count->id))->assertOk()
             ->assertSee('มีผลต่าง (0)')->assertSee('ตรงตามระบบ (1)')->assertDontSee('id="bulk-cause"', false);
+    }
+
+    // ==================== WPF-07 ====================
+
+    private function approvedRequisition(array $attributes = [], bool $chargeable = true): StockRequisition
+    {
+        $requester = $this->user();
+        $req = StockRequisition::create(array_merge([
+            'requisition_no' => 'REQ-WPF-' . uniqid(), 'requester_id' => $requester->id, 'requester_name' => $requester->name,
+            'purpose' => 'operational', 'requisition_date' => now()->toDateString(), 'status' => 'approved',
+            'billing_type' => $chargeable ? 'chargeable' : 'no_charge', 'payroll_deduction_mode' => 'full',
+            'parent_id' => 1, 'created_by' => $requester->id,
+        ], $attributes));
+        StockRequisitionItem::create([
+            'stock_requisition_id' => $req->id, 'stock_item_id' => $this->item(20)->id, 'quantity' => 2,
+            'unit' => 'ตัว', 'unit_price' => 250, 'is_chargeable' => $chargeable,
+        ]);
+
+        return $req;
+    }
+
+    private function december(User $user): float
+    {
+        return app(StockRequisitionPayrollDeductionService::class)->totalForUserInPeriod($user->id, 1, now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString());
+    }
+
+    public function test_wpf07_disbursing_a_charged_requisition_notifies_finance_only_when_charged(): void
+    {
+        $finance = $this->user(['verify 3way match']);
+        $flow = app(StockRequisitionE2eService::class);
+
+        $flow->disburse($this->approvedRequisition([], false), 900, null, 'office');
+        $this->assertCount(0, $this->noticesFor($finance, 'รอตรวจสอบยอดหักเงินเดือน'));
+
+        $req = $flow->disburse($this->approvedRequisition(), 900, null, 'office');
+        $notices = $this->noticesFor($finance, 'รอตรวจสอบยอดหักเงินเดือน: ' . $req->requisition_no);
+        $this->assertCount(1, $notices);
+        $this->assertTrue($req->canFinanceVerifyPayroll());
+    }
+
+    public function test_wpf07_finance_first_then_requester_deducts(): void
+    {
+        $finance = $this->user(['verify 3way match']);
+        $req = app(StockRequisitionE2eService::class)->disburse($this->approvedRequisition(), 900, null, 'office');
+        $requester = User::find($req->requester_id);
+        $show = route('stock-requisition.show', encrypt($req->id));
+
+        $this->actingAs($finance)->get($show)->assertOk()
+            ->assertSee('ฝ่ายการเงิน: ตรวจสอบและยืนยันยอดหักเงินเดือน')->assertSee('ยืนยันผลหักเงินเดือนส่งกลับระบบ')
+            ->assertSee('value="' . now()->format('Y-m') . '"', false);
+        $this->get(route('stock-requisition.index', ['status' => 'awaiting_finance']))->assertOk()->assertSee($req->requisition_no);
+        $this->assertTrue(app(WarehouseDashboardService::class)->getDashboardData($finance, 1)['flow01_queues']->contains('id', $req->id));
+
+        $this->post(route('stock-requisition.confirm-payroll', $req->id), ['payroll_period' => 'x'])->assertSessionHasErrors('payroll_period');
+        $this->post(route('stock-requisition.confirm-payroll', $req->id), ['payroll_period' => now()->format('Y-m')])->assertSessionHas('success');
+
+        $checked = $req->fresh();
+        $this->assertSame('pending_deduction', $checked->payroll_deduction_status);
+        $this->assertSame($finance->id, (int) $checked->payroll_verified_by);
+        $this->assertSame(0.0, $this->december($requester));
+        $this->assertCount(1, $this->noticesFor($requester, 'การเงินตรวจสอบยอดเบิกอุปกรณ์แล้ว'));
+        $this->get($show)->assertOk()->assertSee('การเงินตรวจยอดหักเงินเดือนแล้ว')->assertSee($finance->name)->assertDontSee('ยืนยันผลหักเงินเดือนส่งกลับระบบ');
+        $this->get(route('stock-requisition.index', ['status' => 'awaiting_finance']))->assertOk()
+            ->assertViewHas('requisitions', fn ($rows) => !$rows->contains('id', $req->id));
+        $this->post(route('stock-requisition.confirm-payroll', $req->id), ['payroll_period' => now()->format('Y-m')])->assertSessionHas('error');
+
+        $this->actingAs($requester)->post(route('stock-requisition.confirm-receipt', $req->id))->assertSessionHas('success');
+        $this->assertSame('deducted', $req->fresh()->payroll_deduction_status);
+        $this->assertSame(300.0, (float) $req->fresh()->total_profit_amount);
+        $this->assertSame(500.0, $this->december($requester));
+        $this->assertCount(1, $this->noticesFor($finance, 'บันทึกหักเงินเดือนแล้ว'));
+        $this->assertCount(1, $this->noticesFor($requester, 'แจ้งผลการหักเงินเดือนค่าเบิกอุปกรณ์'));
+    }
+
+    public function test_wpf07_requester_first_then_finance_deducts(): void
+    {
+        $finance = $this->user(['manage payroll']);
+        $notified = $this->user(['verify 3way match']);
+        $req = app(StockRequisitionE2eService::class)->disburse($this->approvedRequisition(), 900, null, 'office');
+        $requester = User::find($req->requester_id);
+
+        $this->actingAs($requester)->post(route('stock-requisition.confirm-receipt', $req->id))->assertSessionHas('success');
+        $this->assertSame('completed', $req->fresh()->status);
+        $this->assertSame('pending_deduction', $req->fresh()->payroll_deduction_status);
+        $this->assertSame(0.0, $this->december($requester));
+        $this->assertCount(2, $this->noticesFor($notified, 'รอตรวจสอบยอดหักเงินเดือน'));
+
+        $this->actingAs($finance)->get(route('stock-requisition.show', encrypt($req->id)))->assertOk()->assertSee('ยืนยันผลหักเงินเดือนส่งกลับระบบ');
+        $this->post(route('stock-requisition.confirm-payroll', $req->id), ['payroll_period' => now()->format('Y-m')])->assertSessionHas('success');
+        $this->assertSame('deducted', $req->fresh()->payroll_deduction_status);
+        $this->assertSame(500.0, $this->december($requester));
+        $this->assertCount(1, $this->noticesFor($requester, 'แจ้งผลการหักเงินเดือนค่าเบิกอุปกรณ์'));
+    }
+
+    public function test_wpf07_items_issued_later_need_another_finance_check_and_never_deduct_twice(): void
+    {
+        $flow = app(StockRequisitionE2eService::class);
+        $req = $this->approvedRequisition(['allow_partial_issue' => true]);
+        $line = $req->items()->first();
+        $requester = User::find($req->requester_id);
+        $period = now()->format('Y-m');
+
+        $flow->confirmPayrollDeductionAndNotify($flow->disburse($req, 900, [$line->id => 1], 'office'), 901, $period);
+        $first = $flow->confirmReceipt($req->fresh(), $requester->id);
+        $this->assertSame('partially_deducted', $first->payroll_deduction_status);
+        $this->assertFalse($first->canFinanceVerifyPayroll());
+
+        $flow->disburse($first, 900, null, 'office');
+        $second = $flow->confirmReceipt($req->fresh(), $requester->id);
+        $this->assertSame('partially_deducted', $second->payroll_deduction_status);
+        $this->assertSame(250.0, $this->december($requester));
+        $this->assertTrue($second->canFinanceVerifyPayroll());
+
+        $this->assertSame('deducted', $flow->confirmPayrollDeductionAndNotify($second, 901, $period)->payroll_deduction_status);
+        $this->assertSame(500.0, $this->december($requester));
+    }
+
+    public function test_wpf07_others_cannot_check_payroll(): void
+    {
+        $req = app(StockRequisitionE2eService::class)->disburse($this->approvedRequisition(), 900, null, 'office');
+        // รปภ. มีสิทธิ์ manage payroll ในบทบาท แต่ไม่ใช่ฝ่ายการเงิน
+        $guard = $this->user(['manage payroll']);
+        $guard->forceFill(['type' => 'security guard'])->save();
+        $store = $this->user(['manage stock requisition', 'disburse stock requisition']);
+
+        foreach ([$guard, $store] as $user) {
+            $this->actingAs($user->fresh())->post(route('stock-requisition.confirm-payroll', $req->id), ['payroll_period' => now()->format('Y-m')])->assertSessionHas('error');
+            $this->assertNull($req->fresh()->payroll_notified_at);
+        }
+        $this->actingAs($store)->get(route('stock-requisition.show', encrypt($req->id)))->assertOk()->assertDontSee('ยืนยันผลหักเงินเดือนส่งกลับระบบ');
+        $this->assertFalse(app(StockRequisitionAccess::class)->canView($guard->fresh(), $req));
     }
 }

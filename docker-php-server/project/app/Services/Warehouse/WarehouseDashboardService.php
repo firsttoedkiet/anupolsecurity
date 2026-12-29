@@ -204,6 +204,9 @@ class WarehouseDashboardService
                 ->orWhere(fn ($q) => $q->where('status', 'partially_disbursed')
                     ->whereHas('items', fn ($i) => $i->whereRaw('COALESCE(disbursed_qty, 0) < quantity')));
         }
+        if ($access->canVerifyPayroll($user)) {
+            $query->orWhere(fn ($q) => $q->awaitingFinancePayroll());
+        }
         // ของไม่พอ ต้องไปขอซื้อก่อน (Flow 01 → Flow 02)
         if ($canAny(['create purchase request'])) {
             $query->orWhere(fn ($q) => $q->whereIn('status', ['pending', 'submitted'])

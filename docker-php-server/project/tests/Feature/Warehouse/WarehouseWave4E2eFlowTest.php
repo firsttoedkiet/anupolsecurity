@@ -108,7 +108,9 @@ class WarehouseWave4E2eFlowTest extends TestCase
             $this->assertSame('disbursed', $full->status);
             $received = $svc->confirmReceipt($full, 1);
             $this->assertSame('completed', $received->status);
-            // ข้อ 1 & 2: ยืนยันรับแล้วหักเงินเดือนทันทีผ่านรอบการรับ ไม่ต้องรอการเงิน
+            // ผู้เบิกยืนยันรับแล้ว หักเงินเดือนเมื่อการเงินตรวจยอดด้วย
+            $this->assertSame('pending_deduction', $received->payroll_deduction_status);
+            $received = $svc->confirmPayrollDeductionAndNotify($received, 2, now()->format('Y-m'));
             $this->assertSame('deducted', $received->payroll_deduction_status);
             $this->assertSame(2, $received->receipts()->count());
             // เรียกเก็บ 10 ชิ้น แต่จ่ายออกจากคลังจริง 11 ชิ้นรวมของทดแทน

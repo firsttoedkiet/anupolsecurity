@@ -76,25 +76,34 @@ class WarehousePayrollReceiptOrderTest extends TestCase
         return $this->flow->disburse($req, $this->user()->id, null, 'office');
     }
 
+    private function verify(StockRequisition $r, string $period = '2026-12'): StockRequisition
+    {
+        return $this->flow->confirmPayrollDeductionAndNotify($r->fresh(), $this->user()->id, $period);
+    }
+
     private function total(StockRequisition $r, string $start, string $end): float
     {
         return $this->payroll->totalForUserInPeriod((int) $r->requester_id, 1, $start, $end);
     }
 
-    public function test_receipt_confirm_deducts_immediately_without_finance(): void
+    public function test_receipt_first_waits_for_finance_then_deducts(): void
     {
         $req = $this->disbursed();
         $this->assertSame(0.0, $this->total($req, '2026-12-01', '2026-12-31'));
 
         $received = $this->flow->confirmReceipt($req, (int) $req->requester_id);
         $this->assertSame('completed', $received->status);
-        $this->assertSame('deducted', $received->payroll_deduction_status);
+        $this->assertSame('pending_deduction', $received->payroll_deduction_status);
+        $this->assertSame(0.0, $this->total($req, '2026-12-01', '2027-12-31'));
+
+        $this->assertSame('deducted', $this->verify($req)->payroll_deduction_status);
         $this->assertSame(500.0, $this->total($req, '2026-12-01', '2026-12-31'));
     }
 
     public function test_each_period_layout_deducts_once(): void
     {
         $req = $this->disbursed();
+        $this->verify($req);
         $this->flow->confirmReceipt($req, (int) $req->requester_id);
 
         // รับ 28 ธ.ค. -> หักเฉพาะครึ่งหลัง (16–31 ธ.ค.) และงวด 26 ธ.ค.–25 ม.ค. ไม่ตกงวด 26 พ.ย.–25 ธ.ค.
@@ -107,6 +116,7 @@ class WarehousePayrollReceiptOrderTest extends TestCase
     public function test_installments_start_at_receipt_date_and_sum_to_total(): void
     {
         $req = $this->disbursed(4, ['payroll_deduction_mode' => 'installment', 'payroll_deduction_installments' => 3]);
+        $this->verify($req);
         $this->flow->confirmReceipt($req, (int) $req->requester_id);
 
         $sum = $this->total($req, '2026-12-01', '2026-12-31')
@@ -116,9 +126,10 @@ class WarehousePayrollReceiptOrderTest extends TestCase
         $this->assertSame(0.0, $this->total($req, '2027-03-01', '2027-03-31'));
     }
 
-    public function test_discrepancy_deducts_received_quantity_immediately_and_closing_keeps_exact_total(): void
+    public function test_discrepancy_deducts_received_quantity_after_finance_check_and_closing_keeps_exact_total(): void
     {
         $req = $this->disbursed(3);
+        $this->verify($req);
         $itemId = $req->items->first()->id;
         $reported = $this->flow->reportDiscrepancy($req, (int) $req->requester_id, 'short', [$itemId => 2], 'ขาด 1 ตัว');
         $this->assertSame(500.0, $this->total($reported, '2026-12-01', '2026-12-31'));
@@ -132,6 +143,7 @@ class WarehousePayrollReceiptOrderTest extends TestCase
     public function test_late_receipt_charges_in_actual_receipt_month(): void
     {
         $req = $this->disbursed();
+        $this->verify($req);
 
         $this->travelTo('2027-01-05 10:00:00');
         $received = $this->flow->confirmReceipt($req, (int) $req->requester_id);
@@ -166,6 +178,7 @@ class WarehousePayrollReceiptOrderTest extends TestCase
     public function test_employee_can_confirm_extra_items_the_warehouse_found_on_a_partial_issue(): void
     {
         $req = $this->disbursed(3);
+        $this->verify($req);
         $item = $req->items->first();
         // ขอ 5 จ่ายแล้ว 3 ยังค้างจ่าย 2
         $item->update(['quantity' => 5, 'disbursed_qty' => 3]);

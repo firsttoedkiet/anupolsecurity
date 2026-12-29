@@ -111,7 +111,13 @@ class StockRequisitionController extends Controller
             if ($ownOnly) {
                 $query->where(fn ($q) => $q->where('requester_id', \Auth::id())->orWhere('created_by', \Auth::id()));
             }
-            if ($request->filled('status')) {
+            // WPF-07: คิวใบที่จ่ายของแล้วและรอการเงินตรวจยอดหักเงินเดือน
+            $financeQueueCount = $this->access->canVerifyPayroll(\Auth::user())
+                ? StockRequisition::where('parent_id', parentId())->awaitingFinancePayroll()->count()
+                : null;
+            if ($request->status === 'awaiting_finance') {
+                $query->awaitingFinancePayroll();
+            } elseif ($request->filled('status')) {
                 $query->where('status', $request->status);
             }
             if (!$ownOnly && $request->filled('client_id')) {
@@ -149,7 +155,7 @@ class StockRequisitionController extends Controller
                 ->where('type', 'client')
                 ->orderBy('name')
                 ->pluck('name', 'id');
-            return view('stock-requisition.index', compact('requisitions', 'clientFilterOptions', 'ownOnly'));
+            return view('stock-requisition.index', compact('requisitions', 'clientFilterOptions', 'ownOnly', 'financeQueueCount'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
     }
@@ -296,7 +302,7 @@ class StockRequisitionController extends Controller
         $id = decrypt($id);
         // จัดซื้อเปิดดูใบที่ของไม่พอได้ เพื่อเปิดใบขอซื้อจากใบเบิก
         if (\Auth::user()->can('create purchase request') || $this->access->canView(\Auth::user(), $this->findRequisition($id))) {
-            $req = StockRequisition::with(['requester', 'warehouse', 'items.stockItem', 'approver', 'disburser', 'receiver', 'receipts.items', 'receipts.receiver'])
+            $req = StockRequisition::with(['requester', 'warehouse', 'items.stockItem', 'approver', 'disburser', 'receiver', 'receipts.items', 'receipts.receiver', 'payrollVerifier'])
                 ->where('parent_id', parentId())
                 ->findOrFail($id);
             $signers = app(\App\Services\Warehouse\RequisitionSigners::class)->for($req);
@@ -305,7 +311,10 @@ class StockRequisitionController extends Controller
                 && \Auth::user()->canAny(['manage stock', 'approve stock requisition', 'create purchase request'])
                     ? app(\App\Services\StockRequisitionE2eService::class)->stockShortages($req)
                     : [];
-            return view('stock-requisition.show', compact('req', 'stockShortages', 'signers'));
+            $payrollReview = $this->access->canVerifyPayroll(\Auth::user()) && $req->canFinanceVerifyPayroll()
+                ? $this->requisitionE2eService->payrollReview($req)
+                : null;
+            return view('stock-requisition.show', compact('req', 'stockShortages', 'signers', 'payrollReview'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
     }

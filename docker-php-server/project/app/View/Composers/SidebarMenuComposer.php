@@ -7,6 +7,8 @@ use App\Models\SecurityEmploymentContract;
 use App\Models\SiteSurveyInfo;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Models\StockRequisition;
+use App\Services\StockRequisitionAccess;
 use App\Services\Marketing\MarketingWorkflowLogService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -35,6 +37,7 @@ class SidebarMenuComposer
         $navPendingOpSurveys = 0;
         $navPendingPatrolSurveys = 0;
         $navPendingMkWorkspace = 0;
+        $navPendingPayrollReview = 0;
 
         $menuUserType = $menuUser ? strtolower(trim((string) ($menuUser->type ?? ''))) : '';
 
@@ -52,16 +55,19 @@ class SidebarMenuComposer
                 $canPatrol = Gate::check('manage patrol site survey');
                 $canMk = Gate::check('manage marketing workspace') || in_array($menuUserType, ['super admin', 'owner'], true);
 
+                $canPayroll = Gate::check('verify 3way match') && app(StockRequisitionAccess::class)->canVerifyPayroll($menuUser);
+
                 $scope = ($menuUserType !== '' ? $menuUserType : 'user')
                     . '_' . ($isPatrolOnlyMenu ? '1' : '0')
                     . ($canOp ? '1' : '0')
                     . ($canPatrol ? '1' : '0')
-                    . ($canMk ? '1' : '0');
+                    . ($canMk ? '1' : '0')
+                    . ($canPayroll ? '1' : '0');
 
                 $badges = Cache::remember(
                     "sidebar_badges:{$parentId}:{$userId}:{$scope}",
                     now()->addSeconds(30),
-                    function () use ($parentId, $menuUser, $isPatrolOnlyMenu, $canOp, $canPatrol, $canMk) {
+                    function () use ($parentId, $menuUser, $isPatrolOnlyMenu, $canOp, $canPatrol, $canMk, $canPayroll) {
                         $op = 0;
                         $patrol = 0;
                         $mk = 0;
@@ -107,6 +113,9 @@ class SidebarMenuComposer
                             'op' => $op,
                             'patrol' => $patrol,
                             'mk' => $mk,
+                            'payroll' => $canPayroll
+                                ? StockRequisition::where('parent_id', $parentId)->awaitingFinancePayroll()->count()
+                                : 0,
                         ];
                     }
                 );
@@ -114,10 +123,12 @@ class SidebarMenuComposer
                 $navPendingOpSurveys = (int) ($badges['op'] ?? 0);
                 $navPendingPatrolSurveys = (int) ($badges['patrol'] ?? 0);
                 $navPendingMkWorkspace = (int) ($badges['mk'] ?? 0);
+                $navPendingPayrollReview = (int) ($badges['payroll'] ?? 0);
             } catch (\Throwable $e) {
                 $navPendingOpSurveys = 0;
                 $navPendingPatrolSurveys = 0;
                 $navPendingMkWorkspace = 0;
+                $navPendingPayrollReview = 0;
             }
         }
 
@@ -129,6 +140,7 @@ class SidebarMenuComposer
             'navPendingOpSurveys' => $navPendingOpSurveys,
             'navPendingPatrolSurveys' => $navPendingPatrolSurveys,
             'navPendingMkWorkspace' => $navPendingMkWorkspace,
+            'navPendingPayrollReview' => $navPendingPayrollReview,
         ]);
     }
 }

@@ -145,6 +145,8 @@
                                     <span class="badge bg-info text-dark">{{ __('ยังไม่หักเงินเดือน (การเงินตรวจแล้ว)') }}</span>
                                 @elseif ($reqPayrollStatus === 'pending_deduction')
                                     <span class="badge bg-warning text-dark">{{ __(\App\Models\StockRequisition::$payrollDeductionStatuses['pending_deduction']) }}</span>
+                                @elseif ($reqPayrollStatus === 'partially_deducted')
+                                    <span class="badge bg-info text-dark">{{ __(\App\Models\StockRequisition::$payrollDeductionStatuses['partially_deducted']) }}</span>
                                 @else
                                     -
                                 @endif
@@ -287,7 +289,7 @@
                                                     <td class="wh-num">{{ $rc->received_at ? btDate($rc->received_at, 'd/m/Y H:i') : '-' }}</td>
                                                     <td class="text-end wh-num">{{ number_format((int) $rc->items->sum('quantity')) }}</td>
                                                     <td class="text-end wh-num">{{ priceFormat($rc->amount) }}</td>
-                                                    <td class="wh-num">{{ $rc->charge_date ? btDate($rc->charge_date, 'd/m/Y') : __('ไม่มียอดหัก') }}</td>
+                                                    <td class="wh-num">{{ $rc->charge_date ? btDate($rc->charge_date, 'd/m/Y') : ((float) $rc->amount > 0 ? __('รอการเงินตรวจยอด') : __('ไม่มียอดหัก')) }}</td>
                                                     <td>{{ $rc->receiver?->name ?? '-' }}</td>
                                                 </tr>
                                             @endforeach
@@ -313,9 +315,6 @@
                             @endif
                             @if ($req->delivery_method)
                                 <p class="mb-1"><strong>{{ __('ช่องทางจัดส่ง') }}:</strong> {{ __(\App\Models\StockRequisition::$deliveryMethods[$req->delivery_method] ?? $req->delivery_method) }}</p>
-                            @endif
-                            @if ($req->payroll_notified_at)
-                                <p class="mb-1"><strong>{{ __('รอบหักเงินเดือน') }}:</strong> {{ $req->payroll_period }} — <span class="text-success fw-semibold wh-num">{{ __('กำไรสุทธิ') }} {{ number_format((float) $req->total_profit_amount, 2) }} {{ __('บาท') }}</span></p>
                             @endif
                         </div>
                         <div class="col-md-6">
@@ -355,6 +354,8 @@
                         </div>
                     </div>
 
+                    @include('stock-requisition.partials.finance-payroll')
+
                     {{-- Wave 4 & 6 E2E Action Dock (Strict Draw.io Swimlane RBAC + SoD) --}}
                     @php
                         $currentUser = Auth::user();
@@ -373,8 +374,6 @@
                         $canIssueReq = in_array($req->status, ['approved', 'partially_disbursed'], true) && $canDisburseReq && !$isReqMaker;
                         $canCheckDiscrepancy = $req->needsDiscrepancyCheck() && $canDisburseReq
                             && !in_array((int) Auth::id(), [(int) $req->requester_id, (int) $req->discrepancy_reported_by], true);
-                        $canFinancePayroll = ($currentUser->can('verify 3way match') || $currentUser->can('manage expense') || $currentUser->can('manage purchase tax report'))
-                            && $reqBillingType !== 'no_charge';
                         $canActOnReceiptWeb = ($isRequester || $currentUser->can('manage stock requisition')) && !$isDisburser;
                         $canConfirmReceiptWeb = $req->awaitsReceiptConfirmation() && $canActOnReceiptWeb;
                         $canReportDiscrepancyWeb = $canConfirmReceiptWeb;
@@ -670,7 +669,7 @@
                             <label class="form-label">{{ __('จำนวนที่ได้รับถูกต้องแยกตามรายการ') }} <span class="text-danger">*</span></label>
                             <p class="text-muted small mb-2">{{ __('ของที่ผิดรุ่นหรือผิดไซส์ไม่นับว่าได้รับถูกต้อง ถ้าผิดทั้งหมดให้กรอก 0') }}</p>
                             <div class="alert alert-warning py-2 small mb-2">
-                                <i class="ti ti-alert-triangle me-1"></i>{{ __('จำนวนที่ยืนยันว่าได้รับจะหักเงินเดือนทันที (เฉพาะรายการที่คิดเงิน)') }}
+                                <i class="ti ti-alert-triangle me-1"></i>{{ __('จำนวนที่ยืนยันว่าได้รับจะหักเงินเดือนหลังการเงินตรวจยอดแล้ว (เฉพาะรายการที่คิดเงิน)') }}
                             </div>
                             <div class="table-responsive">
                                 <table class="table table-sm table-bordered mb-0">

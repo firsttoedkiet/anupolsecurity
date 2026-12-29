@@ -63,10 +63,17 @@
                                 </div>
                                 @endunless
                                 <div class="wh-select-wrap" style="--wh-select-w: 150px;">
-                                    {{ \Collective\Html\FormFacade::select('status', ['' => __('ทั้งหมด')] + \App\Models\StockRequisition::$statuses, request('status'), ['class' => 'form-control form-select form-select-sm basic-select', 'id' => 'sr_filter_status', 'aria-label' => __('สถานะ')]) }}
+                                    {{ \Collective\Html\FormFacade::select('status', ['' => __('ทั้งหมด')] + \App\Models\StockRequisition::$statuses + ['awaiting_finance' => __('รอการเงินตรวจยอดหักเงินเดือน')], request('status'), ['class' => 'form-control form-select form-select-sm basic-select', 'id' => 'sr_filter_status', 'aria-label' => __('สถานะ')]) }}
                                 </div>
                                 <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap">{{ __('Filter') }}</button>
                                 {{ \Collective\Html\FormFacade::close() }}
+                                @if ($financeQueueCount !== null)
+                                    <a href="{{ route('stock-requisition.index', ['status' => 'awaiting_finance']) }}"
+                                        class="btn btn-sm {{ request('status') === 'awaiting_finance' ? 'btn-primary' : 'btn-outline-primary' }} text-nowrap">
+                                        {{ __('รอการเงินตรวจยอดหักเงินเดือน') }}
+                                        <span class="badge bg-warning text-dark ms-1">{{ number_format($financeQueueCount) }}</span>
+                                    </a>
+                                @endif
                                 @if (Gate::check('manage stock requisition') || Gate::check('manage purchase request') || Gate::check('manage purchase order'))
                                     <button type="button" class="btn btn-sm btn-outline-primary text-nowrap" data-bs-toggle="modal"
                                         data-bs-target="#equipmentPurchaseReportModal">

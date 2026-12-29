@@ -184,7 +184,8 @@ class WarehouseWave6DrawioV3Test extends TestCase
             $disbursedHigh = $service->disburse($approvedHigh, $disburserUser->id, null, 'courier');
             $this->assertSame('pending_deduction', $disbursedHigh->payroll_deduction_status);
 
-            // ข้อ 2: ยืนยันรับแล้วหักเงินเดือนทันที (ไม่ต้องรอการเงิน), profit = 5*(1500-1000) = 2500
+            // การเงินตรวจยอดก่อน แล้วผู้เบิกยืนยันรับจึงหักเงินเดือน, profit = 5*(1500-1000) = 2500
+            $service->confirmPayrollDeductionAndNotify($disbursedHigh, $disburserUser->id, now()->format('Y-m'));
             $completedHigh = $service->confirmReceipt($disbursedHigh, $requesterUser->id);
             $this->assertSame('completed', $completedHigh->status);
             $this->assertSame('deducted', $completedHigh->payroll_deduction_status);

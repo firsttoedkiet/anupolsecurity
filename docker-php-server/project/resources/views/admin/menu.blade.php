@@ -977,6 +977,16 @@
                                         <a class="pc-link" href="{{ route('stock-reports.aging') }}">{{ __('รายงานอายุสต็อกและสินค้าค้างนาน') }}</a>
                                     </li>
                                 @endif
+                                @if (Gate::check('verify 3way match') && app(\App\Services\StockRequisitionAccess::class)->canVerifyPayroll(\Auth::user()))
+                                    <li class="pc-item">
+                                        <a class="pc-link" href="{{ route('stock-requisition.index', ['status' => 'awaiting_finance']) }}">
+                                            <span>{{ __('ตรวจยอดหักเงินเดือนใบเบิก') }}</span>
+                                            @if (($navPendingPayrollReview ?? 0) > 0)
+                                                <span class="badge bg-danger rounded-pill ms-1">{{ $navPendingPayrollReview }}</span>
+                                            @endif
+                                        </a>
+                                    </li>
+                                @endif
                                 @if (Gate::check('manage stock requisition') || Gate::check('manage stock'))
                                     <li
                                         class="pc-item {{ $routeName === 'stock-requisition.new-site-check' ? 'active' : '' }}">

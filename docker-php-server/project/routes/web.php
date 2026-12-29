@@ -458,6 +458,7 @@ Route::group(
         Route::post('stock-requisition/{id}/head-approve', [\App\Http\Controllers\WarehouseE2eController::class, 'headApproveRequisition'])->name('stock-requisition.head-approve');
         Route::post('stock-requisition/{id}/executive-approve', [\App\Http\Controllers\WarehouseE2eController::class, 'executiveApproveRequisition'])->name('stock-requisition.executive-approve');
         Route::post('stock-requisition/{id}/confirm-receipt', [\App\Http\Controllers\WarehouseE2eController::class, 'confirmReceiptRequisition'])->name('stock-requisition.confirm-receipt');
+        Route::post('stock-requisition/{id}/confirm-payroll', [\App\Http\Controllers\WarehouseE2eController::class, 'confirmPayrollDeduction'])->name('stock-requisition.confirm-payroll');
         Route::post('stock-requisition/{id}/reject', [\App\Http\Controllers\WarehouseE2eController::class, 'rejectRequisition'])->name('stock-requisition.reject');
         Route::post('stock-requisition/{id}/disburse-partial', [\App\Http\Controllers\WarehouseE2eController::class, 'disburseRequisition'])->name('stock-requisition.disburse-partial');
         Route::post('stock-requisition/{id}/report-discrepancy', [\App\Http\Controllers\WarehouseE2eController::class, 'reportDiscrepancy'])->name('stock-requisition.report-discrepancy');

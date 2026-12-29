@@ -293,7 +293,7 @@ class WarehouseE2eController extends Controller
 
     public function confirmPayrollDeduction(Request $request, int $id)
     {
-        if (!$this->canVerifyFinance(Auth::user())) {
+        if (!app(\App\Services\StockRequisitionAccess::class)->canVerifyPayroll(Auth::user())) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
         $validated = $request->validate(['payroll_period' => ['required', 'string', 'regex:/^\d{4}-(0[1-9]|1[0-2])$/']]);

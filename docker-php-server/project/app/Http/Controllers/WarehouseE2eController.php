@@ -237,7 +237,14 @@ class WarehouseE2eController extends Controller
 
         try {
             $this->reqE2e->resolveDiscrepancy($req, (int) Auth::id(), $validated['resolution_action'], $validated['resolution_notes'] ?? null);
-            return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', __('บันทึกการแก้ไขรายการไม่ถูกต้องเรียบร้อยแล้ว'));
+            // ของทดแทนยังไม่ถูกส่งในขั้นนี้ ข้อความต้องบอกงานที่เหลือ
+            $message = match (true) {
+                $validated['resolution_action'] === 'shortage_pr' => __('เปิดใบขอซื้อของที่ขาดและแจ้งจัดซื้อแล้ว'),
+                $req->fresh()->status === 'partially_disbursed' => __('บันทึกวิธีแก้แล้ว กรุณาเตรียมของและเลือกช่องทางจัดส่ง'),
+                default => __('บันทึกการแก้ไขรายการไม่ถูกต้องเรียบร้อยแล้ว'),
+            };
+
+            return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', $message);
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }

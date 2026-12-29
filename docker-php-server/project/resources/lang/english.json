@@ -8409,5 +8409,7 @@
     "ต้องแก้รายการหรือมูลค่าที่อนุมัติหรือไม่": "Does the approved item or value need to change?",
     "ไม่เปลี่ยน: แก้ผลต่างแล้ว ให้ตรวจนับอีกครั้ง": "No change: difference corrected, count again",
     "เปลี่ยน: กลับยอดที่รับเข้าไว้ และส่งกลับไปแก้คำขอ": "Change: reverse the received stock and send the request back",
-    "สิ่งที่ไม่ตรงและวิธีแก้": "What did not match and how it was fixed"
+    "สิ่งที่ไม่ตรงและวิธีแก้": "What did not match and how it was fixed",
+    "เปิดใบขอซื้อของที่ขาดและแจ้งจัดซื้อแล้ว": "Purchase request opened for the missing items and purchasing notified",
+    "บันทึกวิธีแก้แล้ว กรุณาเตรียมของและเลือกช่องทางจัดส่ง": "Fix saved. Prepare the items and choose a delivery method"
 }

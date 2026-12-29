@@ -10,13 +10,13 @@
             <button class="btn btn-sm px-0 py-2 border-0 text-start d-flex align-items-center gap-2 text-info fw-semibold" type="button"
                 style="min-height:40px;"
                 data-bs-toggle="collapse" data-bs-target="#{{ $helpId }}" aria-expanded="false" aria-controls="{{ $helpId }}">
-                <i class="ti ti-help-circle"></i> {{ __('วิธีใช้หน้านี้:') }} {{ $helpEntry['title'] }}
+                <i class="ti ti-help-circle"></i> {{ __('วิธีใช้หน้านี้:') }} {{ __($helpEntry['title']) }}
                 <i class="ti ti-chevron-down f-14"></i>
             </button>
             <div class="collapse" id="{{ $helpId }}">
                 <ol class="mb-2 mt-2 ps-4 small">
                     @foreach($helpEntry['steps'] as $step)
-                        <li class="mb-1">{{ $step }}</li>
+                        <li class="mb-1">{{ __($step) }}</li>
                     @endforeach
                 </ol>
                 @if(!empty($helpEntry['links']))

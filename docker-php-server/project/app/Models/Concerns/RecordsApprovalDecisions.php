@@ -29,6 +29,11 @@ trait RecordsApprovalDecisions
             }
 
             $new = (string) ($model->getAttribute($column) ?? '');
+            // เปลี่ยนระหว่างสถานะที่อนุมัติแล้วด้วยกัน เช่น คลังส่งใบสั่งซื้อให้ผู้ขาย ไม่ใช่การอนุมัติครั้งใหม่
+            if (in_array($new, $config['approved_values'], true)
+                && in_array((string) $model->getOriginal($column), $config['approved_values'], true)) {
+                return;
+            }
             if (in_array($new, $config['approved_values'], true)) {
                 $action = 'approved';
             } elseif (in_array($new, $config['rejected_values'], true)) {

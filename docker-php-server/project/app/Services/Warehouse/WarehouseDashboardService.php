@@ -60,7 +60,7 @@ class WarehouseDashboardService
         $activePosQuery = PurchaseOrder::with(['items', 'purchaseRequest'])
             ->tap($hideUnless($canSeePos))
             ->where('parent_id', $parentId)
-            ->whereIn('status', ['draft', 'pending', 'pending_executive_approval', 'emergency_pending_approval', 'submitted', 'rejected']);
+            ->whereIn('status', ['draft', 'pending', 'pending_executive_approval', 'approved', 'emergency_pending_approval', 'submitted', 'rejected']);
 
         $has3WayCols = Schema::hasColumn('goods_receipts', 'three_way_match_status')
             && Schema::hasColumn('goods_receipts', 'payment_status');

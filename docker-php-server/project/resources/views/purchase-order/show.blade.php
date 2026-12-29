@@ -24,7 +24,7 @@
                                 $poBadgeClass = match($po->status) {
                                     'submitted' => 'primary',
                                     'pending' => 'warning',
-                                    'pending_executive_approval' => 'info',
+                                    'pending_executive_approval', 'approved' => 'info',
                                     'emergency_pending_approval' => 'danger',
                                     'closed' => 'dark',
                                     'rejected' => 'danger',
@@ -47,7 +47,8 @@
                                 $poAnyReceipt = \App\Models\GoodsReceipt::where('purchase_order_id', $po->id)->exists();
                                 $poHasReceipt = $po->is_emergency && $poAnyReceipt;
                                 $canEditPo = Gate::check('edit purchase order');
-                                $canCancelPo = in_array($po->status, ['draft', 'pending', 'pending_executive_approval', 'rejected'], true)
+                                $canSendPo = $po->status === 'approved' && ($canEditPo || Gate::check('create purchase order'));
+                                $canCancelPo = in_array($po->status, ['draft', 'pending', 'pending_executive_approval', 'approved', 'rejected'], true)
                                     && ($canEditPo || Gate::check('delete purchase order')) && !$poAnyReceipt;
                                 $canReceivePo = in_array($po->status, ['submitted', 'emergency_pending_approval'], true)
                                     && (Gate::check('edit goods receipt') || $canEditPo);
@@ -115,7 +116,8 @@
                             'draft' => 1,
                             'pending' => 2,
                             'pending_executive_approval' => 3,
-                            'submitted', 'closed', 'emergency_pending_approval' => 4,
+                            'approved' => 4,
+                            'submitted', 'closed', 'emergency_pending_approval' => 5,
                             'rejected' => -1,
                             default => 1,
                         };
@@ -133,7 +135,7 @@
                             <span class="wh-step-dot">3</span>{{ __('ผู้บริหารอนุมัติ') }}
                         </div>
                         <span class="wh-step-sep"></span>
-                        <div class="wh-step {{ $poStage >= 4 ? 'is-done' : '' }}">
+                        <div class="wh-step {{ $poStage >= 5 ? 'is-done' : ($poStage === 4 ? 'is-active' : '') }}">
                             <span class="wh-step-dot">4</span>{{ __('ส่งผู้ขาย') }}
                         </div>
                     </div>
@@ -196,6 +198,12 @@
                         @if ($po->notes)
                         <div class="col-md-12"><strong>{{ __('หมายเหตุ') }}:</strong> {{ $po->notes }}</div>
                         @endif
+                    </div>
+                    @endif
+                    @if ($po->sent_to_vendor_at)
+                    <div class="row mb-3">
+                        <div class="col-md-6"><strong>{{ __('ส่งผู้ขายเมื่อ') }}:</strong> {{ btDate($po->sent_to_vendor_at, 'd/m/Y H:i') }}</div>
+                        <div class="col-md-6"><strong>{{ __('ผู้ส่งใบสั่งซื้อ') }}:</strong> {{ $po->sentToVendorBy?->name ?? '-' }}</div>
                     </div>
                     @endif
                     @if ($po->status === 'rejected' && $po->reject_reason)
@@ -266,7 +274,7 @@
                     </div>
                     @endif
                     {{-- Flow 02: ยกเลิกและลบอยู่ล่างซ้าย ปุ่มดำเนินการหลักอยู่ล่างขวา --}}
-                    @if ($canCancelPo || Gate::check('delete purchase order') || $canRejectPo || $canReceivePo || $canRequestPartialClose || ($canEditPo && in_array($po->status, ['draft', 'rejected'], true)))
+                    @if ($canCancelPo || Gate::check('delete purchase order') || $canRejectPo || $canSendPo || $canReceivePo || $canRequestPartialClose || ($canEditPo && in_array($po->status, ['draft', 'rejected'], true)))
                     <div class="wh-action-dock">
                         <div class="wh-action-dock-group">
                             @if ($canCancelPo)
@@ -305,6 +313,12 @@
                                 <form method="POST" action="{{ route('purchase-order.approve-emergency', encrypt($po->id)) }}" class="d-inline">
                                     @csrf
                                     <button type="submit" class="btn btn-success btn-sm">{{ __('อนุมัติย้อนหลัง (ฉุกเฉิน)') }}</button>
+                                </form>
+                            @endif
+                            @if ($canSendPo)
+                                <form method="POST" action="{{ route('purchase-order.send-to-vendor', encrypt($po->id)) }}" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-primary btn-sm"><i class="ti ti-send"></i>{{ __('ส่งใบสั่งซื้อให้ผู้ขาย') }}</button>
                                 </form>
                             @endif
                             @if ($canRequestPartialClose)

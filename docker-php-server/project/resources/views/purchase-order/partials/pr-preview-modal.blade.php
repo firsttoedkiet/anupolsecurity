@@ -22,16 +22,19 @@
     document.addEventListener('DOMContentLoaded', function () {
         var modal = document.getElementById('prPreviewModal');
         var frame = document.getElementById('prPreviewIframe');
+        var opener = null;
         modal.addEventListener('show.bs.modal', function (event) {
             var url = event.relatedTarget ? event.relatedTarget.dataset.previewUrl : '';
+            opener = event.relatedTarget ? event.relatedTarget.closest('.modal') : null;
             if (!url) return;
             if (frame.getAttribute('src') !== url) frame.setAttribute('src', url);
             document.getElementById('prPreviewNo').textContent = event.relatedTarget.dataset.previewTitle || '';
             document.getElementById('prPreviewNewTab').href = url;
         });
         modal.addEventListener('hidden.bs.modal', function () {
-            // ยังมีหน้าต่างเลือกใบขอซื้อเปิดอยู่ข้างหลัง ให้เลื่อนหน้าต่างนั้นต่อได้
-            if (document.querySelector('.modal.show')) document.body.classList.add('modal-open');
+            // Bootstrap ปิดหน้าต่างเลือกใบขอซื้อเมื่อเปิดหน้าต่างนี้ จึงเปิดกลับให้เลือกต่อได้
+            if (opener) bootstrap.Modal.getOrCreateInstance(opener).show();
+            opener = null;
         });
     });
 </script>

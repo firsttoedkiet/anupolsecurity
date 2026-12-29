@@ -65,7 +65,7 @@
                                         <td>{{ priceFormat(formatDecimalDisplay($po->net_amount)) }}</td>
                                         <td>
                                             @php
-                                                $poBadge = match($po->status) { 'submitted' => 'primary', 'pending' => 'warning', 'rejected' => 'danger', default => 'secondary' };
+                                                $poBadge = match($po->status) { 'submitted' => 'primary', 'approved' => 'info', 'pending' => 'warning', 'rejected' => 'danger', default => 'secondary' };
                                             @endphp
                                             <span class="badge bg-{{ $poBadge }}">{{ __(\App\Models\PurchaseOrder::$statuses[$po->status] ?? $po->status) }}</span>
                                         </td>

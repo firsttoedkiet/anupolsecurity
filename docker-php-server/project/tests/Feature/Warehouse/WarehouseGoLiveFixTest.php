@@ -672,7 +672,7 @@ class WarehouseGoLiveFixTest extends TestCase
 
         $this->actingAs($executive)->post($url, ['signature_order_approver' => $this->png()])->assertSessionHas('success');
         $done = $po->fresh();
-        $this->assertSame('submitted', $done->status);
+        $this->assertSame('approved', $done->status);
         $this->assertNotSame($done->head_approver_signature, $done->executive_approver_signature);
         Storage::disk('public')->assertExists($done->head_approver_signature);
         Storage::disk('public')->assertExists($done->executive_approver_signature);

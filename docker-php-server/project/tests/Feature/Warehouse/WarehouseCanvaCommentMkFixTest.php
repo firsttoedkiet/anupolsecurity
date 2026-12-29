@@ -2,13 +2,21 @@
 
 namespace Tests\Feature\Warehouse;
 
+use App\Http\Controllers\HomeController;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\PurchaseRequest;
 use App\Models\PurchaseRequestItem;
 use App\Models\StockItem;
 use App\Models\User;
+use App\Models\UserNotification;
+use App\Models\Vendor;
+use App\Models\VendorItemPrice;
+use App\Services\ApprovalService;
+use App\Services\GoodsReceiptService;
+use App\Services\Warehouse\WarehouseDashboardService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Permission;
@@ -298,6 +306,93 @@ class WarehouseCanvaCommentMkFixTest extends TestCase
         $po->refresh();
         $this->assertSame('submitted', $po->status);
         $this->get(route('purchase-order.show', encrypt($po->id)))->assertOk()->assertSee($this->image($po->order_approver_signature), false)->assertSee($exec->name);
+    }
+
+    // ==================== หน้า 41 ====================
+
+    public function test_approved_order_waits_for_the_warehouse_to_send_it_to_the_vendor(): void
+    {
+        $staff = $this->staff();
+        $colleague = $this->staff();
+        $head = $this->approver();
+        $exec = $this->user(['manage purchase order', 'executive approve purchase order']);
+        $vendor = Vendor::create(['code' => 'V-' . uniqid(), 'name' => 'MK Vendor ' . uniqid(), 'parent_id' => 1]);
+        $approvals = [
+            'signatures' => fn ($po) => $this->actingAs($exec)->post(route('purchase-order.signatures', encrypt($po->id)))->assertSessionHas('success'),
+            'executive-approve' => fn ($po) => $this->actingAs($exec)->post(route('purchase-order.executive-approve', $po->id))->assertSessionHas('success'),
+            'inbox' => function ($po) use ($exec) {
+                $this->actingAs($exec);
+                $this->assertTrue(ApprovalService::decide($exec, 'purchase-order', (string) $po->id, 'approve', null)['ok']);
+            },
+        ];
+        $expense = fn () => (float) DB::table('expenses')->where('parent_id', 1)->sum('amount');
+        $prices = fn ($po) => VendorItemPrice::where('vendor_id', $vendor->id)->where('stock_item_id', $po->items->first()->stock_item_id)->count();
+        $decisions = fn ($po) => DB::table('approval_decisions')->where('module', 'purchase-order')->where('record_id', $po->id)->where('action', 'approved')->pluck('decided_by')->map(fn ($id) => (int) $id)->all();
+
+        foreach ($approvals as $approve) {
+            $po = $this->purchaseOrder($staff, 'pending_executive_approval', ['is_vat_applicable' => false, 'head_approved_by' => $head->id, 'head_approved_at' => now()]);
+            $po->forceFill(['vendor_id' => $vendor->id])->save();
+            $before = $expense();
+            $approve($po);
+            $this->assertSame('approved', $po->fresh()->status);
+            $this->assertSame([$before, 0], [$expense(), $prices($po)]);
+            foreach ([$staff, $colleague] as $receiver) {
+                $this->assertSame(1, UserNotification::where('user_id', $receiver->id)->where('related_id', $po->id)->where('title', 'like', 'ใบสั่งซื้ออนุมัติแล้ว%')->count());
+            }
+
+            // ยังไม่ส่งผู้ขาย จึงรับของไม่ได้
+            try {
+                app(GoodsReceiptService::class)->confirmFromPurchaseOrder($po->fresh(), $staff->id);
+                $this->fail('รับของได้ทั้งที่ยังไม่ส่งผู้ขาย');
+            } catch (\InvalidArgumentException) {
+            }
+            $send = route('purchase-order.send-to-vendor', encrypt($po->id));
+            $this->get(route('purchase-order.show', encrypt($po->id)))->assertOk()->assertDontSee('/send-to-vendor"', false);
+            $this->post($send)->assertSessionHas('error');
+            $this->assertSame('approved', $po->fresh()->status);
+
+            $this->actingAs($colleague)->get(route('purchase-order.show', encrypt($po->id)))->assertOk()
+                ->assertSee('/send-to-vendor"', false)->assertSee(__('อนุมัติแล้ว (รอคลังส่งผู้ขาย)'))->assertDontSee(__('ตรวจและรับของ'));
+            $this->post($send)->assertSessionHas('success');
+            $po->refresh();
+            $this->assertSame(['submitted', $colleague->id], [$po->status, (int) $po->sent_to_vendor_by]);
+            $this->assertNotNull($po->sent_to_vendor_at);
+            $this->assertSame([$before + 700.0, 1], [$expense(), $prices($po)]);
+            // การส่งผู้ขายไม่ใช่การอนุมัติ และกดซ้ำแล้วค่าใช้จ่ายไม่เพิ่ม
+            $this->assertSame([$exec->id], $decisions($po));
+            session()->forget('success');
+            $this->post($send)->assertSessionHas('error');
+            $this->assertSame($before + 700.0, $expense());
+            $this->get(route('purchase-order.show', encrypt($po->id)))->assertOk()->assertSee($colleague->name)->assertSee(__('ตรวจและรับของ'));
+            $this->assertSame('received', app(GoodsReceiptService::class)->confirmFromPurchaseOrder($po->fresh(), $colleague->id)->status);
+        }
+    }
+
+    public function test_approved_order_can_be_cancelled_without_touching_expenses(): void
+    {
+        $staff = $this->staff();
+        $exec = $this->user(['executive approve purchase order']);
+        $po = $this->purchaseOrder($staff, 'approved', ['executive_approved_by' => $exec->id]);
+        $before = (float) DB::table('expenses')->where('parent_id', 1)->sum('amount');
+        $this->actingAs($staff)->get(route('purchase-order.show', encrypt($po->id)))->assertOk()->assertSee('id="cancelPoModal"', false);
+        $this->post(route('purchase-order.cancel', $po->id), ['cancel_reason' => 'เลิกซื้อ'])->assertSessionHas('success');
+        $this->assertSame('cancelled', $po->fresh()->status);
+        $this->assertSame($before, (float) DB::table('expenses')->where('parent_id', 1)->sum('amount'));
+        $this->assertSame(1, UserNotification::where('user_id', $exec->id)->where('related_id', $po->id)->count());
+        $this->post(route('purchase-order.send-to-vendor', $po->id))->assertSessionHas('error');
+    }
+
+    public function test_dashboards_show_orders_waiting_to_be_sent(): void
+    {
+        $staff = $this->staff();
+        $po = $this->purchaseOrder($staff, 'approved');
+        $this->actingAs($staff);
+        $queue = app(WarehouseDashboardService::class)->getDashboardData($staff, 1)['flow02_queues']['pos'];
+        $this->assertTrue($queue->contains('id', $po->id));
+        $method = new \ReflectionMethod(HomeController::class, 'procurementDashboard');
+        $method->setAccessible(true);
+        $cards = collect($method->invoke(app(HomeController::class), $staff, 1)['cards']);
+        $this->assertGreaterThanOrEqual(1, $cards->firstWhere('label', __('ใบสั่งซื้อรอส่งผู้ขาย'))['value']);
     }
 
     // ==================== หน้า 34 ====================

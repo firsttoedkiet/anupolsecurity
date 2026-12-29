@@ -386,7 +386,7 @@ class WarehouseE2eController extends Controller
         }
         $validated = $request->validate(['cancel_reason' => 'required|string|max:2000']);
         $po = PurchaseOrder::where('parent_id', parentId())->findOrFail($id);
-        if (!in_array($po->status, ['draft', 'pending', 'pending_executive_approval', 'rejected'], true)) {
+        if (!in_array($po->status, ['draft', 'pending', 'pending_executive_approval', 'approved', 'rejected'], true)) {
             return redirect()->back()->with('error', __('ไม่สามารถยกเลิกใบสั่งซื้อในสถานะนี้ได้'));
         }
         if (GoodsReceipt::where('purchase_order_id', $po->id)->exists()) {
@@ -459,10 +459,8 @@ class WarehouseE2eController extends Controller
         $po->executive_approver_signature = $signature;
         $po->order_approver_signature = $signature;
         $po->order_approver_signed_by = (int) Auth::id();
-        $po->status = 'submitted';
+        $po->status = 'approved';
         $po->save();
-
-        app(\App\Http\Controllers\PurchaseOrderController::class)->finalizeApprovedPurchaseOrder($po);
         app(ProcurementNotifier::class)->orderApproved($po);
 
         return redirect()->route('purchase-order.show', encrypt($po->id))->with([

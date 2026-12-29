@@ -50,6 +50,8 @@ class PurchaseOrder extends Model
         'emergency_reason',
         'emergency_requested_at',
         'emergency_overdue_notified_at',
+        'sent_to_vendor_by',
+        'sent_to_vendor_at',
         'purchase_request_id',
         'parent_id',
         'created_by',
@@ -66,6 +68,7 @@ class PurchaseOrder extends Model
         'executive_approved_at' => 'datetime',
         'emergency_requested_at' => 'datetime',
         'emergency_approved_at' => 'datetime',
+        'sent_to_vendor_at' => 'datetime',
         'emergency_overdue_notified_at' => 'datetime',
         'credit_days' => 'integer',
     ];
@@ -79,6 +82,7 @@ class PurchaseOrder extends Model
         'draft' => 'แบบร่าง',
         'pending' => 'รอเอกสารที่เซ็นแล้ว',
         'pending_executive_approval' => 'รอผู้บริหารอนุมัติ',
+        'approved' => 'อนุมัติแล้ว (รอคลังส่งผู้ขาย)',
         'emergency_pending_approval' => 'รอการอนุมัติย้อนหลัง',
         'submitted' => 'ส่งแล้ว',
         'closed' => 'ปิดใบสั่งซื้อ',
@@ -134,6 +138,11 @@ class PurchaseOrder extends Model
     public function executiveApprover()
     {
         return $this->belongsTo(User::class, 'executive_approved_by');
+    }
+
+    public function sentToVendorBy()
+    {
+        return $this->belongsTo(User::class, 'sent_to_vendor_by');
     }
 
     public function orderApproverSigner()

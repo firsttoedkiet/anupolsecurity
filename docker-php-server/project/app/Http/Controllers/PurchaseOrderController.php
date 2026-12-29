@@ -264,7 +264,7 @@ class PurchaseOrderController extends Controller
     {
         if (\Auth::user()->can('manage purchase order')) {
             $id = decrypt($id);
-            $po = PurchaseOrder::with(['items', 'purchaseRequest', 'closeRequests.requester', 'closeRequests.headApprover', 'closeRequests.executiveApprover', 'closeRequests.rejector'])
+            $po = PurchaseOrder::with(['items', 'purchaseRequest', 'sentToVendorBy', 'closeRequests.requester', 'closeRequests.headApprover', 'closeRequests.executiveApprover', 'closeRequests.rejector'])
                 ->where('parent_id', parentId())
                 ->findOrFail($id);
             $signers = app(PurchaseOrderSigners::class)->for($po);
@@ -296,14 +296,44 @@ class PurchaseOrderController extends Controller
             $po->status = 'pending';
             $po->save();
             app(ProcurementNotifier::class)->orderSubmitted($po);
-            return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ส่งใบสั่งซื้อเรียบร้อย กรุณาลงลายเซ็นผู้อนุมัติในเอกสาร'));
+            return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ส่งใบสั่งซื้อให้หัวหน้าคลังอนุมัติแล้ว'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
     }
 
+    /** Flow 02: ผู้บริหารอนุมัติแล้ว คลังส่งใบสั่งซื้อให้ผู้ขาย จากนั้นจึงรับของได้ */
+    public function sendToVendor(Request $request, $id)
+    {
+        if (!\Auth::user()->can('edit purchase order') && !\Auth::user()->can('create purchase order')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $id = is_numeric($id) ? (int) $id : (int) decrypt($id);
+
+        try {
+            $po = DB::transaction(function () use ($id) {
+                $po = PurchaseOrder::where('parent_id', parentId())->lockForUpdate()->findOrFail($id);
+                if ($po->status !== 'approved') {
+                    throw new InvalidArgumentException(__('ส่งให้ผู้ขายได้เฉพาะใบสั่งซื้อที่ผู้บริหารอนุมัติแล้ว'));
+                }
+                $po->status = 'submitted';
+                $po->sent_to_vendor_by = (int) \Auth::id();
+                $po->sent_to_vendor_at = now();
+                $po->save();
+                $this->finalizeApprovedPurchaseOrder($po);
+
+                return $po;
+            });
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ส่งใบสั่งซื้อให้ผู้ขายเรียบร้อยแล้ว'));
+    }
+
     /**
      * Run post-approval hooks (Expense + VendorItemPrice) after a PO reaches 'submitted'.
-     * Reusable by WarehouseE2eController::executiveApprovePurchaseOrder() without duplicating logic.
+     * Called when the warehouse sends the PO to the vendor and when an emergency PO is approved.
      */
     public function finalizeApprovedPurchaseOrder(PurchaseOrder $po): void
     {
@@ -417,10 +447,9 @@ class PurchaseOrderController extends Controller
                 $po->executive_approved_at = now();
             }
             $po->executive_approver_signature = $signature;
-            $po->status = 'submitted';
+            // ค่าใช้จ่ายและราคาผู้ขายบันทึกตอนคลังส่งใบสั่งซื้อให้ผู้ขาย ดู sendToVendor()
+            $po->status = 'approved';
             $po->save();
-
-            $this->finalizeApprovedPurchaseOrder($po);
             app(ProcurementNotifier::class)->orderApproved($po);
 
             return redirect()->route('purchase-order.show', encrypt($po->id))->with([

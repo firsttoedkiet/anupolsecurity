@@ -4,6 +4,7 @@ namespace App\Services\Warehouse;
 
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseRequest;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -58,7 +59,16 @@ class ProcurementNotifier
 
     public function orderApproved(PurchaseOrder $po): void
     {
-        $this->toUsers($po, [$po->created_by], 'ใบสั่งซื้ออนุมัติแล้ว', 'ผู้บริหารอนุมัติแล้ว กรุณาส่งใบสั่งซื้อให้ผู้ขาย');
+        if ($po->is_emergency) {
+            $this->toUsers($po, [$po->created_by], 'ใบสั่งซื้ออนุมัติแล้ว', 'ผู้บริหารอนุมัติย้อนหลังแล้ว');
+
+            return;
+        }
+        $title = 'ใบสั่งซื้ออนุมัติแล้ว';
+        $text = 'ผู้บริหารอนุมัติแล้ว กรุณาส่งใบสั่งซื้อให้ผู้ขาย';
+        $this->toUsers($po, [$po->created_by], $title, $text);
+        // แจ้งคนอื่นที่ส่งแทนได้ด้วย เผื่อผู้จัดทำลาหยุด
+        $this->toPermission($po, 'edit purchase order', $title, $text, fn (User $user) => (int) $user->id !== (int) $po->created_by);
     }
 
     public function orderRejected(PurchaseOrder $po): void
@@ -69,7 +79,7 @@ class ProcurementNotifier
     public function orderCancelled(PurchaseOrder $po, string $previousStatus): void
     {
         $text = 'ถูกยกเลิก เหตุผล: ' . $po->cancel_reason;
-        $this->toUsers($po, [$po->created_by, $po->purchaseRequest?->created_by, $po->head_approved_by], 'ยกเลิกใบสั่งซื้อ', $text);
+        $this->toUsers($po, [$po->created_by, $po->purchaseRequest?->created_by, $po->head_approved_by, $po->executive_approved_by], 'ยกเลิกใบสั่งซื้อ', $text);
         if ($previousStatus === 'pending_executive_approval') {
             $this->toPermission($po, 'executive approve purchase order', 'ยกเลิกใบสั่งซื้อ', $text);
         } elseif (!$po->head_approved_by && ($previousStatus !== 'draft' || $po->reject_reason)) {
@@ -122,10 +132,10 @@ class ProcurementNotifier
         $this->toPermission($po, 'approve emergency purchase order', 'ใบสั่งซื้อฉุกเฉินเกินกำหนดอนุมัติ', $text);
     }
 
-    private function toPermission(PurchaseRequest|PurchaseOrder $doc, string $permission, string $title, string $text): void
+    private function toPermission(PurchaseRequest|PurchaseOrder $doc, string $permission, string $title, string $text, ?callable $only = null): void
     {
         [$number, $url, $type] = $this->describe($doc);
-        $this->notifier->sendToPermissions((int) $doc->parent_id, [$permission], $title . ': ' . $number, $number . ' ' . $text, $url, $type, (int) $doc->id);
+        $this->notifier->sendToPermissions((int) $doc->parent_id, [$permission], $title . ': ' . $number, $number . ' ' . $text, $url, $type, (int) $doc->id, $only);
     }
 
     /** @param array<int, int|string|null> $userIds */

@@ -225,15 +225,22 @@ class WarehouseWave6DrawioV3Test extends TestCase
             $this->assertSame($head->id, (int) $po->head_approved_by);
             $this->assertNotNull($po->head_approved_at);
 
-            // Tier 2: Executive approves -> submitted
+            // Tier 2: Executive approves -> approved (รอคลังส่งผู้ขาย)
             $this->actingAs($exec)
                 ->post(route('purchase-order.executive-approve', $po->id), ['executive_approver_signature' => 'data:image/png;base64,' . base64_encode("\x89PNG\r\n\x1a\n")])
                 ->assertRedirect();
 
             $po->refresh();
-            $this->assertSame('submitted', $po->status);
+            $this->assertSame('approved', $po->status);
             $this->assertSame($exec->id, (int) $po->executive_approved_by);
             $this->assertNotNull($po->executive_approved_at);
+
+            // คลังส่งใบสั่งซื้อให้ผู้ขาย -> submitted
+            $warehouse = $this->createUserWithPermissions(['edit purchase order']);
+            $this->actingAs($warehouse)->post(route('purchase-order.send-to-vendor', $po->id))->assertSessionHas('success');
+            $po->refresh();
+            $this->assertSame('submitted', $po->status);
+            $this->assertSame($warehouse->id, (int) $po->sent_to_vendor_by);
 
             // GR Vendor Replacement Loop
             $gr = GoodsReceipt::create([

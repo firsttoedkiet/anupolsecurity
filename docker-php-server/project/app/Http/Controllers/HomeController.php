@@ -766,7 +766,7 @@ class HomeController extends Controller
             'purchase-order' => [
                 'model' => PurchaseOrder::class, 'code' => 'PO', 'party' => 'to',
                 'title' => 'ใบสั่งซื้อ', 'all' => 'ดูใบสั่งซื้อทั้งหมด', 'icon' => 'ti-receipt',
-                'cards' => ['draft' => ['ใบสั่งซื้อแบบร่าง', 'secondary'], 'pending' => ['ใบสั่งซื้อรออนุมัติ', 'warning'], 'pending_executive_approval' => ['ใบสั่งซื้อรอผู้บริหารอนุมัติ', 'warning'], 'submitted' => ['ใบสั่งซื้อส่งแล้ว', 'info']],
+                'cards' => ['draft' => ['ใบสั่งซื้อแบบร่าง', 'secondary'], 'pending' => ['ใบสั่งซื้อรออนุมัติ', 'warning'], 'pending_executive_approval' => ['ใบสั่งซื้อรอผู้บริหารอนุมัติ', 'warning'], 'approved' => ['ใบสั่งซื้อรอส่งผู้ขาย', 'warning'], 'submitted' => ['ใบสั่งซื้อส่งแล้ว', 'info']],
             ],
         ], fn ($route) => $user->can('manage ' . str_replace('-', ' ', $route)), ARRAY_FILTER_USE_KEY);
 

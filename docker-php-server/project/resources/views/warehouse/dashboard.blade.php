@@ -380,7 +380,7 @@
                                                     <td class="fw-semibold wh-num">{{ $po->reference_no ?? $po->document_no }}</td>
                                                     <td>{{ $po->vendor?->name ?? $po->to ?? '-' }}</td>
                                                     <td>
-                                                        <span class="badge bg-{{ in_array($po->status, ['emergency_pending_approval', 'rejected'], true) ? 'danger' : ($po->status === 'pending_executive_approval' ? 'info' : ($po->status === 'submitted' ? 'primary' : 'warning')) }}">
+                                                        <span class="badge bg-{{ in_array($po->status, ['emergency_pending_approval', 'rejected'], true) ? 'danger' : (in_array($po->status, ['pending_executive_approval', 'approved'], true) ? 'info' : ($po->status === 'submitted' ? 'primary' : 'warning')) }}">
                                                             {{ __(\App\Models\PurchaseOrder::$statuses[$po->status] ?? $po->status) }}
                                                         </span>
                                                     </td>

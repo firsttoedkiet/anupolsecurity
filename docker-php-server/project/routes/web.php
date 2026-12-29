@@ -535,6 +535,7 @@ Route::group(
         Route::post('purchase-order/close-request/{closeRequestId}/approve', [\App\Http\Controllers\PurchaseOrderController::class, 'approveCloseRequest'])->name('purchase-order.close-request.approve');
         Route::post('purchase-order/close-request/{closeRequestId}/reject', [\App\Http\Controllers\PurchaseOrderController::class, 'rejectCloseRequest'])->name('purchase-order.close-request.reject');
         Route::post('purchase-order/close-request/{closeRequestId}/cancel', [\App\Http\Controllers\PurchaseOrderController::class, 'cancelCloseRequest'])->name('purchase-order.close-request.cancel');
+        Route::post('purchase-order/{id}/send-to-vendor', [\App\Http\Controllers\PurchaseOrderController::class, 'sendToVendor'])->name('purchase-order.send-to-vendor');
         Route::post('purchase-order/{id}/submit', [\App\Http\Controllers\PurchaseOrderController::class, 'submit'])->name('purchase-order.submit');
         Route::post('purchase-order/{id}/signatures', [\App\Http\Controllers\PurchaseOrderController::class, 'saveSignatures'])->name('purchase-order.signatures');
         Route::post('purchase-order/{id}/reject', [\App\Http\Controllers\PurchaseOrderController::class, 'reject'])->name('purchase-order.reject');

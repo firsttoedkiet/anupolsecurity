@@ -4,6 +4,17 @@
 
 ## รายการล่าสุด
 
+### 2026-12-30 — Canva Comment MK รอบ 3: คลังกดส่งใบสั่งซื้อให้ผู้ขายหลังผู้บริหารอนุมัติ
+
+- **สถานะ** commit ในเครื่องที่สาขา `development` ต่อจากรอบ 2 ครบทั้ง 3 รอบแล้ว ยังไม่ push และยังไม่ขึ้น Dev Production ไม่ได้แตะ
+- **เหตุผล** Canva "Comment MK" หน้า 41 และ Flow 02 ใน Draw.io แยกขั้นส่งใบสั่งซื้อให้ผู้ขายออกจากขั้นอนุมัติ
+- **กติกา** ผู้บริหารอนุมัติแล้วสถานะเป็น `approved` คนที่มีสิทธิ์สร้างหรือแก้ไขใบสั่งซื้อกดส่ง จึงเปลี่ยนเป็น `submitted` และรับของได้ ค่าใช้จ่ายและราคาผู้ขายบันทึกตอนกดส่ง ใบสั่งซื้อฉุกเฉินไม่ผ่านขั้นนี้ ยกเลิกใบที่ `approved` ได้โดยไม่กระทบค่าใช้จ่าย
+- **จุดในโค้ด** `sendToVendor()` ใน [PurchaseOrderController](../../docker-php-server/project/app/Http/Controllers/PurchaseOrderController.php) จุดอนุมัติทั้งหน้าเว็บ `WarehouseE2eController` และ [ApprovalService](../../docker-php-server/project/app/Services/ApprovalService.php) หยุดที่ `approved` เหมือนกัน [RecordsApprovalDecisions](../../docker-php-server/project/app/Models/Concerns/RecordsApprovalDecisions.php) ไม่บันทึกการส่งผู้ขายเป็นการอนุมัติซ้ำ มีผลกับทุกโมดูลที่มีสถานะอนุมัติมากกว่าหนึ่งค่า
+- **แก้เพิ่มจากการทดสอบหน้าเว็บ** ปิดหน้าต่างดูใบขอซื้อแล้วกลับไปหน้าต่างเลือกใบขอซื้อได้ (งานรอบ 1) ข้อความช่วยเหลือของหน้าใบสั่งซื้อตรงกับขั้นตอนใหม่
+- **ต้องทำก่อนใช้งาน** รัน migration `2026_12_30_100000_add_sent_to_vendor_to_purchase_orders_table.php` ด้วย `--path` ตอนนี้รันเฉพาะ `anupol_test` ฐานข้อมูล `anupol` ในเครื่องและ Dev ยังไม่ได้รัน
+- **การตรวจสอบ** `tests/Feature/Warehouse` ผ่าน 218 ข้อ 2,142 assertions `ApprovalInboxAuthorityTest` ผ่าน 9 ข้อ `view:cache` ผ่าน เดินหน้าเว็บในเครื่องบน `anupol_test` ด้วยผู้ใช้ 3 บทบาทผ่าน 26 จุด แล้วลบข้อมูลทดสอบ
+- **ยังไม่ได้ตรวจ** รูปลายเซ็นที่เก็บกับเอกสารไม่แสดงในเครื่องนี้เพราะ `public/storage` ไม่ได้ลิงก์ไปที่เก็บไฟล์ ต้องดูซ้ำบน Dev ใบสั่งซื้อฉุกเฉินและกล่องรออนุมัติตรวจด้วย PHPUnit เท่านั้น
+
 ### 2026-12-30 — Canva Comment MK รอบ 2: ลายเซ็นจากโปรไฟล์ในใบขอซื้อและใบสั่งซื้อ
 
 - **สถานะ** commit ในเครื่องที่สาขา `development` ต่อจากรอบ 1 ยังไม่ push และยังไม่ขึ้น Dev Production ไม่ได้แตะ

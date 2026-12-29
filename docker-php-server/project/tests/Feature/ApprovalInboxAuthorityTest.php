@@ -169,11 +169,11 @@ class ApprovalInboxAuthorityTest extends TestCase
         $this->assertContains($po->id, array_column(array_filter(ApprovalService::pendingItems($ceo, (int) $this->owner->id), fn ($i) => $i['module'] === 'purchase-order'), 'record_id'));
         $this->assertSame([], array_values(array_filter(ApprovalService::pendingItems($whHead, (int) $this->owner->id), fn ($i) => $i['module'] === 'purchase-order')));
 
-        // CEO approves PO -> submitted
+        // CEO approves PO -> approved (รอคลังส่งผู้ขาย)
         $this->actingAs($ceo)->post(route('approval-inbox.decide', ['module' => 'purchase-order', 'id' => encrypt($po->id)]), [
             'action' => 'approve',
         ])->assertSessionHas('success');
-        $this->assertSame('submitted', $po->fresh()->status);
+        $this->assertSame('approved', $po->fresh()->status);
     }
 
     public function test_stock_requisition_and_marketing_modules_are_registered(): void

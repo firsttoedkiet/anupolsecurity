@@ -150,7 +150,7 @@ class ApprovalService
                 'model' => PurchaseOrder::class,
                 'status_column' => 'status',
                 'pending_values' => ['pending', 'pending_executive_approval', 'emergency_pending_approval'],
-                'approved_values' => ['submitted'],
+                'approved_values' => ['approved', 'submitted'],
                 'rejected_values' => ['rejected'],
                 'allow_reject' => true,
                 'amount_column' => null,
@@ -885,9 +885,8 @@ class ApprovalService
             $record->executive_approver_signature = $signature;
             $record->order_approver_signature = $signature;
             $record->order_approver_signed_by = $userId;
-            $record->status = 'submitted';
+            $record->status = 'approved';
             $record->save();
-            app(PurchaseOrderController::class)->finalizeApprovedPurchaseOrder($record);
             app(ProcurementNotifier::class)->orderApproved($record);
 
             return;

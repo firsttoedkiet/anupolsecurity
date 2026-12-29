@@ -4,6 +4,16 @@
 
 ## รายการล่าสุด
 
+### 2026-12-29 — แก้ยอดหักเงินเดือน 2 จุดหลังตรวจงานคลังรอบที่ 2
+
+- **สถานะ** แก้โค้ดและเทสต์ในเครื่องแล้ว ไม่มี migration เพิ่ม ยังไม่ push และยังไม่ขึ้น Dev
+- **เหตุผลและจุดในโค้ด**
+  - ใบเก่าสถานะ `deducted` ที่ไม่มี `payroll_period` กลายเป็นหัก 0 บาท ทำให้สลิปเก่าเปลี่ยน จึงกลับไปคิดตามวันที่จ่ายของใน [StockRequisitionPayrollDeductionService](../../docker-php-server/project/app/Services/StockRequisitionPayrollDeductionService.php)
+  - ใบที่จ่ายบางส่วน ถ้าคลังตรวจพบว่าพนักงานได้ของมากกว่าที่แจ้ง พนักงานกดยืนยันรับส่วนเพิ่มไม่ได้ จึงให้ `isIssuedStockReceived()` ใน [StockRequisition](../../docker-php-server/project/app/Models/StockRequisition.php) นับจากรอบที่ยืนยันจริงแทน `received_qty`
+- **ผลกระทบ** ใบเก่าที่จ่ายบางส่วนและเคยยืนยันรับก่อนมีรอบการรับ จะยืนยันรับได้อีกครั้งเพื่อสร้างรอบ ใบที่คิดเงินจะถูกหักตอนนั้น
+- **การตรวจสอบ** `tests/Feature/Warehouse` ผ่าน 184/184 รวมเทสต์ใหม่ 2 ข้อใน [WarehousePayrollReceiptOrderTest](../../docker-php-server/project/tests/Feature/Warehouse/WarehousePayrollReceiptOrderTest.php) ยังไม่ได้ทดสอบหน้าจอ
+- **ทำต่อ** รอผู้ใช้สั่ง push และขึ้น Dev
+
 ### 2026-12-29 — คลังตามคำตอบเจ้าของผัง รอบที่ 3 (ข้อ 4, 8, 15, 17, 21 + แอปมือถือขายคืนชุด)
 
 - **สถานะ** แก้โค้ด เทสต์ เว็บ แอปมือถือ และคำแปลครบในเครื่อง (สาขา `development`) มี migration [add_warehouse_owner_answers_round3](../../docker-php-server/project/database/migrations/2026_12_30_300000_add_warehouse_owner_answers_round3.php) ยังไม่ขึ้น Dev และยังไม่ขึ้น Production

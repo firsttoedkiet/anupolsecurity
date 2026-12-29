@@ -148,8 +148,7 @@ class StockRequisitionPayrollDeductionService
                     ? $this->verifiedAmountForPeriod($r, $month, $periodStart, $periodEnd)
                     : 0.0;
             }
-            // กันไม่ให้ใบใหม่ที่ deducted แต่ไม่มี payroll_period ไหลไปคิดแบบใบเก่าด้วย total_amount
-            return 0.0;
+            // ใบเก่าที่หักแล้วแต่ไม่มีงวด คิดตามวันที่จ่ายของเหมือนเดิม ใบใหม่ที่ deducted มีรอบการรับเสมอจึงไม่ถึงจุดนี้
         }
 
         // 3. ใบเก่ามาก (none + คิดเงิน) -> ทางเดิมตามวันที่จ่ายของ

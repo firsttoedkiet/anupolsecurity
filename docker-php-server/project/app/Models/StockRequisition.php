@@ -313,7 +313,8 @@ class StockRequisition extends Model
     public function isIssuedStockReceived(): bool
     {
         return $this->items->every(fn ($i) => (int) $i->disbursed_qty === 0
-            || ($i->received_qty !== null && (int) $i->received_qty + (int) $i->shortage_qty >= (int) $i->disbursed_qty));
+            // นับเฉพาะที่ผู้รับยืนยันแล้ว เพราะ received_qty เปลี่ยนตามผลตรวจของคลังได้โดยยังไม่หักเงิน
+            || $this->confirmedReceiptQtyFor((int) $i->id) + (int) $i->shortage_qty >= (int) $i->disbursed_qty);
     }
 
     public function awaitsReceiptConfirmation(): bool

@@ -34,9 +34,35 @@ class UserNotification extends Model
         return $this->belongsTo(User::class, 'user_id');
     }
 
-    public function scopeUnread($query)
+    public function states()
     {
-        return $query->whereNull('read_at');
+        return $this->hasMany(UserNotificationState::class);
+    }
+
+    /**
+     * read_at บนแถวนี้หมายถึงอ่านแล้วสำหรับทุกคนที่ได้รับ ส่วนการอ่านรายคนของแจ้งเตือนบทบาทอยู่ใน states
+     */
+    public function scopeUnreadBy($query, int $userId)
+    {
+        return $query->whereNull('read_at')
+            ->whereDoesntHave('states', fn ($state) => $state->where('user_id', $userId)->whereNotNull('read_at'));
+    }
+
+    public function scopeReadBy($query, int $userId)
+    {
+        return $query->where(fn ($q) => $q->whereNotNull('read_at')
+            ->orWhereHas('states', fn ($state) => $state->where('user_id', $userId)->whereNotNull('read_at')));
+    }
+
+    public function scopeNotClearedBy($query, int $userId)
+    {
+        return $query->whereDoesntHave('states', fn ($state) => $state->where('user_id', $userId)->whereNotNull('cleared_at'));
+    }
+
+    public function isReadBy(int $userId): bool
+    {
+        return $this->read_at !== null
+            || $this->states->contains(fn ($state) => $state->user_id === $userId && $state->read_at !== null);
     }
 
     public function scopeForUserOrRoles($query, int $parentId, int $userId, array $roleNames = [])

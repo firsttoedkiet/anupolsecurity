@@ -875,7 +875,7 @@ class MarketingWorkflowController extends Controller
                 'contract_date' => Carbon::today(),
                 'contractor_company_name' => (string) ($settings['company_name'] ?? 'บริษัท รักษาความปลอดภัย อนุพล อินเตอร์ กรุ๊ป จำกัด'),
                 'contractor_address' => (string) ($settings['company_address'] ?? '-'),
-                'contractor_rep_name' => (string) ($settings['company_rep_name'] ?? 'ผู้มีอำนาจลงนาม'),
+                'contractor_rep_name' => (string) ($settings['company_rep_name'] ?? ApproverSignatureService::UNNAMED_SIGNATORY),
                 'employer_company_name' => (string) ($quotation->customer_name ?: ($clientRecord->company_name ?? '-')),
                 'employer_address' => (string) ($quotation->office_address ?: '-'),
                 'employer_rep_name' => (string) ($quotation->contact_person ?: '-'),

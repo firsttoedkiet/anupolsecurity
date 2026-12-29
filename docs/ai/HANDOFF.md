@@ -4,6 +4,14 @@
 
 ## รายการล่าสุด
 
+### 2026-12-29 — การตลาด: ลายเซ็นผู้บริหารไม่ขึ้นในสัญญาที่สร้างจากใบเสนอราคา
+
+- **สถานะ** แก้ในเครื่องแล้ว ไม่มี migration ยังไม่ขึ้น Dev และ Production
+- **เหตุผล** `createContractFromQuotation` ใส่คำว่า "ผู้มีอำนาจลงนาม" แทนชื่อผู้ลงนาม แต่ตอนผู้บริหารอนุมัติ ระบบประทับเฉพาะเมื่อชื่อว่างหรือตรงกับผู้อนุมัติ จึงไม่ประทับลายเซ็น
+- **กฎใหม่** `stamp()` ใน [ApproverSignatureService](../../docker-php-server/project/app/Services/Marketing/ApproverSignatureService.php) ถือว่าคำนี้คือยังไม่ระบุชื่อ จึงประทับลายเซ็นและใส่ชื่อผู้อนุมัติแทน สัญญาที่ระบุชื่อคนอื่นยังไม่ประทับเหมือนเดิม
+- **การตรวจสอบ** เทสต์ใหม่ใน [MarketingSignatureListAndPreviewTest](../../docker-php-server/project/tests/Feature/MarketingSignatureListAndPreviewTest.php) ล้มกับโค้ดเดิมและผ่านกับโค้ดใหม่ โดยใช้บัญชีชั่วคราวที่ rollback แล้ว ชุดนี้ผ่าน 12 จาก 13 อีก 1 เทสต์ไม่มีบัญชีบทบาทที่ต้องใช้ รันชุด Marketing, SiteSurvey และ ThaiPdf ตามปกติไม่มีเทสต์ล้ม แต่ข้าม 33 จาก 99 เพราะฐานทดสอบไม่มีบัญชี `test.*`
+- **ทำต่อ** ขึ้น Dev และตัดสินใจเรื่องสัญญาที่อนุมัติไปแล้ว บน Dev มี 9 ฉบับที่ไม่มีลายเซ็นผู้บริหาร โค้ดใหม่ไม่ย้อนประทับให้
+
 ### 2026-12-29 — deploy: ขึ้น Dev (port 8080) ที่โค้ด merge `2a5f17c` ทั้งเว็บและแอปมือถือ
 
 - **สถานะ** Dev รันโค้ด merge แล้ว (โค้ดใน `/root/anupolsecurity-dev/docker-php-server/project` เป็น bind-mount เข้า container `anupolsecurity-dev` ตรง ๆ) push `development` ขึ้น GitHub ที่ `2a5f17c` แล้ว ยังไม่ขึ้น Production

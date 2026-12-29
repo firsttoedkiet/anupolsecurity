@@ -8359,5 +8359,7 @@
     "Not retained": "ไม่เก็บสำเนา",
     "Uploaded": "อัปโหลดเมื่อ",
     "Current file": "ไฟล์ปัจจุบัน",
-    "Size": "ขนาด"
+
+    "Size": "ขนาด",
+    "Export Locations": "ส่งออกพิกัดจุดตรวจ"
 }

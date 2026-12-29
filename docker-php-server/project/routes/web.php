@@ -804,6 +804,7 @@ Route::group(
         Route::get('check-in/records', [\App\Http\Controllers\CheckInController::class, 'records'])->name('check-in.records');
         Route::get('check-in/tracking', [\App\Http\Controllers\CheckInController::class, 'tracking'])->name('check-in.tracking');
         Route::delete('check-in/records/{id}', [\App\Http\Controllers\CheckInController::class, 'destroyRecord'])->name('check-in.records.destroy');
+        Route::get('check-in-location/export', [\App\Http\Controllers\CheckInLocationController::class, 'export'])->name('check-in-location.export');
         Route::get('check-in-location/import/template', [\App\Http\Controllers\CheckInLocationController::class, 'importTemplate'])->name('check-in-location.import.template');
         Route::post('check-in-location/import', [\App\Http\Controllers\CheckInLocationController::class, 'import'])->name('check-in-location.import');
         Route::resource('check-in-location', \App\Http\Controllers\CheckInLocationController::class);

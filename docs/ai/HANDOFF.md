@@ -126,6 +126,15 @@
 - **ข้อมูลบน Dev** ประทับลายเซ็นผู้บริหารย้อนหลังให้สัญญาที่อนุมัติแล้ว 9 ฉบับ (id 88–94, 96, 104) ด้วยลายเซ็นของผู้ที่อนุมัติ และเปลี่ยนชื่อผู้ลงนามเป็นชื่อผู้นั้น ไม่ได้สร้างหรือแก้ไฟล์ PDF
 - **การตรวจสอบ** เทสต์ใหม่ใน [MarketingSignatureListAndPreviewTest](../../docker-php-server/project/tests/Feature/MarketingSignatureListAndPreviewTest.php) ล้มกับโค้ดเดิมและผ่านกับโค้ดใหม่ บนโค้ดล่าสุดชุดนี้ผ่าน 11 จาก 13 โดยใช้บัญชีชั่วคราวที่ rollback แล้ว ตัวที่ล้มคือเทสต์ดาวน์โหลดไฟล์แนบ (ได้ 403 เพราะ route ใช้ middleware `signed` แต่เทสต์ยังเรียกลิงก์ธรรมดา) และเทสต์ที่ไม่มีบัญชีบทบาทที่ต้องใช้ ชุด Marketing, SiteSurvey และ ThaiPdf ไม่มีเทสต์ล้ม แต่ข้าม 32 จาก 99 เพราะไม่มีบัญชี `test.*` บน Dev ส่วนลายเซ็นของหน้าพิมพ์ทั้ง 9 ฉบับมีรูปแล้ว และเปิดรูปของสัญญา 104 ผ่านเว็บได้ 200 ยังไม่ได้ล็อกอินดูหน้าจอจริง
 - **ทำต่อ** ปรับเทสต์ดาวน์โหลดไฟล์แนบให้ใช้ signed URL เมื่อขึ้น Production ให้ตรวจสัญญาที่อนุมัติแล้วแต่ `contractor_signature` ว่าง เพราะโค้ดใหม่ไม่ประทับย้อนหลัง
+### 2026-12-29 — SYS-08: ส่งออกพิกัดจุดตรวจสายตรวจเป็นไฟล์แยก นำเข้ากลับได้ตรง (round-trip)
+
+- **สถานะ** โค้ด+เทสต์เสร็จบน branch `development` ยังไม่ขึ้น Dev/Production ไม่มี migration — ส่วนสำรองอัตโนมัติรายวัน/30 วัน/RPO-RTO เป็นงานโครงสร้างบนเซิร์ฟเวอร์ (อยู่ในแผนขั้น deploy แยก)
+- **เหตุผล** เกณฑ์ SYS-08 ต้องการฟังก์ชันส่งออก/นำเข้าข้อมูลสำรองของพิกัดจุดตรวจแยกต่างหาก จากของเดิมมีเพียง "นำเข้า + เทมเพลต" จึงเติมฝั่งส่งออกให้ครบรอบ
+- **จุดในโค้ด** [CheckInLocationExport](../../docker-php-server/project/app/Exports/CheckInLocationExport.php) เขียนไฟล์ xlsx ด้วยหัวคอลัมน์เดียวกับเทมเพลตนำเข้าทุกตัว (ชื่อ/คำอธิบาย/ละติจูด/ลองจิจูด/รัศมี/สถานะ/ลำดับ/อีเมลมอบหมาย-ผู้รับผิดชอบ-หัวหน้าชุด-รองหัวหน้าชุด) · `export` ใน [CheckInLocationController](../../docker-php-server/project/app/Http/Controllers/CheckInLocationController.php) scope ตาม tenant ปัจจุบัน + สิทธิ์ `manage check-in location` เดิม · route ใหม่ `check-in-location.export` + ปุ่ม "ส่งออกพิกัดจุดตรวจ" ในหน้าจุดตรวจ
+- **ผลกระทบต่อข้อมูล** พิกัดเขียนเป็นทศนิยม 8 ตำแหน่ง (ตรงกับ cast ของคอลัมน์) สถานะแปลงเป็นคำ 'ใช้งาน/ไม่ใช้งาน' ที่ import parser รับได้ — ไฟล์ที่ส่งออกจึง import ผ่าน [CheckInLocationImportService](../../docker-php-server/project/app/Services/CheckInLocationImportService.php) กลับเข้า tenant อื่นได้ทันที (การจับคู่อื่น ๆ ใช้ email เช่นเดิม)
+- **การตรวจสอบ** [CheckInLocationExportImportTest](../../docker-php-server/project/tests/Feature/CheckInLocationExportImportTest.php): ไฟล์ที่ส่งออก import เข้า parent ใหม่ได้ created_count=1 และค่า lat/lng/radius/sort/is_active/instruction ตรงต้นฉบับทุกฟิลด์, ผู้ใช้ไม่มีสิทธิ์ถูกปฏิเสธ — ผ่าน 2 เทสต์; ชุด patrol/spot-check/document/line ที่เกี่ยวข้อง 23 เทสต์ไม่ถอยหลัง; view:cache ผ่าน
+- **ทำต่อ** บนเซิร์ฟเวอร์: ตั้ง cron สำรอง DB+storage แยกพื้นที่เข้ารหัส ≥30 วัน (ยังไม่มีในโค้ด — เป็นงาน deploy), ทดสอบกู้คืนจริง 1 ครั้งก่อนส่งมอบตามเกณฑ์ข้อ 2
+
 ### 2026-12-29 — SYS-12: ศูนย์เอกสารเก็บประวัติเวอร์ชันไฟล์และประวัติการเข้าถึงรายไฟล์
 
 - **สถานะ** โค้ด+migration+เทสต์เสร็จบน branch `development` ยังไม่ขึ้น Dev/Production (deploy ต้องรัน `php artisan migrate` — เพิ่ม 2 ตาราง)

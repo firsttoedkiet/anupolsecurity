@@ -26,6 +26,9 @@
                         </div>
                         <div class="col-auto d-flex flex-wrap gap-2 justify-content-end">
                             @can('manage check-in location')
+                                <a class="btn btn-outline-secondary" href="{{ route('check-in-location.export') }}">
+                                    <i class="ti ti-file-export align-text-bottom"></i>{{ __('Export Locations') }}
+                                </a>
                                 <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal"
                                     data-bs-target="#checkInLocationImportModal">
                                     <i class="ti ti-file-import align-text-bottom"></i>{{ __('Import Locations') }}

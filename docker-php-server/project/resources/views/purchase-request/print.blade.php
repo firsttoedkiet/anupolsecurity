@@ -159,14 +159,14 @@
                                 <td class="text-center signature-cell-name">@if ($src = $sigSrc($pr->approver_signature))<img src="{{ $src }}" alt="" style="max-height: 56px; max-width: 100%;">@else&nbsp;@endif</td>
                             </tr>
                             <tr class="signature-row">
-                                <td class="text-center signature-cell">{{ $pr->requester_name ?? $pr->requester?->name ?? '' }}</td>
-                                <td class="text-center signature-cell">&nbsp;</td>
-                                <td class="text-center signature-cell">&nbsp;</td>
+                                <td class="text-center signature-cell">{{ ($pr->preparer_signature ? $pr->preparerSigner?->name : null) ?? $pr->requester_name ?? $pr->requester?->name ?? '' }}</td>
+                                <td class="text-center signature-cell">{{ $pr->reviewer_signature ? $pr->reviewerSigner?->name : '' }}&nbsp;</td>
+                                <td class="text-center signature-cell">{{ $pr->approver_signature ? $pr->approverSigner?->name : '' }}&nbsp;</td>
                             </tr>
                             <tr>
-                                <td class="text-center signature-date">{{ __('วันที่') }}....................</td>
-                                <td class="text-center signature-date">{{ __('วันที่') }}....................</td>
-                                <td class="text-center signature-date">{{ __('วันที่') }}....................</td>
+                                @foreach (['preparer', 'reviewer', 'approver'] as $slot)
+                                    <td class="text-center signature-date">{{ __('วันที่') }} {{ $pr->{$slot . '_signature'} && $pr->{$slot . '_signed_at'} ? btDate($pr->{$slot . '_signed_at'}) : '....................' }}</td>
+                                @endforeach
                             </tr>
                         </tbody>
                     </table>

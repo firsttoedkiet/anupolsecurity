@@ -59,6 +59,7 @@ class SelfServiceRequisitionTest extends TestCase
             'รปภ. สิทธิ์ตามจริง' => ['security guard', ['manage stock requisition', 'create stock requisition']],
             'รปภ. ไม่มีบทบาท' => ['security guard', []],
             'สายตรวจ สิทธิ์ตามจริง' => ['Patrol', ['manage stock requisition', 'create stock requisition', 'edit stock requisition', 'delete stock requisition']],
+            'สายตรวจ บัญชีทดสอบ' => ['Test - Patrol2', ['manage stock requisition', 'create stock requisition', 'edit stock requisition', 'delete stock requisition']],
             'สายตรวจ ไม่มีบทบาท' => ['Patrol', []],
             'พนักงานออฟฟิศ' => ['employee', []],
             'การเงิน' => ['Finance', []],

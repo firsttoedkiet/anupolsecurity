@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\MissingAuthorizedSignatureException;
 use App\Models\ClientLocation;
 use App\Models\InvoiceNew;
 use App\Models\Receipt;
@@ -389,6 +390,10 @@ class ReceiptService
 
     public function update(Receipt $receipt, array $data): Receipt
     {
+        if (($data['status'] ?? null) === Receipt::STATUS_COMPLETED) {
+            FinanceDocumentSignatureService::assertReadyToApprove($receipt);
+        }
+
         if (!canEditRefNo()) {
             unset($data['ref_no']);
         } elseif (isset($data['ref_no'])) {
@@ -420,6 +425,7 @@ class ReceiptService
         if (($receipt->status ?? Receipt::STATUS_PENDING) !== Receipt::STATUS_PENDING) {
             return false;
         }
+        FinanceDocumentSignatureService::assertReadyToApprove($receipt);
 
         $this->repository->update($receipt, [
             'status' => Receipt::STATUS_COMPLETED,
@@ -467,10 +473,10 @@ class ReceiptService
                 continue;
             }
 
-            if ($this->approveReceipt($receipt)) {
-                $approved++;
-            } else {
-                $skipped++;
+            try {
+                $this->approveReceipt($receipt) ? $approved++ : $skipped++;
+            } catch (MissingAuthorizedSignatureException $e) {
+                $errors[] = $e->getMessage();
             }
         }
 

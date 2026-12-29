@@ -604,33 +604,7 @@ $(function() {
             </div>
             {{ Form::close() }}
 
-            @can('edit receipt')
-                <div class="card mt-4">
-                    <div class="card-header">
-                        <h5 class="mb-0">{{ __('ลายเซ็นในเอกสาร (3 ช่อง)') }}</h5>
-                    </div>
-                    <div class="card-body">
-                        {{ Form::open(['route' => ['receipt.signatures', encrypt($receipt->id)], 'method' => 'POST', 'id' => 'receipt-sig-form']) }}
-                        <p class="text-muted small mb-3">{{ __('ลงลายเซ็นได้ครบ 3 ช่องตามเอกสาร หรือเฉพาะช่องที่ต้องการ') }}</p>
-                        <div class="mb-3">
-                            <label class="form-label small fw-semibold">{{ __('1. ผู้รับเงิน') }}</label>
-                            @include('partials.signature-pad-inline', ['roleKey' => 'recipient', 'existingPath' => $receipt->sign_recipient])
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label small fw-semibold">{{ __('2. ผู้มีอำนาจลงนาม') }}</label>
-                            @include('partials.signature-pad-inline', ['roleKey' => 'authorized_signatory', 'existingPath' => $receipt->sign_authorized_signatory])
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label small fw-semibold">{{ __('3. ลูกค้า') }}</label>
-                            @include('partials.signature-pad-inline', ['roleKey' => 'customer', 'existingPath' => $receipt->sign_customer])
-                        </div>
-                        <div class="mt-2">
-                            {{ Form::submit(__('บันทึกลายเซ็น'), ['class' => 'btn btn-primary btn-sm']) }}
-                        </div>
-                        {{ Form::close() }}
-                    </div>
-                </div>
-            @endcan
+            @include('partials.finance-signatures', ['document' => $receipt, 'signRoute' => 'receipt.signatures'])
         </div>
     </div>
 @endsection

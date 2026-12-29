@@ -51,6 +51,7 @@ class Receipt extends Model
     ];
 
     protected $casts = [
+        'signature_log' => 'array',
         'receipt_date' => 'date',
         'payment_received_date' => 'date',
         'transfer_date' => 'date',

@@ -31,6 +31,7 @@
                                 {{ \App\Models\CreditNoteTaxInvoice::$statuses[$creditNote->status ?? 'pending'] ?? $creditNote->status }}
                             </span>
                         </li>
+                        @include('partials.finance-sign-button', ['document' => $creditNote, 'href' => '#signatures'])
                         @can('edit credit note tax invoice')
                             <li class="list-inline-item align-bottom me-2">
                                 <a href="{{ route('credit-note-tax-invoice.edit', encrypt($creditNote->id)) }}" class="avtar avtar-s btn-link-secondary"
@@ -306,6 +307,7 @@
                     @endif
                 </div>
             </div>
+            @include('partials.finance-signatures', ['document' => $creditNote, 'signRoute' => 'credit-note-tax-invoice.signatures'])
         </div>
     </div>
 @endsection

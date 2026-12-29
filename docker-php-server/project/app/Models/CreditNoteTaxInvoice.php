@@ -44,6 +44,7 @@ class CreditNoteTaxInvoice extends Model
     ];
 
     protected $casts = [
+        'signature_log' => 'array',
         'receipt_date' => 'date',
         'vat_included' => 'boolean',
         'period_start_date' => 'date',

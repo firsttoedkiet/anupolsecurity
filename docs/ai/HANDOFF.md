@@ -4,6 +4,18 @@
 
 ## รายการล่าสุด
 
+### 2026-12-29 — ลายเซ็นเอกสารการเงิน: CEO เซ็นก่อนอนุมัติ
+
+- **สถานะ** แก้แล้ว ขึ้น Dev พร้อม commit นี้ มี migration [add_signature_log_to_finance_documents](../../docker-php-server/project/database/migrations/2026_12_29_140000_add_signature_log_to_finance_documents.php) ยังไม่ขึ้น Production
+- **เหตุผล** ใบแจ้งหนี้และใบเสร็จอนุมัติได้โดยไม่มีลายเซ็น คนเดียวเซ็นได้ทุกช่อง ลบลายเซ็นหลังอนุมัติได้ และฝ่ายการเงินเซ็นใบเสร็จไม่ได้เพราะต้องมีสิทธิ์แก้ไขทั้งใบ
+- **กฎ** อยู่ใน [FinanceDocumentSignatureService](../../docker-php-server/project/app/Services/FinanceDocumentSignatureService.php) บัญชีประเภท CEO เท่านั้นที่เซ็นช่องผู้มีอำนาจลงนาม ช่องอื่นเซ็นได้โดยฝ่ายการเงินที่ดูเอกสารได้หรือผู้มีสิทธิ์แก้ไข หลังอนุมัติลายเซ็นที่มีเปลี่ยนไม่ได้ แต่ลงช่องว่างเพิ่มได้ เช่น ลูกค้าเซ็นรับภายหลัง
+- **ก่อนอนุมัติ** `assertReadyToApprove()` ใช้กับการอนุมัติเดี่ยว อนุมัติหลายใบ การเปลี่ยนสถานะในหน้าแก้ไข และการแนบไฟล์ใบลดหนี้ซึ่งอนุมัติให้อัตโนมัติ
+- **ผู้เซ็น** ชื่อและเวลาเก็บใน `signature_log` เอกสารการเงินเซ็นที่การ์ดท้ายหน้ารายละเอียด มีปุ่มลงลายเซ็นด้านบนและในหน้าพิมพ์
+- **ใบขอซื้อ** [หน้าพิมพ์](../../docker-php-server/project/resources/views/purchase-request/print.blade.php) แสดงชื่อผู้เซ็น และวันที่จาก `*_signed_at` ใบเก่าไม่มีวันที่เพราะไม่เคยเก็บ
+- **ใบเบิก** บัญชีทดสอบเช่น Test - Patrol2 ใช้กฎสายตรวจแล้ว โดยเทียบประเภทผ่าน [AccountType](../../docker-php-server/project/app/Support/AccountType.php)
+- **การตรวจสอบ** [FinanceSignatureTest](../../docker-php-server/project/tests/Feature/FinanceSignatureTest.php) ผ่าน 10 tests ชุดคลังและการตลาดที่เกี่ยวข้องผ่าน ยกเว้น `WarehouseGoLiveFixTest` 2 ตัวเดิม
+- **ทำต่อ** ยังแก้ยอดเงินหลัง CEO เซ็นได้โดยลายเซ็นไม่ถูกล้าง และเอกสารที่ค้างอนุมัติเดิมต้องรอ CEO เซ็นทุกใบ
+
 ### 2026-12-29 — สายตรวจเบิกได้เฉพาะตัวเอง และเติมตำแหน่งกับสังกัดให้
 
 - **สถานะ** แก้แล้ว ไม่มี migration ขึ้น Dev พร้อม commit นี้ ยังไม่ขึ้น Production

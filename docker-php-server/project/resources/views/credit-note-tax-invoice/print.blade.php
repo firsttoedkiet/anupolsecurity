@@ -48,6 +48,7 @@ $(document).on('click', '.print', function() {
                                 <i class="ph-duotone ph-arrow-circle-left f-22"></i>
                             </a>
                         </li>
+                        @include('partials.finance-sign-button', ['document' => $creditNote, 'href' => route('credit-note-tax-invoice.show', encrypt($creditNote->id)) . '#signatures'])
                         @can('edit credit note tax invoice')
                         <li class="list-inline-item align-bottom me-2">
                             <a href="{{ route('credit-note-tax-invoice.edit', encrypt($creditNote->id)) }}" class="avtar avtar-s btn-link-secondary"

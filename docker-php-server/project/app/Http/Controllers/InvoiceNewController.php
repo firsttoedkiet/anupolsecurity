@@ -8,6 +8,7 @@ use App\Models\InvoiceNew;
 use App\Models\MarketingWorkflowLog;
 use App\Models\SecurityEmploymentContract;
 use App\Models\User;
+use App\Services\FinanceDocumentSignatureService;
 use App\Services\InvoiceNewService;
 use App\Services\InvoiceNewSignatureImageService;
 use App\Services\ThaiPdfService;
@@ -23,8 +24,7 @@ class InvoiceNewController extends Controller
     private const JSON_UTF8_SAFE = JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE;
 
     public function __construct(
-        protected InvoiceNewService $service,
-        protected InvoiceNewSignatureImageService $invoiceNewSignatureImageService
+        protected InvoiceNewService $service
     ) {
     }
 
@@ -456,31 +456,16 @@ class InvoiceNewController extends Controller
 
     public function saveSignatures(Request $request, string $invoice_new)
     {
-        if (!\Auth::user()->can('edit invoice-new')) {
-            return redirect()->back()->with('error', __('Permission Denied.'));
-        }
-
-        $validator = \Validator::make($request->all(), InvoiceNewSignatureImageService::inlineSignatureRules());
-        if ($validator->fails()) {
-            return redirect()->back()->with('error', $validator->getMessageBag()->first());
-        }
-
-        $invoiceId = Crypt::decrypt($invoice_new);
-        $invoice = $this->service->find($invoiceId, parentId());
-
+        $request->validate(InvoiceNewSignatureImageService::inlineSignatureRules());
+        $invoice = $this->service->find(Crypt::decrypt($invoice_new), parentId());
         if (!$invoice) {
             return redirect()->route('invoice-new.index')->with('error', __('Invoice not found.'));
         }
 
         try {
-            $this->invoiceNewSignatureImageService->syncInlineSignatures($invoice, $request);
+            app(FinanceDocumentSignatureService::class)->save($invoice, \Auth::user(), $request);
         } catch (ValidationException $e) {
-            return redirect()->back()->with('error', $e->validator->errors()->first('signature') ?? __('ข้อมูลลายเซ็นไม่ถูกต้อง'))->withInput();
-        }
-
-        $invoice->refresh();
-        if (!$this->invoiceNewSignatureImageService->hasAnySignature($invoice)) {
-            return redirect()->back()->with('error', __('กรุณาลงลายเซ็นอย่างน้อย 1 ช่อง'))->withInput();
+            return redirect()->back()->with('error', $e->validator->errors()->first());
         }
 
         return redirect()->back()->with('success', __('บันทึกลายเซ็นเรียบร้อย'));
@@ -628,6 +613,9 @@ class InvoiceNewController extends Controller
         $message = __('Approved :count invoice(s).', ['count' => $result['approved']]);
         if ($result['skipped'] > 0) {
             $message .= ' ' . __('Skipped :count already approved.', ['count' => $result['skipped']]);
+        }
+        if ($result['errors'] !== []) {
+            $message .= ' ' . implode(' ', $result['errors']);
         }
 
         if ($request->ajax() || $request->wantsJson()) {

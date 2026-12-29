@@ -35,6 +35,7 @@ class PurchaseRequestSignatureImageService
             $this->deleteStoredFileIfExists($pr->{$column});
             $pr->{$column} = null;
             $pr->setAttribute($role . '_signed_by', null);
+            $pr->setAttribute($role . '_signed_at', null);
         }
     }
 

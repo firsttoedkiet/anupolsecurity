@@ -210,6 +210,7 @@ class MarketingAccountingControlsAndAutofillTest extends TestCase
             'vat_included' => true,
         ]);
 
+        $receiptValid->forceFill(['sign_authorized_signatory' => 'upload/receipt/pads/ceo.png'])->save();
         $this->putJson(route('receipt.approve', Crypt::encrypt($receiptValid->id)))
             ->assertStatus(200)
             ->assertJsonPath('status', 'success');

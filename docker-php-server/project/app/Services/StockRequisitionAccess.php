@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\StockRequisition;
 use App\Models\User;
+use App\Support\AccountType;
 
 /**
  * ใครเบิกของบนเว็บได้ และเห็นหรือแก้ใบไหนได้
@@ -67,7 +68,7 @@ class StockRequisitionAccess
     /** รปภ. และสายตรวจเบิกและเห็นได้เฉพาะของตัวเอง แม้บทบาทจะมีสิทธิ์จัดการใบเบิก */
     private function isFieldStaff(User $user): bool
     {
-        return in_array(strtolower(trim((string) $user->type)), ['security guard', 'security_guard', 'patrol'], true);
+        return in_array(AccountType::normalize($user->type), ['security guard', 'security_guard', 'patrol'], true);
     }
 
     private function isStaff(User $user): bool

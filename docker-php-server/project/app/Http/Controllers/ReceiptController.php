@@ -6,6 +6,7 @@ use App\Models\Client;
 use App\Models\GuardType;
 use App\Models\Receipt;
 use App\Models\User;
+use App\Services\FinanceDocumentSignatureService;
 use App\Services\ReceiptService;
 use App\Services\ReceiptSignatureImageService;
 use App\Services\ThaiPdfService;
@@ -16,8 +17,7 @@ use Illuminate\Validation\ValidationException;
 class ReceiptController extends Controller
 {
     public function __construct(
-        protected ReceiptService $service,
-        protected ReceiptSignatureImageService $receiptSignatureImageService
+        protected ReceiptService $service
     ) {
     }
 
@@ -240,31 +240,16 @@ class ReceiptController extends Controller
 
     public function saveSignatures(Request $request, string $encrypted_receipt)
     {
-        if (!\Auth::user()->can('edit receipt')) {
-            return redirect()->back()->with('error', __('Permission Denied.'));
-        }
-
-        $validator = \Validator::make($request->all(), ReceiptSignatureImageService::inlineSignatureRules());
-        if ($validator->fails()) {
-            return redirect()->back()->with('error', $validator->getMessageBag()->first());
-        }
-
-        $receiptId = Crypt::decrypt($encrypted_receipt);
-        $receipt = $this->service->find($receiptId, parentId());
-
+        $request->validate(ReceiptSignatureImageService::inlineSignatureRules());
+        $receipt = $this->service->find(Crypt::decrypt($encrypted_receipt), parentId());
         if (!$receipt) {
             return redirect()->route('receipt.index')->with('error', __('Receipt not found.'));
         }
 
         try {
-            $this->receiptSignatureImageService->syncInlineSignatures($receipt, $request);
+            app(FinanceDocumentSignatureService::class)->save($receipt, \Auth::user(), $request);
         } catch (ValidationException $e) {
-            return redirect()->back()->with('error', $e->validator->errors()->first('signature') ?? __('ข้อมูลลายเซ็นไม่ถูกต้อง'))->withInput();
-        }
-
-        $receipt->refresh();
-        if (!$this->receiptSignatureImageService->hasAnySignature($receipt)) {
-            return redirect()->back()->with('error', __('กรุณาลงลายเซ็นอย่างน้อย 1 ช่อง'))->withInput();
+            return redirect()->back()->with('error', $e->validator->errors()->first());
         }
 
         return redirect()->back()->with('success', __('บันทึกลายเซ็นเรียบร้อย'));
@@ -421,6 +406,9 @@ class ReceiptController extends Controller
         $message = __('Approved :count receipt(s).', ['count' => $result['approved']]);
         if ($result['skipped'] > 0) {
             $message .= ' ' . __('Skipped :count already approved.', ['count' => $result['skipped']]);
+        }
+        if ($result['errors'] !== []) {
+            $message .= ' ' . implode(' ', $result['errors']);
         }
 
         if ($request->ajax() || $request->wantsJson()) {

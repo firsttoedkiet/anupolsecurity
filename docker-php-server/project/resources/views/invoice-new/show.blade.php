@@ -31,6 +31,7 @@
                                 <i class="ph-duotone ph-arrow-circle-left f-22"></i>
                             </a>
                         </li>
+                        @include('partials.finance-sign-button', ['document' => $invoice, 'href' => '#signatures'])
                         @can('edit invoice-new')
                         <li class="list-inline-item align-bottom me-2">
                             <a href="{{ route('invoice-new.edit', encrypt($invoice->id)) }}" class="avtar avtar-s btn-link-secondary"
@@ -255,6 +256,7 @@
                     </div>
                 </div>
             </div>
+            @include('partials.finance-signatures', ['document' => $invoice, 'signRoute' => 'invoice-new.signatures'])
         </div>
     </div>
 @endsection

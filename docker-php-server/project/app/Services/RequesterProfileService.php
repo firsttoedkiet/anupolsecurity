@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\ContractUser;
 use App\Models\Scheduling;
 use App\Models\User;
+use App\Support\AccountType;
 
 /**
  * ตำแหน่งและสังกัดของผู้เบิก ใช้ร่วมกันทั้งเว็บ มือถือ และการนำเข้า Excel
@@ -68,7 +69,7 @@ class RequesterProfileService
 
         $result = [];
         foreach ($users as $user) {
-            $type = $this->normalizeType((string) $user->type);
+            $type = AccountType::normalize($user->type);
             $contract = $contracts->get($user->id);
             $guardType = $this->clean($user->guards?->types?->name);
             $result[$user->id] = [
@@ -82,14 +83,6 @@ class RequesterProfileService
         }
 
         return $result;
-    }
-
-    /** ประเภทบัญชีบางตัวมีคำต่อท้าย เช่น HR(tip) หรือบัญชีทดสอบ Test - HR2 */
-    private function normalizeType(string $type): string
-    {
-        $type = preg_replace('/^test - |\s*\(.*\)$/', '', strtolower(trim($type)));
-
-        return rtrim($type, '0123456789 ');
     }
 
     private function clean(?string $value): string

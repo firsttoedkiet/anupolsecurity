@@ -202,6 +202,10 @@ class CreditNoteTaxInvoiceService
 
     public function update(CreditNoteTaxInvoice $document, array $data): CreditNoteTaxInvoice
     {
+        if (($data['status'] ?? null) === CreditNoteTaxInvoice::STATUS_COMPLETED) {
+            FinanceDocumentSignatureService::assertReadyToApprove($document);
+        }
+
         if (isset($data['groups'])) {
             $locId = $data['client_location_id'] ?? null;
             $locId = ($locId !== null && $locId !== '') ? (int) $locId : null;
@@ -230,6 +234,7 @@ class CreditNoteTaxInvoiceService
         if (($document->status ?? CreditNoteTaxInvoice::STATUS_PENDING) !== CreditNoteTaxInvoice::STATUS_PENDING) {
             return false;
         }
+        FinanceDocumentSignatureService::assertReadyToApprove($document);
 
         $this->repository->update($document, [
             'status' => CreditNoteTaxInvoice::STATUS_COMPLETED,

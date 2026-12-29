@@ -9,6 +9,7 @@
 - **สถานะ** Dev รันโค้ด merge แล้ว (โค้ดใน `/root/anupolsecurity-dev/docker-php-server/project` เป็น bind-mount เข้า container `anupolsecurity-dev` ตรง ๆ) push `development` ขึ้น GitHub ที่ `2a5f17c` แล้ว ยังไม่ขึ้น Production
 - **วิธีทำ** backup `files.tar.gz` ที่ `/root/backups/dev-pre-2a5f17c/` → `rsync -az --delete` ยกเว้น `.env`, `storage/` (52G ข้อมูลจริงบน dev), `public/storage`, `node_modules/` → sync ต้นทาง `Mobile/` แล้ว `docker compose build mobile-dev && up -d` เมื่อ 09:34 ไม่ต้อง restart PHP (opcache `validate_timestamps=On`) ไม่ต้อง migrate (ตาราง `migrations` บน `anupol_dev` ครบทุกไฟล์แล้ว)
 - **จุดที่ต่างจากเดิม** dev เคยแก้ `composer.json/lock` เองบนเครื่อง (vendor เป็น dompdf v2.0.8) การ sync นี้ทำให้ตรงกับ repo: dompdf v3.1.6 พร้อม `bootstrap/cache/packages.php,services.php` ที่ตรงกับ vendor — ถ้า PDF เพี้ยนจากเดิมให้เทียบกับ backup
+- **กับดักที่เจอ** rsync แบบคง mtime (mtime ไฟล์ใหม่แต่เก่ากว่า view cache ที่ compile ตอน QA ของรอบก่อน) ทำให้ Laravel เสิร์ฟ view เก่า — owner เปิด General Settings แล้วไม่เห็น UI วันหยุด แก้ด้วย `docker exec anupolsecurity-dev php artisan view:clear` (29 ธ.ค. 11:1x) **ทุกครั้งที่ sync ไฟล์ขึ้น dev ต้อง view:clear ต่อท้ายเสมอ**
 - **การตรวจสอบ** `/` → 302 ไป login, `/login` → 200, `/mobile/` → 200, `RoleController` มีทั้ง middleware remote และ guard ท้องถิ่น, log ไม่มี error ใหม่ (มี 1 บรรทัดเก่า 28 ธ.ค. เรื่องคอลัมน์ `url`)
 - **ทำต่อ** owner ทดสอบ SYS-05/holiday และงานคลังบน Dev ด้วยบัญชีจริง, ยังไม่ได้ login ทดสอบจริง, แล้วค่อยพิจารณา Production
 

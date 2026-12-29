@@ -17,7 +17,7 @@
                 <div class="card-header">
                     <h5 class="mb-0">{{ __('บันทึกรับคืนชุดมือสอง') }}</h5>
                 </div>
-                <form method="POST" id="uniformReturnForm" action="{{ route('uniform-return.submit-buyback') }}">
+                <form method="POST" id="uniformReturnForm" action="{{ route('uniform-return.submit-buyback') }}" enctype="multipart/form-data">
                     @csrf
                     <input type="hidden" name="source_requisition_id" id="source_requisition_id" value="{{ old('source_requisition_id', $buybackRequest?->source_requisition_id) }}">
                     @if ($buybackRequest)
@@ -28,6 +28,14 @@
                         @if ($minMonths > 0)
                             <div class="alert alert-info mb-3">
                                 {{ __('เกณฑ์อายุงานขั้นต่ำสำหรับรับคืนชุด: :months เดือน', ['months' => $minMonths]) }}
+                            </div>
+                        @endif
+                        @if ($buybackRequest && (float) $buybackRequest->refund_amount > 0)
+                            <div class="alert alert-secondary mb-3 small">
+                                <strong>{{ __('ข้อมูลประเมินรอบก่อน (อ้างอิง)') }}:</strong>
+                                {{ __('ราคาเต็ม') }} {{ number_format((float) $buybackRequest->original_price, 2) }} /
+                                {{ __('อัตราคืนเงิน') }} {{ number_format((float) $buybackRequest->refund_rate * 100, 0) }}% /
+                                {{ __('ยอดเสนอซื้อ') }} {{ number_format((float) $buybackRequest->refund_amount, 2) }} {{ __('บาท') }}
                             </div>
                         @endif
                         <div class="row g-3">
@@ -96,6 +104,10 @@
                             <div class="col-12">
                                 <label for="notes" class="form-label">{{ __('หมายเหตุ') }}</label>
                                 <textarea id="notes" name="notes" rows="2" class="form-control">{{ old('notes', $buybackRequest?->notes) }}</textarea>
+                            </div>
+                            <div class="col-12">
+                                <label for="photos" class="form-label">{{ __('แนบรูปสภาพชุดเพิ่ม (ไม่บังคับ รวมไม่เกิน 5 รูป)') }}</label>
+                                <input type="file" id="photos" name="photos[]" class="form-control" accept=".jpg,.jpeg,.png,.webp" multiple>
                             </div>
                         </div>
                     </div>

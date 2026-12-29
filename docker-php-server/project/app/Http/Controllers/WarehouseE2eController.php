@@ -498,13 +498,21 @@ class WarehouseE2eController extends Controller
             'rejection_reason' => 'required_if:condition_status,rejected|nullable|string|max:2000',
             'disposition_notes' => 'nullable|string|max:2000',
             'notes' => 'nullable|string|max:2000',
+            'photos' => 'nullable|array|max:5',
+            'photos.*' => 'image|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
 
         try {
             $buybackRequest = !empty($validated['buyback_request_id'])
                 ? UniformReturn::where('parent_id', parentId())->findOrFail($validated['buyback_request_id'])
                 : null;
-            $return = $this->uniformReturnService->submitBuybackRequest($validated, (int) parentId(), (int) Auth::id(), $buybackRequest);
+            $return = $this->uniformReturnService->submitBuybackRequest(
+                $validated,
+                (int) parentId(),
+                (int) Auth::id(),
+                $buybackRequest,
+                $request->file('photos', [])
+            );
             return redirect()->route('uniform-return.show', $return->id)->with('success', __('บันทึกคำขอรับซื้อคืนชุดเรียบร้อยแล้ว'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage())->withInput();
@@ -590,7 +598,7 @@ class WarehouseE2eController extends Controller
 
         try {
             $updated = $this->uniformReturnService->sendBackBuyback($return, (int) Auth::id(), $validated['sendback_reason']);
-            return redirect()->route('uniform-return.show', $updated->id)->with('success', __('ส่งกลับรายการรับซื้อคืนให้คลังแก้ไขแล้ว'));
+            return redirect()->route('uniform-return.show', $updated->id)->with('success', __('ส่งกลับคำขอรับซื้อคืนให้พนักงานแก้ไขแล้ว'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
@@ -598,21 +606,25 @@ class WarehouseE2eController extends Controller
 
     public function resubmitBuyback(Request $request, $id)
     {
-        if (!Auth::user()->can('manage stock')) {
-            return redirect()->back()->with('error', __('Permission Denied.'));
+        $return = UniformReturn::where('parent_id', parentId())->findOrFail($this->resolveId($id));
+        if ((int) $return->guard_user_id !== (int) Auth::id()) {
+            return redirect()->back()->with('error', __('เฉพาะพนักงานเจ้าของคำขอเท่านั้นที่สามารถแก้ไขและส่งคำขอขายคืนใหม่ได้'));
         }
         $validated = $request->validate([
-            'quantity' => 'nullable|integer|min:1',
-            'original_price' => 'nullable|numeric|min:0',
-            'refund_rate' => 'nullable|numeric|min:0|max:1',
-            'resale_price' => 'nullable|numeric|min:0',
+            'quantity' => 'required|integer|min:1',
             'notes' => 'nullable|string|max:2000',
+            'photos' => 'nullable|array|max:5',
+            'photos.*' => 'image|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
-        $return = UniformReturn::where('parent_id', parentId())->findOrFail($this->resolveId($id));
 
         try {
-            $updated = $this->uniformReturnService->resubmitBuyback($return, $validated, (int) Auth::id());
-            return redirect()->route('uniform-return.show', $updated->id)->with('success', __('อัปเดตมูลค่าและส่งอนุมัติใหม่เรียบร้อยแล้ว'));
+            $updated = $this->uniformReturnService->resubmitBuyback(
+                $return,
+                $validated,
+                (int) Auth::id(),
+                $request->file('photos', [])
+            );
+            return redirect()->route('uniform-return.show', $updated->id)->with('success', __('แก้ไขและส่งคำขอขายคืนใหม่แล้ว รอคลังตรวจสภาพและตีราคาใหม่'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
@@ -988,6 +1000,7 @@ class WarehouseE2eController extends Controller
             'invoice_no' => 'required|string|max:100',
             'invoice_amount' => 'required|numeric|min:0',
             'action' => 'required|in:match,hold',
+            'items_checked' => 'nullable|boolean',
             'hold_reason' => 'nullable|string|max:2000',
             'finance_notes' => 'nullable|string|max:2000',
         ]);
@@ -1002,6 +1015,7 @@ class WarehouseE2eController extends Controller
                 'invoice_no',
                 'invoice_amount',
                 'action',
+                'items_checked',
                 'hold_reason',
                 'finance_notes',
             ]), (int) Auth::id());

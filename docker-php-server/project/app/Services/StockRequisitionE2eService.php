@@ -1047,6 +1047,83 @@ class StockRequisitionE2eService
     }
 
     /**
+     * ข้อ 11: เมื่อรับสินค้าเข้าคลัง ให้ตรวจใบเบิกที่ค้างรอของ (submitted/pending)
+     * ถ้าของครบแล้วและเคยขาดมาก่อน ให้แจ้งหัวหน้าคลังพิจารณาใบเบิกเดิม (ไม่สร้างใบใหม่ ไม่อนุมัติอัตโนมัติ)
+     *
+     * @param  array<int, int>  $stockItemIds
+     * @param  array<int, int>  $previousQuantities  stock_item_id => quantity ก่อนรับรอบนี้
+     */
+    public function notifyReadyToReview(int $parentId, array $stockItemIds, array $previousQuantities = []): void
+    {
+        $itemIds = array_values(array_unique(array_filter(array_map('intval', $stockItemIds))));
+        if ($itemIds === []) {
+            return;
+        }
+
+        $requisitions = StockRequisition::with('items.stockItem')
+            ->where('parent_id', $parentId)
+            ->whereIn('status', ['submitted', 'pending'])
+            ->whereHas('items', fn ($q) => $q->whereIn('stock_item_id', $itemIds))
+            ->get();
+
+        if ($requisitions->isEmpty()) {
+            return;
+        }
+
+        $hasPrIds = \App\Models\PurchaseRequest::where('parent_id', $parentId)
+            ->whereIn('stock_requisition_id', $requisitions->pluck('id')->all())
+            ->pluck('stock_requisition_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $notifier = app(WarehouseNotifier::class);
+        $hasCol = Schema::hasColumn('stock_requisitions', 'stock_ready_notified_at');
+
+        foreach ($requisitions as $req) {
+            $shortages = $this->stockShortages($req);
+            if ($shortages !== []) {
+                if ($hasCol && $req->stock_ready_notified_at !== null) {
+                    $req->forceFill(['stock_ready_notified_at' => null])->save();
+                }
+                continue;
+            }
+
+            if ($hasCol && $req->stock_ready_notified_at !== null) {
+                continue;
+            }
+
+            $wasPreviouslyShort = in_array((int) $req->id, $hasPrIds, true);
+            if (!$wasPreviouslyShort) {
+                foreach ($req->items->groupBy('stock_item_id') as $sid => $rows) {
+                    $sidInt = (int) $sid;
+                    if (array_key_exists($sidInt, $previousQuantities) && (int) $previousQuantities[$sidInt] < (int) $rows->sum('quantity')) {
+                        $wasPreviouslyShort = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!$wasPreviouslyShort) {
+                continue;
+            }
+
+            if ($hasCol) {
+                $req->forceFill(['stock_ready_notified_at' => now()])->save();
+            }
+
+            $notifier->sendToPermissions(
+                $parentId,
+                ['approve stock requisition'],
+                __('ของเข้าครบแล้ว รอพิจารณาใบเบิก') . ': ' . $req->requisition_no,
+                __('ของเข้าครบแล้ว กรุณาพิจารณาใบเบิก :no', ['no' => $req->requisition_no]),
+                route('stock-requisition.show', encrypt($req->id)),
+                'stock_requisition',
+                (int) $req->id
+            );
+        }
+    }
+
+    /**
      * รายการที่คลังมีไม่พอตามใบเบิก
      *
      * @return array<int, string>

@@ -312,18 +312,29 @@ class WarehouseWave6DrawioV3Test extends TestCase
             $this->assertSame('sent_back', $sentBack->approval_status);
             $this->assertSame('Adjust resale price to 220', $sentBack->sendback_reason);
 
-            // Stage 3b: Warehouse resubmits
+            // Stage 3b: ข้อ 16 — Employee resubmits -> requested -> Warehouse re-inspects & re-prices -> Employee re-agrees
             $resubmitted = $service->resubmitBuyback($sentBack, [
+                'quantity' => 2,
+                'notes' => 'Employee resubmitted for re-inspection',
+            ], 1);
+            $this->assertSame('requested', $resubmitted->approval_status);
+            $this->assertNull($resubmitted->sendback_reason);
+
+            $reinspected = $service->submitBuybackRequest([
+                'guard_user_id' => 1,
+                'stock_item_id' => $source->id,
+                'quantity' => 2,
+                'condition_status' => 'usable',
                 'refund_rate' => 0.5,
                 'resale_price' => 220,
                 'notes' => 'Adjusted resale price',
-            ]);
-            $this->assertSame('pending', $resubmitted->approval_status);
-            $this->assertNull($resubmitted->sendback_reason);
-            $this->assertSame(220.0, (float) $resubmitted->resale_price);
+            ], 1, 10, $resubmitted);
+            $this->assertSame('pending', $reinspected->approval_status);
+            $this->assertSame(220.0, (float) $reinspected->resale_price);
+            $reagreed = $service->recordEmployeeAgreement($reinspected, true, 'Employee re-agreed after re-inspection');
 
             // Stage 3c: Approver approves with signature (does NOT receive -2ND stock until Stage 4)
-            $approved = $service->approveBuyback($resubmitted, 20, 0.5, 220, 0, 'ApproverSig');
+            $approved = $service->approveBuyback($reagreed, 20, 0.5, 220, 0, 'ApproverSig');
             $this->assertSame('approved', $approved->approval_status);
             $this->assertSame('ApproverSig', $approved->approval_signature);
             $this->assertNull($approved->second_hand_stock_item_id);

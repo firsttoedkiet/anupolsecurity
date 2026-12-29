@@ -142,7 +142,20 @@
                     @if ($uniformReturn->notes)
                         <div class="mb-3 pt-2 border-top">
                             <div class="wh-kv-label">{{ __('หมายเหตุ') }}</div>
-                            <div class="fw-medium">{{ $uniformReturn->notes }}</div>
+                            <div class="fw-medium" style="white-space: pre-line;">{{ $uniformReturn->notes }}</div>
+                        </div>
+                    @endif
+
+                    @if (is_array($uniformReturn->photo_paths) && count($uniformReturn->photo_paths) > 0)
+                        <div class="mb-3 pt-2 border-top">
+                            <div class="wh-kv-label mb-2">{{ __('รูปภาพชุดที่แนบ') }} ({{ count($uniformReturn->photo_paths) }})</div>
+                            <div class="d-flex flex-wrap gap-2">
+                                @foreach ($uniformReturn->photo_paths as $photoPath)
+                                    <a href="{{ asset('storage/' . ltrim($photoPath, '/')) }}" target="_blank" rel="noopener">
+                                        <img src="{{ asset('storage/' . ltrim($photoPath, '/')) }}" alt="{{ __('รูปชุด') }}" class="rounded border" style="width: 96px; height: 96px; object-fit: cover;">
+                                    </a>
+                                @endforeach
+                            </div>
                         </div>
                     @endif
 
@@ -261,45 +274,41 @@
                         @endif
                     @elseif ($approvalStatus === 'sent_back')
                         <div class="alert alert-warning mb-3">
-                            <strong><i class="ti ti-arrow-back-up me-1"></i>{{ __('ส่งกลับเพื่อแก้ไขราคาประเมิน') }}:</strong>
+                            <strong><i class="ti ti-arrow-back-up me-1"></i>{{ __('ส่งกลับเพื่อแก้ไขคำขอ') }}:</strong>
                             {{ $uniformReturn->sendback_reason ?? '-' }}
                             @if ($uniformReturn->intake_condition)
                                 <div class="small">{{ __('ผลตรวจนับ') }}: {{ $uniformReturn->intake_counted_qty }} {{ __('ชิ้น') }}, {{ __(\App\Models\UniformReturn::$intakeConditions[$uniformReturn->intake_condition] ?? '-') }}</div>
                             @endif
                         </div>
-                        @if ($canWarehouse)
+                        @if ((int) $uniformReturn->guard_user_id === (int) Auth::id())
                             <div class="wh-3way-form-box mb-3">
-                                <h6 class="fw-bold mb-3">{{ __('แก้ไขและส่งอนุมัติใหม่ (ฝ่ายคลัง)') }}</h6>
-                                <form method="POST" action="{{ route('uniform-return.resubmit', $uniformReturn->id) }}">
+                                <h6 class="fw-bold mb-3">{{ __('แก้ไขและส่งคำขอขายคืนใหม่ (คลังจะตรวจสภาพและตีราคาใหม่)') }}</h6>
+                                <form method="POST" action="{{ route('uniform-return.resubmit', $uniformReturn->id) }}" enctype="multipart/form-data">
                                     @csrf
                                     <div class="row g-3">
                                         <div class="col-md-4">
-                                            <label for="resubmit_quantity" class="form-label">{{ __('จำนวนที่คืน') }}</label>
+                                            <label for="resubmit_quantity" class="form-label">{{ __('จำนวนที่คืน') }} <span class="text-danger">*</span></label>
                                             <input type="number" class="form-control wh-num" id="resubmit_quantity" name="quantity" min="1" value="{{ old('quantity', $uniformReturn->intake_counted_qty ?: $uniformReturn->quantity) }}" required>
                                         </div>
-                                        <div class="col-md-4">
-                                            <label for="resubmit_original_price" class="form-label">{{ __('ราคาเดิมต่อชิ้น') }}</label>
-                                            <input type="number" class="form-control wh-num" id="resubmit_original_price" name="original_price" step="0.01" min="0" value="{{ old('original_price', $uniformReturn->original_price) }}" required>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <label for="resubmit_refund_rate" class="form-label">{{ __('อัตราคืนเงิน (0.00 - 1.00)') }}</label>
-                                            <input type="number" class="form-control wh-num" id="resubmit_refund_rate" name="refund_rate" step="0.01" min="0" max="1" value="{{ old('refund_rate', $uniformReturn->refund_rate) }}" required>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <label for="resubmit_resale_price" class="form-label">{{ __('ราคาขายมือสอง') }}</label>
-                                            <input type="number" class="form-control wh-num" id="resubmit_resale_price" name="resale_price" step="0.01" min="0" value="{{ old('resale_price', $uniformReturn->resale_price) }}" required>
-                                        </div>
-                                        <div class="col-md-4">
+                                        <div class="col-md-8">
                                             <label for="resubmit_notes" class="form-label">{{ __('หมายเหตุการแก้ไข') }}</label>
-                                            <input type="text" class="form-control" id="resubmit_notes" name="notes" value="{{ old('notes', $uniformReturn->notes) }}">
+                                            <input type="text" class="form-control" id="resubmit_notes" name="notes" value="{{ old('notes') }}" placeholder="{{ __('ระบุรายละเอียดที่แก้ไข (ถ้ามี)') }}">
+                                        </div>
+                                        <div class="col-12">
+                                            <label for="resubmit_photos" class="form-label">{{ __('แนบรูปชุดเพิ่มเติม (ไม่บังคับ รวมไม่เกิน 5 รูป)') }}</label>
+                                            <input type="file" class="form-control" id="resubmit_photos" name="photos[]" accept=".jpg,.jpeg,.png,.webp" multiple>
                                         </div>
                                     </div>
                                     <div class="mt-3">
                                         <button type="submit" class="btn btn-primary btn-sm">
-                                            <i class="ti ti-send me-1"></i>{{ __('ส่งอนุมัติใหม่') }}
+                                            <i class="ti ti-send me-1"></i>{{ __('ส่งคำขอใหม่ให้คลังตรวจ') }}
                                         </button>
                                     </div>
                                 </form>
+                            </div>
+                        @else
+                            <div class="alert alert-light border mb-3 text-muted small">
+                                <i class="ti ti-lock me-1"></i>{{ __('รอพนักงานเจ้าของคำขอแก้ไขและส่งคำขอขายคืนใหม่') }}
                             </div>
                         @endif
                     @endif

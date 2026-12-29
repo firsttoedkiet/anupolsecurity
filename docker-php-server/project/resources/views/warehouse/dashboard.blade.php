@@ -217,6 +217,9 @@
                                                     <span class="badge bg-{{ $reqBadge }}">
                                                         {{ __(\App\Models\StockRequisition::$statuses[$req->status] ?? $req->status) }}
                                                     </span>
+                                                    @if (in_array($req->status, ['submitted', 'pending'], true) && $req->stock_ready_notified_at)
+                                                        <span class="badge bg-success ms-1">{{ __('ของเข้าแล้ว รอพิจารณา') }}</span>
+                                                    @endif
                                                 </td>
                                                 <td class="text-end">
                                                     <a href="{{ route('stock-requisition.show', encrypt($req->id)) }}" class="btn btn-outline-primary btn-sm">

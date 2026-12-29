@@ -160,9 +160,17 @@ class FinanceThreeWayMatchService
                 }
                 $lockedGr->three_way_match_status = 'on_hold';
                 $lockedGr->hold_reason = $reason;
+                $lockedGr->items_checked_by = null;
+                $lockedGr->items_checked_at = null;
             } else {
+                $itemsChecked = filter_var($data['items_checked'] ?? false, FILTER_VALIDATE_BOOLEAN);
+                if (!$itemsChecked) {
+                    throw new InvalidArgumentException(__('กรุณาตรวจรายการและจำนวน แล้วติ๊กยืนยันก่อน'));
+                }
                 $lockedGr->three_way_match_status = 'matched';
                 $lockedGr->hold_reason = null;
+                $lockedGr->items_checked_by = $userId;
+                $lockedGr->items_checked_at = now();
             }
 
             $lockedGr->save();
@@ -222,6 +230,8 @@ class FinanceThreeWayMatchService
             $lockedGr->invoice_amount = round((float) $data['invoice_amount'], 2);
             $lockedGr->three_way_match_status = 'pending';
             $lockedGr->hold_reason = null;
+            $lockedGr->items_checked_by = null;
+            $lockedGr->items_checked_at = null;
             if (array_key_exists('finance_notes', $data) && $data['finance_notes'] !== null && trim((string) $data['finance_notes']) !== '') {
                 $lockedGr->finance_notes = $data['finance_notes'];
             }
@@ -247,13 +257,16 @@ class FinanceThreeWayMatchService
     }
 
     /**
-     * PO ฉุกเฉินรับของก่อนได้ แต่ต้องอนุมัติย้อนหลังก่อนตั้งหนี้หรือจ่ายเงิน
+     * PO ฉุกเฉินรับของก่อนได้ แต่ต้องอนุมัติย้อนหลังก่อน และ PO ต้องปิดแล้วจึงจะตั้งหนี้หรือจ่ายเงินได้ (ข้อ 3)
      */
     protected function assertPurchaseOrderApproved(GoodsReceipt $gr): void
     {
         $po = $gr->purchaseOrder;
         if ($po && ($po->status === 'emergency_pending_approval' || ($po->is_emergency && empty($po->emergency_approved_by)))) {
             throw new InvalidArgumentException(__('ใบสั่งซื้อฉุกเฉินต้องได้รับอนุมัติก่อนตั้งหนี้หรือจ่ายเงิน'));
+        }
+        if ($po && $po->status !== 'closed') {
+            throw new InvalidArgumentException(__('ต้องรับของครบและปิดใบสั่งซื้อก่อนตั้งหนี้หรือจ่ายเงิน'));
         }
     }
 

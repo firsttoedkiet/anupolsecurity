@@ -77,6 +77,12 @@ class ProcurementNotifier
         }
     }
 
+    /** ข้อ 3: แจ้งการเงินเมื่อใบสั่งซื้อปิดแล้ว (รับครบหรือปิดไม่ครบ) เพื่อให้ตั้งหนี้หรือจ่ายเงินได้ */
+    public function orderClosedForPayment(PurchaseOrder $po): void
+    {
+        $this->toPermission($po, 'verify 3way match', 'ใบสั่งซื้อปิดแล้ว จ่ายเงินได้', 'ปิดใบสั่งซื้อแล้ว สามารถตั้งหนี้หรือยืนยันการจ่ายเงินให้ผู้ขายได้');
+    }
+
     private function toPermission(PurchaseRequest|PurchaseOrder $doc, string $permission, string $title, string $text): void
     {
         [$number, $url, $type] = $this->describe($doc);

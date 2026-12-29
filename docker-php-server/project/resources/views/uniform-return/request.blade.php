@@ -18,7 +18,7 @@
                 @if ($history->isEmpty())
                     <div class="card-body text-muted">{{ __('ไม่พบชุดที่คุณเคยเบิก ถ้าได้รับชุดก่อนเริ่มใช้ระบบ กรุณาติดต่อคลัง') }}</div>
                 @else
-                    <form method="POST" action="{{ route('uniform-return.request-submit') }}">
+                    <form method="POST" action="{{ route('uniform-return.request-submit') }}" enctype="multipart/form-data">
                         @csrf
                         <div class="card-body">
                             <div class="mb-3">
@@ -35,9 +35,14 @@
                                 <label for="quantity" class="form-label">{{ __('จำนวนที่คืน') }} <span class="text-danger">*</span></label>
                                 <input type="number" name="quantity" id="quantity" min="1" class="form-control" value="{{ old('quantity', 1) }}" required>
                             </div>
-                            <div>
+                            <div class="mb-3">
                                 <label for="notes" class="form-label">{{ __('หมายเหตุ') }}</label>
                                 <textarea name="notes" id="notes" rows="2" class="form-control" maxlength="2000">{{ old('notes') }}</textarea>
+                            </div>
+                            <div>
+                                <label for="photos" class="form-label">{{ __('แนบรูปชุด (ไม่บังคับ สูงสุด 5 รูป)') }}</label>
+                                <input type="file" name="photos[]" id="photos" class="form-control" accept=".jpg,.jpeg,.png,.webp" multiple>
+                                <div class="form-text">{{ __('รองรับไฟล์ jpg, jpeg, png, webp ขนาดไม่เกิน 5 MB ต่อรูป') }}</div>
                             </div>
                         </div>
                         <div class="card-footer d-flex justify-content-end gap-2">

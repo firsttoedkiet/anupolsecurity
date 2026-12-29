@@ -52,6 +52,9 @@
                             <span class="badge bg-{{ $reqStatusBadge }}">
                                 {{ __(\App\Models\StockRequisition::$statuses[$req->status] ?? $req->status) }}
                             </span>
+                            @if (in_array($req->status, ['submitted', 'pending'], true) && $req->stock_ready_notified_at)
+                                <span class="badge bg-success ms-1">{{ __('ของเข้าแล้ว รอพิจารณา') }}</span>
+                            @endif
                         </div>
                         <div class="col-auto">
                             @if ($access->canEdit(Auth::user(), $req))

@@ -220,6 +220,7 @@ class WarehouseRound1GapFixTest extends TestCase
                 'invoice_no' => 'INV-VAT-5350',
                 'invoice_amount' => 5350.00,
                 'action' => 'match',
+                'items_checked' => true,
             ], $maker->id);
             $this->assertSame('matched', $matched->three_way_match_status);
         } finally {
@@ -287,10 +288,21 @@ class WarehouseRound1GapFixTest extends TestCase
             $this->assertSame('sent_back', $discrepancy->approval_status);
             $this->assertSame(0, (int) StockItem::findOrFail($secondHandId)->quantity);
 
-            // Resubmit with changed refund_rate -> resets employee_agreed -> re-agree -> Approve -> Re-intake -> Finance payout
-            $resubmitted = $svc->resubmitBuyback($discrepancy, ['refund_rate' => 0.4, 'resale_price' => 200]);
+            // ข้อ 16: Employee resubmits -> requested -> Warehouse re-inspects with 0.4 rate -> Employee re-agrees -> Approve -> Re-intake -> Finance payout
+            $resubmitted = $svc->resubmitBuyback($discrepancy, ['quantity' => 2], 1);
+            $this->assertSame('requested', $resubmitted->approval_status);
             $this->assertNull($resubmitted->employee_agreed);
-            $reagreed = $svc->recordEmployeeAgreement($resubmitted, true, 'Employee agreed to revised 40% rate');
+            $reinspected = $svc->submitBuybackRequest([
+                'guard_user_id' => 1,
+                'stock_item_id' => $source->id,
+                'quantity' => 2,
+                'months_worked' => 6,
+                'returned_at' => now()->toDateString(),
+                'condition_status' => 'usable',
+                'refund_rate' => 0.4,
+                'resale_price' => 200,
+            ], 1, 10, $resubmitted);
+            $reagreed = $svc->recordEmployeeAgreement($reinspected, true, 'Employee agreed to revised 40% rate');
             $reapproved = $svc->approveBuyback($reagreed, 20);
             $reintaken = $svc->warehouseIntake($reapproved, 30, 2, 'usable');
             $this->assertSame(2, (int) StockItem::findOrFail($reintaken->second_hand_stock_item_id)->quantity);
@@ -448,6 +460,7 @@ class WarehouseRound1GapFixTest extends TestCase
                 'invoice_no' => 'INV-R2-3000',
                 'invoice_amount' => 3000.00,
                 'action' => 'match',
+                'items_checked' => true,
             ], $actorId);
             $this->assertSame('matched', $matched->three_way_match_status);
 
@@ -519,19 +532,31 @@ class WarehouseRound1GapFixTest extends TestCase
             }
 
             $sentBack = $svc->sendBackBuyback($agreed, 20, 'Lower refund rate to 0.4');
-            $resubmitted = $svc->resubmitBuyback($sentBack, ['refund_rate' => 0.4, 'resale_price' => 180]);
+            $resubmitted = $svc->resubmitBuyback($sentBack, ['quantity' => 2], 55);
+            $this->assertSame('requested', $resubmitted->approval_status);
             $this->assertNull($resubmitted->employee_agreed);
             $this->assertNull($resubmitted->employee_agreed_at);
 
+            $reinspected = $svc->submitBuybackRequest([
+                'guard_user_id' => 55,
+                'stock_item_id' => $source->id,
+                'quantity' => 2,
+                'months_worked' => 6,
+                'returned_at' => now()->toDateString(),
+                'condition_status' => 'usable',
+                'refund_rate' => 0.4,
+                'resale_price' => 180,
+            ], 1, 10, $resubmitted);
+
             // Approval blocked until employee re-confirms revised buyback amount
             try {
-                $svc->approveBuyback($resubmitted, 20);
-                $this->fail('Expected approveBuyback() to fail after refund_rate change resets employee_agreed');
+                $svc->approveBuyback($reinspected, 20);
+                $this->fail('Expected approveBuyback() to fail after re-inspection resets employee_agreed');
             } catch (InvalidArgumentException $e) {
-                $this->assertSame('pending', $resubmitted->fresh()->approval_status);
+                $this->assertSame('pending', $reinspected->fresh()->approval_status);
             }
 
-            $reagreed = $svc->recordEmployeeAgreement($resubmitted, true, 'Re-confirmed at 40%');
+            $reagreed = $svc->recordEmployeeAgreement($reinspected, true, 'Re-confirmed at 40%');
             $approved = $svc->approveBuyback($reagreed, 20);
             $this->assertSame('approved', $approved->approval_status);
         } finally {

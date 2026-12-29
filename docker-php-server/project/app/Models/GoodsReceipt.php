@@ -35,6 +35,8 @@ class GoodsReceipt extends Model
         'paid_at',
         'verified_by',
         'verified_at',
+        'items_checked_by',
+        'items_checked_at',
         'finance_notes',
         'vendor_replacement_status',
         'vendor_replacement_notes',
@@ -51,6 +53,8 @@ class GoodsReceipt extends Model
         'paid_at' => 'datetime',
         'verified_at' => 'datetime',
         'verified_by' => 'integer',
+        'items_checked_by' => 'integer',
+        'items_checked_at' => 'datetime',
         'vendor_reshipped_at' => 'datetime',
         'parent_gr_id' => 'integer',
     ];
@@ -100,6 +104,11 @@ class GoodsReceipt extends Model
     public function verifier()
     {
         return $this->belongsTo(User::class, 'verified_by');
+    }
+
+    public function itemsCheckedBy()
+    {
+        return $this->belongsTo(User::class, 'items_checked_by');
     }
 
     public function parentReceipt()

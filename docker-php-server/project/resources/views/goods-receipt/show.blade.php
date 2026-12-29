@@ -388,6 +388,30 @@
                                 @if ($canVerifyFinance)
                                 <div class="wh-3way-form-box">
                                     <h6 class="fw-bold mb-3">{{ __('บันทึกผลตรวจเอกสาร') }}</h6>
+                                    @if ($gr->items->isNotEmpty())
+                                        <div class="table-responsive mb-3">
+                                            <table class="table table-sm table-bordered mb-0">
+                                                <thead class="table-light">
+                                                    <tr>
+                                                        <th>{{ __('สินค้า') }}</th>
+                                                        <th class="text-end">{{ __('จำนวนสั่ง') }}</th>
+                                                        <th class="text-end">{{ __('จำนวนผ่านตรวจรับ') }}</th>
+                                                        <th class="text-end">{{ __('ราคาต่อหน่วย') }}</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach ($gr->items as $grLine)
+                                                        <tr>
+                                                            <td>{{ $grLine->item_name }}</td>
+                                                            <td class="text-end wh-num">{{ number_format((float) ($grLine->order_quantity ?? $grLine->ordered_qty ?? 0), 2) }}</td>
+                                                            <td class="text-end wh-num">{{ number_format((float) $grLine->received_quantity, 2) }}</td>
+                                                            <td class="text-end wh-num">{{ number_format((float) $grLine->unit_price, 2) }}</td>
+                                                        </tr>
+                                                    @endforeach
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    @endif
                                     <form method="POST" action="{{ route('goods-receipt.3way-match', $gr->id) }}" id="gr-3way-match-form">
                                         @csrf
                                         <div class="row g-3">
@@ -402,6 +426,14 @@
                                             <div class="col-md-4">
                                                 <label for="gr_finance_notes" class="form-label">{{ __('หมายเหตุการเงิน') }}</label>
                                                 <input type="text" class="form-control" id="gr_finance_notes" name="finance_notes" value="{{ old('finance_notes', $gr->finance_notes) }}" placeholder="{{ __('ระบุรายละเอียดเพิ่มเติม (ถ้ามี)') }}">
+                                            </div>
+                                            <div class="col-12">
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="checkbox" id="gr_items_checked" name="items_checked" value="1" @checked(old('items_checked'))>
+                                                    <label class="form-check-label" for="gr_items_checked">
+                                                        {{ __('ตรวจรายการและจำนวนในใบแจ้งหนี้ตรงกับใบสั่งซื้อและใบรับของแล้ว') }}
+                                                    </label>
+                                                </div>
                                             </div>
                                             <div class="col-12 d-none" id="gr-hold-reason-wrap">
                                                 <label for="gr_hold_reason" class="form-label">{{ __('เหตุผลการพักการจ่าย (แจ้งจัดซื้อตรวจสอบ)') }} <span class="text-danger">*</span></label>
@@ -465,7 +497,12 @@
                                     </div>
                                 @endif
                             @elseif ($matchStatus === 'matched' && $paymentStatus === 'unpaid')
-                                @if (!$canVerifyFinance)
+                                @if ($gr->purchaseOrder && $gr->purchaseOrder->status !== 'closed')
+                                    <div class="alert alert-warning mb-0 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                        <span><i class="ti ti-clock me-1"></i>{{ __('รอรับครบและปิดใบสั่งซื้อ') }}</span>
+                                        <a href="{{ route('purchase-order.show', encrypt($gr->purchaseOrder->id)) }}" class="btn btn-outline-primary btn-sm">{{ __('เปิดใบสั่งซื้อ') }} {{ $gr->purchaseOrder->reference_no }}</a>
+                                    </div>
+                                @elseif (!$canVerifyFinance)
                                     <div class="alert alert-light border mb-0 text-muted small">
                                         <i class="ti ti-lock me-1"></i>{{ __('รอฝ่ายการเงินดำเนินการบันทึกเจ้าหนี้ / ชำระเงิน') }}
                                     </div>
@@ -522,7 +559,12 @@
                                         {{ __('วันครบกำหนดชำระ') }}: <strong class="wh-num">{{ $gr->ap_due_date ? \Carbon\Carbon::parse($gr->ap_due_date)->format('d/m/Y') : '-' }}</strong>
                                     </div>
                                 </div>
-                                @if ($canVerifyFinance)
+                                @if ($gr->purchaseOrder && $gr->purchaseOrder->status !== 'closed')
+                                    <div class="alert alert-warning mb-0 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                        <span><i class="ti ti-clock me-1"></i>{{ __('รอรับครบและปิดใบสั่งซื้อ') }}</span>
+                                        <a href="{{ route('purchase-order.show', encrypt($gr->purchaseOrder->id)) }}" class="btn btn-outline-primary btn-sm">{{ __('เปิดใบสั่งซื้อ') }} {{ $gr->purchaseOrder->reference_no }}</a>
+                                    </div>
+                                @elseif ($canVerifyFinance)
                                 <div class="wh-3way-form-box">
                                     <h6 class="fw-bold mb-3">{{ __('แนบหลักฐานการชำระเงินและปิดยอดเจ้าหนี้') }}</h6>
                                     <form method="POST" action="{{ route('goods-receipt.confirm-payment', $gr->id) }}" enctype="multipart/form-data">

@@ -44,7 +44,7 @@
                                         <td>{{ btDate($count->count_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>{{ $count->warehouseKeeper?->name ?? '-' }}</td>
                                         <td>{{ $count->counter?->name ?? '-' }}</td>
-                                        <td>{{ $count->verifier?->name ?? '-' }}</td>
+                                        <td>{{ $count->verifier?->name ?? ($count->status === 'verified' ? __('ไม่ต้องตรวจซ้ำ (นับตรง)') : '-') }}</td>
                                         <td>
                                             @php
                                                 $badge = match($count->status) {

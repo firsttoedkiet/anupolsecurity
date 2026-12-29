@@ -46,6 +46,7 @@ class StockRequisition extends Model
         'payroll_deduction_status',
         'disbursed_by',
         'disbursed_at',
+        'stock_ready_notified_at',
         'received_by',
         'received_at',
         'recorded_by',
@@ -92,6 +93,7 @@ class StockRequisition extends Model
         'discrepancy_received_items' => 'array',
         'discrepancy_notified_at' => 'datetime',
         'disbursed_at' => 'datetime',
+        'stock_ready_notified_at' => 'datetime',
         'received_at' => 'datetime',
         'recorded_at' => 'datetime',
         'rejected_at' => 'datetime',
@@ -148,7 +150,7 @@ class StockRequisition extends Model
         foreach ([
             'head_approved_by', 'head_approved_at', 'head_signature', 'head_approval_note',
             'executive_approved_by', 'executive_approved_at', 'executive_signature', 'executive_approval_note',
-            'approved_by', 'approved_at',
+            'approved_by', 'approved_at', 'stock_ready_notified_at',
         ] as $column) {
             $this->setAttribute($column, null);
         }

@@ -9,6 +9,7 @@ use App\Services\Warehouse\WarehouseNotifier;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 
 class UniformReturnService
@@ -183,8 +184,9 @@ class UniformReturnService
      * Flow 03: Submit buyback inspection (usable -> pending approval, or rejected -> closed with no credit).
      *
      * @param array<string, mixed> $data
+     * @param array<int, UploadedFile> $photos
      */
-    public function submitBuybackRequest(array $data, int $parentId, int $proposedBy, ?UniformReturn $request = null): UniformReturn
+    public function submitBuybackRequest(array $data, int $parentId, int $proposedBy, ?UniformReturn $request = null, array $photos = []): UniformReturn
     {
         if ($request) {
             // ผู้ขายคืนและใบเบิกอ้างอิงมาจากคำขอของพนักงาน แก้ไม่ได้
@@ -207,80 +209,96 @@ class UniformReturnService
             throw new InvalidArgumentException(__('อายุงานไม่ถึงเกณฑ์รับคืนชุด (ขั้นต่ำ :months เดือน)', ['months' => $minMonths]));
         }
 
-        return DB::transaction(function () use ($data, $parentId, $proposedBy, $quantity, $conditionStatus, $monthsWorked, $request) {
-            $lockedRequest = $request ? UniformReturn::lockForUpdate()->findOrFail($request->id) : null;
-            if ($lockedRequest && $lockedRequest->approval_status !== 'requested') {
-                throw new InvalidArgumentException(__('คำขอนี้ตรวจสภาพไปแล้ว'));
-            }
-            if ($lockedRequest && (int) $lockedRequest->guard_user_id === $proposedBy) {
-                throw new InvalidArgumentException(__('ผู้ขอขายคืนตรวจสภาพชุดของตนเองไม่ได้'));
-            }
-            $sourceItem = StockItem::where('parent_id', $parentId)->findOrFail((int) $data['stock_item_id']);
-            $originalPrice = isset($data['original_price']) && $data['original_price'] !== '' && $data['original_price'] !== null
-                ? (float) $data['original_price']
-                : ($sourceItem->effectiveGuardDeductPrice() > 0 ? $sourceItem->effectiveGuardDeductPrice() : (float) $sourceItem->unit_price);
+        $newPhotoPaths = [];
+        try {
+            return DB::transaction(function () use ($data, $parentId, $proposedBy, $quantity, $conditionStatus, $monthsWorked, $request, $photos, &$newPhotoPaths) {
+                $lockedRequest = $request ? UniformReturn::lockForUpdate()->findOrFail($request->id) : null;
+                if ($lockedRequest && $lockedRequest->approval_status !== 'requested') {
+                    throw new InvalidArgumentException(__('คำขอนี้ตรวจสภาพไปแล้ว'));
+                }
+                if ($lockedRequest && (int) $lockedRequest->guard_user_id === $proposedBy) {
+                    throw new InvalidArgumentException(__('ผู้ขอขายคืนตรวจสภาพชุดของตนเองไม่ได้'));
+                }
+                $sourceItem = StockItem::where('parent_id', $parentId)->findOrFail((int) $data['stock_item_id']);
+                $originalPrice = isset($data['original_price']) && $data['original_price'] !== '' && $data['original_price'] !== null
+                    ? (float) $data['original_price']
+                    : ($sourceItem->effectiveGuardDeductPrice() > 0 ? $sourceItem->effectiveGuardDeductPrice() : (float) $sourceItem->unit_price);
 
-            $refundRate = isset($data['refund_rate']) && $data['refund_rate'] !== '' && $data['refund_rate'] !== null
-                ? (float) $data['refund_rate']
-                : (float) config('warehouse.uniform_refund_rate', 0.5);
+                $refundRate = isset($data['refund_rate']) && $data['refund_rate'] !== '' && $data['refund_rate'] !== null
+                    ? (float) $data['refund_rate']
+                    : (float) config('warehouse.uniform_refund_rate', 0.5);
 
-            $refundAmount = $conditionStatus === 'usable' ? round($originalPrice * $quantity * $refundRate, 2) : 0.0;
-            $resalePrice = isset($data['resale_price']) && $data['resale_price'] !== ''
-                ? (float) $data['resale_price']
-                : round($originalPrice * (float) config('warehouse.second_hand_price_rate', 0.5), 2);
+                $refundAmount = $conditionStatus === 'usable' ? round($originalPrice * $quantity * $refundRate, 2) : 0.0;
+                $resalePrice = isset($data['resale_price']) && $data['resale_price'] !== ''
+                    ? (float) $data['resale_price']
+                    : round($originalPrice * (float) config('warehouse.second_hand_price_rate', 0.5), 2);
 
-            $this->assertWithinIssuedQuantity($data, $sourceItem, $quantity, $parentId, $lockedRequest?->id);
+                $this->assertWithinIssuedQuantity($data, $sourceItem, $quantity, $parentId, $lockedRequest?->id);
 
-            $attributes = [
-                'guard_user_id' => (int) $data['guard_user_id'],
-                'source_requisition_id' => !empty($data['source_requisition_id']) ? (int) $data['source_requisition_id'] : null,
-                'stock_item_id' => $sourceItem->id,
-                'second_hand_stock_item_id' => null,
-                'quantity' => $quantity,
-                'condition_status' => $conditionStatus,
-                'rejection_reason' => $conditionStatus === 'rejected' ? ($data['rejection_reason'] ?? null) : null,
-                'disposition_notes' => $data['disposition_notes'] ?? null,
-                'months_worked' => $monthsWorked,
-                'original_price' => $originalPrice,
-                'refund_rate' => $refundRate,
-                'refund_amount' => $refundAmount,
-                'credit_amount' => 0,
-                'resale_price' => $resalePrice,
-                'repair_cost' => (float) ($data['repair_cost'] ?? 0),
-                'accounting_status' => 'pending_accounting',
-                'approval_status' => $conditionStatus === 'usable' ? 'pending' : 'rejected',
-                'item_return_status' => $conditionStatus === 'usable' ? null : 'pending',
-                'proposed_by' => $proposedBy,
-                'returned_at' => $data['returned_at'] ?? now()->toDateString(),
-                'notes' => $data['notes'] ?? null,
-            ];
-            if ($lockedRequest) {
-                $lockedRequest->update($attributes);
-                $return = $lockedRequest;
-            } else {
-                $return = UniformReturn::create($attributes + [
-                    'parent_id' => $parentId,
-                    'return_no' => UniformReturn::generateReturnNo($parentId),
-                    'created_by' => $proposedBy,
-                ]);
-            }
+                $existingPhotos = is_array($lockedRequest?->photo_paths) ? $lockedRequest->photo_paths : [];
+                $mergedPhotos = $this->storeUploadedPhotos($photos, $existingPhotos, $newPhotoPaths);
 
-            if ($conditionStatus === 'usable') {
-                $this->notifyOffer($return);
-            } else {
-                $this->notifyEmployee($return, 'ชุดที่ขอขายคืนไม่ผ่านการตรวจ', 'ไม่ผ่านการตรวจ เหตุผล: ' . $return->rejection_reason . ' กรุณารับชุดคืนจากคลัง');
-            }
+                $attributes = [
+                    'guard_user_id' => (int) $data['guard_user_id'],
+                    'source_requisition_id' => !empty($data['source_requisition_id']) ? (int) $data['source_requisition_id'] : null,
+                    'stock_item_id' => $sourceItem->id,
+                    'second_hand_stock_item_id' => null,
+                    'quantity' => $quantity,
+                    'condition_status' => $conditionStatus,
+                    'rejection_reason' => $conditionStatus === 'rejected' ? ($data['rejection_reason'] ?? null) : null,
+                    'disposition_notes' => $data['disposition_notes'] ?? null,
+                    'months_worked' => $monthsWorked,
+                    'original_price' => $originalPrice,
+                    'refund_rate' => $refundRate,
+                    'refund_amount' => $refundAmount,
+                    'credit_amount' => 0,
+                    'resale_price' => $resalePrice,
+                    'repair_cost' => (float) ($data['repair_cost'] ?? 0),
+                    'accounting_status' => 'pending_accounting',
+                    'approval_status' => $conditionStatus === 'usable' ? 'pending' : 'rejected',
+                    'item_return_status' => $conditionStatus === 'usable' ? null : 'pending',
+                    'proposed_by' => $proposedBy,
+                    'revised_by' => null,
+                    'sendback_reason' => null,
+                    'returned_at' => $data['returned_at'] ?? now()->toDateString(),
+                    'notes' => $data['notes'] ?? ($lockedRequest?->notes),
+                ];
+                if (Schema::hasColumn('uniform_returns', 'photo_paths')) {
+                    $attributes['photo_paths'] = $mergedPhotos !== [] ? $mergedPhotos : null;
+                }
+                if ($lockedRequest) {
+                    $this->resetEmployeeAgreement($lockedRequest);
+                    $lockedRequest->update($attributes);
+                    $return = $lockedRequest;
+                } else {
+                    $return = UniformReturn::create($attributes + [
+                        'parent_id' => $parentId,
+                        'return_no' => UniformReturn::generateReturnNo($parentId),
+                        'created_by' => $proposedBy,
+                    ]);
+                }
 
-            return $return;
-        }, 3);
+                if ($conditionStatus === 'usable') {
+                    $this->notifyOffer($return);
+                } else {
+                    $this->notifyEmployee($return, 'ชุดที่ขอขายคืนไม่ผ่านการตรวจ', 'ไม่ผ่านการตรวจ เหตุผล: ' . $return->rejection_reason . ' กรุณารับชุดคืนจากคลัง');
+                }
+
+                return $return;
+            }, 3);
+        } catch (\Throwable $e) {
+            $this->cleanupUploadedPhotos($newPhotoPaths);
+            throw $e;
+        }
     }
 
     /**
      * Flow 03.2: พนักงานส่งคำขอขายคืนเอง คลังตรวจสภาพและตีราคาในขั้นถัดไป
      *
      * @param array<string, mixed> $data
+     * @param array<int, UploadedFile> $photos
      */
-    public function requestBuyback(array $data, int $parentId, int $employeeId): UniformReturn
+    public function requestBuyback(array $data, int $parentId, int $employeeId, array $photos = []): UniformReturn
     {
         $line = $this->getEmployeeRequisitionHistory($employeeId, $parentId)
             ->first(fn ($row) => $row['requisition_id'] === (int) $data['source_requisition_id'] && $row['stock_item_id'] === (int) $data['stock_item_id']);
@@ -292,34 +310,90 @@ class UniformReturnService
             throw new InvalidArgumentException(__('จำนวนที่รับคืนต้องมากกว่า 0'));
         }
 
-        return DB::transaction(function () use ($data, $parentId, $employeeId, $line, $quantity) {
-            $item = StockItem::where('parent_id', $parentId)->lockForUpdate()->findOrFail((int) $line['stock_item_id']);
-            $this->assertWithinIssuedQuantity(['guard_user_id' => $employeeId, 'source_requisition_id' => $line['requisition_id']], $item, $quantity, $parentId);
+        $newPhotoPaths = [];
+        try {
+            return DB::transaction(function () use ($data, $parentId, $employeeId, $line, $quantity, $photos, &$newPhotoPaths) {
+                $item = StockItem::where('parent_id', $parentId)->lockForUpdate()->findOrFail((int) $line['stock_item_id']);
+                $this->assertWithinIssuedQuantity(['guard_user_id' => $employeeId, 'source_requisition_id' => $line['requisition_id']], $item, $quantity, $parentId);
 
-            $return = UniformReturn::create([
-                'parent_id' => $parentId,
-                'return_no' => UniformReturn::generateReturnNo($parentId),
-                'guard_user_id' => $employeeId,
-                'source_requisition_id' => $line['requisition_id'],
-                'stock_item_id' => $item->id,
-                'quantity' => $quantity,
-                'condition_status' => 'usable',
-                'months_worked' => 0,
-                'original_price' => $line['original_price'],
-                'refund_rate' => (float) config('warehouse.uniform_refund_rate', 0.5),
-                'refund_amount' => 0,
-                'credit_amount' => 0,
-                'resale_price' => 0,
-                'accounting_status' => 'pending_accounting',
-                'approval_status' => 'requested',
-                'returned_at' => now()->toDateString(),
-                'created_by' => $employeeId,
-                'notes' => $data['notes'] ?? null,
-            ]);
-            $this->notifyPermission($return, 'manage stock', 'คำขอขายคืนชุดรอตรวจสภาพ', 'พนักงานขอขายคืน ' . $item->name . ' ' . $quantity . ' ชิ้น กรุณารับของและตรวจสภาพ');
+                $storedPhotos = $this->storeUploadedPhotos($photos, [], $newPhotoPaths);
 
-            return $return;
-        }, 3);
+                $attrs = [
+                    'parent_id' => $parentId,
+                    'return_no' => UniformReturn::generateReturnNo($parentId),
+                    'guard_user_id' => $employeeId,
+                    'source_requisition_id' => $line['requisition_id'],
+                    'stock_item_id' => $item->id,
+                    'quantity' => $quantity,
+                    'condition_status' => 'usable',
+                    'months_worked' => 0,
+                    'original_price' => $line['original_price'],
+                    'refund_rate' => (float) config('warehouse.uniform_refund_rate', 0.5),
+                    'refund_amount' => 0,
+                    'credit_amount' => 0,
+                    'resale_price' => 0,
+                    'accounting_status' => 'pending_accounting',
+                    'approval_status' => 'requested',
+                    'returned_at' => now()->toDateString(),
+                    'created_by' => $employeeId,
+                    'notes' => $data['notes'] ?? null,
+                ];
+                if (Schema::hasColumn('uniform_returns', 'photo_paths')) {
+                    $attrs['photo_paths'] = $storedPhotos !== [] ? $storedPhotos : null;
+                }
+
+                $return = UniformReturn::create($attrs);
+                $this->notifyPermission($return, 'manage stock', 'คำขอขายคืนชุดรอตรวจสภาพ', 'พนักงานขอขายคืน ' . $item->name . ' ' . $quantity . ' ชิ้น กรุณารับของและตรวจสภาพ');
+
+                return $return;
+            }, 3);
+        } catch (\Throwable $e) {
+            $this->cleanupUploadedPhotos($newPhotoPaths);
+            throw $e;
+        }
+    }
+
+    /**
+     * ข้อ 18: บันทึกรูปชุดที่อัปโหลดเพิ่ม (ไม่ทับรูปเดิม, สูงสุด 5 รูป, รูปละไม่เกิน 5 MB)
+     *
+     * @param  array<int, UploadedFile>  $photos
+     * @param  array<int, string>  $existing
+     * @param  array<int, string>  $newPathsOut
+     * @return array<int, string>
+     */
+    protected function storeUploadedPhotos(array $photos, array $existing, array &$newPathsOut): array
+    {
+        $validFiles = array_values(array_filter($photos, fn ($f) => $f instanceof UploadedFile));
+        if ($validFiles === []) {
+            return array_values($existing);
+        }
+        if (count($existing) + count($validFiles) > 5) {
+            throw new InvalidArgumentException(__('แนบรูปชุดได้ไม่เกิน 5 รูป'));
+        }
+        $allowedExt = ['jpg', 'jpeg', 'png', 'webp'];
+        $merged = array_values($existing);
+        foreach ($validFiles as $file) {
+            $ext = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: '');
+            if (!in_array($ext, $allowedExt, true)) {
+                throw new InvalidArgumentException(__('รองรับเฉพาะไฟล์รูปภาพ jpg, jpeg, png, webp'));
+            }
+            if ($file->getSize() !== false && $file->getSize() > 5 * 1024 * 1024) {
+                throw new InvalidArgumentException(__('ขนาดรูปภาพต้องไม่เกิน 5 MB ต่อรูป'));
+            }
+            $path = $file->store('warehouse/uniform_photos', 'public');
+            $newPathsOut[] = $path;
+            $merged[] = $path;
+        }
+
+        return $merged;
+    }
+
+    /** @param array<int, string> $paths */
+    protected function cleanupUploadedPhotos(array $paths): void
+    {
+        foreach ($paths as $path) {
+            Storage::disk('public')->delete($path);
+        }
     }
 
     protected function notifyOffer(UniformReturn $return): void
@@ -447,6 +521,7 @@ class UniformReturnService
             if ($missing !== []) {
                 $locked->approval_status = 'sent_back';
                 $locked->sendback_reason = __('ข้อมูลยังไม่ครบ: :fields', ['fields' => implode(', ', $missing)]);
+                $locked->notes = trim(($locked->notes ? $locked->notes . "\n" : '') . '[ส่งกลับแก้ไข: ' . $locked->sendback_reason . ']');
             } elseif ($agreed) {
                 $locked->approval_status = 'pending';
             } else {
@@ -458,7 +533,7 @@ class UniformReturnService
             }
             $locked->save();
             if ($missing !== []) {
-                $this->notifyUser((int) ($locked->proposed_by ?: $locked->created_by), $locked, 'คำขอรับซื้อคืนข้อมูลไม่ครบ', 'ยังส่งอนุมัติไม่ได้ ' . $locked->sendback_reason . ' กรุณาแก้ไขแล้วส่งใหม่');
+                $this->notifyEmployee($locked, 'คำขอรับซื้อคืนข้อมูลไม่ครบ', 'ยังส่งอนุมัติไม่ได้ ' . $locked->sendback_reason . ' กรุณาแก้ไขแล้วส่งใหม่');
             } elseif ($agreed) {
                 $this->notifyPermission($locked, 'approve uniform buyback', 'คำขอรับซื้อคืนรออนุมัติ', 'พนักงานตกลงขายคืนแล้ว กรุณาพิจารณาอนุมัติ');
             } else {
@@ -494,81 +569,97 @@ class UniformReturnService
 
             $locked->approval_status = 'sent_back';
             $locked->sendback_reason = $trimmed;
+            $locked->notes = trim(($locked->notes ? $locked->notes . "\n" : '') . '[หัวหน้าคลังส่งกลับแก้ไข] ' . $trimmed);
             $locked->save();
-            $this->notifyUser((int) ($locked->proposed_by ?: $locked->created_by), $locked, 'คำขอรับซื้อคืนถูกส่งกลับแก้ไข', 'ถูกส่งกลับแก้ไข เหตุผล: ' . $trimmed);
+            $this->notifyEmployee($locked, 'คำขอรับซื้อคืนถูกส่งกลับแก้ไข', 'ถูกส่งกลับแก้ไข เหตุผล: ' . $trimmed . ' กรุณาแก้ไขและส่งคำขอใหม่');
 
             return $locked->fresh(['guardUser', 'stockItem', 'secondHandStockItem']);
         }, 3);
     }
 
     /**
-     * Flow 03 Wave 6 Stage 3b: Warehouse updates valuation and resubmits a sent_back buyback.
+     * ข้อ 16: คำขอที่ถูกส่งกลับ พนักงานเจ้าของคำขอแก้ไขและส่งใหม่ → กลับไป requested ให้คลังตรวจสภาพและตีราคาใหม่ทุกครั้ง
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<int, UploadedFile>  $photos
      */
-    public function resubmitBuyback(UniformReturn $return, array $data, ?int $editorId = null): UniformReturn
+    public function resubmitBuyback(UniformReturn $return, array $data, ?int $editorId = null, array $photos = []): UniformReturn
     {
-        return DB::transaction(function () use ($return, $data, $editorId) {
-            $locked = UniformReturn::lockForUpdate()->findOrFail($return->id);
+        $newPhotoPaths = [];
+        try {
+            return DB::transaction(function () use ($return, $data, $editorId, $photos, &$newPhotoPaths) {
+                $locked = UniformReturn::lockForUpdate()->findOrFail($return->id);
 
-            if ($locked->approval_status !== 'sent_back') {
-                throw new InvalidArgumentException(__('สามารถส่งอนุมัติใหม่ได้เฉพาะรายการที่ถูกส่งกลับแก้ไขเท่านั้น'));
-            }
+                if ($locked->approval_status !== 'sent_back') {
+                    throw new InvalidArgumentException(__('สามารถส่งคำขอใหม่ได้เฉพาะรายการที่ถูกส่งกลับแก้ไขเท่านั้น'));
+                }
 
-            $originalRate = round((float) $locked->refund_rate, 4);
-            $originalRefundAmount = round((float) $locked->refund_amount, 2);
+                if ($editorId === null || $editorId !== (int) $locked->guard_user_id) {
+                    throw new InvalidArgumentException(__('เฉพาะพนักงานเจ้าของคำขอเท่านั้นที่สามารถแก้ไขและส่งคำขอขายคืนใหม่ได้'));
+                }
 
-            $originalQuantity = (int) $locked->quantity;
-            if (isset($data['original_price']) && $data['original_price'] !== '') {
-                $locked->original_price = (float) $data['original_price'];
-                $locked->refund_amount = round((float) $locked->original_price * (int) $locked->quantity * (float) $locked->refund_rate, 2);
-            }
-            if (isset($data['quantity']) && $data['quantity'] !== '') {
-                if ((int) $data['quantity'] < 1) {
+                $newQty = isset($data['quantity']) && $data['quantity'] !== '' && $data['quantity'] !== null
+                    ? (int) $data['quantity']
+                    : (int) $locked->quantity;
+                if ($newQty < 1) {
                     throw new InvalidArgumentException(__('จำนวนที่รับคืนต้องมากกว่า 0'));
                 }
+
                 $sourceItem = $locked->stockItem;
-                if ($sourceItem && (int) $data['quantity'] > $originalQuantity) {
-                    $this->assertWithinIssuedQuantity($locked->only(['guard_user_id', 'source_requisition_id']), $sourceItem, (int) $data['quantity'], (int) $locked->parent_id, (int) $locked->id);
+                if ($sourceItem) {
+                    $this->assertWithinIssuedQuantity(
+                        $locked->only(['guard_user_id', 'source_requisition_id']),
+                        $sourceItem,
+                        $newQty,
+                        (int) $locked->parent_id,
+                        (int) $locked->id
+                    );
                 }
-                $locked->quantity = (int) $data['quantity'];
-                $locked->refund_amount = round((float) $locked->original_price * (int) $locked->quantity * (float) $locked->refund_rate, 2);
-            }
-            if (isset($data['refund_rate']) && $data['refund_rate'] !== '' && $data['refund_rate'] !== null) {
-                $locked->refund_rate = (float) $data['refund_rate'];
-                $locked->refund_amount = round((float) $locked->original_price * (int) $locked->quantity * (float) $locked->refund_rate, 2);
-            }
-            if (isset($data['refund_amount']) && $data['refund_amount'] !== '' && $data['refund_amount'] !== null) {
-                $locked->refund_amount = round((float) $data['refund_amount'], 2);
-            }
-            if (isset($data['resale_price']) && $data['resale_price'] !== '' && $data['resale_price'] !== null) {
-                $locked->resale_price = (float) $data['resale_price'];
-            }
-            if (array_key_exists('notes', $data) && $data['notes'] !== null) {
-                $locked->notes = trim((string) $data['notes']);
-            }
 
-            $missing = $this->missingApprovalData($locked);
-            if ($missing !== []) {
-                throw new InvalidArgumentException(__('ข้อมูลยังไม่ครบ: :fields', ['fields' => implode(', ', $missing)]));
-            }
+                $locked->quantity = $newQty;
+                if (array_key_exists('notes', $data) && $data['notes'] !== null) {
+                    $trimmedNotes = trim((string) $data['notes']);
+                    if ($trimmedNotes !== '') {
+                        $locked->notes = trim(($locked->notes ? $locked->notes . "\n" : '') . '[พนักงานแก้ไขส่งใหม่] ' . $trimmedNotes);
+                    }
+                }
+                if ($locked->sendback_reason && !str_contains((string) $locked->notes, (string) $locked->sendback_reason)) {
+                    $locked->notes = trim(($locked->notes ? $locked->notes . "\n" : '') . '[ประวัติส่งกลับ] ' . $locked->sendback_reason);
+                }
 
-            $rateChanged = abs(round((float) $locked->refund_rate, 4) - $originalRate) > 0.00001;
-            $amountChanged = abs(round((float) $locked->refund_amount, 2) - $originalRefundAmount) > 0.009;
-            if ($rateChanged || $amountChanged || $originalQuantity !== (int) $locked->quantity) {
+                if (Schema::hasColumn('uniform_returns', 'photo_paths') && $photos !== []) {
+                    $existingPhotos = is_array($locked->photo_paths) ? $locked->photo_paths : [];
+                    $locked->photo_paths = $this->storeUploadedPhotos($photos, $existingPhotos, $newPhotoPaths);
+                }
+
                 $this->resetEmployeeAgreement($locked);
-            }
+                $locked->approval_status = 'requested';
+                $locked->sendback_reason = null;
+                $locked->approved_by = null;
+                $locked->approved_at = null;
+                $locked->approval_signature = null;
+                $locked->credit_amount = 0;
+                $locked->intake_counted_qty = null;
+                $locked->intake_condition = null;
+                $locked->warehouse_verified_by = null;
+                $locked->warehouse_verified_at = null;
+                $locked->revised_by = null;
+                if (Schema::hasColumn('uniform_returns', 'warehouse_intake_status')) {
+                    $locked->warehouse_intake_status = 'pending_intake';
+                }
+                if (Schema::hasColumn('uniform_returns', 'finance_review_status')) {
+                    $locked->finance_review_status = 'pending';
+                }
+                $locked->save();
 
-            $locked->approval_status = 'pending';
-            $locked->sendback_reason = null;
-            $locked->revised_by = $editorId ?? $locked->revised_by;
-            $locked->save();
-            if ($locked->employee_agreed === true) {
-                $this->notifyPermission($locked, 'approve uniform buyback', 'คำขอรับซื้อคืนรออนุมัติ', 'แก้ไขและส่งใหม่แล้ว กรุณาพิจารณาอนุมัติ');
-            } else {
-                $this->notifyOffer($locked);
-            }
+                $this->notifyPermission($locked, 'manage stock', 'คำขอขายคืนชุดแก้ไขแล้ว รอตรวจสภาพใหม่', 'พนักงานแก้ไขคำขอและส่งใหม่แล้ว กรุณาตรวจสภาพและตีราคาใหม่');
 
-            return $locked->fresh(['guardUser', 'stockItem', 'secondHandStockItem']);
-        }, 3);
+                return $locked->fresh(['guardUser', 'stockItem', 'secondHandStockItem']);
+            }, 3);
+        } catch (\Throwable $e) {
+            $this->cleanupUploadedPhotos($newPhotoPaths);
+            throw $e;
+        }
     }
 
     /**
@@ -784,8 +875,8 @@ class UniformReturnService
 
             $locked->notes = trim(($locked->notes ? $locked->notes . "\n" : '') . ($returnToSentBack ? '[คลังแจ้งตรวจนับไม่ตรง] ' : '[แก้ผลต่างแล้ว รอตรวจนับอีกครั้ง] ') . $trimmed);
             $locked->save();
-            if ($returnToSentBack && (int) $locked->proposed_by !== $userId) {
-                $this->notifyUser((int) $locked->proposed_by, $locked, 'คำขอรับซื้อคืนถูกส่งกลับแก้ไข', 'คลังตรวจนับไม่ตรง เหตุผล: ' . $trimmed);
+            if ($returnToSentBack) {
+                $this->notifyEmployee($locked, 'คำขอรับซื้อคืนถูกส่งกลับแก้ไข', 'คลังตรวจนับไม่ตรง เหตุผล: ' . $trimmed . ' กรุณาแก้ไขและส่งคำขอใหม่');
             }
 
             return $locked->fresh(['guardUser', 'stockItem', 'secondHandStockItem']);

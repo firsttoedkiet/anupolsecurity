@@ -54,11 +54,11 @@
                         <span class="badge bg-{{ $badge }} ms-1">{{ $stockCount->statusLabel() }}</span>
                         @if ($stockCount->cutoff_at?->isFuture())
                             <span class="badge bg-info text-dark ms-1">{{ __('รอเวลาตัดยอด') }}</span>
-                        @elseif (!empty($stockCount->freeze_stock_movements) && !in_array($stockCount->status, ['verified', 'cancelled'], true) && !($stockCount->status === 'on_hold' && $stockCount->disbursement_issue))
+                        @elseif (!empty($stockCount->freeze_stock_movements) && in_array($stockCount->status, ['draft', 'recount', 'rejected'], true))
                             <span class="badge bg-dark ms-1">
-                                <i class="ti ti-snowflake me-1"></i>{{ __('ล็อกไม่ให้รับ–จ่ายของระหว่างนับ') }}
+                                <i class="ti ti-snowflake me-1"></i>{{ __('ล็อกไม่ให้รับ–จ่ายสินค้าที่กำลังนับ') }}
                             </span>
-                        @elseif (!empty($stockCount->freeze_stock_movements) && $stockCount->status === 'verified')
+                        @elseif (!empty($stockCount->freeze_stock_movements) && !in_array($stockCount->status, ['draft', 'recount', 'rejected', 'cancelled'], true))
                             <span class="badge bg-success-subtle text-success border border-success-subtle ms-1">
                                 <i class="ti ti-lock-open me-1"></i>{{ __('ปลดล็อกสต็อกแล้ว') }}
                             </span>
@@ -172,7 +172,7 @@
                         </div>
                         <div class="wh-kv-item">
                             <div class="wh-kv-label">{{ __('ผู้ยืนยันระดับ 2') }}</div>
-                            <div class="wh-kv-value">{{ $stockCount->verifier?->name ?? '-' }}</div>
+                            <div class="wh-kv-value">{{ $stockCount->verifier?->name ?? ($stockCount->status === 'verified' ? __('ไม่ต้องตรวจซ้ำ (นับตรง)') : '-') }}</div>
                         </div>
                         @if ($stockCount->approver)
                             <div class="wh-kv-item">

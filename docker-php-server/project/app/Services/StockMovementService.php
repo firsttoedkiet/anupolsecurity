@@ -60,7 +60,7 @@ class StockMovementService
         return DB::transaction(function () use ($stockItemId, $quantity, $note, $parentId, $createdBy, $goodsReceiptId, $reference, $occurredAt) {
             $item = $this->resolveStockItem($stockItemId, $parentId, true);
             $pid = $parentId ?? $item->parent_id;
-            $this->assertWarehouseNotFrozen((int) $item->warehouse_id, $pid);
+            $this->assertItemsNotFrozen([(int) $item->id], (int) $pid);
 
             $item->quantity += $quantity;
             $item->save();
@@ -111,7 +111,7 @@ class StockMovementService
         return DB::transaction(function () use ($stockItemId, $quantity, $note, $parentId, $createdBy, $stockRequisitionId, $reference, $occurredAt, $allowNegative, $approvedBy, $reason) {
             $item = $this->resolveStockItem($stockItemId, $parentId, true);
             $pid = $parentId ?? $item->parent_id;
-            $this->assertWarehouseNotFrozen((int) $item->warehouse_id, $pid);
+            $this->assertItemsNotFrozen([(int) $item->id], (int) $pid);
 
             $goingNegative = $item->quantity < $quantity;
             if ($goingNegative) {
@@ -188,8 +188,7 @@ class StockMovementService
             $item = $locked[(int) $sourceMeta->id];
             $toItem = $locked[(int) $toItemMeta->id];
 
-            $this->assertWarehouseNotFrozen((int) $item->warehouse_id, $pid);
-            $this->assertWarehouseNotFrozen((int) $toWarehouseId, $pid);
+            $this->assertItemsNotFrozen([(int) $item->id, (int) $toItem->id], (int) $pid);
 
             $this->validateStockAvailable($item, $quantity);
 
@@ -278,12 +277,18 @@ class StockMovementService
     }
 
     /**
-     * บล็อกความเคลื่อนไหวรับ/จ่าย/โอน หากคลังกำลังอยู่ในรอบตรวจนับที่เปิดระงับการรับ–จ่าย (freeze_stock_movements = true)
+     * ข้อ 20: บล็อกความเคลื่อนไหวรับ/จ่าย/โอน เฉพาะสินค้าที่อยู่ในใบนับซึ่งเปิดระงับและยังไม่ส่งผลนับ (draft/recount/rejected)
      *
+     * @param  array<int, int|null>  $stockItemIds
      * @throws InvalidArgumentException
      */
-    protected function assertWarehouseNotFrozen(int $warehouseId, ?int $parentId = null): void
+    protected function assertItemsNotFrozen(array $stockItemIds, ?int $parentId = null): void
     {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $stockItemIds))));
+        if ($ids === []) {
+            return;
+        }
+
         if (!array_key_exists('stock_counts.freeze_stock_movements', $this->columnExistsCache)) {
             $this->columnExistsCache['stock_counts.freeze_stock_movements'] =
                 Schema::hasTable('stock_counts') && Schema::hasColumn('stock_counts', 'freeze_stock_movements');
@@ -293,22 +298,28 @@ class StockMovementService
             return;
         }
 
-        $query = StockCount::where('warehouse_id', $warehouseId)
+        $query = StockCount::query()
             ->where('freeze_stock_movements', true)
             // เริ่มระงับเมื่อถึงเวลาตัดยอด ใบที่ตั้งเวลาไว้ล่วงหน้ายังรับ–จ่ายได้
             ->where(fn ($q) => $q->whereNull('cutoff_at')->orWhere('cutoff_at', '<=', now()))
-            ->whereNotIn('status', ['verified', 'cancelled'])
-            // Flow 04: ส่งกลับไปแก้ใบเบิกแล้ว คลังต้องรับ–จ่ายได้จนกว่าจะเริ่มนับใหม่
-            ->where(fn ($q) => $q->where('status', '!=', 'on_hold')->orWhere('disbursement_issue', false));
+            // ระงับเฉพาะช่วงที่ยังรอส่งผลนับ (draft / recount / rejected) พอส่งผลนับแล้วปล่อยทันที
+            ->whereIn('status', ['draft', 'recount', 'rejected'])
+            ->whereHas('items', fn ($q) => $q->whereIn('stock_item_id', $ids));
 
         if ($parentId !== null) {
             $query->where('parent_id', $parentId);
         }
 
-        $activeCount = $query->first(['id', 'count_no', 'status']);
+        $activeCount = $query->with(['items' => fn ($q) => $q->whereIn('stock_item_id', $ids)->with('stockItem')])
+            ->first(['id', 'count_no', 'status']);
+
         if ($activeCount) {
+            $frozenItemName = $activeCount->items->first()?->stockItem?->name ?? '-';
             throw new InvalidArgumentException(
-                __('ไม่สามารถเคลื่อนไหวสต็อกได้ เนื่องจากคลังนี้กำลังอยู่ในรอบตรวจนับที่ระงับการรับ–จ่าย') . ' (' . $activeCount->count_no . ')'
+                __('ไม่สามารถเคลื่อนไหวสินค้า :item ได้ เนื่องจากกำลังอยู่ในรอบตรวจนับที่ระงับการรับ–จ่าย (:count)', [
+                    'item' => $frozenItemName,
+                    'count' => $activeCount->count_no,
+                ])
             );
         }
     }
@@ -477,9 +488,6 @@ class StockMovementService
             }
 
             $this->assertItemsNotFrozen([$locked->stock_item_id, $locked->to_stock_item_id, $stockItemId], $parentId);
-            if ($toWarehouseId !== null) {
-                $this->assertWarehouseNotFrozen($toWarehouseId, $parentId);
-            }
             $this->reverseManualMovementEffects($locked);
 
             $newSource = $this->resolveStockItem($stockItemId, $parentId);
@@ -498,6 +506,7 @@ class StockMovementService
                     throw new InvalidArgumentException(__('คลังปลายทางต้องต่างจากคลังต้นทาง'));
                 }
                 $toItem = $this->findOrCreateStockItemInWarehouse($newSource, $toWarehouseId, $parentId);
+                $this->assertItemsNotFrozen([$toItem->id], $parentId);
                 $locked->to_warehouse_id = $toWarehouseId;
                 $locked->to_stock_item_id = $toItem->id;
             }
@@ -513,17 +522,6 @@ class StockMovementService
             $locked->timestamps = false;
             $locked->save();
         }, 3);
-    }
-
-    /**
-     * @param array<int, int|null> $stockItemIds
-     */
-    protected function assertItemsNotFrozen(array $stockItemIds, int $parentId): void
-    {
-        $warehouseIds = StockItem::whereIn('id', array_filter($stockItemIds))->whereNotNull('warehouse_id')->distinct()->pluck('warehouse_id');
-        foreach ($warehouseIds as $warehouseId) {
-            $this->assertWarehouseNotFrozen((int) $warehouseId, $parentId);
-        }
     }
 
     protected function reverseManualMovementEffects(StockMovement $m): void

@@ -255,6 +255,7 @@ class WarehouseWave5DashboardAnd3WayMatchTest extends TestCase
                 'invoice_no' => 'INV-REV-001',
                 'invoice_amount' => 5000.00,
                 'action' => 'match',
+                'items_checked' => true,
                 'finance_notes' => '3-Way Match passed',
             ], 1);
 
@@ -305,7 +306,7 @@ class WarehouseWave5DashboardAnd3WayMatchTest extends TestCase
                 'is_vat_applicable' => false,
                 'payment_term_type' => 'cod',
                 'credit_days' => null,
-                'status' => 'submitted',
+                'status' => 'closed',
                 'parent_id' => 1,
                 'created_by' => 1,
             ]);
@@ -352,6 +353,7 @@ class WarehouseWave5DashboardAnd3WayMatchTest extends TestCase
                 'invoice_no' => 'COD-INV-009',
                 'invoice_amount' => 1600.00,
                 'action' => 'match',
+                'items_checked' => true,
                 'finance_notes' => 'Matched net of 2 claimed vests',
             ], 1);
             $this->assertSame('matched', $matched->three_way_match_status);

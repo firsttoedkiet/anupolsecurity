@@ -5,7 +5,9 @@ namespace App\Services;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptItem;
 use App\Models\PurchaseOrder;
+use App\Models\StockItem;
 use App\Models\StockRequisition;
+use App\Services\Warehouse\ProcurementNotifier;
 use App\Services\Warehouse\WarehouseNotifier;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -23,9 +25,18 @@ class GoodsReceiptService
      *
      * @throws InvalidArgumentException
      */
+    /** @var array<int, int> */
+    private array $lastConfirmedItemIds = [];
+
+    /** @var array<int, int> */
+    private array $lastPreviousQuantities = [];
+
     public function confirmReceipt(GoodsReceipt $gr, int $userId): GoodsReceipt
     {
-        return DB::transaction(function () use ($gr, $userId) {
+        $this->lastConfirmedItemIds = [];
+        $this->lastPreviousQuantities = [];
+
+        $confirmedGr = DB::transaction(function () use ($gr, $userId) {
             // ล็อก PO ก่อนใบรับของเสมอ เพื่อให้ใบรับของสองใบของ PO เดียวกันยืนยันทีละใบ
             $lockedPo = $gr->purchase_order_id
                 ? PurchaseOrder::with('items')->lockForUpdate()->find($gr->purchase_order_id)
@@ -50,9 +61,14 @@ class GoodsReceiptService
             $sortedItems = $lockedGr->items->sortBy('stock_item_id')->values();
             foreach ($sortedItems as $gri) {
                 if ($gri->stock_item_id && $gri->received_quantity > 0) {
+                    $sid = (int) $gri->stock_item_id;
+                    if (!array_key_exists($sid, $this->lastPreviousQuantities)) {
+                        $this->lastPreviousQuantities[$sid] = (int) (StockItem::whereKey($sid)->value('quantity') ?? 0);
+                    }
+                    $this->lastConfirmedItemIds[] = $sid;
                     try {
                         $this->stockMovementService->receive(
-                            (int) $gri->stock_item_id,
+                            $sid,
                             (int) round($gri->received_quantity),
                             null,
                             (int) $lockedGr->parent_id,
@@ -114,6 +130,18 @@ class GoodsReceiptService
 
             return $lockedGr;
         }, 3);
+
+        // ข้อ 11: แจ้งหัวหน้าคลังเมื่อของเข้าครบสำหรับใบเบิกที่เคยค้างเพราะของไม่พอ (หลัง transaction สำเร็จ)
+        $receivedItemIds = array_values(array_unique($this->lastConfirmedItemIds));
+        if ($receivedItemIds !== []) {
+            app(StockRequisitionE2eService::class)->notifyReadyToReview(
+                (int) $confirmedGr->parent_id,
+                $receivedItemIds,
+                $this->lastPreviousQuantities
+            );
+        }
+
+        return $confirmedGr;
     }
 
     /**
@@ -221,6 +249,7 @@ class GoodsReceiptService
             $po->setAttribute('closed_by', $userId);
         }
         $po->save();
+        app(ProcurementNotifier::class)->orderClosedForPayment($po);
     }
 
     /**

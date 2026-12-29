@@ -171,6 +171,33 @@ class StockCountService
             $locked->variance_explained_at = null;
             $locked->disbursement_issue = false;
             $locked->faulty_requisition_id = null;
+
+            // ข้อ 19: ถ้านับครบทุกบรรทัดและตรงทุกรายการ (diff_qty == 0) ให้จบทันทีโดยไม่ต้องตรวจรอบสอง
+            $allCounted = $locked->items->isNotEmpty()
+                && $locked->items->every(fn ($it) => $it->counted_qty !== null);
+            $allMatched = $allCounted
+                && $locked->items->every(fn ($it) => (int) $it->diff_qty === 0);
+
+            if ($allMatched) {
+                $locked->status = 'verified';
+                $locked->verified_by = null;
+                $locked->verified_at = now();
+                $locked->save();
+
+                if ($locked->created_by) {
+                    app(WarehouseNotifier::class)->send(
+                        (int) $locked->created_by,
+                        'นับตรง จบการตรวจนับ: ' . $locked->count_no,
+                        $locked->count_no . ' นับตรงทุกรายการ จบการตรวจนับแล้ว',
+                        route('stock-count.show', $locked->id),
+                        'stock_count',
+                        (int) $locked->id
+                    );
+                }
+
+                return $locked->fresh('items.stockItem');
+            }
+
             $locked->status = 'counted';
             $locked->save();
             if ($locked->needsVarianceExplanation()) {
@@ -370,9 +397,14 @@ class StockCountService
                 if ($adjustQty === 0) {
                     continue;
                 }
-                $targetQty = $locked->freeze_stock_movements && $adjustQty === (int) $countItem->diff_qty
-                    ? (int) $countItem->counted_qty
-                    : max(0, (int) $currentItem->quantity + $adjustQty);
+                // ข้อ 20: ปล่อยรับ–จ่ายหลังส่งผลนับแล้ว จึงต้องปรับด้วยผลต่าง (delta) เสมอ ห้ามทับด้วย counted_qty
+                $targetQty = (int) $currentItem->quantity + $adjustQty;
+                if ($targetQty < 0) {
+                    throw new InvalidArgumentException(__('ไม่สามารถปรับยอดสินค้า :item ได้ เนื่องจากยอดคงเหลือหลังปรับจะติดลบ (:qty)', [
+                        'item' => $currentItem->name,
+                        'qty' => $targetQty,
+                    ]));
+                }
 
                 // เก็บราคาทุน ณ วันที่ปรับยอด เพราะราคาสินค้าเปลี่ยนได้ภายหลัง
                 $countItem->unit_cost = $currentItem->unit_price;

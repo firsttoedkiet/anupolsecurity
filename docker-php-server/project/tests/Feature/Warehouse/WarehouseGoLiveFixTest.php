@@ -273,9 +273,10 @@ class WarehouseGoLiveFixTest extends TestCase
         app(StockMovementService::class)->issue($item->id, 3, 'ระหว่างรอนับ', 1, 100);
         $counted = $service->recordCount($count, [$count->items->first()->id => ['counted_qty' => 7]], 200);
         $this->assertSame(0, (int) $counted->items->first()->diff_qty);
+        // ข้อ 19: นับตรงทุกรายการ จบทันทีไม่ต้องรอตรวจรอบสอง
+        $this->assertSame('verified', $counted->status);
 
         app(StockMovementService::class)->receive($item->id, 5, 'หลังนับ', 1, 100);
-        $this->assertSame('verified', $service->verify($counted, 300)->status);
         $this->assertSame(12, $this->qty($item));
     }
 
@@ -293,6 +294,8 @@ class WarehouseGoLiveFixTest extends TestCase
         $this->assertSame('counted', $resumed->status);
 
         $movements = app(StockMovementService::class);
+        // ข้อ 20: ระงับเฉพาะช่วงรอนับ (draft/recount) พอส่งผลนับแล้วปล่อยรับ–จ่ายได้; หากสั่งนับใหม่จะระงับอีกครั้งจนกว่าจะยกเลิก
+        $service->requestRecount($resumed, 300, 'ให้นับใหม่');
         $this->assertBlocked(fn () => $movements->issue($item->id, 1, null, 1, 100));
         $this->actingAs($this->user(['verify stock count']))
             ->post(route('stock-count.cancel', $count->id), ['cancel_reason' => 'เปิดผิดคลัง'])
@@ -398,7 +401,7 @@ class WarehouseGoLiveFixTest extends TestCase
         $this->assertSame('emergency_pending_approval', $po->fresh()->status);
 
         $finance = app(FinanceThreeWayMatchService::class);
-        $matched = $finance->verifyMatch($gr, ['invoice_no' => 'INV-GL', 'invoice_amount' => $finance->calculateAcceptedAmount($gr)], 1);
+        $matched = $finance->verifyMatch($gr, ['invoice_no' => 'INV-GL', 'invoice_amount' => $finance->calculateAcceptedAmount($gr), 'items_checked' => true], 1);
         $proof = UploadedFile::fake()->create('slip.pdf', 10);
         $this->assertBlocked(fn () => $finance->confirmPayment($matched, $proof, null, 1));
 
@@ -443,7 +446,7 @@ class WarehouseGoLiveFixTest extends TestCase
         $po->forceFill(['is_emergency' => true])->save();
         $gr = app(GoodsReceiptService::class)->confirmReceipt($this->receipt($po, [['received_quantity' => 4]]), 1);
         $finance = app(FinanceThreeWayMatchService::class);
-        $matched = $finance->verifyMatch($gr, ['invoice_no' => 'INV-REJ', 'invoice_amount' => $finance->calculateAcceptedAmount($gr)], 1);
+        $matched = $finance->verifyMatch($gr, ['invoice_no' => 'INV-REJ', 'invoice_amount' => $finance->calculateAcceptedAmount($gr), 'items_checked' => true], 1);
         $proof = UploadedFile::fake()->create('slip.pdf', 10);
 
         $approver = $this->user(['approve emergency purchase order']);
@@ -735,14 +738,22 @@ class WarehouseGoLiveFixTest extends TestCase
     public function test_h11_m19_corrected_quantity_needs_new_agreement_and_payout_must_match(): void
     {
         $guard = $this->user();
+        $item = $this->item();
         $service = app(UniformReturnService::class);
-        $agreed = $service->recordEmployeeAgreement($this->buyback($this->item(), $guard, 10), true, null, $guard->id);
-        $resubmitted = $service->resubmitBuyback($service->sendBackBuyback($agreed, 20, 'นับได้ 1'), ['quantity' => 1]);
-        $this->assertSame(1, (int) $resubmitted->quantity);
-        $this->assertSame(125.0, (float) $resubmitted->refund_amount);
+        $agreed = $service->recordEmployeeAgreement($this->buyback($item, $guard, 10), true, null, $guard->id);
+        // ข้อ 16: พนักงานส่งคำขอใหม่ → requested → คลังตรวจและตีราคาใหม่
+        $resubmitted = $service->resubmitBuyback($service->sendBackBuyback($agreed, 20, 'นับได้ 1'), ['quantity' => 1], $guard->id);
+        $this->assertSame(['requested', 1], [$resubmitted->approval_status, (int) $resubmitted->quantity]);
         $this->assertNull($resubmitted->employee_agreed);
+        $reinspected = $service->submitBuybackRequest([
+            'stock_item_id' => $item->id,
+            'quantity' => 1,
+            'refund_rate' => 0.5,
+            'condition_status' => 'usable',
+        ], 1, 10, $resubmitted);
+        $this->assertSame(125.0, (float) $reinspected->refund_amount);
 
-        $approved = $service->approveBuyback($service->recordEmployeeAgreement($resubmitted, true, null, $guard->id), 20);
+        $approved = $service->approveBuyback($service->recordEmployeeAgreement($reinspected, true, null, $guard->id), 20);
         $this->assertBlocked(fn () => $service->warehouseIntake($approved, 30, 2, 'usable'));
         $this->assertBlocked(fn () => $service->warehouseIntake($approved, 30, 1, 'damaged'));
         $intaken = $service->warehouseIntake($approved, 30, 1, 'usable');
@@ -1154,8 +1165,10 @@ class WarehouseGoLiveFixTest extends TestCase
         $this->actingAs($employee)->get(route('uniform-return.show', $return->id))->assertOk();
 
         $this->assertNotifies($approver, fn () => $service->recordEmployeeAgreement($return, true, null, $employee->id), 'พนักงานตกลง');
-        $this->assertNotifies($store, fn () => $service->sendBackBuyback($return->fresh(), $approver->id, 'x'), 'ส่งกลับแก้ไข');
-        $service->resubmitBuyback($return->fresh(), []);
+        $this->assertNotifies($employee, fn () => $service->sendBackBuyback($return->fresh(), $approver->id, 'x'), 'ส่งกลับแก้ไข');
+        $service->resubmitBuyback($return->fresh(), ['quantity' => 1], $employee->id);
+        $inspect($return->fresh(), 'usable');
+        $service->recordEmployeeAgreement($return->fresh(), true, null, $employee->id);
         $this->actingAs($approver);
         $this->assertNotifies($store, fn () => $service->approveBuyback($return->fresh(), $approver->id), 'อนุมัติ');
         $this->assertNotifies($finance, fn () => $service->warehouseIntake($return->fresh(), $store->id, 1, 'usable'), 'รับเข้าคลัง');
@@ -1380,7 +1393,7 @@ class WarehouseGoLiveFixTest extends TestCase
         $service = app(FinanceThreeWayMatchService::class);
         $gr = app(GoodsReceiptService::class)->confirmReceipt($this->receipt($this->purchaseOrder($this->item(), 2), [['received_quantity' => 2]]), 1);
         $service->verifyMatch($gr, ['invoice_no' => 'H1', 'invoice_amount' => 999], 1);
-        $right = ['invoice_no' => 'H1', 'invoice_amount' => $service->calculateAcceptedAmount($gr->fresh())];
+        $right = ['invoice_no' => 'H1', 'invoice_amount' => $service->calculateAcceptedAmount($gr->fresh()), 'items_checked' => true];
         $this->assertBlocked(fn () => $service->verifyMatch($gr->fresh(), $right, 1));
         $service->resubmitInvoice($gr->fresh(), $right, 2);
         $this->assertSame('matched', $service->verifyMatch($gr->fresh(), $right, 1)->three_way_match_status);
@@ -1437,12 +1450,20 @@ class WarehouseGoLiveFixTest extends TestCase
     {
         $guard = $this->user();
         $head = $this->user(['approve uniform buyback', 'manage stock']);
+        $item = $this->item();
         $service = app(UniformReturnService::class);
-        $return = $service->recordEmployeeAgreement($this->buyback($this->item(), $guard, 10), true, null, $guard->id);
+        $return = $service->recordEmployeeAgreement($this->buyback($item, $guard, 10), true, null, $guard->id);
         $service->sendBackBuyback($return, $head->id, 'แก้ราคา');
-        $this->actingAs($head)->post(route('uniform-return.resubmit', $return->id), ['refund_rate' => 0.4])->assertSessionHas('success');
-        $agreed = $service->recordEmployeeAgreement($return->fresh(), true, null, $guard->id);
-        $this->assertSame($head->id, (int) $agreed->revised_by);
+        // ข้อ 16: คลังกด resubmit แทนไม่ได้ ต้องให้พนักงานเจ้าของคำขอส่งใหม่ แล้วคลังตรวจตีราคาใหม่
+        $this->actingAs($head)->post(route('uniform-return.resubmit', $return->id), ['quantity' => 2])->assertSessionHas('error');
+        $this->actingAs($guard)->post(route('uniform-return.resubmit', $return->id), ['quantity' => 2])->assertSessionHas('success');
+        $reinspected = $service->submitBuybackRequest([
+            'stock_item_id' => $item->id,
+            'quantity' => 2,
+            'refund_rate' => 0.4,
+            'condition_status' => 'usable',
+        ], 1, $head->id, $return->fresh());
+        $agreed = $service->recordEmployeeAgreement($reinspected, true, null, $guard->id);
         $this->assertBlocked(fn () => $service->approveBuyback($agreed, $head->id));
         $this->assertSame('approved', $service->approveBuyback($agreed, 20)->approval_status);
 
@@ -1452,7 +1473,7 @@ class WarehouseGoLiveFixTest extends TestCase
         $this->assertSame('sent_back', $sent->approval_status);
         $this->assertStringContainsString('มูลค่า', $sent->sendback_reason);
         $this->assertBlocked(fn () => $service->resubmitBuyback($sent, [], 10));
-        $this->assertSame('pending', $service->resubmitBuyback($sent, ['original_price' => 200], 10)->approval_status);
+        $this->assertSame('requested', $service->resubmitBuyback($sent, ['quantity' => 2], $guard->id)->approval_status);
     }
 
     public function test_dio_payout_can_wait_for_the_result_or_fail(): void
@@ -1724,17 +1745,17 @@ class WarehouseGoLiveFixTest extends TestCase
         }, 'เปิดใบนับ');
         $line = $count->items->first()->id;
         $counts->recordCount($count, [$line => ['counted_qty' => 8]], $counter->id);
-        $this->assertBlocked(fn () => $movements->issue($item->id, 1, null, 1, 900));
-
+        // ข้อ 20: หลังส่งผลนับแล้ว คลังรับ–จ่ายได้
         $this->assertNotifies($creator, fn () => $counts->returnToDisbursement($count, 300, 'ลงรายการตกหล่น', null), 'พักใบนับ');
         $movements->issue($item->id, 2, null, 1, 900);
         $this->assertSame(8, $this->qty($item));
 
         $counts->resumeFromHold($count, 300, 'recount', 'แก้แล้ว');
         $this->assertBlocked(fn () => $movements->issue($item->id, 1, null, 1, 900));
+        // ข้อ 19: นับซ้ำแล้วตรงทุกบรรทัด จบทันทีเป็น verified
         $recounted = $counts->recordCount($count, [$line => ['counted_qty' => 8]], $counter->id);
-        $this->assertSame([8, 0], [(int) $recounted->items[0]->system_qty, (int) $recounted->items[0]->diff_qty]);
-        $this->assertSame(__('นับตรง จบการตรวจนับ'), $counts->verifyStep2($count, 300)->statusLabel());
+        $this->assertSame([8, 0, 'verified'], [(int) $recounted->items[0]->system_qty, (int) $recounted->items[0]->diff_qty, $recounted->status]);
+        $this->assertSame(__('นับตรง จบการตรวจนับ'), $recounted->statusLabel());
     }
 
     public function test_dio_requisition_queue_shows_only_the_step_each_role_must_do(): void

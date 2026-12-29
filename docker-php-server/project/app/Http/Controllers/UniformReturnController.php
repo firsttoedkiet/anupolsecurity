@@ -89,11 +89,18 @@ class UniformReturnController extends Controller
             'line' => ['required', 'string', 'regex:/^\d+:\d+$/'],
             'quantity' => 'required|integer|min:1',
             'notes' => 'nullable|string|max:2000',
+            'photos' => 'nullable|array|max:5',
+            'photos.*' => 'image|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
         [$validated['source_requisition_id'], $validated['stock_item_id']] = explode(':', $validated['line']);
 
         try {
-            $return = $this->uniformReturnService->requestBuyback($validated, (int) parentId(), (int) Auth::id());
+            $return = $this->uniformReturnService->requestBuyback(
+                $validated,
+                (int) parentId(),
+                (int) Auth::id(),
+                $request->file('photos', [])
+            );
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage())->withInput();
         }

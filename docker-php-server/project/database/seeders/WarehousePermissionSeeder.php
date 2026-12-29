@@ -39,10 +39,12 @@ class WarehousePermissionSeeder extends Seeder
             ]);
         }
 
+        // ข้อ 6: เฉพาะหัวหน้าคลังเท่านั้นที่อนุมัติรับซื้อคืน ไม่แจก approve uniform buyback ให้ super admin / owner
+        $ownerPermissions = array_values(array_diff($permissions, ['approve uniform buyback']));
         foreach (['super admin', 'owner'] as $roleName) {
             $roles = Role::where('name', $roleName)->get();
             foreach ($roles as $role) {
-                $role->givePermissionTo($permissions);
+                $role->givePermissionTo($ownerPermissions);
             }
         }
 

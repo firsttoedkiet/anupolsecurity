@@ -63,6 +63,7 @@ class UniformReturn extends Model
         'returned_at',
         'created_by',
         'notes',
+        'photo_paths',
     ];
 
     protected $casts = [
@@ -90,6 +91,7 @@ class UniformReturn extends Model
         'item_returned_at' => 'datetime',
         'item_return_ack_at' => 'datetime',
         'created_by' => 'integer',
+        'photo_paths' => 'array',
     ];
 
     public static $accountingStatuses = [

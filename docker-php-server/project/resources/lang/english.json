@@ -8424,5 +8424,21 @@
     "จัดการรายการที่ถูกยกเลิก": "Voided Records",
     ":label :n รายการ": ":label (:n)",
     "มีรายการที่ไม่ถูกบันทึก: :list — ต้องกรอกทั้งรหัสและชื่อ รหัสใช้ a-z 0-9 _ - ยาว 2-30 ตัว ชื่อยาวไม่เกิน 60 ตัวอักษร และไม่เกินจำนวนสูงสุดของรายการ": "Some rows were NOT saved: :list — both code and name are required, codes use a-z 0-9 _ - (2-30 characters), names are up to 60 characters, and the list has a maximum size",
-    "มีรายการที่ไม่ถูกบันทึก: :list — ชื่อซ้ำ ยาวเกินกำหนด หรือเกินจำนวนสูงสุดของรายการ": "Some rows were NOT saved: :list — the name is a duplicate or too long, or the list has reached its maximum size"
+    "มีรายการที่ไม่ถูกบันทึก: :list — ชื่อซ้ำ ยาวเกินกำหนด หรือเกินจำนวนสูงสุดของรายการ": "Some rows were NOT saved: :list — the name is a duplicate or too long, or the list has reached its maximum size",
+    "ใบขอซื้อ": "Purchase Request",
+    "ดูใบขอซื้อทั้งหมด": "View all purchase requests",
+    "ดูใบสั่งซื้อทั้งหมด": "View all purchase orders",
+    "ใบขอซื้อแบบร่าง": "Draft purchase requests",
+    "ใบขอซื้อรออนุมัติ": "Purchase requests awaiting approval",
+    "ใบขอซื้ออนุมัติแล้ว": "Approved purchase requests",
+    "ใบสั่งซื้อแบบร่าง": "Draft purchase orders",
+    "ใบสั่งซื้อรออนุมัติ": "Purchase orders awaiting approval",
+    "ใบสั่งซื้อรอผู้บริหารอนุมัติ": "Purchase orders awaiting executive approval",
+    "ใบสั่งซื้อส่งแล้ว": "Sent purchase orders",
+    "ฝ่ายจัดซื้อ (Procurement)": "Procurement",
+    "สรุปงานจัดซื้อ — ใบขอซื้อ\/ใบสั่งซื้อ": "Procurement summary: purchase requests and orders",
+    "ติดตามเอกสารรอเซ็น\/รอส่ง และรายการที่ยังไม่ปิดรอบ": "Track documents awaiting signature or sending, and items still open",
+    "เอกสารจัดซื้อค้างดำเนินการล่าสุด": "Latest open procurement documents",
+    "ไม่มีใบขอซื้อ\/ใบสั่งซื้อค้างในขณะนี้": "No open purchase requests or orders",
+    "ตั้งค่า widget ของหน้านี้": "Widget settings for this page"
 }

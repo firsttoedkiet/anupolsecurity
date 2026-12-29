@@ -16,6 +16,8 @@ use App\Models\NoticeBoard;
 use App\Models\PackageTransaction;
 use App\Models\Page;
 use App\Models\PersonnelRequest;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseRequest;
 use App\Models\Quotation;
 use App\Models\Scheduling;
 use App\Models\SecurityEmploymentContract;
@@ -175,7 +177,7 @@ class HomeController extends Controller
         }
 
         $mode = (string) $request->input('mode', 'default');
-        if (preg_match('/^[a-z_]{3,24}$/', $mode) !== 1) {
+        if (preg_match('/^[a-z_]{2,24}$/', $mode) !== 1) {
             $mode = 'default';
         }
         $clean = array_values(array_unique(array_filter(
@@ -643,75 +645,7 @@ class HomeController extends Controller
                     ];
                 }
             } elseif ($mode === 'procurement') {
-                $prDraft = \App\Models\PurchaseRequest::where('parent_id', $parentId)->where('status', 'draft')->count();
-                $prOpen = \App\Models\PurchaseRequest::where('parent_id', $parentId)->whereIn('status', ['pending', 'submitted'])->count();
-                $poDraft = \App\Models\PurchaseOrder::where('parent_id', $parentId)->where('status', 'draft')->count();
-                $poOpen = \App\Models\PurchaseOrder::where('parent_id', $parentId)->whereIn('status', ['pending', 'submitted'])->count();
-
-                $recentPrs = \App\Models\PurchaseRequest::where('parent_id', $parentId)
-                    ->whereIn('status', ['draft', 'pending', 'submitted'])
-                    ->orderByDesc('updated_at')->limit(5)->get();
-                $recentPos = \App\Models\PurchaseOrder::where('parent_id', $parentId)
-                    ->whereIn('status', ['draft', 'pending', 'submitted'])
-                    ->orderByDesc('updated_at')->limit(5)->get();
-
-                $data['role_badge'] = __('ฝ่ายจัดซื้อ (Procurement)');
-                $data['heading'] = __('สรุปงานจัดซื้อ — ใบขอซื้อ/ใบสั่งซื้อ');
-                $data['subheading'] = __('ติดตามเอกสารรอเซ็น/รอส่ง และรายการที่ยังไม่ปิดรอบ');
-                $data['quick_actions'] = [
-                    ['label' => __('ใบขอซื้อ'), 'url' => route('purchase-request.index'), 'icon' => 'ti-clipboard-list', 'primary' => true],
-                    ['label' => __('ใบสั่งซื้อ'), 'url' => route('purchase-order.index'), 'icon' => 'ti-receipt'],
-                ];
-                $data['cards'] = [
-                    ['label' => __('ใบขอซื้อแบบร่าง'), 'value' => $prDraft, 'icon' => 'ti-edit', 'tone' => 'secondary', 'notify' => false, 'url' => route('purchase-request.index')],
-                    ['label' => __('ใบขอซื้อรอเซ็น/ส่งแล้ว'), 'value' => $prOpen, 'icon' => 'ti-clipboard-list', 'tone' => 'danger', 'notify' => $prOpen > 0, 'url' => route('purchase-request.index')],
-                    ['label' => __('ใบสั่งซื้อแบบร่าง'), 'value' => $poDraft, 'icon' => 'ti-edit', 'tone' => 'secondary', 'notify' => false, 'url' => route('purchase-order.index')],
-                    ['label' => __('ใบสั่งซื้อรอเซ็น/ส่งแล้ว'), 'value' => $poOpen, 'icon' => 'ti-receipt', 'tone' => 'warning', 'notify' => $poOpen > 0, 'url' => route('purchase-order.index')],
-                ];
-                $data['list_title'] = __('เอกสารจัดซื้อค้างดำเนินการล่าสุด');
-                $data['list_empty'] = __('ไม่มีใบขอซื้อ/ใบสั่งซื้อค้างในขณะนี้');
-                $data['list_more_url'] = route('purchase-request.index');
-                $data['list_more_label'] = __('ดูใบขอซื้อทั้งหมด');
-
-                $rows = collect($recentPrs)->map(fn ($r) => (object) [
-                    'kind' => 'PR', 'code' => $r->document_no ?: ('PR-' . $r->id),
-                    'title' => $r->requester_name ?: '-',
-                    'subtitle' => ($r->department ?: '-') . ($r->reference_no ? ' | ref: ' . $r->reference_no : ''),
-                    'status' => (string) ($r->status ?: 'draft'),
-                    'updated_at' => $r->updated_at,
-                    'url' => route('purchase-request.show', encrypt($r->id)),
-                ])->merge(collect($recentPos)->map(fn ($r) => (object) [
-                    'kind' => 'PO', 'code' => $r->document_no ?: ('PO-' . $r->id),
-                    'title' => $r->to ?: '-',
-                    'subtitle' => $r->reference_no ? 'ref: ' . $r->reference_no : '',
-                    'status' => (string) ($r->status ?: 'draft'),
-                    'updated_at' => $r->updated_at,
-                    'url' => route('purchase-order.show', encrypt($r->id)),
-                ]))
-                    ->sortByDesc(fn ($r) => optional($r->updated_at)->getTimestamp())
-                    ->take(8);
-
-                foreach ($rows as $r) {
-                    $data['items'][] = [
-                        'code' => $r->kind . ' ' . $r->code,
-                        'title' => $r->title,
-                        'subtitle' => $r->subtitle,
-                        'status_label' => match ($r->status) {
-                            'draft' => __('แบบร่าง'),
-                            'pending' => __('รอเอกสารที่เซ็นแล้ว'),
-                            'submitted' => __('ส่งแล้ว'),
-                            default => $r->status,
-                        },
-                        'status_tone' => match ($r->status) {
-                            'submitted' => 'info',
-                            'pending' => 'warning',
-                            default => 'secondary',
-                        },
-                        'updated_at' => btDate($r->updated_at, 'd/m/Y H:i'),
-                        'url' => $r->url,
-                        'action_label' => __('เปิดดู'),
-                    ];
-                }
+                $data = array_merge($data, $this->procurementDashboard($user, $parentId));
             } elseif ($mode === 'warehouse') {
                 $reqPending = StockRequisition::where('parent_id', $parentId)
                     ->whereIn('status', ['pending', 'submitted', 'approved'])
@@ -807,6 +741,69 @@ class HomeController extends Controller
         } catch (\Throwable $e) {
             \Log::warning('Role dashboard build error: ' . $e->getMessage());
         }
+
+        return $data;
+    }
+
+    /**
+     * TOR SYS-13: แสดงเฉพาะเอกสารที่ผู้ใช้มีสิทธิ์เปิด ลิงก์บนการ์ดกรองสถานะเดียวกับตัวเลข
+     *
+     * @return array<string, mixed>
+     */
+    private function procurementDashboard(User $user, int $parentId): array
+    {
+        $kinds = array_filter([
+            'purchase-request' => [
+                'model' => PurchaseRequest::class, 'code' => 'PR', 'party' => 'requester_name',
+                'title' => 'ใบขอซื้อ', 'all' => 'ดูใบขอซื้อทั้งหมด', 'icon' => 'ti-clipboard-list',
+                'cards' => ['draft' => ['ใบขอซื้อแบบร่าง', 'secondary'], 'pending' => ['ใบขอซื้อรออนุมัติ', 'warning'], 'submitted' => ['ใบขอซื้ออนุมัติแล้ว', 'info']],
+            ],
+            'purchase-order' => [
+                'model' => PurchaseOrder::class, 'code' => 'PO', 'party' => 'to',
+                'title' => 'ใบสั่งซื้อ', 'all' => 'ดูใบสั่งซื้อทั้งหมด', 'icon' => 'ti-receipt',
+                'cards' => ['draft' => ['ใบสั่งซื้อแบบร่าง', 'secondary'], 'pending' => ['ใบสั่งซื้อรออนุมัติ', 'warning'], 'pending_executive_approval' => ['ใบสั่งซื้อรอผู้บริหารอนุมัติ', 'warning'], 'submitted' => ['ใบสั่งซื้อส่งแล้ว', 'info']],
+            ],
+        ], fn ($route) => $user->can('manage ' . str_replace('-', ' ', $route)), ARRAY_FILTER_USE_KEY);
+
+        $data = [
+            'role_badge' => __('ฝ่ายจัดซื้อ (Procurement)'),
+            'heading' => __('สรุปงานจัดซื้อ — ใบขอซื้อ/ใบสั่งซื้อ'),
+            'subheading' => __('ติดตามเอกสารรอเซ็น/รอส่ง และรายการที่ยังไม่ปิดรอบ'),
+            'quick_actions' => [],
+            'cards' => [],
+            'list_title' => __('เอกสารจัดซื้อค้างดำเนินการล่าสุด'),
+            'list_empty' => __('ไม่มีใบขอซื้อ/ใบสั่งซื้อค้างในขณะนี้'),
+        ];
+        $rows = collect();
+        foreach ($kinds as $route => $kind) {
+            $counts = $kind['model']::where('parent_id', $parentId)->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+            $data['quick_actions'][] = ['label' => __($kind['title']), 'url' => route($route . '.index'), 'icon' => $kind['icon'], 'primary' => $data['quick_actions'] === []];
+            $data['list_more_url'] ??= route($route . '.index');
+            $data['list_more_label'] ??= __($kind['all']);
+            foreach ($kind['cards'] as $status => [$label, $tone]) {
+                $total = (int) ($counts[$status] ?? 0);
+                $data['cards'][] = [
+                    'label' => __($label), 'value' => $total, 'icon' => $status === 'draft' ? 'ti-edit' : $kind['icon'], 'tone' => $tone,
+                    'notify' => $tone === 'warning' && $total > 0, 'url' => route($route . '.index', ['status' => $status]),
+                ];
+            }
+            $open = $kind['model']::where('parent_id', $parentId)->whereNotIn('status', ['closed', 'rejected', 'cancelled'])
+                ->orderByDesc('updated_at')->orderByDesc('id')->limit(5)->get(); // 5 ต่อประเภท ให้รายการ 8 แถวมีทั้งสองประเภท
+            foreach ($open as $doc) {
+                $rows->push([
+                    'code' => $kind['code'] . ' ' . ($doc->document_no ?: $doc->id),
+                    'title' => $doc->{$kind['party']} ?: '-',
+                    'subtitle' => implode(' | ', array_filter([$doc->department, $doc->reference_no ? 'ref: ' . $doc->reference_no : null])),
+                    'status_label' => __($kind['model']::$statuses[$doc->status] ?? $doc->status),
+                    'status_tone' => $doc->status === 'submitted' ? 'info' : ($doc->status === 'draft' ? 'secondary' : 'warning'),
+                    'sort' => optional($doc->updated_at)->getTimestamp() ?? 0,
+                    'updated_at' => btDate($doc->updated_at, 'd/m/Y H:i'),
+                    'url' => route($route . '.show', encrypt($doc->id)),
+                    'action_label' => __('เปิดดู'),
+                ]);
+            }
+        }
+        $data['items'] = $rows->sortByDesc('sort')->take(8)->values()->all();
 
         return $data;
     }

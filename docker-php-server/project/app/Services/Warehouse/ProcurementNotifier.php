@@ -83,6 +83,45 @@ class ProcurementNotifier
         $this->toPermission($po, 'verify 3way match', 'ใบสั่งซื้อปิดแล้ว จ่ายเงินได้', 'ปิดใบสั่งซื้อแล้ว สามารถตั้งหนี้หรือยืนยันการจ่ายเงินให้ผู้ขายได้');
     }
 
+    /** ข้อ 8: แจ้งผู้บริหารเมื่อออกหรือส่งใหม่ใบสั่งซื้อฉุกเฉิน (ครบ 5 ข้อมูล: เลข PO, เหตุผล, ผู้จัดทำ, ยอดเงิน, สถานะ) */
+    public function emergencyOrderSubmitted(PurchaseOrder $po): void
+    {
+        $po->loadMissing(['creator', 'items']);
+        $creatorName = $po->creator?->name ?? '-';
+        $amount = number_format((float) $po->net_amount, 2);
+        $statusLabel = PurchaseOrder::$statuses[$po->status] ?? $po->status;
+        $reason = (string) ($po->emergency_reason ?: '-');
+
+        $text = sprintf(
+            'ใบสั่งซื้อฉุกเฉินรอตรวจอนุมัติย้อนหลัง | เหตุผล: %s | ผู้จัดทำ: %s | ยอดเงิน: %s บาท | สถานะ: %s',
+            $reason,
+            $creatorName,
+            $amount,
+            $statusLabel
+        );
+        $this->toPermission($po, 'approve emergency purchase order', 'ใบสั่งซื้อฉุกเฉินรอผู้บริหารอนุมัติ', $text);
+    }
+
+    /** ข้อ 8: แจ้งเตือนผู้บริหารเมื่อใบสั่งซื้อฉุกเฉินเกินกำหนดอนุมัติ */
+    public function emergencyOrderOverdue(PurchaseOrder $po, int $overdueDays): void
+    {
+        $po->loadMissing(['creator', 'items']);
+        $creatorName = $po->creator?->name ?? '-';
+        $amount = number_format((float) $po->net_amount, 2);
+        $statusLabel = PurchaseOrder::$statuses[$po->status] ?? $po->status;
+        $reason = (string) ($po->emergency_reason ?: '-');
+
+        $text = sprintf(
+            'เกินกำหนดอนุมัติ %d วัน | เหตุผล: %s | ผู้จัดทำ: %s | ยอดเงิน: %s บาท | สถานะ: %s',
+            $overdueDays,
+            $reason,
+            $creatorName,
+            $amount,
+            $statusLabel
+        );
+        $this->toPermission($po, 'approve emergency purchase order', 'ใบสั่งซื้อฉุกเฉินเกินกำหนดอนุมัติ', $text);
+    }
+
     private function toPermission(PurchaseRequest|PurchaseOrder $doc, string $permission, string $title, string $text): void
     {
         [$number, $url, $type] = $this->describe($doc);

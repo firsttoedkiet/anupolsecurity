@@ -123,6 +123,7 @@ class UniformReturn extends Model
             $this->approval_status === 'cancelled' => 'พนักงานไม่ตกลง',
             $this->approval_status === 'rejected' => 'ไม่อนุมัติ',
             $this->approval_status === 'sent_back' => 'ส่งกลับแก้ไข',
+            $this->finance_review_status === 'paid' && $this->hasPayoutCorrections() => 'ปิดแล้ว (มีการแก้ไขการจ่าย)',
             $this->finance_review_status === 'paid' => 'จ่ายเงินแล้ว',
             $this->finance_review_status === 'fix_required' => 'การเงินส่งกลับตรวจ',
             $this->approval_status === 'approved' && $this->warehouse_intake_status !== 'received' => 'รอรับเข้าคลัง',
@@ -137,6 +138,23 @@ class UniformReturn extends Model
     public function guardUser()
     {
         return $this->belongsTo(User::class, 'guard_user_id');
+    }
+
+    public function payoutCorrections()
+    {
+        return $this->hasMany(UniformReturnPayoutCorrection::class)->orderByDesc('id');
+    }
+
+    public function hasPayoutCorrections(): bool
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('uniform_return_payout_corrections')) {
+            return false;
+        }
+        if ($this->relationLoaded('payoutCorrections')) {
+            return $this->payoutCorrections->isNotEmpty();
+        }
+
+        return $this->payoutCorrections()->exists();
     }
 
     public function stockItem()

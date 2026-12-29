@@ -249,6 +249,7 @@ class GoodsReceiptService
             $po->setAttribute('closed_by', $userId);
         }
         $po->save();
+        app(\App\Services\Warehouse\PurchaseOrderCloseService::class)->cancelPendingForPo((int) $po->id);
         app(ProcurementNotifier::class)->orderClosedForPayment($po);
     }
 

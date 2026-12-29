@@ -243,6 +243,14 @@ class WarehouseRound1GapFixTest extends TestCase
             ]);
 
             $svc = app(UniformReturnService::class);
+            $empReq = \App\Models\UniformReturn::create([
+                'parent_id' => 1, 'return_no' => \App\Models\UniformReturn::generateReturnNo(1),
+                'guard_user_id' => 1, 'stock_item_id' => $source->id, 'quantity' => 2,
+                'condition_status' => 'usable', 'months_worked' => 0, 'original_price' => 500,
+                'refund_rate' => 0.5, 'refund_amount' => 0, 'credit_amount' => 0, 'resale_price' => 0,
+                'accounting_status' => 'pending_accounting', 'approval_status' => 'requested',
+                'returned_at' => now()->toDateString(), 'created_by' => 1,
+            ]);
             $ret = $svc->submitBuybackRequest([
                 'guard_user_id' => 1,
                 'stock_item_id' => $source->id,
@@ -252,7 +260,7 @@ class WarehouseRound1GapFixTest extends TestCase
                 'condition_status' => 'usable',
                 'refund_rate' => 0.5,
                 'resale_price' => 250,
-            ], 1, 10);
+            ], 1, 10, $empReq);
 
             // Stage 3 blocked before Stage 2 employee agreement
             try {
@@ -263,7 +271,7 @@ class WarehouseRound1GapFixTest extends TestCase
             }
 
             // Stage 2 -> Stage 3 (no -2ND stock yet)
-            $agreed = $svc->recordEmployeeAgreement($ret, true, 'Agreed');
+            $agreed = $svc->recordEmployeeAgreement($ret, true, 'Agreed', 1);
             $approved = $svc->approveBuyback($agreed, 20);
             $this->assertSame('approved', $approved->approval_status);
             $this->assertNull($approved->second_hand_stock_item_id);
@@ -302,7 +310,7 @@ class WarehouseRound1GapFixTest extends TestCase
                 'refund_rate' => 0.4,
                 'resale_price' => 200,
             ], 1, 10, $resubmitted);
-            $reagreed = $svc->recordEmployeeAgreement($reinspected, true, 'Employee agreed to revised 40% rate');
+            $reagreed = $svc->recordEmployeeAgreement($reinspected, true, 'Employee agreed to revised 40% rate', 1);
             $reapproved = $svc->approveBuyback($reagreed, 20);
             $reintaken = $svc->warehouseIntake($reapproved, 30, 2, 'usable');
             $this->assertSame(2, (int) StockItem::findOrFail($reintaken->second_hand_stock_item_id)->quantity);
@@ -509,6 +517,14 @@ class WarehouseRound1GapFixTest extends TestCase
             ]);
 
             $svc = app(UniformReturnService::class);
+            $empReq2 = \App\Models\UniformReturn::create([
+                'parent_id' => 1, 'return_no' => \App\Models\UniformReturn::generateReturnNo(1),
+                'guard_user_id' => 55, 'stock_item_id' => $source->id, 'quantity' => 2,
+                'condition_status' => 'usable', 'months_worked' => 0, 'original_price' => 400,
+                'refund_rate' => 0.5, 'refund_amount' => 0, 'credit_amount' => 0, 'resale_price' => 0,
+                'accounting_status' => 'pending_accounting', 'approval_status' => 'requested',
+                'returned_at' => now()->toDateString(), 'created_by' => 55,
+            ]);
             $ret = $svc->submitBuybackRequest([
                 'guard_user_id' => 55,
                 'stock_item_id' => $source->id,
@@ -518,9 +534,9 @@ class WarehouseRound1GapFixTest extends TestCase
                 'condition_status' => 'usable',
                 'refund_rate' => 0.5,
                 'resale_price' => 200,
-            ], 1, 10);
+            ], 1, 10, $empReq2);
 
-            $agreed = $svc->recordEmployeeAgreement($ret, true, 'Initial agreement');
+            $agreed = $svc->recordEmployeeAgreement($ret, true, 'Initial agreement', 55);
             $this->assertTrue((bool) $agreed->employee_agreed);
 
             // Guard (guard_user_id = 55) cannot approve/send-back own buyback (SoD)
@@ -556,7 +572,7 @@ class WarehouseRound1GapFixTest extends TestCase
                 $this->assertSame('pending', $reinspected->fresh()->approval_status);
             }
 
-            $reagreed = $svc->recordEmployeeAgreement($reinspected, true, 'Re-confirmed at 40%');
+            $reagreed = $svc->recordEmployeeAgreement($reinspected, true, 'Re-confirmed at 40%', 55);
             $approved = $svc->approveBuyback($reagreed, 20);
             $this->assertSame('approved', $approved->approval_status);
         } finally {

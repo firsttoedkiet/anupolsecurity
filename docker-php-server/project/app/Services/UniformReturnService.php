@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\StockItem;
 use App\Models\StockMovement;
 use App\Models\UniformReturn;
+use App\Models\UniformReturnPayoutCorrection;
 use App\Services\Warehouse\WarehouseNotifier;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -188,11 +189,13 @@ class UniformReturnService
      */
     public function submitBuybackRequest(array $data, int $parentId, int $proposedBy, ?UniformReturn $request = null, array $photos = []): UniformReturn
     {
-        if ($request) {
-            // ผู้ขายคืนและใบเบิกอ้างอิงมาจากคำขอของพนักงาน แก้ไม่ได้
-            $data['guard_user_id'] = $request->guard_user_id;
-            $data['source_requisition_id'] = $request->source_requisition_id;
+        // ข้อ 15: พนักงานต้องส่งคำขอขายคืนเองเท่านั้น คลังตรวจสภาพและตีราคาจากคำขอของพนักงานเท่านั้น
+        if (!$request) {
+            throw new InvalidArgumentException(__('พนักงานต้องส่งคำขอขายคืนด้วยตนเองก่อน คลังไม่สามารถสร้างคำขอแทนได้'));
         }
+        // ผู้ขายคืนและใบเบิกอ้างอิงมาจากคำขอของพนักงาน แก้ไม่ได้
+        $data['guard_user_id'] = $request->guard_user_id;
+        $data['source_requisition_id'] = $request->source_requisition_id;
         $quantity = (int) ($data['quantity'] ?? 0);
         if ($quantity <= 0) {
             throw new InvalidArgumentException(__('จำนวนที่รับคืนต้องมากกว่า 0'));
@@ -503,18 +506,11 @@ class UniformReturnService
                 throw new InvalidArgumentException(__('ไม่สามารถเปลี่ยนแปลงผลตกลงของพนักงานได้ เนื่องจากได้บันทึกผลหรือดำเนินการในขั้นถัดไปแล้ว'));
             }
 
-            if ($actorId !== null && $actorId !== (int) $locked->guard_user_id) {
-                if (in_array($actorId, [(int) $locked->proposed_by, (int) $locked->created_by, (int) $locked->revised_by], true)) {
-                    throw new InvalidArgumentException(__('ผู้ประเมินราคาไม่สามารถตกลงแทนพนักงานได้'));
-                }
-                if (!$proof) {
-                    throw new InvalidArgumentException(__('กรุณาแนบหลักฐานการตัดสินใจของพนักงานเมื่อบันทึกแทน'));
-                }
+            // ข้อ 15: เฉพาะพนักงานเจ้าของคำขอเท่านั้นที่ตกลง/ไม่ตกลงได้ (ห้ามทำแทนและห้ามส่ง actorId ว่าง)
+            if ($actorId === null || $actorId !== (int) $locked->guard_user_id) {
+                throw new InvalidArgumentException(__('เฉพาะพนักงานเจ้าของคำขอเท่านั้นที่สามารถยืนยันตกลงหรือไม่ตกลงขายคืนได้'));
             }
             $locked->employee_agreed_by = $actorId;
-            if ($proof) {
-                $locked->employee_agreement_proof = $proof->store('warehouse/uniform_agreements', 'public');
-            }
             $locked->employee_agreed = $agreed;
             $locked->employee_agreed_at = now();
             $missing = $agreed ? $this->missingApprovalData($locked) : [];
@@ -996,19 +992,14 @@ class UniformReturnService
             if ($locked->item_return_status !== 'returned') {
                 throw new InvalidArgumentException(__('ต้องรอคลังบันทึกคืนชุดก่อนจึงจะรับทราบได้'));
             }
+            // ข้อ 15: เฉพาะพนักงานเจ้าของคำขอเท่านั้นที่รับทราบการคืนชุดได้ (ห้ามทำแทนแม้มีหลักฐาน)
             if ((int) $locked->guard_user_id !== $userId) {
-                if ((int) $locked->item_returned_by === $userId) {
-                    throw new InvalidArgumentException(__('ผู้คืนชุดรับทราบแทนพนักงานไม่ได้'));
-                }
-                if (!$proof) {
-                    throw new InvalidArgumentException(__('กรุณาแนบหลักฐานที่พนักงานรับชุดคืนเมื่อบันทึกแทน'));
-                }
+                throw new InvalidArgumentException(__('เฉพาะพนักงานเจ้าของคำขอเท่านั้นที่สามารถกดรับทราบการคืนชุดได้'));
             }
             $locked->update([
                 'item_return_status' => 'acknowledged',
                 'item_return_ack_by' => $userId,
                 'item_return_ack_at' => now(),
-                'item_return_proof' => $proof?->store('warehouse/uniform_returns', 'public'),
             ]);
             $this->notifyUser((int) $locked->item_returned_by, $locked, 'พนักงานรับชุดคืนแล้ว', 'พนักงานรับชุดคืนและรับทราบเหตุผลแล้ว ปิดคำขอ');
 
@@ -1047,6 +1038,101 @@ class UniformReturnService
 
             return $locked;
         }, 3);
+    }
+
+    /**
+     * ข้อ 17: การเงินบันทึกกรณีจ่ายเงินพนักงานผิดยอดหรือผิดคน พร้อมหลักฐานและวิธีแก้ แล้วปิดรายการ
+     * ไม่ลบ/ทับรายการแก้ไขเดิม และไม่โอนเงินหรือหักเงินเดือนคืนอัตโนมัติ
+     *
+     * @param  array{error_type: string, actual_paid_amount: float|int|string, actual_payee?: ?string, remedy: string}  $data
+     */
+    public function recordPayoutCorrection(
+        UniformReturn $return,
+        array $data,
+        ?UploadedFile $evidence,
+        int $userId
+    ): UniformReturnPayoutCorrection {
+        $errorType = (string) ($data['error_type'] ?? '');
+        if (!in_array($errorType, ['wrong_amount', 'wrong_person', 'both'], true)) {
+            throw new InvalidArgumentException(__('ประเภทความผิดพลาดการจ่ายไม่ถูกต้อง'));
+        }
+
+        $remedy = trim((string) ($data['remedy'] ?? ''));
+        if ($remedy === '') {
+            throw new InvalidArgumentException(__('กรุณาระบุวิธีการแก้ไข'));
+        }
+
+        if (!$evidence instanceof UploadedFile) {
+            throw new InvalidArgumentException(__('กรุณาแนบหลักฐานการจ่ายและแก้ไข'));
+        }
+
+        if (!isset($data['actual_paid_amount']) || !is_numeric($data['actual_paid_amount']) || (float) $data['actual_paid_amount'] < 0) {
+            throw new InvalidArgumentException(__('กรุณาระบุยอดเงินที่จ่ายจริงให้ถูกต้อง'));
+        }
+        $actualPaidAmount = round((float) $data['actual_paid_amount'], 2);
+
+        $actualPayee = trim((string) ($data['actual_payee'] ?? ''));
+        if (in_array($errorType, ['wrong_person', 'both'], true) && $actualPayee === '') {
+            throw new InvalidArgumentException(__('กรณีจ่ายผิดคน กรุณาระบุชื่อผู้รับเงินจริง'));
+        }
+
+        $storedPath = null;
+        try {
+            return DB::transaction(function () use ($return, $errorType, $actualPaidAmount, $actualPayee, $remedy, $evidence, $userId, &$storedPath) {
+                $locked = UniformReturn::lockForUpdate()->findOrFail($return->id);
+
+                if (!in_array($locked->finance_review_status, ['payment_pending', 'paid'], true)) {
+                    throw new InvalidArgumentException(__('บันทึกการแก้ไขการจ่ายได้เฉพาะรายการที่รอยืนยันผลการจ่ายหรือจ่ายเงินแล้วเท่านั้น'));
+                }
+                if ((int) $locked->guard_user_id === $userId) {
+                    throw new InvalidArgumentException(__('การเงินที่เป็นเจ้าของคำขอเองไม่สามารถบันทึกการแก้ไขการจ่ายได้'));
+                }
+
+                $approvedAmount = round((float) ($locked->credit_amount ?: $locked->refund_amount), 2);
+                if (in_array($errorType, ['wrong_amount', 'both'], true) && abs($actualPaidAmount - $approvedAmount) <= 0.009) {
+                    throw new InvalidArgumentException(__('กรณีจ่ายผิดยอด ยอดที่จ่ายจริงต้องไม่เท่ากับยอดที่อนุมัติ'));
+                }
+
+                $storedPath = $evidence->store('warehouse/uniform_payout_corrections', 'public');
+
+                $correction = UniformReturnPayoutCorrection::create([
+                    'parent_id' => $locked->parent_id,
+                    'uniform_return_id' => $locked->id,
+                    'error_type' => $errorType,
+                    'approved_amount' => $approvedAmount,
+                    'actual_paid_amount' => $actualPaidAmount,
+                    'actual_payee' => $actualPayee !== '' ? $actualPayee : null,
+                    'remedy' => $remedy,
+                    'evidence_path' => $storedPath,
+                    'recorded_by' => $userId,
+                    'recorded_at' => now(),
+                ]);
+
+                // ถ้ามาจาก payment_pending ตั้งค่าจ่ายเริ่มต้นด้วย; ถ้าเคย paid แล้วเก็บค่าเดิมไว้ไม่ทับ
+                if ($locked->finance_review_status === 'payment_pending') {
+                    $locked->finance_paid_at = now();
+                    $locked->finance_paid_by = $userId;
+                    $locked->finance_paid_amount = $actualPaidAmount;
+                }
+                $locked->finance_review_status = 'paid';
+                $locked->accounting_status = 'settled';
+                $locked->save();
+
+                $typeLabel = UniformReturnPayoutCorrection::$errorTypes[$errorType] ?? $errorType;
+                $this->notifyEmployee(
+                    $locked,
+                    'แจ้งผลแก้ไขการจ่ายเงินรับซื้อคืนชุด',
+                    sprintf('การเงินบันทึกการแก้ไขการจ่าย (%s) ยอดจ่ายจริง %s บาท วิธีแก้: %s', $typeLabel, number_format($actualPaidAmount, 2), $remedy)
+                );
+
+                return $correction;
+            }, 3);
+        } catch (\Throwable $e) {
+            if ($storedPath) {
+                Storage::disk('public')->delete($storedPath);
+            }
+            throw $e;
+        }
     }
 
     /**

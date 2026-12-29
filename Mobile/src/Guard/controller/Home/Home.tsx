@@ -1697,6 +1697,16 @@ const HomeGuard = () => {
         ],
       },
       {
+        label: "ขายคืนชุดพนักงาน",
+        subLabel: "ส่งคำขอและติดตามการรับซื้อคืนชุด",
+        icon: <Inventory2 sx={{ fontSize: 30 }} />,
+        iconBg: "#dcfce7",
+        iconColor: "#15803d",
+        path: "/driver/uniform-return/history",
+        fullWidth: true,
+        permissions: [],
+      },
+      {
         label: "การเบิกเงิน",
         subLabel: "เบิกเงิน · เงินสด · ค่าห้อง · น้ำมัน",
         icon: <AccountBalanceWalletOutlined sx={{ fontSize: 30 }} />,

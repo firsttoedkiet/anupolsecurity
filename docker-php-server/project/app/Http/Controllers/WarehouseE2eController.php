@@ -337,7 +337,12 @@ class WarehouseE2eController extends Controller
         // มีใบรับของแล้วแก้รายการไม่ได้ เพราะใบรับของผูกกับรายการเดิม
         if ($po->is_emergency && GoodsReceipt::where('purchase_order_id', $po->id)->exists()) {
             $po->status = 'emergency_pending_approval';
+            if (\Illuminate\Support\Facades\Schema::hasColumn('purchase_orders', 'emergency_requested_at')) {
+                $po->setAttribute('emergency_requested_at', now());
+                $po->setAttribute('emergency_overdue_notified_at', null);
+            }
             $po->save();
+            app(\App\Services\Warehouse\ProcurementNotifier::class)->emergencyOrderSubmitted($po->fresh(['items', 'creator']));
 
             return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ส่งขออนุมัติย้อนหลังอีกครั้งแล้ว'));
         }
@@ -484,8 +489,8 @@ class WarehouseE2eController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
         $validated = $request->validate([
-            'buyback_request_id' => 'nullable|integer',
-            'guard_user_id' => 'required|exists:users,id',
+            'buyback_request_id' => 'required|integer',
+            'guard_user_id' => 'nullable|exists:users,id',
             'source_requisition_id' => 'nullable|exists:stock_requisitions,id',
             'stock_item_id' => 'required|exists:stock_items,id',
             'quantity' => 'required|integer|min:1',
@@ -560,13 +565,11 @@ class WarehouseE2eController extends Controller
         $validated = $request->validate([
             'agreed' => 'required|boolean',
             'notes' => 'nullable|string|max:2000',
-            'agreement_proof' => 'nullable|file|mimes:jpg,jpeg,png,pdf,webp|max:5120',
         ]);
         $return = UniformReturn::where('parent_id', parentId())->findOrFail($this->resolveId($id));
 
-        $user = Auth::user();
-        if (!$user || ((int) $return->guard_user_id !== (int) Auth::id() && !$user->can('manage stock'))) {
-            return redirect()->back()->with('error', __('Permission Denied.'));
+        if ((int) $return->guard_user_id !== (int) Auth::id()) {
+            return redirect()->back()->with('error', __('เฉพาะพนักงานเจ้าของคำขอเท่านั้นที่สามารถยืนยันตกลงหรือไม่ตกลงขายคืนได้'));
         }
 
         try {
@@ -574,8 +577,7 @@ class WarehouseE2eController extends Controller
                 $return,
                 (bool) $validated['agreed'],
                 $validated['notes'] ?? null,
-                (int) Auth::id(),
-                $request->file('agreement_proof')
+                (int) Auth::id()
             );
             if ($updated->approval_status === 'sent_back') {
                 return redirect()->route('uniform-return.show', $updated->id)->with('warning', $updated->sendback_reason);
@@ -737,17 +739,49 @@ class WarehouseE2eController extends Controller
 
     public function acknowledgeReturnBuyback(Request $request, int $id)
     {
-        $request->validate(['item_return_proof' => 'nullable|file|mimes:jpg,jpeg,png,pdf,webp|max:5120']);
         $return = UniformReturn::where('parent_id', parentId())->findOrFail($id);
-        if ((int) $return->guard_user_id !== (int) Auth::id() && !Auth::user()->can('manage stock')) {
-            return redirect()->back()->with('error', __('Permission Denied.'));
+        if ((int) $return->guard_user_id !== (int) Auth::id()) {
+            return redirect()->back()->with('error', __('เฉพาะพนักงานเจ้าของคำขอเท่านั้นที่สามารถกดรับทราบการคืนชุดได้'));
         }
 
         try {
-            $this->uniformReturnService->acknowledgeItemReturn($return, (int) Auth::id(), $request->file('item_return_proof'));
+            $this->uniformReturnService->acknowledgeItemReturn($return, (int) Auth::id());
             return redirect()->route('uniform-return.show', $return->id)->with('success', __('รับชุดคืนและรับทราบเหตุผลแล้ว ปิดคำขอ'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    /** ข้อ 17: การเงินบันทึกกรณีจ่ายเงินพนักงานผิดยอดหรือผิดคน พร้อมหลักฐานแล้วปิดรายการ */
+    public function recordBuybackPayoutCorrection(Request $request, $id)
+    {
+        if (!$this->canVerifyFinance(Auth::user())) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $validator = \Validator::make($request->all(), [
+            'error_type' => 'required|in:wrong_amount,wrong_person,both',
+            'actual_paid_amount' => 'required|numeric|min:0',
+            'actual_payee' => 'nullable|string|max:255',
+            'remedy' => 'required|string|max:2000',
+            'evidence' => 'required|file|mimes:jpg,jpeg,png,pdf,webp|max:5120',
+        ]);
+        if ($validator->fails()) {
+            return redirect()->back()->with('error', $validator->getMessageBag()->first())->withInput();
+        }
+
+        $return = UniformReturn::where('parent_id', parentId())->findOrFail($this->resolveId($id));
+
+        try {
+            $this->uniformReturnService->recordPayoutCorrection(
+                $return,
+                $request->only(['error_type', 'actual_paid_amount', 'actual_payee', 'remedy']),
+                $request->file('evidence'),
+                (int) Auth::id()
+            );
+            return redirect()->route('uniform-return.show', $return->id)->with('success', __('บันทึกการแก้ไขการจ่ายเงินและปิดรายการเรียบร้อยแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage())->withInput();
         }
     }
 

@@ -14,11 +14,10 @@
     @php
         $urUser = Auth::user();
         $isMaker = in_array((int) Auth::id(), [(int) $uniformReturn->created_by, (int) $uniformReturn->proposed_by, (int) $uniformReturn->revised_by], true);
-        $canApproveBuyback = $urUser && $urUser->can('approve uniform buyback') && !$isMaker;
+        $canApproveBuyback = $urUser && $urUser->can('approve uniform buyback') && !$isMaker && (int) $uniformReturn->guard_user_id !== (int) Auth::id();
         $canWarehouse = $urUser && $urUser->can('manage stock');
-        $canEmployeeAgree = $urUser && ((int) $uniformReturn->guard_user_id === (int) Auth::id()
-            || ($canWarehouse && !$isMaker));
-        $agreesOnBehalf = $urUser && (int) $uniformReturn->guard_user_id !== (int) Auth::id();
+        $isOwnerEmployee = $urUser && (int) $uniformReturn->guard_user_id === (int) Auth::id();
+        $canEmployeeAgree = $isOwnerEmployee;
         $canFinance = $urUser && ($urUser->can('verify 3way match') || $urUser->can('manage expense') || $urUser->can('manage purchase tax report'));
 
         $empAgreed = $uniformReturn->employee_agreed;
@@ -180,14 +179,8 @@
                             <div class="wh-3way-form-box mb-3">
                                 <h6 class="fw-bold mb-2">{{ __('การยินยอมขายคืนของพนักงาน') }}</h6>
                                 <p class="text-muted small mb-3">{{ __('ยืนยันว่าพนักงานยอมรับราคาประเมินรับซื้อคืนก่อนส่งต่อผู้อนุมัติ') }}</p>
-                                <form method="POST" action="{{ route('uniform-return.employee-agreement', $uniformReturn->id) }}" enctype="multipart/form-data">
+                                <form method="POST" action="{{ route('uniform-return.employee-agreement', $uniformReturn->id) }}">
                                     @csrf
-                                    @if ($agreesOnBehalf)
-                                        <div class="mb-3">
-                                            <label for="agreement_proof" class="form-label">{{ __('หลักฐานการตัดสินใจของพนักงาน') }} <span class="text-danger">*</span></label>
-                                            <input type="file" class="form-control" id="agreement_proof" name="agreement_proof" accept=".jpg,.jpeg,.png,.pdf,.webp" required>
-                                        </div>
-                                    @endif
                                     <div class="mb-3">
                                         <label for="agreement_notes" class="form-label">{{ __('หมายเหตุการตกลง (ถ้ามี)') }}</label>
                                         <input type="text" class="form-control" id="agreement_notes" name="notes" placeholder="{{ __('ระบุหมายเหตุเพิ่มเติม') }}">
@@ -204,7 +197,7 @@
                             </div>
                         @else
                             <div class="alert alert-light border mb-3 text-muted small">
-                                <i class="ti ti-lock me-1"></i>{{ __('รอพนักงานเจ้าของชุดตกลงขายคืน หรือให้เจ้าหน้าที่คลังที่ไม่ใช่ผู้ประเมินราคาบันทึกแทนพร้อมหลักฐาน') }}
+                                <i class="ti ti-lock me-1"></i>{{ __('รอพนักงานเจ้าของชุดกดตกลงหรือไม่ตกลงขายคืนด้วยตนเอง') }}
                             </div>
                         @endif
                     @elseif ($empAgreed === false)
@@ -223,20 +216,16 @@
                             @if ($uniformReturn->item_return_ack_at)
                                 <p class="small mb-0">{{ __('พนักงานรับทราบเมื่อ') }} <span class="wh-num">{{ $uniformReturn->item_return_ack_at->format('d/m/Y H:i') }}</span></p>
                             @endif
-                            @if ($uniformReturn->item_return_status === 'pending' && $canWarehouse && $agreesOnBehalf)
+                            @if ($uniformReturn->item_return_status === 'pending' && $canWarehouse && !$isOwnerEmployee)
                                 <form method="POST" action="{{ route('uniform-return.return-item', $uniformReturn->id) }}">
                                     @csrf
                                     <label for="item_return_note" class="form-label">{{ __('หมายเหตุการคืนชุด (ถ้ามี)') }}</label>
                                     <input type="text" class="form-control mb-3" id="item_return_note" name="item_return_note" maxlength="2000">
                                     <button type="submit" class="btn btn-primary btn-sm">{{ __('บันทึกคืนชุดให้พนักงานแล้ว') }}</button>
                                 </form>
-                            @elseif ($uniformReturn->item_return_status === 'returned' && (!$agreesOnBehalf || ($canWarehouse && (int) $uniformReturn->item_returned_by !== (int) Auth::id())))
-                                <form method="POST" action="{{ route('uniform-return.acknowledge-return', $uniformReturn->id) }}" enctype="multipart/form-data">
+                            @elseif ($uniformReturn->item_return_status === 'returned' && $isOwnerEmployee)
+                                <form method="POST" action="{{ route('uniform-return.acknowledge-return', $uniformReturn->id) }}">
                                     @csrf
-                                    @if ($agreesOnBehalf)
-                                        <label for="item_return_proof" class="form-label">{{ __('หลักฐานที่พนักงานรับชุดคืน') }} <span class="text-danger">*</span></label>
-                                        <input type="file" class="form-control mb-3" id="item_return_proof" name="item_return_proof" accept=".jpg,.jpeg,.png,.pdf,.webp" required>
-                                    @endif
                                     <button type="submit" class="btn btn-success btn-sm">{{ __('ได้รับชุดคืนและรับทราบเหตุผลแล้ว') }}</button>
                                 </form>
                             @endif
@@ -516,6 +505,93 @@
                                     </div>
                                 @endif
                             </div>
+                        </div>
+                    @endif
+
+                    {{-- ข้อ 17: บันทึกการแก้ไขการจ่ายเงินกรณีจ่ายผิดยอดหรือผิดคน --}}
+                    @php
+                        $payoutCorrections = \Illuminate\Support\Facades\Schema::hasTable('uniform_return_payout_corrections')
+                            ? $uniformReturn->payoutCorrections()->with('recorder')->get()
+                            : collect();
+                    @endphp
+                    @if ($payoutCorrections->isNotEmpty())
+                        <div class="card border-warning mt-3">
+                            <div class="card-header py-2 bg-warning-subtle">
+                                <h6 class="mb-0">{{ __('ประวัติการแก้ไขการจ่ายเงิน') }} ({{ __('ปิดแล้ว (มีการแก้ไขการจ่าย)') }})</h6>
+                            </div>
+                            <div class="card-body p-0">
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-bordered mb-0">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>{{ __('วันที่บันทึก') }}</th>
+                                                <th>{{ __('ประเภทความผิดพลาด') }}</th>
+                                                <th class="text-end">{{ __('ยอดอนุมัติ') }}</th>
+                                                <th class="text-end">{{ __('ยอดจ่ายจริง') }}</th>
+                                                <th>{{ __('ผู้รับเงินจริง') }}</th>
+                                                <th>{{ __('วิธีแก้ไข') }}</th>
+                                                <th>{{ __('หลักฐาน') }}</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach ($payoutCorrections as $corr)
+                                                <tr>
+                                                    <td class="wh-num">{{ $corr->recorded_at ? $corr->recorded_at->format('d/m/Y H:i') : '-' }}</td>
+                                                    <td>{{ __(\App\Models\UniformReturnPayoutCorrection::$errorTypes[$corr->error_type] ?? $corr->error_type) }}</td>
+                                                    <td class="text-end wh-num">{{ number_format((float) $corr->approved_amount, 2) }}</td>
+                                                    <td class="text-end wh-num">{{ number_format((float) $corr->actual_paid_amount, 2) }}</td>
+                                                    <td>{{ $corr->actual_payee ?? '-' }}</td>
+                                                    <td>{{ $corr->remedy }}</td>
+                                                    <td>
+                                                        <a href="{{ asset('storage/' . ltrim($corr->evidence_path, '/')) }}" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm">{{ __('ดูไฟล์') }}</a>
+                                                    </td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
+
+                    @if ($canFinance && !$isOwnerEmployee && in_array($financeStatus, ['payment_pending', 'paid'], true))
+                        <div class="wh-3way-form-box mt-3">
+                            <h6 class="fw-bold mb-2">{{ __('บันทึกกรณีจ่ายเงินผิดยอดหรือผิดคน') }}</h6>
+                            <p class="text-muted small mb-3">{{ __('บันทึกความผิดพลาด ยอดที่จ่ายจริง วิธีแก้ไข และหลักฐานเพื่อปิดรายการ (ไม่โอนเงินหรือหักเงินเดือนอัตโนมัติ)') }}</p>
+                            <form method="POST" action="{{ route('uniform-return.payout-correction', $uniformReturn->id) }}" enctype="multipart/form-data">
+                                @csrf
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label for="corr_error_type" class="form-label">{{ __('ประเภทความผิดพลาด') }} <span class="text-danger">*</span></label>
+                                        <select name="error_type" id="corr_error_type" class="form-select" required>
+                                            @foreach (\App\Models\UniformReturnPayoutCorrection::$errorTypes as $etKey => $etLabel)
+                                                <option value="{{ $etKey }}">{{ __($etLabel) }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="corr_actual_paid" class="form-label">{{ __('ยอดที่จ่ายจริง') }} <span class="text-danger">*</span></label>
+                                        <input type="number" step="0.01" min="0" name="actual_paid_amount" id="corr_actual_paid" class="form-control wh-num" required>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="corr_actual_payee" class="form-label">{{ __('ชื่อผู้รับเงินจริง (บังคับเมื่อจ่ายผิดคน)') }}</label>
+                                        <input type="text" name="actual_payee" id="corr_actual_payee" class="form-control" maxlength="255">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label for="corr_remedy" class="form-label">{{ __('วิธีแก้ไข') }} <span class="text-danger">*</span></label>
+                                        <input type="text" name="remedy" id="corr_remedy" class="form-control" required maxlength="2000">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label for="corr_evidence" class="form-label">{{ __('หลักฐานการจ่ายและแก้ไข') }} <span class="text-danger">*</span></label>
+                                        <input type="file" name="evidence" id="corr_evidence" class="form-control" accept=".jpg,.jpeg,.png,.pdf,.webp" required>
+                                    </div>
+                                </div>
+                                <div class="mt-3">
+                                    <button type="submit" class="btn btn-warning btn-sm text-dark">
+                                        <i class="ti ti-edit me-1"></i>{{ __('บันทึกการแก้ไขการจ่ายและปิดรายการ') }}
+                                    </button>
+                                </div>
+                            </form>
                         </div>
                     @endif
                 </div>

@@ -19,11 +19,6 @@
                     @if ($canRequest)
                         <a href="{{ route('uniform-return.request') }}" class="btn btn-outline-secondary btn-sm text-nowrap">{{ __('ขอขายคืนชุดของฉัน') }}</a>
                     @endif
-                    @if (Auth::user()?->can('manage stock'))
-                        <a href="{{ route('uniform-return.create') }}" class="btn btn-secondary btn-sm text-nowrap">
-                            <i class="ti ti-circle-plus align-text-bottom"></i> {{ __('บันทึกรับคืนชุด') }}
-                        </a>
-                    @endif
                     </div>
                 </div>
                 <div class="card-body pt-0">

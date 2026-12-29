@@ -476,6 +476,7 @@ Route::group(
         Route::post('uniform-return/{id}/warehouse-intake', [\App\Http\Controllers\WarehouseE2eController::class, 'warehouseIntakeBuyback'])->name('uniform-return.warehouse-intake');
         Route::post('uniform-return/{id}/warehouse-discrepancy', [\App\Http\Controllers\WarehouseE2eController::class, 'warehouseIntakeDiscrepancyBuyback'])->name('uniform-return.warehouse-discrepancy');
         Route::post('uniform-return/{id}/finance-payout', [\App\Http\Controllers\WarehouseE2eController::class, 'financePayoutBuyback'])->name('uniform-return.finance-payout');
+        Route::post('uniform-return/{id}/payout-correction', [\App\Http\Controllers\WarehouseE2eController::class, 'recordBuybackPayoutCorrection'])->name('uniform-return.payout-correction');
         Route::post('uniform-return/{id}/approve-buyback', [\App\Http\Controllers\WarehouseE2eController::class, 'approveBuyback'])->name('uniform-return.approve-buyback');
         Route::post('uniform-return/{id}/reject-buyback', [\App\Http\Controllers\WarehouseE2eController::class, 'rejectBuyback'])->name('uniform-return.reject-buyback');
         Route::post('uniform-return/{id}/return-item', [\App\Http\Controllers\WarehouseE2eController::class, 'returnItemBuyback'])->name('uniform-return.return-item');
@@ -528,6 +529,9 @@ Route::group(
         Route::post('purchase-order/{id}/approve-emergency', [\App\Http\Controllers\PurchaseOrderController::class, 'approveEmergency'])->name('purchase-order.approve-emergency');
         Route::post('purchase-order/{id}/confirm-received', [\App\Http\Controllers\PurchaseOrderController::class, 'confirmReceived'])->name('purchase-order.confirm-received');
         Route::post('purchase-order/{id}/close-partial', [\App\Http\Controllers\PurchaseOrderController::class, 'closePartial'])->name('purchase-order.close-partial');
+        Route::post('purchase-order/close-request/{closeRequestId}/approve', [\App\Http\Controllers\PurchaseOrderController::class, 'approveCloseRequest'])->name('purchase-order.close-request.approve');
+        Route::post('purchase-order/close-request/{closeRequestId}/reject', [\App\Http\Controllers\PurchaseOrderController::class, 'rejectCloseRequest'])->name('purchase-order.close-request.reject');
+        Route::post('purchase-order/close-request/{closeRequestId}/cancel', [\App\Http\Controllers\PurchaseOrderController::class, 'cancelCloseRequest'])->name('purchase-order.close-request.cancel');
         Route::post('purchase-order/{id}/submit', [\App\Http\Controllers\PurchaseOrderController::class, 'submit'])->name('purchase-order.submit');
         Route::post('purchase-order/{id}/signatures', [\App\Http\Controllers\PurchaseOrderController::class, 'saveSignatures'])->name('purchase-order.signatures');
         Route::post('purchase-order/{id}/reject', [\App\Http\Controllers\PurchaseOrderController::class, 'reject'])->name('purchase-order.reject');

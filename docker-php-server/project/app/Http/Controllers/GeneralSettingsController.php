@@ -210,6 +210,14 @@ class GeneralSettingsController extends Controller
             }
         }
 
+        // ข้อ 8 & 21: ค่าตั้งการแจ้งเตือนระบบคลัง (PO ฉุกเฉิน & เตือนตรวจนับรายเดือน)
+        if ($request->has('warehouse_emergency_po_approval_days') && \Illuminate\Support\Facades\Schema::hasColumn('general_settings', 'warehouse_emergency_po_approval_days')) {
+            $data['warehouse_emergency_po_approval_days'] = \App\Support\WarehousePolicySettings::normalizeEmergencyDays($request->input('warehouse_emergency_po_approval_days'));
+        }
+        if ($request->has('warehouse_count_reminder_day') && \Illuminate\Support\Facades\Schema::hasColumn('general_settings', 'warehouse_count_reminder_day')) {
+            $data['warehouse_count_reminder_day'] = \App\Support\WarehousePolicySettings::normalizeCountReminderDay($request->input('warehouse_count_reminder_day'));
+        }
+
         GeneralSetting::updateOrCreate(
             ['parent_id' => $parentId],
             $data

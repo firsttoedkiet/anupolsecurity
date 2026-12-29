@@ -48,6 +48,9 @@ class GeneralSetting extends Model
         'holiday_pay_rules',
         'place_types',
         'lead_channels',
+        'warehouse_emergency_po_approval_days',
+        'warehouse_count_reminder_day',
+        'warehouse_count_reminder_last_month',
     ];
 
     protected $casts = [

@@ -45,6 +45,10 @@ class PurchaseOrder extends Model
         'closed_reason',
         'closed_by',
         'closed_at',
+        'is_emergency',
+        'emergency_reason',
+        'emergency_requested_at',
+        'emergency_overdue_notified_at',
         'purchase_request_id',
         'parent_id',
         'created_by',
@@ -59,6 +63,8 @@ class PurchaseOrder extends Model
         'closed_by' => 'integer',
         'head_approved_at' => 'datetime',
         'executive_approved_at' => 'datetime',
+        'emergency_requested_at' => 'datetime',
+        'emergency_overdue_notified_at' => 'datetime',
         'credit_days' => 'integer',
     ];
 
@@ -91,6 +97,36 @@ class PurchaseOrder extends Model
     public function headApprover()
     {
         return $this->belongsTo(User::class, 'head_approved_by');
+    }
+
+    public function closeRequests()
+    {
+        return $this->hasMany(PurchaseOrderCloseRequest::class)->orderByDesc('id');
+    }
+
+    public function pendingCloseRequest(): ?PurchaseOrderCloseRequest
+    {
+        if ($this->relationLoaded('closeRequests')) {
+            return $this->closeRequests->first(fn ($r) => $r->isPending());
+        }
+
+        return $this->closeRequests()->whereIn('status', ['pending_head', 'pending_executive'])->first();
+    }
+
+    public function emergencyOverdueDays(): int
+    {
+        if ($this->status !== 'emergency_pending_approval' || !$this->is_emergency || !empty($this->emergency_approved_by)) {
+            return 0;
+        }
+        $requestedAt = $this->emergency_requested_at ?? $this->created_at;
+        if (!$requestedAt) {
+            return 0;
+        }
+        $limit = \App\Support\WarehousePolicySettings::emergencyPoApprovalDays((int) $this->parent_id);
+        $elapsed = (int) \Carbon\Carbon::parse($requestedAt)->timezone('Asia/Bangkok')->startOfDay()
+            ->diffInDays(now()->timezone('Asia/Bangkok')->startOfDay(), false);
+
+        return max(0, $elapsed - $limit);
     }
 
     public function executiveApprover()

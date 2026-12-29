@@ -280,12 +280,20 @@ class WarehouseOwnerAnswersRound1Test extends TestCase
         $guard = $this->makeUser();
         $item = $this->makeItem();
         $svc = app(UniformReturnService::class);
+        $makeReq = fn (int $uid) => UniformReturn::create([
+            'parent_id' => 1, 'return_no' => UniformReturn::generateReturnNo(1),
+            'guard_user_id' => $uid, 'stock_item_id' => $item->id, 'quantity' => 1,
+            'condition_status' => 'usable', 'months_worked' => 0, 'original_price' => 250,
+            'refund_rate' => 0.5, 'refund_amount' => 0, 'credit_amount' => 0, 'resale_price' => 0,
+            'accounting_status' => 'pending_accounting', 'approval_status' => 'requested',
+            'returned_at' => now()->toDateString(), 'created_by' => $uid,
+        ]);
         $ret = $svc->submitBuybackRequest([
             'guard_user_id' => $guard->id,
             'stock_item_id' => $item->id,
             'quantity' => 1,
             'condition_status' => 'usable',
-        ], 1, 10);
+        ], 1, 10, $makeReq($guard->id));
         $svc->recordEmployeeAgreement($ret, true, null, $guard->id);
 
         // ผู้บริหารที่ไม่มีสิทธิ์ approve uniform buyback กดไม่ได้
@@ -300,7 +308,7 @@ class WarehouseOwnerAnswersRound1Test extends TestCase
             'stock_item_id' => $item->id,
             'quantity' => 1,
             'condition_status' => 'usable',
-        ], 1, 10);
+        ], 1, 10, $makeReq($whHead->id));
         $svc->recordEmployeeAgreement($own, true, null, $whHead->id);
         $this->assertBlocked(fn () => $svc->approveBuyback($own->fresh(), $whHead->id));
     }

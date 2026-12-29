@@ -89,6 +89,9 @@ import IncidentForm from "./Guard/controller/Incident/IncidentForm";
 import IncidentHistory from "./Guard/controller/Incident/IncidentHistory";
 import GuardComplainantManagement from "./Guard/controller/Complainant/ComplainantManagement";
 import StockRequisitionHistory from "./Guard/controller/StockRequisition/StockRequisitionHistory";
+import UniformReturnHistory from "./Guard/controller/UniformReturn/UniformReturnHistory";
+import UniformReturnForm from "./Guard/controller/UniformReturn/UniformReturnForm";
+import UniformReturnDetail from "./Guard/controller/UniformReturn/UniformReturnDetail";
 import StockRequisitionForm from "./Guard/controller/StockRequisition/StockRequisitionForm";
 import StockRequisitionDetail from "./Guard/controller/StockRequisition/StockRequisitionDetail";
 import PayrollHistory from "./Guard/controller/Payroll/PayrollHistory";
@@ -420,6 +423,10 @@ function App() {
             <Route path="/driver/stock-requisition/form" element={<StockRequisitionForm />} />
             <Route path="/driver/stock-requisition/edit/:id" element={<StockRequisitionForm />} />
             <Route path="/driver/stock-requisition/:id" element={<StockRequisitionDetail />} />
+            <Route path="/driver/uniform-return/history" element={<UniformReturnHistory />} />
+            <Route path="/driver/uniform-return/form" element={<UniformReturnForm />} />
+            <Route path="/driver/uniform-return/edit/:id" element={<UniformReturnForm />} />
+            <Route path="/driver/uniform-return/:id" element={<UniformReturnDetail />} />
             <Route path="/driver/payroll/history" element={<PayrollHistory />} />
             <Route path="/driver/payroll/:id" element={<PayrollDetail />} />
             <Route path="/driver/accept-the-debt/history" element={<AcceptTheDebtHistory />} />

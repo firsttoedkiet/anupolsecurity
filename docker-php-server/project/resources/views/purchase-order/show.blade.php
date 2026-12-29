@@ -88,8 +88,19 @@
                             @if (in_array($po->status, ['submitted', 'emergency_pending_approval'], true) && (Gate::check('edit goods receipt') || Gate::check('edit purchase order')))
                                 <a href="{{ route('goods-receipt.create', ['from_po' => encrypt($po->id)]) }}" class="btn btn-primary btn-sm">{{ __('ตรวจและรับของ') }}</a>
                             @endif
-                            @if ($po->status === 'submitted' && Gate::check('approve purchase order'))
-                                <button type="button" class="btn btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#closePartialModal">{{ __('ปิด PO รับไม่ครบ') }}</button>
+                            @php
+                                $pendingCloseReq = $po->pendingCloseRequest();
+                                $canRequestPartialClose = $po->status === 'submitted'
+                                    && !$pendingCloseReq
+                                    && !$po->isFullyReceived()
+                                    && (Gate::check('edit purchase order') || Gate::check('manage stock'));
+                                $emergencyOverdueDays = $po->emergencyOverdueDays();
+                            @endphp
+                            @if ($emergencyOverdueDays > 0)
+                                <span class="badge bg-danger align-self-center">{{ __('เกินกำหนดอนุมัติ :days วัน', ['days' => $emergencyOverdueDays]) }}</span>
+                            @endif
+                            @if ($canRequestPartialClose)
+                                <button type="button" class="btn btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#closePartialModal">{{ __('ขอปิดใบสั่งซื้อที่รับไม่ครบ') }}</button>
                             @endif
                             <a href="{{ route('purchase-order.print', encrypt($po->id)) }}" target="_blank" class="btn btn-secondary btn-sm"><i class="ti ti-printer"></i> {{ __('พิมพ์') }}</a>
                             @if (Gate::check('delete purchase order'))
@@ -103,6 +114,41 @@
                 </div>
                 <div class="card-body">
                     {{-- Flow 02: 2-Tier PO Approval Stepper --}}
+                    @if ($pendingCloseReq)
+                        @php
+                            $canHeadApproveClose = $pendingCloseReq->status === 'pending_head' && Gate::check('approve purchase order') && (int) $pendingCloseReq->requested_by !== (int) Auth::id();
+                            $canExecApproveClose = $pendingCloseReq->status === 'pending_executive' && Gate::check('executive approve purchase order')
+                                && (int) $pendingCloseReq->requested_by !== (int) Auth::id()
+                                && (int) $pendingCloseReq->head_approved_by !== (int) Auth::id();
+                        @endphp
+                        <div class="alert alert-warning mb-3">
+                            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                                <div>
+                                    <strong><i class="ti ti-alert-triangle me-1"></i>{{ __('มีคำขอปิดใบสั่งซื้อแบบรับไม่ครบ') }} ({{ __(\App\Models\PurchaseOrderCloseRequest::$statuses[$pendingCloseReq->status] ?? $pendingCloseReq->status) }})</strong>
+                                    <div class="small mt-1">{{ __('เหตุผล') }}: {{ $pendingCloseReq->reason }} — {{ __('ผู้ขอ') }}: {{ $pendingCloseReq->requester?->name ?? '-' }}</div>
+                                </div>
+                                <div class="d-flex flex-wrap gap-2">
+                                    @if ($canHeadApproveClose || $canExecApproveClose)
+                                        <form method="POST" action="{{ route('purchase-order.close-request.approve', $pendingCloseReq->id) }}" class="d-inline">
+                                            @csrf
+                                            <button type="submit" class="btn btn-success btn-sm">{{ $canExecApproveClose ? __('ผู้บริหารอนุมัติปิด PO') : __('หัวหน้าคลังอนุมัติคำขอปิด') }}</button>
+                                        </form>
+                                        <form method="POST" action="{{ route('purchase-order.close-request.reject', $pendingCloseReq->id) }}" class="d-inline-flex gap-1">
+                                            @csrf
+                                            <input type="text" name="reject_reason" class="form-control form-control-sm" placeholder="{{ __('เหตุผลไม่อนุมัติ') }}" required style="width:180px;">
+                                            <button type="submit" class="btn btn-outline-danger btn-sm">{{ __('ไม่อนุมัติ') }}</button>
+                                        </form>
+                                    @endif
+                                    @if (Gate::check('edit purchase order') || Gate::check('manage stock'))
+                                        <form method="POST" action="{{ route('purchase-order.close-request.cancel', $pendingCloseReq->id) }}" class="d-inline">
+                                            @csrf
+                                            <button type="submit" class="btn btn-outline-secondary btn-sm">{{ __('ยกเลิกคำขอ') }}</button>
+                                        </form>
+                                    @endif
+                                </div>
+                            </div>
+                        </div>
+                    @endif
                     @php
                         $poStage = match ($po->status) {
                             'draft' => 1,

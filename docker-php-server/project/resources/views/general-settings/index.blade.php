@@ -206,6 +206,38 @@
         <div class="col-sm-12">
             <div class="card">
                 <div class="card-header">
+                    <h5>{{ __('การแจ้งเตือนระบบคลังสินค้า') }}</h5>
+                    <small class="text-muted">{{ __('กำหนดจำนวนวันเตือนอนุมัติใบสั่งซื้อฉุกเฉิน และวันที่เตือนตรวจนับสต็อกประจำเดือน') }}</small>
+                </div>
+                <div class="card-body">
+                    @php
+                        $whEmergencyDays = \App\Support\WarehousePolicySettings::emergencyPoApprovalDays();
+                        $whCountReminderDay = \App\Support\WarehousePolicySettings::countReminderDay();
+                    @endphp
+                    <div class="row g-3">
+                        <div class="form-group col-md-6">
+                            <label class="form-label" for="warehouse_emergency_po_approval_days">{{ __('เตือนใบสั่งซื้อฉุกเฉินเมื่อรออนุมัติเกิน (วัน)') }}</label>
+                            <input type="number" min="1" max="30" class="form-control"
+                                id="warehouse_emergency_po_approval_days" name="warehouse_emergency_po_approval_days"
+                                value="{{ old('warehouse_emergency_po_approval_days', $whEmergencyDays) }}">
+                            <small class="text-muted">{{ __('ค่าตั้งต้น 3 วัน (ช่วง 1–30 วัน)') }}</small>
+                        </div>
+                        <div class="form-group col-md-6">
+                            <label class="form-label" for="warehouse_count_reminder_day">{{ __('วันที่แจ้งเตือนตรวจนับสต็อกประจำเดือน (1–31)') }}</label>
+                            <input type="number" min="1" max="31" class="form-control"
+                                id="warehouse_count_reminder_day" name="warehouse_count_reminder_day"
+                                value="{{ old('warehouse_count_reminder_day', $whCountReminderDay) }}"
+                                placeholder="{{ __('เว้นว่างเพื่อปิดการเตือน') }}">
+                            <small class="text-muted">{{ __('ค่าตั้งต้นวันที่ 25 (เดือนที่ไม่มีวันที่ตั้งไว้ ระบบจะเตือนในวันสุดท้ายของเดือน)') }}</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-12">
+            <div class="card">
+                <div class="card-header">
                     <h5>{{ __('การตั้งค่าเวลาในการแจ้งเตือน') }}</h5>
                     <small class="text-muted">{{ __('ตั้งค่าต่อผลัดงาน ถ้าไม่มีผลัดให้ไปสร้างที่ Duty Time ก่อน') }}</small>
                 </div>

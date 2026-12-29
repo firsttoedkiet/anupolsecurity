@@ -127,9 +127,14 @@ class UniformReturnController extends Controller
 
         $minMonths = (int) config('warehouse.uniform_return_min_months', 0);
 
-        $buybackRequest = $request->filled('request')
-            ? UniformReturn::with('guardUser')->where('parent_id', $parentId)->where('approval_status', 'requested')->findOrFail((int) $request->input('request'))
-            : null;
+        if (!$request->filled('request')) {
+            return redirect()->route('uniform-return.index')->with('error', __('พนักงานต้องส่งคำขอขายคืนด้วยตนเองก่อน คลังไม่สามารถสร้างคำขอแทนได้'));
+        }
+
+        $buybackRequest = UniformReturn::with('guardUser')
+            ->where('parent_id', $parentId)
+            ->where('approval_status', 'requested')
+            ->findOrFail((int) $request->input('request'));
 
         return view('uniform-return.create', compact('users', 'stockItems', 'minMonths', 'buybackRequest'));
     }

@@ -228,6 +228,14 @@ class WarehouseWave4E2eFlowTest extends TestCase
             ]);
 
             $svc = app(UniformReturnService::class);
+            $makeReq = fn (int $qty) => \App\Models\UniformReturn::create([
+                'parent_id' => 1, 'return_no' => \App\Models\UniformReturn::generateReturnNo(1),
+                'guard_user_id' => 1, 'stock_item_id' => $item->id, 'quantity' => $qty,
+                'condition_status' => 'usable', 'months_worked' => 0, 'original_price' => 500,
+                'refund_rate' => 0.5, 'refund_amount' => 0, 'credit_amount' => 0, 'resale_price' => 0,
+                'accounting_status' => 'pending_accounting', 'approval_status' => 'requested',
+                'returned_at' => now()->toDateString(), 'created_by' => 1,
+            ]);
 
             // 1. Condition rejected -> no credit, no -2ND stock
             $rejectedCond = $svc->submitBuybackRequest([
@@ -237,7 +245,7 @@ class WarehouseWave4E2eFlowTest extends TestCase
                 'condition_status' => 'rejected',
                 'rejection_reason' => 'ขาดชำรุดไม่สามารถใช้งานต่อได้',
                 'disposition_notes' => 'ส่งคืนพนักงาน',
-            ], 1, 10);
+            ], 1, 10, $makeReq(1));
             $this->assertSame('rejected', $rejectedCond->approval_status);
             $this->assertSame(0.0, (float) $rejectedCond->credit_amount);
             $this->assertNull($rejectedCond->second_hand_stock_item_id);
@@ -251,11 +259,11 @@ class WarehouseWave4E2eFlowTest extends TestCase
                 'original_price' => 500,
                 'refund_rate' => 0.5,
                 'resale_price' => 300,
-            ], 1, 10);
+            ], 1, 10, $makeReq(2));
             $this->assertSame('pending', $pending->approval_status);
 
             // Stage 2: Employee agrees before Stage 3 approval
-            $agreed = $svc->recordEmployeeAgreement($pending, true, 'Employee agreed');
+            $agreed = $svc->recordEmployeeAgreement($pending, true, 'Employee agreed', 1);
             $this->assertTrue((bool) $agreed->employee_agreed);
 
             // Same proposer cannot approve (Maker != Approver)

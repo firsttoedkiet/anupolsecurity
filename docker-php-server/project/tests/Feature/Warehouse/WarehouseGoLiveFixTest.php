@@ -698,13 +698,34 @@ class WarehouseGoLiveFixTest extends TestCase
 
     private function buyback(StockItem $item, User $guard, int $proposer, int $quantity = 2)
     {
-        return app(UniformReturnService::class)->submitBuybackRequest([
-            'guard_user_id' => $guard->id,
-            'stock_item_id' => $item->id,
-            'quantity' => $quantity,
-            'refund_rate' => 0.5,
-            'condition_status' => 'usable',
-        ], 1, $proposer);
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($item, $guard, $proposer, $quantity) {
+            $reqRow = \App\Models\UniformReturn::create([
+                'parent_id' => 1,
+                'return_no' => \App\Models\UniformReturn::generateReturnNo(1),
+                'guard_user_id' => $guard->id,
+                'stock_item_id' => $item->id,
+                'quantity' => $quantity,
+                'condition_status' => 'usable',
+                'months_worked' => 0,
+                'original_price' => $item->guard_deduct_price ?: 250,
+                'refund_rate' => 0.5,
+                'refund_amount' => 0,
+                'credit_amount' => 0,
+                'resale_price' => 0,
+                'accounting_status' => 'pending_accounting',
+                'approval_status' => 'requested',
+                'returned_at' => now()->toDateString(),
+                'created_by' => $guard->id,
+            ]);
+
+            return app(UniformReturnService::class)->submitBuybackRequest([
+                'guard_user_id' => $guard->id,
+                'stock_item_id' => $item->id,
+                'quantity' => $quantity,
+                'refund_rate' => 0.5,
+                'condition_status' => 'usable',
+            ], 1, $proposer, $reqRow);
+        });
     }
 
     public function test_h15_agreement_needs_the_owner_or_evidence_from_someone_else(): void
@@ -716,12 +737,12 @@ class WarehouseGoLiveFixTest extends TestCase
         $own = $service->recordEmployeeAgreement($this->buyback($this->item(), $guard, 10), true, null, $guard->id);
         $this->assertSame($guard->id, (int) $own->employee_agreed_by);
 
+        // ข้อ 15: ห้ามบุคคลอื่นตกลงแทนแม้มีหลักฐาน และห้ามส่ง actorId เป็น null
         $return = $this->buyback($this->item(), $guard, 10);
         $this->assertBlocked(fn () => $service->recordEmployeeAgreement($return, true, null, 10, $proof));
         $this->assertBlocked(fn () => $service->recordEmployeeAgreement($return, true, null, 11));
-        $proxy = $service->recordEmployeeAgreement($return, true, null, 11, $proof);
-        $this->assertSame(11, (int) $proxy->employee_agreed_by);
-        Storage::disk('public')->assertExists($proxy->employee_agreement_proof);
+        $this->assertBlocked(fn () => $service->recordEmployeeAgreement($return, true, null, 11, $proof));
+        $this->assertBlocked(fn () => $service->recordEmployeeAgreement($return, true, null, null));
     }
 
     public function test_h12_changed_rate_goes_back_to_the_employee(): void
@@ -1013,7 +1034,17 @@ class WarehouseGoLiveFixTest extends TestCase
         $this->actingAs($requester)->get(route('uniform-return.show', $foreign->id))->assertSessionHas('error');
         $this->actingAs($requester)->get(route('uniform-return.create'))->assertSessionHas('error');
         $this->actingAs($this->user(['verify 3way match']))->get(route('uniform-return.create'))->assertSessionHas('error');
-        $this->actingAs($warehouse)->get(route('uniform-return.create'))->assertOk();
+        // ข้อ 15: คลังเปิดหน้า create โดยไม่มี ?request= ไม่ได้ ต้องมีคำขอจากพนักงานก่อน
+        $this->actingAs($warehouse)->get(route('uniform-return.create'))->assertSessionHas('error');
+        $empReq = \App\Models\UniformReturn::create([
+            'parent_id' => 1, 'return_no' => \App\Models\UniformReturn::generateReturnNo(1),
+            'guard_user_id' => $requester->id, 'stock_item_id' => $this->item()->id, 'quantity' => 1,
+            'condition_status' => 'usable', 'months_worked' => 0, 'original_price' => 250,
+            'refund_rate' => 0.5, 'refund_amount' => 0, 'credit_amount' => 0, 'resale_price' => 0,
+            'accounting_status' => 'pending_accounting', 'approval_status' => 'requested',
+            'returned_at' => now()->toDateString(), 'created_by' => $requester->id,
+        ]);
+        $this->actingAs($warehouse)->get(route('uniform-return.create', ['request' => $empReq->id]))->assertOk();
         $this->actingAs($warehouse)->get(route('uniform-return.show', $foreign->id))->assertOk();
     }
 

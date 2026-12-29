@@ -286,7 +286,15 @@ class WarehouseWave6DrawioV3Test extends TestCase
 
             $service = app(UniformReturnService::class);
 
-            // Stage 1: Submit buyback
+            // Stage 1: Employee requests, then warehouse inspects
+            $empReq = \App\Models\UniformReturn::create([
+                'parent_id' => 1, 'return_no' => \App\Models\UniformReturn::generateReturnNo(1),
+                'guard_user_id' => 1, 'stock_item_id' => $source->id, 'quantity' => 2,
+                'condition_status' => 'usable', 'months_worked' => 0, 'original_price' => 400,
+                'refund_rate' => 0.5, 'refund_amount' => 0, 'credit_amount' => 0, 'resale_price' => 0,
+                'accounting_status' => 'pending_accounting', 'approval_status' => 'requested',
+                'returned_at' => now()->toDateString(), 'created_by' => 1,
+            ]);
             $return = $service->submitBuybackRequest([
                 'guard_user_id' => 1,
                 'stock_item_id' => $source->id,
@@ -294,10 +302,10 @@ class WarehouseWave6DrawioV3Test extends TestCase
                 'condition_status' => 'usable',
                 'refund_rate' => 0.5,
                 'resale_price' => 200,
-            ], 1, 10);
+            ], 1, 10, $empReq);
 
             // Stage 2: Employee agrees
-            $agreed = $service->recordEmployeeAgreement($return, true, 'Employee signed agreement');
+            $agreed = $service->recordEmployeeAgreement($return, true, 'Employee signed agreement', 1);
             $this->assertTrue((bool) $agreed->employee_agreed);
             $this->assertNotNull($agreed->employee_agreed_at);
             $this->assertSame('pending', $agreed->approval_status);
@@ -326,7 +334,7 @@ class WarehouseWave6DrawioV3Test extends TestCase
             ], 1, 10, $resubmitted);
             $this->assertSame('pending', $reinspected->approval_status);
             $this->assertSame(220.0, (float) $reinspected->resale_price);
-            $reagreed = $service->recordEmployeeAgreement($reinspected, true, 'Employee re-agreed after re-inspection');
+            $reagreed = $service->recordEmployeeAgreement($reinspected, true, 'Employee re-agreed after re-inspection', 1);
 
             // Stage 3c: Approver approves with signature (does NOT receive -2ND stock until Stage 4)
             $approved = $service->approveBuyback($reagreed, 20, 0.5, 220, 0, 'ApproverSig');
@@ -367,13 +375,21 @@ class WarehouseWave6DrawioV3Test extends TestCase
             }
 
             // Employee declines -> cancelled + returned_to_employee
+            $empReqDecline = \App\Models\UniformReturn::create([
+                'parent_id' => 1, 'return_no' => \App\Models\UniformReturn::generateReturnNo(1),
+                'guard_user_id' => 1, 'stock_item_id' => $source->id, 'quantity' => 1,
+                'condition_status' => 'usable', 'months_worked' => 0, 'original_price' => 400,
+                'refund_rate' => 0.5, 'refund_amount' => 0, 'credit_amount' => 0, 'resale_price' => 0,
+                'accounting_status' => 'pending_accounting', 'approval_status' => 'requested',
+                'returned_at' => now()->toDateString(), 'created_by' => 1,
+            ]);
             $returnDecline = $service->submitBuybackRequest([
                 'guard_user_id' => 1,
                 'stock_item_id' => $source->id,
                 'quantity' => 1,
                 'condition_status' => 'usable',
-            ], 1, 10);
-            $declined = $service->recordEmployeeAgreement($returnDecline, false, 'Employee declined price');
+            ], 1, 10, $empReqDecline);
+            $declined = $service->recordEmployeeAgreement($returnDecline, false, 'Employee declined price', 1);
             $this->assertFalse((bool) $declined->employee_agreed);
             $this->assertSame('cancelled', $declined->approval_status);
             $this->assertSame('pending', $declined->item_return_status);

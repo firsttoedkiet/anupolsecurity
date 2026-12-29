@@ -165,6 +165,15 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('/stock-barcode/lookup', [ApiStockBarcodeController::class, 'lookup']);
         Route::post('/stock-barcode/action', [ApiStockBarcodeController::class, 'scanAction']);
+
+        // ข้อ 15: พนักงานขายคืนชุดผ่านแอปมือถือ (วางเส้นทางคงที่ก่อน {id})
+        Route::get('/uniform-return/eligible-items', [\App\Http\Controllers\Api\UniformReturnController::class, 'eligibleItems']);
+        Route::get('/uniform-return/my', [\App\Http\Controllers\Api\UniformReturnController::class, 'myRequests']);
+        Route::post('/uniform-return', [\App\Http\Controllers\Api\UniformReturnController::class, 'store']);
+        Route::get('/uniform-return/{id}', [\App\Http\Controllers\Api\UniformReturnController::class, 'show'])->whereNumber('id');
+        Route::post('/uniform-return/{id}/agreement', [\App\Http\Controllers\Api\UniformReturnController::class, 'agreement'])->whereNumber('id');
+        Route::post('/uniform-return/{id}/resubmit', [\App\Http\Controllers\Api\UniformReturnController::class, 'resubmit'])->whereNumber('id');
+        Route::post('/uniform-return/{id}/acknowledge-return', [\App\Http\Controllers\Api\UniformReturnController::class, 'acknowledgeReturn'])->whereNumber('id');
     });
 
     Route::get('/payroll/history', [ApiPayRollController::class, 'history']);

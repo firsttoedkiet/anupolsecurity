@@ -178,6 +178,10 @@ class PurchaseOrderController extends Controller
             if (Schema::hasColumn('purchase_orders', 'emergency_reason')) {
                 $po->setAttribute('emergency_reason', $isEmergency ? $request->emergency_reason : null);
             }
+            if ($isEmergency && Schema::hasColumn('purchase_orders', 'emergency_requested_at')) {
+                $po->setAttribute('emergency_requested_at', now());
+                $po->setAttribute('emergency_overdue_notified_at', null);
+            }
             $po->purchase_request_id = $approvedPr?->id;
             $po->save();
 
@@ -195,6 +199,8 @@ class PurchaseOrderController extends Controller
             }
 
             if ($isEmergency) {
+                // ข้อ 8: แจ้งผู้บริหารทันทีเมื่อออกใบสั่งซื้อฉุกเฉิน
+                app(ProcurementNotifier::class)->emergencyOrderSubmitted($po->fresh(['items', 'creator']));
                 return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('สร้างใบสั่งซื้อฉุกเฉินเรียบร้อย (รอการอนุมัติย้อนหลัง)'));
             }
 
@@ -207,7 +213,7 @@ class PurchaseOrderController extends Controller
     {
         if (\Auth::user()->can('manage purchase order')) {
             $id = decrypt($id);
-            $po = PurchaseOrder::with(['items', 'purchaseRequest'])
+            $po = PurchaseOrder::with(['items', 'purchaseRequest', 'closeRequests.requester', 'closeRequests.headApprover', 'closeRequests.executiveApprover', 'closeRequests.rejector'])
                 ->where('parent_id', parentId())
                 ->findOrFail($id);
             return view('purchase-order.show', compact('po'));
@@ -226,7 +232,12 @@ class PurchaseOrderController extends Controller
             // PO ฉุกเฉินที่แก้ไขหลังไม่อนุมัติ ต้องกลับไปขออนุมัติย้อนหลังเหมือนเดิม
             if ($po->is_emergency) {
                 $po->status = 'emergency_pending_approval';
+                if (Schema::hasColumn('purchase_orders', 'emergency_requested_at')) {
+                    $po->setAttribute('emergency_requested_at', now());
+                    $po->setAttribute('emergency_overdue_notified_at', null);
+                }
                 $po->save();
+                app(ProcurementNotifier::class)->emergencyOrderSubmitted($po->fresh(['items', 'creator']));
 
                 return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ส่งขออนุมัติย้อนหลังอีกครั้งแล้ว'));
             }
@@ -641,14 +652,15 @@ class PurchaseOrderController extends Controller
 
     public function closePartial(Request $request, $id)
     {
-        if (!\Auth::user()->can('approve purchase order')) {
+        // ข้อ 4: คลังขอปิดแบบรับไม่ครบ (การเงินขอปิดไม่ได้ จึงใช้ edit purchase order หรือ manage stock)
+        if (!\Auth::user()->can('edit purchase order') && !\Auth::user()->can('manage stock')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
         $validator = \Validator::make($request->all(), [
             'closed_reason' => 'required|string|max:2000',
         ], [
-            'closed_reason.required' => __('กรุณาระบุเหตุผลการปิดใบสั่งซื้อแบบรับไม่ครบ'),
+            'closed_reason.required' => __('กรุณาระบุเหตุผลการขอปิดใบสั่งซื้อแบบรับไม่ครบ'),
         ]);
         if ($validator->fails()) {
             return redirect()->back()->with('error', $validator->getMessageBag()->first());
@@ -656,26 +668,86 @@ class PurchaseOrderController extends Controller
 
         $id = decrypt($id);
         $po = PurchaseOrder::where('parent_id', parentId())->findOrFail($id);
-        if ($po->status === 'emergency_pending_approval') {
-            return redirect()->back()->with('error', __('ต้องอนุมัติใบสั่งซื้อฉุกเฉินก่อนปิด'));
+
+        try {
+            app(\App\Services\Warehouse\PurchaseOrderCloseService::class)->requestClose(
+                $po,
+                (int) \Auth::id(),
+                (string) $request->input('closed_reason')
+            );
+            return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ส่งคำขอปิดใบสั่งซื้อแบบรับไม่ครบเรียบร้อย รอหัวหน้าคลังพิจารณา'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
         }
-        if ($po->status !== 'submitted') {
-            return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
+    }
+
+    public function approveCloseRequest(Request $request, int $closeRequestId)
+    {
+        $closeRequest = \App\Models\PurchaseOrderCloseRequest::where('parent_id', parentId())->findOrFail($closeRequestId);
+        $tier = $closeRequest->status === 'pending_executive' ? 'executive' : 'head';
+
+        if ($tier === 'head' && !\Auth::user()->can('approve purchase order')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        if ($tier === 'executive' && !\Auth::user()->can('executive approve purchase order')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
-        if (Schema::hasColumn('purchase_orders', 'closed_reason')) {
-            $po->setAttribute('closed_reason', $request->closed_reason);
+        try {
+            $updated = app(\App\Services\Warehouse\PurchaseOrderCloseService::class)->approveClose(
+                $closeRequest,
+                (int) \Auth::id(),
+                $tier,
+                $request->input('note')
+            );
+            $msg = $updated->status === 'approved'
+                ? __('ผู้บริหารอนุมัติปิดใบสั่งซื้อแบบรับไม่ครบเรียบร้อยแล้ว')
+                : __('หัวหน้าคลังอนุมัติคำขอปิดแล้ว ส่งต่อรอผู้บริหารพิจารณา');
+            return redirect()->route('purchase-order.show', encrypt($updated->purchase_order_id))->with('success', $msg);
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
         }
-        if (Schema::hasColumn('purchase_orders', 'closed_by')) {
-            $po->setAttribute('closed_by', (int) \Auth::id());
-        }
-        if (Schema::hasColumn('purchase_orders', 'closed_at')) {
-            $po->setAttribute('closed_at', now());
-        }
-        $po->status = 'closed';
-        $po->save();
+    }
 
-        return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ปิดใบสั่งซื้อแบบรับไม่ครบเรียบร้อย'));
+    public function rejectCloseRequest(Request $request, int $closeRequestId)
+    {
+        $closeRequest = \App\Models\PurchaseOrderCloseRequest::where('parent_id', parentId())->findOrFail($closeRequestId);
+        $canHead = $closeRequest->status === 'pending_head' && \Auth::user()->can('approve purchase order');
+        $canExec = $closeRequest->status === 'pending_executive' && \Auth::user()->can('executive approve purchase order');
+        if (!$canHead && !$canExec) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $reason = trim((string) $request->input('reject_reason'));
+        if ($reason === '') {
+            return redirect()->back()->with('error', __('กรุณาระบุเหตุผลการไม่อนุมัติคำขอปิดใบสั่งซื้อ'));
+        }
+
+        try {
+            $updated = app(\App\Services\Warehouse\PurchaseOrderCloseService::class)->rejectClose(
+                $closeRequest,
+                (int) \Auth::id(),
+                $reason
+            );
+            return redirect()->route('purchase-order.show', encrypt($updated->purchase_order_id))->with('success', __('ไม่อนุมัติคำขอปิดใบสั่งซื้อแล้ว ใบสั่งซื้อยังคงรอรับของต่อ'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function cancelCloseRequest(int $closeRequestId)
+    {
+        if (!\Auth::user()->can('edit purchase order') && !\Auth::user()->can('manage stock')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $closeRequest = \App\Models\PurchaseOrderCloseRequest::where('parent_id', parentId())->findOrFail($closeRequestId);
+        try {
+            $updated = app(\App\Services\Warehouse\PurchaseOrderCloseService::class)->cancelClose($closeRequest, (int) \Auth::id());
+            return redirect()->route('purchase-order.show', encrypt($updated->purchase_order_id))->with('success', __('ยกเลิกคำขอปิดใบสั่งซื้อแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
     }
 
     public function print($id)

@@ -4,6 +4,16 @@
 
 ## ส่วนประกอบและแหล่งอ้างอิง
 
+styleTableActions รองรับปุ่มเปิดจัดการ (manage) และพิมพ์ (print) ในตาราง โดยคง URL และการเปิดแท็บเดิมของลิงก์
+
+ปุ่มอนุมัติและปฏิเสธในตารางใช้ styleTableActions ร่วมกัน ให้ระบุชื่อการกระทำด้วยข้อความ, title หรือ aria-label พร้อมไอคอน check หรือ x สำหรับปุ่มรายแถว เก็บปุ่มอนุมัติหลายรายการแยกนอกเซลล์
+
+หน้าตั้งค่าทั่วไปใช้กฎไอคอนเดียวกับตารางเมื่อปุ่มลบมีคลาส `catalog-remove` หรือ `leave-type-remove` รวมทั้งแถวที่สร้างด้วย JavaScript
+
+ปุ่มดู แก้ไข และลบในตารางเว็บใช้ `styleTableActions` ใน [เมนูเว็บ](../../docker-php-server/project/resources/views/admin/menu.blade.php) กำหนด `data-row-action` จากข้อความหรือไอคอนเดิม รวมถึงแถวที่เพิ่มภายหลัง ให้ตรวจสิทธิ์และสร้างลิงก์หรือฟอร์มยืนยันใน Blade ของแต่ละหน้าตามเดิม
+
+ฟอร์มค้นหาใน `.pc-container` ใช้ [CSS กลาง](../../docker-php-server/project/resources/views/admin/menu.blade.php) กำหนดความสูงขั้นต่ำด้วย `--list-control-height` ฟอร์ม GET รับสไตล์อัตโนมัติ แถบค้นหาแบบกำหนดเองให้ใส่ `list-filter row` ที่กรอบช่องและปุ่ม ใช้ `form-control`, `form-select` และ `btn` ตามประเภท
+
 | ส่วน | เริ่มอ่านที่ไหน |
 | --- | --- |
 | หลังบ้านและ API | [Laravel 9](../../docker-php-server/project/composer.json) ใช้ [web routes](../../docker-php-server/project/routes/web.php) กับ [Blade](../../docker-php-server/project/resources/views/) และ [API routes](../../docker-php-server/project/routes/api.php) กับ [API controllers](../../docker-php-server/project/app/Http/Controllers/Api/) โดย [RouteServiceProvider](../../docker-php-server/project/app/Providers/RouteServiceProvider.php) เติม `/api` ให้ API routes |

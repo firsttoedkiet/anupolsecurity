@@ -120,6 +120,112 @@
         || Gate::any(['show training', 'create training', 'edit training', 'delete training']);
 @endphp
 <style>
+    header.pc-header, nav.pc-sidebar .m-header {
+        box-shadow: 0 2px 5px rgba(23, 43, 68, .10), 0 1px 0 rgba(23, 43, 68, .06);
+    }
+    nav.pc-sidebar .m-header { position: relative; z-index: 1; }
+    /* Shared list filters. Use .list-filter for custom search toolbars. */
+    .pc-container :is(form[method="get" i], .list-filter, .dataTables_filter, .dt-search) {
+        --list-control-height: 45px;
+    }
+    .pc-container :is(form[method="get" i], .list-filter, .dataTables_filter, .dt-search)
+    :is(input.form-control:not([type="file"]), select.form-select:not([multiple]), select.form-control:not([multiple]), .select2-selection--single, .btn:not(.dropdown-item, .d-none)) {
+        min-height: var(--list-control-height) !important;
+        box-sizing: border-box;
+    }
+    .pc-container :is(form[method="get" i], .list-filter) :is(.btn:not(.d-none, .dropdown-item), .select2-selection--single) {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+    }
+    .pc-container :is(form[method="get" i], .list-filter) .select2-selection--single {
+        display: flex;
+        justify-content: flex-start;
+    }
+    .pc-container :is(form[method="get" i], .list-filter) .select2-selection__arrow { height: 100%; }
+    .pc-container :is(form[method="get" i].row, form[method="get" i] > .row, .list-filter.row) {
+        align-items: end;
+    }
+    .pc-container form.row:has(#list-search) {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        margin: 0 0 20px !important;
+        padding-top: 4px;
+    }
+    .pc-container form.row:has(#list-search) > div {
+        margin: 0;
+        padding: 0;
+        width: auto;
+    }
+    .pc-container form.row > div:has(> #list-search) {
+        flex: 0 1 42%;
+        min-width: min(100%, 260px);
+    }
+    .pc-container form.row:has(#list-search) .btn { padding-inline: 16px; }
+    @media (max-width: 767px) {
+        .pc-container form.row > div:has(> #list-search) { flex-basis: 100%; }
+    }
+    .pc-container :is(form[method="get" i], .list-filter) .form-label {
+        font-size: 13.6px;
+        font-weight: 600;
+        color: var(--bs-secondary-color);
+    }
+    .pc-container :is(form[method="get" i], .list-filter) :is(input.form-control, select.form-select, .select2-selection--single) {
+        font-size: 15px;
+        padding-inline-start: 12px;
+    }
+    .pc-container :is(form[method="get" i], .list-filter) .btn-sm {
+        font-size: 14.4px;
+        padding-inline: 16px;
+        border-radius: 6px;
+    }
+    .pc-container :is(form[method="get" i], .list-filter) .select2-container:has(.select2-selection--single),
+    .pc-container :is(form[method="get" i], .list-filter) .select2-container .selection:has(.select2-selection--single) {
+        display: block;
+        width: 100% !important;
+        min-width: 0;
+    }
+    .pc-container :is(form[method="get" i], .list-filter) .select2-selection--single {
+        position: relative;
+        width: 100%;
+        border: 1px solid var(--bs-border-color);
+        border-radius: 8px;
+    }
+    .pc-container :is(form[method="get" i], .list-filter) .select2-selection--single .select2-selection__rendered {
+        width: 100%;
+        padding-inline: 0 36px;
+        color: var(--bs-body-color);
+        font-size: 15px;
+    }
+    .pc-container :is(form[method="get" i], .list-filter) .select2-selection__placeholder { color: inherit; }
+    .pc-container :is(form[method="get" i], .list-filter) .select2-selection--single .select2-selection__arrow {
+        top: 0;
+        right: 8px;
+        height: 100%;
+    }
+    .pc-container form[method="get" i] > .row:has(#guard_index_search) {
+        --bs-gutter-x: 16px;
+        --bs-gutter-y: 16px;
+        padding-top: 16px;
+    }
+    @media (min-width: 1025px) and (max-width: 1279px) {
+        .pc-container .row:has(> div > #guard_index_search) > .col-lg-2 { width: 25%; }
+    }
+    /* The theme removes desktop padding on edge-to-edge table cards. */
+    .pc-container :is(.table-card > .card-body, .card-body.table-body)
+    > .table-responsive > form.row:has(#list-search) {
+        padding-top: 16px;
+    }
+    @media (min-width: 576px) {
+        .pc-container :is(.table-card > .card-body, .card-body.table-body)
+        > :is(form[method="get" i], .list-filter),
+        .pc-container :is(.table-card > .card-body, .card-body.table-body)
+        > .table-responsive > :is(form[method="get" i], .list-filter) {
+            padding-inline: var(--bs-card-spacer-x, 25px);
+        }
+    }
     nav.pc-sidebar {
         --pc-sidebar-background: #1b2e48;
         --pc-sidebar-color: #bccade;
@@ -233,6 +339,48 @@
         .pc-sidebar-hide .menu-footer { flex-direction: column; gap: 0; font-size: 0; }
         nav.pc-sidebar-hide .menu-footer button { margin: 0; }
         .pc-sidebar-hide #sidebar-fold svg { transform: scaleX(-1); }
+    }
+    .pc-container :is(a,button)[data-row-action] {
+        align-self: center;
+        justify-self: center;
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        vertical-align: middle;
+        width: 32px !important;
+        min-width: 32px !important;
+        height: 32px !important;
+        min-height: 32px !important;
+        padding: 0 !important;
+        gap: 0 !important;
+        font-size: 0 !important;
+        color: var(--action-color) !important;
+        border-radius: 10px !important;
+        border: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+    [data-row-action="view"] { --action-color: #f59e0b; }
+    .pc-container td:has([data-row-action]) .avtar.avtar-xs:not([data-row-action]) {
+        vertical-align: middle;
+        border-radius: 10px;
+    }
+    [data-row-action="document"] { --action-color: #102a49; }
+    [data-row-action="manage"] { --action-color: #24598f; }
+    [data-row-action="print"], [data-row-action="edit"] { --action-color: #00a98f; }
+    [data-row-action="approve"] { --action-color: #15965a; }
+    [data-row-action="delete"], [data-row-action="reject"] { --action-color: #f04438; }
+    .pc-container [data-row-action] > span:not([data-feather]) { display: none !important; }
+    .pc-container [data-row-action] :is(svg,i) {
+        width: 18px !important;
+        height: 18px !important;
+        font-size: 18px !important;
+        margin: 0 !important;
+        pointer-events: none;
+    }
+    .pc-container [data-row-action]:is(:hover,:focus-visible) {
+        outline: 1px solid currentColor;
+        outline-offset: -2px;
     }
 </style>
 <nav class="pc-sidebar">
@@ -1548,6 +1696,88 @@
 </nav>
 <script>
 (function () {
+    // Preserve the original links, permission checks, confirmation handlers and accessible names.
+    function styleTableActions(root) {
+        var selector = '.pc-container :is(td :is(a,button), button.catalog-remove, button.leave-type-remove):not([data-row-action],.dropdown-item,.dropdown-toggle,.d-none,[hidden])';
+        var controls = Array.from(root.querySelectorAll(selector));
+        if (root.matches(selector)) controls.push(root);
+        controls.forEach(function (el) {
+            if (!el.matches('.btn,.avtar,[role="button"],button') && !el.querySelector('i,svg')) return;
+            var text = el.textContent.trim();
+            var type = /^(ดู|เปิดดู|เปิดดูรายละเอียด|เปิดรายละเอียด|แสดง|รายละเอียด|ดูข้อมูล|ดูรายละเอียด|view|open|view details?|show|details?)$/i.test(text) ? 'view'
+                : /^(แก้ไข|แก้ไขข้อมูล|edit)$/i.test(text) ? 'edit'
+                : /^(ลบ|delete)$/i.test(text) ? 'delete' : '';
+            // The warehouse receipt review link opens a detail page. Leave workflow buttons alone.
+            if (text === 'ตรวจสอบ' && el.matches('a.btn[href*="/goods-receipt/"]')) type = 'view';
+            if (/^(อนุมัติ|อนุมัติขั้นนี้|approve)$/i.test(text)) type = 'approve';
+            if (/^(ไม่อนุมัติ|ปฏิเสธ|reject)$/i.test(text)) type = 'reject';
+            if (/^(เปิดจัดการ|manage)$/i.test(text)) type = 'manage';
+            if (/^(พิมพ์|print)$/i.test(text)) type = 'print';
+            if (/^(เอกสาร|document)$/i.test(text)) type = 'document';
+            if (text && !type) return;
+            var icon = el.querySelector(':scope > :is(i,svg,[data-feather])');
+            if (!type && icon) {
+                if (icon.matches('[data-feather="file"],[data-feather="file-text"],.feather-file,.feather-file-text,.ti-file,.ti-file-text')) type = 'document';
+                if (icon.matches('[data-feather="printer"],.feather-printer,.ti-printer,.fa-print,.ph-printer')) type = 'print';
+                if (icon.matches('[data-feather="eye"],.feather-eye,.ti-eye,.fa-eye,.ph-eye')) type = 'view';
+                if (icon.matches('[data-feather="edit"],.feather-edit,.ti-edit,.ti-pencil,.ph-pencil-simple,.fa-edit')) type = 'edit';
+                if (icon.matches('[data-feather^="trash"],.feather-trash-2,.feather-trash,.ti-trash,.ph-trash,.fa-trash')) type = 'delete';
+            }
+            var actionHint = [el.title, el.getAttribute('data-bs-original-title'), el.getAttribute('aria-label'), el.className, el.value].join(' ');
+            if (!text && icon) {
+                if (/approve|อนุมัติ/i.test(actionHint) && icon.matches('.ti-check,.feather-check,.feather-check-circle,[data-feather="check"],[data-feather="check-circle"]')) type = 'approve';
+                if (/reject|ปฏิเสธ|ไม่อนุมัติ/i.test(actionHint) && icon.matches('.ti-x,.feather-x,.feather-x-circle,.feather-user-x,[data-feather="x"],[data-feather="x-circle"],[data-feather="user-x"]')) type = 'reject';
+            }
+            if (!type) return;
+            var names = {document: 'เอกสาร', manage: 'เปิดจัดการ', print: 'พิมพ์', view: 'ดู', edit: 'แก้ไข', delete: 'ลบ', approve: 'อนุมัติ', reject: 'ปฏิเสธ'};
+            var glyph = {document: 'file', manage: 'arrow-up-right', print: 'printer', view: 'eye', edit: 'edit', delete: 'trash-2', approve: 'check', reject: 'x'}[type];
+            if (type === 'approve' || type === 'reject' || type === 'document') {
+                var mark = document.createElement('i');
+                mark.className = 'ti ti-' + glyph;
+                mark.setAttribute('aria-hidden', 'true');
+                if (icon) icon.replaceWith(mark);
+                else el.prepend(mark);
+                icon = mark;
+            }
+            if (!icon && !(window.feather && window.feather.icons && window.feather.icons[glyph])) return;
+            if (!icon) el.insertAdjacentHTML('afterbegin', window.feather.icons[glyph].toSvg({'aria-hidden': 'true'}));
+            var label = el.getAttribute('aria-label') || text || el.title || el.getAttribute('data-bs-original-title') || names[type];
+            el.setAttribute('aria-label', label);
+            if (!el.title && !el.hasAttribute('data-bs-toggle')) el.title = label;
+            el.dataset.rowAction = type;
+        });
+    }
+    document.addEventListener('DOMContentLoaded', function () {
+        var content = document.querySelector('.pc-container');
+        if (!content) return;
+        @if (request()->routeIs('quotation.index'))
+        // Keep the original document link and delete form when exposing quotation actions.
+        content.querySelectorAll('td .dropdown-menu:has(.ti-eye, .ti-edit, .ti-trash)').forEach(function (menu) {
+            var trigger = menu.previousElementSibling;
+            if (!trigger || trigger.dataset.bsToggle !== 'dropdown') return;
+            trigger.remove();
+            menu.className = 'd-inline-flex align-items-center gap-1';
+            menu.querySelectorAll('a.dropdown-item').forEach(function (link) {
+                link.classList.replace('dropdown-item', 'avtar');
+                link.classList.add('avtar-xs');
+                if (link.querySelector('.ti-file-text')) {
+                    link.title = link.textContent.trim();
+                    link.setAttribute('aria-label', link.title);
+                    link.replaceChildren(link.querySelector('i'));
+                    link.firstChild.classList.remove('me-2');
+                }
+            });
+        });
+        @endif
+        styleTableActions(content);
+        new MutationObserver(function (records) {
+            records.forEach(function (record) {
+                record.addedNodes.forEach(function (node) {
+                    if (node.nodeType === 1 && (node.closest('table') || node.matches('.catalog-remove,.leave-type-remove') || node.querySelector('table,.catalog-remove,.leave-type-remove'))) styleTableActions(node);
+                });
+            });
+        }).observe(content, {childList: true, subtree: true});
+    });
     var foldButton = document.getElementById('sidebar-fold');
     var panel = foldButton.closest('.pc-sidebar');
     var desktop = window.matchMedia('(min-width: 1025px)');

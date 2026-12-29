@@ -57,10 +57,19 @@
     .pc-sidebar .pc-sidebar-search { color: #bdcee2; }
     nav.pc-sidebar .navbar-wrapper {
         height: 100%;
-        display: flex;
+        display: flex !important;
         flex-direction: column;
     }
-    nav.pc-sidebar .navbar-content { flex: 1 1 0; min-height: 0; overflow: hidden; }
+    nav.pc-sidebar .navbar-wrapper > .navbar-content {
+        flex: 1 1 0;
+        height: 0;
+        min-height: 0;
+        overflow: hidden;
+    }
+    nav.pc-sidebar .navbar-content .simplebar-content-wrapper {
+        overflow-y: auto !important;
+        overscroll-behavior-y: contain;
+    }
     nav.pc-sidebar .navbar-content:not([data-simplebar]) { overflow-y: auto; }
     .pc-sidebar .menu-footer {
         position: relative;

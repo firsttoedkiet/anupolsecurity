@@ -46,6 +46,20 @@
         || Gate::check('manage unit asset register')
         || Gate::check('approve uniform buyback');
 
+    $approvalUser = \Auth::user();
+    $canUseApprovalInbox = $approvalUser !== null && (
+        $isOwnerOrSuperAdmin
+        || $approvalUser->canApproveJobApplication()
+        || Gate::check('leave approve')
+        || Gate::check('approve reserve money')
+        || Gate::check('approve withdraw money')
+        || Gate::check('approve expense')
+        || Gate::check('manage expense')
+        // ผู้รับมอบสิทธิ์ชั่วคราวอาจไม่มีสิทธิ์อนุมัติของตัวเอง
+        || \App\Models\ApprovalDelegate::hasActiveFor((int) $approvalUser->id, (int) parentId())
+    );
+    $canUseVoidManage = \App\Http\Controllers\VoidManageController::canOpen(\Auth::user());
+
     // Business Management caption visibility = exact OR of rendered children
     $canShowBusinessManagement = Gate::check('manage guard')
         || Gate::check('manage client')
@@ -75,6 +89,8 @@
         || Gate::check('manage withdraw money')
         || Gate::check('manage contact')
         || Gate::check('manage note')
+        || $canUseApprovalInbox
+        || $canUseVoidManage
         || Gate::any(['show training', 'create training', 'edit training', 'delete training']);
 @endphp
 <style>
@@ -588,16 +604,6 @@
                         </li>
                     @endif
                     @php
-                        $approvalUser = \Auth::user();
-                        $canUseApprovalInbox = $approvalUser !== null && (
-                            in_array($approvalUser->type, ['super admin', 'owner'], true)
-                            || $approvalUser->canApproveJobApplication()
-                            || Gate::check('leave approve')
-                            || Gate::check('approve reserve money')
-                            || Gate::check('approve withdraw money')
-                            || Gate::check('approve expense')
-                            || Gate::check('manage expense')
-                        );
                         $approvalActive = in_array($routeName, ['approval-inbox.index', 'approval-matrix.index', 'approval-delegate.index']);
                     @endphp
                     @if ($canUseApprovalInbox)
@@ -620,6 +626,14 @@
                                     </li>
                                 @endif
                             </ul>
+                        </li>
+                    @endif
+                    @if ($canUseVoidManage)
+                        <li class="pc-item {{ $routeName === 'void-manage.index' ? 'active' : '' }}">
+                            <a href="{{ route('void-manage.index') }}" class="pc-link">
+                                <span class="pc-micon"><i class="ti ti-archive"></i></span>
+                                <span class="pc-mtext">{{ __('จัดการรายการที่ถูกยกเลิก') }}</span>
+                            </a>
                         </li>
                     @endif
                     @php

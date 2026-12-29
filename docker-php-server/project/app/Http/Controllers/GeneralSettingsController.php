@@ -113,10 +113,25 @@ class GeneralSettingsController extends Controller
             }
         }
 
+        // นับแถวที่กรอกมาแต่ถูกตัดออก เพื่อแจ้งผู้ใช้หลังบันทึก (แถวว่างทั้งแถวไม่นับ)
+        $droppedRows = ['code' => [], 'text' => []];
+        $noteDropped = function (string $kind, string $label, $rows, array $clean) use (&$droppedRows): void {
+            $filled = array_filter(is_array($rows) ? $rows : [], function ($row): bool {
+                $cells = is_array($row) ? array_filter($row, 'is_scalar') : [$row];
+
+                return trim(implode('', $cells)) !== '';
+            });
+            $dropped = count($filled) - count($clean);
+            if ($dropped > 0) {
+                $droppedRows[$kind][] = __(':label :n รายการ', ['label' => $label, 'n' => $dropped]);
+            }
+        };
+
         // TOR SYS-17: catalog ประเภทการลา — ล้างทั้งหมด/null = คืน default ของระบบ
         if ($request->has('leave_types_rows')) {
             $rows = $request->input('leave_types_rows');
             $clean = \App\Support\LeaveTypeCatalog::normalizeRows(is_array($rows) ? $rows : []);
+            $noteDropped('code', __('ประเภทการลา'), $rows, $clean);
             $data['leave_types'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
         }
 
@@ -124,6 +139,7 @@ class GeneralSettingsController extends Controller
         if ($request->has('document_types_rows')) {
             $rows = $request->input('document_types_rows');
             $clean = \App\Support\DocumentTypeCatalog::normalizeRows(is_array($rows) ? $rows : []);
+            $noteDropped('code', __('ประเภทเอกสาร'), $rows, $clean);
             if ($clean !== [] && ! in_array('other', array_column($clean, 'value'), true)) {
                 $clean[] = ['value' => 'other', 'label' => __('document registration type other')];
             }
@@ -134,6 +150,7 @@ class GeneralSettingsController extends Controller
         if ($request->has('banks_rows')) {
             $rows = $request->input('banks_rows');
             $clean = \App\Support\ThaiBankCatalog::normalizeNames(is_array($rows) ? $rows : []);
+            $noteDropped('text', __('ธนาคาร'), $rows, $clean);
             $data['banks'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
         }
 
@@ -141,6 +158,7 @@ class GeneralSettingsController extends Controller
         if ($request->has('account_types_rows')) {
             $rows = $request->input('account_types_rows');
             $clean = \App\Support\AccountTypeCatalog::normalizeRows(is_array($rows) ? $rows : []);
+            $noteDropped('code', __('ประเภทบัญชี'), $rows, $clean);
             $data['account_types'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
         }
 
@@ -148,22 +166,26 @@ class GeneralSettingsController extends Controller
         if ($request->has('payment_methods_rows')) {
             $rows = $request->input('payment_methods_rows');
             $clean = \App\Support\PaymentMethodCatalog::normalizeRows(is_array($rows) ? $rows : []);
+            $noteDropped('code', __('วิธีชำระเงิน'), $rows, $clean);
             $data['payment_methods'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
         }
 
         // TOR SYS-17: วัน/เวลาทำงานกลาง (ใบเสนอราคา + สัญญาจ้าง) — list of strings, ล้าง = คืน default
         if ($request->has('work_days_rows')) {
             $clean = \App\Support\WorkScheduleCatalog::normalizeList((array) $request->input('work_days_rows'));
+            $noteDropped('text', __('วันทำงาน'), $request->input('work_days_rows'), $clean);
             $data['work_days'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
         }
         if ($request->has('work_hours_rows')) {
             $clean = \App\Support\WorkScheduleCatalog::normalizeList((array) $request->input('work_hours_rows'));
+            $noteDropped('text', __('เวลาทำงาน'), $request->input('work_hours_rows'), $clean);
             $data['work_hours'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
         }
 
         // TOR SYS-17.5: ประเภทสถานที่ (list of strings; "อื่นๆ" ระบบเติมเองเสมอ) — ล้าง = คืน default
         if ($request->has('place_types_rows')) {
             $clean = \App\Support\PlaceTypeCatalog::normalizeList((array) $request->input('place_types_rows'));
+            $noteDropped('text', __('ประเภทสถานที่สำรวจ'), $request->input('place_types_rows'), $clean);
             $data['place_types'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
         }
 
@@ -171,6 +193,7 @@ class GeneralSettingsController extends Controller
         if ($request->has('lead_channels_rows')) {
             $rows = $request->input('lead_channels_rows');
             $clean = \App\Support\LeadChannelCatalog::normalizeRows(is_array($rows) ? $rows : []);
+            $noteDropped('code', __('แหล่งที่มาของลูกค้า'), $rows, $clean);
             $data['lead_channels'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
         }
 
@@ -246,6 +269,7 @@ class GeneralSettingsController extends Controller
 
         $redirect = redirect()->route('general-settings.index')
             ->with('success', __('General setting successfully saved.'));
+        $errors = [];
         if ($holidayIncomplete > 0) {
             $parts = [];
             if (($holidayReasons['dup'] ?? 0) > 0) {
@@ -264,7 +288,16 @@ class GeneralSettingsController extends Controller
                 $parts[] = __('เกินเพดาน 200 รายการ :n รายการ', ['n' => $holidayReasons['over']]);
             }
             $detail = $parts !== [] ? implode(' · ', $parts) : __('มีวันหยุด :n รายการที่ไม่ครบ (ต้องกรอกทั้งวันที่และชื่อ)', ['n' => $holidayIncomplete]);
-            $redirect = $redirect->with('error', __('มีวันหยุดที่ไม่ถูกบันทึก :n รายการ — :detail', ['n' => $holidayIncomplete, 'detail' => $detail]));
+            $errors[] = __('มีวันหยุดที่ไม่ถูกบันทึก :n รายการ — :detail', ['n' => $holidayIncomplete, 'detail' => $detail]);
+        }
+        if ($droppedRows['code'] !== []) {
+            $errors[] = __('มีรายการที่ไม่ถูกบันทึก: :list — ต้องกรอกทั้งรหัสและชื่อ รหัสใช้ a-z 0-9 _ - ยาว 2-30 ตัว ชื่อยาวไม่เกิน 60 ตัวอักษร และไม่เกินจำนวนสูงสุดของรายการ', ['list' => implode(', ', $droppedRows['code'])]);
+        }
+        if ($droppedRows['text'] !== []) {
+            $errors[] = __('มีรายการที่ไม่ถูกบันทึก: :list — ชื่อซ้ำ ยาวเกินกำหนด หรือเกินจำนวนสูงสุดของรายการ', ['list' => implode(', ', $droppedRows['text'])]);
+        }
+        if ($errors !== []) {
+            $redirect = $redirect->with('error', implode(' / ', $errors));
         }
 
         return $redirect;

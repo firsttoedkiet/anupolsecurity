@@ -224,11 +224,26 @@ class VoidManageController extends Controller
         }
 
         return array_filter(self::MODULES, function (array $config) use ($user): bool {
-            return $this->canAccessModule($user, $config);
+            return self::canAccessModule($user, $config);
         });
     }
 
-    private function canAccessModule($user, array $config): bool
+    /** ใช้ตัดสินว่าจะแสดงเมนูหรือไม่ — เงื่อนไขเดียวกับที่ index() ใช้เปิดหน้า */
+    public static function canOpen(?User $user): bool
+    {
+        if ($user === null) {
+            return false;
+        }
+        foreach (self::MODULES as $config) {
+            if (self::canAccessModule($user, $config)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function canAccessModule($user, array $config): bool
     {
         if ($user->can($config['permission'])) {
             return true;
@@ -237,9 +252,10 @@ class VoidManageController extends Controller
         // Some modules do not define a "delete ..." permission; fall back to "manage ...".
         $permission = $config['permission'];
         if (str_starts_with($permission, 'delete ')) {
-            $deletePermissionExists = \Spatie\Permission\Models\Permission::where('name', $permission)
-                ->where('guard_name', 'web')
-                ->exists();
+            // อ่านจาก cache ของ Spatie เพราะเมนูเรียกทุกหน้า
+            $deletePermissionExists = app(\Spatie\Permission\PermissionRegistrar::class)
+                ->getPermissions(['name' => $permission, 'guard_name' => 'web'])
+                ->isNotEmpty();
             if (! $deletePermissionExists) {
                 return $user->can('manage ' . substr($permission, 7));
             }
@@ -256,7 +272,7 @@ class VoidManageController extends Controller
         abort_unless(isset(self::MODULES[$module]), 404);
 
         $config = self::MODULES[$module];
-        abort_unless(Auth::check() && $this->canAccessModule(Auth::user(), $config), 403);
+        abort_unless(Auth::check() && self::canAccessModule(Auth::user(), $config), 403);
 
         return $config;
     }

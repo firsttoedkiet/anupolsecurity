@@ -118,6 +118,8 @@
                             $holidayRows = [];
                         }
                     @endphp
+                    {{-- ส่งค่าว่างไว้ก่อน เพื่อให้การลบทุกแถวถูกบันทึก (แถวที่มีอยู่จะเขียนทับค่านี้) --}}
+                    <input type="hidden" name="holidays_rows" value="">
                     <div id="holiday-rows" data-next-idx="{{ count($holidayRows) }}">
                         @foreach ($holidayRows as $row)
                             <div class="row g-2 mb-2 catalog-row">
@@ -303,6 +305,7 @@
                             );
                         }
                     @endphp
+                    <input type="hidden" name="leave_types_rows" value="">
                     <div id="leave-type-rows" data-next-idx="{{ count($leaveTypeRows) }}">
                         @foreach ($leaveTypeRows as $row)
                             <div class="row g-2 mb-2 leave-type-row">
@@ -344,6 +347,7 @@
                             );
                         }
                     @endphp
+                    <input type="hidden" name="document_types_rows" value="">
                     <div id="doc-type-rows" data-next-idx="{{ count($docTypeRows) }}">
                         @foreach ($docTypeRows as $row)
                             <div class="row g-2 mb-2 catalog-row">
@@ -382,6 +386,7 @@
                             $bankNames = \App\Support\ThaiBankCatalog::defaultNames();
                         }
                     @endphp
+                    <input type="hidden" name="banks_rows" value="">
                     <div id="bank-rows" class="row">
                         @foreach ($bankNames as $bankName)
                             <div class="col-md-6 mb-2 catalog-row d-flex gap-2">
@@ -415,6 +420,7 @@
                             );
                         }
                     @endphp
+                    <input type="hidden" name="account_types_rows" value="">
                     <div id="account-type-rows" data-next-idx="{{ count($accountTypeRows) }}">
                         @foreach ($accountTypeRows as $row)
                             <div class="row g-2 mb-2 catalog-row">
@@ -457,6 +463,7 @@
                             );
                         }
                     @endphp
+                    <input type="hidden" name="payment_methods_rows" value="">
                     <div id="payment-method-rows" data-next-idx="{{ count($paymentMethodRows) }}">
                         @foreach ($paymentMethodRows as $row)
                             <div class="row g-2 mb-2 catalog-row">
@@ -530,6 +537,7 @@
                         }
                     @endphp
                     <h6>{{ __('วันทำงาน') }}</h6>
+                    <input type="hidden" name="work_days_rows" value="">
                     <div id="work-day-rows" class="row">
                         @foreach ($workDayNames as $workDayName)
                             <div class="col-md-6 mb-2 catalog-row d-flex gap-2">
@@ -543,6 +551,7 @@
                         <i class="ti ti-plus align-text-bottom"></i> {{ __('เพิ่มวันทำงาน') }}
                     </button>
                     <h6>{{ __('เวลาทำงาน') }}</h6>
+                    <input type="hidden" name="work_hours_rows" value="">
                     <div id="work-hour-rows" class="row">
                         @foreach ($workHourNames as $workHourName)
                             <div class="col-md-6 mb-2 catalog-row d-flex gap-2">
@@ -572,6 +581,7 @@
                             $placeTypeNames = \App\Support\PlaceTypeCatalog::DEFAULTS;
                         }
                     @endphp
+                    <input type="hidden" name="place_types_rows" value="">
                     <div id="place-type-rows" class="row">
                         @foreach ($placeTypeNames as $placeTypeName)
                             <div class="col-md-6 mb-2 catalog-row d-flex gap-2">
@@ -605,6 +615,7 @@
                             );
                         }
                     @endphp
+                    <input type="hidden" name="lead_channels_rows" value="">
                     <div id="lead-channel-rows" data-next-idx="{{ count($leadChannelRows) }}">
                         @foreach ($leadChannelRows as $row)
                             <div class="row g-2 mb-2 catalog-row">

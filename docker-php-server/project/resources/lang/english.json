@@ -8411,5 +8411,15 @@
     "เปลี่ยน: กลับยอดที่รับเข้าไว้ และส่งกลับไปแก้คำขอ": "Change: reverse the received stock and send the request back",
     "สิ่งที่ไม่ตรงและวิธีแก้": "What did not match and how it was fixed",
     "เปิดใบขอซื้อของที่ขาดและแจ้งจัดซื้อแล้ว": "Purchase request opened for the missing items and purchasing notified",
-    "บันทึกวิธีแก้แล้ว กรุณาเตรียมของและเลือกช่องทางจัดส่ง": "Fix saved. Prepare the items and choose a delivery method"
+    "บันทึกวิธีแก้แล้ว กรุณาเตรียมของและเลือกช่องทางจัดส่ง": "Fix saved. Prepare the items and choose a delivery method",
+    "ประเภทบัญชี": "Account Type",
+    "วิธีชำระเงิน": "Payment Method",
+    "แหล่งที่มาของลูกค้า": "Lead Channel",
+    "ธนาคาร": "Bank",
+    "วันทำงาน": "Working days",
+    "ประเภทสถานที่สำรวจ": "Survey place type",
+    "จัดการรายการที่ถูกยกเลิก": "Voided Records",
+    ":label :n รายการ": ":label (:n)",
+    "มีรายการที่ไม่ถูกบันทึก: :list — ต้องกรอกทั้งรหัสและชื่อ รหัสใช้ a-z 0-9 _ - ยาว 2-30 ตัว ชื่อยาวไม่เกิน 60 ตัวอักษร และไม่เกินจำนวนสูงสุดของรายการ": "Some rows were NOT saved: :list — both code and name are required, codes use a-z 0-9 _ - (2-30 characters), names are up to 60 characters, and the list has a maximum size",
+    "มีรายการที่ไม่ถูกบันทึก: :list — ชื่อซ้ำ ยาวเกินกำหนด หรือเกินจำนวนสูงสุดของรายการ": "Some rows were NOT saved: :list — the name is a duplicate or too long, or the list has reached its maximum size"
 }

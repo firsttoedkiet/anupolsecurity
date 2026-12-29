@@ -10,6 +10,8 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\GoodsReceiptService;
 use App\Services\GoodsReceiptSignatureImageService;
+use App\Services\Marketing\ApproverSignatureService;
+use App\Services\Marketing\MarketingWorkflowLogService;
 use App\Services\StockMovementService;
 use App\Services\Warehouse\FinanceThreeWayMatchService;
 use Illuminate\Http\Request;
@@ -108,6 +110,11 @@ class GoodsReceiptController extends Controller
         if (!\Auth::user()->can('create goods receipt')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
+        // WPF-01: ปุ่มบันทึกและยืนยันใช้สิทธิ์เดียวกับปุ่มยืนยันในหน้ารายละเอียด
+        $confirmNow = $request->input('submit_action') === 'confirm';
+        if ($confirmNow && !\Auth::user()->can('edit goods receipt')) {
+            return redirect()->back()->with('error', __('Permission Denied.'))->withInput();
+        }
 
         $validator = \Validator::make($request->all(), array_merge([
             'purchase_order_id' => 'required|string',
@@ -118,6 +125,8 @@ class GoodsReceiptController extends Controller
             'notes' => 'nullable|string|max:1000',
             'discrepancy_reason' => 'nullable|string|max:2000',
             'claim_note' => 'nullable|string|max:2000',
+            'invoice_no' => 'nullable|string|max:100',
+            'vendor_invoice_attachment' => GoodsReceipt::VENDOR_INVOICE_RULE,
             'is_claim_required' => 'sometimes|boolean',
             'items' => 'required|array|min:1',
             'items.*.item_name' => 'required|string|max:255',
@@ -163,6 +172,7 @@ class GoodsReceiptController extends Controller
         $gr->received_by = $request->received_by ?: null;
         $gr->warehouse_id = $request->warehouse_id ?: null;
         $gr->notes = $request->notes;
+        $gr->invoice_no = $request->invoice_no;
         $gr->status = 'draft';
         $gr->parent_id = parentId();
         $gr->created_by = \Auth::id();
@@ -185,6 +195,7 @@ class GoodsReceiptController extends Controller
             }
         }
         $gr->save();
+        $gr->replaceVendorInvoice($request->file('vendor_invoice_attachment'));
 
         $hasOrderedQtyCol = Schema::hasColumn('goods_receipt_items', 'ordered_qty');
         $hasBackorderQtyCol = Schema::hasColumn('goods_receipt_items', 'backorder_qty');
@@ -244,12 +255,16 @@ class GoodsReceiptController extends Controller
         }
         $this->goodsReceiptSignatureImageService->discardSignedAttachmentFile($gr->fresh());
 
+        if ($confirmNow) {
+            return $this->confirmSavedDraft($gr);
+        }
+
         return redirect()->route('goods-receipt.edit', encrypt($gr->id))->with('success', __('สร้างใบรับของเรียบร้อย'));
     }
 
     public function show($id)
     {
-        if (\Auth::user()->can('manage goods receipt')) {
+        if ($this->canViewGoodsReceipt(\Auth::user())) {
             $id = is_numeric($id) ? (int) $id : (int) decrypt($id);
             $gr = GoodsReceipt::with(['items.purchaseOrderItem', 'purchaseOrder.items', 'warehouse', 'receivedByUser', 'verifier', 'parentReceipt'])
                 ->where('parent_id', parentId())
@@ -333,6 +348,8 @@ class GoodsReceiptController extends Controller
             'notes' => 'nullable|string|max:1000',
             'discrepancy_reason' => 'nullable|string|max:2000',
             'claim_note' => 'nullable|string|max:2000',
+            'invoice_no' => 'nullable|string|max:100',
+            'vendor_invoice_attachment' => GoodsReceipt::VENDOR_INVOICE_RULE,
             'is_claim_required' => 'sometimes|boolean',
             'items' => 'required|array|min:1',
             'items.*.item_name' => 'required|string|max:255',
@@ -377,6 +394,9 @@ class GoodsReceiptController extends Controller
         $gr->received_by = $request->received_by ?: null;
         $gr->warehouse_id = $request->warehouse_id ?: null;
         $gr->notes = $request->notes;
+        if ($request->has('invoice_no')) {
+            $gr->invoice_no = $request->invoice_no;
+        }
         if (Schema::hasColumn('goods_receipts', 'discrepancy_reason')) {
             $gr->setAttribute('discrepancy_reason', $request->discrepancy_reason);
         }
@@ -396,6 +416,7 @@ class GoodsReceiptController extends Controller
             }
         }
         $gr->save();
+        $gr->replaceVendorInvoice($request->file('vendor_invoice_attachment'));
 
         $hasOrderedQtyCol = Schema::hasColumn('goods_receipt_items', 'ordered_qty');
         $hasBackorderQtyCol = Schema::hasColumn('goods_receipt_items', 'backorder_qty');
@@ -456,6 +477,10 @@ class GoodsReceiptController extends Controller
         }
         $this->goodsReceiptSignatureImageService->discardSignedAttachmentFile($gr->fresh());
 
+        if ($request->input('submit_action') === 'confirm') {
+            return $this->confirmSavedDraft($gr);
+        }
+
         return redirect()->route('goods-receipt.index')->with('success', __('แก้ไขใบรับของเรียบร้อย'));
     }
 
@@ -485,7 +510,7 @@ class GoodsReceiptController extends Controller
 
     public function print($id)
     {
-        if (\Auth::user()->can('manage goods receipt')) {
+        if ($this->canViewGoodsReceipt(\Auth::user())) {
             $id = decrypt($id);
             $gr = GoodsReceipt::with(['items', 'purchaseOrder', 'receivedByUser'])
                 ->where('parent_id', parentId())
@@ -495,6 +520,41 @@ class GoodsReceiptController extends Controller
         }
 
         return redirect()->back()->with('error', __('Permission Denied.'));
+    }
+
+    /**
+     * WPF-01: ยืนยันรับของต่อจากการบันทึก ถ้ายืนยันไม่ได้ ข้อมูลยังอยู่เป็นแบบร่างให้แก้ต่อ
+     */
+    private function confirmSavedDraft(GoodsReceipt $gr)
+    {
+        $gr->refresh();
+        if (!$gr->receiver_signature) {
+            $signature = app(ApproverSignatureService::class)->copyToDocument(\Auth::user(), 'warehouse/signatures');
+            if (!$signature) {
+                return redirect()->route('goods-receipt.edit', encrypt($gr->id))
+                    ->with('error', __('บันทึกเป็นแบบร่างแล้ว แต่ยังยืนยันรับของไม่ได้ กรุณาลงลายเซ็นผู้รับของ หรือตั้งลายเซ็นที่เมนูโปรไฟล์ก่อน'));
+            }
+            $gr->update(['receiver_signature' => $signature]);
+        }
+
+        try {
+            $gr = $this->goodsReceiptService->confirmReceipt($gr, (int) \Auth::id());
+        } catch (InvalidArgumentException $e) {
+            return redirect()->route('goods-receipt.edit', encrypt($gr->id))
+                ->with('error', __('บันทึกเป็นแบบร่างแล้ว แต่ยังยืนยันรับของไม่ได้') . ': ' . $e->getMessage());
+        }
+
+        return redirect()->route('goods-receipt.show', encrypt($gr->id))->with('success', __('ยืนยันการรับของเรียบร้อย'));
+    }
+
+    /** WPF-02: ผู้ที่ได้รับแจ้งเตือนรับของเปิดดูและพิมพ์ได้ แต่สิทธิ์แก้ไขและยืนยันแยกต่างหาก */
+    private function canViewGoodsReceipt(User $user): bool
+    {
+        return $user->canAny([
+            'manage goods receipt',
+            'verify 3way match',
+            ...GoodsReceiptService::CONFIRMED_NOTICE_PERMISSIONS,
+        ]) || MarketingWorkflowLogService::isExecutive($user);
     }
 
     /**

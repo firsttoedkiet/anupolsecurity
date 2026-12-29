@@ -117,15 +117,11 @@
                             <div class="wh-kv-label">{{ __('อายุงาน') }}</div>
                             <div class="wh-kv-value wh-num">{{ $uniformReturn->months_worked }} {{ __('เดือน') }}</div>
                         </div>
-                        <div class="wh-kv-item">
-                            <div class="wh-kv-label">{{ __('อัตราคืนเงิน') }}</div>
-                            <div class="wh-kv-value wh-num">{{ number_format((float) $uniformReturn->refund_rate * 100, 0) }}%</div>
-                        </div>
                     </div>
 
                     <div class="wh-summary-strip mb-3">
                         <div class="wh-kv-item">
-                            <div class="wh-kv-label">{{ __('ราคาเต็มตั้งต้น') }}</div>
+                            <div class="wh-kv-label">{{ __('ราคาเต็มตั้งต้น (อ้างอิง)') }}</div>
                             <div class="wh-kv-value wh-num">{{ number_format((float) $uniformReturn->original_price, 2) }}</div>
                         </div>
                         <div class="wh-kv-item">
@@ -239,6 +235,11 @@
                                 <h6 class="fw-bold mb-2">{{ __('การพิจารณาอนุมัติเครดิตรับซื้อคืน') }}</h6>
                                 <form method="POST" action="{{ route('uniform-return.approve-buyback', $uniformReturn->id) }}" class="mb-2">
                                     @csrf
+                                    <div class="mb-3">
+                                        <label for="approve_refund_amount" class="form-label">{{ __('ราคารับซื้อคืน (บาท)') }}</label>
+                                        <input type="number" step="0.01" min="0" class="form-control wh-num" id="approve_refund_amount" name="refund_amount" value="{{ old('refund_amount', $uniformReturn->refund_amount) }}" required>
+                                        <small class="text-muted">{{ __('ถ้าเปลี่ยนราคา ระบบจะให้พนักงานตกลงใหม่ก่อนอนุมัติ') }}</small>
+                                    </div>
                                     <div class="mb-3">
                                         <label for="approval_signature" class="form-label">{{ __('ลงชื่อผู้อนุมัติ (ถ้ามี)') }}</label>
                                         <input type="text" class="form-control" id="approval_signature" name="approval_signature" value="{{ old('approval_signature', Auth::user()?->name) }}" placeholder="{{ __('ระบุชื่อหรือลายเซ็นผู้อนุมัติ') }}">
@@ -611,7 +612,7 @@
                         </div>
                         <div class="modal-body">
                             <label for="sendback_reason" class="form-label">{{ __('เหตุผลที่ส่งกลับแก้ไข') }} <span class="text-danger">*</span></label>
-                            <textarea name="sendback_reason" id="sendback_reason" rows="3" class="form-control" required placeholder="{{ __('ระบุสิ่งที่ต้องแก้ไข เช่น ปรับอัตราคืนเงินหรือราคาขายมือสอง') }}"></textarea>
+                            <textarea name="sendback_reason" id="sendback_reason" rows="3" class="form-control" required placeholder="{{ __('ระบุสิ่งที่ต้องแก้ไข เช่น ปรับราคาที่เสนอรับซื้อคืนหรือราคาขายมือสอง') }}"></textarea>
                         </div>
                         <div class="modal-footer">
                             <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>

@@ -257,7 +257,7 @@ class WarehouseWave4E2eFlowTest extends TestCase
                 'quantity' => 2,
                 'condition_status' => 'usable',
                 'original_price' => 500,
-                'refund_rate' => 0.5,
+                'refund_amount' => 500,
                 'resale_price' => 300,
             ], 1, 10, $makeReq(2));
             $this->assertSame('pending', $pending->approval_status);

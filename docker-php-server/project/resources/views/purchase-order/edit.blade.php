@@ -180,7 +180,10 @@
 
             <div class="mb-3">
                 <a href="{{ route('purchase-order.index') }}" class="btn btn-light">{{ __('Cancel') }}</a>
-                {{ Form::submit(__('บันทึก'), ['class' => 'btn btn-secondary']) }}
+                <button type="submit" name="submit_action" value="draft" class="btn btn-outline-secondary">{{ __('บันทึกแบบร่าง') }}</button>
+                @can('edit purchase order')
+                    <button type="submit" name="submit_action" value="submit" class="btn btn-primary">{{ __('บันทึกและส่งใบสั่งซื้อ') }}</button>
+                @endcan
             </div>
             {{ Form::close() }}
         </div>

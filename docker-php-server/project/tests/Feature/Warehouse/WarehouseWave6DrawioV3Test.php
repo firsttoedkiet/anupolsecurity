@@ -302,7 +302,7 @@ class WarehouseWave6DrawioV3Test extends TestCase
                 'stock_item_id' => $source->id,
                 'quantity' => 2,
                 'condition_status' => 'usable',
-                'refund_rate' => 0.5,
+                'refund_amount' => 400,
                 'resale_price' => 200,
             ], 1, 10, $empReq);
 
@@ -330,7 +330,7 @@ class WarehouseWave6DrawioV3Test extends TestCase
                 'stock_item_id' => $source->id,
                 'quantity' => 2,
                 'condition_status' => 'usable',
-                'refund_rate' => 0.5,
+                'refund_amount' => 400,
                 'resale_price' => 220,
                 'notes' => 'Adjusted resale price',
             ], 1, 10, $resubmitted);
@@ -339,7 +339,7 @@ class WarehouseWave6DrawioV3Test extends TestCase
             $reagreed = $service->recordEmployeeAgreement($reinspected, true, 'Employee re-agreed after re-inspection', 1);
 
             // Stage 3c: Approver approves with signature (does NOT receive -2ND stock until Stage 4)
-            $approved = $service->approveBuyback($reagreed, 20, 0.5, 220, 0, 'ApproverSig');
+            $approved = $service->approveBuyback($reagreed, 20, 400.0, 220, 0, 'ApproverSig');
             $this->assertSame('approved', $approved->approval_status);
             $this->assertSame('ApproverSig', $approved->approval_signature);
             $this->assertNull($approved->second_hand_stock_item_id);
@@ -390,6 +390,7 @@ class WarehouseWave6DrawioV3Test extends TestCase
                 'stock_item_id' => $source->id,
                 'quantity' => 1,
                 'condition_status' => 'usable',
+                'refund_amount' => 200,
             ], 1, 10, $empReqDecline);
             $declined = $service->recordEmployeeAgreement($returnDecline, false, 'Employee declined price', 1);
             $this->assertFalse((bool) $declined->employee_agreed);

@@ -95,6 +95,11 @@ class PurchaseOrderController extends Controller
     public function store(Request $request)
     {
         if (\Auth::user()->can('create purchase order')) {
+            // WPF-01: ปุ่มบันทึกและส่งใช้สิทธิ์เดียวกับปุ่มส่งในหน้ารายละเอียด
+            $submitNow = $request->input('submit_action') === 'submit';
+            if ($submitNow && !\Auth::user()->can('edit purchase order')) {
+                return redirect()->back()->with('error', __('Permission Denied.'))->withInput();
+            }
             $validator = \Validator::make($request->all(), [
                 'to' => 'required|string|max:500',
                 'vendor_id' => 'nullable|integer',
@@ -166,7 +171,9 @@ class PurchaseOrderController extends Controller
             $po->proposer = $request->proposer;
             $po->store_address = $request->store_address;
             $po->store_phone = $request->store_phone;
-            $po->status = $isEmergency ? 'emergency_pending_approval' : 'draft';
+            // PO ฉุกเฉินส่งขออนุมัติย้อนหลังทันที เว้นแต่ผู้ใช้เลือกบันทึกแบบร่าง
+            $sendEmergency = $isEmergency && $request->input('submit_action') !== 'draft';
+            $po->status = $sendEmergency ? 'emergency_pending_approval' : 'draft';
             $po->parent_id = parentId();
             $po->created_by = \Auth::id();
             if (Schema::hasColumn('purchase_orders', 'vendor_id')) {
@@ -178,7 +185,7 @@ class PurchaseOrderController extends Controller
             if (Schema::hasColumn('purchase_orders', 'emergency_reason')) {
                 $po->setAttribute('emergency_reason', $isEmergency ? $request->emergency_reason : null);
             }
-            if ($isEmergency && Schema::hasColumn('purchase_orders', 'emergency_requested_at')) {
+            if ($sendEmergency && Schema::hasColumn('purchase_orders', 'emergency_requested_at')) {
                 $po->setAttribute('emergency_requested_at', now());
                 $po->setAttribute('emergency_overdue_notified_at', null);
             }
@@ -198,10 +205,14 @@ class PurchaseOrderController extends Controller
                 $item->save();
             }
 
-            if ($isEmergency) {
+            if ($sendEmergency) {
                 // ข้อ 8: แจ้งผู้บริหารทันทีเมื่อออกใบสั่งซื้อฉุกเฉิน
                 app(ProcurementNotifier::class)->emergencyOrderSubmitted($po->fresh(['items', 'creator']));
                 return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('สร้างใบสั่งซื้อฉุกเฉินเรียบร้อย (รอการอนุมัติย้อนหลัง)'));
+            }
+
+            if ($submitNow) {
+                return $this->submit(encrypt($po->id));
             }
 
             return redirect()->route('purchase-order.edit', encrypt($po->id))->with('success', __('สร้างใบสั่งซื้อเรียบร้อย'));
@@ -239,7 +250,7 @@ class PurchaseOrderController extends Controller
                 $po->save();
                 app(ProcurementNotifier::class)->emergencyOrderSubmitted($po->fresh(['items', 'creator']));
 
-                return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ส่งขออนุมัติย้อนหลังอีกครั้งแล้ว'));
+                return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ส่งใบสั่งซื้อฉุกเฉินขออนุมัติย้อนหลังแล้ว'));
             }
             $po->status = 'pending';
             $po->save();
@@ -467,6 +478,10 @@ class PurchaseOrderController extends Controller
                     $item->stock_item_id = $row['stock_item_id'];
                 }
                 $item->save();
+            }
+
+            if ($request->input('submit_action') === 'submit') {
+                return $this->submit(encrypt($po->id));
             }
 
             return redirect()->route('purchase-order.index')->with('success', __('แก้ไขใบสั่งซื้อเรียบร้อย'));

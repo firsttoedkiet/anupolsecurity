@@ -34,7 +34,6 @@
                             <div class="alert alert-secondary mb-3 small">
                                 <strong>{{ __('ข้อมูลประเมินรอบก่อน (อ้างอิง)') }}:</strong>
                                 {{ __('ราคาเต็ม') }} {{ number_format((float) $buybackRequest->original_price, 2) }} /
-                                {{ __('อัตราคืนเงิน') }} {{ number_format((float) $buybackRequest->refund_rate * 100, 0) }}% /
                                 {{ __('ยอดเสนอซื้อ') }} {{ number_format((float) $buybackRequest->refund_amount, 2) }} {{ __('บาท') }}
                             </div>
                         @endif
@@ -79,8 +78,9 @@
                                 <input type="date" id="returned_at" name="returned_at" class="form-control" value="{{ old('returned_at', date('Y-m-d')) }}" required>
                             </div>
                             <div class="col-md-4">
-                                <label for="original_price" class="form-label">{{ __('ราคาเต็มตั้งต้น (เว้นว่างเพื่อใช้ราคาหักค่าชุด)') }}</label>
+                                <label for="original_price" class="form-label">{{ __('ราคาเต็มตั้งต้น (อ้างอิง)') }}</label>
                                 <input type="number" step="0.01" min="0" id="original_price" name="original_price" class="form-control" value="{{ old('original_price', $buybackRequest?->original_price) }}">
+                                <small class="text-muted">{{ __('เว้นว่างเพื่อใช้ราคาหักค่าชุด') }}</small>
                             </div>
                             <div class="col-md-4">
                                 <label for="condition_status" class="form-label">{{ __('ผลตรวจสภาพชุด') }} <span class="text-danger">*</span></label>
@@ -88,6 +88,11 @@
                                     <option value="usable" @selected(old('condition_status', 'usable') === 'usable')>{{ __('ผ่านการตรวจสภาพ (เสนอรับซื้อคืน)') }}</option>
                                     <option value="rejected" @selected(old('condition_status') === 'rejected')>{{ __('ไม่ผ่านสภาพ (ไม่รับซื้อคืน)') }}</option>
                                 </select>
+                            </div>
+                            <div class="col-md-4" id="refundAmountWrap">
+                                <label for="refund_amount" class="form-label">{{ __('ราคาที่เสนอรับซื้อคืน (บาท)') }} <span class="text-danger">*</span></label>
+                                <input type="number" step="0.01" min="0" id="refund_amount" name="refund_amount" class="form-control" value="{{ old('refund_amount', (float) ($buybackRequest?->refund_amount ?? 0) > 0 ? $buybackRequest->refund_amount : '') }}" required>
+                                <small class="text-muted">{{ __('ราคารวมทุกชิ้นที่คืน') }}</small>
                             </div>
                             <div class="col-md-4" id="repairCostWrap">
                                 <label for="repair_cost" class="form-label">{{ __('ต้นทุนซ่อม/ทำความสะอาด (ถ้ามี)') }}</label>
@@ -122,6 +127,8 @@
     <script>
         (function () {
             const condEl = document.getElementById('condition_status');
+            const refundWrap = document.getElementById('refundAmountWrap');
+            const refundInput = document.getElementById('refund_amount');
             const repairWrap = document.getElementById('repairCostWrap');
             const rejWrap = document.getElementById('rejectionReasonWrap');
             const dispWrap = document.getElementById('dispositionNotesWrap');
@@ -129,6 +136,11 @@
 
             function syncConditionUI() {
                 const isRejected = condEl && condEl.value === 'rejected';
+                if (refundWrap) refundWrap.style.display = isRejected ? 'none' : '';
+                if (refundInput) {
+                    refundInput.required = !isRejected;
+                    refundInput.disabled = isRejected;
+                }
                 if (repairWrap) repairWrap.style.display = isRejected ? 'none' : '';
                 if (rejWrap) rejWrap.style.display = isRejected ? '' : 'none';
                 if (dispWrap) dispWrap.style.display = isRejected ? '' : 'none';

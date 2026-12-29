@@ -523,7 +523,7 @@ class WarehouseE2eController extends Controller
             'returned_at' => 'required|date',
             'condition_status' => 'required|in:usable,rejected',
             'original_price' => 'nullable|numeric|min:0',
-            'refund_rate' => 'nullable|numeric|min:0|max:1',
+            'refund_amount' => 'required_if:condition_status,usable|nullable|numeric|min:0|max:9999999999',
             'resale_price' => 'nullable|numeric|min:0',
             'repair_cost' => 'nullable|numeric|min:0',
             'rejection_reason' => 'required_if:condition_status,rejected|nullable|string|max:2000',
@@ -531,6 +531,8 @@ class WarehouseE2eController extends Controller
             'notes' => 'nullable|string|max:2000',
             'photos' => 'nullable|array|max:5',
             'photos.*' => 'image|mimes:jpg,jpeg,png,webp|max:5120',
+        ], [
+            'refund_amount.required_if' => __('กรุณาระบุราคาที่เสนอรับซื้อคืน (บาท)'),
         ]);
 
         try {
@@ -556,7 +558,7 @@ class WarehouseE2eController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
         $validated = $request->validate([
-            'refund_rate' => 'nullable|numeric|min:0|max:1',
+            'refund_amount' => 'nullable|numeric|min:0|max:9999999999',
             'resale_price' => 'nullable|numeric|min:0',
             'repair_cost' => 'nullable|numeric|min:0',
             'approval_signature' => 'nullable|string|max:2000',
@@ -571,13 +573,13 @@ class WarehouseE2eController extends Controller
             $updated = $this->uniformReturnService->approveBuyback(
                 $return,
                 (int) Auth::id(),
-                isset($validated['refund_rate']) ? (float) $validated['refund_rate'] : null,
+                isset($validated['refund_amount']) ? (float) $validated['refund_amount'] : null,
                 isset($validated['resale_price']) ? (float) $validated['resale_price'] : null,
                 isset($validated['repair_cost']) ? (float) $validated['repair_cost'] : null,
                 $validated['approval_signature'] ?? null
             );
             if ($updated->approval_status !== 'approved') {
-                return redirect()->route('uniform-return.show', $return->id)->with('warning', __('เปลี่ยนอัตราคืนเงินแล้ว ต้องให้พนักงานตกลงใหม่ก่อนอนุมัติ'));
+                return redirect()->route('uniform-return.show', $return->id)->with('warning', __('เปลี่ยนราคารับซื้อคืนแล้ว ต้องให้พนักงานตกลงใหม่ก่อนอนุมัติ'));
             }
             return redirect()->route('uniform-return.show', $return->id)->with('success', __('อนุมัติรับซื้อคืนแล้ว รอคลังตรวจนับและรับเข้าสต็อกมือสอง'));
         } catch (InvalidArgumentException $e) {
@@ -1063,6 +1065,7 @@ class WarehouseE2eController extends Controller
             'items_checked' => 'nullable|boolean',
             'hold_reason' => 'nullable|string|max:2000',
             'finance_notes' => 'nullable|string|max:2000',
+            'vendor_invoice_attachment' => GoodsReceipt::VENDOR_INVOICE_RULE,
         ]);
         if ($validator->fails()) {
             return redirect()->back()->with('error', $validator->getMessageBag()->first())->withInput();
@@ -1079,6 +1082,7 @@ class WarehouseE2eController extends Controller
                 'hold_reason',
                 'finance_notes',
             ]), (int) Auth::id());
+            $updated->replaceVendorInvoice($request->file('vendor_invoice_attachment'));
 
             $message = $updated->three_way_match_status === 'matched'
                 ? __('ยืนยันว่าเอกสารตรงกันเรียบร้อย')
@@ -1105,6 +1109,7 @@ class WarehouseE2eController extends Controller
             'invoice_no' => 'required|string|max:100',
             'invoice_amount' => 'required|numeric|min:0',
             'finance_notes' => 'nullable|string|max:2000',
+            'vendor_invoice_attachment' => GoodsReceipt::VENDOR_INVOICE_RULE,
         ]);
         if ($validator->fails()) {
             return redirect()->back()->with('error', $validator->getMessageBag()->first())->withInput();
@@ -1118,6 +1123,7 @@ class WarehouseE2eController extends Controller
                 'invoice_amount',
                 'finance_notes',
             ]), (int) Auth::id());
+            $updated->replaceVendorInvoice($request->file('vendor_invoice_attachment'));
 
             return redirect()
                 ->route('goods-receipt.show', encrypt($updated->id))

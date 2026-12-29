@@ -61,9 +61,6 @@
                                         <td class="text-center wh-num">{{ $ret->quantity }}</td>
                                         <td class="text-end wh-num">
                                             {{ number_format((float) $ret->refund_amount, 2) }}
-                                            @if ($ret->refund_rate !== null)
-                                                <div class="small text-muted">({{ number_format((float) $ret->refund_rate * 100, 0) }}%)</div>
-                                            @endif
                                         </td>
                                         <td class="text-end wh-num">{{ number_format((float) $ret->resale_price, 2) }}</td>
                                         <td>

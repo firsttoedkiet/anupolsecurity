@@ -1467,3 +1467,12 @@ select.form-select.wh-native-select {
     background: #fffbeb;
     border-bottom-color: #fde68a;
 }
+
+/* ตารางยาวที่เลื่อนในกล่อง หัวตารางค้างด้านบน */
+.wh-scroll-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--bs-card-bg, var(--bs-body-bg, #fff));
+    box-shadow: inset 0 -1px 0 var(--bs-border-color, #dee2e6);
+}

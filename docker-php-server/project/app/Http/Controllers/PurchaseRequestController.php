@@ -74,6 +74,11 @@ class PurchaseRequestController extends Controller
     public function store(Request $request)
     {
         if (\Auth::user()->can('create purchase request')) {
+            // WPF-01: ปุ่มบันทึกและส่งใช้สิทธิ์เดียวกับปุ่มส่งในหน้ารายละเอียด
+            $submitNow = $request->input('submit_action') === 'submit';
+            if ($submitNow && !\Auth::user()->can('edit purchase request')) {
+                return redirect()->back()->with('error', __('Permission Denied.'))->withInput();
+            }
             $validator = \Validator::make($request->all(), [
                 'department' => 'required|string|max:255',
                 'requester_id' => 'required|exists:users,id',
@@ -116,6 +121,10 @@ class PurchaseRequestController extends Controller
                 $item->unit_price = $row['unit_price'];
                 $item->required_date = $row['required_date'];
                 $item->save();
+            }
+
+            if ($submitNow) {
+                return $this->submit(encrypt($pr->id));
             }
 
             return redirect()->route('purchase-request.edit', encrypt($pr->id))->with('success', __('สร้างใบขอสั่งซื้อเรียบร้อย'));
@@ -211,6 +220,10 @@ class PurchaseRequestController extends Controller
                 $item->unit_price = $row['unit_price'];
                 $item->required_date = $row['required_date'];
                 $item->save();
+            }
+
+            if ($request->input('submit_action') === 'submit') {
+                return $this->submit(encrypt($pr->id));
             }
 
             return redirect()->route('purchase-request.index')->with('success', __('แก้ไขใบขอสั่งซื้อเรียบร้อย'));

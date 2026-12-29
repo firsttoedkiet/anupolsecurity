@@ -15,6 +15,14 @@ use InvalidArgumentException;
 
 class GoodsReceiptService
 {
+    /** WPF-02: หัวหน้าคลังและผู้บริหารที่ต้องรู้เมื่อของเข้าคลัง */
+    public const CONFIRMED_NOTICE_PERMISSIONS = [
+        'approve purchase order',
+        'approve stock requisition',
+        'executive approve purchase order',
+        'executive approve stock requisition',
+    ];
+
     public function __construct(
         protected StockMovementService $stockMovementService
     ) {
@@ -140,8 +148,28 @@ class GoodsReceiptService
                 $this->lastPreviousQuantities
             );
         }
+        $this->notifyConfirmed($confirmedGr);
 
         return $confirmedGr;
+    }
+
+    /** WPF-02: แจ้งหัวหน้าคลังและผู้บริหารทุกครั้งที่ยืนยันรับของ ทั้งใบที่มีและไม่มีใบสั่งซื้อ */
+    protected function notifyConfirmed(GoodsReceipt $gr): void
+    {
+        $gr->loadMissing(['items', 'purchaseOrder']);
+        $po = $gr->purchaseOrder;
+        app(WarehouseNotifier::class)->sendToPermissions(
+            (int) $gr->parent_id,
+            self::CONFIRMED_NOTICE_PERMISSIONS,
+            'ยืนยันรับของเข้าคลังแล้ว: ' . $gr->reference_no,
+            ($po ? 'PO ' . ($po->reference_no ?: $po->document_no) . ' ' : '')
+                . 'รับเข้า ' . $gr->items->count() . ' รายการ รวม ' . number_format((float) $gr->items->sum('received_quantity'), 2) . ' หน่วย กดเพื่อดูใบรับของ',
+            route('goods-receipt.show', encrypt($gr->id)),
+            'goods_receipt',
+            (int) $gr->id,
+            null,
+            ['CEO', 'Test - CEO', 'owner'],
+        );
     }
 
     /**
@@ -209,7 +237,7 @@ class GoodsReceiptService
             (int) $gr->parent_id,
             ['verify 3way match'],
             'ใบรับของรอตรวจเอกสารจ่ายเงิน: ' . $gr->reference_no,
-            'PO ' . $po->reference_no . ' รับของแล้ว กรุณาตรวจใบสั่งซื้อ ใบรับของ และใบแจ้งหนี้',
+            'PO ' . $po->reference_no . ' รับของแล้ว' . ($gr->vendor_invoice_attachment ? ' มีไฟล์ใบแจ้งหนี้' . ($gr->invoice_no ? ' ' . $gr->invoice_no : '') . ' แนบมาแล้ว' : '') . ' กรุณาตรวจใบสั่งซื้อ ใบรับของ และใบแจ้งหนี้',
             $grUrl,
             'goods_receipt',
             (int) $gr->id

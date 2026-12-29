@@ -13,7 +13,7 @@
 @section('content')
     <div class="row">
         <div class="col-12">
-            {{ Form::open(['route' => 'goods-receipt.store', 'method' => 'post', 'id' => 'gr-form']) }}
+            {{ Form::open(['route' => 'goods-receipt.store', 'method' => 'post', 'id' => 'gr-form', 'files' => true]) }}
             @php
                 $resolvedParentGrId = old('parent_gr_id', $parentGrId ?? request('parent_gr_id'));
             @endphp
@@ -59,6 +59,13 @@
                         <div class="form-group col-md-6">
                             {{ Form::label('claim_note', __('บันทึกแจ้งเคลม'), ['class' => 'form-label']) }}
                             {{ Form::textarea('claim_note', old('claim_note'), ['class' => 'form-control', 'rows' => 2, 'placeholder' => __('ระบุรายละเอียดการเคลม (ถ้ามี)')]) }}
+                        </div>
+                        <div class="form-group col-md-6">
+                            <label for="invoice_no" class="form-label">{{ __('เลขที่ใบแจ้งหนี้ผู้ขาย') }}</label>
+                            <input type="text" id="invoice_no" name="invoice_no" class="form-control" maxlength="100" value="{{ old('invoice_no') }}" placeholder="{{ __('เช่น INV-2026-001') }}">
+                        </div>
+                        <div class="form-group col-md-6">
+                            @include('goods-receipt.partials.vendor-invoice-input', ['gr' => null, 'inputId' => 'vendor_invoice_attachment'])
                         </div>
                         <div class="form-group col-md-12">
                             <input type="hidden" name="is_claim_required" value="0">
@@ -163,7 +170,10 @@
 
             <div class="mb-3">
                 <a href="{{ $po ? route('goods-receipt.create-from-po') : route('goods-receipt.index') }}" class="btn btn-light">{{ __('Cancel') }}</a>
-                {{ Form::submit(__('บันทึก'), ['class' => 'btn btn-secondary']) }}
+                <button type="submit" name="submit_action" value="draft" class="btn btn-outline-secondary">{{ __('บันทึกแบบร่าง') }}</button>
+                @can('edit goods receipt')
+                    <button type="submit" name="submit_action" value="confirm" class="btn btn-primary">{{ __('บันทึกและยืนยันรับของ') }}</button>
+                @endcan
             </div>
             {{ Form::close() }}
         </div>

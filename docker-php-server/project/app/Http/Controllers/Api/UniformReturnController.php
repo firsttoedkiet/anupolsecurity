@@ -271,7 +271,6 @@ class UniformReturnController extends Controller
             'condition_status' => $r->condition_status,
             'rejection_reason' => $r->rejection_reason,
             'original_price' => (float) $r->original_price,
-            'refund_rate' => (float) $r->refund_rate,
             'refund_amount' => (float) $r->refund_amount,
             'approval_status' => $r->approval_status,
             'stage_label' => $r->stageLabel(),

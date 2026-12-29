@@ -12,6 +12,7 @@ use App\Services\StockCountService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 
@@ -89,7 +90,7 @@ class StockCountController extends Controller
         $stockItems = StockItem::where('parent_id', $parentId)
             ->whereNotNull('warehouse_id')
             ->orderBy('name')
-            ->get(['id', 'warehouse_id', 'equipment_code', 'name', 'size']);
+            ->get(['id', 'warehouse_id', 'equipment_code', 'name', 'size', 'quantity']);
 
         return view('stock-count.create', compact('warehouses', 'users', 'stockItems'));
     }
@@ -100,14 +101,25 @@ class StockCountController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
+        // WPF-05: เลือกทุกคลังได้ ระบบจะสร้างใบตรวจนับแยกให้คลังละหนึ่งใบ
+        $allWarehouses = $request->input('warehouse_id') === 'all';
         $validated = $request->validate([
-            'warehouse_id' => 'required|exists:warehouses,id',
+            'warehouse_id' => $allWarehouses ? 'required' : 'required|exists:warehouses,id',
+            'count_scope' => 'nullable|in:all,selected',
             'count_date' => 'required|date',
             'count_time' => 'nullable|date_format:H:i',
             'warehouse_keeper_id' => 'nullable|exists:users,id',
             'stock_item_ids' => 'nullable|array',
             'stock_item_ids.*' => 'integer',
         ]);
+
+        $selectedIds = array_map('intval', $validated['stock_item_ids'] ?? []);
+        $scope = $validated['count_scope'] ?? null;
+        if ($allWarehouses || $scope === 'all') {
+            $selectedIds = [];
+        } elseif ($scope === 'selected' && $selectedIds === []) {
+            return redirect()->back()->with('error', __('กรุณาเลือกสินค้าที่จะนับอย่างน้อย 1 รายการ'))->withInput();
+        }
 
         $cutoffAt = now();
         if (!empty($validated['count_time'])) {
@@ -119,17 +131,33 @@ class StockCountController extends Controller
             $cutoffAt = $cutoffAt->max(now());
         }
 
+        $create = fn (int $warehouseId) => $this->stockCountService->createCount(
+            $warehouseId,
+            $validated['count_date'],
+            isset($validated['warehouse_keeper_id']) ? (int) $validated['warehouse_keeper_id'] : null,
+            (int) parentId(),
+            (int) Auth::id(),
+            true, // Flow 04: ระงับรับ–จ่ายจนปิดใบนับ เพื่อให้ผลนับเทียบกับยอด ณ เวลาตัดยอด
+            $selectedIds,
+            $cutoffAt
+        );
+
         try {
-            $count = $this->stockCountService->createCount(
-                (int) $validated['warehouse_id'],
-                $validated['count_date'],
-                isset($validated['warehouse_keeper_id']) ? (int) $validated['warehouse_keeper_id'] : null,
-                (int) parentId(),
-                (int) Auth::id(),
-                true, // Flow 04: ระงับรับ–จ่ายจนปิดใบนับ เพื่อให้ผลนับเทียบกับยอด ณ เวลาตัดยอด
-                array_map('intval', $validated['stock_item_ids'] ?? []),
-                $cutoffAt
-            );
+            if ($allWarehouses) {
+                $warehouseIds = Warehouse::where('parent_id', parentId())
+                    ->whereIn('id', StockItem::where('parent_id', parentId())->whereNotNull('warehouse_id')->select('warehouse_id'))
+                    ->orderBy('id')
+                    ->pluck('id');
+                if ($warehouseIds->isEmpty()) {
+                    return redirect()->back()->with('error', __('ไม่พบคลังที่มีสินค้าให้ตรวจนับ'))->withInput();
+                }
+                DB::transaction(fn () => $warehouseIds->each(function ($id) use ($create) {
+                    $create((int) $id);
+                }));
+
+                return redirect()->route('stock-count.index')->with('success', __('สร้างใบตรวจนับแล้ว :count ใบ ครบทุกคลังที่มีสินค้า', ['count' => $warehouseIds->count()]));
+            }
+            $count = $create((int) $validated['warehouse_id']);
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage())->withInput();
         }

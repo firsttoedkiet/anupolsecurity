@@ -21,8 +21,12 @@
                 <form method="POST" action="{{ route('stock-count.count', $stockCount->id) }}" enctype="multipart/form-data">
                     @csrf
                     <div class="card-body pt-0">
-                        <div class="table-responsive">
-                            <table class="table table-bordered align-middle">
+                        <div class="d-flex flex-wrap align-items-center gap-2 py-3">
+                            <input type="search" id="count-entry-search" class="form-control" style="max-width: 320px;" placeholder="{{ __('ค้นหารหัสหรือชื่อสินค้า') }}" aria-label="{{ __('ค้นหารหัสหรือชื่อสินค้า') }}">
+                            <span class="small text-muted">{{ __('ทั้งหมด') }} {{ $stockCount->items->count() }} {{ __('รายการ') }}</span>
+                        </div>
+                        <div class="table-responsive wh-scroll-table" style="max-height: 520px; overflow-y: auto;">
+                            <table class="table table-bordered align-middle mb-0">
                                 <thead>
                                     <tr>
                                         <th style="width: 60px;">#</th>
@@ -37,7 +41,7 @@
                                 </thead>
                                 <tbody>
                                     @foreach ($stockCount->items as $idx => $item)
-                                        <tr>
+                                        <tr data-count-row data-search="{{ mb_strtolower(($item->stockItem?->equipment_code ?? '') . ' ' . ($item->stockItem?->name ?? '') . ' ' . ($item->stockItem?->size ?? '')) }}">
                                             <td>{{ $idx + 1 }}</td>
                                             <td>{{ $item->stockItem?->equipment_code ?? '-' }}</td>
                                             <td>{{ $item->stockItem?->name ?? '-' }}</td>
@@ -94,10 +98,25 @@
                     </div>
                     <div class="card-footer d-flex justify-content-end gap-2">
                         <a href="{{ route('stock-count.show', $stockCount->id) }}" class="btn btn-outline-secondary">{{ __('ยกเลิก') }}</a>
-                        <button type="submit" class="btn btn-primary">{{ __('บันทึกผลตรวจนับ') }}</button>
+                        <button type="submit" class="btn btn-primary" id="count-entry-submit">{{ __('บันทึกผลตรวจนับ') }}</button>
                     </div>
                 </form>
             </div>
         </div>
     </div>
 @endsection
+@push('script-page')
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var search = document.getElementById('count-entry-search'), rows = document.querySelectorAll('[data-count-row]');
+        function draw() {
+            var term = search.value.trim().toLowerCase();
+            rows.forEach(function (row) { row.hidden = row.dataset.search.indexOf(term) === -1; });
+        }
+        search.addEventListener('input', draw);
+        search.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+        // แสดงทุกแถวก่อนบันทึก เพื่อให้เบราว์เซอร์ชี้ช่องที่ยังไม่ได้กรอกได้
+        document.getElementById('count-entry-submit').addEventListener('click', function () { search.value = ''; draw(); });
+    });
+</script>
+@endpush

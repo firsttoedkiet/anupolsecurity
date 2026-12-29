@@ -293,6 +293,7 @@ class WarehouseOwnerAnswersRound1Test extends TestCase
             'stock_item_id' => $item->id,
             'quantity' => 1,
             'condition_status' => 'usable',
+            'refund_amount' => 125,
         ], 1, 10, $makeReq($guard->id));
         $svc->recordEmployeeAgreement($ret, true, null, $guard->id);
 
@@ -308,6 +309,7 @@ class WarehouseOwnerAnswersRound1Test extends TestCase
             'stock_item_id' => $item->id,
             'quantity' => 1,
             'condition_status' => 'usable',
+            'refund_amount' => 125,
         ], 1, 10, $makeReq($whHead->id));
         $svc->recordEmployeeAgreement($own, true, null, $whHead->id);
         $this->assertBlocked(fn () => $svc->approveBuyback($own->fresh(), $whHead->id));
@@ -487,7 +489,7 @@ class WarehouseOwnerAnswersRound1Test extends TestCase
             'stock_item_id' => $item->id,
             'quantity' => 1,
             'original_price' => 250,
-            'refund_rate' => 0.5,
+            'refund_amount' => 125,
             'condition_status' => 'usable',
         ], 1, $store->id, $withPhotos);
         $agreed = $svc->recordEmployeeAgreement($inspected, true, null, $guard->id);

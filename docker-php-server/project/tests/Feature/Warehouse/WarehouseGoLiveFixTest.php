@@ -742,7 +742,7 @@ class WarehouseGoLiveFixTest extends TestCase
                 'guard_user_id' => $guard->id,
                 'stock_item_id' => $item->id,
                 'quantity' => $quantity,
-                'refund_rate' => 0.5,
+                'refund_amount' => round((float) ($item->guard_deduct_price ?: 250) * $quantity * 0.5, 2),
                 'condition_status' => 'usable',
             ], 1, $proposer, $reqRow);
         });
@@ -765,12 +765,12 @@ class WarehouseGoLiveFixTest extends TestCase
         $this->assertBlocked(fn () => $service->recordEmployeeAgreement($return, true, null, null));
     }
 
-    public function test_h12_changed_rate_goes_back_to_the_employee(): void
+    public function test_h12_changed_price_goes_back_to_the_employee(): void
     {
         $guard = $this->user();
         $service = app(UniformReturnService::class);
         $agreed = $service->recordEmployeeAgreement($this->buyback($this->item(), $guard, 10), true, null, $guard->id);
-        $changed = $service->approveBuyback($agreed, 20, 0.3);
+        $changed = $service->approveBuyback($agreed, 20, 150.0);
         $this->assertSame('pending', $changed->approval_status);
         $this->assertNull($changed->employee_agreed);
         $this->assertSame(150.0, (float) $changed->refund_amount);
@@ -789,7 +789,7 @@ class WarehouseGoLiveFixTest extends TestCase
         $reinspected = $service->submitBuybackRequest([
             'stock_item_id' => $item->id,
             'quantity' => 1,
-            'refund_rate' => 0.5,
+            'refund_amount' => 125,
             'condition_status' => 'usable',
         ], 1, 10, $resubmitted);
         $this->assertSame(125.0, (float) $reinspected->refund_amount);
@@ -1212,7 +1212,7 @@ class WarehouseGoLiveFixTest extends TestCase
         $this->actingAs($store)->get(route('uniform-return.create', ['request' => $return->id]))->assertOk()->assertSee($return->return_no);
         $inspect = fn ($r, string $condition) => $this->actingAs($store)->post(route('uniform-return.submit-buyback'), [
             'buyback_request_id' => $r->id, 'guard_user_id' => $store->id, 'stock_item_id' => $item->id, 'quantity' => 1, 'months_worked' => 12,
-            'returned_at' => now()->toDateString(), 'condition_status' => $condition, 'rejection_reason' => 'ขาด',
+            'returned_at' => now()->toDateString(), 'condition_status' => $condition, 'refund_amount' => 125, 'rejection_reason' => 'ขาด',
         ]);
         $this->assertNotifies($employee, fn () => $inspect($return, 'usable'), 'แจ้งข้อเสนอ');
         $return->refresh();
@@ -1516,7 +1516,7 @@ class WarehouseGoLiveFixTest extends TestCase
         $reinspected = $service->submitBuybackRequest([
             'stock_item_id' => $item->id,
             'quantity' => 2,
-            'refund_rate' => 0.4,
+            'refund_amount' => 200,
             'condition_status' => 'usable',
         ], 1, $head->id, $return->fresh());
         $agreed = $service->recordEmployeeAgreement($reinspected, true, null, $guard->id);

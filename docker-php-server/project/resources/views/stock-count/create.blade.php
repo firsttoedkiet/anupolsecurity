@@ -25,6 +25,7 @@
                                 <label for="warehouse_id" class="form-label">{{ __('คลังสินค้า') }} <span class="text-danger">*</span></label>
                                 <select name="warehouse_id" id="warehouse_id" class="form-select basic-select" required>
                                     <option value="">{{ __('-- เลือกคลัง --') }}</option>
+                                    <option value="all" @selected(old('warehouse_id') === 'all')>{{ __('ทุกคลังสินค้า (สร้างใบตรวจนับครบทุกคลัง)') }}</option>
                                     @foreach ($warehouses as $wId => $wName)
                                         <option value="{{ $wId }}" @selected((string) old('warehouse_id') === (string) $wId)>{{ $wName }}</option>
                                     @endforeach
@@ -50,13 +51,36 @@
                                 ])
                             </div>
                             <div class="col-12">
-                                <label for="stock_item_ids" class="form-label">{{ __('สินค้าที่จะนับ') }}</label>
-                                <select name="stock_item_ids[]" id="stock_item_ids" class="form-select" multiple size="8">
-                                    @foreach ($stockItems as $si)
-                                        <option value="{{ $si->id }}" data-warehouse="{{ $si->warehouse_id }}" @selected(in_array($si->id, (array) old('stock_item_ids', [])))>{{ $si->equipment_code }} {{ $si->name }}@if ($si->size) ({{ $si->size }})@endif</option>
-                                    @endforeach
-                                </select>
-                                <small class="text-muted">{{ __('ไม่เลือก = นับทุกรายการในคลัง') }}</small>
+                                <span class="form-label d-block">{{ __('สินค้าที่จะนับ') }}</span>
+                                @php $countScope = old('count_scope', old('stock_item_ids') ? 'selected' : 'all'); @endphp
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="count_scope" id="count_scope_all" value="all" @checked($countScope === 'all')>
+                                    <label class="form-check-label" for="count_scope_all">{{ __('นับทุกรายการในคลัง (ทั้งหมด)') }}</label>
+                                </div>
+                                <div class="form-check" id="count_scope_selected_wrap">
+                                    <input class="form-check-input" type="radio" name="count_scope" id="count_scope_selected" value="selected" @checked($countScope === 'selected')>
+                                    <label class="form-check-label" for="count_scope_selected">{{ __('เลือกเฉพาะบางรายการ') }}</label>
+                                </div>
+                                <div class="border rounded p-3 mt-2" id="stock_item_picker" style="display: none;">
+                                    <div id="stock_item_tools">
+                                        <input type="search" id="stock_item_search" class="form-control mb-2" placeholder="{{ __('ค้นหารหัสสินค้า ชื่อ หรือขนาด...') }}" aria-label="{{ __('ค้นหารหัสสินค้า ชื่อ หรือขนาด...') }}">
+                                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                                            <button type="button" class="btn btn-outline-primary btn-sm" id="stock_item_select_all">{{ __('เลือกทั้งหมด') }}</button>
+                                            <button type="button" class="btn btn-outline-secondary btn-sm" id="stock_item_clear">{{ __('ล้างที่เลือก') }}</button>
+                                            <span class="small text-muted" id="stock_item_summary" aria-live="polite"></span>
+                                        </div>
+                                    </div>
+                                    <div id="stock_item_message" class="text-muted small"></div>
+                                    <div id="stock_item_list" style="max-height: 260px; overflow-y: auto;">
+                                        @foreach ($stockItems as $si)
+                                            <label class="d-flex align-items-center gap-2 py-2 border-bottom" data-item data-warehouse="{{ $si->warehouse_id }}" data-search="{{ mb_strtolower($si->equipment_code . ' ' . $si->name . ' ' . $si->size) }}">
+                                                <input type="checkbox" class="form-check-input mt-0 flex-shrink-0" name="stock_item_ids[]" value="{{ $si->id }}" @checked(in_array($si->id, (array) old('stock_item_ids', [])))>
+                                                <span class="flex-grow-1">{{ $si->equipment_code }} {{ $si->name }}@if ($si->size) ({{ $si->size }})@endif</span>
+                                                <span class="small text-muted text-nowrap">{{ __('คงเหลือ') }} <span class="wh-num">{{ number_format((float) $si->quantity) }}</span></span>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                </div>
                             </div>
                             <div class="col-12">
                                 <div class="alert alert-info mb-0">{{ __('เมื่อถึงเวลาตัดยอด ระบบจะระงับการรับ–จ่ายของคลังนี้จนกว่าจะปิดหรือยกเลิกใบ เพื่อให้ผลนับตรงกับยอด ณ เวลาตัดยอด') }}</div>
@@ -75,16 +99,46 @@
 @push('script-page')
 <script>
     $(function () {
-        var $warehouse = $('#warehouse_id'), $items = $('#stock_item_ids'), $all = $items.find('option').clone();
-        function showItems(keepSelected) {
-            var chosen = keepSelected ? ($items.val() || []) : [];
-            $items.empty().append($all.filter(function () {
-                return String($(this).data('warehouse')) === String($warehouse.val());
-            }).clone());
-            $items.val(chosen);
+        var $warehouse = $('#warehouse_id'), $picker = $('#stock_item_picker'), $rows = $('#stock_item_list [data-item]');
+        var summary = @json(__('เลือกแล้ว :selected / :total รายการ'));
+        var messages = {
+            noWarehouse: @json(__('กรุณาเลือกคลังสินค้าด้านบนก่อน เพื่อแสดงรายการสินค้าในคลัง')),
+            noItem: @json(__('ไม่พบรายการสินค้าในคลังที่เลือก')),
+            noMatch: @json(__('ไม่พบสินค้าที่ค้นหา'))
+        };
+
+        function inWarehouse() {
+            return $rows.filter(function () { return this.dataset.warehouse === String($warehouse.val()); });
         }
-        $warehouse.on('change', function () { showItems(false); });
-        showItems(true);
+        function refresh() {
+            var warehouse = $warehouse.val(), all = warehouse === 'all';
+            if (all) $('#count_scope_all').prop('checked', true);
+            $('#count_scope_selected').prop('disabled', all);
+            var picking = $('#count_scope_selected').is(':checked');
+            var $mine = inWarehouse(), term = $('#stock_item_search').val().trim().toLowerCase();
+            var $shown = $mine.filter(function () { return this.dataset.search.indexOf(term) !== -1; });
+
+            $picker.toggle(picking);
+            $rows.addClass('d-none').removeClass('d-flex').find('input').prop('disabled', true);
+            $shown.addClass('d-flex').removeClass('d-none');
+            // สินค้าที่เลือกไว้แล้วแต่ไม่ตรงคำค้น ยังต้องส่งไปกับฟอร์ม
+            if (picking) $mine.find('input').prop('disabled', false);
+            $('#stock_item_tools').toggle($mine.length > 0);
+            $('#stock_item_message').text(!warehouse ? messages.noWarehouse : (!$mine.length ? messages.noItem : (!$shown.length ? messages.noMatch : '')));
+            $('#stock_item_summary').text(summary.replace(':selected', $mine.find('input:checked').length).replace(':total', $mine.length));
+        }
+
+        $warehouse.on('change', function () {
+            $rows.find('input').prop('checked', false);
+            $('#stock_item_search').val('');
+            refresh();
+        });
+        $('input[name="count_scope"], #stock_item_list input').on('change', refresh);
+        $('#stock_item_search').on('input', refresh);
+        // เลือกทั้งหมด = เฉพาะรายการที่เห็นอยู่ตามคำค้น
+        $('#stock_item_select_all').on('click', function () { $rows.filter('.d-flex').find('input').prop('checked', true); refresh(); });
+        $('#stock_item_clear').on('click', function () { inWarehouse().find('input').prop('checked', false); refresh(); });
+        refresh();
     });
 </script>
 @endpush

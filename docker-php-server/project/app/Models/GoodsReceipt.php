@@ -6,6 +6,8 @@ use App\Models\Concerns\AuditableChanges;
 use App\Models\Concerns\HasRunningNumber;
 use App\Models\Concerns\Voidable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 class GoodsReceipt extends Model
 {
@@ -27,6 +29,7 @@ class GoodsReceipt extends Model
         'payment_term_type',
         'invoice_no',
         'invoice_amount',
+        'vendor_invoice_attachment',
         'three_way_match_status',
         'hold_reason',
         'ap_due_date',
@@ -45,6 +48,9 @@ class GoodsReceipt extends Model
         'parent_id',
         'created_by',
     ];
+
+    /** ใบแจ้งหนี้จากผู้ขาย แนบได้ตอนรับของ ตอนการเงินตรวจเอกสาร และตอนจัดซื้อส่งฉบับแก้ไข */
+    public const VENDOR_INVOICE_RULE = 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:10240';
 
     protected $casts = [
         'receipt_date' => 'date',
@@ -75,6 +81,27 @@ class GoodsReceipt extends Model
         'ap_recorded' => 'ตั้งเจ้าหนี้แล้ว',
         'paid' => 'ชำระเงินแล้ว',
     ];
+
+    /** เก็บไฟล์ใบแจ้งหนี้ใหม่แทนไฟล์เดิม ไม่ทำอะไรถ้าไม่ได้แนบไฟล์มา */
+    public function replaceVendorInvoice(?UploadedFile $file): void
+    {
+        if (!$file) {
+            return;
+        }
+        $old = $this->vendor_invoice_attachment;
+        $this->vendor_invoice_attachment = $file->store('warehouse/vendor_invoices', 'public');
+        $this->save();
+        if ($old) {
+            Storage::disk('public')->delete($old);
+        }
+    }
+
+    public function vendorInvoiceUrl(): ?string
+    {
+        return $this->vendor_invoice_attachment && Storage::disk('public')->exists($this->vendor_invoice_attachment)
+            ? asset('storage/' . ltrim($this->vendor_invoice_attachment, '/'))
+            : null;
+    }
 
     public function items()
     {

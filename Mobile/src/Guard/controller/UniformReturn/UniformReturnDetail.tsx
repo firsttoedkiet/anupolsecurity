@@ -27,7 +27,6 @@ interface UniformReturnDetailData {
   condition_status: string;
   rejection_reason?: string | null;
   original_price: number;
-  refund_rate: number;
   refund_amount: number;
   approval_status: string;
   stage_label: string;

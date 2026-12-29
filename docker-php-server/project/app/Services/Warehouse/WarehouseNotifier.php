@@ -54,6 +54,7 @@ class WarehouseNotifier
      *
      * @param list<string> $permissions
      * @param callable(User): bool|null $only กรองผู้รับเพิ่มจากสิทธิ์
+     * @param list<string> $orRoles บทบาทหรือประเภทผู้ใช้ที่ได้รับด้วยแม้ไม่มีสิทธิ์ข้างต้น
      */
     public function sendToPermissions(
         int $parentId,
@@ -63,13 +64,15 @@ class WarehouseNotifier
         ?string $url = null,
         ?string $relatedType = null,
         ?int $relatedId = null,
-        ?callable $only = null
+        ?callable $only = null,
+        array $orRoles = []
     ): int {
         $named = fn ($q) => $q->whereIn('name', $permissions);
         $recipients = User::query()
             ->where(fn ($q) => $q->where('parent_id', $parentId)->orWhere('id', $parentId))
             ->where('id', '!=', (int) Auth::id())
-            ->where(fn ($q) => $q->whereHas('permissions', $named)->orWhereHas('roles.permissions', $named))
+            ->where(fn ($q) => $q->whereHas('permissions', $named)->orWhereHas('roles.permissions', $named)
+                ->when($orRoles !== [], fn ($q) => $q->orWhereIn('type', $orRoles)->orWhereHas('roles', fn ($r) => $r->whereIn('name', $orRoles))))
             ->get();
 
         return $recipients

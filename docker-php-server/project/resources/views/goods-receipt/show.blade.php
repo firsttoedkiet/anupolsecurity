@@ -42,7 +42,10 @@
                                 @endif
                             @endif
                             <a href="{{ route('goods-receipt.print', encrypt($gr->id)) }}" target="_blank" class="btn btn-secondary btn-sm"><i class="ti ti-printer"></i> {{ __('พิมพ์') }}</a>
-                            <a href="{{ route('goods-receipt.index') }}" class="btn btn-light btn-sm">{{ __('Back') }}</a>
+                            <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#grPreviewModal"><i class="ti ti-eye me-1"></i>{{ __('ดูตัวอย่างใบรับของ (Preview)') }}</button>
+                            @can('manage goods receipt')
+                                <a href="{{ route('goods-receipt.index') }}" class="btn btn-light btn-sm">{{ __('Back') }}</a>
+                            @endcan
                         </div>
                     </div>
                 </div>
@@ -60,6 +63,11 @@
                     </div>
                     <div class="row mb-3">
                         <div class="col-md-4"><strong>{{ __('คลัง') }}:</strong> {{ $gr->warehouse?->name ?? '-' }}</div>
+                        <div class="col-md-8"><strong>{{ __('ใบแจ้งหนี้ผู้ขาย') }}:</strong> {{ $gr->invoice_no ?: '-' }}
+                            @if ($gr->vendorInvoiceUrl())
+                                <span class="ms-2"><a href="{{ $gr->vendorInvoiceUrl() }}" target="_blank" rel="noopener"><i class="ti ti-paperclip me-1"></i>{{ __('ดูไฟล์ใบแจ้งหนี้') }}</a></span>
+                            @endif
+                        </div>
                         @if ($gr->notes)
                         <div class="col-md-12"><strong>{{ __('หมายเหตุ') }}:</strong> {{ $gr->notes }}</div>
                         @endif
@@ -366,6 +374,9 @@
                                     </div>
                                     <div class="wh-3way-compare-meta">
                                         {{ __('เลขที่ใบแจ้งหนี้') }}: <strong>{{ $gr->invoice_no ?? '-' }}</strong>
+                                        @if ($gr->vendorInvoiceUrl())
+                                            <div><a href="{{ $gr->vendorInvoiceUrl() }}" target="_blank" rel="noopener"><i class="ti ti-paperclip me-1"></i>{{ __('ดูไฟล์ใบแจ้งหนี้') }}</a></div>
+                                        @endif
                                         @if ($invoiceVariance !== null && abs($invoiceVariance) > 0.009)
                                             <span class="text-danger ms-1 wh-num">
                                                 ({{ __('ส่วนต่าง') }} {{ $invoiceVariance > 0 ? '+' : '' }}{{ number_format($invoiceVariance, 2) }})
@@ -411,7 +422,7 @@
                                             </table>
                                         </div>
                                     @endif
-                                    <form method="POST" action="{{ route('goods-receipt.3way-match', $gr->id) }}" id="gr-3way-match-form">
+                                    <form method="POST" action="{{ route('goods-receipt.3way-match', $gr->id) }}" id="gr-3way-match-form" enctype="multipart/form-data">
                                         @csrf
                                         <div class="row g-3">
                                             <div class="col-md-4">
@@ -425,6 +436,9 @@
                                             <div class="col-md-4">
                                                 <label for="gr_finance_notes" class="form-label">{{ __('หมายเหตุการเงิน') }}</label>
                                                 <input type="text" class="form-control" id="gr_finance_notes" name="finance_notes" value="{{ old('finance_notes', $gr->finance_notes) }}" placeholder="{{ __('ระบุรายละเอียดเพิ่มเติม (ถ้ามี)') }}">
+                                            </div>
+                                            <div class="col-md-8">
+                                                @include('goods-receipt.partials.vendor-invoice-input', ['inputId' => 'match_vendor_invoice'])
                                             </div>
                                             <div class="col-12">
                                                 <div class="form-check">
@@ -467,7 +481,7 @@
                                 @if ($canResubmitInvoice)
                                 <div class="wh-3way-form-box">
                                     <h6 class="fw-bold mb-3">{{ __('ส่งใบแจ้งหนี้ฉบับแก้ไข (ฝ่ายจัดซื้อ)') }}</h6>
-                                    <form method="POST" action="{{ route('goods-receipt.3way-resubmit', $gr->id) }}">
+                                    <form method="POST" action="{{ route('goods-receipt.3way-resubmit', $gr->id) }}" enctype="multipart/form-data">
                                         @csrf
                                         <div class="row g-3">
                                             <div class="col-md-4">
@@ -481,6 +495,9 @@
                                             <div class="col-md-4">
                                                 <label for="resubmit_finance_notes" class="form-label">{{ __('หมายเหตุการแก้ไข') }}</label>
                                                 <input type="text" class="form-control" id="resubmit_finance_notes" name="finance_notes" value="{{ old('finance_notes') }}" placeholder="{{ __('เช่น ได้รับใบลดหนี้จากผู้ขายแล้ว') }}">
+                                            </div>
+                                            <div class="col-md-8">
+                                                @include('goods-receipt.partials.vendor-invoice-input', ['inputId' => 'resubmit_vendor_invoice'])
                                             </div>
                                         </div>
                                         <div class="mt-3">
@@ -623,7 +640,37 @@
         </div>
     </div>
 
+    <div class="modal fade wh-modal-safe" id="grPreviewModal" tabindex="-1" aria-labelledby="grPreviewTitle" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="grPreviewTitle">{{ __('ตัวอย่างใบรับของ') }} {{ $gr->reference_no }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('ปิด') }}"></button>
+                </div>
+                <div class="modal-body p-0">
+                    <iframe id="grPreviewFrame" title="{{ __('ตัวอย่างใบรับของ') }}" data-src="{{ route('goods-receipt.print', ['id' => encrypt($gr->id), 'embed' => 1]) }}" style="width: 100%; height: 70vh; border: 0;"></iframe>
+                </div>
+                <div class="modal-footer">
+                    <a href="{{ route('goods-receipt.print', encrypt($gr->id)) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary"><i class="ti ti-external-link me-1"></i>{{ __('เปิดแท็บใหม่') }}</a>
+                    <button type="button" class="btn btn-primary" id="grPreviewPrint"><i class="ti ti-printer me-1"></i>{{ __('พิมพ์') }}</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     @push('script-page')
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var frame = document.getElementById('grPreviewFrame');
+            document.getElementById('grPreviewModal').addEventListener('show.bs.modal', function () {
+                if (!frame.src) frame.src = frame.dataset.src;
+            });
+            document.getElementById('grPreviewPrint').addEventListener('click', function () {
+                frame.contentWindow.focus();
+                frame.contentWindow.print();
+            });
+        });
+    </script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             var toggleHoldBtn = document.getElementById('btn-3way-toggle-hold');

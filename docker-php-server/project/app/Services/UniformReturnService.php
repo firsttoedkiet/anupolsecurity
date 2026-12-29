@@ -227,11 +227,11 @@ class UniformReturnService
                     ? (float) $data['original_price']
                     : ($sourceItem->effectiveGuardDeductPrice() > 0 ? $sourceItem->effectiveGuardDeductPrice() : (float) $sourceItem->unit_price);
 
-                $refundRate = isset($data['refund_rate']) && $data['refund_rate'] !== '' && $data['refund_rate'] !== null
-                    ? (float) $data['refund_rate']
-                    : (float) config('warehouse.uniform_refund_rate', 0.5);
-
-                $refundAmount = $conditionStatus === 'usable' ? round($originalPrice * $quantity * $refundRate, 2) : 0.0;
+                // WPF-04: คลังกรอกราคารับซื้อรวมเป็นบาทตามสภาพจริง ระบบไม่คูณอัตราให้
+                if ($conditionStatus === 'usable' && !is_numeric($data['refund_amount'] ?? null)) {
+                    throw new InvalidArgumentException(__('กรุณาระบุราคาที่เสนอรับซื้อคืน (บาท)'));
+                }
+                $refundAmount = $conditionStatus === 'usable' ? round((float) $data['refund_amount'], 2) : 0.0;
                 $resalePrice = isset($data['resale_price']) && $data['resale_price'] !== ''
                     ? (float) $data['resale_price']
                     : round($originalPrice * (float) config('warehouse.second_hand_price_rate', 0.5), 2);
@@ -252,7 +252,7 @@ class UniformReturnService
                     'disposition_notes' => $data['disposition_notes'] ?? null,
                     'months_worked' => $monthsWorked,
                     'original_price' => $originalPrice,
-                    'refund_rate' => $refundRate,
+                    'refund_rate' => null,
                     'refund_amount' => $refundAmount,
                     'credit_amount' => 0,
                     'resale_price' => $resalePrice,
@@ -331,7 +331,7 @@ class UniformReturnService
                     'condition_status' => 'usable',
                     'months_worked' => 0,
                     'original_price' => $line['original_price'],
-                    'refund_rate' => (float) config('warehouse.uniform_refund_rate', 0.5),
+                    'refund_rate' => null,
                     'refund_amount' => 0,
                     'credit_amount' => 0,
                     'resale_price' => 0,
@@ -420,18 +420,18 @@ class UniformReturnService
     }
 
     /**
-     * Flow 03 Stage 3: Approve buyback rate & credit (Maker != Approver, approval/signing ONLY).
+     * Flow 03 Stage 3: Approve buyback price & credit (Maker != Approver, approval/signing ONLY).
      * Second-hand (-2ND) stock is received exclusively in Stage 4 warehouseIntake().
      */
     public function approveBuyback(
         UniformReturn $return,
         int $approverId,
-        ?float $overrideRate = null,
+        ?float $overrideAmount = null,
         ?float $resalePrice = null,
         ?float $repairCost = null,
         ?string $approvalSignature = null
     ): UniformReturn {
-        return DB::transaction(function () use ($return, $approverId, $overrideRate, $resalePrice, $repairCost, $approvalSignature) {
+        return DB::transaction(function () use ($return, $approverId, $overrideAmount, $resalePrice, $repairCost, $approvalSignature) {
             $locked = UniformReturn::lockForUpdate()->findOrFail($return->id);
 
             if ($locked->approval_status !== 'pending' || $locked->condition_status !== 'usable') {
@@ -444,12 +444,11 @@ class UniformReturnService
 
             $this->assertApproverSeparationOfDuties($locked, $approverId);
 
-            $rate = $overrideRate !== null ? $overrideRate : (float) $locked->refund_rate;
+            $creditAmount = round($overrideAmount ?? (float) $locked->refund_amount, 2);
 
-            // พนักงานตกลงไว้ที่อัตราเดิม ถ้าผู้อนุมัติเปลี่ยนอัตรา ต้องให้พนักงานตกลงใหม่ก่อน
-            if (abs($rate - (float) $locked->refund_rate) > 0.00001) {
-                $locked->refund_rate = $rate;
-                $locked->refund_amount = round((float) $locked->original_price * (int) $locked->quantity * $rate, 2);
+            // พนักงานตกลงไว้ที่ราคาเดิม ถ้าผู้อนุมัติเปลี่ยนราคา ต้องให้พนักงานตกลงใหม่ก่อน
+            if (abs($creditAmount - (float) $locked->refund_amount) >= 0.005) {
+                $locked->refund_amount = $creditAmount;
                 $this->resetEmployeeAgreement($locked);
                 $locked->save();
                 $this->notifyOffer($locked);
@@ -457,11 +456,9 @@ class UniformReturnService
                 return $locked->fresh(['guardUser', 'stockItem', 'secondHandStockItem']);
             }
 
-            $creditAmount = round((float) $locked->original_price * (int) $locked->quantity * $rate, 2);
             $finalResale = $resalePrice !== null ? $resalePrice : (float) $locked->resale_price;
             $finalRepair = $repairCost !== null ? $repairCost : (float) ($locked->repair_cost ?? 0);
 
-            $locked->refund_rate = $rate;
             $locked->refund_amount = $creditAmount;
             $locked->credit_amount = $creditAmount;
             $locked->resale_price = $finalResale;

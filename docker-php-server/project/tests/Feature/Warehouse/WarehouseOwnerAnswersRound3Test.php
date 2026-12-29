@@ -364,7 +364,7 @@ class WarehouseOwnerAnswersRound3Test extends TestCase
             'stock_item_id' => $item->id,
             'quantity' => 2,
             'original_price' => 250,
-            'refund_rate' => 0.5,
+            'refund_amount' => 250,
             'condition_status' => 'usable',
         ], 1, $store->id, $return);
 

@@ -259,7 +259,7 @@ class WarehouseRound1GapFixTest extends TestCase
                 'months_worked' => 6,
                 'returned_at' => now()->toDateString(),
                 'condition_status' => 'usable',
-                'refund_rate' => 0.5,
+                'refund_amount' => 500,
                 'resale_price' => 250,
             ], 1, 10, $empReq);
 
@@ -308,7 +308,7 @@ class WarehouseRound1GapFixTest extends TestCase
                 'months_worked' => 6,
                 'returned_at' => now()->toDateString(),
                 'condition_status' => 'usable',
-                'refund_rate' => 0.4,
+                'refund_amount' => 400,
                 'resale_price' => 200,
             ], 1, 10, $resubmitted);
             $reagreed = $svc->recordEmployeeAgreement($reinspected, true, 'Employee agreed to revised 40% rate', 1);
@@ -533,7 +533,7 @@ class WarehouseRound1GapFixTest extends TestCase
                 'months_worked' => 6,
                 'returned_at' => now()->toDateString(),
                 'condition_status' => 'usable',
-                'refund_rate' => 0.5,
+                'refund_amount' => 400,
                 'resale_price' => 200,
             ], 1, 10, $empReq2);
 
@@ -561,7 +561,7 @@ class WarehouseRound1GapFixTest extends TestCase
                 'months_worked' => 6,
                 'returned_at' => now()->toDateString(),
                 'condition_status' => 'usable',
-                'refund_rate' => 0.4,
+                'refund_amount' => 320,
                 'resale_price' => 180,
             ], 1, 10, $resubmitted);
 

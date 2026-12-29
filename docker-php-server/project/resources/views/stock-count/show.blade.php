@@ -224,8 +224,33 @@
                         </div>
                     @endif
 
-                    <div class="table-responsive">
-                        <table class="table table-bordered align-middle">
+                    @php
+                        // ก่อนส่งผลนับต้องไม่บอกว่ารายการใดมีผลต่าง เพราะเป็นการนับแบบไม่เห็นยอดระบบ
+                        $showCountResult = in_array($stockCount->status, ['counted', 'verified_pending_approval', 'on_hold', 'verified'], true);
+                        $unexplainedCount = $varianceItems->filter(fn ($it) => empty($it->adjustment_reason))->count();
+                        $countFilters = ['all' => [__('ทั้งหมด'), $stockCount->items->count()]];
+                        if ($showCountResult) {
+                            $countFilters += [
+                                'variance' => [__('มีผลต่าง'), $varianceItems->count()],
+                                'match' => [__('ตรงตามระบบ'), $stockCount->items->filter(fn ($it) => $it->counted_qty !== null && (int) $it->diff_qty === 0)->count()],
+                                'unexplained' => [__('ยังไม่ระบุสาเหตุ'), $unexplainedCount],
+                            ];
+                        }
+                    @endphp
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2" id="count-table-tools">
+                        @foreach ($countFilters as $filterKey => [$filterLabel, $filterTotal])
+                            <button type="button" class="btn btn-sm {{ $filterKey === 'all' ? 'btn-primary' : 'btn-outline-primary' }}" data-count-filter="{{ $filterKey }}" aria-pressed="{{ $filterKey === 'all' ? 'true' : 'false' }}">{{ $filterLabel }} ({{ $filterTotal }})</button>
+                        @endforeach
+                        <input type="search" id="count-table-search" class="form-control form-control-sm ms-auto" style="max-width: 260px;" placeholder="{{ __('ค้นหารหัสหรือชื่อสินค้า') }}" aria-label="{{ __('ค้นหารหัสหรือชื่อสินค้า') }}">
+                        <select id="count-table-size" class="form-select form-select-sm" style="width: auto;" aria-label="{{ __('จำนวนแถวต่อหน้า') }}">
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                            <option value="100">100</option>
+                            <option value="0">{{ __('ทั้งหมด') }}</option>
+                        </select>
+                    </div>
+                    <div class="table-responsive wh-scroll-table" style="max-height: 460px; overflow-y: auto;">
+                        <table class="table table-bordered align-middle mb-0" id="count-items-table">
                             <thead>
                                 <tr>
                                     <th>#</th>
@@ -248,7 +273,9 @@
                                     @php
                                         $isItemVariance = $item->counted_qty !== null && (int) $item->diff_qty !== 0;
                                     @endphp
-                                    <tr class="{{ $isItemVariance && in_array($stockCount->status, ['counted', 'verified_pending_approval', 'on_hold', 'verified'], true) ? 'table-warning' : '' }}">
+                                    <tr data-count-row data-search="{{ mb_strtolower(($item->stockItem?->equipment_code ?? '') . ' ' . ($item->stockItem?->name ?? '')) }}"
+                                        @if ($showCountResult) data-state="{{ $isItemVariance ? 'variance' : ($item->counted_qty !== null ? 'match' : '') }}" data-unexplained="{{ $isItemVariance && empty($item->adjustment_reason) ? 1 : 0 }}" @endif
+                                        class="{{ $isItemVariance && in_array($stockCount->status, ['counted', 'verified_pending_approval', 'on_hold', 'verified'], true) ? 'table-warning' : '' }}">
                                         <td>{{ $idx + 1 }}</td>
                                         <td>{{ $item->stockItem?->equipment_code ?? '-' }}</td>
                                         <td>
@@ -282,25 +309,52 @@
                             </tbody>
                         </table>
                     </div>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+                        <span class="small text-muted" id="count-table-info" aria-live="polite"></span>
+                        <div class="btn-group btn-group-sm" id="count-table-pager">
+                            <button type="button" class="btn btn-outline-secondary" id="count-table-prev">{{ __('ก่อนหน้า') }}</button>
+                            <button type="button" class="btn btn-outline-secondary" id="count-table-next">{{ __('ถัดไป') }}</button>
+                        </div>
+                    </div>
 
                     @if ($canExplainVariance)
                         <form method="POST" action="{{ route('stock-count.explain-variance', $stockCount->id) }}" class="border rounded p-3 mt-3">
                             @csrf
                             <div class="fw-semibold">{{ __('แจ้งสาเหตุและจำนวนที่ขอปรับ') }}</div>
                             <p class="text-muted small mb-3">{{ __('ตรวจใบเบิกในประวัติด้านล่างก่อน ถ้าใบเบิกผิดหรือตกหล่นให้กดส่งกลับงานเบิก–จ่าย ถ้าใบเบิกถูกต้องให้แจ้งสาเหตุที่นี่') }}</p>
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                                <input type="text" id="bulk-cause" class="form-control form-control-sm" style="max-width: 320px;" maxlength="1000" placeholder="{{ __('พิมพ์สาเหตุที่ใช้กับหลายรายการ') }}" aria-label="{{ __('พิมพ์สาเหตุที่ใช้กับหลายรายการ') }}">
+                                <button type="button" class="btn btn-outline-primary btn-sm" data-bulk-cause="empty">{{ __('ใช้กับรายการที่ยังว่างทั้งหมด') }}</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" data-bulk-cause="all">{{ __('ใช้กับทุกรายการ') }}</button>
+                            </div>
+                            <div class="table-responsive wh-scroll-table mb-3" style="max-height: 360px; overflow-y: auto;">
+                                <table class="table table-sm align-middle mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>{{ __('รหัสสินค้า') }}</th>
+                                            <th>{{ __('ชื่อสินค้า') }}</th>
+                                            <th class="text-center">{{ __('ผลต่าง') }}</th>
+                                            <th style="min-width: 240px;">{{ __('สาเหตุ') }} <span class="text-danger">*</span></th>
+                                            <th style="width: 140px;">{{ __('จำนวนที่ขอปรับ') }} <span class="text-danger">*</span></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
                             @foreach ($varianceItems as $vItem)
-                                <div class="row g-3 mb-3">
-                                    <div class="col-md-4">{{ $vItem->stockItem?->name ?? '-' }}<div class="small text-muted">{{ __('ผลต่าง') }} {{ sprintf('%+d', $vItem->diff_qty) }}</div></div>
-                                    <div class="col-md-5">
-                                        <label for="cause_{{ $vItem->id }}" class="form-label">{{ __('สาเหตุ') }} <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" id="cause_{{ $vItem->id }}" name="items[{{ $vItem->id }}][adjustment_reason]" maxlength="1000" value="{{ old("items.{$vItem->id}.adjustment_reason", $vItem->adjustment_reason) }}" required>
-                                    </div>
-                                    <div class="col-md-3">
-                                        <label for="propose_{{ $vItem->id }}" class="form-label">{{ __('จำนวนที่ขอปรับ') }} <span class="text-danger">*</span></label>
-                                        <input type="number" class="form-control wh-num" id="propose_{{ $vItem->id }}" name="items[{{ $vItem->id }}][proposed_adjust_qty]" min="{{ min(0, $vItem->diff_qty) }}" max="{{ max(0, $vItem->diff_qty) }}" value="{{ old("items.{$vItem->id}.proposed_adjust_qty", $vItem->diff_qty) }}" required>
-                                    </div>
-                                </div>
+                                <tr>
+                                    <td>{{ $vItem->stockItem?->equipment_code ?? '-' }}</td>
+                                    <td>{{ $vItem->stockItem?->name ?? '-' }}</td>
+                                    <td class="text-center wh-num fw-bold {{ $vItem->diff_qty < 0 ? 'text-danger' : 'text-success' }}">{{ sprintf('%+d', $vItem->diff_qty) }}</td>
+                                    <td>
+                                        <input type="text" data-cause aria-label="{{ __('สาเหตุ') }} {{ $vItem->stockItem?->name }}" class="form-control" id="cause_{{ $vItem->id }}" name="items[{{ $vItem->id }}][adjustment_reason]" maxlength="1000" value="{{ old("items.{$vItem->id}.adjustment_reason", $vItem->adjustment_reason) }}" required>
+                                    </td>
+                                    <td>
+                                        <input type="number" aria-label="{{ __('จำนวนที่ขอปรับ') }} {{ $vItem->stockItem?->name }}" class="form-control wh-num" id="propose_{{ $vItem->id }}" name="items[{{ $vItem->id }}][proposed_adjust_qty]" min="{{ min(0, $vItem->diff_qty) }}" max="{{ max(0, $vItem->diff_qty) }}" value="{{ old("items.{$vItem->id}.proposed_adjust_qty", $vItem->diff_qty) }}" required>
+                                    </td>
+                                </tr>
                             @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
                             <button type="submit" class="btn btn-primary btn-sm">{{ __('ส่งหัวหน้าคลังตรวจ') }}</button>
                         </form>
                     @elseif ($needsExplanation)
@@ -347,6 +401,7 @@
                                     <i class="ti ti-history text-primary"></i>
                                     <span>{{ __('ประวัติรับ–จ่าย / ใบเบิกล่าสุด (ตรวจสอบผลต่าง)') }}</span>
                                     <span class="badge bg-warning text-dark">{{ $varianceItems->count() }} {{ __('รายการมีผลต่าง') }}</span>
+                                    <i class="ti ti-chevron-down"></i>
                                 </button>
                                 @if (in_array($stockCount->status, ['counted', 'verified_pending_approval'], true) && $canReturnToDisbursement)
                                     <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#sendBackDisbursementModal">
@@ -355,7 +410,7 @@
                                 @endif
                             </div>
                             <div class="collapse show" id="varianceHistoryCollapse">
-                                <div class="card-body">
+                                <div class="card-body" style="max-height: 320px; overflow-y: auto;">
                                     <p class="text-muted small mb-3">
                                         {{ __('แสดงประวัติการรับเข้า–จ่ายออก และใบเบิกล่าสุดของสินค้าที่พบผลต่าง เพื่อใช้ตรวจสอบความถูกต้องของเอกสารก่อนทวนสอบหรืออนุมัติปรับยอด') }}
                                     </p>
@@ -611,3 +666,60 @@
         </div>
     @endif
 @endsection
+@push('script-page')
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var rows = Array.prototype.slice.call(document.querySelectorAll('[data-count-row]'));
+        var search = document.getElementById('count-table-search'), size = document.getElementById('count-table-size');
+        var prev = document.getElementById('count-table-prev'), next = document.getElementById('count-table-next');
+        var info = @json(__('แสดง :from–:to จาก :total รายการ')), empty = @json(__('ไม่พบรายการที่ตรงกับตัวกรอง'));
+        var filter = 'all', page = 0;
+
+        function draw() {
+            var term = search.value.trim().toLowerCase();
+            var found = rows.filter(function (row) {
+                var fits = filter === 'all' || (filter === 'unexplained' ? row.dataset.unexplained === '1' : row.dataset.state === filter);
+                return fits && row.dataset.search.indexOf(term) !== -1;
+            });
+            var per = Number(size.value) || found.length || 1, last = Math.max(0, Math.ceil(found.length / per) - 1);
+            page = Math.min(page, last);
+            var from = page * per, shown = found.slice(from, from + per);
+            rows.forEach(function (row) { row.hidden = true; });
+            shown.forEach(function (row) { row.hidden = false; });
+            document.getElementById('count-table-info').textContent = found.length
+                ? info.replace(':from', from + 1).replace(':to', from + shown.length).replace(':total', found.length)
+                : empty;
+            document.getElementById('count-table-pager').hidden = last === 0;
+            prev.disabled = page === 0;
+            next.disabled = page === last;
+        }
+        document.querySelectorAll('[data-count-filter]').forEach(function (button, i, buttons) {
+            button.addEventListener('click', function () {
+                filter = button.dataset.countFilter;
+                page = 0;
+                buttons.forEach(function (b) {
+                    b.classList.toggle('btn-primary', b === button);
+                    b.classList.toggle('btn-outline-primary', b !== button);
+                    b.setAttribute('aria-pressed', b === button ? 'true' : 'false');
+                });
+                draw();
+            });
+        });
+        search.addEventListener('input', function () { page = 0; draw(); });
+        size.addEventListener('change', function () { page = 0; draw(); });
+        prev.addEventListener('click', function () { page--; draw(); });
+        next.addEventListener('click', function () { page++; draw(); });
+        draw();
+
+        document.querySelectorAll('[data-bulk-cause]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                var bulk = document.getElementById('bulk-cause'), text = bulk.value.trim();
+                if (!text) { bulk.focus(); return; }
+                document.querySelectorAll('[data-cause]').forEach(function (input) {
+                    if (button.dataset.bulkCause === 'all' || !input.value.trim()) input.value = text;
+                });
+            });
+        });
+    });
+</script>
+@endpush

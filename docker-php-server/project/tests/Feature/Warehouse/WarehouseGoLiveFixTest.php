@@ -667,8 +667,7 @@ class WarehouseGoLiveFixTest extends TestCase
         $this->assertSame('pending_executive_approval', $head->status);
 
         $executive = $this->user(['executive approve purchase order']);
-        $this->actingAs($executive)->post($url, [])->assertSessionHas('error');
-        $this->actingAs($executive)->post(route('purchase-order.executive-approve', $po->id))->assertSessionHas('error');
+        $this->actingAs($this->user(['approve purchase order']))->post($url, [])->assertSessionHas('error');
         $this->assertSame('pending_executive_approval', $po->fresh()->status);
 
         $this->actingAs($executive)->post($url, ['signature_order_approver' => $this->png()])->assertSessionHas('success');

@@ -3,9 +3,7 @@
 namespace App\Services\Warehouse;
 
 use App\Models\StockRequisition;
-use App\Models\User;
-use App\Services\Marketing\ApproverSignatureService;
-use Illuminate\Support\Facades\Storage;
+use App\Services\Warehouse\Concerns\BuildsSignerSlots;
 
 /**
  * ช่องลงนามของใบเบิก ใช้ร่วมกันทั้งหน้าใบเบิก หน้าพิมพ์ และใบส่งมอบ
@@ -14,9 +12,7 @@ use Illuminate\Support\Facades\Storage;
  */
 class RequisitionSigners
 {
-    public function __construct(private readonly ApproverSignatureService $signatures)
-    {
-    }
+    use BuildsSignerSlots;
 
     /** @return array<string, array{label: string, src: ?string, text: ?string, name: ?string, at: mixed}> */
     public function for(StockRequisition $req): array
@@ -41,15 +37,5 @@ class RequisitionSigners
         $signers['disburser'] = $this->person(__('ผู้อนุมัติจ่าย'), $req->approver_disburse_signature, $req->disburser, $req->disbursed_at);
 
         return $signers;
-    }
-
-    /** @return array{label: string, src: ?string, text: ?string, name: ?string, at: mixed} */
-    private function person(string $label, ?string $storedPath, ?User $user, mixed $at): array
-    {
-        $src = $storedPath && Storage::disk('public')->exists($storedPath)
-            ? asset('storage/' . ltrim($storedPath, '/'))
-            : ($user ? $this->signatures->previewDataUrl($user) : null);
-
-        return ['label' => $label, 'src' => $src, 'text' => $src ? null : $user?->name, 'name' => $user?->name, 'at' => $user ? $at : null];
     }
 }

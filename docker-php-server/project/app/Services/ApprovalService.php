@@ -871,9 +871,7 @@ class ApprovalService
         if ($record->status === 'pending') {
             $record->head_approved_by = $userId;
             $record->head_approved_at = now();
-            if ($signature !== null) {
-                $record->head_approver_signature = $signature;
-            }
+            $record->head_approver_signature = $signature;
             $record->status = 'pending_executive_approval';
             $record->save();
             app(ProcurementNotifier::class)->orderHeadApproved($record);
@@ -884,10 +882,8 @@ class ApprovalService
         if ($record->status === 'pending_executive_approval') {
             $record->executive_approved_by = $userId;
             $record->executive_approved_at = now();
-            if ($signature !== null) {
-                $record->executive_approver_signature = $signature;
-                $record->order_approver_signature = $signature;
-            }
+            $record->executive_approver_signature = $signature;
+            $record->order_approver_signature = $signature;
             $record->order_approver_signed_by = $userId;
             $record->status = 'submitted';
             $record->save();

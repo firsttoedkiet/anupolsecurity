@@ -371,8 +371,11 @@ class WarehouseE2eController extends Controller
 
             return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ส่งขออนุมัติย้อนหลังอีกครั้งแล้ว'));
         }
-        $po->status = 'draft';
-        $po->save();
+        // แก้ไขแล้วต้องพิจารณาใหม่ทั้งสองขั้น จึงล้างการอนุมัติเดิมของหัวหน้าคลัง
+        $po->forceFill([
+            'status' => 'draft', 'head_approved_by' => null, 'head_approved_at' => null,
+            'head_approver_signature' => null, 'order_approver_signature' => null, 'order_approver_signed_by' => null,
+        ])->save();
         return redirect()->route('purchase-order.edit', encrypt($po->id))->with('success', __('เปิดใบสั่งซื้อกลับเป็นแบบร่างเพื่อแก้ไขแล้ว'));
     }
 
@@ -413,7 +416,7 @@ class WarehouseE2eController extends Controller
         }
 
         try {
-            $signature = $this->signatureStorage->store($request->input('head_approver_signature'), 'warehouse/signatures');
+            $signature = $this->approvalSignature($request, 'head_approver_signature');
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
@@ -424,7 +427,10 @@ class WarehouseE2eController extends Controller
         $po->save();
         app(ProcurementNotifier::class)->orderHeadApproved($po);
 
-        return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('หัวหน้าคลังอนุมัติใบสั่งซื้อแล้ว ส่งต่อรอผู้บริหารอนุมัติ'));
+        return redirect()->route('purchase-order.show', encrypt($po->id))->with([
+            'success' => __('หัวหน้าคลังอนุมัติใบสั่งซื้อแล้ว ส่งต่อรอผู้บริหารอนุมัติ'),
+            'warning' => $signature === null ? ApproverSignatureService::missingNotice() : null,
+        ]);
     }
 
     public function executiveApprovePurchaseOrder(Request $request, $id)
@@ -444,7 +450,7 @@ class WarehouseE2eController extends Controller
         }
 
         try {
-            $signature = $this->signatureStorage->store($request->input('executive_approver_signature'), 'warehouse/signatures');
+            $signature = $this->approvalSignature($request, 'executive_approver_signature');
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
@@ -459,7 +465,10 @@ class WarehouseE2eController extends Controller
         app(\App\Http\Controllers\PurchaseOrderController::class)->finalizeApprovedPurchaseOrder($po);
         app(ProcurementNotifier::class)->orderApproved($po);
 
-        return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ผู้บริหารอนุมัติใบสั่งซื้อเรียบร้อยแล้ว พร้อมส่งผู้ขาย'));
+        return redirect()->route('purchase-order.show', encrypt($po->id))->with([
+            'success' => __('ผู้บริหารอนุมัติใบสั่งซื้อเรียบร้อยแล้ว พร้อมส่งผู้ขาย'),
+            'warning' => $signature === null ? ApproverSignatureService::missingNotice() : null,
+        ]);
     }
 
     public function vendorReplacementGoodsReceipt(Request $request, $id)

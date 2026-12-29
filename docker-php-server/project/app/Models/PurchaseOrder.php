@@ -65,6 +65,7 @@ class PurchaseOrder extends Model
         'head_approved_at' => 'datetime',
         'executive_approved_at' => 'datetime',
         'emergency_requested_at' => 'datetime',
+        'emergency_approved_at' => 'datetime',
         'emergency_overdue_notified_at' => 'datetime',
         'credit_days' => 'integer',
     ];
@@ -133,6 +134,11 @@ class PurchaseOrder extends Model
     public function executiveApprover()
     {
         return $this->belongsTo(User::class, 'executive_approved_by');
+    }
+
+    public function orderApproverSigner()
+    {
+        return $this->belongsTo(User::class, 'order_approver_signed_by');
     }
 
     public function creator()

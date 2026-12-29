@@ -8745,5 +8745,14 @@
     "หมายเหตุ / เหตุผลที่ส่งกลับแก้ไข": "Note / Reason for Returning",
     "ใบขอซื้อถูกส่งกลับแก้ไข": "Purchase request returned for revision",
     "ดูรายละเอียดใบขอซื้อ": "View Purchase Request Details",
-    "ค้นหาเลขที่ แผนก หรือผู้ขอซื้อ": "Search by number, department or requester"
+    "ค้นหาเลขที่ แผนก หรือผู้ขอซื้อ": "Search by number, department or requester",
+    "คุณยังไม่ได้ตั้งลายเซ็น ระบบจึงแสดงชื่อของคุณแทน ตั้งลายเซ็นได้ที่เมนูโปรไฟล์ > ลายเซ็นของฉัน": "You have not set up a signature yet. Your name is displayed instead. You can configure it in Profile > My Signature.",
+    "เมื่อกดอนุมัติ ระบบจะใช้ลายเซ็นจากโปรไฟล์ของคุณ": "Your profile signature will be used when you approve",
+    "ตั้งลายเซ็นของฉัน": "Set my signature",
+    "เมื่อคุณส่งหรืออนุมัติเอกสาร เช่น ใบเสนอราคา สัญญา ใบขอซื้อ ใบสั่งซื้อ และใบเบิก ระบบจะใส่ลายเซ็นนี้ให้อัตโนมัติ มีเพียงคุณที่แก้หรือลบได้": "When you submit or approve documents such as quotations, contracts, purchase requests, purchase orders and requisitions, this signature is added automatically. Only you can change or remove it",
+    "ยังไม่ได้วาดลายเซ็น กรุณาเซ็นชื่อในช่อง": "No signature drawn. Please sign in the box",
+    "พิมพ์ใบเบิก": "Print requisition",
+    "พิมพ์ใบส่งมอบ": "Print delivery note",
+    "เหตุผลการอนุมัติ (หัวหน้าคลัง)": "Approval note (warehouse head)",
+    "เหตุผลการอนุมัติ (ผู้บริหาร)": "Approval note (executive)"
 }

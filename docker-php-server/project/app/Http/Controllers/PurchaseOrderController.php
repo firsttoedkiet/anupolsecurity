@@ -8,9 +8,11 @@ use App\Models\PurchaseRequest;
 use App\Models\StockItem;
 use App\Models\Vendor;
 use App\Services\GoodsReceiptService;
+use App\Services\Marketing\ApproverSignatureService;
 use App\Services\PurchaseOrderService;
 use App\Services\PurchaseOrderSignatureImageService;
 use App\Services\Warehouse\ProcurementNotifier;
+use App\Services\Warehouse\PurchaseOrderSigners;
 use App\Services\Warehouse\PurchaseRequestOrderingService;
 use App\Services\Warehouse\WarehouseNotifier;
 use App\Services\WarehouseApprovalGuardService;
@@ -26,7 +28,8 @@ class PurchaseOrderController extends Controller
         protected PurchaseOrderService $purchaseOrderService,
         protected PurchaseOrderSignatureImageService $purchaseOrderSignatureImageService,
         protected WarehouseApprovalGuardService $approvalGuardService,
-        protected GoodsReceiptService $goodsReceiptService
+        protected GoodsReceiptService $goodsReceiptService,
+        protected ApproverSignatureService $approverSignatureService
     ) {
     }
     public function index(Request $request)
@@ -264,7 +267,8 @@ class PurchaseOrderController extends Controller
             $po = PurchaseOrder::with(['items', 'purchaseRequest', 'closeRequests.requester', 'closeRequests.headApprover', 'closeRequests.executiveApprover', 'closeRequests.rejector'])
                 ->where('parent_id', parentId())
                 ->findOrFail($id);
-            return view('purchase-order.show', compact('po'));
+            $signers = app(PurchaseOrderSigners::class)->for($po);
+            return view('purchase-order.show', compact('po', 'signers'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
     }
@@ -311,6 +315,26 @@ class PurchaseOrderController extends Controller
         $this->purchaseOrderService->recordVendorItemPrices($freshPo);
     }
 
+    /**
+     * ลงลายเซ็นผู้อนุมัติ ใช้รูปที่วาดส่งมา ถ้าไม่มีใช้ลายเซ็นในโปรไฟล์ คืน null เมื่อไม่ได้ตั้งไว้ เอกสารจะแสดงชื่อแทน
+     *
+     * @throws ValidationException
+     */
+    private function placeApproverSignature(PurchaseOrder $po, Request $request): ?string
+    {
+        $drawn = $request->filled('signature_order_approver');
+        if ($drawn) {
+            $this->purchaseOrderSignatureImageService->syncInlineSignatures($po, new Request($request->only('signature_order_approver')));
+        }
+        $this->purchaseOrderSignatureImageService->discardSignedAttachmentFile($po->fresh());
+        $po->refresh();
+        if (!$drawn) {
+            $po->order_approver_signature = $this->approverSignatureService->copyToDocument(\Auth::user(), 'upload/purchase-order/pads');
+        }
+
+        return $po->order_approver_signature;
+    }
+
     public function saveSignatures(Request $request, $id)
     {
         $validator = \Validator::make($request->all(), PurchaseOrderSignatureImageService::inlineSignatureRules());
@@ -331,19 +355,11 @@ class PurchaseOrderController extends Controller
             if ((int) $po->created_by === $userId) {
                 return redirect()->back()->with('error', __('ผู้สร้างใบสั่งซื้อไม่สามารถอนุมัติใบสั่งซื้อของตนเองได้'));
             }
-            if (!$request->filled('signature_order_approver')) {
-                return redirect()->back()->with('error', __('กรุณาลงลายเซ็นผู้อนุมัติ'))->withInput();
-            }
 
             try {
-                $this->purchaseOrderSignatureImageService->syncInlineSignatures($po, $request);
+                $signature = $this->placeApproverSignature($po, $request);
             } catch (ValidationException $e) {
                 return redirect()->back()->with('error', $e->validator->errors()->first('signature') ?? __('ข้อมูลลายเซ็นไม่ถูกต้อง'))->withInput();
-            }
-            $this->purchaseOrderSignatureImageService->discardSignedAttachmentFile($po->fresh());
-            $po->refresh();
-            if (!$this->purchaseOrderSignatureImageService->hasApproverSignature($po)) {
-                return redirect()->back()->with('error', __('กรุณาลงลายเซ็นผู้อนุมัติ'))->withInput();
             }
 
             if (Schema::hasColumn('purchase_orders', 'head_approved_by')) {
@@ -352,10 +368,11 @@ class PurchaseOrderController extends Controller
             if (Schema::hasColumn('purchase_orders', 'head_approved_at')) {
                 $po->head_approved_at = now();
             }
-            if (Schema::hasColumn('purchase_orders', 'head_approver_signature') && !empty($po->order_approver_signature)) {
+            $po->head_approver_signature = null;
+            if ($signature !== null) {
                 // เก็บสำเนาแยก เพราะไฟล์เดิมจะถูกลบเมื่อผู้บริหารเซ็น
                 $copy = 'warehouse/signatures/po-head-' . $po->id . '-' . \Str::uuid() . '.png';
-                if (\Storage::disk('public')->exists($po->order_approver_signature) && \Storage::disk('public')->copy($po->order_approver_signature, $copy)) {
+                if (\Storage::disk('public')->exists($signature) && \Storage::disk('public')->copy($signature, $copy)) {
                     $po->head_approver_signature = $copy;
                 }
             }
@@ -363,7 +380,10 @@ class PurchaseOrderController extends Controller
             $po->save();
             app(ProcurementNotifier::class)->orderHeadApproved($po);
 
-            return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('หัวหน้าคลังลงนามอนุมัติแล้ว ส่งต่อรอผู้บริหารอนุมัติ'));
+            return redirect()->route('purchase-order.show', encrypt($po->id))->with([
+                'success' => __('หัวหน้าคลังลงนามอนุมัติแล้ว ส่งต่อรอผู้บริหารอนุมัติ'),
+                'warning' => $signature === null ? ApproverSignatureService::missingNotice() : null,
+            ]);
         }
 
         if ($po->status === 'pending_executive_approval') {
@@ -382,19 +402,11 @@ class PurchaseOrderController extends Controller
             } catch (InvalidArgumentException $e) {
                 return redirect()->back()->with('error', $e->getMessage())->withInput();
             }
-            if (!$request->filled('signature_order_approver')) {
-                return redirect()->back()->with('error', __('กรุณาลงลายเซ็นผู้อนุมัติ'))->withInput();
-            }
 
             try {
-                $this->purchaseOrderSignatureImageService->syncInlineSignatures($po, $request);
+                $signature = $this->placeApproverSignature($po, $request);
             } catch (ValidationException $e) {
                 return redirect()->back()->with('error', $e->validator->errors()->first('signature') ?? __('ข้อมูลลายเซ็นไม่ถูกต้อง'))->withInput();
-            }
-            $this->purchaseOrderSignatureImageService->discardSignedAttachmentFile($po->fresh());
-            $po->refresh();
-            if (!$this->purchaseOrderSignatureImageService->hasApproverSignature($po)) {
-                return redirect()->back()->with('error', __('กรุณาลงลายเซ็นผู้อนุมัติ'))->withInput();
             }
 
             $this->approvalGuardService->recordSigner($po, 'order_approver', $userId);
@@ -404,16 +416,17 @@ class PurchaseOrderController extends Controller
             if (Schema::hasColumn('purchase_orders', 'executive_approved_at')) {
                 $po->executive_approved_at = now();
             }
-            if (Schema::hasColumn('purchase_orders', 'executive_approver_signature') && !empty($po->order_approver_signature)) {
-                $po->executive_approver_signature = $po->order_approver_signature;
-            }
+            $po->executive_approver_signature = $signature;
             $po->status = 'submitted';
             $po->save();
 
             $this->finalizeApprovedPurchaseOrder($po);
             app(ProcurementNotifier::class)->orderApproved($po);
 
-            return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('ผู้บริหารอนุมัติใบสั่งซื้อเรียบร้อยแล้ว พร้อมส่งผู้ขาย'));
+            return redirect()->route('purchase-order.show', encrypt($po->id))->with([
+                'success' => __('ผู้บริหารอนุมัติใบสั่งซื้อเรียบร้อยแล้ว พร้อมส่งผู้ขาย'),
+                'warning' => $signature === null ? ApproverSignatureService::missingNotice() : null,
+            ]);
         }
 
         return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
@@ -670,6 +683,7 @@ class PurchaseOrderController extends Controller
                 }
                 $this->approvalGuardService->assertCanSign($po, 'order_approver', (int) \Auth::id());
                 $this->approvalGuardService->recordSigner($po, 'order_approver', (int) \Auth::id());
+                $po->order_approver_signature = $this->approverSignatureService->copyToDocument(\Auth::user(), 'upload/purchase-order/pads');
                 if (Schema::hasColumn('purchase_orders', 'emergency_approved_by')) {
                     $po->setAttribute('emergency_approved_by', (int) \Auth::id());
                 }
@@ -688,7 +702,10 @@ class PurchaseOrderController extends Controller
         $this->finalizeApprovedPurchaseOrder($po);
         $this->goodsReceiptService->closeFullyReceived($po, (int) \Auth::id());
 
-        return redirect()->route('purchase-order.show', encrypt($po->id))->with('success', __('อนุมัติใบสั่งซื้อฉุกเฉินเรียบร้อย'));
+        return redirect()->route('purchase-order.show', encrypt($po->id))->with([
+            'success' => __('อนุมัติใบสั่งซื้อฉุกเฉินเรียบร้อย'),
+            'warning' => $po->order_approver_signature === null ? ApproverSignatureService::missingNotice() : null,
+        ]);
     }
 
     public function confirmReceived($id)
@@ -811,7 +828,8 @@ class PurchaseOrderController extends Controller
             $po = PurchaseOrder::with('items')
                 ->where('parent_id', parentId())
                 ->findOrFail($id);
-            return view('purchase-order.print', compact('po'));
+            $signers = app(PurchaseOrderSigners::class)->for($po);
+            return view('purchase-order.print', compact('po', 'signers'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
     }

@@ -8,8 +8,10 @@ use App\Models\StockCategory;
 use App\Models\StockItem;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\Marketing\ApproverSignatureService;
 use App\Services\PurchaseRequestSignatureImageService;
 use App\Services\Warehouse\ProcurementNotifier;
+use App\Services\Warehouse\PurchaseRequestSigners;
 use App\Services\WarehouseApprovalGuardService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -20,7 +22,8 @@ class PurchaseRequestController extends Controller
     public function __construct(
         protected PurchaseRequestSignatureImageService $purchaseRequestSignatureImageService,
         protected WarehouseApprovalGuardService $approvalGuardService,
-        protected ProcurementNotifier $procurementNotifier
+        protected ProcurementNotifier $procurementNotifier,
+        protected ApproverSignatureService $approverSignatureService
     ) {
     }
 
@@ -146,10 +149,11 @@ class PurchaseRequestController extends Controller
     {
         if (\Auth::user()->can('manage purchase request')) {
             $id = decrypt($id);
-            $pr = PurchaseRequest::with(['requester', 'items'])
+            $pr = PurchaseRequest::with(['requester', 'items', 'preparerSigner', 'reviewerSigner', 'approverSigner', 'creator'])
                 ->where('parent_id', parentId())
                 ->findOrFail($id);
-            return view('purchase-request.show', compact('pr'));
+            $signers = app(PurchaseRequestSigners::class)->for($pr);
+            return view('purchase-request.show', compact('pr', 'signers'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
     }
@@ -274,17 +278,25 @@ class PurchaseRequestController extends Controller
             if (trim((string) $pr->purchase_reason) === '') {
                 return redirect()->route('purchase-request.edit', encrypt($pr->id))->with('error', __('กรุณาระบุเหตุผลในการจัดซื้อก่อนส่งอนุมัติ'));
             }
+            // ลายเซ็นผู้จัดทำมาจากโปรไฟล์ของคนที่กดส่ง ถ้าไม่ได้ตั้งไว้เอกสารแสดงชื่อแทน
+            $signature = $this->approverSignatureService->copyToDocument(\Auth::user(), 'upload/purchase-request/pads');
+            $pr->preparer_signature = $signature;
+            $this->approvalGuardService->recordSigner($pr, 'preparer', (int) \Auth::id());
+            $pr->reject_reason = null;
             $pr->status = 'pending';
             $pr->save();
             $this->procurementNotifier->requestSubmitted($pr);
-            return redirect()->route('purchase-request.show', encrypt($pr->id))->with('success', __('ส่งใบขอซื้อให้หัวหน้าคลังอนุมัติแล้ว'));
+            return redirect()->route('purchase-request.show', encrypt($pr->id))->with([
+                'success' => __('ส่งใบขอซื้อให้หัวหน้าคลังอนุมัติแล้ว'),
+                'warning' => $signature === null ? ApproverSignatureService::missingNotice() : null,
+            ]);
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
     }
 
     public function saveSignatures(Request $request, $id)
     {
-        if (!\Auth::user()->can('edit purchase request') && !\Auth::user()->can('approve purchase request')) {
+        if (!\Auth::user()->can('approve purchase request')) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
@@ -294,58 +306,45 @@ class PurchaseRequestController extends Controller
         }
 
         $id = decrypt($id);
+        $userId = (int) \Auth::id();
         $pr = PurchaseRequest::where('parent_id', parentId())->findOrFail($id);
         if ($pr->status !== 'pending') {
             return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
         }
-
-        $signingSlots = [];
-        foreach (['preparer', 'reviewer', 'approver'] as $slot) {
-            if ($request->filled('signature_' . $slot)) {
-                $signingSlots[] = $slot;
-            }
+        if ($pr->isMaker($userId)) {
+            return redirect()->back()->with('error', __('ผู้จัดทำเอกสารไม่สามารถอนุมัติรายการของตนเองได้'));
         }
-        foreach (['preparer', 'reviewer', 'approver'] as $slot) {
-            $permission = $slot === 'approver' ? 'approve purchase request' : 'edit purchase request';
-            if ($request->input('signature_clear_' . $slot) === '1' && !\Auth::user()->can($permission)) {
-                return redirect()->back()->with('error', __('Permission Denied.'));
-            }
-        }
-        foreach ($signingSlots as $slot) {
-            try {
-                $this->approvalGuardService->assertCanSign(
-                    $pr,
-                    $slot,
-                    (int) \Auth::id(),
-                    $slot === 'approver' ? 'approve purchase request' : 'edit purchase request'
-                );
-            } catch (InvalidArgumentException $e) {
-                return redirect()->back()->with('error', $e->getMessage())->withInput();
-            }
-        }
-
         try {
-            $this->purchaseRequestSignatureImageService->syncInlineSignatures($pr, $request);
-        } catch (ValidationException $e) {
-            return redirect()->back()->with('error', $e->validator->errors()->first('signature') ?? __('ข้อมูลลายเซ็นไม่ถูกต้อง'))->withInput();
+            $this->approvalGuardService->assertCanSign($pr, 'approver', $userId, 'approve purchase request');
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage())->withInput();
+        }
+
+        $signature = null;
+        if ($request->filled('signature_approver')) {
+            try {
+                // รับเฉพาะช่องผู้อนุมัติ ช่องอื่นลงแทนกันไม่ได้
+                $this->purchaseRequestSignatureImageService->syncInlineSignatures($pr, new Request($request->only('signature_approver')));
+            } catch (ValidationException $e) {
+                return redirect()->back()->with('error', $e->validator->errors()->first('signature') ?? __('ข้อมูลลายเซ็นไม่ถูกต้อง'))->withInput();
+            }
+            $signature = $pr->approver_signature;
+        } else {
+            $signature = $this->approverSignatureService->copyToDocument(\Auth::user(), 'upload/purchase-request/pads');
         }
         $this->purchaseRequestSignatureImageService->discardSignedAttachmentFile($pr->fresh());
         $pr->refresh();
-        foreach ($signingSlots as $slot) {
-            $this->approvalGuardService->recordSigner($pr, $slot, (int) \Auth::id());
-        }
-        // Flow 02: หัวหน้าคลังอนุมัติคนเดียวก็พอ ช่องผู้จัดทำและผู้ตรวจสอบลงเพิ่มได้แต่ไม่บังคับ
-        if (!$this->purchaseRequestSignatureImageService->hasApproverSignature($pr)) {
-            $pr->save();
-            return $signingSlots === []
-                ? redirect()->back()->with('error', __('กรุณาลงลายเซ็นผู้อนุมัติ'))->withInput()
-                : redirect()->back()->with('success', __('บันทึกลายเซ็นแล้ว รอผู้อนุมัติลงนาม'));
-        }
+        $pr->approver_signature = $signature;
+        $this->approvalGuardService->recordSigner($pr, 'approver', $userId);
         $pr->status = 'submitted';
+        $pr->reject_reason = null;
         $pr->save();
         $this->procurementNotifier->requestApproved($pr);
 
-        return redirect()->route('purchase-request.show', encrypt($pr->id))->with('success', __('อนุมัติใบขอซื้อแล้ว ส่งต่อให้จัดซื้อออกใบสั่งซื้อ'));
+        return redirect()->route('purchase-request.show', encrypt($pr->id))->with([
+            'success' => __('อนุมัติใบขอซื้อแล้ว ส่งต่อให้จัดซื้อออกใบสั่งซื้อ'),
+            'warning' => $signature === null ? ApproverSignatureService::missingNotice() : null,
+        ]);
     }
 
     public function reject(Request $request, $id)
@@ -382,10 +381,11 @@ class PurchaseRequestController extends Controller
         // ผู้ทำใบสั่งซื้อเปิดดูใบขอซื้อที่อ้างอิงจากหน้าใบสั่งซื้อได้
         if (\Auth::user()->canAny(['manage purchase request', 'manage purchase order', 'create purchase order', 'approve purchase order'])) {
             $id = decrypt($id);
-            $pr = PurchaseRequest::with(['requester', 'items'])
+            $pr = PurchaseRequest::with(['requester', 'items', 'preparerSigner', 'reviewerSigner', 'approverSigner', 'creator'])
                 ->where('parent_id', parentId())
                 ->findOrFail($id);
-            return view('purchase-request.print', compact('pr'));
+            $signers = app(PurchaseRequestSigners::class)->for($pr);
+            return view('purchase-request.print', compact('pr', 'signers'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
     }

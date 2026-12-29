@@ -12,11 +12,10 @@
 
 @section('content')
     @php
-        $prSig = app(\App\Services\PurchaseRequestSignatureImageService::class);
-        $prHasApproval = $prSig->hasApproverSignature($pr);
         $isPrMaker = $pr->isMaker((int) Auth::id());
-        $canApprovePr = $pr->status === 'pending' && Gate::check('approve purchase request') && !$isPrMaker;
-        $canReturnPr = $canApprovePr;
+        $canReturnPr = $pr->status === 'pending' && Gate::check('approve purchase request') && !$isPrMaker;
+        // คนที่กดส่งใบลงนามช่องผู้จัดทำแล้ว จึงอนุมัติใบเดียวกันไม่ได้
+        $canApprovePr = $canReturnPr && (int) $pr->preparer_signed_by !== (int) Auth::id();
         $canEditPr = Gate::check('edit purchase request');
         $canCancelPr = in_array($pr->status, ['draft', 'pending', 'rejected'], true)
             && ($canEditPr || Gate::check('delete purchase request'))
@@ -115,64 +114,15 @@
                             @endif
                         </tfoot>
                     </table>
-                    @if ($pr->status === 'pending' && ($canEditPr || $canApprovePr))
-                    <div class="card border mb-3">
-                        <div class="card-header py-2"><h6 class="mb-0">{{ __('ลายเซ็นในเอกสาร') }}</h6></div>
-                        <div class="card-body">
-                            <p class="text-muted small">{{ __('หัวหน้าคลังลงลายเซ็นช่องผู้อนุมัติแล้วกดบันทึก ช่องอื่นไม่บังคับ') }}</p>
-                            {{ \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['purchase-request.signatures', encrypt($pr->id)], 'id' => 'pr-sig-form']) }}
-                            <div class="row g-3">
-                                <div class="col-md-4">
-                                    <label class="form-label small">{{ __('ผู้จัดทำ') }}</label>
-                                    @if (Gate::check('edit purchase request'))
-                                        @include('partials.signature-pad-inline', ['roleKey' => 'preparer', 'existingPath' => $pr->preparer_signature])
-                                    @else
-                                        <div class="text-muted small">{{ $pr->preparer_signature ? __('ลงลายเซ็นแล้ว') : __('รอลายเซ็น') }}</div>
-                                    @endif
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label small">{{ __('ผู้ตรวจสอบ') }}</label>
-                                    @if (Gate::check('edit purchase request'))
-                                        @include('partials.signature-pad-inline', ['roleKey' => 'reviewer', 'existingPath' => $pr->reviewer_signature])
-                                    @else
-                                        <div class="text-muted small">{{ $pr->reviewer_signature ? __('ลงลายเซ็นแล้ว') : __('รอลายเซ็น') }}</div>
-                                    @endif
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label small">{{ __('ผู้อนุมัติ') }}</label>
-                                    @if ($canApprovePr)
-                                        @include('partials.signature-pad-inline', ['roleKey' => 'approver', 'existingPath' => $pr->approver_signature])
-                                    @else
-                                        <div class="text-muted small">{{ $pr->approver_signature ? __('ลงลายเซ็นแล้ว') : __('รอลายเซ็น') }}</div>
-                                    @endif
-                                </div>
-                            </div>
-                            @unless ($canApprovePr)
-                            <div class="mt-3">
-                                {{ \Collective\Html\FormFacade::submit(__('บันทึกลายเซ็น'), ['class' => 'btn btn-primary btn-sm']) }}
-                            </div>
-                            @endunless
-                            {{ \Collective\Html\FormFacade::close() }}
-                        </div>
-                    </div>
-                    @elseif ($pr->status === 'submitted' && $prHasApproval)
-                    <div class="alert alert-success mb-3">
-                        <strong>{{ __('ลายเซ็นในเอกสาร') }}:</strong>
-                        <span class="d-block mt-2">
-                            @if ($pr->preparer_signature && \Illuminate\Support\Facades\Storage::disk('public')->exists($pr->preparer_signature))
-                                <span class="me-3 d-inline-block align-middle"><span class="small text-muted">{{ __('ผู้จัดทำ') }}</span><br><img src="{{ asset('storage/' . ltrim($pr->preparer_signature, '/')) }}" alt="" class="img-fluid border rounded bg-white mt-1" style="max-height: 56px;"></span>
-                            @endif
-                            @if ($pr->reviewer_signature && \Illuminate\Support\Facades\Storage::disk('public')->exists($pr->reviewer_signature))
-                                <span class="me-3 d-inline-block align-middle"><span class="small text-muted">{{ __('ผู้ตรวจสอบ') }}</span><br><img src="{{ asset('storage/' . ltrim($pr->reviewer_signature, '/')) }}" alt="" class="img-fluid border rounded bg-white mt-1" style="max-height: 56px;"></span>
-                            @endif
-                            @if ($pr->approver_signature && \Illuminate\Support\Facades\Storage::disk('public')->exists($pr->approver_signature))
-                                <span class="me-3 d-inline-block align-middle"><span class="small text-muted">{{ __('ผู้อนุมัติ') }}</span><br><img src="{{ asset('storage/' . ltrim($pr->approver_signature, '/')) }}" alt="" class="img-fluid border rounded bg-white mt-1" style="max-height: 56px;"></span>
-                            @endif
-                        </span>
-                    </div>
+                    {{-- ลายเซ็นของผู้ทำรายการจริง ดึงจากโปรไฟล์อัตโนมัติ ตรงกับหน้าพิมพ์ --}}
+                    @if ($pr->status !== 'draft')
+                        @include('warehouse.partials.signer-table', ['tableId' => 'purchase-request-signers'])
+                    @endif
+                    @if ($canApprovePr)
+                        @include('warehouse.partials.my-signature-bar')
                     @endif
                     {{-- Flow 02: ยกเลิกอยู่ล่างซ้าย ปุ่มดำเนินการหลักอยู่ล่างขวา --}}
-                    @if ($canCancelPr || $canApprovePr || ($canEditPr && in_array($pr->status, ['draft', 'rejected'], true)))
+                    @if ($canCancelPr || $canReturnPr || ($canEditPr && in_array($pr->status, ['draft', 'rejected'], true)))
                     <div class="wh-action-dock">
                         <div class="wh-action-dock-group">
                             @if ($canCancelPr)
@@ -191,7 +141,10 @@
                                 <button type="button" class="btn btn-warning btn-sm" data-bs-toggle="modal" data-bs-target="#rejectModal">{{ __('ส่งกลับแก้ไข') }}</button>
                             @endif
                             @if ($canApprovePr)
-                                <button type="submit" form="pr-sig-form" class="btn btn-primary btn-sm"><i class="ti ti-check"></i>{{ __('อนุมัติใบขอสั่งซื้อ') }}</button>
+                                <form method="POST" action="{{ route('purchase-request.signatures', encrypt($pr->id)) }}" id="pr-sig-form" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-primary btn-sm"><i class="ti ti-check"></i>{{ __('อนุมัติใบขอสั่งซื้อ') }}</button>
+                                </form>
                             @endif
                             @if ($pr->status === 'rejected' && $canEditPr)
                                 <form method="POST" action="{{ route('purchase-request.revise', $pr->id) }}" class="d-inline">

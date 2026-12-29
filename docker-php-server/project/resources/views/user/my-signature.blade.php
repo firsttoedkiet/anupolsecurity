@@ -13,7 +13,7 @@
                 <div class="card mkt-card">
                     <div class="card-header">
                         <h5 class="mb-1 fw-bold"><i class="ti ti-writing-sign me-1 text-primary"></i> {{ __('ลายเซ็นของฉัน') }}</h5>
-                        <div class="small text-muted">{{ __('เมื่อคุณอนุมัติใบเสนอราคาหรือสัญญา ระบบจะใส่ลายเซ็นนี้ลงในเอกสารให้อัตโนมัติ มีเพียงคุณที่แก้หรือลบได้') }}</div>
+                        <div class="small text-muted">{{ __('เมื่อคุณส่งหรืออนุมัติเอกสาร เช่น ใบเสนอราคา สัญญา ใบขอซื้อ ใบสั่งซื้อ และใบเบิก ระบบจะใส่ลายเซ็นนี้ให้อัตโนมัติ มีเพียงคุณที่แก้หรือลบได้') }}</div>
                     </div>
                     <div class="card-body">
                         @if ($errors->any())

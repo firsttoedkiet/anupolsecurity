@@ -144,40 +144,28 @@
                         </tfoot>
                     </table>
 
-                    @php
-                        $sigSrc = function (?string $path) {
-                            if ($path === null || $path === '') {
-                                return null;
-                            }
-                            if (!\Illuminate\Support\Facades\Storage::disk('public')->exists($path)) {
-                                return null;
-                            }
-
-                            return \Illuminate\Support\Facades\Storage::disk('public')->url($path);
-                        };
-                    @endphp
                     <table class="table table-bordered mt-4 signature-table">
                         <thead>
                             <tr>
-                                <th class="text-center py-2">{{ __('ผู้จัดทำ') }}</th>
-                                <th class="text-center py-2">{{ __('ผู้ตรวจสอบ') }}</th>
-                                <th class="text-center py-2">{{ __('ผู้อนุมัติ') }}</th>
+                                @foreach ($signers as $signer)
+                                    <th class="text-center py-2">{{ $signer['label'] }}</th>
+                                @endforeach
                             </tr>
                         </thead>
                         <tbody>
                             <tr class="signature-row">
-                                <td class="text-center signature-cell-name">@if ($src = $sigSrc($pr->preparer_signature))<img src="{{ $src }}" alt="" style="max-height: 56px; max-width: 100%;">@else&nbsp;@endif</td>
-                                <td class="text-center signature-cell-name">@if ($src = $sigSrc($pr->reviewer_signature))<img src="{{ $src }}" alt="" style="max-height: 56px; max-width: 100%;">@else&nbsp;@endif</td>
-                                <td class="text-center signature-cell-name">@if ($src = $sigSrc($pr->approver_signature))<img src="{{ $src }}" alt="" style="max-height: 56px; max-width: 100%;">@else&nbsp;@endif</td>
+                                @foreach ($signers as $signer)
+                                    <td class="text-center signature-cell-name">@if ($signer['src'])<img src="{{ $signer['src'] }}" alt="{{ $signer['label'] }}" style="max-height: 56px; max-width: 100%;">@else{{ $signer['text'] }}&nbsp;@endif</td>
+                                @endforeach
                             </tr>
                             <tr class="signature-row">
-                                <td class="text-center signature-cell">{{ ($pr->preparer_signature ? $pr->preparerSigner?->name : null) ?? $pr->requester_name ?? $pr->requester?->name ?? '' }}</td>
-                                <td class="text-center signature-cell">{{ $pr->reviewer_signature ? $pr->reviewerSigner?->name : '' }}&nbsp;</td>
-                                <td class="text-center signature-cell">{{ $pr->approver_signature ? $pr->approverSigner?->name : '' }}&nbsp;</td>
+                                @foreach ($signers as $signer)
+                                    <td class="text-center signature-cell">{{ $signer['name'] }}&nbsp;</td>
+                                @endforeach
                             </tr>
                             <tr>
-                                @foreach (['preparer', 'reviewer', 'approver'] as $slot)
-                                    <td class="text-center signature-date">{{ __('วันที่') }} {{ $pr->{$slot . '_signature'} && $pr->{$slot . '_signed_at'} ? btDate($pr->{$slot . '_signed_at'}) : '....................' }}</td>
+                                @foreach ($signers as $signer)
+                                    <td class="text-center signature-date">{{ __('วันที่') }} {{ $signer['at'] ? btDate($signer['at']) : '....................' }}</td>
                                 @endforeach
                             </tr>
                         </tbody>

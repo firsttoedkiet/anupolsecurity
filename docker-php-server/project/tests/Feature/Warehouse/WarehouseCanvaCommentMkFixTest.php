@@ -141,7 +141,7 @@ class WarehouseCanvaCommentMkFixTest extends TestCase
         $this->actingAs($this->approver());
         // ตารางสินค้า > ลายเซ็น > แถบปุ่ม
         $show()->assertSee('id="rejectModal"', false)->assertDontSee('id="cancelPrModal"', false)
-            ->assertSeeInOrder([__('รายการสินค้า'), 'pr-sig-form', 'wh-action-dock', __('อนุมัติใบขอสั่งซื้อ')], false);
+            ->assertSeeInOrder([__('รายการสินค้า'), 'id="purchase-request-signers"', 'class="wh-action-dock"', __('อนุมัติใบขอสั่งซื้อ')], false);
 
         $this->actingAs($staff)->post(route('purchase-request.cancel', $pr->id), ['cancel_reason' => 'เลิกใช้แล้ว'])->assertSessionHas('success');
         $show()->assertSee('เลิกใช้แล้ว')->assertDontSee('id="cancelPrModal"', false);
@@ -159,6 +159,145 @@ class WarehouseCanvaCommentMkFixTest extends TestCase
         $this->assertSame(['pending', 'draft'], [$po->fresh()->status, $draft->fresh()->status]);
         $this->actingAs($this->approver())->post(route('purchase-order.reject', $po->id), $reason)->assertSessionHas('success');
         $this->assertSame('rejected', $po->fresh()->status);
+    }
+
+    // ==================== หน้า 33, 38, 39, 40 ลายเซ็นจากโปรไฟล์ ====================
+
+    private function withSignature(User $user): User
+    {
+        $path = 'e-signatures/user-' . $user->id . '.png';
+        Storage::disk('local')->put($path, 'png-' . $user->id);
+        $user->forceFill(['e_signature_path' => $path])->save();
+
+        return $user;
+    }
+
+    private function image(string $path): string
+    {
+        Storage::disk('public')->assertExists($path);
+
+        return 'src="' . asset('storage/' . $path) . '"';
+    }
+
+    public function test_request_signatures_come_from_the_profile_and_the_approver_sees_them(): void
+    {
+        $staff = $this->withSignature($this->staff());
+        $head = $this->withSignature($this->approver());
+        $pr = $this->purchaseRequest($staff, 'draft');
+        $show = route('purchase-request.show', encrypt($pr->id));
+        $print = route('purchase-request.print', encrypt($pr->id));
+
+        $this->actingAs($staff)->post(route('purchase-request.submit', encrypt($pr->id)))->assertSessionHas('success');
+        $this->assertNull(session('warning'));
+        $pr->refresh();
+        $this->assertSame('png-' . $staff->id, Storage::disk('public')->get($pr->preparer_signature));
+        $this->assertSame($staff->id, (int) $pr->preparer_signed_by);
+        $this->assertNotNull($pr->preparer_signed_at);
+
+        $this->actingAs($head)->get($show)->assertOk()->assertSee($this->image($pr->preparer_signature), false)
+            ->assertSee('id="my-signature-bar"', false)->assertDontSee('<canvas', false);
+        $this->get($print)->assertOk()->assertSee($this->image($pr->preparer_signature), false);
+
+        // แก้ไขแล้วส่งใหม่ ลายเซ็นเดิมต้องหายและลงใหม่ตามคนที่ส่ง
+        $this->post(route('purchase-request.reject', encrypt($pr->id)), ['reject_reason' => 'แก้จำนวน'])->assertSessionHas('success');
+        $other = $this->staff();
+        $this->actingAs($other)->post(route('purchase-request.revise', $pr->id))->assertSessionHas('success');
+        $this->assertNull($pr->fresh()->preparer_signature);
+        $this->post(route('purchase-request.submit', encrypt($pr->id)))->assertSessionHas('warning');
+        $pr->refresh();
+        $this->assertSame([null, $other->id, null], [$pr->preparer_signature, (int) $pr->preparer_signed_by, $pr->reject_reason]);
+        $this->get($show)->assertOk()->assertSee($other->name);
+
+        // หัวหน้าคลังกดอนุมัติครั้งเดียว ลงชื่อช่องอื่นแทนไม่ได้
+        $this->actingAs($head)->post(route('purchase-request.signatures', encrypt($pr->id)), ['signature_reviewer' => 'data:image/png;base64,' . base64_encode("\x89PNG\r\n\x1a\nx")])->assertSessionHas('success');
+        $pr->refresh();
+        $this->assertSame(['submitted', $head->id, null], [$pr->status, (int) $pr->approver_signed_by, $pr->reviewer_signature]);
+        $this->assertSame('png-' . $head->id, Storage::disk('public')->get($pr->approver_signature));
+        $this->get($print)->assertOk()->assertSee($this->image($pr->approver_signature), false)->assertSee($other->name);
+    }
+
+    public function test_requester_cannot_approve_and_an_approver_without_signature_is_shown_by_name(): void
+    {
+        $staff = $this->staff();
+        $head = $this->approver();
+        $pr = $this->purchaseRequest($staff);
+        $url = route('purchase-request.signatures', encrypt($pr->id));
+        $this->actingAs($staff)->post($url)->assertSessionHas('error');
+        $pr->forceFill(['requester_id' => $head->id])->save();
+        $this->actingAs($head)->post($url)->assertSessionHas('error');
+        $this->assertSame('pending', $pr->fresh()->status);
+
+        $pr->forceFill(['requester_id' => $staff->id])->save();
+        $this->post($url)->assertSessionHas('success')->assertSessionHas('warning', \App\Services\Marketing\ApproverSignatureService::missingNotice());
+        $this->assertSame(['submitted', null], [$pr->fresh()->status, $pr->fresh()->approver_signature]);
+        $viewer = $this->user(['manage purchase request']);
+        foreach (['show', 'print'] as $page) {
+            $this->actingAs($viewer)->get(route('purchase-request.' . $page, encrypt($pr->id)))->assertOk()->assertSee($head->name);
+        }
+    }
+
+    public function test_order_signatures_come_from_the_profile_in_both_routes(): void
+    {
+        $staff = $this->staff();
+        $head = $this->withSignature($this->approver());
+        $exec = $this->withSignature($this->user(['manage purchase order', 'executive approve purchase order']));
+        $viewer = $this->user(['manage purchase order']);
+        $routes = [
+            [fn ($po) => route('purchase-order.signatures', encrypt($po->id)), fn ($po) => route('purchase-order.signatures', encrypt($po->id))],
+            [fn ($po) => route('purchase-order.head-approve', $po->id), fn ($po) => route('purchase-order.executive-approve', $po->id)],
+        ];
+        foreach ($routes as [$headUrl, $execUrl]) {
+            $po = $this->purchaseOrder($staff);
+            $this->actingAs($head)->get(route('purchase-order.show', encrypt($po->id)))->assertOk()
+                ->assertSee('id="my-signature-bar"', false)->assertDontSee('<canvas', false);
+            $this->post($headUrl($po))->assertSessionHas('success');
+            $po->refresh();
+            $this->assertSame('pending_executive_approval', $po->status);
+            $this->assertSame('png-' . $head->id, Storage::disk('public')->get($po->head_approver_signature));
+
+            $this->actingAs($exec)->post($execUrl($po))->assertSessionHas('success');
+            $po->refresh();
+            $this->assertSame('png-' . $exec->id, Storage::disk('public')->get($po->executive_approver_signature));
+            foreach (['show', 'print'] as $page) {
+                $this->actingAs($viewer)->get(route('purchase-order.' . $page, encrypt($po->id)))->assertOk()
+                    ->assertSee($this->image($po->head_approver_signature), false)->assertSee($this->image($po->executive_approver_signature), false);
+            }
+        }
+    }
+
+    public function test_order_approved_without_signature_shows_names_and_revising_clears_the_head_approval(): void
+    {
+        $staff = $this->staff();
+        $first = $this->withSignature($this->approver());
+        $second = $this->approver();
+        $exec = $this->user(['manage purchase order', 'executive approve purchase order']);
+        $po = $this->purchaseOrder($staff);
+        $sign = fn (User $user) => $this->actingAs($user)->post(route('purchase-order.signatures', encrypt($po->id)));
+
+        $sign($first)->assertSessionHas('success');
+        $this->actingAs($exec)->post(route('purchase-order.reject', $po->id), ['reject_reason' => 'x'])->assertSessionHas('success');
+        $this->actingAs($staff)->post(route('purchase-order.revise', $po->id))->assertSessionHas('success');
+        $this->assertSame([null, null], [$po->fresh()->head_approved_by, $po->fresh()->head_approver_signature]);
+        $this->post(route('purchase-order.submit', encrypt($po->id)))->assertSessionHas('success');
+
+        $sign($second)->assertSessionHas('success')->assertSessionHas('warning');
+        $sign($exec)->assertSessionHas('success')->assertSessionHas('warning');
+        $po->refresh();
+        $this->assertSame([null, null, null], [$po->head_approver_signature, $po->executive_approver_signature, $po->order_approver_signature]);
+        foreach (['show', 'print'] as $page) {
+            $this->get(route('purchase-order.' . $page, encrypt($po->id)))->assertOk()->assertSee($second->name)->assertSee($exec->name)->assertDontSee($first->name);
+        }
+    }
+
+    public function test_emergency_order_approval_uses_the_profile_signature(): void
+    {
+        $exec = $this->withSignature($this->user(['manage purchase order', 'approve emergency purchase order']));
+        $po = $this->purchaseOrder($this->staff(), 'emergency_pending_approval');
+        $po->forceFill(['is_emergency' => true])->save();
+        $this->actingAs($exec)->post(route('purchase-order.approve-emergency', encrypt($po->id)))->assertSessionHas('success');
+        $po->refresh();
+        $this->assertSame('submitted', $po->status);
+        $this->get(route('purchase-order.show', encrypt($po->id)))->assertOk()->assertSee($this->image($po->order_approver_signature), false)->assertSee($exec->name);
     }
 
     // ==================== หน้า 34 ====================

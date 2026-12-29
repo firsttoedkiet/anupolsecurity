@@ -571,14 +571,14 @@
                                         <div class="wh-dash-alert-actions">
                                             <button type="button"
                                                 class="btn btn-primary btn-sm btn-open-lowstock-pr"
-                                                data-action="{{ route('warehouse.dashboard.low-stock.create-pr', $alert->id) }}"
+                                                data-submit-url="{{ route('warehouse.dashboard.low-stock.create-pr', $alert->id) }}"
                                                 data-item-name="{{ $itemName }}"
                                                 data-suggested-qty="{{ $suggestedOrder }}">
                                                 <i class="ti ti-shopping-cart-plus me-1"></i>{{ __('เปิด PR เติมสต็อก') }}
                                             </button>
                                             <button type="button"
                                                 class="btn btn-outline-secondary btn-sm btn-open-lowstock-review"
-                                                data-action="{{ route('warehouse.dashboard.low-stock.mark-reviewed', $alert->id) }}"
+                                                data-submit-url="{{ route('warehouse.dashboard.low-stock.mark-reviewed', $alert->id) }}"
                                                 data-item-name="{{ $itemName }}">
                                                 <i class="ti ti-note me-1"></i>{{ __('บันทึกผลตรวจสอบ (ยังไม่เติม)') }}
                                             </button>
@@ -694,7 +694,7 @@
 
             document.querySelectorAll('.btn-open-lowstock-pr').forEach(function (btn) {
                 btn.addEventListener('click', function () {
-                    document.getElementById('lowStockCreatePrForm').setAttribute('action', btn.getAttribute('data-action'));
+                    document.getElementById('lowStockCreatePrForm').setAttribute('action', btn.getAttribute('data-submit-url'));
                     document.getElementById('lowStockPrItemName').textContent = btn.getAttribute('data-item-name') || '-';
                     document.getElementById('lowStockOrderQty').value = btn.getAttribute('data-suggested-qty') || '1';
                     document.getElementById('lowStockPrNotes').value = '';
@@ -704,7 +704,7 @@
 
             document.querySelectorAll('.btn-open-lowstock-review').forEach(function (btn) {
                 btn.addEventListener('click', function () {
-                    document.getElementById('lowStockMarkReviewedForm').setAttribute('action', btn.getAttribute('data-action'));
+                    document.getElementById('lowStockMarkReviewedForm').setAttribute('action', btn.getAttribute('data-submit-url'));
                     document.getElementById('lowStockReviewItemName').textContent = btn.getAttribute('data-item-name') || '-';
                     document.getElementById('lowStockReviewNotes').value = '';
                     new bootstrap.Modal(reviewModalEl).show();

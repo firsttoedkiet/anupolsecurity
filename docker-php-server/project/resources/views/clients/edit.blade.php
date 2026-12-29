@@ -382,6 +382,10 @@
                                             {{ Form::number('radius[]', old('radius.0', 100), ['class' => 'form-control', 'placeholder' => '100', 'min' => '1', 'step' => '1']) }}
                                             <small class="form-text text-muted">{{ __('Check-in allowed within this radius in meters') }}</small>
                                         </div>
+                                        <div class="form-group col">
+                                            {{ Form::label('open_holiday', __('วันหยุดบริษัท — หน้างานนี้'), ['class' => 'form-label fw-semibold']) }}
+                                            {{ Form::select('open_holiday[]', ['1' => __('เปิดทำการ (รปภ. ลงสเวดปกติ)'), '0' => __('ปิด (นับเป็นวันหยุด)')], old('open_holiday.0', '1'), ['class' => 'form-select']) }}
+                                        </div>
                                         <a href="javascript:void(0)" class="col-auto m-auto text-danger location_list_remove f-20" data-bs-toggle="tooltip" title="{{ __('Remove site') }}">
                                             <i class="ti ti-trash"></i>
                                         </a>

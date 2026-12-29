@@ -682,7 +682,7 @@ class AttendanceController extends Controller
                         ->orWhere('client_locations.location', 'like', $like);
                 },
             ],
-            ['attendances.date', 'attendances.check_in', 'attendances.check_out', 'user_guards.name', 'user_clients.name', 'attendances.id'],
+            ['attendances.date', 'attendances.start_time', 'attendances.end_time', 'user_guards.name', 'user_clients.name', 'attendances.id'],
             'attendances.id', 'desc'
         )->paginate(datatableListPerPage())->withQueryString();
 

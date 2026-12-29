@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Models\GeneralSetting;
-use Illuminate\Support\Facades\Auth;
 
 /**
  * TOR SYS-17: "วิธีชำระเงิน" เป็นรายการกลางที่ tenant แก้จากหน้าจอได้
@@ -35,7 +34,7 @@ class PaymentMethodCatalog
      */
     public static function options(?int $parentId = null): array
     {
-        $parentId = $parentId ?? self::currentParentId();
+        $parentId = $parentId ?? CurrentCompany::id();
 
         try {
             $raw = GeneralSetting::getForParent($parentId)['payment_methods'] ?? null;
@@ -116,21 +115,5 @@ class PaymentMethodCatalog
         }
 
         return $clean;
-    }
-
-    private static function currentParentId(): int
-    {
-        foreach (['web', 'sanctum', 'api'] as $guard) {
-            try {
-                $u = Auth::guard($guard)->user();
-            } catch (\Throwable $e) {
-                continue;
-            }
-            if ($u && isset($u->parent_id)) {
-                return (int) $u->parent_id;
-            }
-        }
-
-        return 0;
     }
 }

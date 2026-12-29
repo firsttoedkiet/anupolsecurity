@@ -122,21 +122,21 @@ class ExpenseController extends Controller
     public function update(Request $request, $id)
     {
         if (\Auth::user()->can('edit expense')) {
+            $id = decrypt($id);
+            $expense = Expense::where('parent_id', parentId())->findOrFail($id);
             $validator = \Validator::make(
                 $request->all(),
                 [
                     'title' => 'required',
                     'date' => 'required',
                     'amount' => 'required',
-                    'account_type' => 'nullable|in:'.implode(',', \App\Support\AccountTypeCatalog::values()),
+                    'account_type' => 'nullable|in:'.implode(',', array_keys(\App\Support\AccountTypeCatalog::withCurrent($expense->account_type))),
                 ]
             );
             if ($validator->fails()) {
                 $messages = $validator->getMessageBag();
                 return redirect()->back()->with('error', $messages->first());
             }
-            $id = decrypt($id);
-            $expense = Expense::where('parent_id', parentId())->findOrFail($id);
 
             $expense->title = $request->title;
             $expense->account_type = $request->input('account_type');

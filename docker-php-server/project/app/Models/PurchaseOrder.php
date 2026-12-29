@@ -123,6 +123,17 @@ class PurchaseOrder extends Model
         return round($this->sub_total + $this->vat_amount, 2);
     }
 
+    /** เรียงตามยอดรวม VAT ที่แสดงในรายการ (คำนวณจากรายการสินค้า ไม่มีคอลัมน์ในตาราง) สูตรตรงกับ net_amount */
+    public function scopeOrderByNetAmount($query, string $dir = 'desc')
+    {
+        $dir = $dir === 'asc' ? 'asc' : 'desc';
+        $subTotal = '(select coalesce(sum(i.quantity * i.unit_price), 0) from purchase_order_items i where i.purchase_order_id = purchase_orders.id)';
+
+        return $query
+            ->orderByRaw("round({$subTotal} * if(purchase_orders.is_vat_applicable, ?, 1), 2) {$dir}", [1 + (float) config('vat.rate', 0.07)])
+            ->orderBy('purchase_orders.id', $dir);
+    }
+
     public static function generateDocumentNo(int $parentId): string
     {
         $prefix = 'FM-PC-' . date('m') . '-';

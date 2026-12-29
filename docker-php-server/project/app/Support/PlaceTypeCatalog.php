@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Models\GeneralSetting;
-use Illuminate\Support\Facades\Auth;
 
 /**
  * TOR SYS-17.5: "ประเภทสถานที่" (หมู่บ้าน/อาคารสูง/โรงงาน/คอนโด,แมนชั่น/อื่นๆ)
@@ -50,7 +49,7 @@ class PlaceTypeCatalog
      */
     public static function names(?int $parentId = null): array
     {
-        $parentId = $parentId ?? self::currentParentId();
+        $parentId = $parentId ?? CurrentCompany::id();
 
         try {
             $raw = GeneralSetting::getForParent($parentId)['place_types'] ?? null;
@@ -97,21 +96,5 @@ class PlaceTypeCatalog
         }
 
         return $clean;
-    }
-
-    private static function currentParentId(): int
-    {
-        foreach (['web', 'sanctum', 'api'] as $guard) {
-            try {
-                $u = Auth::guard($guard)->user();
-            } catch (\Throwable $e) {
-                continue;
-            }
-            if ($u && isset($u->parent_id)) {
-                return (int) $u->parent_id;
-            }
-        }
-
-        return 0;
     }
 }

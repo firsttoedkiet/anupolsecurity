@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\DocumentRegistration;
+use App\Support\DocumentTypeCatalog;
 use App\Repositories\DocumentRegistrationRepository;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -26,7 +27,7 @@ class DocumentRegistrationService
 
     public function updateForParent(DocumentRegistration $documentRegistration, int $parentId, array $input): DocumentRegistration
     {
-        $data = $this->validateAndSanitize($input);
+        $data = $this->validateAndSanitize($input, $documentRegistration->document_type);
         $this->repository->update($documentRegistration, $data);
 
         return $documentRegistration->fresh();
@@ -87,9 +88,9 @@ class DocumentRegistrationService
     /**
      * @return array<string, mixed>
      */
-    protected function validateAndSanitize(array $input): array
+    protected function validateAndSanitize(array $input, ?string $currentType = null): array
     {
-        $allowed = implode(',', DocumentRegistration::allowedTypes());
+        $allowed = implode(',', array_keys(DocumentTypeCatalog::withCurrent($currentType)));
 
         $validator = Validator::make($input, [
             'document_type' => 'required|string|in:' . $allowed,

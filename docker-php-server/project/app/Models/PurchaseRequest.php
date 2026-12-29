@@ -113,6 +113,17 @@ class PurchaseRequest extends Model
         return round($this->total_amount + $this->vat_amount, 2);
     }
 
+    /** เรียงตามยอดรวม VAT ที่แสดงในรายการ (คำนวณจากรายการสินค้า ไม่มีคอลัมน์ในตาราง) สูตรตรงกับ grand_total */
+    public function scopeOrderByGrandTotal($query, string $dir = 'desc')
+    {
+        $dir = $dir === 'asc' ? 'asc' : 'desc';
+        $subTotal = '(select coalesce(sum(i.quantity * i.unit_price), 0) from purchase_request_items i where i.purchase_request_id = purchase_requests.id)';
+
+        return $query
+            ->orderByRaw("round({$subTotal} * if(purchase_requests.is_vat_applicable, ?, 1), 2) {$dir}", [1 + (float) config('vat.rate', 0.07)])
+            ->orderBy('purchase_requests.id', $dir);
+    }
+
     public static function generateDocumentNo(int $parentId): string
     {
         $prefix = 'FM-PC-' . date('m') . '-';

@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Models\GeneralSetting;
-use Illuminate\Support\Facades\Auth;
 
 /**
  * TOR SYS-17: แหล่งเดียวของ "รายการธนาคาร" — เดิม hardcode ใน config/thai_banks.php แก้ไม่ได้ผ่านหน้าจอ
@@ -37,7 +36,7 @@ class ThaiBankCatalog
      */
     public static function names(?int $parentId = null): array
     {
-        $parentId = $parentId ?? self::currentParentId();
+        $parentId = $parentId ?? CurrentCompany::id();
 
         try {
             $raw = GeneralSetting::getForParent($parentId)['banks'] ?? null;
@@ -123,21 +122,5 @@ class ThaiBankCatalog
         }
 
         return $clean;
-    }
-
-    private static function currentParentId(): int
-    {
-        foreach (['web', 'sanctum', 'api'] as $guard) {
-            try {
-                $u = Auth::guard($guard)->user();
-            } catch (\Throwable $e) {
-                continue;
-            }
-            if ($u && isset($u->parent_id)) {
-                return (int) $u->parent_id;
-            }
-        }
-
-        return 0;
     }
 }

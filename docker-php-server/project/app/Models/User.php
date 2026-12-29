@@ -470,4 +470,14 @@ class User extends Authenticatable
             'show invoice-new',
         ]);
     }
+
+    /** เฉพาะบัญชีในบริษัทของผู้ใช้ที่ล็อกอิน (ผู้ดูแลแพลตฟอร์มเห็นทุกบริษัท) ใช้ทุกครั้งที่ค้นบัญชีจาก id ใน URL */
+    public function scopeInCurrentCompany($query)
+    {
+        if (\Auth::user()->type === 'super admin') {
+            return $query;
+        }
+
+        return $query->where($this->qualifyColumn('parent_id'), parentId());
+    }
 }

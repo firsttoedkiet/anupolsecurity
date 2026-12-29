@@ -120,7 +120,7 @@ class LeaveController extends Controller
 
             if ($request->hasFile('attachment')) {
                 $file = $request->file('attachment');
-                $fileName = 'leave_' . $leave->guard_id . '_' . time() . '.' . $file->getClientOriginalExtension();
+                $fileName = 'leave_' . $leave->guard_id . '_' . time() . '.' . $file->extension();
                 $file->storeAs('upload/leave', $fileName, 'public');
                 $leave->attachment = $fileName;
             }
@@ -221,7 +221,9 @@ class LeaveController extends Controller
         if (\Auth::user()->can('edit leave')) {
             $pid = parentId();
             $authUser = auth()->user();
-            $rules = $this->leaveService->storeValidationRules($request);
+            $id = decrypt($id);
+            $leave = Leave::where('parent_id', $pid)->findOrFail($id);
+            $rules = $this->leaveService->storeValidationRules($request, $leave->leave_type);
             if ($this->leaveApplicantService->canSelectOtherApplicants($authUser)) {
                 $rules['guard_id'] = 'required|integer';
             }
@@ -230,8 +232,6 @@ class LeaveController extends Controller
                 return redirect()->back()->with('error', $validator->getMessageBag()->first());
             }
 
-            $id = decrypt($id);
-            $leave = Leave::where('parent_id', $pid)->findOrFail($id);
             $this->leaveService->assertUserMayEditLeave($authUser, $leave);
             abort_unless($leave->status === 'Pending' && !$leave->review_log, 409);
             $request->merge(['guard_id' => $leave->guard_id]);
@@ -239,7 +239,7 @@ class LeaveController extends Controller
 
             if ($request->hasFile('attachment')) {
                 $file = $request->file('attachment');
-                $fileName = 'leave_' . $leave->guard_id . '_' . time() . '.' . $file->getClientOriginalExtension();
+                $fileName = 'leave_' . $leave->guard_id . '_' . time() . '.' . $file->extension();
                 $file->storeAs('upload/leave', $fileName, 'public');
                 $leave->attachment = $fileName;
             }

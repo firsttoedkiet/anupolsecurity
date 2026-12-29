@@ -138,8 +138,7 @@
                 </div>
                 <div class="col-12">
                     <label class="form-label small text-muted">{{ __('Attachment') }}</label>
-                    {{ Form::file('attachment', ['class' => 'form-control', 'accept' => 'image/*,.pdf']) }}
-                    <small class="text-muted">{{ __('Accepted: images, PDF. Max 10MB') }}</small>
+                    @include('leave.partials.attachment-input')
                 </div>
             </div>
         </div>

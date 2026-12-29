@@ -3286,7 +3286,7 @@ if (! function_exists('applyListSearchSort')) {
      *
      * @param  \Illuminate\Database\Eloquent\Builder|\Illuminate\Database\Query\Builder  $query
      * @param  array<string|int, mixed>  $searchable  คอลัมน์ => true หรือ callable($q,$term) สำหรับ whereHas/พิเศษ
-     * @param  array<int, string>  $sortable  คอลัมน์ที่อนุญาตใน ?sort=
+     * @param  array<int|string, string|\Closure>  $sortable  คอลัมน์ที่อนุญาตใน ?sort= หรือ ชื่อ => fn($q, $dir) สำหรับค่าที่คำนวณ ไม่มีคอลัมน์จริง
      * @return mixed
      */
     function applyListSearchSort($query, $request, array $searchable, array $sortable, ?string $defaultSort = null, string $defaultDir = 'desc')
@@ -3308,7 +3308,9 @@ if (! function_exists('applyListSearchSort')) {
         $sort = (string) $request->input('sort', '');
         $dir = strtolower((string) $request->input('dir', '')) === 'asc' ? 'asc' : 'desc';
 
-        if ($sort !== '' && in_array($sort, $sortable, true)) {
+        if (($sortable[$sort] ?? null) instanceof \Closure) {
+            $sortable[$sort]($query, $dir);
+        } elseif ($sort !== '' && in_array($sort, $sortable, true)) {
             $query->orderBy($sort, $dir);
         } elseif ($defaultSort !== null) {
             $query->orderBy($defaultSort, $defaultDir === 'asc' ? 'asc' : 'desc');

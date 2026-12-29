@@ -226,7 +226,7 @@ class UserController extends Controller
         } else {
             $settings = settings();
             $id = decrypt($id);
-            $user = User::findOrFail($id);
+            $user = User::inCurrentCompany()->findOrFail($id);
             $transactions = PackageTransaction::with(['users', 'subscriptions'])
                 ->where('user_id', $user->id)
                 ->orderByDesc('created_at')
@@ -242,7 +242,7 @@ class UserController extends Controller
     public function edit($id)
     {
         $id = decrypt($id);
-        $user = User::findOrFail($id);
+        $user = User::inCurrentCompany()->findOrFail($id);
         $userRoles = Role::where('parent_id', '=', parentId())->whereNotIn('name', ['tenant', 'maintainer'])->get()->pluck('name', 'id');
 
 
@@ -287,7 +287,7 @@ class UserController extends Controller
 
                 return redirect()->route('users.index')->with('success', 'User successfully updated.');
             } else {
-
+                $user = User::inCurrentCompany()->findOrFail($id);
 
                 $validator = \Validator::make(
                     $request->all(),
@@ -306,7 +306,6 @@ class UserController extends Controller
                 }
 
                 $userRole = Role::findById($request->role);
-                $user = User::findOrFail($id);
                 $user->name = $request->name;
                 $user->email = $request->email;
                 $user->phone_number = $request->phone_number;

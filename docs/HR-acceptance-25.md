@@ -121,6 +121,7 @@ php vendor/bin/phpunit --do-not-cache-result --filter 'HrOperationsTest|HrLeaveR
 
 - **เกณฑ์ผ่าน** ยอดคงเหลือตรงหน่วยและกฎประเภทลา ตรวจเงื่อนไขล่วงหน้าและข้อยกเว้นฉุกเฉิน
 - **ตรวจอัตโนมัติ** พักร้อนครึ่งวัน ลารายชั่วโมงและป้องกันเวลาย้อนกลับ (`test_leave_duration`)
+- **ตรวจอัตโนมัติ** ไฟล์แนบใบลารับเฉพาะ JPG, PNG, PDF และไม่เกินขนาดสูงสุดของเอกสาร ([LeaveAttachmentTest](../docker-php-server/project/tests/Feature/LeaveAttachmentTest.php))
 - [ ] **รอทดสอบเพิ่มเติม** สิทธิ์พอดี เกินสิทธิ์ ลาล่วงหน้าและฉุกเฉิน
 - หลักฐาน / ผู้ทดสอบ / วันที่ / ผลจริง ____________________
 

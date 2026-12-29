@@ -253,7 +253,7 @@ class GuardController extends Controller
     {
         if (\Auth::user()->can('show guard')) {
             $id = Crypt::decrypt($ids);
-            $guard = User::find($id);
+            $guard = User::inCurrentCompany()->findOrFail($id);
             return view('guard.show', compact('guard'));
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));
@@ -302,7 +302,7 @@ class GuardController extends Controller
     {
         if (\Auth::user()->can('edit guard')) {
             $id = Crypt::decrypt($ids);
-            $guard = User::find($id);
+            $guard = User::inCurrentCompany()->findOrFail($id);
             $gender = Guard::$gender;
             $namePrefixes = Guard::getNamePrefixesForForm();
             $guardType = GuardType::where('parent_id', parentId())->get()->pluck('name', 'id');
@@ -341,6 +341,7 @@ class GuardController extends Controller
 
         if (\Auth::user()->can('edit guard')) {
             $id = decrypt($id);
+            $guard = User::inCurrentCompany()->findOrFail($id);
 
             $validator = \Validator::make(
                 $request->all(),
@@ -367,9 +368,6 @@ class GuardController extends Controller
                 return redirect()->back()->with('error', $messages->first())->withInput();
             }
 
-
-
-            $guard = User::find($id);
 
             $guard->name = buildGuardFullName($request->name_prefix, $request->first_name, $request->middle_name, $request->last_name);
             $guard->email = $request->email;
@@ -443,7 +441,7 @@ class GuardController extends Controller
         if (\Auth::user()->can('delete guard')) {
             $id = decrypt($id);
 
-            $guard = User::find($id);
+            $guard = User::inCurrentCompany()->find($id);
             if (!$guard) {
                 return redirect()->back()->with('error', __('Guard not found.'));
             }

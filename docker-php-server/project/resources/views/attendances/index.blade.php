@@ -146,9 +146,9 @@
                                     @include('partials.sortable-th', ['col' => 'user_clients.name', 'label' => __('Client Name')])
                                     <th>{{ __('Client Location') }}</th>
                                     @include('partials.sortable-th', ['col' => 'attendances.date', 'label' => __('Date')])
-                                    @include('partials.sortable-th', ['col' => 'attendances.check_in', 'label' => __('Start Time')])
+                                    @include('partials.sortable-th', ['col' => 'attendances.start_time', 'label' => __('Start Time')])
                                     <th>{{ __('Working Duration') }}</th>
-                                    @include('partials.sortable-th', ['col' => 'attendances.check_out', 'label' => __('End Time')])
+                                    @include('partials.sortable-th', ['col' => 'attendances.end_time', 'label' => __('End Time')])
                                     <th>{{ __('Fine status') }}</th>
                                     @if (Gate::check('edit attendance') || Gate::check('delete attendance'))
                                         <th>{{ __('Action') }}</th>

@@ -171,7 +171,7 @@
                                 <td>{{ $lead->subject }}</td>
                                 <td>
                                     <span class="badge bg-light-secondary text-dark">
-                                        {{ __($channelOptions[$lead->lead_channel ?? 'website'] ?? ($lead->lead_channel ?? 'website')) }}
+                                        {{ \App\Support\LeadChannelCatalog::label($lead->lead_channel ?? 'website') }}
                                     </span>
                                 </td>
                                 <td>

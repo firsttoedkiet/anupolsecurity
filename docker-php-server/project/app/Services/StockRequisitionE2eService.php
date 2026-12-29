@@ -8,6 +8,7 @@ use App\Models\StockItem;
 use App\Models\StockMovement;
 use App\Models\StockRequisition;
 use App\Models\User;
+use App\Services\Warehouse\ProcurementNotifier;
 use App\Services\Warehouse\WarehouseNotifier;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -48,9 +49,10 @@ class StockRequisitionE2eService
         StockRequisition $requisition,
         int $userId,
         ?string $signature = null,
-        ?float $overrideThreshold = null
+        ?float $overrideThreshold = null,
+        ?string $note = null
     ): StockRequisition {
-        return DB::transaction(function () use ($requisition, $userId, $signature, $overrideThreshold) {
+        return DB::transaction(function () use ($requisition, $userId, $signature, $overrideThreshold, $note) {
             $locked = StockRequisition::with('items')->lockForUpdate()->findOrFail($requisition->id);
 
             if (!in_array($locked->status, ['pending', 'submitted'], true)) {
@@ -81,6 +83,7 @@ class StockRequisitionE2eService
             if ($signature !== null && Schema::hasColumn('stock_requisitions', 'head_signature')) {
                 $locked->head_signature = $signature;
             }
+            $locked->head_approval_note = $note;
             if (Schema::hasColumn('stock_requisitions', 'requires_executive_approval')) {
                 $locked->requires_executive_approval = $requiresExec;
             }
@@ -119,9 +122,10 @@ class StockRequisitionE2eService
     public function executiveApprove(
         StockRequisition $requisition,
         int $userId,
-        ?string $signature = null
+        ?string $signature = null,
+        ?string $note = null
     ): StockRequisition {
-        return DB::transaction(function () use ($requisition, $userId, $signature) {
+        return DB::transaction(function () use ($requisition, $userId, $signature, $note) {
             $locked = StockRequisition::lockForUpdate()->findOrFail($requisition->id);
 
             if ($locked->status !== 'pending_executive_approval') {
@@ -145,6 +149,7 @@ class StockRequisitionE2eService
             if ($signature !== null && Schema::hasColumn('stock_requisitions', 'executive_signature')) {
                 $locked->executive_signature = $signature;
             }
+            $locked->executive_approval_note = $note;
 
             $locked->status = 'approved';
             $locked->approved_by = $userId;
@@ -295,6 +300,11 @@ class StockRequisitionE2eService
                 throw new InvalidArgumentException(__('ใบเบิกต้องอยู่ในสถานะอนุมัติแล้วหรือจ่ายบางส่วนก่อนทำรายการจ่ายสินค้า'));
             }
 
+            $method = $deliveryMethod ?: $locked->delivery_method;
+            if (!array_key_exists((string) $method, StockRequisition::$deliveryMethods)) {
+                throw new InvalidArgumentException(__('กรุณาเลือกช่องทางจัดส่งก่อนจ่ายสินค้า'));
+            }
+
             $totalIssuedNow = 0;
             $allFullyIssued = true;
             $totalRevenue = 0.0;
@@ -351,9 +361,7 @@ class StockRequisitionE2eService
                 throw new InvalidArgumentException(__('กรุณาระบุจำนวนสินค้าที่ต้องการจ่ายออกอย่างน้อย 1 รายการ'));
             }
 
-            if ($deliveryMethod !== null && Schema::hasColumn('stock_requisitions', 'delivery_method')) {
-                $locked->delivery_method = $deliveryMethod;
-            }
+            $locked->delivery_method = $method;
             $locked->status = $allFullyIssued ? 'disbursed' : 'partially_disbursed';
             $locked->disbursed_by = $userId;
             $locked->disbursed_at = now();
@@ -377,13 +385,9 @@ class StockRequisitionE2eService
                 'ใบเบิก ' . $locked->requisition_no . ' คลังจ่ายสินค้าแล้ว กรุณาตรวจนับและยืนยันรับของ',
                 ['stock_requisition_id' => $locked->id]
             );
+            $this->notifyLowStock($locked);
             if ($allFullyIssued && $billingType !== 'no_charge') {
-                $this->notifyPermissions(
-                    $locked,
-                    ['verify 3way match'],
-                    'รอตรวจสอบยอดหักเงินเดือน: ' . $locked->requisition_no,
-                    'ใบเบิก ' . $locked->requisition_no . ' จ่ายของแล้ว กรุณาตรวจยอดและเลือกงวดหักเงินเดือน'
-                );
+                $this->notifyFinanceToVerify($locked, 'จ่ายของแล้ว กรุณาตรวจยอดและเลือกงวดหักเงินเดือน');
             }
 
             return $locked->fresh(['warehouse', 'items.stockItem', 'disburser', 'receiver']);
@@ -442,11 +446,20 @@ class StockRequisitionE2eService
                 throw new InvalidArgumentException(__('กรุณากรอกจำนวนที่ได้รับถูกต้องให้น้อยกว่าที่จ่ายอย่างน้อย 1 รายการ ถ้าได้ของผิดรุ่นทั้งหมดให้กรอก 0'));
             }
 
+            // ยอดที่การเงินตรวจไว้คิดจากของครบ เมื่อแจ้งขาดหรือผิดต้องตรวจยอดใหม่หลังคลังแก้ไข
+            if ($locked->payroll_deduction_status === 'pending_deduction') {
+                $locked->payroll_notified_at = null;
+                $locked->payroll_period = null;
+            }
+
             $locked->discrepancy_status = 'open';
             $locked->discrepancy_type = $discrepancyType;
             $locked->discrepancy_notes = $trimmed;
             $locked->discrepancy_reported_by = $userId;
             $locked->discrepancy_reported_at = now();
+            $locked->discrepancy_checked_by = null;
+            $locked->discrepancy_checked_at = null;
+            $locked->discrepancy_check_note = null;
             if ($discrepancyReceivedItems !== null && Schema::hasColumn('stock_requisitions', 'discrepancy_received_items')) {
                 $locked->discrepancy_received_items = is_array($discrepancyReceivedItems)
                     ? $discrepancyReceivedItems
@@ -457,14 +470,68 @@ class StockRequisitionE2eService
             }
             $locked->save();
 
-            $this->notifyUser(
-                $locked->disbursed_by ?: $locked->created_by,
-                'แจ้งรับสินค้าไม่ครบ/ไม่ถูกต้อง',
+            $this->notifyPermissions(
+                $locked,
+                ['disburse stock requisition'],
+                'แจ้งรับสินค้าไม่ครบ/ไม่ถูกต้อง: ' . $locked->requisition_no,
                 'ใบเบิก ' . $locked->requisition_no . ' ' . match ($discrepancyType) {
                     'wrong_item' => 'ได้รับผิดรายการหรือผิดรุ่น',
                     'both' => 'ได้รับไม่ครบและผิดรายการ',
                     default => 'ได้รับไม่ครบ',
-                } . ': ' . $trimmed,
+                } . ': ' . $this->shortageSummary($locked) . ' หมายเหตุ: ' . $trimmed
+            );
+
+            return $locked->fresh(['warehouse', 'items.stockItem', 'disburser', 'receiver']);
+        }, 3);
+    }
+
+    /**
+     * Flow 01: คลังตรวจรายการที่ผู้เบิกแจ้ง ยืนยันว่าขาดหรือผิดรายการและจำนวนที่ได้รับจริง แล้วแจ้งผลผู้เบิก
+     *
+     * @param array<int, int> $receivedQtyByItemId จำนวนที่ได้รับถูกต้องแยกตามรายการ
+     */
+    public function confirmDiscrepancyCheck(StockRequisition $requisition, int $userId, string $type, array $receivedQtyByItemId, string $note): StockRequisition
+    {
+        if (!in_array($type, ['short', 'wrong_item', 'both'], true)) {
+            throw new InvalidArgumentException(__('ประเภทปัญหาที่แจ้งไม่ถูกต้อง'));
+        }
+        $trimmed = trim($note);
+        if ($trimmed === '') {
+            throw new InvalidArgumentException(__('กรุณาระบุผลที่คลังตรวจพบ'));
+        }
+
+        return DB::transaction(function () use ($requisition, $userId, $type, $receivedQtyByItemId, $trimmed) {
+            $locked = StockRequisition::with('items.stockItem')->lockForUpdate()->findOrFail($requisition->id);
+            if (!$locked->needsDiscrepancyCheck()) {
+                throw new InvalidArgumentException(__('ไม่มีรายการแจ้งปัญหาที่รอคลังตรวจ'));
+            }
+            if (in_array($userId, [(int) $locked->requester_id, (int) $locked->discrepancy_reported_by], true)) {
+                throw new InvalidArgumentException(__('ผู้แจ้งปัญหายืนยันผลตรวจของตนเองไม่ได้'));
+            }
+
+            foreach ($locked->items as $item) {
+                if (!array_key_exists($item->id, $receivedQtyByItemId)) {
+                    continue;
+                }
+                $issued = $locked->issuedQtyFor($item);
+                $received = (int) $receivedQtyByItemId[$item->id];
+                if ($received < 0 || $received > $issued) {
+                    throw new InvalidArgumentException(__('จำนวนที่ได้รับของ :item ต้องไม่เกินจำนวนที่จ่าย :qty', ['item' => $item->stockItem?->name ?? '-', 'qty' => $issued]));
+                }
+                $item->update(['received_qty' => $received, 'shortage_qty' => $issued - $received]);
+            }
+
+            $locked->discrepancy_type = $type;
+            $locked->discrepancy_checked_by = $userId;
+            $locked->discrepancy_checked_at = now();
+            $locked->discrepancy_check_note = $trimmed;
+            $locked->save();
+
+            $this->notifyUser(
+                $locked->requester_id,
+                'คลังตรวจรายการที่แจ้งแล้ว',
+                'ใบเบิก ' . $locked->requisition_no . ' ' . __(self::$discrepancyTypeLabels[$type]) . ': '
+                    . ($this->shortageSummary($locked) ?: 'คลังตรวจแล้วไม่พบจำนวนที่ขาด') . ' ผลตรวจ: ' . $trimmed,
                 ['stock_requisition_id' => $locked->id]
             );
 
@@ -486,6 +553,12 @@ class StockRequisitionE2eService
             if (!in_array($locked->discrepancy_status, ['open', 'reported'], true)) {
                 throw new InvalidArgumentException(__('ไม่มีรายการแจ้งความไม่ถูกต้องที่รอตรวจสอบ'));
             }
+            if ($locked->needsDiscrepancyCheck()) {
+                throw new InvalidArgumentException(__('คลังต้องตรวจและยืนยันรายการที่ผิดก่อนเลือกวิธีแก้'));
+            }
+
+            // สรุปก่อนแก้ เพราะการจ่ายทดแทนล้างจำนวนที่ขาด
+            $summary = $this->shortageSummary($locked->load('items.stockItem'));
 
             if ($resolutionAction === 'reissue') {
                 $this->reissueShortage($locked, $userId);
@@ -509,21 +582,118 @@ class StockRequisitionE2eService
 
             $this->notifyUser(
                 $locked->requester_id,
-                'แก้ไขปัญหาการรับสินค้าเรียบร้อยแล้ว',
-                'ใบเบิก ' . $locked->requisition_no . ' ฝ่ายคลังได้ดำเนินการแก้ไขปัญหาการรับสินค้าแล้ว (' . $resolutionAction . ')',
-                ['stock_requisition_id' => $locked->id, 'resolution_action' => $resolutionAction]
+                'ผลตรวจรับสินค้าที่แจ้งไม่ครบ/ไม่ถูกต้อง',
+                'ใบเบิก ' . $locked->requisition_no . ' ' . $summary . ' ผล: ' . match ($resolutionAction) {
+                    'reissue' => $locked->status === 'partially_disbursed'
+                        ? 'คลังกำลังเตรียมของที่ถูกต้องให้ จะแจ้งอีกครั้งเมื่อจัดส่ง'
+                        : 'คลังจ่ายของที่ขาดให้แล้ว กรุณาตรวจรับอีกครั้ง',
+                    'shortage_pr' => 'ของไม่พอ คลังเปิดใบขอซื้อส่วนที่ขาดแล้ว',
+                    default => 'คลังปิดเรื่องแล้ว' . ($notes ? ' (' . $notes . ')' : ''),
+                },
+                ['stock_requisition_id' => $locked->id]
             );
+            if ($locked->canFinanceVerifyPayroll()) {
+                $this->notifyFinanceToVerify($locked, 'คลังแก้รายการที่ขาดแล้ว กรุณาตรวจยอดและเลือกงวดอีกครั้ง');
+            }
 
             return $locked->fresh(['warehouse', 'items.stockItem', 'disburser', 'receiver']);
         }, 3);
     }
 
+    /** รายการที่แจ้งขาดหรือผิด พร้อมจำนวนที่ได้รับจริงและจำนวนที่ยังขาด */
+    protected function shortageSummary(StockRequisition $requisition): string
+    {
+        $requisition->loadMissing('items.stockItem');
+
+        return $requisition->items
+            ->filter(fn ($item) => (int) $item->shortage_qty > 0)
+            ->map(fn ($item) => sprintf(
+                '%s ได้รับ %d ขาด %d %s',
+                $item->stockItem?->name ?? '-',
+                (int) $item->received_qty,
+                (int) $item->shortage_qty,
+                $item->unit ?: 'ชิ้น'
+            ))
+            ->implode(', ');
+    }
+
+    /** เตือนเมื่อจ่ายแล้วของเหลือถึงจุดสั่งซื้อ */
+    protected function notifyLowStock(StockRequisition $requisition): void
+    {
+        $items = StockItem::whereIn('id', $requisition->items->pluck('stock_item_id'))
+            ->where('min_stock', '>', 0)
+            ->whereColumn('quantity', '<=', 'min_stock')
+            ->get();
+        foreach ($items as $item) {
+            app(WarehouseNotifier::class)->sendToPermissions(
+                (int) $requisition->parent_id,
+                ['manage stock', 'create purchase request'],
+                'แจ้งเตือนสต็อกต่ำกว่าจุดสั่งซื้อ: ' . $item->name,
+                sprintf('สินค้า %s %s คงเหลือ %d (ขั้นต่ำ %d) แนะนำให้สร้างใบขอซื้อ (PR)', $item->equipment_code, $item->name, (int) $item->quantity, (int) $item->min_stock),
+                route('purchase-request.create'),
+                'stock_requisition',
+                (int) $requisition->id
+            );
+        }
+    }
+
+    protected function notifyFinanceToVerify(StockRequisition $requisition, string $text): void
+    {
+        $this->notifyPermissions(
+            $requisition,
+            ['verify 3way match'],
+            'รอตรวจสอบยอดหักเงินเดือน: ' . $requisition->requisition_no,
+            'ใบเบิก ' . $requisition->requisition_no . ' ' . $text
+        );
+    }
+
+    /** ใบเก่าที่คิดยอดหักตามวันที่จ่ายไปแล้ว กลับไปขั้นจ่ายไม่ได้ เพราะจะถูกคิดหักซ้ำ */
+    protected function isChargedByIssueDate(StockRequisition $requisition): bool
+    {
+        return $requisition->payroll_deduction_status === 'none'
+            && $this->resolveBillingType($requisition) !== 'no_charge'
+            && $requisition->status !== 'partially_disbursed';
+    }
+
+    /** คืนจำนวนที่ขาดเป็นยอดค้างจ่าย เพื่อให้กลับไปเตรียมของ พิมพ์ใบส่งมอบ และเลือกวิธีจัดส่งอีกรอบ */
+    protected function reopenShortageForIssue(StockRequisition $locked): void
+    {
+        // คำนวณครบทุกบรรทัดก่อนบันทึก เพราะใบเก่าอ้างจำนวนที่จ่ายจากทั้งใบ
+        $issued = $locked->items->mapWithKeys(fn ($item) => [$item->id => $locked->issuedQtyFor($item)]);
+        foreach ($locked->items as $item) {
+            $item->disbursed_qty = max(0, $issued[$item->id] - (int) $item->shortage_qty);
+            $item->shortage_qty = 0;
+            $item->save();
+        }
+        $locked->status = 'partially_disbursed';
+        $locked->delivery_method = null;
+    }
+
     /**
-     * จ่ายของทดแทนตามจำนวนที่ขาด ตัดสต็อกจริง แล้วให้ผู้เบิกยืนยันรับอีกครั้ง
+     * Flow 01: มีของที่ถูกต้อง ให้กลับไปขั้นเตรียมและส่งมอบ สต็อกตัดเมื่อคลังบันทึกจัดส่ง
      */
     protected function reissueShortage(StockRequisition $locked, int $userId): void
     {
         $short = $this->shortItems($locked);
+        foreach ($short->groupBy('stock_item_id') as $stockItemId => $lines) {
+            $need = (int) $lines->sum('shortage_qty');
+            $stock = StockItem::where('parent_id', $locked->parent_id)->lockForUpdate()->findOrFail($stockItemId);
+            if ((int) $stock->quantity < $need) {
+                throw new InvalidArgumentException(__('ของในคลังไม่พอ: :item (มี :have ต้องการ :need) กรุณาเลือกขอซื้อของที่ขาด', ['item' => $stock->name, 'have' => (int) $stock->quantity, 'need' => $need]));
+            }
+        }
+        if (!$this->isChargedByIssueDate($locked)) {
+            $this->reopenShortageForIssue($locked);
+            $this->notifyPermissions(
+                $locked,
+                ['disburse stock requisition'],
+                'รอเตรียมและส่งของทดแทน: ' . $locked->requisition_no,
+                'ใบเบิก ' . $locked->requisition_no . ' กรุณาเตรียมของที่ถูกต้อง พิมพ์ใบส่งมอบ และบันทึกจัดส่ง'
+            );
+
+            return;
+        }
+
         foreach ($short->sortBy('stock_item_id') as $item) {
             $this->stockMovementService->issue(
                 (int) $item->stock_item_id,
@@ -550,20 +720,15 @@ class StockRequisitionE2eService
      */
     protected function backorderShortage(StockRequisition $locked, int $userId): void
     {
-        if ($locked->payroll_deduction_status === 'none' && $this->resolveBillingType($locked) !== 'no_charge' && $locked->status !== 'partially_disbursed') {
+        if ($this->isChargedByIssueDate($locked)) {
             throw new InvalidArgumentException(__('ใบเบิกเก่านี้คิดยอดหักเงินเดือนไปแล้ว กรุณาจ่ายทดแทน หรือเปิดใบเบิกใหม่สำหรับส่วนที่ขาด'));
         }
 
-        $short = $this->shortItems($locked);
+        $this->shortItems($locked);
         if (!$this->openShortagePr($locked)) {
             $this->createShortagePrFromRequisition($locked, $userId);
         }
-        foreach ($short as $item) {
-            $item->disbursed_qty = max(0, (int) $item->disbursed_qty - (int) $item->shortage_qty);
-            $item->shortage_qty = 0;
-            $item->save();
-        }
-        $locked->status = 'partially_disbursed';
+        $this->reopenShortageForIssue($locked);
     }
 
     protected function shortItems(StockRequisition $locked)
@@ -622,6 +787,7 @@ class StockRequisitionE2eService
                 'requester_id' => $userId,
                 'stock_requisition_id' => $locked->id,
                 'requester_name' => optional(User::find($userId))->name ?? 'เจ้าหน้าที่คลัง',
+                'purchase_reason' => 'ของในคลังไม่พอจ่ายตามใบเบิก ' . $locked->requisition_no,
                 'request_date' => now()->toDateString(),
                 'is_vat_applicable' => false,
                 'status' => 'draft',
@@ -642,6 +808,8 @@ class StockRequisitionE2eService
                     'notes' => 'ส่วนขาดจากใบเบิก ' . $locked->requisition_no,
                 ]);
             }
+
+            app(ProcurementNotifier::class)->requestDrafted($pr);
 
             return $pr->fresh('items');
         }, 3);

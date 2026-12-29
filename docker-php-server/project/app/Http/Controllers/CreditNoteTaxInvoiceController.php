@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Client;
 use App\Models\GuardType;
 use App\Models\User;
+use App\Services\FinanceDocumentSignatureService;
 use App\Services\CreditNoteTaxInvoiceService;
 use App\Services\CreditNoteTaxInvoiceSignatureImageService;
 use Illuminate\Http\Request;
@@ -14,8 +15,7 @@ use Illuminate\Validation\ValidationException;
 class CreditNoteTaxInvoiceController extends Controller
 {
     public function __construct(
-        protected CreditNoteTaxInvoiceService $service,
-        protected CreditNoteTaxInvoiceSignatureImageService $creditNoteTaxInvoiceSignatureImageService
+        protected CreditNoteTaxInvoiceService $service
     ) {
     }
 
@@ -440,31 +440,16 @@ class CreditNoteTaxInvoiceController extends Controller
 
     public function saveSignatures(Request $request, string $credit_note_tax_invoice)
     {
-        if (!\Auth::user()->can('edit credit note tax invoice')) {
-            return redirect()->back()->with('error', __('Permission Denied.'));
-        }
-
-        $validator = \Validator::make($request->all(), CreditNoteTaxInvoiceSignatureImageService::inlineSignatureRules());
-        if ($validator->fails()) {
-            return redirect()->back()->with('error', $validator->getMessageBag()->first());
-        }
-
-        $id = Crypt::decrypt($credit_note_tax_invoice);
-        $creditNote = $this->service->find($id, parentId());
-
+        $request->validate(CreditNoteTaxInvoiceSignatureImageService::inlineSignatureRules());
+        $creditNote = $this->service->find(Crypt::decrypt($credit_note_tax_invoice), parentId());
         if (!$creditNote) {
             return redirect()->route('credit-note-tax-invoice.index')->with('error', __('Document not found.'));
         }
 
         try {
-            $this->creditNoteTaxInvoiceSignatureImageService->syncInlineSignatures($creditNote, $request);
+            app(FinanceDocumentSignatureService::class)->save($creditNote, \Auth::user(), $request);
         } catch (ValidationException $e) {
-            return redirect()->back()->with('error', $e->validator->errors()->first('signature') ?? __('ข้อมูลลายเซ็นไม่ถูกต้อง'))->withInput();
-        }
-
-        $creditNote->refresh();
-        if (!$this->creditNoteTaxInvoiceSignatureImageService->hasAnySignature($creditNote)) {
-            return redirect()->back()->with('error', __('กรุณาลงลายเซ็นอย่างน้อย 1 ช่อง'))->withInput();
+            return redirect()->back()->with('error', $e->validator->errors()->first());
         }
 
         return redirect()->back()->with('success', __('บันทึกลายเซ็นเรียบร้อย'));

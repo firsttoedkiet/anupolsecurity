@@ -8,6 +8,8 @@
     $navPendingMkWorkspace = $navPendingMkWorkspace ?? 0;
     $isOwnerOrSuperAdmin = in_array(\Auth::user()->type ?? '', ['super admin', 'owner'], true);
 
+    $canRequestStock = app(\App\Services\StockRequisitionAccess::class)->canOpenList(\Auth::user());
+
     // Staff Management exact child visibility
     $canShowPatrolUserHistory = !$isPatrolOnlyMenu && (Gate::check('manage patrol work') || Gate::check('show patrol work') || Gate::check('manage user'));
     $canShowLoggedHistory = ($pricing_feature_settings == 'off' || ($subscription && $subscription->enabled_logged_history == 1)) && Gate::check('manage logged history');
@@ -76,10 +78,120 @@
         || Gate::any(['show training', 'create training', 'edit training', 'delete training']);
 @endphp
 <style>
+    nav.pc-sidebar {
+        --pc-sidebar-background: #1b2e48;
+        --pc-sidebar-color: #bccade;
+        --pc-sidebar-color-rgb: 188, 202, 222;
+        --pc-sidebar-caption-color: #a9c2de;
+        --pc-sidebar-active-color: #fff;
+        --pc-sidebar-active-color-rgb: 255, 255, 255;
+        --pc-sidebar-submenu-border-color: #38516d;
+        background: linear-gradient(180deg, #1b2d46, #233c5e);
+    }
+    nav.pc-sidebar .m-header { background: #fff; }
+    .pc-sidebar #pc-navbar .pc-caption label { color: var(--pc-sidebar-caption-color); }
+    .pc-sidebar #pc-navbar .pc-submenu { background: #192d46; }
+    .pc-sidebar #pc-navbar .pc-link { color: var(--pc-sidebar-color); }
+    .pc-sidebar #pc-navbar .pc-link :is(.pc-micon, .pc-mtext, .pc-arrow, .pc-micon i, .pc-arrow i) {
+        color: inherit !important;
+    }
+    .pc-sidebar #pc-navbar .pc-item.active > .pc-link .pc-micon i {
+        color: #fff !important;
+    }
+    .pc-sidebar #pc-navbar .pc-link:is(:hover, :focus-visible) {
+        background: #2b496e;
+        color: #fff;
+    }
+    .pc-sidebar #pc-navbar .pc-item.active > .pc-link,
+    .pc-sidebar #pc-navbar .pc-link.active {
+        background: linear-gradient(100deg, #3679c5, #30598d);
+        border-radius: 12px;
+        color: #fff;
+    }
+    .pc-sidebar #pc-navbar .pc-link:focus-visible {
+        outline: 2px solid #b6dcff;
+        outline-offset: -2px;
+    }
+    .pc-sidebar #pc-navbar-menu-filter {
+        background: #162a42;
+        border-color: #526b87;
+        color: #fff;
+    }
+    .pc-sidebar #pc-navbar-menu-filter::placeholder,
+    .pc-sidebar .pc-sidebar-search { color: #bdcee2; }
+    nav.pc-sidebar .navbar-wrapper {
+        height: 100%;
+        display: flex !important;
+        flex-direction: column;
+    }
+    nav.pc-sidebar .navbar-wrapper > .navbar-content {
+        flex: 1 1 0;
+        height: 0;
+        min-height: 0;
+        overflow: hidden;
+    }
+    nav.pc-sidebar .navbar-content .simplebar-content-wrapper {
+        overflow-y: auto !important;
+        overscroll-behavior-y: contain;
+    }
+    nav.pc-sidebar .navbar-content:not([data-simplebar]) { overflow-y: auto; }
+    .pc-sidebar .menu-footer {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
+        border-top: 1px solid #ffffff24;
+        color: #c3d4e8;
+        font-size: 13px;
+    }
+    .pc-sidebar .menu-footer button {
+        margin-inline-start: auto;
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        border: 0;
+        border-radius: 9px;
+        color: inherit;
+        background: transparent;
+    }
+    .pc-sidebar .menu-footer button:is(:hover, :focus-visible) {
+        color: #fff;
+        background: #315990;
+    }
     .pc-sidebar-menu-caption-search .pc-sidebar-caption-row { align-items: center; }
     #pc-navbar-menu-filter { font-size: 0.8125rem; }
     #pc-navbar li.pc-item.menu-filter-hide { display: none !important; }
     #pc-navbar li.pc-hasmenu.menu-search-force-open > ul.pc-submenu { display: block !important; }
+    @media (min-width: 1025px) {
+        nav.pc-sidebar.pc-sidebar-hide { width: 72px; }
+        nav.pc-sidebar.pc-sidebar-hide ~ .pc-header { left: 72px; }
+        nav.pc-sidebar.pc-sidebar-hide ~ :is(.pc-container, .pc-footer) { margin-left: 72px; }
+        nav.pc-sidebar.pc-sidebar-hide .navbar-wrapper { width: 72px; }
+        nav.pc-sidebar.pc-sidebar-hide .navbar-content { width: 72px; }
+        nav.pc-sidebar.pc-sidebar-hide .m-header { width: 72px; padding: 0; justify-content: center; }
+        .pc-sidebar-hide .m-header .b-brand { width: 40px; overflow: hidden; }
+        .pc-sidebar-hide .m-header img.logo { display: block; width: 162px !important; max-width: none !important; transform: translateX(-16px); }
+        .pc-sidebar-hide #pc-navbar { width: 72px; padding: 8px; }
+        .pc-sidebar-hide #pc-navbar :is(.pc-caption, .pc-arrow, .pc-submenu, .pc-mtext, .badge) { display: none !important; }
+        .pc-sidebar-hide #pc-navbar > li.pc-item { padding: 0; margin: 0; }
+        .pc-sidebar-hide #pc-navbar > li > .pc-link {
+            width: 56px;
+            display: grid;
+            place-items: center;
+            height: 44px;
+            padding: 0;
+            margin: 2px 0;
+            font-size: 0;
+        }
+        .pc-sidebar-hide #pc-navbar .pc-micon { margin: 0; font-size: 20px; }
+        .pc-sidebar-hide .menu-footer { flex-direction: column; gap: 0; font-size: 0; }
+        nav.pc-sidebar-hide .menu-footer button { margin: 0; }
+        .pc-sidebar-hide #sidebar-fold svg { transform: scaleX(-1); }
+    }
 </style>
 <nav class="pc-sidebar">
     <div class="navbar-wrapper">
@@ -862,6 +974,7 @@
                     );
                 @endphp
                 @if (
+                        $canRequestStock ||
                         Gate::check('manage job description') ||
                         Gate::check('manage list of event participants') ||
                         Gate::check('manage list of internal auditors') ||
@@ -1369,10 +1482,64 @@
                 <div class="badge theme-version badge rounded-pill bg-light text-dark f-12"></div>
             </div>
         </div>
+        <div class="menu-footer">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+                <path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z M8 12l3 3 5-6"/>
+            </svg>
+            Anupol Security
+            <button type="button" id="sidebar-fold" aria-label="พับเมนูด้านข้าง" title="พับเมนูด้านข้าง">
+                <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+                    <rect x="2" y="3" width="20" height="18" rx="2"/>
+                    <path d="M9 3v18m7-12-3 3 3 3"/>
+                </svg>
+            </button>
+        </div>
     </div>
 </nav>
 <script>
 (function () {
+    var foldButton = document.getElementById('sidebar-fold');
+    var panel = foldButton.closest('.pc-sidebar');
+    var desktop = window.matchMedia('(min-width: 1025px)');
+    var foldLabel = foldButton.title;
+    function syncFoldButton() {
+        var compact = desktop.matches && panel.classList.contains('pc-sidebar-hide');
+        foldButton.title = compact ? 'ขยายเมนูด้านข้าง' : foldLabel;
+        foldButton.setAttribute('aria-label', foldButton.title);
+        foldButton.setAttribute('aria-expanded', String(!compact));
+    }
+    new MutationObserver(syncFoldButton).observe(panel, { attributes: true, attributeFilter: ['class'] });
+    desktop.addEventListener('change', syncFoldButton);
+    syncFoldButton();
+    panel.querySelectorAll('#pc-navbar > li > .pc-link').forEach(function (link) {
+        var label = link.textContent.trim();
+        if (!link.title) link.title = label;
+        if (!link.hasAttribute('aria-label')) link.setAttribute('aria-label', label);
+        if (link.parentElement.classList.contains('pc-hasmenu')) {
+            link.addEventListener('click', function (event) {
+                if (!desktop.matches || !panel.classList.contains('pc-sidebar-hide')) return;
+                panel.classList.remove('pc-sidebar-hide');
+                if (link.parentElement.classList.contains('pc-trigger')) {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                }
+            }, true);
+        }
+    });
+    foldButton.addEventListener('click', function () {
+        var mobile = window.matchMedia('(max-width: 1024px)').matches;
+        var toggle = document.getElementById(mobile ? 'mobile-collapse' : 'sidebar-hide');
+        var sidebar = this.closest('.pc-sidebar');
+        if (mobile) {
+            var overlay = sidebar.querySelector('.pc-menu-overlay');
+            if (overlay) overlay.click();
+            else sidebar.classList.remove('mob-sidebar-active');
+        } else {
+            sidebar.classList.toggle('pc-sidebar-hide');
+            return;
+        }
+        if (toggle) toggle.focus({ preventScroll: true });
+    });
     var nav = document.getElementById('pc-navbar');
     var input = document.getElementById('pc-navbar-menu-filter');
     if (!nav || !input) {

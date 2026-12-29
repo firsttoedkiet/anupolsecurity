@@ -271,6 +271,7 @@ Route::group(
         //-------------------------------LINE Budget (TOR SYS-15)-------------------------------------------
         Route::get('line-budget', [LineBudgetController::class, 'index'])->name('line-budget.index');
         Route::post('line-budget', [LineBudgetController::class, 'update'])->name('line-budget.update');
+        Route::post('line-budget/alert-levels', [LineBudgetController::class, 'updateAlertLevels'])->name('line-budget.alert-levels');
 
         //-------------------------------Background export (TOR SYS-06)-------------------------------------
         Route::post('dashboard/widgets', [HomeController::class, 'saveWidgets'])->name('dashboard.widgets.save');
@@ -286,6 +287,8 @@ Route::group(
         Route::get('logged/model-audits/{id}', [\App\Http\Controllers\ModelAuditController::class, 'show'])->where('id', '[0-9]+')->name('model-audits.show');
         Route::get('documents', [\App\Http\Controllers\DocumentCenterController::class, 'index'])->name('documents.index');
         Route::get('documents/file', [\App\Http\Controllers\DocumentCenterController::class, 'download'])->middleware('signed')->name('documents.download');
+        Route::get('documents/history', [\App\Http\Controllers\DocumentCenterController::class, 'history'])->middleware('signed')->name('documents.history');
+        Route::get('documents/version', [\App\Http\Controllers\DocumentCenterController::class, 'versionDownload'])->middleware('signed')->name('documents.version-download');
 
         //-------------------------------Plan Payment-------------------------------------------
         Route::post('subscription/{id}/bank-transfer', [PaymentController::class, 'subscriptionBankTransfer'])->name('subscription.bank.transfer');
@@ -444,6 +447,7 @@ Route::group(
         Route::post('stock-count/{id}/accounting', [\App\Http\Controllers\StockCountController::class, 'recordAccounting'])->name('stock-count.accounting');
         Route::post('stock-count/{id}/cancel', [\App\Http\Controllers\StockCountController::class, 'cancel'])->name('stock-count.cancel');
         Route::post('stock-count/{id}/verify-step2', [\App\Http\Controllers\WarehouseE2eController::class, 'verifyStockCountStep2'])->name('stock-count.verify-step2');
+        Route::post('stock-count/{id}/explain-variance', [\App\Http\Controllers\WarehouseE2eController::class, 'explainStockCountVariance'])->name('stock-count.explain-variance');
         Route::post('stock-count/{id}/approve-adjustment', [\App\Http\Controllers\WarehouseE2eController::class, 'approveStockCountAdjustment'])->name('stock-count.approve-adjustment');
         Route::post('stock-count/{id}/recount', [\App\Http\Controllers\WarehouseE2eController::class, 'requestStockCountRecount'])->name('stock-count.recount');
         Route::post('stock-count/{id}/hold-adjustment', [\App\Http\Controllers\WarehouseE2eController::class, 'holdStockCountAdjustment'])->name('stock-count.hold-adjustment');
@@ -455,6 +459,7 @@ Route::group(
         Route::post('stock-requisition/{id}/reject', [\App\Http\Controllers\WarehouseE2eController::class, 'rejectRequisition'])->name('stock-requisition.reject');
         Route::post('stock-requisition/{id}/disburse-partial', [\App\Http\Controllers\WarehouseE2eController::class, 'disburseRequisition'])->name('stock-requisition.disburse-partial');
         Route::post('stock-requisition/{id}/report-discrepancy', [\App\Http\Controllers\WarehouseE2eController::class, 'reportDiscrepancy'])->name('stock-requisition.report-discrepancy');
+        Route::post('stock-requisition/{id}/check-discrepancy', [\App\Http\Controllers\WarehouseE2eController::class, 'checkDiscrepancy'])->name('stock-requisition.check-discrepancy');
         Route::post('stock-requisition/{id}/resolve-discrepancy', [\App\Http\Controllers\WarehouseE2eController::class, 'resolveDiscrepancy'])->name('stock-requisition.resolve-discrepancy');
         Route::post('stock-requisition/{id}/shortage-pr', [\App\Http\Controllers\WarehouseE2eController::class, 'createShortagePr'])->name('stock-requisition.shortage-pr');
         Route::post('stock-requisition/{id}/confirm-payroll', [\App\Http\Controllers\WarehouseE2eController::class, 'confirmPayrollDeduction'])->name('stock-requisition.confirm-payroll');
@@ -474,6 +479,8 @@ Route::group(
         Route::post('uniform-return/{id}/finance-payout', [\App\Http\Controllers\WarehouseE2eController::class, 'financePayoutBuyback'])->name('uniform-return.finance-payout');
         Route::post('uniform-return/{id}/approve-buyback', [\App\Http\Controllers\WarehouseE2eController::class, 'approveBuyback'])->name('uniform-return.approve-buyback');
         Route::post('uniform-return/{id}/reject-buyback', [\App\Http\Controllers\WarehouseE2eController::class, 'rejectBuyback'])->name('uniform-return.reject-buyback');
+        Route::post('uniform-return/{id}/return-item', [\App\Http\Controllers\WarehouseE2eController::class, 'returnItemBuyback'])->name('uniform-return.return-item');
+        Route::post('uniform-return/{id}/acknowledge-return', [\App\Http\Controllers\WarehouseE2eController::class, 'acknowledgeReturnBuyback'])->name('uniform-return.acknowledge-return');
         Route::post('unit-asset-register/{id}/transfer-request', [\App\Http\Controllers\WarehouseE2eController::class, 'createAssetTransferRequest'])->name('unit-asset-register.transfer-request');
         Route::post('asset-transfer/{id}/handover', [\App\Http\Controllers\WarehouseE2eController::class, 'handOverAssetTransfer'])->name('asset-transfer.handover');
         Route::post('asset-transfer/{id}/verify-receive', [\App\Http\Controllers\WarehouseE2eController::class, 'receiveAssetTransfer'])->name('asset-transfer.verify-receive');
@@ -503,6 +510,7 @@ Route::group(
         Route::post('stock-requisition/create-shortage-pr', [\App\Http\Controllers\StockRequisitionController::class, 'createShortagePr'])->name('stock-requisition.create-shortage-pr');
         Route::post('stock-requisition/{id}/submit', [\App\Http\Controllers\StockRequisitionController::class, 'submit'])->name('stock-requisition.submit');
         Route::get('stock-requisition/{id}/print', [\App\Http\Controllers\StockRequisitionController::class, 'print'])->name('stock-requisition.print');
+        Route::get('stock-requisition/{id}/delivery-note', [\App\Http\Controllers\StockRequisitionController::class, 'deliveryNote'])->name('stock-requisition.delivery-note');
         Route::post('stock-requisition/{id}/signatures', [\App\Http\Controllers\StockRequisitionController::class, 'saveSignatures'])->name('stock-requisition.signatures');
         Route::post('stock-requisition/{id}/upload-received', [\App\Http\Controllers\StockRequisitionController::class, 'uploadReceived'])->name('stock-requisition.upload-received');
         Route::post('stock-requisition/{id}/disburse', [\App\Http\Controllers\StockRequisitionController::class, 'disburse'])->name('stock-requisition.disburse');
@@ -800,6 +808,7 @@ Route::group(
         Route::get('check-in/records', [\App\Http\Controllers\CheckInController::class, 'records'])->name('check-in.records');
         Route::get('check-in/tracking', [\App\Http\Controllers\CheckInController::class, 'tracking'])->name('check-in.tracking');
         Route::delete('check-in/records/{id}', [\App\Http\Controllers\CheckInController::class, 'destroyRecord'])->name('check-in.records.destroy');
+        Route::get('check-in-location/export', [\App\Http\Controllers\CheckInLocationController::class, 'export'])->name('check-in-location.export');
         Route::get('check-in-location/import/template', [\App\Http\Controllers\CheckInLocationController::class, 'importTemplate'])->name('check-in-location.import.template');
         Route::post('check-in-location/import', [\App\Http\Controllers\CheckInLocationController::class, 'import'])->name('check-in-location.import');
         Route::resource('check-in-location', \App\Http\Controllers\CheckInLocationController::class);

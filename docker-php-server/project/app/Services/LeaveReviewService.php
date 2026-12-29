@@ -56,6 +56,35 @@ class LeaveReviewService
         return in_array(strtolower(trim($user->type)), $types, true) && $this->eligibleReviewer($user);
     }
 
+    /**
+     * ผลอนุมัติในระบบเรียงตามขั้น สำหรับพิมพ์ใบลา ขั้นที่ยังไม่ถึงมี approved เป็น null
+     *
+     * @return list<array{stage: string, name: string, approved: ?bool, at: ?\Illuminate\Support\Carbon}>
+     */
+    public function history(Leave $leave): array
+    {
+        $log = json_decode($leave->review_log ?? '[]', true) ?: [];
+        if ($log === []) {
+            return [];
+        }
+        $rows = array_map(fn ($step) => [
+            'stage' => $step['stage'], 'actor' => $step['actor'], 'approved' => (bool) $step['approved'],
+            'at' => \Illuminate\Support\Carbon::parse($step['at'])->timezone(config('app.timezone')),
+        ], $log);
+        if ($leave->status === 'Pending') {
+            $chain = json_decode($leave->review_chain ?? '[]', true) ?: [];
+            foreach (array_slice($chain, count($log), null, true) as $stage => $actor) {
+                $rows[] = ['stage' => $stage, 'actor' => $actor, 'approved' => null, 'at' => null];
+            }
+        }
+        $names = User::whereIn('id', array_column($rows, 'actor'))->pluck('name', 'id');
+
+        return array_map(fn ($row) => [
+            'stage' => $row['stage'], 'name' => $names[$row['actor']] ?? '-',
+            'approved' => $row['approved'], 'at' => $row['at'],
+        ], $rows);
+    }
+
     public function decide(User $actor, int $id, bool $approve, ?string $reason): Leave
     {
         $reason = trim($reason ?? '');
@@ -101,7 +130,7 @@ class LeaveReviewService
                     ->where(fn ($q) => $q->where('parent_id', $leave->parent_id)->orWhere('id', $leave->parent_id))
                     ->find($nextId);
                 if ($reviewer?->line_user_id && $this->eligibleReviewer($reviewer)) {
-                    $line->multicast([$reviewer->line_user_id], $templates->getLeaveRequestMessage($leave, $employee->name));
+                    $line->multicast([$reviewer->line_user_id], $templates->getLeaveRequestMessage($leave, $employee->name), null, 'leave_request');
                 }
             } elseif ($employee->line_user_id) {
                 $message = $templates->getLeaveStatusUpdateMessage($leave, $employee->name);

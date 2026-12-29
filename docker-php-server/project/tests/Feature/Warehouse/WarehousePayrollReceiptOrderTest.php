@@ -154,6 +154,7 @@ class WarehousePayrollReceiptOrderTest extends TestCase
         }
         $this->assertTrue($blocked);
 
+        $this->flow->confirmDiscrepancyCheck($reported, $this->user()->id, 'short', [$itemId => 2], 'ขาดจริง');
         $resolved = $this->flow->resolveDiscrepancy($reported, $this->user()->id, 'resolved');
         $this->flow->confirmReceipt($resolved, (int) $req->requester_id);
         $this->flow->confirmPayrollDeductionAndNotify($resolved, $this->user()->id, '2026-12');

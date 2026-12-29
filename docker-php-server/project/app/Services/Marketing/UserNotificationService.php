@@ -4,6 +4,9 @@ namespace App\Services\Marketing;
 
 use App\Models\User;
 use App\Models\UserNotification;
+use App\Models\UserNotificationState;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
@@ -67,67 +70,119 @@ class UserNotificationService
      */
     public function unreadForUser(User $user, int $limit = 15): Collection
     {
-        if (!Schema::hasTable('user_notifications')) {
+        if (!$this->isReady()) {
             return new Collection();
         }
 
-        $parentId = $this->resolveParentId($user);
-        $roleNames = $this->resolveRoleNames($user);
+        return $this->queryFor($user)->unreadBy((int) $user->id)->orderByDesc('id')->limit($limit)->get();
+    }
 
-        return UserNotification::query()
-            ->forUserOrRoles($parentId, (int) $user->id, $roleNames)
-            ->unread()
+    /**
+     * รายการล่าสุดในกล่องกระดิ่ง ทั้งที่อ่านแล้วและยังไม่อ่าน ยกเว้นที่ผู้ใช้ล้างออกแล้ว
+     *
+     * @return Collection<int, UserNotification>
+     */
+    public function recentForUser(User $user, int $limit = 20): Collection
+    {
+        if (!$this->isReady()) {
+            return new Collection();
+        }
+
+        return $this->queryFor($user)
+            ->notClearedBy((int) $user->id)
+            ->with(['states' => fn ($state) => $state->where('user_id', $user->id)])
             ->orderByDesc('id')
             ->limit($limit)
             ->get();
     }
 
+    /**
+     * ประวัติทั้งหมดรวมรายการที่ล้างออกจากกล่องแล้ว
+     */
+    public function paginateForUser(User $user, bool $unreadOnly = false, int $perPage = 20): LengthAwarePaginator
+    {
+        return $this->queryFor($user)
+            ->when($unreadOnly, fn ($query) => $query->unreadBy((int) $user->id))
+            ->with(['states' => fn ($state) => $state->where('user_id', $user->id)])
+            ->orderByDesc('id')
+            ->paginate($perPage)
+            ->withQueryString();
+    }
+
+    public function findForUser(int $notificationId, User $user): ?UserNotification
+    {
+        return $this->queryFor($user)->find($notificationId);
+    }
+
     public function unreadCountForUser(User $user): int
     {
-        if (!Schema::hasTable('user_notifications')) {
-            return 0;
-        }
-
-        $parentId = $this->resolveParentId($user);
-        $roleNames = $this->resolveRoleNames($user);
-
-        return UserNotification::query()
-            ->forUserOrRoles($parentId, (int) $user->id, $roleNames)
-            ->unread()
-            ->count();
+        return $this->isReady() ? $this->queryFor($user)->unreadBy((int) $user->id)->count() : 0;
     }
 
     public function markRead(int $notificationId, User $user): bool
     {
-        if (!Schema::hasTable('user_notifications')) {
-            return false;
-        }
-
-        $parentId = $this->resolveParentId($user);
-        $roleNames = $this->resolveRoleNames($user);
-
-        $updated = UserNotification::query()
-            ->where('id', $notificationId)
-            ->forUserOrRoles($parentId, (int) $user->id, $roleNames)
-            ->whereNull('read_at')
-            ->update(['read_at' => Carbon::now()]);
-
-        return $updated > 0;
+        return $this->isReady()
+            && $this->markQueryRead($this->queryFor($user)->whereKey($notificationId), $user) > 0;
     }
 
     public function markAllRead(User $user): int
     {
-        if (!Schema::hasTable('user_notifications')) {
+        return $this->isReady() ? $this->markQueryRead($this->queryFor($user), $user) : 0;
+    }
+
+    /**
+     * เอารายการที่อ่านแล้วออกจากกล่องของผู้ใช้คนนี้ โดยไม่ลบข้อมูลและไม่กระทบคนอื่น
+     */
+    public function clearRead(User $user): int
+    {
+        if (!$this->isReady()) {
             return 0;
         }
 
-        $parentId = $this->resolveParentId($user);
-        $roleNames = $this->resolveRoleNames($user);
+        $ids = $this->queryFor($user)->readBy((int) $user->id)->notClearedBy((int) $user->id)->pluck('id');
+        $this->saveStates($ids, $user, 'cleared_at');
 
+        return $ids->count();
+    }
+
+    /**
+     * แจ้งเตือนที่ส่งถึงคนเดียวบันทึกบนแถวเดิม ส่วนแจ้งเตือนบทบาทบันทึกแยกรายคน
+     */
+    private function markQueryRead(Builder $query, User $user): int
+    {
+        $query->unreadBy((int) $user->id);
+        $roleIds = (clone $query)->whereNull('user_id')->pluck('id');
+        $personal = (clone $query)->where('user_id', $user->id)->update(['read_at' => Carbon::now()]);
+        $this->saveStates($roleIds, $user, 'read_at');
+
+        return $personal + $roleIds->count();
+    }
+
+    /** @param \Illuminate\Support\Collection<int, int> $ids */
+    private function saveStates(\Illuminate\Support\Collection $ids, User $user, string $column): void
+    {
+        foreach ($ids->chunk(500) as $chunk) {
+            UserNotificationState::upsert(
+                $chunk->map(fn ($id) => [
+                    'user_notification_id' => $id,
+                    'user_id' => $user->id,
+                    $column => Carbon::now(),
+                ])->values()->all(),
+                ['user_notification_id', 'user_id'],
+                [$column]
+            );
+        }
+    }
+
+    private function queryFor(User $user): Builder
+    {
         return UserNotification::query()
-            ->forUserOrRoles($parentId, (int) $user->id, $roleNames)
-            ->unread()
-            ->update(['read_at' => Carbon::now()]);
+            ->forUserOrRoles($this->resolveParentId($user), (int) $user->id, $this->resolveRoleNames($user));
+    }
+
+    private function isReady(): bool
+    {
+        return Schema::hasTable('user_notifications') && Schema::hasTable('user_notification_states');
     }
 
     private function resolveParentId(User $user): int

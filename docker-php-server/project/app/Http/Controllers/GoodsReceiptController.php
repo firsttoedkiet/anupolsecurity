@@ -151,6 +151,7 @@ class GoodsReceiptController extends Controller
         $receivedByPoItem = GoodsReceiptItem::getReceivedByPoItem($po->id);
         try {
             $this->goodsReceiptService->assertWithinPurchaseOrder($po, $request->items);
+            $this->goodsReceiptService->assertFailureExplained($request->items, $request->discrepancy_reason);
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage())->withInput();
         }
@@ -278,11 +279,7 @@ class GoodsReceiptController extends Controller
         $pid = parentId();
         $gr = GoodsReceipt::where('parent_id', $pid)->findOrFail($id);
 
-        // TOR WH-08: ห้ามผู้จัดทำใบรับของยืนยันการรับเอง
-        if ($gr->created_by !== null && (int) $gr->created_by === (int) \Auth::id()) {
-            return redirect()->back()->with('error', __('ผู้จัดทำเอกสารไม่สามารถยืนยันการรับของเองได้'));
-        }
-
+        // Draw.io Flow 02: คลังคนเดียวกันทำใบตรวจรับ ตรวจของ และบันทึกเข้าสต็อก ขั้นนี้ไม่ใช่การอนุมัติ
         if ($gr->status !== 'draft') {
             return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
         }
@@ -348,6 +345,12 @@ class GoodsReceiptController extends Controller
         ], $this->inlineSignatureRules()));
         if ($validator->fails()) {
             return redirect()->back()->with('error', $validator->getMessageBag()->first())->withInput();
+        }
+
+        try {
+            $this->goodsReceiptService->assertFailureExplained($request->items, $request->discrepancy_reason);
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage())->withInput();
         }
 
         $po = null;

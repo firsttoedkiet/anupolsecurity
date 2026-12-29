@@ -113,7 +113,15 @@ class UserPayrollController extends Controller
         $slipExtraEarnings = $this->userPayrollService->slipExtraEarningsForEdit($payroll);
         $slipExtraDeductions = $this->userPayrollService->slipExtraDeductionsForEdit($payroll);
 
-        return view('user_payroll.edit', compact('staff', 'payroll', 'slipExtraEarnings', 'slipExtraDeductions'));
+        // TOR SYS-05.7: ค่าแนะนำค่าจ้างวันหยุดสำหรับงวดนี้ (แสดงเป็นคำใบ้ ไม่ทับค่าที่บันทึกไว้)
+        $holidayPayHint = null;
+        try {
+            $holidayPayHint = app(\App\Services\HolidayPaySuggestion::class)->suggest($payroll);
+        } catch (\Throwable $e) {
+            $holidayPayHint = null;
+        }
+
+        return view('user_payroll.edit', compact('staff', 'payroll', 'slipExtraEarnings', 'slipExtraDeductions', 'holidayPayHint'));
     }
 
     public function update(Request $request, $id)

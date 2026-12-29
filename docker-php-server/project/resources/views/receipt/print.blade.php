@@ -56,6 +56,7 @@ $(document).on('click', '.print', function() {
                             </a>
                         </li>
                         @endcan
+                        @include('partials.finance-sign-button', ['document' => $receipt, 'href' => route('receipt.show', encrypt($receipt->id)) . '#signatures'])
                         @can('edit receipt')
                         <li class="list-inline-item align-bottom me-2">
                             <a href="{{ route('receipt.edit', encrypt($receipt->id)) }}" class="avtar avtar-s btn-link-secondary"

@@ -35,6 +35,7 @@ class PurchaseRequestSignatureImageService
             $this->deleteStoredFileIfExists($pr->{$column});
             $pr->{$column} = null;
             $pr->setAttribute($role . '_signed_by', null);
+            $pr->setAttribute($role . '_signed_at', null);
         }
     }
 
@@ -118,6 +119,11 @@ class PurchaseRequestSignatureImageService
         if (strlen($binary) < 8 || substr($binary, 0, 8) !== "\x89PNG\r\n\x1a\n") {
             throw ValidationException::withMessages([
                 'signature' => __('ไฟล์ลายเซ็นไม่ใช่ PNG ที่ถูกต้อง'),
+            ]);
+        }
+        if (\App\Support\SignaturePng::isBlank($binary)) {
+            throw ValidationException::withMessages([
+                'signature' => __('ยังไม่ได้วาดลายเซ็น กรุณาเซ็นชื่อในช่อง'),
             ]);
         }
 

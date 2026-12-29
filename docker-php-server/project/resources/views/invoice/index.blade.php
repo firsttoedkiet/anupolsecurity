@@ -27,14 +27,15 @@
                     </div>
                 </div>
                 <div class="card-body pt-0">
+                    @include('partials.list-search-form', ['action' => route('invoice.index'), 'placeholder' => 'เลขที่ใบวางบิล / ลูกค้า / หมายเหตุ'])
                     <div class="dt-responsive table-responsive">
                         <table class="table table-hover advance-datatable-laravel-page">
                             <thead>
                                 <tr>
-                                    <th>{{ __('ID') }}</th>
+                                    @include('partials.sortable-th', ['col' => 'id', 'label' => __('ID')])
                                     <th>{{ __('Client') }}</th>
-                                    <th>{{ __('Invoice Date') }}</th>
-                                    <th>{{ __('Due Date') }}</th>
+                                    @include('partials.sortable-th', ['col' => 'invoice_date', 'label' => __('Invoice Date')])
+                                    @include('partials.sortable-th', ['col' => 'due_date', 'label' => __('Due Date')])
                                     <th>{{ __('Amount') }}</th>
                                     <th>{{ __('Status') }}</th>
                                     @if (Gate::check('edit invoice') || Gate::check('delete invoice') || Gate::check('show invoice'))

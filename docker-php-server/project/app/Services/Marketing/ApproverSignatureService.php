@@ -25,6 +25,9 @@ class ApproverSignatureService
     /** ไฟล์ที่ระบบประทับมีคำนี้ในชื่อ ใช้แยกจากลายเซ็นที่วาดบนเอกสาร */
     private const STAMP_MARK = '-stamp-';
 
+    /** คำที่ใส่แทนชื่อผู้ลงนามเมื่อสร้างสัญญาจากใบเสนอราคา ถือว่ายังไม่ระบุชื่อ */
+    public const UNNAMED_SIGNATORY = 'ผู้มีอำนาจลงนาม';
+
     /** @var array<class-string, array<string, array{column: string, authority: string, reviewer: string}>> */
     private const APPROVER_ROLES = [
         Quotation::class => [
@@ -70,6 +73,9 @@ class ApproverSignatureService
         if ($binary === false) {
             throw ValidationException::withMessages(['signature' => __('รูปแบบลายเซ็นไม่ถูกต้อง')]);
         }
+        if (\App\Support\SignaturePng::isBlank($binary)) {
+            throw ValidationException::withMessages(['signature' => __('ยังไม่ได้วาดลายเซ็น กรุณาเซ็นชื่อในช่อง')]);
+        }
 
         return $binary;
     }
@@ -102,7 +108,7 @@ class ApproverSignatureService
         if ($document instanceof SecurityEmploymentContract) {
             $nameColumn = $role === 'contractor' ? 'contractor_rep_name' : 'contractor_witness_name';
             $printedName = Str::squish((string) $document->{$nameColumn});
-            if ($printedName !== '' && $printedName !== Str::squish((string) $approver->name)) {
+            if (!in_array($printedName, ['', self::UNNAMED_SIGNATORY], true) && $printedName !== Str::squish((string) $approver->name)) {
                 return __('ไม่ได้ใส่ลายเซ็นอัตโนมัติ เพราะชื่อผู้ลงนามในสัญญาคือ :name ไม่ตรงกับชื่อของคุณ', ['name' => $printedName]);
             }
             $document->{$nameColumn} = $approver->name;

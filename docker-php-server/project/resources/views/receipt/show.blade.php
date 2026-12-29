@@ -31,6 +31,7 @@
                                 {{ \App\Models\Receipt::$statuses[$receipt->status ?? 'pending'] ?? $receipt->status }}
                             </span>
                         </li>
+                        @include('partials.finance-sign-button', ['document' => $receipt, 'href' => '#signatures'])
                         @can('edit receipt')
                             <li class="list-inline-item align-bottom me-2">
                                 <a href="{{ route('receipt.edit', encrypt($receipt->id)) }}" class="avtar avtar-s btn-link-secondary"
@@ -271,6 +272,7 @@
                     </div>
                 </div>
             </div>
+            @include('partials.finance-signatures', ['document' => $receipt, 'signRoute' => 'receipt.signatures'])
         </div>
     </div>
 @endsection

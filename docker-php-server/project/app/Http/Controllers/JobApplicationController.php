@@ -230,7 +230,7 @@ class JobApplicationController extends Controller
 
                 if (!empty($lineUserIds)) {
                     $message = $this->lineMessageTemplateService->getNewJobApplicationMessage($application);
-                    $this->lineMessagingService->multicast($lineUserIds, $message);
+                    $this->lineMessagingService->multicast($lineUserIds, $message, null, 'job_application');
                 } else {
                     \Log::warning('No users found with Line account connected.');
                 }

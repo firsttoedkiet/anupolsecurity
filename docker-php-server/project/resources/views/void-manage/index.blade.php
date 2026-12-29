@@ -37,14 +37,15 @@
                     </div>
                 </div>
                 <div class="card-body pt-0">
+                    @include('partials.list-search-form', ['action' => route('void-manage.index'), 'placeholder' => 'ชื่อ/เลขที่รายการที่ยกเลิก (ตามโมดูลที่เลือก)', 'keep' => array_filter(['module' => $module])])
                     <div class="table-responsive">
                         <table class="table table-hover align-middle">
                             <thead>
                                 <tr>
-                                    <th style="width: 80px">ID</th>
+                                    @include('partials.sortable-th', ['col' => 'id', 'label' => 'ID', 'class' => ''])
                                     <th>{{ __('รายการ') }}</th>
                                     <th>{{ __('โมดูล') }}</th>
-                                    <th>{{ __('วันที่ยกเลิก') }}</th>
+                                    @include('partials.sortable-th', ['col' => 'deleted_at', 'label' => __('วันที่ยกเลิก')])
                                     <th>{{ __('ประวัติการยกเลิก') }}</th>
                                     <th style="min-width: 320px">{{ __('กู้คืน') }}</th>
                                 </tr>

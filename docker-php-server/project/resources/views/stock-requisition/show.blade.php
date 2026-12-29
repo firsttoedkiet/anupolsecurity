@@ -12,6 +12,7 @@
 
 @section('content')
     @php
+        $access = app(\App\Services\StockRequisitionAccess::class);
         $sigSvc = app(\App\Services\StockRequisitionSignatureImageService::class);
         $hasAllSigs = $sigSvc->hasAllSignatures($req);
         $safectClientUserId = null;
@@ -53,19 +54,15 @@
                             </span>
                         </div>
                         <div class="col-auto">
-                            @if ($req->canEdit() && Gate::check('edit stock requisition'))
+                            @if ($access->canEdit(Auth::user(), $req))
                                 <a href="{{ route('stock-requisition.edit', encrypt($req->id)) }}" class="btn btn-secondary btn-sm">{{ __('Edit') }}</a>
                             @endif
-                            @if ($req->status === 'draft' && Gate::check('edit stock requisition'))
+                            @if ($access->canSubmit(Auth::user(), $req))
                                 {!! \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['stock-requisition.submit', encrypt($req->id)], 'class' => 'd-inline']) !!}
                                 <button type="submit" class="btn btn-primary btn-sm">{{ __('ส่งใบเบิก') }}</button>
                                 {!! \Collective\Html\FormFacade::close() !!}
                             @elseif ($req->status === 'submitted')
                                 <a href="{{ route('stock-requisition.print', encrypt($req->id)) }}" target="_blank" class="btn btn-secondary btn-sm"><i class="ti ti-printer"></i> {{ __('พิมพ์') }}</a>
-                            @elseif ($req->status === 'approved' && Gate::check('disburse stock requisition'))
-                                {!! \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['stock-requisition.disburse', encrypt($req->id)], 'class' => 'd-inline']) !!}
-                                <button type="submit" class="btn btn-success btn-sm">{{ __('จ่ายสินค้า') }}</button>
-                                {!! \Collective\Html\FormFacade::close() !!}
                             @elseif ($req->status === 'disbursed' && (Gate::check('manage stock requisition') || Auth::id() == $req->requester_id) && ($req->disbursed_by === null || (int) $req->disbursed_by !== (int) Auth::id()))
                                 @if (!$req->received_attachment)
                                     <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#uploadReceivedModal">{{ __('แนบหลักฐานการรับสินค้า') }}</button>
@@ -82,6 +79,10 @@
                                     {!! \Collective\Html\FormFacade::close() !!}
                                 @endif
                             @endcan
+                            @if ($req->canPrintDeliveryNote())
+                                <a href="{{ route('stock-requisition.print', encrypt($req->id)) }}" target="_blank" class="btn btn-secondary btn-sm"><i class="ti ti-printer"></i> {{ __('พิมพ์ใบเบิก') }}</a>
+                                <a href="{{ route('stock-requisition.delivery-note', encrypt($req->id)) }}" target="_blank" class="btn btn-secondary btn-sm"><i class="ti ti-truck-delivery"></i> {{ __('พิมพ์ใบส่งมอบ') }}</a>
+                            @endif
                             <a href="{{ route('stock-requisition.index') }}" class="btn btn-light btn-sm">{{ __('Back') }}</a>
                         </div>
                     </div>
@@ -132,9 +133,9 @@
                             <div class="wh-kv-label">{{ __('ประเภทใบเบิก') }}</div>
                             <div class="wh-kv-value">
                                 @if ($reqBillingType === 'no_charge')
-                                    <span class="badge bg-secondary">{{ __('ไม่หักค่าใช้จ่าย') }}</span>
+                                    <span class="badge bg-secondary">{{ __(\App\Models\StockRequisition::$billingTypes['no_charge']) }}</span>
                                 @else
-                                    <span class="badge bg-info text-dark">{{ __('คิดค่าใช้จ่าย / หักเงินเดือน') }}</span>
+                                    <span class="badge bg-info text-dark">{{ __(\App\Models\StockRequisition::$billingTypes['chargeable']) }}</span>
                                 @endif
                             </div>
                         </div>
@@ -142,13 +143,13 @@
                             <div class="wh-kv-label">{{ __('สถานะหักเงินเดือน') }}</div>
                             <div class="wh-kv-value">
                                 @if ($reqPayrollStatus === 'deducted')
-                                    <span class="badge bg-success">{{ __('หักเงินเดือนแล้ว') }}</span>
+                                    <span class="badge bg-success">{{ __(\App\Models\StockRequisition::$payrollDeductionStatuses['deducted']) }}</span>
                                 @elseif ($reqPayrollStatus === 'pending_deduction' && $req->isPayrollVerifiedByFinance())
-                                    <span class="badge bg-info text-dark">{{ __('การเงินตรวจแล้ว รอยืนยันรับของ') }}</span>
+                                    <span class="badge bg-info text-dark">{{ __('ยังไม่หักเงินเดือน (การเงินตรวจแล้ว)') }}</span>
                                 @elseif ($reqPayrollStatus === 'pending_deduction')
-                                    <span class="badge bg-warning text-dark">{{ __('รอหักเงินเดือน') }}</span>
+                                    <span class="badge bg-warning text-dark">{{ __(\App\Models\StockRequisition::$payrollDeductionStatuses['pending_deduction']) }}</span>
                                 @else
-                                    <span class="badge bg-light text-dark border">{{ __('ไม่หักเงินเดือน') }}</span>
+                                    -
                                 @endif
                             </div>
                         </div>
@@ -280,7 +281,24 @@
                             @if (in_array($req->discrepancy_status, ['open', 'reported'], true))
                                 <div class="alert alert-warning py-2 px-3 mb-2">
                                     <strong>{{ $discrepancyLabels[$req->discrepancy_type] ?? __('แจ้งรับสินค้าไม่ครบ/ไม่ถูกต้อง') }}:</strong> {{ $req->discrepancy_notes }}
+                                    <ul class="mb-0 mt-1 ps-3">
+                                        @foreach ($req->items->where('shortage_qty', '>', 0) as $shortItem)
+                                            <li>{{ $shortItem->stockItem?->name }}: {{ __('ได้รับ') }} {{ (int) $shortItem->received_qty }} {{ __('ขาด') }} {{ (int) $shortItem->shortage_qty }} {{ $shortItem->unit ?: __('ชิ้น') }}</li>
+                                        @endforeach
+                                    </ul>
+                                    @if (!empty($req->discrepancy_received_items['summary']))
+                                        <div class="mt-1">{{ __('ของที่ได้รับจริง') }}: {{ $req->discrepancy_received_items['summary'] }}</div>
+                                    @endif
+                                    <div class="mt-1 fw-semibold">
+                                        {{ $req->needsDiscrepancyCheck() ? __('รอคลังตรวจและยืนยันรายการ') : __('คลังตรวจแล้ว') . ': ' . $req->discrepancy_check_note }}
+                                    </div>
                                 </div>
+                            @endif
+                            @if ($req->head_approval_note)
+                                <p class="mb-1"><strong>{{ __('เหตุผลการอนุมัติ (หัวหน้าคลัง)') }}:</strong> {{ $req->head_approval_note }}</p>
+                            @endif
+                            @if ($req->executive_approval_note)
+                                <p class="mb-1"><strong>{{ __('เหตุผลการอนุมัติ (ผู้บริหาร)') }}:</strong> {{ $req->executive_approval_note }}</p>
                             @endif
                             @if ($req->status === 'rejected' && $req->rejection_reason)
                                 <div class="alert alert-danger py-2 px-3 mb-0">
@@ -300,6 +318,9 @@
                         $canExecutiveApproveReq = $currentUser->can('executive approve stock requisition') && !$isReqMaker
                             && (int) $req->head_approved_by !== (int) Auth::id();
                         $canDisburseReq = $currentUser->can('disburse stock requisition') || $currentUser->can('manage stock');
+                        $canIssueReq = in_array($req->status, ['approved', 'partially_disbursed'], true) && $canDisburseReq && !$isReqMaker;
+                        $canCheckDiscrepancy = $req->needsDiscrepancyCheck() && $canDisburseReq
+                            && !in_array((int) Auth::id(), [(int) $req->requester_id, (int) $req->discrepancy_reported_by], true);
                         $canFinancePayroll = ($currentUser->can('verify 3way match') || $currentUser->can('manage expense') || $currentUser->can('manage purchase tax report'))
                             && $reqBillingType !== 'no_charge';
                         $canActOnReceiptWeb = ($isRequester || $currentUser->can('manage stock requisition')) && !$isDisburser;
@@ -309,7 +330,7 @@
                             || ($req->status === 'pending_executive_approval' && $canExecutiveApproveReq);
                         $hasPrimaryActions = (in_array($req->status, ['pending', 'submitted'], true) && $canApproveReq)
                             || ($req->status === 'pending_executive_approval' && $canExecutiveApproveReq)
-                            || (in_array($req->status, ['approved', 'partially_disbursed'], true) && $canDisburseReq)
+                            || $canIssueReq
                             || $canConfirmReceiptWeb
                             || (in_array($req->discrepancy_status, ['reported', 'open'], true) && $canDisburseReq)
                             || ($req->canFinanceVerifyPayroll() && $canFinancePayroll);
@@ -336,7 +357,7 @@
                                     <i class="ti ti-shield-check me-1"></i>{{ __('ผู้บริหารอนุมัติ') }}
                                 </button>
                             @endif
-                            @if (in_array($req->status, ['approved', 'partially_disbursed'], true) && $canDisburseReq)
+                            @if ($canIssueReq)
                                 <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#partialDisburseModal">{{ __('บันทึกจ่ายสินค้าและวิธีจัดส่ง') }}</button>
                             @endif
                             @if ($canConfirmReceiptWeb)
@@ -347,15 +368,19 @@
                                     </button>
                                 </form>
                             @endif
-                            @if (in_array($req->discrepancy_status, ['reported', 'open'], true) && $canDisburseReq)
+                            @if ($canCheckDiscrepancy)
+                                <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#checkDiscrepancyModal">{{ __('ตรวจและยืนยันรายการที่ผิด') }}</button>
+                            @elseif ($req->hasOpenDiscrepancy() && !$req->needsDiscrepancyCheck() && $canDisburseReq)
                                 <form method="POST" action="{{ route('stock-requisition.resolve-discrepancy', $req->id) }}" class="d-inline-flex align-items-center gap-1 flex-wrap">
                                     @csrf
                                     <select name="resolution_action" class="form-select form-select-sm w-auto" required aria-label="{{ __('แนวทางการแก้ไขปัญหา') }}">
-                                        <option value="resolved">{{ __('แก้ไข/ปิดปัญหาแล้ว') }}</option>
-                                        <option value="reissue">{{ __('จ่ายสินค้าทดแทนเพิ่มเติม') }}</option>
-                                        <option value="shortage_pr">{{ __('ขอซื้อของที่ขาดเพิ่ม') }}</option>
+                                        <option value="">{{ __('เลือกวิธีแก้') }}</option>
+                                        <option value="reissue">{{ __('มีของที่ถูกต้อง: เตรียมและส่งใหม่') }}</option>
+                                        <option value="shortage_pr">{{ __('ไม่มีของ: ส่งให้จัดซื้อ') }}</option>
+                                        <option value="resolved">{{ __('ปิดเรื่องโดยไม่ส่งของเพิ่ม') }}</option>
                                     </select>
-                                    <button type="submit" class="btn btn-success btn-sm">{{ __('ปิดรายการแจ้งของไม่ครบ/ผิด') }}</button>
+                                    <button type="submit" class="btn btn-success btn-sm">{{ __('บันทึกวิธีแก้') }}</button>
+                                    <span class="small text-muted">{{ __('ในคลังมี') }}: {{ $req->items->where('shortage_qty', '>', 0)->map(fn ($i) => ($i->stockItem?->name ?? '-') . ' ' . (int) $i->stockItem?->quantity)->implode(', ') ?: '-' }}</span>
                                 </form>
                             @endif
                             @if ($req->canFinanceVerifyPayroll() && $canFinancePayroll)
@@ -401,6 +426,8 @@
                     <div class="modal-body">
                         <label class="form-label">{{ __('ลายเซ็นผู้อนุมัติ') }}</label>
                         @include('partials.signature-pad-inline', ['roleKey' => $approveTier])
+                        <label class="form-label mt-3" for="approval_note">{{ __('เหตุผลการอนุมัติ') }} @if ($approveTier === 'head')<span class="text-danger">*</span>@endif</label>
+                        <textarea class="form-control" id="approval_note" name="approval_note" rows="3" maxlength="2000" @if ($approveTier === 'head') required @endif></textarea>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
@@ -436,7 +463,7 @@
     </div>
     @endif
 
-    @if (in_array($req->status, ['approved', 'partially_disbursed'], true) && $canDisburseReq)
+    @if ($canIssueReq)
     <div class="modal fade" id="partialDisburseModal" tabindex="-1">
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
@@ -448,8 +475,8 @@
                     </div>
                     <div class="modal-body">
                         <div class="mb-3">
-                            <label class="form-label">{{ __('ช่องทางจัดส่ง') }}</label>
-                            <select name="delivery_method" class="form-select">
+                            <label for="delivery_method" class="form-label">{{ __('ช่องทางจัดส่ง') }} <span class="text-danger">*</span></label>
+                            <select name="delivery_method" id="delivery_method" class="form-select" required>
                                 <option value="">{{ __('Select') }}</option>
                                 @foreach (\App\Models\StockRequisition::$deliveryMethods as $dmKey => $dmLabel)
                                     <option value="{{ $dmKey }}" {{ $req->delivery_method === $dmKey ? 'selected' : '' }}>{{ $dmLabel }}</option>
@@ -512,6 +539,65 @@
                     <div class="modal-footer">
                         <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
                         <button type="submit" class="btn btn-success">{{ __('ยืนยันและแจ้งผู้เบิก') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    @endif
+
+    @if ($canCheckDiscrepancy)
+    <div class="modal fade" id="checkDiscrepancyModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <form method="POST" action="{{ route('stock-requisition.check-discrepancy', $req->id) }}">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title">{{ __('ตรวจและยืนยันรายการที่ผิด') }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label" for="check_discrepancy_type">{{ __('ปัญหาที่ตรวจพบ') }} <span class="text-danger">*</span></label>
+                            <select name="discrepancy_type" id="check_discrepancy_type" class="form-select" required>
+                                <option value="short" @selected(in_array($req->discrepancy_type, ['short', 'shortage'], true))>{{ __('จำนวนไม่ครบตามใบเบิก') }}</option>
+                                <option value="wrong_item" @selected($req->discrepancy_type === 'wrong_item')>{{ __('รายการหรือรุ่นไม่ตรงใบเบิก') }}</option>
+                                <option value="both" @selected($req->discrepancy_type === 'both')>{{ __('ทั้งไม่ครบและไม่ตรงรายการ') }}</option>
+                            </select>
+                        </div>
+                        <div class="table-responsive mb-3">
+                            <table class="table table-sm table-bordered mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>{{ __('รายการ') }}</th>
+                                        <th class="text-end">{{ __('จำนวนที่จ่าย') }}</th>
+                                        <th class="text-end">{{ __('ผู้เบิกแจ้งว่าได้รับ') }}</th>
+                                        <th class="text-end" style="width:160px;">{{ __('คลังยืนยันว่าได้รับถูกต้อง') }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($req->items as $item)
+                                        @php
+                                            $issuedQty = $req->issuedQtyFor($item);
+                                            $reportedQty = max(0, $issuedQty - (int) $item->shortage_qty);
+                                        @endphp
+                                        @continue($issuedQty === 0)
+                                        <tr>
+                                            <td>{{ $item->stockItem?->name ?? ('#' . $item->stock_item_id) }}</td>
+                                            <td class="text-end">{{ $issuedQty }}</td>
+                                            <td class="text-end">{{ $reportedQty }}</td>
+                                            <td><input type="number" name="received_qty[{{ $item->id }}]" class="form-control form-control-sm text-end" min="0" max="{{ $issuedQty }}" value="{{ $reportedQty }}" aria-label="{{ __('คลังยืนยันว่าได้รับถูกต้อง') }}" required></td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                        <label class="form-label" for="discrepancy_check_note">{{ __('ผลที่คลังตรวจพบ') }} <span class="text-danger">*</span></label>
+                        <textarea name="discrepancy_check_note" id="discrepancy_check_note" rows="3" class="form-control" maxlength="2000" required></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+                        <button type="submit" class="btn btn-primary">{{ __('ยืนยันผลและแจ้งผู้เบิก') }}</button>
                     </div>
                 </form>
             </div>

@@ -39,6 +39,15 @@ class GeneralSetting extends Model
         'holidays',
         'holiday_work_positions',
         'min_profit_percent',
+        'line_alert_levels',
+        'account_types',
+        'payment_methods',
+        'work_days',
+        'work_hours',
+        'twofa_required_roles',
+        'holiday_pay_rules',
+        'place_types',
+        'lead_channels',
     ];
 
     protected $casts = [
@@ -98,6 +107,15 @@ class GeneralSetting extends Model
             'holidays' => null,
             'holiday_work_positions' => null,
             'min_profit_percent' => null,
+            'line_alert_levels' => null,
+            'account_types' => null,
+            'payment_methods' => null,
+            'work_days' => null,
+            'work_hours' => null,
+            'twofa_required_roles' => null,
+            'holiday_pay_rules' => null,
+            'place_types' => null,
+            'lead_channels' => null,
         ];
     }
 }

@@ -132,4 +132,20 @@ class SiteSurveyInfo extends Model
     {
         return $this->belongsTo(WebsiteQuoteRequest::class, 'website_quote_request_id');
     }
+
+    /**
+     * CMK-07: ฟอร์มบันทึกผลสำรวจเปิดได้เฉพาะสายตรวจเจ้าของงาน (และ owner/super admin) ไม่รวมฝ่ายปฏิบัติการ
+     */
+    public function canOpenPatrolForm(User $user): bool
+    {
+        $type = strtolower(trim((string) $user->type));
+        if (in_array($type, ['super admin', 'owner'], true)) {
+            return true;
+        }
+        if (str_contains($type, 'operation') || $user->hasAnyRole(['Operations', 'Test - Operations'])) {
+            return false;
+        }
+
+        return !empty($this->patrol_user_id) && (int) $this->patrol_user_id === (int) $user->id;
+    }
 }

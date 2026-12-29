@@ -101,6 +101,10 @@ class WarehouseApprovalGuardService
         if (Schema::hasTable($table) && Schema::hasColumn($table, $column)) {
             $doc->setAttribute($column, $userId);
         }
+        $dateColumn = str_replace('_signed_by', '_signed_at', $column);
+        if ($dateColumn !== $column && Schema::hasColumn($table, $dateColumn)) {
+            $doc->setAttribute($dateColumn, now());
+        }
     }
 
     /**

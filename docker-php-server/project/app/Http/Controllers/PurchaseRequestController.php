@@ -78,6 +78,7 @@ class PurchaseRequestController extends Controller
                 'department' => 'required|string|max:255',
                 'requester_id' => 'required|exists:users,id',
                 'request_date' => 'required|date',
+                'purchase_reason' => 'required|string|max:1000',
                 'is_vat_applicable' => 'sometimes|boolean',
                 'items' => 'required|array|min:1',
                 'items.*.stock_item_id' => 'required|exists:stock_items,id',
@@ -97,6 +98,7 @@ class PurchaseRequestController extends Controller
             $pr->requester_id = $request->requester_id;
             $pr->requester_name = $user->name ?? null;
             $pr->request_date = $request->request_date;
+            $pr->purchase_reason = $request->purchase_reason;
             $pr->is_vat_applicable = $request->boolean('is_vat_applicable');
             $pr->status = 'draft';
             $pr->parent_id = parentId();
@@ -176,6 +178,7 @@ class PurchaseRequestController extends Controller
                 'department' => 'required|string|max:255',
                 'requester_id' => 'required|exists:users,id',
                 'request_date' => 'required|date',
+                'purchase_reason' => 'required|string|max:1000',
                 'is_vat_applicable' => 'sometimes|boolean',
                 'items' => 'required|array|min:1',
                 'items.*.stock_item_id' => 'required|exists:stock_items,id',
@@ -192,6 +195,7 @@ class PurchaseRequestController extends Controller
             $pr->requester_id = $request->requester_id;
             $pr->requester_name = $user->name ?? null;
             $pr->request_date = $request->request_date;
+            $pr->purchase_reason = $request->purchase_reason;
             $pr->is_vat_applicable = $request->boolean('is_vat_applicable');
             $pr->save();
 
@@ -243,6 +247,9 @@ class PurchaseRequestController extends Controller
             $pr = PurchaseRequest::where('parent_id', parentId())->findOrFail($id);
             if ($pr->status !== 'draft') {
                 return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
+            }
+            if (trim((string) $pr->purchase_reason) === '') {
+                return redirect()->route('purchase-request.edit', encrypt($pr->id))->with('error', __('กรุณาระบุเหตุผลในการจัดซื้อก่อนส่งอนุมัติ'));
             }
             $pr->status = 'pending';
             $pr->save();

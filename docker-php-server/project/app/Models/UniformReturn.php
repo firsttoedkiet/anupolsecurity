@@ -33,6 +33,9 @@ class UniformReturn extends Model
         'accounting_status',
         'approval_status',
         'proposed_by',
+        'revised_by',
+        'intake_counted_qty',
+        'intake_condition',
         'approved_by',
         'approved_at',
         'employee_agreed',
@@ -50,6 +53,13 @@ class UniformReturn extends Model
         'finance_paid_at',
         'finance_paid_by',
         'finance_payment_proof',
+        'item_return_status',
+        'item_returned_by',
+        'item_returned_at',
+        'item_return_note',
+        'item_return_ack_by',
+        'item_return_ack_at',
+        'item_return_proof',
         'returned_at',
         'created_by',
         'notes',
@@ -77,6 +87,8 @@ class UniformReturn extends Model
         'finance_paid_at' => 'datetime',
         'finance_paid_by' => 'integer',
         'returned_at' => 'date',
+        'item_returned_at' => 'datetime',
+        'item_return_ack_at' => 'datetime',
         'created_by' => 'integer',
     ];
 
@@ -85,10 +97,26 @@ class UniformReturn extends Model
         'settled' => 'ส่งบัญชี/เคลียร์ยอดแล้ว',
     ];
 
+    public static $intakeConditions = [
+        'usable' => 'สภาพใช้งานได้ตามที่อนุมัติ',
+        'damaged' => 'สภาพไม่ตรงกับที่อนุมัติ',
+    ];
+
+    public static $financeReviewStatuses = [
+        'pending' => 'ยังไม่จ่าย',
+        'payment_pending' => 'รอยืนยันผลการจ่าย',
+        'failed' => 'จ่ายไม่สำเร็จ',
+        'fix_required' => 'พักจ่าย รอแก้ไข',
+        'paid' => 'จ่ายเงินแล้ว',
+    ];
+
     /** ขั้นที่กำลังรอ ใช้แสดงในรายการและภาพรวม */
     public function stageLabel(): string
     {
         return match (true) {
+            $this->item_return_status === 'pending' => 'รอคลังคืนชุดให้พนักงาน',
+            $this->item_return_status === 'returned' => 'รอพนักงานรับทราบ',
+            $this->item_return_status === 'acknowledged' => 'คืนชุดแล้ว ปิดคำขอ',
             $this->approval_status === 'requested' => 'รอคลังตรวจสภาพ',
             $this->approval_status === 'cancelled' => 'พนักงานไม่ตกลง',
             $this->approval_status === 'rejected' => 'ไม่อนุมัติ',
@@ -96,6 +124,8 @@ class UniformReturn extends Model
             $this->finance_review_status === 'paid' => 'จ่ายเงินแล้ว',
             $this->finance_review_status === 'fix_required' => 'การเงินส่งกลับตรวจ',
             $this->approval_status === 'approved' && $this->warehouse_intake_status !== 'received' => 'รอรับเข้าคลัง',
+            $this->finance_review_status === 'payment_pending' => 'รอยืนยันผลการจ่าย',
+            $this->finance_review_status === 'failed' => 'จ่ายไม่สำเร็จ',
             $this->approval_status === 'approved' => 'รอจ่ายเงิน',
             $this->employee_agreed === null => 'รอพนักงานตกลง',
             default => 'รออนุมัติ',

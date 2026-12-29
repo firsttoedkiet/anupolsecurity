@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\LineMessageLog;
+use App\Support\LineAlertLevels;
 use GuzzleHttp\Client;
 use Illuminate\Support\Facades\Log;
 
@@ -11,10 +12,25 @@ class LineMessagingService
     protected $client;
     protected $channelAccessToken;
 
-    public function __construct()
+    public function __construct(?Client $client = null)
     {
-        $this->client = new Client();
+        $this->client = $client ?? new Client();
         $this->channelAccessToken = env('LINE_CHANNEL_ACCESS_TOKEN');
+    }
+
+    /**
+     * TOR SYS-15: ระดับขั้นต่ำต่อประเภทงาน — ข้อความที่ต่ำกว่าขั้นจะถูกบันทึกไว้แทนการส่ง
+     */
+    private function belowMinimumSeverity(LineBudgetService $budget, int $parentId, string $channel, ?string $source, ?string $category, int $recipients): bool
+    {
+        if ($category === null || LineAlertLevels::allows($category, $parentId)) {
+            return false;
+        }
+
+        $budget->record($parentId, $channel, ($source !== null ? $source.'|' : '').$category.':below-minimum', $recipients, true);
+        Log::info('LINE alert suppressed by tenant minimum severity (TOR SYS-15): '.$category);
+
+        return true;
     }
 
     private function budget(): LineBudgetService
@@ -28,8 +44,9 @@ class LineMessagingService
      * @param array $userIds Array of Line User IDs
      * @param string|array $message Text or message object (e.g. Flex)
      * @param string|null $source ที่มาของข้อความ (leave/incident/scheduler ...) เพื่อ audit budget
+     * @param string|null $category หมวดงานตาม LineAlertLevels เพื่อกรองด้วยระดับขั้นต่ำ (TOR SYS-15)
      */
-    public function multicastForSecurityGuard(array $userIds, $message, ?string $source = null): void
+    public function multicastForSecurityGuard(array $userIds, $message, ?string $source = null, ?string $category = null): void
     {
         $token = env('LINE_CHANNEL_ACCESS_TOKEN_SECURITY_GUARD');
         if (empty($token)) {
@@ -46,6 +63,9 @@ class LineMessagingService
 
         $budget = $this->budget();
         $parentId = $budget->resolveParentId();
+        if ($this->belowMinimumSeverity($budget, $parentId, LineMessageLog::CHANNEL_GUARD_BOT, $source, $category, count($userIds))) {
+            return;
+        }
 
         foreach ($chunks as $chunk) {
             if (! $budget->allowSend($parentId, count($chunk))) {
@@ -77,8 +97,9 @@ class LineMessagingService
      * @param string $userId Line User ID
      * @param string|array $message Text or message object (e.g. Flex)
      * @param string|null $source ที่มาของข้อความ (audit under budget)
+     * @param string|null $category หมวดงานตาม LineAlertLevels เพื่อกรองด้วยระดับขั้นต่ำ (TOR SYS-15)
      */
-    public function pushForSecurityGuard(string $userId, $message, ?string $source = null): void
+    public function pushForSecurityGuard(string $userId, $message, ?string $source = null, ?string $category = null): void
     {
         $token = env('LINE_CHANNEL_ACCESS_TOKEN_SECURITY_GUARD');
         if (empty($token)) {
@@ -94,6 +115,9 @@ class LineMessagingService
 
         $budget = $this->budget();
         $parentId = $budget->resolveParentId();
+        if ($this->belowMinimumSeverity($budget, $parentId, LineMessageLog::CHANNEL_GUARD_BOT, $source, $category, 1)) {
+            return;
+        }
         if (! $budget->allowSend($parentId, 1)) {
             $budget->record($parentId, LineMessageLog::CHANNEL_GUARD_BOT, $source, 1, true);
             Log::warning('LINE budget exhausted — blocked guard push.');
@@ -124,9 +148,10 @@ class LineMessagingService
      * @param array $userIds Array of Line User IDs
      * @param string|array $message Text message (string) or message object (array e.g. Flex message)
      * @param string|null $source ที่มาของข้อความ (audit under budget)
+     * @param string|null $category หมวดงานตาม LineAlertLevels เพื่อกรองด้วยระดับขั้นต่ำ (TOR SYS-15)
      * @return void
      */
-    public function multicast(array $userIds, $message, ?string $source = null)
+    public function multicast(array $userIds, $message, ?string $source = null, ?string $category = null)
     {
         if (empty($this->channelAccessToken)) {
             Log::warning('Line Channel Access Token not found. Cannot send notification.');
@@ -146,6 +171,9 @@ class LineMessagingService
 
         $budget = $this->budget();
         $parentId = $budget->resolveParentId();
+        if ($this->belowMinimumSeverity($budget, $parentId, LineMessageLog::CHANNEL_MAIN_OA, $source, $category, count($userIds))) {
+            return;
+        }
 
         foreach ($chunks as $chunk) {
             if (! $budget->allowSend($parentId, count($chunk))) {

@@ -47,6 +47,10 @@
                             {{ Form::label('request_date', __('วันที่ขอซื้อ'), ['class' => 'form-label']) }}
                             {{ Form::date('request_date', $pr->request_date?->format('Y-m-d'), ['class' => 'form-control', 'required' => true]) }}
                         </div>
+                        <div class="form-group col-12">
+                            {{ Form::label('purchase_reason', __('เหตุผลในการจัดซื้อ'), ['class' => 'form-label']) }}
+                            {{ Form::textarea('purchase_reason', old('purchase_reason', $pr->purchase_reason), ['class' => 'form-control', 'rows' => 2, 'maxlength' => 1000, 'required' => true]) }}
+                        </div>
                         <div class="form-group col-md-6">
                             <label class="form-label d-block">{{ __('ภาษีมูลค่าเพิ่ม (VAT)') }}</label>
                             <input type="hidden" name="is_vat_applicable" value="0">

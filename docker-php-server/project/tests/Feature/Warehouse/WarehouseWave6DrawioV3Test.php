@@ -25,6 +25,8 @@ use Tests\TestCase;
 
 class WarehouseWave6DrawioV3Test extends TestCase
 {
+    use ExplainsVariance;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -327,7 +329,7 @@ class WarehouseWave6DrawioV3Test extends TestCase
             $this->assertNull($approved->second_hand_stock_item_id);
 
             // Stage 4: Warehouse Intake is the sole place creating & receiving -2ND stock, and blocks double intake
-            $intaken = $service->warehouseIntake($approved, 30);
+            $intaken = $service->warehouseIntake($approved, 30, (int) $approved->quantity, 'usable');
             $this->assertSame('received', $intaken->warehouse_intake_status);
             $this->assertSame(30, (int) $intaken->warehouse_verified_by);
             $this->assertNotNull($intaken->warehouse_verified_at);
@@ -335,7 +337,7 @@ class WarehouseWave6DrawioV3Test extends TestCase
             $this->assertSame(2, (int) StockItem::findOrFail($intaken->second_hand_stock_item_id)->quantity);
 
             try {
-                $service->warehouseIntake($intaken, 30);
+                $service->warehouseIntake($intaken, 30, (int) $intaken->quantity, 'usable');
                 $this->fail('Expected duplicate warehouseIntake to be blocked');
             } catch (InvalidArgumentException $e) {
                 $this->assertSame('received', $intaken->fresh()->warehouse_intake_status);
@@ -368,7 +370,7 @@ class WarehouseWave6DrawioV3Test extends TestCase
             $declined = $service->recordEmployeeAgreement($returnDecline, false, 'Employee declined price');
             $this->assertFalse((bool) $declined->employee_agreed);
             $this->assertSame('cancelled', $declined->approval_status);
-            $this->assertSame('returned_to_employee', $declined->warehouse_intake_status);
+            $this->assertSame('pending', $declined->item_return_status);
         } finally {
             DB::rollBack();
         }
@@ -402,7 +404,7 @@ class WarehouseWave6DrawioV3Test extends TestCase
             $counted = $service->recordCount($count, [
                 $countItem->id => ['counted_qty' => 15, 'adjustment_reason' => '5 missing'],
             ], 20);
-            $step2 = $service->verifyStep2($counted, 30);
+            $step2 = $service->verifyStep2($this->explain($counted, 20), 30);
             $this->assertSame('verified_pending_approval', $step2->status);
 
             // Put On Hold -> stock quantity MUST remain 20

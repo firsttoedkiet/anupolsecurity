@@ -394,7 +394,7 @@ class NotifyLateAbsentLineCommand extends Command
             $message = $type === 'lineup'
                 ? $this->lineMessageTemplateService->getLineupNotifyMessage($shiftLabel, $guards, $todayFormatted)
                 : $this->lineMessageTemplateService->getLateAbsentNotifyMessage($type, $shiftLabel, $guards, $todayFormatted);
-            $this->lineMessagingService->multicast($lineUserIds, $message, 'console:late-absent-notify');
+            $this->lineMessagingService->multicast($lineUserIds, $message, 'console:late-absent-notify', 'shift_attendance');
         } catch (\Exception $e) {
             Log::error('Notify Late/Absent LINE Error: ' . $e->getMessage(), [
                 'parent_id' => $parentId,

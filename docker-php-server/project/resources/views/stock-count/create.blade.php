@@ -35,6 +35,11 @@
                                 <input type="date" id="count_date" name="count_date" class="form-control" value="{{ old('count_date', date('Y-m-d')) }}" required>
                             </div>
                             <div class="col-12">
+                                <label for="count_time" class="form-label">{{ __('เวลาตัดยอด') }} <span class="text-danger">*</span></label>
+                                <input type="time" id="count_time" name="count_time" class="form-control" value="{{ old('count_time', now()->format('H:i')) }}" required>
+                                <small class="text-muted">{{ __('ระบบใช้ยอดคงเหลือ ณ เวลานี้เทียบกับผลนับ และเริ่มระงับรับ–จ่ายตั้งแต่เวลานี้') }}</small>
+                            </div>
+                            <div class="col-12">
                                 <label class="form-label">{{ __('ผู้ดูแลคลัง (ห้ามเป็นผู้ตรวจนับเอง)') }}</label>
                                 @include('partials.employee-select', [
                                     'name' => 'warehouse_keeper_id',
@@ -54,7 +59,7 @@
                                 <small class="text-muted">{{ __('ไม่เลือก = นับทุกรายการในคลัง') }}</small>
                             </div>
                             <div class="col-12">
-                                <div class="alert alert-info mb-0">{{ __('เมื่อสร้างใบตรวจนับ ระบบจะระงับการรับ–จ่ายของคลังนี้จนกว่าจะปิดหรือยกเลิกใบ เพื่อให้ผลนับตรงกับยอด ณ เวลาตัดยอด') }}</div>
+                                <div class="alert alert-info mb-0">{{ __('เมื่อถึงเวลาตัดยอด ระบบจะระงับการรับ–จ่ายของคลังนี้จนกว่าจะปิดหรือยกเลิกใบ เพื่อให้ผลนับตรงกับยอด ณ เวลาตัดยอด') }}</div>
                             </div>
                         </div>
                     </div>

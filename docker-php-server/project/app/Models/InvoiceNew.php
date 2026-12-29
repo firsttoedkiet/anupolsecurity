@@ -48,6 +48,7 @@ class InvoiceNew extends Model
     ];
 
     protected $casts = [
+        'signature_log' => 'array',
         'invoice_date' => 'date',
         'receipt_date' => 'date',
         'vat_included' => 'boolean',

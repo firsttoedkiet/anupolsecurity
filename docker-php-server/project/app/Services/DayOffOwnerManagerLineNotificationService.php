@@ -28,7 +28,7 @@ class DayOffOwnerManagerLineNotificationService
             if ($targets === []) {
                 return;
             }
-            $this->lineMessagingService->multicast($targets, $message);
+            $this->lineMessagingService->multicast($targets, $message, null, 'day_off');
         } catch (\Throwable $e) {
             Log::error('Line day-off notification (main OA): '.$e->getMessage(), [
                 'parent_id' => $parentId,

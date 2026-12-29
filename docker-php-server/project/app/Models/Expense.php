@@ -13,6 +13,7 @@ class Expense extends Model
     use HasFactory, AuditableChanges, Voidable, RecordsApprovalDecisions;
     protected $fillable=[
         'title',
+        'account_type',
         'date',
         'amount',
         'attachment',

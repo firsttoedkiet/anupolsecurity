@@ -2,8 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\ContractUser;
-use App\Models\Scheduling;
 use App\Models\StockItem;
 use App\Models\StockRequisition;
 use App\Models\StockRequisitionItem;
@@ -57,7 +55,7 @@ class StockRequisitionImportService
             return ['error' => __('Permission Denied.')];
         }
 
-        $isGuard = ($actor->type === 'security guard');
+        $isGuard = ! app(StockRequisitionAccess::class)->actsForOthers($actor);
         if (! $isGuard && $cols['requester'] === false) {
             return ['error' => __('stock requisition import missing requester column')];
         }
@@ -255,6 +253,8 @@ class StockRequisitionImportService
                 $req->purpose = $purposeKey;
                 $req->purpose_other = $purposeKey === 'other' ? $purposeOther : null;
                 $req->warehouse_id = $warehouse->id;
+                $req->billing_type = $purposeKey === 'new_unit' ? 'no_charge' : 'chargeable';
+                $req->is_payroll_deductible = $purposeKey !== 'new_unit';
                 $req->status = 'draft';
                 $req->parent_id = $parentId;
                 $req->created_by = $actor->id;
@@ -555,27 +555,9 @@ class StockRequisitionImportService
      */
     private function derivedPositionAffiliation(int $userId): array
     {
-        $typeLabels = ['security guard' => 'พนักงานรักษาความปลอดภัย', 'manager' => 'ผู้จัดการ', 'owner' => 'เจ้าของ'];
+        $profile = app(RequesterProfileService::class)->forUsers([$userId])[$userId] ?? ['position' => '', 'affiliation' => ''];
 
-        /** @var User|null $user */
-        $user = User::with('guards.types')->find($userId);
-        if (! $user instanceof User) {
-            return ['position' => '-', 'affiliation' => '-'];
-        }
-
-        $cu = ContractUser::query()->where('user_id', $userId)->orderByDesc('id')->first();
-        $position = $user->guards?->types?->name ?? $cu?->position_label ?? ($typeLabels[$user->type] ?? $user->type ?? '-');
-        $affiliation = $cu?->unit_name ?? '-';
-
-        if (($affiliation === '-' || $affiliation === '') && $user->type === 'security guard') {
-            $sched = Scheduling::query()->where('guard_id', $user->id)->where('end_date', '>=', now())->latest()->first();
-            $affiliation = $sched?->clients?->name ?? '-';
-        }
-
-        return [
-            'position' => ($position ?: '-') ?: '-',
-            'affiliation' => ($affiliation ?: '-') ?: '-',
-        ];
+        return array_map(fn ($value) => $value ?: '-', $profile);
     }
 
     /**

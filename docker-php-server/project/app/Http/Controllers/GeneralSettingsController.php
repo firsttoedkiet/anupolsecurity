@@ -55,7 +55,19 @@ class GeneralSettingsController extends Controller
                 : []
         );
 
-        return view('general-settings.index', compact('settings', 'dutyTimes', 'shiftNotifications', 'dutyTimeNotifyDefaults', 'holidayWorkPositions'));
+        // TOR SYS-02.8: ตำแหน่งที่ต้องบังคับ 2FA — ตัวเลือก role ของบริษัท (รวม role กลาง parent 0)
+        $twofaRoleOptions = \Spatie\Permission\Models\Role::query()
+            ->where('guard_name', 'web')
+            ->where(function ($query) use ($parentId) {
+                $query->where('parent_id', $parentId)->orWhere('parent_id', 0);
+            })
+            ->orderBy('name')
+            ->pluck('name')
+            ->unique()
+            ->values()
+            ->all();
+
+        return view('general-settings.index', compact('settings', 'dutyTimes', 'shiftNotifications', 'dutyTimeNotifyDefaults', 'holidayWorkPositions', 'twofaRoleOptions'));
     }
 
     public function store(Request $request)
@@ -67,7 +79,7 @@ class GeneralSettingsController extends Controller
         $parentId = parentId();
         $fillable = (new GeneralSetting)->getFillable();
         // คอลัมน์ JSON catalog ตั้งตรงไม่ได้ — ให้ผ่าน *_rows ด้านล่างเท่านั้น (กัน POST ค่ามั่วเข้า DB)
-        $catalogKeys = ['leave_types', 'banks', 'document_types', 'holidays', 'holiday_work_positions'];
+        $catalogKeys = ['leave_types', 'banks', 'document_types', 'holidays', 'holiday_work_positions', 'account_types', 'payment_methods', 'work_days', 'work_hours', 'line_alert_levels', 'twofa_required_roles', 'holiday_pay_rules', 'place_types', 'lead_channels'];
         $data = [];
         foreach ($fillable as $key) {
             if ($key === 'parent_id' || in_array($key, $catalogKeys, true)) {
@@ -125,6 +137,43 @@ class GeneralSettingsController extends Controller
             $data['banks'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
         }
 
+        // TOR SYS-17: catalog ประเภทบัญชี — ล้างทั้งหมด/null = คืน default
+        if ($request->has('account_types_rows')) {
+            $rows = $request->input('account_types_rows');
+            $clean = \App\Support\AccountTypeCatalog::normalizeRows(is_array($rows) ? $rows : []);
+            $data['account_types'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
+        }
+
+        // TOR SYS-17: วิธีชำระเงินกลาง — ล้างทั้งหมด = คืนค่าเริ่มต้น 4 ชนิด
+        if ($request->has('payment_methods_rows')) {
+            $rows = $request->input('payment_methods_rows');
+            $clean = \App\Support\PaymentMethodCatalog::normalizeRows(is_array($rows) ? $rows : []);
+            $data['payment_methods'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
+        }
+
+        // TOR SYS-17: วัน/เวลาทำงานกลาง (ใบเสนอราคา + สัญญาจ้าง) — list of strings, ล้าง = คืน default
+        if ($request->has('work_days_rows')) {
+            $clean = \App\Support\WorkScheduleCatalog::normalizeList((array) $request->input('work_days_rows'));
+            $data['work_days'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
+        }
+        if ($request->has('work_hours_rows')) {
+            $clean = \App\Support\WorkScheduleCatalog::normalizeList((array) $request->input('work_hours_rows'));
+            $data['work_hours'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
+        }
+
+        // TOR SYS-17.5: ประเภทสถานที่ (list of strings; "อื่นๆ" ระบบเติมเองเสมอ) — ล้าง = คืน default
+        if ($request->has('place_types_rows')) {
+            $clean = \App\Support\PlaceTypeCatalog::normalizeList((array) $request->input('place_types_rows'));
+            $data['place_types'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
+        }
+
+        // TOR SYS-17.5: แหล่งที่มาลูกค้า (value/label) — ล้าง = คืน default 8 ช่องทาง
+        if ($request->has('lead_channels_rows')) {
+            $rows = $request->input('lead_channels_rows');
+            $clean = \App\Support\LeadChannelCatalog::normalizeRows(is_array($rows) ? $rows : []);
+            $data['lead_channels'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
+        }
+
         // TOR SYS-05: รายการวันหยุด — ล้างทั้งหมด = ไม่มีวันหยุดตั้งไว้
         $holidayIncomplete = 0;
         if ($request->has('holidays_rows')) {
@@ -137,10 +186,28 @@ class GeneralSettingsController extends Controller
             $data['holidays'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
         }
 
+        // TOR SYS-02.8: ตำแหน่งที่ต้องบังคับ 2FA — รับเฉพาะ array จาก checkbox; ว่าง = ไม่บังคับใคร
+        if ($request->has('twofa_required_roles')) {
+            $rows = $request->input('twofa_required_roles');
+            if (is_array($rows)) {
+                $clean = \App\Support\TwoFaPolicy::normalizeInput($rows);
+                $data['twofa_required_roles'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
+            }
+        }
+
         // TOR SYS-05b: ตำแหน่งที่ต้องทำงานวันนักขัตฤกษ์ (users.type) — owner decision 2026-12-28
         if ($request->has('holiday_work_positions')) {
             $types = \App\Support\HolidayPolicy::normalizeWorkPositions((array) $request->input('holiday_work_positions'));
             $data['holiday_work_positions'] = $types !== [] ? json_encode($types, JSON_UNESCAPED_UNICODE) : null;
+        }
+
+        // TOR SYS-05.7: ตัวคูณค่าจ้างวันหยุด — รับเฉพาะ array จากฟอร์ม, ล้าง/ว่าง = คืน default ตามกฎหมาย
+        if ($request->has('holiday_pay_rules')) {
+            $rulesInput = $request->input('holiday_pay_rules');
+            if (is_array($rulesInput)) {
+                $cleanRules = \App\Support\HolidayPayRules::normalizeInput($rulesInput);
+                $data['holiday_pay_rules'] = $cleanRules !== [] ? json_encode($cleanRules, JSON_UNESCAPED_UNICODE) : null;
+            }
         }
 
         GeneralSetting::updateOrCreate(

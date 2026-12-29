@@ -35,7 +35,7 @@
     }
 
     $selectedEstablishmentType = (string) old('establishment_type', $r->establishment_type ?? '');
-    $placeTypeOptions = \App\Models\WebsiteQuoteRequest::PLACE_TYPES;
+    $placeTypeOptions = \App\Support\PlaceTypeCatalog::options();
     $presetPlaceTypeOptions = array_diff_key($placeTypeOptions, ['อื่นๆ' => '']);
     $isOtherEstablishmentType = $selectedEstablishmentType === 'อื่นๆ'
         || ($selectedEstablishmentType !== '' && ! array_key_exists($selectedEstablishmentType, $presetPlaceTypeOptions));

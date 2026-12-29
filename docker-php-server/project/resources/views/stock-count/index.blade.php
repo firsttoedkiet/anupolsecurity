@@ -57,7 +57,7 @@
                                                     default => 'secondary',
                                                 };
                                             @endphp
-                                            <span class="badge bg-{{ $badge }}">{{ __(\App\Models\StockCount::$statuses[$count->status] ?? $count->status) }}</span>
+                                            <span class="badge bg-{{ $badge }}">{{ $count->statusLabel() }}</span>
                                             @if ($count->needsAccounting())
                                                 <span class="badge bg-warning">{{ __('รอบันทึกบัญชี') }}</span>
                                             @endif

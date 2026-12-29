@@ -84,15 +84,18 @@
                                                 @endif
 
                                                 <span class="badge bg-{{ $approvalBadge[0] }}">{{ $approvalBadge[1] }}</span>
+                                                @if ($ret->item_return_status)
+                                                    <span class="badge bg-info text-dark">{{ __($ret->stageLabel()) }}</span>
+                                                @endif
 
                                                 @if ($approvalStatus === 'approved' || in_array($intakeStatus, ['received', 'discrepancy', 'returned_to_employee'], true))
                                                     @if ($intakeStatus === 'received')
                                                         <span class="badge bg-primary">{{ __('รับเข้าสต็อกมือสองแล้ว') }}</span>
                                                     @elseif ($intakeStatus === 'discrepancy')
                                                         <span class="badge bg-danger">{{ __('ตรวจนับไม่ตรง') }}</span>
-                                                    @elseif ($intakeStatus === 'returned_to_employee')
+                                                    @elseif ($intakeStatus === 'returned_to_employee' && !$ret->item_return_status)
                                                         <span class="badge bg-secondary">{{ __('คืนชุดให้พนักงาน') }}</span>
-                                                    @else
+                                                    @elseif (!$ret->item_return_status)
                                                         <span class="badge bg-light text-dark border">{{ __('รอรับเข้าสต็อกมือสอง') }}</span>
                                                     @endif
                                                 @endif
@@ -103,7 +106,9 @@
                                                     @elseif ($ret->credit_applied_to_payroll)
                                                         <span class="badge bg-warning text-dark">{{ __('เคยหักกลบ รอการเงินตรวจ') }}</span>
                                                     @elseif ($financeStatus === 'payment_pending')
-                                                        <span class="badge bg-info text-dark">{{ __('รอดำเนินการจ่ายเงิน') }}</span>
+                                                        <span class="badge bg-info text-dark">{{ __(\App\Models\UniformReturn::$financeReviewStatuses['payment_pending']) }}</span>
+                                                    @elseif ($financeStatus === 'failed')
+                                                        <span class="badge bg-danger">{{ __(\App\Models\UniformReturn::$financeReviewStatuses['failed']) }}</span>
                                                     @elseif ($financeStatus === 'fix_required')
                                                         <span class="badge bg-danger">{{ __('แจ้งแก้ไขข้อมูล') }}</span>
                                                     @elseif ($ret->accounting_status === 'settled')

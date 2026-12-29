@@ -206,29 +206,38 @@
                             </div>
                         </div>
                         <div class="col-6 position-relative">
-                            <div class="paper-signature-box ms-auto" style="max-width: 320px; border: 1px solid #ccc; background: white; padding: 15px;">
-                                @if ($src = $sigSrc($po->order_approver_signature))
-                                    <div class="text-center mb-2">
-                                        <img src="{{ $src }}" alt="" style="max-height: 72px; max-width: 100%;">
+                            @php
+                                // ระหว่างรอผู้บริหาร ช่อง order_approver ยังเป็นลายเซ็นหัวหน้าคลัง จึงไม่นำมาแสดงแทนผู้บริหาร
+                                $waitingExecutive = $po->head_approved_by && !$po->executive_approved_by;
+                                $signers = [];
+                                if ($po->head_approved_by || $po->head_approver_signature) {
+                                    $signers[] = ['label' => __('หัวหน้าคลัง'), 'path' => $po->head_approver_signature ?: ($waitingExecutive ? $po->order_approver_signature : null), 'name' => $po->headApprover?->name, 'at' => $po->head_approved_at];
+                                }
+                                $signers[] = ['label' => __('ผู้อนุมัติ'), 'path' => $po->executive_approver_signature ?: ($waitingExecutive ? null : $po->order_approver_signature), 'name' => $po->executiveApprover?->name, 'at' => $po->executive_approved_at];
+                            @endphp
+                            <div class="d-flex justify-content-end gap-2">
+                                @foreach ($signers as $signer)
+                                    <div class="paper-signature-box" style="flex: 1 1 0; min-width: 0; max-width: 320px; background: white;">
+                                        <div class="d-flex align-items-end justify-content-center mb-2" style="height: 72px;">
+                                            @if ($src = $sigSrc($signer['path']))
+                                                <img src="{{ $src }}" alt="" style="max-height: 72px; max-width: 100%;">
+                                            @else
+                                                <span class="paper-label">{{ __('ลงชื่อ') }}</span>
+                                                <span class="paper-dots"></span>
+                                            @endif
+                                        </div>
+                                        <div class="d-flex align-items-end justify-content-center mb-1">
+                                            <span class="paper-label">(</span>
+                                            <span class="paper-dots text-center">{{ $signer['name'] }}</span>
+                                            <span class="paper-label">)</span>
+                                        </div>
+                                        <div class="text-center my-2" style="font-size: 13px;"><strong>{{ $signer['label'] }}</strong></div>
+                                        <div class="d-flex align-items-end">
+                                            <span class="paper-label">{{ __('วันที่') }}</span>
+                                            <span class="paper-dots text-center">{{ btDate($signer['at']) }}</span>
+                                        </div>
                                     </div>
-                                @else
-                                    <div class="d-flex align-items-end mb-3 ms-2">
-                                        <span class="paper-label">{{ __('ลงชื่อ') }}</span>
-                                        <span class="paper-dots"></span>
-                                    </div>
-                                    <div class="d-flex align-items-end justify-content-center mb-1">
-                                        <span class="paper-label">(</span>
-                                        <span class="paper-dots" style="max-width: 200px; min-width: 150px;"></span>
-                                        <span class="paper-label">)</span>
-                                    </div>
-                                @endif
-                                <div class="text-center mt-2 mb-3">
-                                    <span style="font-size: 13px;"><strong>{{ __('ผู้อนุมัติ') }}</strong></span>
-                                </div>
-                                <div class="d-flex align-items-end mb-2 ms-2 mt-3">
-                                    <span class="paper-label">{{ __('วันที่') }}</span>
-                                    <span class="paper-dots"></span>
-                                </div>
+                                @endforeach
                             </div>
                         </div>
                     </div>

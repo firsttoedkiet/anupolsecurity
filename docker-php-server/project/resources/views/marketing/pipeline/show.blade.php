@@ -24,7 +24,7 @@
                         <div class="col-md-6"><strong>{{ __('ประเภทสถานที่') }}:</strong> {{ filled($lead->place_type) ? __($lead->place_type) : '-' }}</div>
                         <div class="col-md-6"><strong>{{ __('ชื่อผู้ติดต่อ') }}:</strong> {{ $lead->name }}</div>
                         <div class="col-md-6"><strong>{{ __('เบอร์โทรศัพท์') }}:</strong> {{ $lead->phone }}</div>
-                        <div class="col-md-6"><strong>{{ __('ช่องทางรับลูกค้า') }}:</strong> {{ __($channelOptions[$lead->lead_channel ?? 'website'] ?? ($lead->lead_channel ?? 'website')) }}</div>
+                        <div class="col-md-6"><strong>{{ __('ช่องทางรับลูกค้า') }}:</strong> {{ \App\Support\LeadChannelCatalog::label($lead->lead_channel ?? 'website') }}</div>
                         <div class="col-md-6"><strong>{{ __('ติดต่อล่าสุด') }}:</strong> {{ btDate($lead->last_contacted_at, 'd/m/Y H:i') ?: '-' }}</div>
                         <div class="col-12 mt-2">
                             <strong>{{ __('ข้อความ') }}:</strong>
@@ -133,7 +133,7 @@
                                 @foreach ($followUpLogs as $log)
                                     <tr>
                                         <td>{{ btDate($log->contacted_at, 'd/m/Y H:i') ?? btDate($log->created_at, 'd/m/Y H:i') }}</td>
-                                        <td>{{ __($channelOptions[$log->channel] ?? ($log->channel ?? '-')) }}</td>
+                                        <td>{{ \App\Support\LeadChannelCatalog::label($log->channel ?? null) }}</td>
                                         <td>
                                             <div>{{ $log->outcome }}</div>
                                             @if ($log->next_action)

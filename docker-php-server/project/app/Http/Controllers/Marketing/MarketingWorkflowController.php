@@ -875,7 +875,7 @@ class MarketingWorkflowController extends Controller
                 'contract_date' => Carbon::today(),
                 'contractor_company_name' => (string) ($settings['company_name'] ?? 'บริษัท รักษาความปลอดภัย อนุพล อินเตอร์ กรุ๊ป จำกัด'),
                 'contractor_address' => (string) ($settings['company_address'] ?? '-'),
-                'contractor_rep_name' => (string) ($settings['company_rep_name'] ?? 'ผู้มีอำนาจลงนาม'),
+                'contractor_rep_name' => (string) ($settings['company_rep_name'] ?? ApproverSignatureService::UNNAMED_SIGNATORY),
                 'employer_company_name' => (string) ($quotation->customer_name ?: ($clientRecord->company_name ?? '-')),
                 'employer_address' => (string) ($quotation->office_address ?: '-'),
                 'employer_rep_name' => (string) ($quotation->contact_person ?: '-'),
@@ -1609,10 +1609,10 @@ class MarketingWorkflowController extends Controller
                     'status' => 'pending',
                     'parent_id' => $parentId,
                     'created_by' => (int) $user->id,
+                    // อุปกรณ์ของหน่วยงานใหม่ ไม่หักเงินผู้ที่กดส่ง
+                    'billing_type' => 'no_charge',
+                    'is_payroll_deductible' => false,
                 ];
-                if (Schema::hasColumn('stock_requisitions', 'is_payroll_deductible')) {
-                    $attrs['is_payroll_deductible'] = false;
-                }
                 $existing = StockRequisition::create($attrs);
             } else {
                 if ($warehouseId) {
@@ -1622,6 +1622,8 @@ class MarketingWorkflowController extends Controller
                     $existing->purpose_other = mb_substr($validated['note'], 0, 190);
                 }
                 $existing->status = 'pending';
+                $existing->billing_type = 'no_charge';
+                $existing->is_payroll_deductible = false;
                 $existing->save();
             }
 

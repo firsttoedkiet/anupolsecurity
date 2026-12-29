@@ -4,6 +4,250 @@
 
 ## รายการล่าสุด
 
+### 2026-12-29 — คลังตาม Draw.io ชุดที่สอง: ตรวจของขาด ส่งของทดแทน คืนชุด และคิวงานตามบทบาท
+
+- **สถานะ** แก้แล้วทั้งเว็บและแอป มี migration [add_warehouse_drawio_followup_columns](../../docker-php-server/project/database/migrations/2026_12_29_200000_add_warehouse_drawio_followup_columns.php) ขึ้น Dev เท่านั้น ยังไม่ขึ้น Production
+- **เหตุผล** แก้จุดที่ผัง `Flow_E2E_แผนกคลัง_อนุพล.drawio` เขียนไว้ชัดและไม่ต้องรอคำตอบจากเจ้าของผัง
+- **Flow 00** คิวใบเบิกในภาพรวมคลังแสดงเฉพาะขั้นที่ผู้ใช้ต้องทำ กับใบของตัวเองที่ยังไม่จบ การเงินเห็นใบที่รอตรวจยอดหักแม้ผู้เบิกยืนยันรับแล้ว คลังเปิดใบขอซื้อจากของขาดหรือรายการเตือนแล้วแจ้งจัดซื้อ (`ProcurementNotifier::requestDrafted`)
+- **Flow 01** ผู้เบิกแจ้งของขาดหรือผิดแล้ว คลังต้องตรวจและยืนยันจำนวนก่อนเลือกวิธีแก้ (`stock-requisition.check-discrepancy`) ของทดแทนไม่ตัดสต็อกทันที แต่กลับไปขั้นเตรียมของและต้องเลือกวิธีจัดส่งใหม่ ใบเก่าที่คิดยอดหักตามวันที่จ่ายไปแล้วยังตัดสต็อกทันทีเหมือนเดิมเพื่อไม่ให้คิดหักซ้ำ รปภ. และสายตรวจแก้ใบที่ไม่อนุมัติและส่งใหม่จากแอปได้ พนักงานอื่นแก้บนเว็บ (`POST /api/stock-requisition/{id}/resubmit`) ดู [StockRequisitionE2eService](../../docker-php-server/project/app/Services/StockRequisitionE2eService.php)
+- **Flow 03.2** ไม่ผ่านตรวจ ไม่ตกลง หรือไม่อนุมัติ คลังต้องบันทึกคืนชุดและพนักงานรับทราบก่อนปิดคำขอ (`item_return_status` ว่างในใบเก่า) นับไม่ตรงต้องเลือกว่าเปลี่ยนรายการหรือไม่ ถ้าไม่เปลี่ยนให้นับอีกครั้งโดยไม่กลับยอดรับเข้า การเงินเห็นผู้รับเงินกับบัญชีและต้องติ๊กว่าตรวจแล้วก่อนส่งจ่าย ดู [UniformReturnService](../../docker-php-server/project/app/Services/UniformReturnService.php)
+- **Flow 04** ส่งกลับไปแก้ใบเบิกแล้วคลังรับ–จ่ายได้จนเริ่มนับใหม่ และตัดยอดใหม่ตอนนั้น การพักด้วยเหตุอื่นยังล็อกเหมือนเดิม แจ้งผู้เกี่ยวข้องเมื่อเปิด พัก หรือยกเลิกใบนับ แสดงจำนวนที่ผู้รับยืนยัน และแยกสถานะรอบันทึกบัญชี (`StockCount::statusLabel`)
+- **การตรวจสอบ** ชุดคลังผ่าน 166/166 ทดสอบหน้าจอบน Dev เฉพาะขั้นที่เปลี่ยนใน Flow 01, 03.2, 04 คิว Flow 00 และการส่งใบเบิกใหม่ในแอปผ่าน แอปตรวจชนิดข้อมูลแล้วไม่มีข้อผิดพลาดใหม่ในไฟล์ที่แก้
+- **ทำต่อ** รอคำตอบเรื่องจังหวะจ่ายผู้ขาย ผู้ทำใบขอซื้อ ผู้อนุมัติรับซื้อคืน การตรวจซ้ำหลังแก้คำขอ และการจบทันทีเมื่อนับตรง แล้วทดสอบทุก Flow ผ่านหน้าจออีกครั้ง
+
+### 2026-12-29 — SYS-17.5 (ต่อ): "ประเภทสถานที่สำรวจ" และ "แหล่งที่มาลูกค้า" เป็น catalog กลาง — ทำโดย subagent, ตรวจซ้ำโดยหลักแล้ว
+
+- **สถานะ** โค้ด+migration+เทสต์เสร็จบน branch `development` ยังไม่ขึ้น Dev/Production (deploy ต้องรัน `php artisan migrate` — เพิ่ม `general_settings.place_types`, `general_settings.lead_channels`)
+- **เหตุผล** ต่อจาก 3 catalog แรก — สองรายการนี้ยัง hardcode: `WebsiteQuoteRequest::PLACE_TYPES` (ฟอร์ม website quote / แบบสำรวจ / client picker) และ `MarketingPipelineController::CHANNEL_LABELS_TH` (ตัวกรอง+ฟอร์ม follow-up+การแสดงผลของ pipeline)
+- **จุดในโค้ด** [PlaceTypeCatalog](../../docker-php-server/project/app/Support/PlaceTypeCatalog.php) แบบ list of strings เหมือน work_days (ค่าไทยตรง ๆ ตัดว่าง/ซ้ำ/เกิน 60 สูงสุด 15) — จุดพิเศษ: เติม "อื่นๆ" sentinel กลับเสมอแม้ผู้ดูแลลบ เพราะสามฟอร์มใช้ค่านี้เป็นตัวเปิดช่องกรอกเอง · [LeadChannelCatalog](../../docker-php-server/project/app/Support/LeadChannelCatalog.php) แบบ value/label (value a-z0-9_- 2–30, สูงสุด 20, default = 8 ช่องทางเดิม) — `label()` ถอยลำดับ catalog → ชื่อไทย legacy → ค่าดิบ ทำให้ lead เก่าที่ช่องทางถูกถอดยังแสดงได้ แต่ dropdown/ตัวกรองไม่เอาค่าที่ลบกลับเข้ามาปน (จงใจ) · จุดแสดงผล 5 แห่ง (pipeline index/show ×3, clients index, ClientController) เปลี่ยนเป็น `label()`; `thaiChannelOptions()` ใช้ catalog; สอง constant เดิมทำ @deprecated เก็บไว้เป็นเอกสาร · การ์ดใหม่ 2 ใบใน general-settings (`place_types_rows` textlist / `lead_channels_rows` value+label) + blacklist `$catalogKeys`
+- **การตรวจสอบ** [PlaceTypeLeadChannelCatalogTest](../../docker-php-server/project/tests/Feature/PlaceTypeLeadChannelCatalogTest.php) 12 เทสต์ 38 assertions ผ่าน (default ตรงของเดิม, บันทึก/ล้างจากหน้าจอ, แถวเสียถูกข้าม, POST JSON ตรงถูกบล็อก, "อื่นๆ" มีเสมอ, ฟอร์ม render ค่าใหม่, label fallback, cap) · regression `(Pipeline|SiteSurvey|WorkScheduleCatalog|AccountTypeCatalog|GeneralSettings|HolidayPayTest)` 30 เคสผ่านหมด · agent พิสูจน์ baseline ชุดใหญ่ `(Pipeline|SiteSurvey|Marketing|...)` 105 เคส: ล้ม 3 = ชื่อเดิมกับก่อนแก้ (stash เทียบแล้ว) · `php -l`, `migrate`, `view:cache`, สแกนอักษรแปลกผ่านหมด
+- **ทำต่อ** ลิสต์ hardcode ที่เหลือของ 17.5: deal stage (ผูก workflow หลายจุด — ต้องออกแบบก่อน) และ requisition purposes/delivery (ทีมอีกสายแก้ไฟล์คลังต่อเนื่อง — รอของนิ่ง); หลัง deploy ให้เจ้าของตั้งรายการจริงบน Dev แล้วลองฟอร์มสำรวจ/ตัวกรอง pipeline ด้วยมือ
+
+### 2026-12-29 — SYS-05.7 ค่าจ้างเมื่อทำงานในวันหยุด (ค่าแนะนำบนสลิป + ตัวคูณตั้งได้) — ทำโดย subagent, ตรวจซ้ำโดยหลักแล้ว
+
+- **สถานะ** เสร็จบน branch `development` commit พร้อม push — เฉพาะเว็บ; ป้ายในแอปมือถือเป็นอีก repo ยังไม่ทำ (deploy ต้องรัน `php artisan migrate` — เพิ่ม `general_settings.holiday_pay_rules`)
+- **เหตุผล** เจ้าของงานสรุปสูตรเมื่อ 29 ธ.ค.: ใช้ตามกฎหมายคุ้มครองแรงงานเป็นค่า default แต่**ตั้งตัวคูณเองได้ต่อบริษัท** และให้ระบบ**เสนอค่า**ลงช่องวันนักขัตฤกษ์ของสลิปโดยยังแก้ไข/ล้างก่อนอนุมัติได้ (เดิมมีแค่ช่องกรอกมือ `pay_rolls.slip_holiday_pay` ที่ต้องนั่งคำนวณเอง)
+- **กติกาเงิน (ตรวจหลักฐานจากโค้ดจริง)**: วันหยุดที่ทำงาน**ถูกนับอยู่ในฐานค่าจ้างของงวดแล้ว** — ฝั่งยาม `SalaryData()` คิดจาก attendance ทุกแถวในช่วงงวด ฝั่งพนักงานคิดจากนาทีลงเวลาทุกแถว ไม่มีข้อยกเว้นวันหยุด → ช่องนี้จึงเป็น**ส่วนเพิ่ม** = วัน × ค่าจ้างรายวัน × (ตัวคูณ − 1) เช่น default 2 = จ่ายเพิ่มอีก 1 เท่า รวมเป็น 2 เท่าตามกฎหมาย ค่าจ้างรายวันใช้ฐานเดียวกับที่สลิปใช้อยู่ (ยาม = PayPerDay, พนักงาน = PayPerHour × 8 ชม.) ไม่มีการ lookup ใหม่
+- **จุดในโค้ด** [HolidayPayRules](../../docker-php-server/project/app/Support/HolidayPayRules.php) ตัวคูณ 3 ค่า (รายวัน 2 / OT วันหยุด 3 / พนักงานประจำ 2) clamp 0–10 ว่าง/พัง=default · [HolidayWorkCounter](../../docker-php-server/project/app/Support/HolidayWorkCounter.php) นับวันทำงานวันหยุดรายคนต่องวด (วันหยุด tenant + มี assignment/หลักฐานลงเวลา + ไม่เป็นวันหยุดตาม HolidayPolicy + ตัดวันลาอนุมัติเต็มวัน — ข้อจำกัด documented ในคลาส) · [HolidayPaySuggestion](../../docker-php-server/project/app/Services/HolidayPaySuggestion.php) `applyIfEmpty()` เติมเฉพาะสลิป creation ใหม่ที่ช่องยัง 0 ไม่ทับค่าที่บันทึก · ผูกที่ [GuardPayrollGenerationService](../../docker-php-server/project/app/Services/GuardPayrollGenerationService.php) + [UserPayrollService](../../docker-php-server/project/app/Services/UserPayrollService.php) ก่อนคิดยอดสุทธิ · การ์ด "ค่าจ้างทำงานวันหยุด" ใน general-settings (handler + blacklisted `$catalogKeys`) · หน้าแก้สลิปทั้งสองแบบแสดงคำใบ้ "ทำงาน x วันหยุด (แนะนำ ฿Y)" คำนวณตอน GET ไม่เขียน DB
+- **การตรวจสอบ** [HolidayPayTest](../../docker-php-server/project/tests/Feature/HolidayPayTest.php) 6 เทสต์ (default/clamp, บันทึก+ล้างจากหน้าจอ, POST JSON ตรงถูกบล็อก, ตัวนับนับเฉพาะวันหยุดที่ทำงานจริงตัดวันลา, pre-fill เฉพาะช่องว่างไม่ทับ, hint) · รันซ้ำโดยหลัก: ชุดใหม่+catalog ข้างเคียง 27 เคสผ่าน, regression `(Payroll|PayRoll|Slip|UserPayroll|GeneralSettings)` 13 เคสผ่าน · `php -l` + `migrate` + `view:cache` + สแกนอักษรแปลกผ่านหมด
+- **ทำต่อ** ปุ่ม HR เดิม "ใช้ค่าวันหยุดจากวันทำงาน" จะถูก disable บ่อยขึ้นเพราะสลิปใหม่มีค่าเติมแล้ว — ตัดสินใจตอน QA ว่าจะเก็บปุ่มไว้ทับค่าอัตโนมัติหรือไม่; `monthly_multiplier` ยังไม่ได้ใช้ (รอสูตรเงินเดือนรายเดือน); ป้ายค่าจ้างวันหยุดในแอปมือถือ (repo แยก); ตั้งตัวคูณจริง + ทดสอบกับข้อมูลจริงบน Dev หลัง deploy
+### 2026-12-29 — คลังตาม Draw.io ฉบับปัจจุบัน: แก้ขั้นตอนที่ผังระบุชัดใน Flow 01, 02, 03.2 และ 04
+
+- **สถานะ** แก้แล้วทั้งเว็บและแอป ขึ้น Dev แล้ว มี migration [add_warehouse_drawio_gap_columns](../../docker-php-server/project/database/migrations/2026_12_29_190000_add_warehouse_drawio_gap_columns.php) ยังไม่ขึ้น Production ส่วนจุดที่ผังไม่ชัดหรือขัดกันรอคำตอบจากเจ้าของผัง
+- **เหตุผล** ผังที่ใช้จริงคือ `Flow_E2E_แผนกคลัง_อนุพล.drawio` เทียบทีละกล่องแล้วยังต่างหลายจุด งานนี้แก้เฉพาะจุดที่ผังเขียนไว้ชัด จึงยังไม่ใช่การยืนยันว่าตรงผังทั้งหมด
+- **Flow 01** ใบเบิกเปิดหน่วยงานใหม่จากการตลาดและ Excel ไม่คิดเงินผู้ส่ง ก่อนจ่ายต้องเลือกช่องทางจัดส่ง ผู้ขอและผู้จัดทำจ่ายของใบตนเองไม่ได้ ขั้นผู้บริหารให้ผู้บริหารเท่านั้นกดไม่อนุมัติ แจ้งของขาดแล้วเตือนทั้งคลัง ผลแจ้งกลับบอกรายการและจำนวน ถ้าการเงินเคยตรวจหักเงินเดือนไว้ต้องตรวจใหม่ จุดหลักคือ [StockRequisitionE2eService](../../docker-php-server/project/app/Services/StockRequisitionE2eService.php) ซึ่งรับการแจ้งเตือนสต็อกต่ำมาจาก controller เพื่อให้เว็บและแอปเตือนเหมือนกัน
+- **Flow 02** ใบขอซื้อต้องมีเหตุผลในการจัดซื้อ ของไม่ผ่านตรวจต้องมีเหตุผล ใบรับของติดตามของค้างส่งและของไม่ผ่านจนรับครบ คลังเปิดใบรับของทดแทนได้ ใบที่พักจ่ายต้องให้จัดซื้อส่งใบแจ้งหนี้ใหม่ก่อน การเงินจึงตรวจซ้ำได้ ดู [GoodsReceiptService](../../docker-php-server/project/app/Services/GoodsReceiptService.php) และ [FinanceThreeWayMatchService](../../docker-php-server/project/app/Services/Warehouse/FinanceThreeWayMatchService.php)
+- **Flow 03.2** คำขอที่ข้อมูลไม่ครบถูกส่งกลับก่อนถึงผู้อนุมัติ ผู้แก้ราคาอนุมัติใบเดียวกันไม่ได้ ก่อนรับเข้าต้องบันทึกจำนวนที่นับได้และสภาพ การจ่ายมีสถานะ "รอยืนยันผลการจ่าย" และ "จ่ายไม่สำเร็จ" ดู [UniformReturnService](../../docker-php-server/project/app/Services/UniformReturnService.php)
+- **Flow 04** ใบตรวจนับมีเวลาตัดยอด และเริ่มระงับรับ–จ่ายตั้งแต่เวลานั้น เมื่อพบผลต่างคลังต้องแจ้งสาเหตุและจำนวนที่ขอปรับก่อนหัวหน้าคลังตรวจ ผู้สร้างใบตรวจขั้นที่ 2 ไม่ได้ ผู้อนุมัติกดไม่อนุมัติแล้วกลับไปนับใหม่ ถ้าใบเบิกผิดให้ผูกใบเบิกแล้วส่งกลับงานเบิก–จ่าย แก้แล้วต้องนับใหม่ ดู [StockCountService](../../docker-php-server/project/app/Services/StockCountService.php)
+- **การตรวจสอบ** ชุดคลังผ่าน 158/158 การตลาด V24 2/2 ลายเซ็นการเงิน 10/10 เอกสารพิมพ์ 5/5 และลิงก์แดชบอร์ด 2/2 ชุดสิทธิ์การตลาด 18 ข้อและ E2E การตลาด 1 ข้อถูกข้ามเพราะฐานทดสอบไม่มีบัญชีที่ต้องใช้ แอปตรวจชนิดข้อมูลแล้วไม่พบข้อผิดพลาดในไฟล์ที่แก้ ลองหน้าจอที่เปลี่ยนบน Dev ด้วยบัญชีทดสอบแล้วทำงานครบ รวมหน้าจ่ายของในแอป ส่วนการส่งงานใบเบิกผิดกลับแบบผูกเลขใบเบิกจริง ใบรับของทดแทน และใบเบิกหน่วยงานใหม่จากการตลาด ตรวจด้วยเทสต์อัตโนมัติเท่านั้น ยังไม่ได้ทดสอบบนโทรศัพท์จริง
+- **ทำต่อ** เมื่อได้คำตอบจากเจ้าของผัง ให้แก้จุดที่รอ แล้วทดสอบทุก Flow ผ่านหน้าจออีกครั้ง ใบเบิกเปิดหน่วยงานใหม่ที่สร้างก่อนรุ่นนี้ยังมีประเภทการคิดเงินเดิม ต้องให้เจ้าของงานตัดสินใจก่อนแก้ข้อมูล
+
+### 2026-12-29 — คลัง Flow 02 ตาม Draw.io: คนทำใบรับของยืนยันรับเองได้
+
+- **สถานะ** แก้แล้ว ไม่มี migration ยังไม่ขึ้น Production
+- **เหตุผล** Draw.io ให้คลังทำใบตรวจรับ ตรวจของ และบันทึกเข้าสต็อกต่อกันในช่องเดียว กฎที่กันผู้จัดทำทำให้คลังที่มีคนเดียวรับของไม่ได้ เจ้าของงานเลือกยึด Draw.io
+- **กฎ** ถอนการตรวจผู้จัดทำใน `confirm()` ของ [GoodsReceiptController](../../docker-php-server/project/app/Http/Controllers/GoodsReceiptController.php) ขั้นนี้เป็นการบันทึกผลตรวจ ไม่ใช่การอนุมัติ ยังต้องมีสิทธิ์ `edit goods receipt` และลายเซ็นผู้รับ ส่วนการห้ามอนุมัติเอกสารของตนเอง (WH-08) ในใบเบิก ใบขอซื้อ ใบสั่งซื้อ รับซื้อคืน และตรวจนับยังอยู่ครบ
+- **การตรวจสอบ** ชุดคลังผ่าน 146/146 เพิ่มเทสต์รับของคนเดียว และแก้ `test_h4…` กับ `test_l3_l4…` ซึ่งล้มเพราะข้อมูลค้างในฐานทดสอบและคำในเมนู ไม่ใช่เพราะระบบ
+### 2026-12-29 — SYS-02.8 บังคับ 2FA ตามตำแหน่ง (tenant ตั้งเอง) — ทำโดย subagent, ตรวจซ้ำโดยหลักแล้ว
+
+- **สถานะ** โค้ด+migration+เทสต์เสร็จบน branch `development` ยังไม่ขึ้น Dev/Production (deploy ต้องรัน `php artisan migrate` — เพิ่ม `general_settings.twofa_required_roles`)
+- **เหตุผล** ระบบเดิมให้พนักงานเปิด 2FA เองได้อย่างเดียว บริษัทกำหนดไม่ได้ว่าตำแหน่งใดต้องเปิดก่อนใช้งาน — TOR ต้องการบังคับตามตำแหน่ง และเจ้าของงานสั่งให้ทำล่วงหน้าไว้เลย จะได้เปิดใช้จากการตั้งค่าเมื่อบริษัทสรุปรายชื่อตำแหน่ง (ไม่ต้องแก้โค้ดเพิ่ม)
+- **จุดในโค้ด** [TwoFaPolicy](../../docker-php-server/project/app/Support/TwoFaPolicy.php) เก็บรายชื่อ role เป็น JSON array ใน `general_settings.twofa_required_roles` — ว่าง/พัง/ยังไม่ตั้ง = ไม่บังคับใคร (คงพฤติกรรมเดิม 2FA สมัครใจ) · [Verify2FA](../../docker-php-server/project/app/Http/Middleware/Verify2FA.php) ผู้ใช้ที่ยังไม่มี `twofa_secret` และถือ role ถูกบังคับ จะถูกพาไปหน้าตั้งค่าพร้อมข้อความแจ้ง — เว้น path `settings`, `settings/*`, `logout`, `login/otp` กัน redirect วน · การ์ด "ความปลอดภัย: ตำแหน่งที่ต้องบังคับ 2FA" ใน general-settings เป็น checkbox ของ role บริษัท (roles.parent_id = tenant หรือ 0) + hidden empty value เพื่อให้ล้างทั้งหมดได้ · handler รับเฉพาะ array (POST JSON ตรงถูก blacklist `$catalogKeys`) · หน้า settings เปิดแท็บ 2FA ให้ผู้ที่ถูกบังคับแม้ไม่มีสิทธิ์ `manage 2FA settings` (ไม่งั้นถูกเด้งมาตั้งค่ายังไงก็ปิด loop ไม่ได้) — route `setting.index`/`setting.twofa.enable` ไม่มี permission gate เดิม ตรวจแล้วว่าผู้ใช้ทั่วไปเข้าได้
+- **การตรวจสอบ** [TwoFaRequiredRoleTest](../../docker-php-server/project/tests/Feature/TwoFaRequiredRoleTest.php) 8 เทสต์ผ่าน (default ไม่บังคับ, บันทึก/ล้างจากหน้าจอ, role ถูกบังคับ→redirect ไปตั้งค่า, เข้าหน้า enroll ได้, มี secret แล้ว→ไป OTP เหมือนเดิม, ล้าง=ไม่บังคับ, POST JSON ตรงถูกบล็อก, JSON พังไม่ทำให้หน้าพัง) · regression `(TwoFa|OTP|Setting|GeneralSettings|ListSearchSort|FormReference|AccountTypeCatalog|PaymentMethodCatalog|WorkScheduleCatalog|LineAlertSeverity)` 48 เคสผ่านหมด (รันซ้ำโดยหลัก independently) · `php -l` + `migrate` + `view:cache` ผ่าน · สแกนอักษรแปลกไม่พบ
+- **ทำต่อ** พิจารณาขยาย enforcement ไปฝั่ง API มือถือ (Verify2FA ผูกกลุ่ม web เท่านั้น), ตอนบริษัทส่งรายชื่อตำแหน่งจริง: เปิดหน้า general-settings ติ๊ก + ทดสอบ login ด้วยบัญชีนั้นบน Dev, แจ้งนโยบาย 2FA ทุกแผนกก่อนเปิดจริง
+
+### 2026-12-29 — SYS-17 ต่อ 2: "วัน-เวลาทำงาน" ใบเสนอราคา/สัญญาจ้าง เป็น catalog กลาง (list of strings)
+
+- **สถานะ** โค้ด+migration+เทสต์เสร็จบน branch `development` ยังไม่ขึ้น Dev/Production (deploy ต้องรัน `php artisan migrate` — เพิ่ม `general_settings.work_days`, `general_settings.work_hours`)
+- **เหตุผล** ต่อจากชิ้นวิธีชำระเงิน — รายการวัน/เวลาทำงานที่ hardcode ใน helper ถูกใช้ทั้งใบเสนอราคาและสัญญาจ้าง จึงย้ายขึ้นมาแก้ไขเองได้
+- **จุดในโค้ด** [WorkScheduleCatalog](../../docker-php-server/project/app/Support/WorkScheduleCatalog.php) ต่างจาก catalog อื่นเพราะเก็บเป็น **JSON list of strings** (ค่าที่เลือกถูกเขียนลงเอกสารเป็นตัวอักษรตรง ๆ ไม่มี slug → ไม่ต้อง migrate ข้อมูลเก่า และเอกสารเก่ายังแสดงค่าเดิมได้) — default = ค่าเดิมทั้งชุด, `__other__` (ตัวเลือกกรอกเอง) ระบบเติมให้อัตโนมัติ, ตัดซ้ำ/ว่าง/ยาวเกิน 60, สูงสุด 15 รายการ · `quotationWorkingDayOptions()`/`quotationWorkingHoursOptions()` ใน [helper.php](../../docker-php-server/project/app/Helper/helper.php) อ่านจาก catalog แล้ว ทุกหน้าจอ (create/edit ใบเสนอราคา + ฟอร์มสัญญาจ้าง) ใช้ค่าใหม่ทันทีโดยไม่ต้องแก้ controller · การ์ด "วัน-เวลาทำงานตั้งเอง" ใน general-settings ใช้ handler `work_days_rows`/`work_hours_rows` + blacklisted และขยาย JS `data-row-template` ให้รองรับประเภท textlist (ปุ่มเพิ่มแถวไม่ต้อง hardcode name อีกต่อไป)
+- **การตรวจสอบ** [WorkScheduleCatalogTest](../../docker-php-server/project/tests/Feature/WorkScheduleCatalogTest.php) 6 เทสต์ผ่าน (default, แก้จากหน้าจอแล้วฟอร์มตาม+ล้างของเสีย, ล้าง=คืน default, JSON พังไม่ทำให้หน้าพัง, POST ตรงถูกบล็อก, cap 15) · ชุด regression `(Quotation|Contract|ThaiPdf|FormReference|PaymentMethodCatalog|WorkScheduleCatalog|ListSearchSort)` 39 เคสผ่านหมด · `php -l` + `view:cache` ผ่าน
+- **ทำต่อ** ชิ้นที่เหลือตามผลสำรวจ: purposes/delivery ของใบขอเบิกอุปกรณ์ (ระวัง — ทีมอีกสายกำลังทำ Flow 01 ที่ไฟล์เดียวกัน ให้อัปเดต branch ก่อนลงมือ), deal stage/lead channel การตลาด, place types หน้าสำรวจ
+
+### 2026-12-29 — SYS-17 ต่อ: ย้าย "วิธีชำระเงิน" จาก hardcode เป็น catalog กลาง (ชิ้นแรกของสายคลัง/การตลาด)
+
+- **สถานะ** โค้ด+migration+เทสต์เสร็จบน branch `development` ยังไม่ขึ้น Dev/Production (deploy ต้องรัน `php artisan migrate` — เพิ่มคอลัมน์ `general_settings.payment_methods`)
+- **เหตุผล** ข้อ 17.5 ของ TOR ยังค้าง catalog ของงานคลัง/การตลาดที่ hardcode อยู่ ผลสำรวจรายการที่ย้ายได้: วิธีชำระเงิน, จุดประสงค์/วิธีรับของใบขอเบิกอุปกรณ์, แหล่งที่มาจากตลาด/ขั้นตอนการขาย, ประเภทสถานที่สำรวจ, วัน-เวลาทำงานใบเสนอราคา — รอบนี้เริ่มชิ้นที่ใช้บ่อยสุดคือวิธีชำระเงินของใบแจ้งหนี้ (เดิม hardcode 4 ค่าภาษาอังกฤษใน `Invoice::$paymentMethod`)
+- **จุดในโค้ด** [PaymentMethodCatalog](../../docker-php-server/project/app/Support/PaymentMethodCatalog.php) ตามสูตร AccountTypeCatalog ทุกอย่าง (default 4 วิธี bank/cash/upi/cheque ป้ายไทย, สูงสุด 20 แถว) แต่มีเพิ่มเติม: ค่า gateway (`Bank Transfer/Stripe/Paypal/Flutterwave/Paystack`) ที่โค้ดช่องทางออนไลน์เขียนลง `payment_type` เอง **รับได้และแสดงได้เสมอ** แม้ tenant ตั้งรายการใหม่ (`acceptedValues()` + `displayLabel()`) · การ์ด "วิธีชำระเงิน" ใน general-settings + handler `payment_methods_rows` + เพิ่มใน blacklisted `$catalogKeys` · ฟอร์มชำระเงินใบแจ้งหนี้: dropdown ใช้ catalog, validate `in:` catalog+gateway, ตารางประวัติในหน้าใบแจ้งหนี้แสดงผ่าน `displayLabel` (แก้จุดเดิมที่หา key ตรง ๆ แล้ว fatal ถ้าค่าไม่อยู่ใน array) · โมดูลอื่น (withdraw/reserve) ตรวจแล้วไม่ได้ใช้ dropdown นี้
+- **การตรวจสอบ** [PaymentMethodCatalogTest](../../docker-php-server/project/tests/Feature/PaymentMethodCatalogTest.php) 7 เทสต์ผ่าน (default, แก้จากหน้าจอแล้วฟอร์มตาม, รับค่า catalog+gateway, ปฏิเสธค่าที่ไม่อยู่ในรายการ, ของเก่ายังแสดงได้, ล้าง=คืน default, POST JSON ตรงถูกบล็อก); `php -l` ครบทุกไฟล์ที่แก้; ชุด regression เอกสารการเงินคง baseline เดิม (ล้ม 3 รายการ = ของเดิมก่อนแก้ ไม่ใช่ถอยหลัง)
+- **ทำต่อ** catalog ชิ้นถัดไปตามผลสำรวจ: purposes/delivery methods ของใบขอเบิกอุปกรณ์, deal stage/lead channel การตลาด, place types หน้าสำรวจ, working day/hours ใบเสนอราคา (ใช้สูตรเดียวกันหมด); **บั๊กเดิมที่เจอระหว่างเทสต์**: `invoicePaymentStore` ตรวจ `max:` ด้วยยอดที่ผ่าน `number_format` แล้ว ทำให้เลขมีจุลภาค — rule พังกลางตัวเลข เหลือ max เท่าหลักแรก (ใบหนี้ 900 → max กลายเป็น 9) ยังไม่ได้แก้ เพราะต้องดูผลกระทบต่อฟอร์มที่ใช้อยู่จริงบน Dev — ยังหาทางที่ปลอดภัยได้ตอน QA
+
+### 2026-12-29 — คลัง Flow 01 ตาม Draw.io: เหตุผลอนุมัติ ลายเซ็นในแอป และใบส่งมอบ
+
+- **สถานะ** แก้แล้ว ขึ้น Dev พร้อม commit นี้ทั้งเว็บและแอป มี migration [add_approval_notes_to_stock_requisitions](../../docker-php-server/project/database/migrations/2026_12_29_150000_add_approval_notes_to_stock_requisitions.php) ยังไม่ขึ้น Production
+- **เหตุผล** Draw.io ให้หัวหน้าคลังบันทึกเหตุผลและลายเซ็นอิเล็กทรอนิกส์ และให้มีใบส่งมอบที่แนบใบเบิกซึ่งมีลายเซ็นผู้อนุมัติ ระบบเดิมไม่มีช่องเหตุผล ไม่มีใบส่งมอบ และแอปอนุมัติด้วยไฟล์แนบ
+- **อนุมัติ** หัวหน้าคลังต้องกรอกเหตุผลและเซ็น ทั้ง[เว็บ](../../docker-php-server/project/app/Http/Controllers/WarehouseE2eController.php)และแอป ผู้บริหารกรอกเหตุผลหรือไม่ก็ได้ เก็บใน `head_approval_note` และ `executive_approval_note` ซึ่งถูกล้างพร้อมผลอนุมัติเมื่อแก้ใบ
+- **แอป** [หน้าอนุมัติ](../../Mobile/src/Employee/controller/StockRequisition/StockRequisitionDetail.tsx)วาดลายเซ็นแล้วส่ง `POST /api/stock-requisition/manager/{id}/approve` ส่วน `upload-signed` เดิมชี้มาที่เดียวกัน แอปรุ่นเก่าที่ค้างในแคชจึงได้ข้อความให้เซ็นแทน ใบเก่าที่อนุมัติด้วยไฟล์แนบมีหมายเหตุในหน้าพิมพ์
+- **ใบส่งมอบ** `stock-requisition/{id}/delivery-note` ใช้ได้หลังอนุมัติ พิมพ์[ใบส่งมอบ](../../docker-php-server/project/resources/views/stock-requisition/partials/delivery-note-sheet.blade.php)ต่อด้วยใบเบิก จำนวนที่ส่งมอบคือยอดจ่ายสะสม และเว้นว่างก่อนจ่าย
+- **เอกสารการเงิน** ถอนข้อบังคับ CEO เซ็นก่อนอนุมัติที่เพิ่มในรายการก่อนหน้า เพราะไม่มีใน Draw.io กฎผู้เซ็นแต่ละช่อง การล็อกหลังอนุมัติ และประวัติผู้เซ็นยังใช้อยู่
+- **สิทธิ์** ถอน `approve stock requisition` จากบทบาท Purchasing (id 8) บน Dev เพราะ Draw.io ให้หัวหน้าคลังอนุมัติ [WarehousePermissionSeeder](../../docker-php-server/project/database/seeders/WarehousePermissionSeeder.php) ไม่ได้ให้สิทธิ์นี้กับบทบาทนี้อยู่แล้ว บทบาท owner manager และ CEO ยังมีสิทธิ์
+- **การตรวจสอบ** [WarehouseGoLiveFixTest](../../docker-php-server/project/tests/Feature/Warehouse/WarehouseGoLiveFixTest.php) เพิ่ม 2 tests ผ่าน และยังล้ม 2 ตัวเดิม (`test_h4…`, `test_l3_l4…`) ชุดคลังอื่น FinanceSignature MarketingAccounting และ DocumentSignaturePrint ผ่าน แอป build ผ่าน
+- **ทำต่อ** การจ่ายหลายรอบใช้ใบส่งมอบแบบยอดสะสม ยังไม่แยกใบต่อรอบ
+
+### 2026-12-29 — ลายเซ็นเอกสารการเงิน: CEO เซ็นก่อนอนุมัติ
+
+- **สถานะ** แก้แล้ว ขึ้น Dev พร้อม commit นี้ มี migration [add_signature_log_to_finance_documents](../../docker-php-server/project/database/migrations/2026_12_29_140000_add_signature_log_to_finance_documents.php) ยังไม่ขึ้น Production
+- **เหตุผล** ใบแจ้งหนี้และใบเสร็จอนุมัติได้โดยไม่มีลายเซ็น คนเดียวเซ็นได้ทุกช่อง ลบลายเซ็นหลังอนุมัติได้ และฝ่ายการเงินเซ็นใบเสร็จไม่ได้เพราะต้องมีสิทธิ์แก้ไขทั้งใบ
+- **กฎ** อยู่ใน [FinanceDocumentSignatureService](../../docker-php-server/project/app/Services/FinanceDocumentSignatureService.php) บัญชีประเภท CEO เท่านั้นที่เซ็นช่องผู้มีอำนาจลงนาม ช่องอื่นเซ็นได้โดยฝ่ายการเงินที่ดูเอกสารได้หรือผู้มีสิทธิ์แก้ไข หลังอนุมัติลายเซ็นที่มีเปลี่ยนไม่ได้ แต่ลงช่องว่างเพิ่มได้ เช่น ลูกค้าเซ็นรับภายหลัง
+- **ก่อนอนุมัติ** `assertReadyToApprove()` ใช้กับการอนุมัติเดี่ยว อนุมัติหลายใบ การเปลี่ยนสถานะในหน้าแก้ไข และการแนบไฟล์ใบลดหนี้ซึ่งอนุมัติให้อัตโนมัติ
+- **ผู้เซ็น** ชื่อและเวลาเก็บใน `signature_log` เอกสารการเงินเซ็นที่การ์ดท้ายหน้ารายละเอียด มีปุ่มลงลายเซ็นด้านบนและในหน้าพิมพ์
+- **ใบขอซื้อ** [หน้าพิมพ์](../../docker-php-server/project/resources/views/purchase-request/print.blade.php) แสดงชื่อผู้เซ็น และวันที่จาก `*_signed_at` ใบเก่าไม่มีวันที่เพราะไม่เคยเก็บ
+- **ใบเบิก** บัญชีทดสอบเช่น Test - Patrol2 ใช้กฎสายตรวจแล้ว โดยเทียบประเภทผ่าน [AccountType](../../docker-php-server/project/app/Support/AccountType.php)
+- **การตรวจสอบ** [FinanceSignatureTest](../../docker-php-server/project/tests/Feature/FinanceSignatureTest.php) ผ่าน 10 tests ชุดคลังและการตลาดที่เกี่ยวข้องผ่าน ยกเว้น `WarehouseGoLiveFixTest` 2 ตัวเดิม
+- **ทำต่อ** ยังแก้ยอดเงินหลัง CEO เซ็นได้โดยลายเซ็นไม่ถูกล้าง และเอกสารที่ค้างอนุมัติเดิมต้องรอ CEO เซ็นทุกใบ
+
+### 2026-12-29 — สายตรวจเบิกได้เฉพาะตัวเอง และเติมตำแหน่งกับสังกัดให้
+
+- **สถานะ** แก้แล้ว ไม่มี migration ขึ้น Dev พร้อม commit นี้ ยังไม่ขึ้น Production
+- **สายตรวจ** ใช้กฎเดียวกับ รปภ. ใน [StockRequisitionAccess](../../docker-php-server/project/app/Services/StockRequisitionAccess.php) เห็น แก้ ลบ และเบิกได้เฉพาะใบของตัวเอง แม้บทบาท Patrol มีสิทธิ์จัดการใบเบิก รวมถึงการนำเข้า Excel และกำหนดการหักเงินเดือนเองไม่ได้
+- **ตำแหน่งและสังกัด** รวมการค้นที่เคยซ้ำกันสามที่ไว้ใน [RequesterProfileService](../../docker-php-server/project/app/Services/RequesterProfileService.php) ใช้ทั้งเว็บ API มือถือ และการนำเข้า สังกัดมาจากสัญญา แล้วเวรวันนี้ แล้วเวรถัดไป ถ้าไม่มีใช้ฝ่ายตามประเภทบัญชี เพราะระบบไม่มีช่องเก็บฝ่ายของพนักงาน ประเภทที่ไม่รู้ฝ่ายปล่อยว่างให้กรอก
+- **ฟอร์ม** ผู้เบิกให้ตัวเองแก้ช่องที่ระบบเติมให้ไม่ได้ และเซิร์ฟเวอร์ใช้ค่าจากระบบ หน้าแก้ไขไม่เขียนทับค่าที่บันทึกไว้แล้วเมื่อผู้ดูแลเปิดดู
+- **การตรวจสอบ** [SelfServiceRequisitionTest](../../docker-php-server/project/tests/Feature/Warehouse/SelfServiceRequisitionTest.php) ผ่าน 23 tests ชุดคลังอื่นผ่าน ยกเว้น `WarehouseGoLiveFixTest` 2 ตัวเดิม
+
+### 2026-12-29 — พนักงานทุกคนเบิกอุปกรณ์ให้ตัวเองบนเว็บได้
+
+- **สถานะ** แก้แล้ว ไม่มี migration และไม่ได้เพิ่มสิทธิ์ให้บทบาทใด ขึ้น Dev พร้อม commit นี้ ยังไม่ขึ้น Production
+- **เหตุผล** รปภ. และ HR สร้างใบเบิกบนเว็บได้แต่ส่งไม่ได้ เพราะการส่งต้องมีสิทธิ์ `edit stock requisition` ส่วนพนักงานตำแหน่งอื่นไม่มีสิทธิ์สร้างเลย
+- **กฎ** รวมใน [StockRequisitionAccess](../../docker-php-server/project/app/Services/StockRequisitionAccess.php) พนักงานทุกตำแหน่งที่ไม่ใช่ลูกค้าหรือ super admin เบิกให้ตัวเอง แก้และส่งใบร่างของตัวเองได้ และเห็นเฉพาะใบที่ตัวเองเป็นผู้เบิกหรือผู้สร้าง การเห็นใบของทุกคนยังใช้ `manage stock requisition` และการเบิกแทนคนอื่นใช้ `create` หรือ `edit stock requisition` ส่วน รปภ. เห็นเฉพาะของตัวเองเสมอ
+- **หักเงินเดือน** ผู้เบิกให้ตัวเองเลือกไม่ได้ว่าจะหักหรือไม่ ระบบกำหนดจากวัตถุประสงค์เหมือน API มือถือ
+- **หน้าพิมพ์และหน้ารายละเอียด** ตรวจความเป็นเจ้าของแล้ว เดิม รปภ. ที่มีลิงก์เปิดใบของคนอื่นได้
+- **การตรวจสอบ** [SelfServiceRequisitionTest](../../docker-php-server/project/tests/Feature/Warehouse/SelfServiceRequisitionTest.php) ผ่าน 19 tests ชุดคลังอื่นผ่าน ยกเว้น `WarehouseGoLiveFixTest` 2 ตัวเดิม
+- **ทำต่อ** แอปมือถือยังเบิกได้เฉพาะ รปภ. และสายตรวจ ถ้าจะเปิดให้ตำแหน่งอื่นต้องแก้ทั้ง `canMobileRequestStock()` และเมนูในแอป
+
+### 2026-12-29 — ลายเซ็นผู้อนุมัติในหน้าพิมพ์ และกันลายเซ็นเปล่า
+
+- **สถานะ** แก้แล้ว ไม่มี migration ขึ้น Dev พร้อม commit นี้ ยังไม่ขึ้น Production
+- **หน้าพิมพ์** [ใบเบิก](../../docker-php-server/project/resources/views/stock-requisition/print.blade.php) เพิ่มช่องหัวหน้าคลังและผู้บริหารเมื่อใบนั้นผ่านขั้นดังกล่าว [ใบสั่งซื้อ](../../docker-php-server/project/resources/views/purchase-order/print.blade.php) แยกช่องหัวหน้าคลังกับผู้อนุมัติ ทั้งสองใบแสดงชื่อและวันที่อนุมัติ เดิมลายเซ็นถูกเก็บแต่ไม่ถูกพิมพ์
+- **ใบลา** [หน้าพิมพ์](../../docker-php-server/project/resources/views/leave/print.blade.php) แสดงขั้น ชื่อ ผล และเวลาจาก `review_log` ผ่าน `history()` ใน [LeaveReviewService](../../docker-php-server/project/app/Services/LeaveReviewService.php) ใบที่ไม่ได้อนุมัติผ่านระบบยังใช้ช่องเซ็นบนกระดาษเดิม
+- **ลายเซ็นเปล่า** แตะช่องเซ็นโดยไม่ลากเส้นเคยถูกบันทึกเป็นภาพเปล่า ตอนนี้ [ช่องเซ็น](../../docker-php-server/project/resources/views/partials/signature-pad-inline.blade.php) นับเมื่อมีเส้น และ service ลายเซ็นทุกตัวใช้ [SignaturePng](../../docker-php-server/project/app/Support/SignaturePng.php) ปฏิเสธภาพเปล่า รวมถึงภาพจาก API มือถือที่ใช้ service เดียวกัน
+- **นอก Git** `public/js/custom.js` (ช่องเซ็นในหน้าต่าง popup) อยู่ในโฟลเดอร์ที่ Git ไม่เก็บ แก้บน Dev แยกแล้ว ตอนขึ้นเครื่องอื่นต้องย้าย `markDirty()` จาก `start()` ไป `move()` เอง ถ้าไม่ย้าย เซิร์ฟเวอร์ยังปฏิเสธภาพเปล่าให้
+- **การตรวจสอบ** [DocumentSignaturePrintTest](../../docker-php-server/project/tests/Feature/DocumentSignaturePrintTest.php) ผ่าน 5 tests และดูหน้าพิมพ์ทั้งสามแบบใน Chrome ชุดคลัง Wave2 Wave6 Round1 และ PDF ผ่าน `WarehouseGoLiveFixTest` ล้ม 2 ตัวเดิม (`test_h4…`, `test_l3_l4…`) `HrLeaveReviewTest` และ `MarketingSignatureListAndPreviewTest` ถูกข้ามในเครื่องนี้
+- **ทำต่อ** ภาพเปล่าและไฟล์ลายเซ็นที่หายใน Dev ยังไม่ได้แก้ ต้องเซ็นใหม่ และรอกำหนดว่าใครเซ็นช่องไหนได้ในใบลา ใบลาออก ใบแจ้งหนี้ ใบเสร็จ และใบลดหนี้ ซึ่งตอนนี้ผู้มีสิทธิ์แก้ไขเซ็นได้ทุกช่อง
+
+### 2026-12-29 — หน้าแรก: เปิดใบวางบิลและใบเบิกจากรายการล่าสุดแล้ว error 500
+
+- **สถานะ** แก้แล้ว ไม่มี migration ขึ้น Dev พร้อม commit นี้ ยังไม่ขึ้น Production
+- **เหตุผล** [HomeController](../../docker-php-server/project/app/Http/Controllers/HomeController.php) ส่ง id ดิบไปที่ `invoice-new.show` (ฝ่ายการเงิน) และ `stock-requisition.show` (ฝ่ายคลัง) แต่หน้าปลายทางถอดรหัส id จึงขึ้น `The payload is invalid` ตอนนี้ส่ง id ที่เข้ารหัส
+- **การตรวจสอบ** [DashboardListLinkTest](../../docker-php-server/project/tests/Feature/DashboardListLinkTest.php) เปิดลิงก์จากหน้าแรกของทั้งสองฝ่าย ล้มกับโค้ดเดิมและผ่านกับโค้ดใหม่
+- **ทำต่อ** ลิงก์เก่าที่คัดลอกหรือบุ๊กมาร์กแบบ id ดิบยังเปิดไม่ได้ ให้เข้าจากหน้าแรกหรือหน้ารายการ
+
+### 2026-12-29 — แก้เมนูเลื่อนไม่ถึงรายการท้าย
+
+- [เมนูเว็บ](../../docker-php-server/project/resources/views/admin/menu.blade.php) บังคับให้กรอบเมนูใช้ flex แม้ธีมกำหนดทับ ให้ SimpleBar เลื่อนแนวตั้งในพื้นที่ที่เหลือและแยกการเลื่อนออกจากหน้าหลัก
+- ตรวจหน้า /guard บน Local และ Dev ที่ 1066 × 910 ด้วยล้อเมาส์จำลอง ทั้งตอนขยายและพับเห็นรายการสุดท้ายเหนือปุ่มล่าง หน้าหลักยังอยู่ที่ตำแหน่งเดิม รอบนี้ไม่ได้ตรวจจอมือถือ
+
+### 2026-12-29 — พับเมนูให้เหลือไอคอน
+
+- ปรับ [เมนูเว็บ](../../docker-php-server/project/resources/views/admin/menu.blade.php) ให้จอใหญ่ยังเลือกเมนูได้เมื่อพับ ปุ่มล่างสลับความกว้าง 260 กับ 72 พิกเซล กดหมวดเพื่อขยายและเปิดรายการย่อย
+- ตรวจ Local และ Dev ที่หน้า home ด้วย Playwright พบว่าเนื้อหาขยับตามแถบ เปิดหมวดย่อยได้ และที่ 390 พิกเซลปิดแล้วเปิดเมนูพร้อมฉากหลังได้อีกครั้ง ทดสอบมือถือด้วยการจำลองขนาดหน้าจอ
+- Dev ปรับเฉพาะส่วนเมนูเพื่อรักษางานอื่นบนเซิร์ฟเวอร์ สถานะพับไม่บันทึกข้ามการโหลดหน้า
+
+### 2026-12-29 — พับเมนูจากมุมล่าง
+
+- เพิ่มปุ่มพับใน [แถบเมนูเว็บ](../../docker-php-server/project/resources/views/admin/menu.blade.php) แยกจากส่วนเลื่อน SimpleBar เพื่อให้กดได้ตลอด เปิดกลับด้วยปุ่มเดิมที่หัวเว็บ ไม่บันทึกสถานะข้ามหน้า
+- ตรวจบนหน้า `/home` ทั้ง Local และ Dev ด้วย Chromium จอกว้าง 1400 พิกเซลพับจาก 260 เหลือ 0 แล้วเปิดกลับได้ จอจำลอง 390 พิกเซลปิดพร้อมฉากหลังและเปิดซ้ำได้ ยังไม่ได้ตรวจบนโทรศัพท์จริง
+
+### 2026-12-29 — สีเมนูด้านซ้ายของเว็บ
+
+- ปรับ [เมนูส่วนกลาง](../../docker-php-server/project/resources/views/admin/menu.blade.php) ตามภาพตัวอย่าง พื้นกรมท่า เมนูที่เลือกไล่สีน้ำเงิน เมนูย่อยเข้มขึ้น และพื้นโลโก้สีขาว ใช้กับทุกหน้าที่เรียก `admin.menu` โดยคงสิทธิ์และพฤติกรรมเมนูเดิม
+- เปิดแดชบอร์ด Local หลังล็อกอินที่ `/home` และตรวจซ้ำหลังแก้สีไอคอนจากธีมเดิม ยืนยันพื้นโลโก้ขาว เมนูกรมท่า และไอคอนรายการที่เลือกเป็นสีขาวบนพื้นน้ำเงิน
+- คอมไพล์ Blade ผ่าน ตรวจสีด้วย Chromium บนโครงเมนูจำลองที่โหลด CSS ของโครงการที่ความกว้าง 1366 และ 390 พิกเซล รวมถึงตรวจ hover และโฟกัสด้วย Tab บนจอใหญ่
+- สำรองไฟล์เมนูเดิมบน Dev และเพิ่มเฉพาะ CSS เพื่อรักษาเมนูของสาขาอื่น ตรวจหน้า /home หลังล็อกอินที่ความกว้าง 1400 พิกเซลแล้ว พื้นกรมท่า โลโก้บนพื้นขาว รายการที่เลือกไล่สีน้ำเงิน ตัวอักษรและไอคอนสีขาว ยังไม่ได้ตรวจบนโทรศัพท์จริง
+
+### 2026-12-28 — อัปเดตเอกสารพร้อมงานทุกครั้ง
+
+- นำคู่มือกลางจาก development รุ่น 35b308b มาใช้บน HR และเพิ่มกติกาใน [AGENTS.md](../../AGENTS.md) ซึ่ง [CLAUDE.md](../../CLAUDE.md) อ้างถึง
+- งานถัดไปให้ตรวจ Markdown ที่เกี่ยวข้องกับส่วนที่แก้ บันทึกผลจริงและสิ่งที่ค้างไว้ก่อนส่งงาน
+- เปลี่ยนเฉพาะเอกสาร ไม่ได้รันทดสอบแอปพลิเคชัน
+
+### 2026-12-29 — แจ้งเตือน: อ่านแล้วไม่หาย ปุ่มล้างแยก และสถานะอ่านแยกรายคน
+
+- **สถานะ** แก้แล้ว ขึ้น Dev พร้อม commit นี้ มี migration `2026_12_29_130000_create_user_notification_states_table` ให้รันก่อนวางโค้ด ยังไม่ขึ้น Production
+- **เหตุผล** กระดิ่งแสดงเฉพาะรายการที่ยังไม่อ่าน กด "อ่านทั้งหมด" จึงเหมือนล้าง กดเปิดรายการแล้วเลขไม่ลด และแจ้งเตือนบทบาทใช้สถานะอ่านร่วมกันทั้งบทบาท
+- **กฎใหม่** เปิดรายการหรือกด ✓ นับว่าอ่าน รายการยังอยู่แต่จางลง "ล้างที่อ่านแล้ว" เอาออกจากกล่องของผู้กดเท่านั้น ไม่ลบข้อมูล กล่องแสดง 20 รายการล่าสุด หน้า `marketing.notifications.all` แสดงทั้งหมดรวมที่ล้างแล้ว
+- **ข้อมูล** แจ้งเตือนรายคนยังใช้ `user_notifications.read_at` ส่วนแจ้งเตือนบทบาทเก็บใน `user_notification_states` ของแต่ละคน แถวบทบาทที่มี `read_at` จากระบบเดิมยังถือว่าอ่านแล้วสำหรับทุกคน อย่าอ่าน `read_at` ตรง ให้ใช้ `isReadBy()` หรือ [UserNotificationService](../../docker-php-server/project/app/Services/Marketing/UserNotificationService.php)
+- **ผลกระทบ** ใช้กับทุกแผนกเพราะกระดิ่งอยู่ในหัวเว็บร่วม เมื่อคนหนึ่งจัดการงานแล้ว แจ้งเตือนของคนอื่นในบทบาทเดียวกันยังค้างจนกว่าเจ้าตัวจะอ่าน
+- **การตรวจสอบ** [UserNotificationReadStateTest](../../docker-php-server/project/tests/Feature/UserNotificationReadStateTest.php) ผ่าน 3/3 และกดทุกปุ่มใน Chrome กับเซิร์ฟเวอร์ในเครื่องแล้ว ชุดการตลาดที่รันผ่าน `WarehouseGoLiveFixTest` ล้ม 2 จาก 51 (`test_h4`, `test_l3_l4`) เหมือนกันบนโค้ดก่อนแก้
+- **ทำต่อ** แก้ 2 เทสต์คลังข้างต้น
+
+### 2026-12-29 — การตลาด: ซ่อนปุ่มบันทึกผลสำรวจจากผู้ที่เปิดฟอร์มไม่ได้
+
+- **สถานะ** แก้แล้ว ไม่มี migration ขึ้น Dev พร้อม commit นี้ ยังไม่ขึ้น Production
+- **เหตุผล** กล่องงานสำรวจแสดงปุ่ม "บันทึกผลสำรวจ" และ "ดูผลที่ส่งแล้ว" ให้ฝ่ายปฏิบัติการ แต่กดแล้วได้ 403 เพราะฟอร์มเปิดได้เฉพาะสายตรวจเจ้าของงาน
+- **จุดในโค้ด** ปุ่มและหน้าฟอร์มใช้กฎเดียวกันที่ `canOpenPatrolForm()` ใน [SiteSurveyInfo](../../docker-php-server/project/app/Models/SiteSurveyInfo.php) สิทธิ์เปิดฟอร์มเหมือนเดิม
+- **การตรวจสอบ** [PatrolInboxButtonTest](../../docker-php-server/project/tests/Feature/PatrolInboxButtonTest.php) และเทสต์ใบสำรวจที่เกี่ยวข้องผ่าน
+- **ทำต่อ** ฝ่ายปฏิบัติการดูผลสำรวจได้ที่หน้าใบสำรวจของฝ่ายปฏิบัติการ (`operations.v24.surveys.show`)
+
+### 2026-12-29 — อนุมัติ: กล่องรออนุมัติ error 500 สำหรับผู้ใช้ที่ไม่ใช่เจ้าของบริษัท
+
+- **สถานะ** แก้แล้ว ไม่มี migration ขึ้น Dev พร้อม commit นี้ ยังไม่ขึ้น Production
+- **เหตุผล** `modules()` ใน [ApprovalService](../../docker-php-server/project/app/Services/ApprovalService.php) ไม่มีคีย์ `module` แต่การตรวจสิทธิ์ใช้คีย์นี้ owner และ super admin ข้ามการตรวจจึงไม่พบปัญหา ผู้ใช้อื่นเปิดกล่องหรือกดอนุมัติจากกล่องไม่ได้
+- **ผลกระทบ** ผู้ที่มีสิทธิ์อนุมัติตามโมดูล matrix หรือการมอบหมาย เริ่มใช้กล่องรวมได้จริง โมดูลใหม่ใน `modules()` ต้องใส่คีย์ `module` ให้ตรงกับชื่อคีย์หลัก
+- **การตรวจสอบ** [ApprovalInboxAuthorityTest](../../docker-php-server/project/tests/Feature/ApprovalInboxAuthorityTest.php) 4 เทสต์ ล้มกับโค้ดเดิมและผ่านกับโค้ดใหม่ ครอบคลุมสิทธิ์ matrix และการมอบหมาย ชุดการตลาดและ ThaiPdf ไม่มีเทสต์ล้ม เทสต์ HR ถูกข้ามเพราะไม่มีบัญชีทดสอบ `AuditReferenceIntegrityTest`, `HolidayPolicyTest` และ `ExampleTest` ใช้ `RefreshDatabase` เหมือนชุด Auth จึงล้าง `anupol_test` ให้สร้างฐานใหม่หลังรัน
+- **ทำต่อ** ให้ผู้มีสิทธิ์อนุมัติแต่ละแผนกลองใช้กล่องบน Dev ก่อนขึ้น Production
+
+### 2026-12-29 — การตลาด: ลายเซ็นผู้บริหารไม่ขึ้นในสัญญาที่สร้างจากใบเสนอราคา
+
+- **สถานะ** ขึ้น Dev แล้วที่ `b16bef93` ไม่มี migration ยังไม่ขึ้น Production ไฟล์เดิมและฐานข้อมูล Dev ก่อนแก้อยู่ที่ `/root/backups/dev-pre-b16bef93`
+- **เหตุผล** `createContractFromQuotation` ใส่คำว่า "ผู้มีอำนาจลงนาม" แทนชื่อผู้ลงนาม แต่ตอนผู้บริหารอนุมัติ ระบบประทับเฉพาะเมื่อชื่อว่างหรือตรงกับผู้อนุมัติ จึงไม่ประทับลายเซ็น
+- **กฎใหม่** `stamp()` ใน [ApproverSignatureService](../../docker-php-server/project/app/Services/Marketing/ApproverSignatureService.php) ถือว่าคำนี้คือยังไม่ระบุชื่อ จึงประทับลายเซ็นและใส่ชื่อผู้อนุมัติแทน สัญญาที่ระบุชื่อคนอื่นยังไม่ประทับเหมือนเดิม
+- **ข้อมูลบน Dev** ประทับลายเซ็นผู้บริหารย้อนหลังให้สัญญาที่อนุมัติแล้ว 9 ฉบับ (id 88–94, 96, 104) ด้วยลายเซ็นของผู้ที่อนุมัติ และเปลี่ยนชื่อผู้ลงนามเป็นชื่อผู้นั้น ไม่ได้สร้างหรือแก้ไฟล์ PDF
+- **การตรวจสอบ** เทสต์ใหม่ใน [MarketingSignatureListAndPreviewTest](../../docker-php-server/project/tests/Feature/MarketingSignatureListAndPreviewTest.php) ล้มกับโค้ดเดิมและผ่านกับโค้ดใหม่ บนโค้ดล่าสุดชุดนี้ผ่าน 11 จาก 13 โดยใช้บัญชีชั่วคราวที่ rollback แล้ว ตัวที่ล้มคือเทสต์ดาวน์โหลดไฟล์แนบ (ได้ 403 เพราะ route ใช้ middleware `signed` แต่เทสต์ยังเรียกลิงก์ธรรมดา) และเทสต์ที่ไม่มีบัญชีบทบาทที่ต้องใช้ ชุด Marketing, SiteSurvey และ ThaiPdf ไม่มีเทสต์ล้ม แต่ข้าม 32 จาก 99 เพราะไม่มีบัญชี `test.*` บน Dev ส่วนลายเซ็นของหน้าพิมพ์ทั้ง 9 ฉบับมีรูปแล้ว และเปิดรูปของสัญญา 104 ผ่านเว็บได้ 200 ยังไม่ได้ล็อกอินดูหน้าจอจริง
+- **ทำต่อ** ปรับเทสต์ดาวน์โหลดไฟล์แนบให้ใช้ signed URL เมื่อขึ้น Production ให้ตรวจสัญญาที่อนุมัติแล้วแต่ `contractor_signature` ว่าง เพราะโค้ดใหม่ไม่ประทับย้อนหลัง
+### 2026-12-29 — SYS-01: ฟอร์มเอกสารตรวจการอ้างอิงข้ามบริษัท (ใบแจ้งหนี้/ใบเสนอราคา/ใบเสร็จรับเงิน)
+
+- **สถานะ** โค้ด+เทสต์เสร็จบน branch `development` ยังไม่ขึ้น Dev/Production — ไม่มี migration
+- **เหตุผล** ช่องว่างจริงที่ตรวจพบ: ฟอร์มรับ id ของลูกค้า/ไซต์/เอกสารมาแบบไม่กรองว่าเป็นของบริษัทตัวเอง — คนรู้ id บริษัทอื่น (แม้ encrypt แล้ว) แทรกอ้างอิงข้าม tenant ได้ และ `destroy` ของใบแจ้งหนี้เดิมลบรายการย่อย/การชำระเงินของ tenant อื่นทิ้งก่อนเช็คความเป็นเจ้าของ
+- **จุดในโค้ด** [InvoiceController](../../docker-php-server/project/app/Http/Controllers/InvoiceController.php): helper ใหม่ `validatedInvoiceForm` ผูกกับ store+update — ลูกค้าต้องอยู่ในรายชื่อ Client ของบริษัทนี้ (ไม่พบ = เด้งกลับพร้อมข้อความบอกช่อง "ลูกค้า") และ site ที่เลือกต้องเป็นของลูกค้ารายนั้นจริง · ทุกจุด `Invoice::`/`InvoicePayment::` ที่รับ id จาก URL ถูกเติม `where('parent_id', parentId())` (show/edit/update/destroy/ช่องชำระเงิน invoicePaymentCreate-Store-Destroy) · destroy แก้ลำดับใหม่: ไม่เจอเอกสารของบริษัทตัวเอง → ไม่ลบ invoice_items/InvoicePayment ก่อน · [QuotationController](../../docker-php-server/project/app/Http/Controllers/QuotationController.php): lookup ลูกค้ากรอง `type=client` + parent (ข้ามบริษัท → client_id=0 ไม่ผูก), ทุก findOrFail ของ Quotation scope parent แล้ว · [ReceiptService](../../docker-php-server/project/app/Services/ReceiptService.php) `validateStore`: `client_id`/`invoice_new_id`/`groups.*.invoice_new_id` เปลี่ยนจาก exists เปล่า ๆ เป็น `Rule::exists(...)->where('parent_id', ...)` (update เรียก validateStore เดียวกันจึงได้ผลตาม) — ฟอร์มเงินมัดจำตรวจแล้วว่าถูกต้องอยู่เดิม
+- **การตรวจสอบ** [FormReferenceValidationTest](../../docker-php-server/project/tests/Feature/FormReferenceValidationTest.php) 7 เทสต์ผ่าน (ปฏิเสธลูกค้าข้ามบริษัทโดยไม่บันทึก, ปฏิเสธไซต์ที่ไม่ใช่ของลูกค้า, ของตัวเองบันทึกได้ตามเดิม, เปิด/แก้/ลบข้ามบริษัทไม่สำเร็จและข้อมูลเดิมครบ, ใบเสร็จรับเงินปฏิเสธ reference ข้ามบริษัททีละช่อง, ของตัวเองยังผ่าน, ใบเสนอราคาไม่ผูกลูกค้าข้ามบริษัท); `php -l` + `view:cache` ผ่าน; รันชุด `(ThaiPdf|Marketing|Invoice|Quotation|Receipt|FormReference)` 110 เคส — ล้มเหลว 3 รายการตรงกับ baseline ก่อนแก้เป๊ะ (MarketingAccounting 2 + MarketingV24Workflow 1 เป็นปัญหาเดิมของ seeder/ลำดับเทสต์ ไม่ใช่ถอยหลัง)
+- **ทำต่อ** โมดูลอื่นที่รับ id ผ่านฟอร์ม (งานคลัง/การตลาดระหว่างควบรวม) ใช้สูตรเดียวกันตอนตรวจรอบ QA บน Dev และเพิ่มเคสนี้ในแผน UAT ของ owner
+
+### 2026-12-29 — SYS-17: เพิ่ม catalog "ประเภทบัญชี" ใช้จริงในฟอร์มค่าใช้จ่าย (+กัน cross-tenant ที่ expense)
+
+- **สถานะ** โค้ด+migration+เทสต์เสร็จบน branch `development` ยังไม่ขึ้น Dev/Production (`php artisan migrate` — เพิ่ม `general_settings.account_types` และ `expenses.account_type`)
+- **เหตุผล** รายการตัวอย่างใน TOR SYS-17 เหลือ "ประเภทบัญชี" รายการเดียวที่ยังไม่มีหน้าจอจัดการ (ธนาคาร/ประเภทลา/ประเภทเอกสาร/จังหวัดมีแล้ว — ตามที่ทดสอบผ่าน SYS-17.1) จึงทำให้ครบตามเกณฑ์ข้อ 1
+- **จุดในโค้ด** [AccountTypeCatalog](../../docker-php-server/project/app/Support/AccountTypeCatalog.php) ทำตามแบบ LeaveTypeCatalog ทุกอย่าง (default 5 ชนิด, value a-z0-9_- 2–30, สูงสุด 20 แถว, ค่าพัง/ว่าง = คืน default) · การ์ด "ประเภทบัญชี (Account Types)" ในหน้า general-settings ใช้ handler `account_types_rows` เดิมของ [GeneralSettingsController](../../docker-php-server/project/app/Http/Controllers/GeneralSettingsController.php) และเพิ่มคอลัมน์ JSON ทั้งสองตัว (account_types, line_alert_levels) เข้า blacklist กัน POST ตรงลง DB · ฟอร์ม create/edit ของค่าใช้จ่ายมี dropdown ประเภทบัญชี และ validate `in:` ค่า catalog ของ tenant นั้น · ตาราง expenses แสดง label ปัจจุบัน — ค่าที่ถูกลบไปแล้วยังแสดงเป็น value เดิมไม่พัง
+- **security ที่แก้ไปด้วย** `edit`/`update` ใน [ExpenseController](../../docker-php-server/project/app/Http/Controllers/ExpenseController.php) เดิมหา record ด้วย id ที่ decrypt แล้ว**ไม่กรอง parent_id** (รู้ id ของ tenant อื่นก็แก้ข้ามบริษัทได้ — `destroy` กรองอยู่แล้ว) แก้เป็น scope ทุกจุดแล้วมีเทสต์ record ต่าง parent ทำไม่ได้ (404)
+- **การตรวจสอบ** [AccountTypeCatalogTest](../../docker-php-server/project/tests/Feature/AccountTypeCatalogTest.php) 6 เทสต์ผ่าน (default, แก้จากหน้าจอแล้วฟอร์มใช้ค่าใหม่ทันที, ปฏิเสธค่าไม่อยู่ใน catalog, ลบแล้วยังแสดงของเก่า, ล้าง=คืน default, POST JSON ตรงถูกบล็อก); `php -l` + `view:cache` ผ่าน
+- **ทำต่อ** catalog แผนกอื่นที่ยัง hardcode (ตาม SYS-17.5 — งานคลัง/การตลาดอยู่ระหว่างควบรวมสายพัฒนา), เจ้าของตรวจบน Dev หลัง deploy
+
+### 2026-12-29 — SYS-08: ส่งออกพิกัดจุดตรวจสายตรวจเป็นไฟล์แยก นำเข้ากลับได้ตรง (round-trip)
+
+- **สถานะ** โค้ด+เทสต์เสร็จบน branch `development` ยังไม่ขึ้น Dev/Production ไม่มี migration — ส่วนสำรองอัตโนมัติรายวัน/30 วัน/RPO-RTO เป็นงานโครงสร้างบนเซิร์ฟเวอร์ (อยู่ในแผนขั้น deploy แยก)
+- **เหตุผล** เกณฑ์ SYS-08 ต้องการฟังก์ชันส่งออก/นำเข้าข้อมูลสำรองของพิกัดจุดตรวจแยกต่างหาก จากของเดิมมีเพียง "นำเข้า + เทมเพลต" จึงเติมฝั่งส่งออกให้ครบรอบ
+- **จุดในโค้ด** [CheckInLocationExport](../../docker-php-server/project/app/Exports/CheckInLocationExport.php) เขียนไฟล์ xlsx ด้วยหัวคอลัมน์เดียวกับเทมเพลตนำเข้าทุกตัว (ชื่อ/คำอธิบาย/ละติจูด/ลองจิจูด/รัศมี/สถานะ/ลำดับ/อีเมลมอบหมาย-ผู้รับผิดชอบ-หัวหน้าชุด-รองหัวหน้าชุด) · `export` ใน [CheckInLocationController](../../docker-php-server/project/app/Http/Controllers/CheckInLocationController.php) scope ตาม tenant ปัจจุบัน + สิทธิ์ `manage check-in location` เดิม · route ใหม่ `check-in-location.export` + ปุ่ม "ส่งออกพิกัดจุดตรวจ" ในหน้าจุดตรวจ
+- **ผลกระทบต่อข้อมูล** พิกัดเขียนเป็นทศนิยม 8 ตำแหน่ง (ตรงกับ cast ของคอลัมน์) สถานะแปลงเป็นคำ 'ใช้งาน/ไม่ใช้งาน' ที่ import parser รับได้ — ไฟล์ที่ส่งออกจึง import ผ่าน [CheckInLocationImportService](../../docker-php-server/project/app/Services/CheckInLocationImportService.php) กลับเข้า tenant อื่นได้ทันที (การจับคู่อื่น ๆ ใช้ email เช่นเดิม)
+- **การตรวจสอบ** [CheckInLocationExportImportTest](../../docker-php-server/project/tests/Feature/CheckInLocationExportImportTest.php): ไฟล์ที่ส่งออก import เข้า parent ใหม่ได้ created_count=1 และค่า lat/lng/radius/sort/is_active/instruction ตรงต้นฉบับทุกฟิลด์, ผู้ใช้ไม่มีสิทธิ์ถูกปฏิเสธ — ผ่าน 2 เทสต์; ชุด patrol/spot-check/document/line ที่เกี่ยวข้อง 23 เทสต์ไม่ถอยหลัง; view:cache ผ่าน
+- **ทำต่อ** บนเซิร์ฟเวอร์: ตั้ง cron สำรอง DB+storage แยกพื้นที่เข้ารหัส ≥30 วัน (ยังไม่มีในโค้ด — เป็นงาน deploy), ทดสอบกู้คืนจริง 1 ครั้งก่อนส่งมอบตามเกณฑ์ข้อ 2
+
+### 2026-12-29 — SYS-12: ศูนย์เอกสารเก็บประวัติเวอร์ชันไฟล์และประวัติการเข้าถึงรายไฟล์
+
+- **สถานะ** โค้ด+migration+เทสต์เสร็จบน branch `development` ยังไม่ขึ้น Dev/Production (deploy ต้องรัน `php artisan migrate` — เพิ่ม 2 ตาราง)
+- **เหตุผล** เกณฑ์ SYS-12 ข้อ "เก็บเวอร์ชันและประวัติการเข้าถึง" ยังขาด — เดิมศูนย์เอกสารรวมไฟล์และให้ดาวน์โหลดผ่านลิงก์หมดอายุแล้ว แต่ไฟล์ที่ถูกแทนที่ด้วยการอัปโหลดใหม่จะหายไป และไม่มีบันทึกว่าใครดาวน์โหลดไฟล์ใดเมื่อไหร่
+- **สิ่งที่เพิ่ม** ตาราง `document_file_versions` (สำเนาเวอร์ชันเก่า + ผู้แทนที่ + เวลา) และ `document_access_logs` (ผู้ใช้/ไฟล์/เวลา/IP) · [DocumentFileHistory](../../docker-php-server/project/app/Support/DocumentFileHistory.php) ผูก hook บน `saved` event ของโมเดลในทะเบียน [DocumentCenterRegistry](../../docker-php-server/project/app/Support/DocumentCenterRegistry.php) — เมื่อคอลัมน์ไฟล์ถูกเปลี่ยนจะสำเนาไฟล์เดิมไป `storage/app/public/document-versions/{โมดูล}/{record}/{คอลัมน์}/` (อยู่ในดิสก์ public จึงรวมในชุดสำรองข้อมูลเดิม) และบันทึกแถวเวอร์ชัน · ทุกการดาวน์โหลดจากศูนย์เอกสารผ่าน [DocumentCenterController](../../docker-php-server/project/app/Http/Controllers/DocumentCenterController.php) จะถูก log · หน้าใหม่ signed route `documents.history` แสดงประวัติเวอร์ชัน + ประวัติการเข้าถึง และ `documents.version-download` สำหรับดึงไฟล์เก่ากลับ (ตรวจสิทธิ์ per-module เช่นเดิม) ปุ่ม "ประวัติ" เพิ่มในตารางหน้าศูนย์เอกสาร
+- **ข้อจำกัดที่ยอมรับ** ไฟล์ที่ค้างในทะเบียนปัจจุบันมี 3 โมดูล (ใบลา / ใบเบิกเงินลงนาม / สัญญาจ้าง) — โมดูลอื่นจะเข้าระบบเองเมื่อเพิ่มในทะเบียน · ถ้า controller ต้นทางลบไฟล์เก่าทิ้งก่อนบันทึก จะเก็บได้เฉพาะ record โดยไม่มีสำเนา (หน้าจอแสดง "ไม่เก็บสำเนา")
+- **กับดักที่เจอ** การ register listener บน model event ผูกกับ event dispatcher ของแอปแต่ละ-instance — ใช้ flag "เคย register แล้ว" แบบ static ทำให้ listener หายในแอปถัดไป (เทสต์ล้มเป็นหย่อม) แก้เป็นจำ instance ของ dispatcher แทน
+- **การตรวจสอบ** [DocumentFileHistoryTest](../../docker-php-server/project/tests/Feature/DocumentFileHistoryTest.php) 7 เทสต์ผ่าน (แทนที่ไฟล์→มีสำเนา+content ตรง, อัปโหลดครั้งแรก→ไม่มีเวอร์ชัน, ดาวน์โหลด→มี log, หน้าประวัติ, ลิงก์ไม่ signed→403, ข้าม tenant→ถูกปฏิเสธ, ดาวน์โหลดเวอร์ชัน) และรันชุด document/leave/line 46 เคสไม่ถอยหลัง; เพิ่มคำแปลไทย 10 คีย์ใน thai.json
+- **ทำต่อ** ตัดสินใจนโยบายเก็บรักษา (เช่น จำนวนเวอร์ชันสูงสุดต่อไฟล์และอายุคงไว้) ตอน QA บน Dev, ผูก UI นี้กับหน้ารายละเอียดเอกสารของรายโมดูลถ้าต้องการ
+
+### 2026-12-29 — SYS-15: ตั้งระดับขั้นต่ำของ LINE แจ้งเตือนต่อประเภทงานได้
+
+- **สถานะ** โค้ด+migration+เทสต์เสร็จบน branch `development` ยังไม่ขึ้น Dev/Production (deploy ต้องรัน `php artisan migrate` ก่อน เพราะเพิ่มคอลัมน์ใหม่)
+- **เหตุผล** เกณฑ์ SYS-15 ให้แยกระดับความสำคัญของผู้รับได้ ไม่ใช่จำกัดแค่โควตารายเดือนที่ทำไว้ก่อน ข้อความสำคัญจริง (เช่น เหตุฉุกเฉิน) เคยจมอยู่ในข้อความย่อย — รอบนี้ตั้งขั้นต่ำต่อประเภทงานได้
+- **การออกแบบ** [LineAlertLevels](../../docker-php-server/project/app/Support/LineAlertLevels.php) กำหนด 7 หมวดงานพร้อมระดับของข้อความ (เหตุฉุกเฉิน=สูง / มาสาย-ขาดงาน, ใบลารออนุมัติ, งานรออนุมัติ=ปานกลาง / วันหยุด, ใบสมัครงาน, เตือนตารางงาน=ต่ำ) ค่าขั้นต่ำราย tenant เก็บใน `general_settings.line_alert_levels` (JSON, migration `2026_12_29_130000`) ค่ากลางระบบ (parent 0) ใช้เป็นฐาน แล้ว tenant ทับรายหมวด
+- **จุดในโค้ด** กรองที่ปลายทางส่ง [LineMessagingService](../../docker-php-server/project/app/Services/LineMessagingService.php) ทั้งสามฟังก์ชัน — ต่ำกว่าขั้นจะไม่เรียก API ของ LINE และบันทึก `blocked=true` ลง `line_message_logs` เป็นหลักฐาน (source ลงท้าย `หมวด:below-minimum`) เห็นในการ์ด "รายการที่ถูกหยุดส่งล่าสุด" ของหน้า line-budget จุดที่ส่งถูกติดหมวด: Incident (web+api), JobApplication (web+api), คำสั่ง cron มาสาย/ขาดงาน, วันหยุด, เตือนตารางงาน, ใบลารออนุมัติ — ส่วน**ข้อความส่วนตัวถึงเจ้าของเรื่อง** (ผลอนุมัติใบลา, การมอบกะ) และหมวดที่ไม่รู้จัก**ไม่ถูกกรอง**เพื่อให้ข่าวสารสำคัญถึงตัวเสมอ หน้าจอตั้งค่าอยู่ที่การ์ดใหม่ในหน้า line-budget (`POST line-budget/alert-levels`, super admin ตั้งค่ากลางทั้งระบบได้)
+- **การตรวจสอบ** `php -l` ผ่านทุกไฟล์, `view:cache` ผ่าน, เพิ่ม [LineAlertSeverityTest](../../docker-php-server/project/tests/Feature/LineAlertSeverityTest.php) 7 เทสต์ผ่านหมด (ต่ำกว่าขั้น=ไม่ส่ง+มี log, ผ่านขั้น=ส่งปกติ, ไม่ติดหมวด=ส่งเสมอ, บันทึกค่าและปฏิเสธค่าเกินขอบเขต, หน้าจอแสดงตาราง) และรันชุดที่เกี่ยวข้อง (incident/leave/line/pdf) 36 เคสไม่ถอยหลัง
+- **ทำต่อ** migrate บน Dev แล้วลองส่งจริงกับ OA, ขยายรายการหมวดเมื่อมีข้อความประเภทอื่นเพิ่ม, ผูกหน้าจอ General Settings ถ้าต้องการรวมกับที่ตั้งอื่น
+
+### 2026-12-29 — SYS-06: ติดค้นหาและเรียงลำดับฝั่งเซิร์ฟเวอร์ให้รายการหลักที่เหลือ 4 ตาราง
+
+- **สถานะ** โค้ดและเทสต์เสร็จบน branch `development` ยังไม่ขึ้น Dev/Production ไม่มี migration
+- **เหตุผล** เกณฑ์ SYS-06 ให้ค้นหาและเรียงลำดับได้ทั้งข้อมูล ไม่ใช่เฉพาะแถวในหน้าที่แสดงอยู่ งานชุดก่อนติดไว้หลายตาราง รอบนี้เพิ่มตารางหลักที่เหลือ: ใบวางบิล (invoice) ใบเสนอราคา (quotation) ศูนย์ยกเลิก (void-manage) และเงินสำรองจ่าย (reserve-money) ใช้ `applyListSearchSort` ใน [helper.php](../../docker-php-server/project/app/Helper/helper.php) ร่วมกับ partial `list-search-form` และ `sortable-th` เช่นเดียวกับตารางที่ทำไว้ก่อน
+- **จุดในโค้ด** [InvoiceController](../../docker-php-server/project/app/Http/Controllers/InvoiceController.php) ค้นเลขที่/หมายเหตุ/ชื่อลูกค้า เรียง id เลขที่ วันวางบิล วันครบกำหนด · [QuotationController](../../docker-php-server/project/app/Http/Controllers/QuotationController.php) หน้านี้มีการค้นหาด้วย `q` อยู่แล้วจึงเพิ่มเฉพาะการเรียงฝั่งเซิร์ฟเวอร์ · [VoidManageController](../../docker-php-server/project/app/Http/Controllers/VoidManageController.php) ตรวจด้วย Schema ว่าตารางของโมดูลนั้นมีคอลัมน์ชื่อใด แล้วให้ค้นและเรียงตามคอลัมน์นั้น · [ReserveMoneyController](../../docker-php-server/project/app/Http/Controllers/ReserveMoneyController.php) ส่ง Request ต่อถึง [ReserveMoneyRepository](../../docker-php-server/project/app/Repositories/ReserveMoneyRepository.php) ค้นชื่อผู้ขอ เลขบัญชี ชื่อบัญชี
+- **บั๊กที่เจอจากเทสต์** VoidManageController เคยส่งรายการคอลัมน์เป็น list เข้า `applyListSearchSort` ทำให้ชื่อคอลัมน์กลายเป็น `0`,`1`,`2` ใน SQL แก้เป็น map คอลัมน์=>true แล้วมีเทสต์คุม
+- **การตรวจสอบ** เพิ่ม [ListSearchSortTest](../../docker-php-server/project/tests/Feature/ListSearchSortTest.php) 6 เทสต์ผ่านหมด (คัดครบทุกหน้า, เรียง asc/desc, คอลัมน์ต้องห้ามไม่หลุดลง SQL, ค้นหาในศูนย์ยกเลิก) และแก้ [ThaiPdfDocumentsTest](../../docker-php-server/project/tests/Feature/ThaiPdfDocumentsTest.php) ที่รันเดี่ยวแล้วล้ม 302 — เพราะ `pdf()` เริ่มตรวจสิทธิ์ตั้งแต่ `bd94722b` แต่ฐานข้อมูลทดสอบเปล่าไม่มีสิทธิ์นั้น (เครื่องจริงได้จาก seeder) จึงเพิ่มสิทธิ์เฉพาะในเทสต์ ผ่าน 7/7; ชุดเทสต์เป้าหมาย 110 เคส เหลือล้มเหลว 2 รายการตรงกับของเดิมบน branch ก่อนแก้ (กลุ่ม seeding/order ของ MarketingAccountingControlsAndAutofillTest) ไม่ใช่ถอยหลัง
+- **ทำต่อ** ตารางยาวที่เหลือ (ลูกค้า สัญญา ใบเสร็จ ใบเบิกเงิน) ยังไม่เข้ารูปแบบเดียวกัน, ขึ้น Dev แล้วลองด้วยข้อมูลจริง (ฐานใหญ่อาจต้องดู index), อย่าลืม `view:clear` หลัง sync ตามกับดักที่บันทึกไว้
+
 ### 2026-12-29 — deploy: ขึ้น Dev (port 8080) ที่โค้ด merge `2a5f17c` ทั้งเว็บและแอปมือถือ
 
 - **สถานะ** Dev รันโค้ด merge แล้ว (โค้ดใน `/root/anupolsecurity-dev/docker-php-server/project` เป็น bind-mount เข้า container `anupolsecurity-dev` ตรง ๆ) push `development` ขึ้น GitHub ที่ `2a5f17c` แล้ว ยังไม่ขึ้น Production

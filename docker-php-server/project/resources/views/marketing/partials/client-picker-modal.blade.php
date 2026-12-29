@@ -1,5 +1,5 @@
 @php
-    $placeTypeOptions = \App\Models\WebsiteQuoteRequest::PLACE_TYPES;
+    $placeTypeOptions = \App\Support\PlaceTypeCatalog::options();
     $leadStatusOptions = \App\Models\WebsiteQuoteRequest::STATUSES;
     $pickerApiUrl = route('marketing.v24.api.client-picker');
 @endphp

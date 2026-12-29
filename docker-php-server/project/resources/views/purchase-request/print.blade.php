@@ -95,6 +95,10 @@
                         <span class="paper-label">{{ __('ภาษีมูลค่าเพิ่ม (VAT)') }}</span>
                         <div class="paper-input fixed-medium">{{ $pr->is_vat_applicable ? __('มี VAT') : __('ไม่มี VAT') }}@if ($pr->is_vat_applicable) ({{ number_format((float) config('vat.rate', 0.07) * 100, 0) }}%)@endif</div>
                     </div>
+                    <div class="paper-row">
+                        <span class="paper-label">{{ __('เหตุผลในการจัดซื้อ') }}</span>
+                        <div class="paper-input">{{ $pr->purchase_reason ?: '-' }}</div>
+                    </div>
 
                     <table class="table table-bordered mt-3" style="font-size: 12px;">
                         <thead>
@@ -159,14 +163,14 @@
                                 <td class="text-center signature-cell-name">@if ($src = $sigSrc($pr->approver_signature))<img src="{{ $src }}" alt="" style="max-height: 56px; max-width: 100%;">@else&nbsp;@endif</td>
                             </tr>
                             <tr class="signature-row">
-                                <td class="text-center signature-cell">{{ $pr->requester_name ?? $pr->requester?->name ?? '' }}</td>
-                                <td class="text-center signature-cell">&nbsp;</td>
-                                <td class="text-center signature-cell">&nbsp;</td>
+                                <td class="text-center signature-cell">{{ ($pr->preparer_signature ? $pr->preparerSigner?->name : null) ?? $pr->requester_name ?? $pr->requester?->name ?? '' }}</td>
+                                <td class="text-center signature-cell">{{ $pr->reviewer_signature ? $pr->reviewerSigner?->name : '' }}&nbsp;</td>
+                                <td class="text-center signature-cell">{{ $pr->approver_signature ? $pr->approverSigner?->name : '' }}&nbsp;</td>
                             </tr>
                             <tr>
-                                <td class="text-center signature-date">{{ __('วันที่') }}....................</td>
-                                <td class="text-center signature-date">{{ __('วันที่') }}....................</td>
-                                <td class="text-center signature-date">{{ __('วันที่') }}....................</td>
+                                @foreach (['preparer', 'reviewer', 'approver'] as $slot)
+                                    <td class="text-center signature-date">{{ __('วันที่') }} {{ $pr->{$slot . '_signature'} && $pr->{$slot . '_signed_at'} ? btDate($pr->{$slot . '_signed_at'}) : '....................' }}</td>
+                                @endforeach
                             </tr>
                         </tbody>
                     </table>

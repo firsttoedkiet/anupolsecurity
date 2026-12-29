@@ -418,6 +418,7 @@ function App() {
             <Route path="/driver/day-off/edit/:id" element={<DayOffForm />} />
             <Route path="/driver/stock-requisition/history" element={<StockRequisitionHistory />} />
             <Route path="/driver/stock-requisition/form" element={<StockRequisitionForm />} />
+            <Route path="/driver/stock-requisition/edit/:id" element={<StockRequisitionForm />} />
             <Route path="/driver/stock-requisition/:id" element={<StockRequisitionDetail />} />
             <Route path="/driver/payroll/history" element={<PayrollHistory />} />
             <Route path="/driver/payroll/:id" element={<PayrollDetail />} />

@@ -88,6 +88,16 @@ class PurchaseOrder extends Model
         return $this->belongsTo(PurchaseRequest::class);
     }
 
+    public function headApprover()
+    {
+        return $this->belongsTo(User::class, 'head_approved_by');
+    }
+
+    public function executiveApprover()
+    {
+        return $this->belongsTo(User::class, 'executive_approved_by');
+    }
+
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');

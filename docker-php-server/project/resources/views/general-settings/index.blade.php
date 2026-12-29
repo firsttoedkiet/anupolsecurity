@@ -171,6 +171,41 @@
         <div class="col-sm-12">
             <div class="card">
                 <div class="card-header">
+                    <h5>{{ __('ค่าจ้างทำงานวันหยุด') }}</h5>
+                    <small class="text-muted">{{ __('ตัวคูณที่ใช้เสนอค่าจ้างเมื่อพนักงานทำงานในวันหยุด — ค่าเริ่มต้นตามกฎหมายคุ้มครองแรงงาน ทำงานวันหยุดได้ค่าจ้าง 2 เท่า, OT วันหยุด 3 เท่า, พนักงานเงินเดือนประจำ 2 เท่า · ล้างช่องทั้งหมด = คืนค่าเริ่มต้น · ระบบเสนอเป็นค่าแนะนำบนสลิปและแก้ยอดเองได้เสมอ') }}</small>
+                </div>
+                <div class="card-body">
+                    @php
+                        $holidayPayRules = \App\Support\HolidayPayRules::get((int) parentId());
+                    @endphp
+                    <div class="row g-3">
+                        <div class="form-group col-md-4">
+                            <label class="form-label" for="holiday-pay-daily">{{ __('ตัวคูณค่าจ้างรายวันวันหยุด') }}</label>
+                            <input type="number" step="0.01" min="0" max="10" class="form-control"
+                                id="holiday-pay-daily" name="holiday_pay_rules[daily_multiplier]"
+                                value="{{ number_format((float) $holidayPayRules['daily_multiplier'], 2, '.', '') }}">
+                        </div>
+                        <div class="form-group col-md-4">
+                            <label class="form-label" for="holiday-pay-ot">{{ __('ตัวคูณ OT วันหยุด') }}</label>
+                            <input type="number" step="0.01" min="0" max="10" class="form-control"
+                                id="holiday-pay-ot" name="holiday_pay_rules[holiday_ot_multiplier]"
+                                value="{{ number_format((float) $holidayPayRules['holiday_ot_multiplier'], 2, '.', '') }}">
+                        </div>
+                        <div class="form-group col-md-4">
+                            <label class="form-label" for="holiday-pay-monthly">{{ __('ตัวคูณพนักงานประจำ') }}</label>
+                            <input type="number" step="0.01" min="0" max="10" class="form-control"
+                                id="holiday-pay-monthly" name="holiday_pay_rules[monthly_multiplier]"
+                                value="{{ number_format((float) $holidayPayRules['monthly_multiplier'], 2, '.', '') }}">
+                        </div>
+                    </div>
+                    <small class="text-muted d-block mt-2">{{ __('ตัวคูณพนักงานประจำเก็บไว้สำหรับกฎค่าจ้างรายเดือน ส่วนสลิปที่คิดจากวัน/ชั่วโมงทำงานจริงใช้ตัวคูณรายวัน (จ่ายส่วนเพิ่มจากฐานที่จ่ายในงวดแล้ว)') }}</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-12">
+            <div class="card">
+                <div class="card-header">
                     <h5>{{ __('การตั้งค่าเวลาในการแจ้งเตือน') }}</h5>
                     <small class="text-muted">{{ __('ตั้งค่าต่อผลัดงาน ถ้าไม่มีผลัดให้ไปสร้างที่ Duty Time ก่อน') }}</small>
                 </div>
@@ -356,8 +391,240 @@
                         @endforeach
                     </div>
                     <button type="button" class="btn btn-outline-secondary btn-sm" data-catalog-add="bank-rows"
-                        data-row-template='{"name":"banks_rows"}'>
+                        data-row-template='{"name":"banks_rows","maxlength":80}'>
                         <i class="ti ti-plus align-text-bottom"></i> {{ __('เพิ่มธนาคาร') }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5>{{ __('ประเภทบัญชี (Account Types)') }}</h5>
+                    <small class="text-muted">{{ __('รายการกลางสำหรับฟอร์มค่าใช้จ่าย — เพิ่ม-ลบ-แก้ชื่อได้สูงสุด 20 รายการ ตัวอักษรย่อต้องเป็น a-z0-9_- ความยาว 2-30; ล้างทั้งหมด = คืนค่าเริ่มต้น 5 ชนิด') }}</small>
+                </div>
+                <div class="card-body">
+                    @php
+                        $accountTypeRows = json_decode((string) ($settings['account_types'] ?? ''), true);
+                        if (! is_array($accountTypeRows) || $accountTypeRows === []) {
+                            $accountTypeRows = array_map(
+                                fn ($v, $l) => ['value' => $v, 'label' => $l],
+                                array_keys(\App\Support\AccountTypeCatalog::DEFAULTS),
+                                array_values(\App\Support\AccountTypeCatalog::DEFAULTS)
+                            );
+                        }
+                    @endphp
+                    <div id="account-type-rows" data-next-idx="{{ count($accountTypeRows) }}">
+                        @foreach ($accountTypeRows as $row)
+                            <div class="row g-2 mb-2 catalog-row">
+                                <div class="col-md-4">
+                                    <input type="text" name="account_types_rows[{{ $loop->index }}][value]" value="{{ $row['value'] ?? '' }}"
+                                        class="form-control" placeholder="{{ __('เช่น salary') }}" maxlength="30">
+                                </div>
+                                <div class="col-md-6">
+                                    <input type="text" name="account_types_rows[{{ $loop->index }}][label]" value="{{ $row['label'] ?? '' }}"
+                                        class="form-control" placeholder="{{ __('ชื่อที่แสดง เช่น ค่าจ้าง/เงินเดือน') }}" maxlength="60">
+                                </div>
+                                <div class="col-md-2 d-grid">
+                                    <button type="button" class="btn btn-outline-danger btn-sm catalog-remove">{{ __('ลบ') }}</button>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-catalog-add="account-type-rows"
+                        data-row-template='{"name":"account_types_rows","valuePlaceholder":"{{ __('เช่น salary') }}","labelPlaceholder":"{{ __('ชื่อที่แสดง เช่น ค่าจ้าง/เงินเดือน') }}"}'>
+                        <i class="ti ti-plus align-text-bottom"></i> {{ __('เพิ่มประเภท') }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5>{{ __('วิธีชำระเงิน (Payment Methods)') }}</h5>
+                    <small class="text-muted">{{ __('รายการกลางสำหรับฟอร์มบันทึกการชำระเงิน — เพิ่ม-ลบ-แก้ชื่อได้สูงสุด 20 รายการ ตัวอักษรย่อต้องเป็น a-z0-9_- ความยาว 2-30; ล้างทั้งหมด = คืนค่าเริ่มต้น 4 วิธี (ช่องทางออนไลน์ เช่น Stripe/Paypal ยังรับได้เสมอแม้ไม่อยู่ในรายการ)') }}</small>
+                </div>
+                <div class="card-body">
+                    @php
+                        $paymentMethodRows = json_decode((string) ($settings['payment_methods'] ?? ''), true);
+                        if (! is_array($paymentMethodRows) || $paymentMethodRows === []) {
+                            $paymentMethodRows = array_map(
+                                fn ($v, $l) => ['value' => $v, 'label' => $l],
+                                array_keys(\App\Support\PaymentMethodCatalog::DEFAULTS),
+                                array_values(\App\Support\PaymentMethodCatalog::DEFAULTS)
+                            );
+                        }
+                    @endphp
+                    <div id="payment-method-rows" data-next-idx="{{ count($paymentMethodRows) }}">
+                        @foreach ($paymentMethodRows as $row)
+                            <div class="row g-2 mb-2 catalog-row">
+                                <div class="col-md-4">
+                                    <input type="text" name="payment_methods_rows[{{ $loop->index }}][value]" value="{{ $row['value'] ?? '' }}"
+                                        class="form-control" placeholder="{{ __('เช่น promptpay') }}" maxlength="30">
+                                </div>
+                                <div class="col-md-6">
+                                    <input type="text" name="payment_methods_rows[{{ $loop->index }}][label]" value="{{ $row['label'] ?? '' }}"
+                                        class="form-control" placeholder="{{ __('ชื่อที่แสดง เช่น พร้อมเพย์') }}" maxlength="60">
+                                </div>
+                                <div class="col-md-2 d-grid">
+                                    <button type="button" class="btn btn-outline-danger btn-sm catalog-remove">{{ __('ลบ') }}</button>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-catalog-add="payment-method-rows"
+                        data-row-template='{"name":"payment_methods_rows","valuePlaceholder":"{{ __('เช่น promptpay') }}","labelPlaceholder":"{{ __('ชื่อที่แสดง เช่น พร้อมเพย์') }}"}'>
+                        <i class="ti ti-plus align-text-bottom"></i> {{ __('เพิ่มวิธีชำระเงิน') }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5>{{ __('ความปลอดภัย: ตำแหน่งที่ต้องบังคับ 2FA') }}</h5>
+                    <small class="text-muted">{{ __('เลือกตำแหน่งที่ต้องเปิดใช้ 2FA ก่อนใช้งานระบบ — เว้นว่างทั้งหมด = 2FA ยังเป็นเรื่องสมัครใจสำหรับทุกคน') }}</small>
+                </div>
+                <div class="card-body">
+                    @php
+                        $requiredTwofaRoles = \App\Support\TwoFaPolicy::roles((int) parentId());
+                    @endphp
+                    <input type="hidden" name="twofa_required_roles[]" value="">
+                    <div class="row">
+                        @forelse ($twofaRoleOptions as $roleName)
+                            <div class="col-md-4">
+                                <div class="form-check">
+                                    <input type="checkbox" class="form-check-input" name="twofa_required_roles[]"
+                                        value="{{ $roleName }}" id="twofa-role-{{ $loop->index }}" @checked(in_array($roleName, $requiredTwofaRoles, true))>
+                                    <label class="form-check-label" for="twofa-role-{{ $loop->index }}">{{ $roleName }}</label>
+                                </div>
+                            </div>
+                        @empty
+                            <div class="col-md-12">
+                                <small class="text-muted">{{ __('ยังไม่มีตำแหน่งในระบบ') }}</small>
+                            </div>
+                        @endforelse
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5>{{ __('วัน-เวลาทำงานตั้งเอง (Work Schedule)') }}</h5>
+                    <small class="text-muted">{{ __('ใช้กับรายการในใบเสนอราคาและสัญญาจ้าง — เพิ่ม-ลบได้สูงสุด 15 รายการต่อชุด (ชื่อที่เลือกจะถูกเก็บลงเอกสารตรง ๆ); ล้างทั้งหมด = คืนค่าเริ่มต้น และตัวเลือก "อื่น ๆ" มีเสมอ') }}</small>
+                </div>
+                <div class="card-body">
+                    @php
+                        $workDayNames = json_decode((string) ($settings['work_days'] ?? ''), true);
+                        if (! is_array($workDayNames) || $workDayNames === []) {
+                            $workDayNames = \App\Support\WorkScheduleCatalog::DEFAULT_DAYS;
+                        }
+                        $workHourNames = json_decode((string) ($settings['work_hours'] ?? ''), true);
+                        if (! is_array($workHourNames) || $workHourNames === []) {
+                            $workHourNames = \App\Support\WorkScheduleCatalog::DEFAULT_HOURS;
+                        }
+                    @endphp
+                    <h6>{{ __('วันทำงาน') }}</h6>
+                    <div id="work-day-rows" class="row">
+                        @foreach ($workDayNames as $workDayName)
+                            <div class="col-md-6 mb-2 catalog-row d-flex gap-2">
+                                <input type="text" name="work_days_rows[]" value="{{ $workDayName }}" class="form-control" maxlength="60">
+                                <button type="button" class="btn btn-outline-danger btn-sm catalog-remove flex-shrink-0">{{ __('ลบ') }}</button>
+                            </div>
+                        @endforeach
+                    </div>
+                    <button type="button" class="btn btn-outline-secondary btn-sm mb-3" data-catalog-add="work-day-rows"
+                        data-row-template='{"name":"work_days_rows","type":"textlist","maxlength":60}'>
+                        <i class="ti ti-plus align-text-bottom"></i> {{ __('เพิ่มวันทำงาน') }}
+                    </button>
+                    <h6>{{ __('เวลาทำงาน') }}</h6>
+                    <div id="work-hour-rows" class="row">
+                        @foreach ($workHourNames as $workHourName)
+                            <div class="col-md-6 mb-2 catalog-row d-flex gap-2">
+                                <input type="text" name="work_hours_rows[]" value="{{ $workHourName }}" class="form-control" maxlength="60">
+                                <button type="button" class="btn btn-outline-danger btn-sm catalog-remove flex-shrink-0">{{ __('ลบ') }}</button>
+                            </div>
+                        @endforeach
+                    </div>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-catalog-add="work-hour-rows"
+                        data-row-template='{"name":"work_hours_rows","type":"textlist","maxlength":60}'>
+                        <i class="ti ti-plus align-text-bottom"></i> {{ __('เพิ่มเวลาทำงาน') }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5>{{ __('ประเภทสถานที่สำรวจ') }}</h5>
+                    <small class="text-muted">{{ __('รายการกลางสำหรับเลือกประเภทสถานที่ในฟอร์มสำรวจและใบเสนอราคา — เพิ่ม-ลบ-แก้ชื่อได้สูงสุด 15 รายการ; ล้างทั้งหมด = คืนค่าเริ่มต้น และตัวเลือก "อื่นๆ" มีเสมอ') }}</small>
+                </div>
+                <div class="card-body">
+                    @php
+                        $placeTypeNames = json_decode((string) ($settings['place_types'] ?? ''), true);
+                        if (! is_array($placeTypeNames) || $placeTypeNames === []) {
+                            $placeTypeNames = \App\Support\PlaceTypeCatalog::DEFAULTS;
+                        }
+                    @endphp
+                    <div id="place-type-rows" class="row">
+                        @foreach ($placeTypeNames as $placeTypeName)
+                            <div class="col-md-6 mb-2 catalog-row d-flex gap-2">
+                                <input type="text" name="place_types_rows[]" value="{{ $placeTypeName }}" class="form-control" maxlength="60">
+                                <button type="button" class="btn btn-outline-danger btn-sm catalog-remove flex-shrink-0">{{ __('ลบ') }}</button>
+                            </div>
+                        @endforeach
+                    </div>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-catalog-add="place-type-rows"
+                        data-row-template='{"name":"place_types_rows","type":"textlist","maxlength":60}'>
+                        <i class="ti ti-plus align-text-bottom"></i> {{ __('เพิ่มประเภทสถานที่') }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5>{{ __('แหล่งที่มาของลูกค้า (Lead Channels)') }}</h5>
+                    <small class="text-muted">{{ __('รายการกลางสำหรับช่องทางที่ลูกค้าเข้ามาติดต่อ — เพิ่ม-ลบ-แก้ชื่อได้สูงสุด 20 รายการ ตัวอักษรย่อต้องเป็น a-z0-9_- ความยาว 2-30; ล้างทั้งหมด = คืนค่าเริ่มต้น 8 ช่องทาง และข้อมูลเก่าที่ช่องทางถูกนำออกแล้วยังแสดงชื่อเดิมได้') }}</small>
+                </div>
+                <div class="card-body">
+                    @php
+                        $leadChannelRows = json_decode((string) ($settings['lead_channels'] ?? ''), true);
+                        if (! is_array($leadChannelRows) || $leadChannelRows === []) {
+                            $leadChannelRows = array_map(
+                                fn ($v, $l) => ['value' => $v, 'label' => $l],
+                                array_keys(\App\Support\LeadChannelCatalog::DEFAULTS),
+                                array_values(\App\Support\LeadChannelCatalog::DEFAULTS)
+                            );
+                        }
+                    @endphp
+                    <div id="lead-channel-rows" data-next-idx="{{ count($leadChannelRows) }}">
+                        @foreach ($leadChannelRows as $row)
+                            <div class="row g-2 mb-2 catalog-row">
+                                <div class="col-md-4">
+                                    <input type="text" name="lead_channels_rows[{{ $loop->index }}][value]" value="{{ $row['value'] ?? '' }}"
+                                        class="form-control" placeholder="{{ __('เช่น agent') }}" maxlength="30">
+                                </div>
+                                <div class="col-md-6">
+                                    <input type="text" name="lead_channels_rows[{{ $loop->index }}][label]" value="{{ $row['label'] ?? '' }}"
+                                        class="form-control" placeholder="{{ __('ชื่อที่แสดง เช่น ตัวแทนจำหน่าย') }}" maxlength="60">
+                                </div>
+                                <div class="col-md-2 d-grid">
+                                    <button type="button" class="btn btn-outline-danger btn-sm catalog-remove">{{ __('ลบ') }}</button>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-catalog-add="lead-channel-rows"
+                        data-row-template='{"name":"lead_channels_rows","valuePlaceholder":"{{ __('เช่น agent') }}","labelPlaceholder":"{{ __('ชื่อที่แสดง เช่น ตัวแทนจำหน่าย') }}"}'>
+                        <i class="ti ti-plus align-text-bottom"></i> {{ __('เพิ่มช่องทาง') }}
                     </button>
                 </div>
             </div>
@@ -401,9 +668,9 @@
                     var idx = parseInt(container.getAttribute('data-next-idx') || container.children.length, 10) || 0;
                     container.setAttribute('data-next-idx', idx + 1);
                     var row = document.createElement('div');
-                    if (tpl.name === 'banks_rows') {
+                    if (tpl.name === 'banks_rows' || tpl.type === 'textlist') {
                         row.className = 'col-md-6 mb-2 catalog-row d-flex gap-2';
-                        row.innerHTML = '<input type="text" name="banks_rows[]" class="form-control" maxlength="80">'
+                        row.innerHTML = '<input type="text" name="' + tpl.name + '[]" class="form-control" maxlength="' + (tpl.maxlength || 60) + '">'
                             + '<button type="button" class="btn btn-outline-danger btn-sm catalog-remove flex-shrink-0">{{ __('ลบ') }}</button>';
                     } else if (tpl.type === 'holiday') {
                         row.className = 'row g-2 mb-2 catalog-row';

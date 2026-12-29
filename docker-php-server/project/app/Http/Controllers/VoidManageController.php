@@ -96,9 +96,17 @@ class VoidManageController extends Controller
         $query = $modelClass::onlyTrashed();
         $this->scopeToParent($query, $instance);
 
-        $records = $query
+        // TOR SYS-06: ค้น/เรียง server-side ทั้งตาราง — ใช้คอลัมน์ชื่อที่ตารางนั้นมีจริง
+        $nameish = ['name', 'title', 'document_no', 'quotation_prefix_id', 'invoice_prefix_id', 'customer_name', 'work_location', 'guard_name', 'notes'];
+        $columns = Schema::getColumnListing($instance->getTable());
+        $searchable = array_fill_keys(array_values(array_intersect($nameish, $columns)), true);
+        $sortable = array_values(array_merge(
+            array_intersect($nameish, $columns),
+            array_intersect(['id', 'created_at', 'deleted_at'], $columns)
+        ));
+
+        $records = applyListSearchSort($query, $request, $searchable, $sortable, 'deleted_at', 'desc')
             ->with('voidHistories')
-            ->orderByDesc('deleted_at')
             ->orderByDesc('id')
             ->paginate(20)
             ->withQueryString();

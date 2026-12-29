@@ -73,12 +73,12 @@
                     <table class="table table-hover align-middle mb-0 mkt-table-compact w-100" id="quotationTable">
                         <thead class="table-light">
                             <tr>
-                                <th>{{ __('เลขที่ใบเสนอราคา') }}</th>
-                                <th>{{ __('ลูกค้า / หน่วยงาน') }}</th>
-                                <th>{{ __('สถานที่') }}</th>
+                                @include('partials.sortable-th', ['col' => 'quotation_prefix_id', 'label' => __('เลขที่ใบเสนอราคา')])
+                                @include('partials.sortable-th', ['col' => 'customer_name', 'label' => __('ลูกค้า / หน่วยงาน')])
+                                @include('partials.sortable-th', ['col' => 'work_location', 'label' => __('สถานที่')])
                                 <th class="text-end">{{ __('มูลค่า (บาท)') }}</th>
                                 <th>{{ __('ผู้รับผิดชอบ') }}</th>
-                                <th>{{ __('วันที่สร้าง') }}</th>
+                                @include('partials.sortable-th', ['col' => 'created_at', 'label' => __('วันที่สร้าง')])
                                 <th>{{ __('สถานะ') }}</th>
                                 <th class="text-center">{{ __('ครั้งที่แก้ไข') }}</th>
                                 <th class="qt-no-export"><span class="visually-hidden">{{ __('Action') }}</span></th>

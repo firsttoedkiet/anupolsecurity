@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\DocumentAccessLog;
 use App\Support\DocumentCenterRegistry;
+use App\Support\DocumentFileHistory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -114,6 +116,64 @@ class DocumentCenterController extends Controller
         }
 
         // TOR SYS-12: ทุกการดาวน์โหลดผ่าน signed route (หมดอายุตาม config/uploads.php)
+        DocumentFileHistory::logAccess($key, (int) $record->id, $col, DocumentAccessLog::ACTION_DOWNLOAD);
+
         return Storage::disk('public')->download($rel, basename($rel));
+    }
+
+    /** TOR SYS-12: ดาวน์โหลดไฟล์เวอร์ชันเก่า (signed route, ตรวจสิทธิ์ของโมดูลต้นทาง) */
+    public function versionDownload(Request $request)
+    {
+        $user = \Auth::user();
+        $version = \App\Models\DocumentFileVersion::query()
+            ->where('parent_id', parentId())
+            ->find((int) $request->input('v', 0));
+
+        $entry = $version ? DocumentCenterRegistry::entry($version->module_key) : null;
+        if (! $user || ! $version || ! $version->file_path || ! $entry || ! $user->can($entry['perm'])) {
+            return redirect()->route('documents.index')->with('error', __('Permission Denied.'));
+        }
+
+        if (! Storage::disk('public')->exists($version->file_path)) {
+            return redirect()->back()->with('error', __('File not found.'));
+        }
+
+        return Storage::disk('public')->download($version->file_path, $version->file_name ?? basename($version->file_path));
+    }
+
+    /** TOR SYS-12: ประวัติเวอร์ชันไฟล์และประวัติการเข้าถึงของไฟล์นี้ (signed route) */
+    public function history(Request $request)
+    {
+        $user = \Auth::user();
+        $key = (string) $request->input('e', '');
+        $col = (string) $request->input('f', '');
+        $id = (int) $request->input('r', 0);
+
+        $entry = DocumentCenterRegistry::entry($key);
+        if (! $user || ! $entry || ! isset($entry['files'][$col]) || ! $user->can($entry['perm'])) {
+            return redirect()->route('documents.index')->with('error', __('Permission Denied.'));
+        }
+
+        $model = $entry['model'];
+        $record = $model::query()->where('parent_id', parentId())->find($id);
+        if (! $record) {
+            return redirect()->route('documents.index')->with('error', __('No records found.'));
+        }
+
+        $meta = $entry['files'][$col] ?? ['dir' => null, 'title' => $col];
+        $history = DocumentFileHistory::for($key, (int) $record->id, $col);
+
+        return view('documents.file-history', [
+            'entry' => $entry,
+            'meta' => $meta,
+            'record' => $record,
+            'moduleKey' => $key,
+            'fileCol' => $col,
+            'currentPath' => DocumentCenterRegistry::resolveDiskPath((string) ($record->{$col} ?? ''), $meta['dir'] ?? null),
+            'versions' => $history['versions'],
+            'accesses' => $history['accesses'],
+            'userNames' => $history['userNames'],
+            'createdAt' => $record->created_at,
+        ]);
     }
 }

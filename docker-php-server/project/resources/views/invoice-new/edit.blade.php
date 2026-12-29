@@ -582,37 +582,7 @@ $(document).on('input', '.deduction-qty, .deduction-price', function() {
             </div>
             {{ Form::close() }}
 
-            @can('edit invoice-new')
-                <div class="card mt-4">
-                    <div class="card-header">
-                        <h5 class="mb-0">{{ __('ลายเซ็นในเอกสาร (4 ช่อง)') }}</h5>
-                    </div>
-                    <div class="card-body">
-                        {{ Form::open(['route' => ['invoice-new.signatures', encrypt($invoice->id)], 'method' => 'POST', 'id' => 'invoice-new-sig-form']) }}
-                        <p class="text-muted small mb-3">{{ __('ลงลายเซ็นได้ครบ 4 ช่องตามเอกสาร หรือเฉพาะช่องที่ต้องการ') }}</p>
-                        <div class="mb-3">
-                            <label class="form-label small fw-semibold">{{ __('1. ผู้รับนัดชำระเงิน') }}</label>
-                            @include('partials.signature-pad-inline', ['roleKey' => 'payment_appointment_receiver', 'existingPath' => $invoice->sign_payment_appointment_receiver])
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label small fw-semibold">{{ __('2. ผู้รับวางบิล') }}</label>
-                            @include('partials.signature-pad-inline', ['roleKey' => 'invoice_receiver', 'existingPath' => $invoice->sign_invoice_receiver])
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label small fw-semibold">{{ __('3. ผู้วางบิล') }}</label>
-                            @include('partials.signature-pad-inline', ['roleKey' => 'invoice_submitter', 'existingPath' => $invoice->sign_invoice_submitter])
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label small fw-semibold">{{ __('4. ผู้มีอำนาจลงนาม') }}</label>
-                            @include('partials.signature-pad-inline', ['roleKey' => 'authorized_signatory', 'existingPath' => $invoice->sign_authorized_signatory])
-                        </div>
-                        <div class="mt-2">
-                            {{ Form::submit(__('บันทึกลายเซ็น'), ['class' => 'btn btn-primary btn-sm']) }}
-                        </div>
-                        {{ Form::close() }}
-                    </div>
-                </div>
-            @endcan
+            @include('partials.finance-signatures', ['document' => $invoice, 'signRoute' => 'invoice-new.signatures'])
         </div>
     </div>
 @endsection

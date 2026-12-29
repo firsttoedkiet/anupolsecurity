@@ -125,6 +125,10 @@ class FinanceThreeWayMatchService
                 throw new InvalidArgumentException(__('ใบรับของนี้ผ่านการตรวจเอกสารแล้ว'));
             }
 
+            if ($lockedGr->three_way_match_status === 'on_hold') {
+                throw new InvalidArgumentException(__('ใบรับของนี้พักจ่ายอยู่ ต้องรอจัดซื้อส่งใบแจ้งหนี้ที่แก้ไขแล้วก่อนตรวจอีกครั้ง'));
+            }
+
             $invoiceNo = trim((string) ($data['invoice_no'] ?? ''));
             if ($invoiceNo === '') {
                 throw new InvalidArgumentException(__('กรุณาระบุเลขที่ใบแจ้งหนี้/ใบส่งของ'));

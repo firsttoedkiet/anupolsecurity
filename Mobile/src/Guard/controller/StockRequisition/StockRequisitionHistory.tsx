@@ -100,7 +100,7 @@ const StockRequisitionHistory = () => {
       icon: <Assignment sx={{ fontSize: 14 }} />,
     },
     submitted: {
-      label: t("รอแนบเอกสาร", "Waiting for Signed Form"),
+      label: t("รออนุมัติ", "Waiting for Approval"),
       color: isDark ? "#ffb74d" : "#e65100",
       bg: isDark ? "rgba(255,152,0,0.2)" : "#fff3e0",
       icon: <HourglassTop sx={{ fontSize: 14 }} />,
@@ -112,13 +112,13 @@ const StockRequisitionHistory = () => {
       icon: <CheckCircleOutline sx={{ fontSize: 14 }} />,
     },
     disbursed: {
-      label: t("จ่ายของแล้ว", "Handed Out"),
+      label: t("จัดส่งสินค้าแล้ว", "Delivered"),
       color: isDark ? "#ce93d8" : "#7b1fa2",
       bg: isDark ? "rgba(156,39,176,0.2)" : "#f3e5f5",
       icon: <LocalShipping sx={{ fontSize: 14 }} />,
     },
     completed: {
-      label: t("รับของแล้ว", "Received"),
+      label: t("จัดส่งสินค้าสำเร็จ", "Delivery Completed"),
       color: isDark ? "#81c784" : "#2e7d32",
       bg: isDark ? "rgba(46,125,50,0.3)" : "#e8f5e9",
       icon: <CheckCircleOutline sx={{ fontSize: 14 }} />,

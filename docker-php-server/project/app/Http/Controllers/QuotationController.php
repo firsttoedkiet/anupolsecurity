@@ -68,8 +68,14 @@ class QuotationController extends Controller
             $query->whereIn('id', $idsByStatus->get($activeStatus, []));
         }
 
-        $quotations = $query->with('client', 'items', 'creator')
-            ->orderByDesc('id')
+        // TOR SYS-06: เรียงลำดับ server-side (การค้นหาใช้ filter q ของหน้านี้เองแล้ว)
+        $quotations = applyListSearchSort(
+            $query->with('client', 'items', 'creator'),
+            $request,
+            [],
+            ['id', 'quotation_prefix_id', 'customer_name', 'work_location', 'quotation_date', 'created_at'],
+            'id', 'desc'
+        )
             ->paginate(datatableListPerPage())
             ->withQueryString();
 
@@ -230,7 +236,7 @@ class QuotationController extends Controller
         $clientUser = null;
         $clientProfile = null;
         if ($clientUserId > 0) {
-            $clientUser = User::where('id', $clientUserId)->where('type', 'client')->first();
+            $clientUser = User::where('id', $clientUserId)->where('type', 'client')->where('parent_id', parentId())->first();
             if ($clientUser) {
                 $clientProfile = Client::where('user_id', $clientUser->id)->first();
             } else {
@@ -321,7 +327,7 @@ class QuotationController extends Controller
         }
 
         $id = Crypt::decrypt($id);
-        $quotation = Quotation::with('client', 'items')->findOrFail($id);
+        $quotation = Quotation::where('parent_id', parentId())->with('client', 'items')->findOrFail($id);
 
         return view('quotation.show', compact('quotation'));
     }
@@ -333,7 +339,7 @@ class QuotationController extends Controller
         }
 
         $id = Crypt::decrypt($id);
-        $quotation = Quotation::with('items')->findOrFail($id);
+        $quotation = Quotation::where('parent_id', parentId())->with('items')->findOrFail($id);
         $settings = settings();
 
         return view('quotation.document', compact('quotation', 'settings'));
@@ -346,7 +352,7 @@ class QuotationController extends Controller
         }
 
         $id = Crypt::decrypt($id);
-        $quotation = Quotation::with('items')->findOrFail($id);
+        $quotation = Quotation::where('parent_id', parentId())->with('items')->findOrFail($id);
         $settings = settings();
 
         return app(ThaiPdfService::class)
@@ -361,7 +367,7 @@ class QuotationController extends Controller
         }
 
         $id = Crypt::decrypt($id);
-        $quotation = Quotation::findOrFail($id);
+        $quotation = Quotation::where('parent_id', parentId())->findOrFail($id);
         $images = $quotation->images ?? [];
         $images = array_values(array_filter($images, fn($img) => $img !== $filename));
         $quotation->images = $images;
@@ -379,7 +385,7 @@ class QuotationController extends Controller
         }
 
         $id = Crypt::decrypt($id);
-        $quotation = Quotation::findOrFail($id);
+        $quotation = Quotation::where('parent_id', parentId())->findOrFail($id);
         if ($quotation->signed_document) {
             Storage::disk('public')->delete('upload/quotation/signed/' . $quotation->signed_document);
             $quotation->signed_document = null;
@@ -396,7 +402,7 @@ class QuotationController extends Controller
         }
 
         $id = Crypt::decrypt($id);
-        $quotation = Quotation::findOrFail($id);
+        $quotation = Quotation::where('parent_id', parentId())->findOrFail($id);
         if (!$quotation->signed_document) {
             abort(404);
         }
@@ -418,7 +424,7 @@ class QuotationController extends Controller
         }
 
         $id = Crypt::decrypt($id);
-        $quotation = Quotation::with('items')->findOrFail($id);
+        $quotation = Quotation::where('parent_id', parentId())->with('items')->findOrFail($id);
         if ($lockError = $this->quotationEditLockMessage($quotation)) {
             return redirect()->back()->with('error', $lockError);
         }
@@ -437,7 +443,7 @@ class QuotationController extends Controller
         }
 
         $id = Crypt::decrypt($id);
-        $quotation = Quotation::findOrFail($id);
+        $quotation = Quotation::where('parent_id', parentId())->findOrFail($id);
         if ($lockError = $this->quotationEditLockMessage($quotation)) {
             return redirect()->back()->with('error', $lockError);
         }
@@ -457,7 +463,7 @@ class QuotationController extends Controller
         }
         if ($request->has('client_id')) {
             $clientUserId = (int) $request->input('client_id', 0);
-            if ($clientUserId > 0 && User::where('id', $clientUserId)->where('type', 'client')->exists()) {
+            if ($clientUserId > 0 && User::where('id', $clientUserId)->where('type', 'client')->where('parent_id', parentId())->exists()) {
                 // NOTE: quotations.client_id stores users.id (users.type = 'client')
                 $quotation->client_id = $clientUserId;
             } elseif ($clientUserId === 0) {

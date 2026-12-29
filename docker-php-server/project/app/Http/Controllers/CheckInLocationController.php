@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\CheckInLocationExport;
 use App\Exports\CheckInLocationImportTemplateExport;
 use App\Models\CheckInLocation;
 use App\Services\CheckInLocationImportService;
@@ -38,6 +39,21 @@ class CheckInLocationController extends Controller
         }
 
         return Excel::download(new CheckInLocationImportTemplateExport(), 'check_in_location_import_template.xlsx', \Maatwebsite\Excel\Excel::XLSX);
+    }
+
+    /** TOR SYS-08: ส่งออกพิกัดจุดตรวจทั้งหมดของ tenant เป็นไฟล์เดียวกับรูปแบบนำเข้า (สำรอง/ย้ายระบบได้เอง) */
+    public function export()
+    {
+        if (!\Auth::user()->can('manage check-in location')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $locations = $this->service->getLocations(parentId(), false);
+        $locations->load('assignedUsers', 'responsibleUsers', 'teamLeader', 'deputyTeamLeader');
+
+        $filename = 'check_in_locations_'.now()->format('Ymd_His').'.xlsx';
+
+        return Excel::download(new CheckInLocationExport($locations), $filename, \Maatwebsite\Excel\Excel::XLSX);
     }
 
     public function import(Request $request)

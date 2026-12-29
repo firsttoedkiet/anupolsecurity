@@ -1,5 +1,6 @@
 @php
     $expenseTitleSuggestions = \App\Repositories\ExpenseRepository::suggestedManualExpenseTitles();
+    $accountTypeOptions = \App\Support\AccountTypeCatalog::options();
 @endphp
 {{ Form::model($expense, ['route' => ['expense.update', encrypt($expense->id)], 'method' => 'PUT', 'enctype' => 'multipart/form-data']) }}
 
@@ -17,6 +18,10 @@
         <div class="form-group col">
             {{ Form::label('date', __('date'), ['class' => 'form-label']) }}
             {{ Form::date('date', null, ['class' => 'form-control']) }}
+        </div>
+        <div class="form-group  col-md-12">
+            {{ Form::label('account_type', __('ประเภทบัญชี'), ['class' => 'form-label']) }}
+            {!! Form::select('account_type', ['' => __('— ไม่ระบุ —')] + $accountTypeOptions, null, ['class' => 'form-control form-select']) !!}
         </div>
         <div class="form-group  col-md-12">
             {{ Form::label('amount', __('amount'), ['class' => 'form-label']) }}

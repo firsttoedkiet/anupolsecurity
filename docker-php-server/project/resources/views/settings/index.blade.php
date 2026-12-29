@@ -176,7 +176,7 @@
                                         </a>
                                     </li>
                                 @endcanany
-                                @if (Gate::check('manage 2FA settings'))
+                                @if (Gate::check('manage 2FA settings') || \App\Support\TwoFaPolicy::requires(\Auth::user()))
                                     <li class="nav-item">
                                         <a class="nav-link {{ empty($activeTab) || $activeTab == '2FA' ? ' active ' : '' }} "
                                             id="profile-tab-9" data-bs-toggle="tab" href="#2FA" role="tab"
@@ -995,7 +995,7 @@
                                         {{ Form::close() }}
                                     </div>
                                 @endcanany
-                                @if (Gate::check('manage 2FA settings'))
+                                @if (Gate::check('manage 2FA settings') || \App\Support\TwoFaPolicy::requires(\Auth::user()))
                                     <div class="tab-pane {{ !empty($activeTab) && $activeTab == '2FA' ? ' active show ' : '' }}"
                                         id="2FA" role="tabpanel" aria-labelledby="2FA">
 

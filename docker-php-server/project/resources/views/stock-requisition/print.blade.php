@@ -28,7 +28,7 @@
 @push('script-page')
 <script>
     $(document).on('click', '.print', function() {
-        var fileName = '{{ "stock-requisition-" . ($req->requisition_no ?? "doc") }}';
+        var fileName = '{{ (!empty($withDeliveryNote) ? "delivery-note-" : "stock-requisition-") . ($req->requisition_no ?? "doc") }}';
         var styles = document.getElementById('sr-print-styles').textContent;
         var content = document.getElementById('sr-print-content').innerHTML;
         var printWindow = window.open('', '_blank');
@@ -237,6 +237,9 @@
         </div>
 
         <div class="col-sm-12" id="sr-print-content">
+            @if (!empty($withDeliveryNote))
+                @include('stock-requisition.partials.delivery-note-sheet')
+            @endif
             <div class="sr-page">
             @include('partials.print-company-letterhead', [
                 'letterheadRowClass' => 'row align-items-start mb-2 pb-2 print-header',
@@ -320,49 +323,21 @@
                     </tfoot>
                 </table>
 
-                <table class="sr-signature-table">
-                    <colgroup>
-                        <col style="width:33.33%">
-                        <col style="width:33.33%">
-                        <col style="width:33.34%">
-                    </colgroup>
-                    <thead>
-                        <tr>
-                            <th>{{ __('ผู้เบิก') }}</th>
-                            <th>{{ __('ผู้บันทึก') }}</th>
-                            <th>{{ __('ผู้อนุมัติจ่าย') }}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td class="sr-signature-cell">
-                                @if ($src = $sigSrc($req->requester_signature))
-                                    <img src="{{ $src }}" alt="" class="sr-signature-img">
-                                @endif
-                            </td>
-                            <td class="sr-signature-cell">
-                                @if ($src = $sigSrc($req->recorder_signature))
-                                    <img src="{{ $src }}" alt="" class="sr-signature-img">
-                                @endif
-                            </td>
-                            <td class="sr-signature-cell">
-                                @if ($src = $sigSrc($req->approver_disburse_signature))
-                                    <img src="{{ $src }}" alt="" class="sr-signature-img">
-                                @endif
-                            </td>
-                        </tr>
-                        <tr>
-                            <td class="sr-name-cell">{{ $req->requester_name ?? $req->requester?->name ?? '' }}</td>
-                            <td class="sr-name-cell">&nbsp;</td>
-                            <td class="sr-name-cell">&nbsp;</td>
-                        </tr>
-                        <tr>
-                            <td class="sr-date-cell">{{ __('วันที่') }}....................</td>
-                            <td class="sr-date-cell">{{ __('วันที่') }}....................</td>
-                            <td class="sr-date-cell">{{ __('วันที่') }}....................</td>
-                        </tr>
-                    </tbody>
-                </table>
+                @php
+                    $signers = [
+                        ['label' => __('ผู้เบิก'), 'path' => $req->requester_signature, 'name' => $req->requester_name ?? $req->requester?->name, 'at' => null],
+                        ['label' => __('ผู้บันทึก'), 'path' => $req->recorder_signature, 'name' => null, 'at' => null],
+                    ];
+                    if ($req->head_approved_by || $req->head_signature) {
+                        $signers[] = ['label' => __('หัวหน้าคลัง'), 'path' => $req->head_signature, 'name' => $req->headApprover?->name, 'at' => $req->head_approved_at];
+                    }
+                    if ($req->executive_approved_by || $req->executive_signature || $req->requires_executive_approval) {
+                        $signers[] = ['label' => __('ผู้บริหาร'), 'path' => $req->executive_signature, 'name' => $req->executiveApprover?->name, 'at' => $req->executive_approved_at];
+                    }
+                    $signers[] = ['label' => __('ผู้อนุมัติจ่าย'), 'path' => $req->approver_disburse_signature, 'name' => null, 'at' => null];
+                @endphp
+                @include('stock-requisition.partials.signature-table', ['signers' => $signers])
+                @include('stock-requisition.partials.approval-notes')
             </div>
             </div>
         </div>

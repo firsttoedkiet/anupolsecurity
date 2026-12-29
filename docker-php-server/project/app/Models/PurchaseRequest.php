@@ -21,6 +21,7 @@ class PurchaseRequest extends Model
         'stock_requisition_id',
         'requester_name',
         'request_date',
+        'purchase_reason',
         'is_vat_applicable',
         'status',
         'signed_attachment',
@@ -39,6 +40,9 @@ class PurchaseRequest extends Model
         'request_date' => 'date',
         'is_vat_applicable' => 'boolean',
         'cancelled_at' => 'datetime',
+        'preparer_signed_at' => 'datetime',
+        'reviewer_signed_at' => 'datetime',
+        'approver_signed_at' => 'datetime',
     ];
 
     public static $statuses = [
@@ -67,6 +71,21 @@ class PurchaseRequest extends Model
     public function purchaseOrders()
     {
         return $this->hasMany(PurchaseOrder::class);
+    }
+
+    public function preparerSigner()
+    {
+        return $this->belongsTo(User::class, 'preparer_signed_by');
+    }
+
+    public function reviewerSigner()
+    {
+        return $this->belongsTo(User::class, 'reviewer_signed_by');
+    }
+
+    public function approverSigner()
+    {
+        return $this->belongsTo(User::class, 'approver_signed_by');
     }
 
     public function creator()

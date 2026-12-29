@@ -69,6 +69,8 @@ class ExpenseController extends Controller
                     'title' => 'required',
                     'date' => 'required',
                     'amount' => 'required',
+                    // TOR SYS-17: ประเภทบัญชีจากรายการกลาง — ค่าที่ไม่อยู่ใน catalog ของบริษัทถูกปฏิเสธ
+                    'account_type' => 'nullable|in:'.implode(',', \App\Support\AccountTypeCatalog::values()),
                 ]
             );
             if ($validator->fails()) {
@@ -77,6 +79,7 @@ class ExpenseController extends Controller
             }
             $expense = new Expense();
             $expense->title = $request->title;
+            $expense->account_type = $request->input('account_type');
             $expense->amount = $request->amount;
             $expense->date = $request->date;
             $expense->notes = $request->notes;
@@ -108,7 +111,7 @@ class ExpenseController extends Controller
     {
         if (\Auth::user()->can('edit expense')) {
             $id = decrypt($id);
-            $expense = Expense::findOrFail($id);
+            $expense = Expense::where('parent_id', parentId())->findOrFail($id);
             return view('expense.edit', compact('expense'));
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));
@@ -125,6 +128,7 @@ class ExpenseController extends Controller
                     'title' => 'required',
                     'date' => 'required',
                     'amount' => 'required',
+                    'account_type' => 'nullable|in:'.implode(',', \App\Support\AccountTypeCatalog::values()),
                 ]
             );
             if ($validator->fails()) {
@@ -132,9 +136,10 @@ class ExpenseController extends Controller
                 return redirect()->back()->with('error', $messages->first());
             }
             $id = decrypt($id);
-            $expense = Expense::findOrFail($id);
+            $expense = Expense::where('parent_id', parentId())->findOrFail($id);
 
             $expense->title = $request->title;
+            $expense->account_type = $request->input('account_type');
             $expense->amount = $request->amount;
             $expense->date = $request->date;
             $expense->notes = $request->notes;

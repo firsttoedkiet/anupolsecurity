@@ -638,7 +638,7 @@ class HomeController extends Controller
                         'status_label' => __(InvoiceNew::$statuses[$st] ?? $st),
                         'status_tone' => $st === InvoiceNew::STATUS_COMPLETED ? 'success' : 'warning',
                         'updated_at' => btDate($inv->updated_at, 'd/m/Y H:i'),
-                        'url' => route('invoice-new.show', $inv->id),
+                        'url' => route('invoice-new.show', encrypt($inv->id)),
                         'action_label' => __('ดูรายละเอียด'),
                     ];
                 }
@@ -758,7 +758,7 @@ class HomeController extends Controller
                         'status_label' => __(StockRequisition::$statuses[$st] ?? $st),
                         'status_tone' => $stTone,
                         'updated_at' => btDate($req->updated_at, 'd/m/Y H:i'),
-                        'url' => route('stock-requisition.show', $req->id),
+                        'url' => route('stock-requisition.show', encrypt($req->id)),
                         'action_label' => __('เปิดใบเบิก'),
                     ];
                 }

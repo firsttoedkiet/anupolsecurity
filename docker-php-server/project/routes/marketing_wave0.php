@@ -9,6 +9,9 @@ Route::prefix('marketing/notifications')->name('marketing.notifications.')->grou
     Route::get('/', [UserNotificationController::class, 'index'])->name('index');
     Route::post('{id}/read', [UserNotificationController::class, 'markRead'])->whereNumber('id')->name('read');
     Route::post('read-all', [UserNotificationController::class, 'markAllRead'])->name('read-all');
+    Route::get('all', [UserNotificationController::class, 'all'])->name('all');
+    Route::get('{id}/open', [UserNotificationController::class, 'open'])->whereNumber('id')->name('open');
+    Route::post('clear-read', [UserNotificationController::class, 'clearRead'])->name('clear-read');
 });
 
 // Marketing Wave 0: Role-based Handover

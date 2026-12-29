@@ -14,18 +14,39 @@ class ReserveMoneyRepository
         int $perPage = 20,
         ?string $status = null,
         ?string $startDate = null,
-        ?string $endDate = null
+        ?string $endDate = null,
+        ?\Illuminate\Http\Request $request = null
     ): LengthAwarePaginator {
-        return $this->applyListFilters(
+        $query = $this->applyListFilters(
             ReserveMoney::with(['items', 'requesterUser'])->where('parent_id', $parentId),
             $type,
             $status,
             $startDate,
             $endDate
-        )
-            ->orderBy('reserve_date', 'desc')
+        );
+
+        // TOR SYS-06: ค้น/เรียง server-side ทั้งตาราง
+        if ($request !== null) {
+            $query = applyListSearchSort(
+                $query,
+                $request,
+                [
+                    'requester_name' => true,
+                    'transfer_account' => true,
+                    'account_number' => true,
+                    'requester' => fn ($q, $term) => $q->orWhereHas('requesterUser', fn ($u) => $u->where('name', 'like', '%'.$term.'%')),
+                ],
+                ['id', 'requester_name', 'reserve_date', 'type', 'status', 'created_at'],
+                'reserve_date', 'desc'
+            );
+        } else {
+            $query->orderBy('reserve_date', 'desc');
+        }
+
+        return $query
             ->orderBy('id', 'desc')
-            ->paginate($perPage);
+            ->paginate($perPage)
+            ->withQueryString();
     }
 
     public function findByIdAndParent(int $id, int $parentId): ?ReserveMoney

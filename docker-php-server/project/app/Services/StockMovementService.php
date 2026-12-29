@@ -295,7 +295,11 @@ class StockMovementService
 
         $query = StockCount::where('warehouse_id', $warehouseId)
             ->where('freeze_stock_movements', true)
-            ->whereNotIn('status', ['verified', 'cancelled']);
+            // เริ่มระงับเมื่อถึงเวลาตัดยอด ใบที่ตั้งเวลาไว้ล่วงหน้ายังรับ–จ่ายได้
+            ->where(fn ($q) => $q->whereNull('cutoff_at')->orWhere('cutoff_at', '<=', now()))
+            ->whereNotIn('status', ['verified', 'cancelled'])
+            // Flow 04: ส่งกลับไปแก้ใบเบิกแล้ว คลังต้องรับ–จ่ายได้จนกว่าจะเริ่มนับใหม่
+            ->where(fn ($q) => $q->where('status', '!=', 'on_hold')->orWhere('disbursement_issue', false));
 
         if ($parentId !== null) {
             $query->where('parent_id', $parentId);

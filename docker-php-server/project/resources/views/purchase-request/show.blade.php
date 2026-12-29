@@ -62,6 +62,7 @@
                     <div class="row mb-3">
                         <div class="col-md-6"><strong>{{ __('เลขที่') }}:</strong> {{ $pr->reference_no ?? $pr->document_no }}</div>
                         <div class="col-md-6"><strong>{{ __('วันที่ขอซื้อ') }}:</strong> {{ btDate($pr->request_date, 'd/m/Y') ?? '-' }}</div>
+                        <div class="col-12"><strong>{{ __('เหตุผลในการจัดซื้อ') }}:</strong> {{ $pr->purchase_reason ?: '-' }}</div>
                     </div>
                     <div class="row mb-3">
                         <div class="col-md-6">

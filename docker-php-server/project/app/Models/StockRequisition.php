@@ -34,12 +34,15 @@ class StockRequisition extends Model
         'head_approved_by',
         'head_approved_at',
         'head_signature',
+        'head_approval_note',
         'requires_executive_approval',
         'executive_threshold_amount',
         'executive_approved_by',
         'executive_approved_at',
         'executive_signature',
+        'executive_approval_note',
         'billing_type',
+        'is_payroll_deductible',
         'payroll_deduction_status',
         'disbursed_by',
         'disbursed_at',
@@ -57,6 +60,9 @@ class StockRequisition extends Model
         'discrepancy_notified_at',
         'discrepancy_reported_by',
         'discrepancy_reported_at',
+        'discrepancy_checked_by',
+        'discrepancy_checked_at',
+        'discrepancy_check_note',
         'discrepancy_resolved_by',
         'discrepancy_resolved_at',
         'signed_attachment',
@@ -91,6 +97,7 @@ class StockRequisition extends Model
         'rejected_at' => 'datetime',
         'allow_partial_issue' => 'boolean',
         'discrepancy_reported_at' => 'datetime',
+        'discrepancy_checked_at' => 'datetime',
         'discrepancy_resolved_at' => 'datetime',
         'payroll_notified_at' => 'datetime',
         'total_cost_amount' => 'decimal:2',
@@ -117,20 +124,20 @@ class StockRequisition extends Model
         'pending_executive_approval' => 'รอผู้บริหารอนุมัติ',
         'approved' => 'อนุมัติแล้ว',
         'partially_disbursed' => 'จ่ายบางส่วนแล้ว',
-        'disbursed' => 'จ่ายแล้ว',
-        'completed' => 'รับแล้ว',
+        'disbursed' => 'จัดส่งสินค้าแล้ว',
+        'completed' => 'จัดส่งสินค้าสำเร็จ',
         'rejected' => 'ไม่อนุมัติ/ส่งกลับแก้ไข',
     ];
 
     public static $billingTypes = [
-        'chargeable' => 'หักเงินเดือน / คิดค่าใช้จ่าย',
-        'no_charge' => 'ไม่คิดค่าใช้จ่าย (สวัสดิการ/หน้างาน)',
+        'chargeable' => 'คิดค่าใช้จ่าย',
+        'no_charge' => 'ไม่คิดค่าใช้จ่าย',
     ];
 
     public static $payrollDeductionStatuses = [
-        'none' => 'ไม่มีการหักเงินเดือน',
-        'pending_deduction' => 'รอหักเงินเดือน',
-        'deducted' => 'หักเงินเดือนแล้ว',
+        'none' => '-',
+        'pending_deduction' => 'ยังไม่หักเงินเดือน',
+        'deducted' => 'หักเงินเดือน',
     ];
 
     /**
@@ -139,13 +146,18 @@ class StockRequisition extends Model
     public function clearApprovals(): void
     {
         foreach ([
-            'head_approved_by', 'head_approved_at', 'head_signature',
-            'executive_approved_by', 'executive_approved_at', 'executive_signature',
+            'head_approved_by', 'head_approved_at', 'head_signature', 'head_approval_note',
+            'executive_approved_by', 'executive_approved_at', 'executive_signature', 'executive_approval_note',
             'approved_by', 'approved_at',
         ] as $column) {
             $this->setAttribute($column, null);
         }
         $this->requires_executive_approval = false;
+    }
+
+    public function canPrintDeliveryNote(): bool
+    {
+        return in_array($this->status, ['approved', 'partially_disbursed', 'disbursed', 'completed'], true);
     }
 
     /** @return list<string> */
@@ -199,6 +211,16 @@ class StockRequisition extends Model
         return $this->belongsTo(User::class, 'approved_by');
     }
 
+    public function headApprover()
+    {
+        return $this->belongsTo(User::class, 'head_approved_by');
+    }
+
+    public function executiveApprover()
+    {
+        return $this->belongsTo(User::class, 'executive_approved_by');
+    }
+
     public function disburser()
     {
         return $this->belongsTo(User::class, 'disbursed_by');
@@ -224,7 +246,7 @@ class StockRequisition extends Model
      */
     public function issuedQtyFor(StockRequisitionItem $item): int
     {
-        $hasIssuedQty = $this->items->contains(fn ($i) => (int) $i->disbursed_qty > 0);
+        $hasIssuedQty = $this->status === 'partially_disbursed' || $this->items->contains(fn ($i) => (int) $i->disbursed_qty > 0);
 
         return $hasIssuedQty ? (int) $item->disbursed_qty : (int) $item->quantity;
     }
@@ -252,6 +274,17 @@ class StockRequisition extends Model
 
         return $this->status === 'disbursed'
             || ($this->status === 'partially_disbursed' && !$this->isIssuedStockReceived());
+    }
+
+    public function hasOpenDiscrepancy(): bool
+    {
+        return in_array($this->discrepancy_status, ['open', 'reported'], true);
+    }
+
+    /** ผู้เบิกแจ้งของขาดหรือผิดแล้ว แต่คลังยังไม่ตรวจและยืนยันจำนวน */
+    public function needsDiscrepancyCheck(): bool
+    {
+        return $this->hasOpenDiscrepancy() && $this->discrepancy_checked_at === null;
     }
 
     public function chargeableAmount(): float

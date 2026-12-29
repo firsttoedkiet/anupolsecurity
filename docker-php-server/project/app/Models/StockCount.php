@@ -19,6 +19,7 @@ class StockCount extends Model
         'accounting_recorded_at',
         'warehouse_id',
         'count_date',
+        'cutoff_at',
         'status',
         'warehouse_keeper_id',
         'counted_by',
@@ -34,6 +35,10 @@ class StockCount extends Model
         'held_by',
         'held_at',
         'evidence_path',
+        'variance_explained_by',
+        'variance_explained_at',
+        'disbursement_issue',
+        'faulty_requisition_id',
         'created_by',
     ];
 
@@ -41,6 +46,9 @@ class StockCount extends Model
         'parent_id' => 'integer',
         'warehouse_id' => 'integer',
         'count_date' => 'date',
+        'cutoff_at' => 'datetime',
+        'variance_explained_at' => 'datetime',
+        'disbursement_issue' => 'boolean',
         'warehouse_keeper_id' => 'integer',
         'counted_by' => 'integer',
         'verified_by' => 'integer',
@@ -63,7 +71,7 @@ class StockCount extends Model
         'verified_pending_approval' => 'ทวนสอบแล้ว (รออนุมัติปรับยอด)',
         'on_hold' => 'พักรายการ (รอตรวจสอบ)',
         'verified' => 'ยืนยันและปรับยอดแล้ว',
-        'rejected' => 'ปฏิเสธ/ให้นับใหม่',
+        'rejected' => 'ไม่อนุมัติ (ให้นับใหม่)',
         'cancelled' => 'ยกเลิก',
     ];
 
@@ -75,6 +83,28 @@ class StockCount extends Model
     public function items()
     {
         return $this->hasMany(StockCountItem::class);
+    }
+
+    public function faultyRequisition()
+    {
+        return $this->belongsTo(StockRequisition::class, 'faulty_requisition_id');
+    }
+
+    public function varianceExplainer()
+    {
+        return $this->belongsTo(User::class, 'variance_explained_by');
+    }
+
+    /** @return \Illuminate\Support\Collection<int, StockCountItem> */
+    public function varianceItems()
+    {
+        return $this->items->filter(fn ($item) => $item->counted_qty !== null && (int) $item->diff_qty !== 0);
+    }
+
+    /** พบผลต่างแล้ว แต่คลังยังไม่แจ้งสาเหตุและจำนวนที่ขอปรับ */
+    public function needsVarianceExplanation(): bool
+    {
+        return $this->variance_explained_at === null && $this->varianceItems()->isNotEmpty();
     }
 
     public function warehouseKeeper()
@@ -103,6 +133,20 @@ class StockCount extends Model
         return $this->status === 'verified'
             && !$this->accounting_ref
             && $this->items->contains(fn ($item) => $item->variance_value !== null);
+    }
+
+    /** สถานะที่แสดงบนหน้าจอ ใบที่ปรับยอดแล้วแยกว่ารอบันทึกบัญชีหรือจบแล้ว */
+    public function statusLabel(): string
+    {
+        if ($this->status !== 'verified') {
+            return __(self::$statuses[$this->status] ?? $this->status);
+        }
+
+        return match (true) {
+            $this->needsAccounting() => __('ปรับยอดแล้ว รอบันทึกบัญชี'),
+            $this->varianceItems()->isEmpty() => __('นับตรง จบการตรวจนับ'),
+            default => __('ปรับยอดแล้ว จบการตรวจนับ'),
+        };
     }
 
     public function accountant()

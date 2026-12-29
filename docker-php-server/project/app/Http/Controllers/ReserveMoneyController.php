@@ -52,7 +52,8 @@ class ReserveMoneyController extends Controller
             20,
             $status,
             $startDate,
-            $endDate
+            $endDate,
+            $request
         );
 
         return view('reserve-money.index', compact('records', 'type'));

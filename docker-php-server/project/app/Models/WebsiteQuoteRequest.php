@@ -46,6 +46,10 @@ class WebsiteQuoteRequest extends Model
         'lost' => 'Closed Lost',
     ];
 
+    /**
+     * @deprecated SYS-17.5 — ใช้ \App\Support\PlaceTypeCatalog::options() (รายการกลางที่ tenant แก้ได้)
+     *             คงไว้เป็นค่าเริ่มต้นเดิมสำหรับโค้ดเก่าเท่านั้น
+     */
     public const PLACE_TYPES = [
         'หมู่บ้าน' => 'หมู่บ้าน',
         'อาคารสูง' => 'อาคารสูง',

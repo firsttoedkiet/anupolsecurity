@@ -377,14 +377,7 @@ class MarketingV24PagesController extends Controller
             ->findOrFail($id);
 
         // CMK-07: Restrict survey recording form to the assigned Patrol user only (block OP)
-        $authUser = Auth::user();
-        $uType = strtolower(trim((string) ($authUser->type ?? '')));
-        $isOwnerOrAdmin = in_array($uType, ['super admin', 'owner'], true);
-        $isOperationsRole = str_contains($uType, 'operation')
-            || (method_exists($authUser, 'hasAnyRole') && $authUser->hasAnyRole(['Operations', 'Test - Operations']));
-        $isAssignedPatrol = !empty($survey->patrol_user_id) && (int) $survey->patrol_user_id === (int) $authUser->id;
-
-        if (!$isOwnerOrAdmin && ($isOperationsRole || !$isAssignedPatrol)) {
+        if (!$survey->canOpenPatrolForm(Auth::user())) {
             abort(403, __('เฉพาะสายตรวจที่ได้รับมอบหมายเท่านั้นที่สามารถบันทึกผลสำรวจหน้างานได้'));
         }
 

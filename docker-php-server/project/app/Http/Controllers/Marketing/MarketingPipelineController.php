@@ -38,6 +38,10 @@ class MarketingPipelineController extends Controller
         'lost' => 'ปิดการขายไม่สำเร็จ / ยกเลิก',
     ];
 
+    /**
+     * @deprecated SYS-17.5 — รายการกลางย้ายไป \App\Support\LeadChannelCatalog แล้ว
+     *             คงชื่อเดิมไว้เป็นแหล่งชื่อสำหรับข้อมูลเก่าเท่านั้น (ดู LeadChannelCatalog::DEFAULTS)
+     */
     private const CHANNEL_LABELS_TH = [
         'website' => 'เว็บไซต์',
         'phone' => 'โทรศัพท์',
@@ -544,16 +548,13 @@ class MarketingPipelineController extends Controller
     }
 
     /**
+     * TOR SYS-17.5: ช่องทางจากรายการกลางที่ tenant แก้ได้ (general_settings.lead_channels)
+     *
      * @return array<string, string>
      */
     private function thaiChannelOptions(): array
     {
-        $options = [];
-        foreach (WebsiteQuoteRequest::LEAD_CHANNELS as $key => $fallback) {
-            $options[$key] = self::CHANNEL_LABELS_TH[$key] ?? __($fallback);
-        }
-
-        return $options;
+        return \App\Support\LeadChannelCatalog::options();
     }
 
     private function canAccess(string $permission): bool

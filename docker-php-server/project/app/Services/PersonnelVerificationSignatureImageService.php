@@ -99,6 +99,11 @@ class PersonnelVerificationSignatureImageService
                 'signature' => __('ไฟล์ลายเซ็นไม่ใช่ PNG ที่ถูกต้อง'),
             ]);
         }
+        if (\App\Support\SignaturePng::isBlank($binary)) {
+            throw ValidationException::withMessages([
+                'signature' => __('ยังไม่ได้วาดลายเซ็น กรุณาเซ็นชื่อในช่อง'),
+            ]);
+        }
 
         return $binary;
     }

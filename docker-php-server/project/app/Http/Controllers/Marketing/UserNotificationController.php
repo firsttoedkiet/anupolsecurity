@@ -8,6 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
 
 class UserNotificationController extends Controller
 {
@@ -43,6 +44,37 @@ class UserNotificationController extends Controller
         ]);
     }
 
+    /** หน้าดูทั้งหมด รวมรายการที่ล้างออกจากกล่องแล้ว */
+    public function all(Request $request): View
+    {
+        $unreadOnly = $request->query('filter') === 'unread';
+
+        return view('notifications.index', [
+            'notifications' => $this->service->paginateForUser(Auth::user(), $unreadOnly),
+            'unreadOnly' => $unreadOnly,
+        ]);
+    }
+
+    /** เปิดรายการ: บันทึกว่าอ่านแล้วก่อนพาไปหน้าเอกสาร */
+    public function open(int $id): RedirectResponse
+    {
+        $notification = $this->service->findForUser($id, Auth::user());
+        abort_if($notification === null, 404);
+        $this->service->markRead($id, Auth::user());
+
+        return redirect()->to($notification->action_url ?: route('marketing.notifications.all'));
+    }
+
+    public function clearRead(Request $request): JsonResponse|RedirectResponse
+    {
+        $user = Auth::user();
+        $count = $this->service->clearRead($user);
+
+        return $request->expectsJson()
+            ? response()->json(['ok' => true, 'updated' => $count, 'unread_count' => $this->service->unreadCountForUser($user)])
+            : redirect()->back();
+    }
+
     public function markRead(Request $request, int $id): JsonResponse|RedirectResponse
     {
         $user = Auth::user();
@@ -75,7 +107,7 @@ class UserNotificationController extends Controller
             return response()->json([
                 'ok' => true,
                 'updated' => $count,
-                'unread_count' => 0,
+                'unread_count' => $this->service->unreadCountForUser($user),
             ]);
         }
 

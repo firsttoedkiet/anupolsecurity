@@ -198,6 +198,26 @@ class MarketingSignatureListAndPreviewTest extends TestCase
             ->assertDontSee('name="signature_contractor"', false);
     }
 
+    public function test_contract_created_from_quotation_gets_the_executive_signature(): void
+    {
+        $this->saveProfileSignature($this->ceo);
+        $quotation = $this->quotation(['approval_status' => 'approved', 'customer_status' => 'accepted']);
+        $this->actingAs($this->mk)->post(route('marketing.workflow.quotation.create-contract', $quotation->id));
+        $contract = SecurityEmploymentContract::where('quotation_id', $quotation->id)->firstOrFail();
+        $contract->forceFill(['executive_approval_status' => 'pending_executive'])->save();
+
+        $this->actingAs($this->ceo)
+            ->post(route('marketing.workflow.contract.executive-review', $contract->id), ['decision' => 'approve'])
+            ->assertSessionHas('success');
+
+        $contract->refresh();
+        $this->assertSame($this->ceo->name, $contract->contractor_rep_name);
+        $this->assertNotNull($contract->contractor_signature);
+        Storage::disk('public')->assertExists($contract->contractor_signature);
+        $html = view('employment-contract.partials.signatures', ['contract' => $contract])->render();
+        $this->assertStringContainsString(basename($contract->contractor_signature), $html);
+    }
+
     public function test_quotation_pdf_downloads_with_signatures_and_a_slash_in_its_number(): void
     {
         $this->saveProfileSignature($this->manager);

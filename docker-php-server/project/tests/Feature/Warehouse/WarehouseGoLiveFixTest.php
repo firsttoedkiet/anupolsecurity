@@ -39,6 +39,7 @@ use Tests\TestCase;
  */
 class WarehouseGoLiveFixTest extends TestCase
 {
+    use ExplainsVariance;
     use DatabaseTransactions;
 
     protected function setUp(): void
@@ -63,6 +64,12 @@ class WarehouseGoLiveFixTest extends TestCase
         }
 
         return $user;
+    }
+
+    /** คลังตรวจและยืนยันจำนวนตามที่ผู้เบิกแจ้ง */
+    private function checkShortage(StockRequisitionE2eService $flow, StockRequisition $req, int $checker = 901): StockRequisition
+    {
+        return $flow->confirmDiscrepancyCheck($req, $checker, 'short', $req->items()->pluck('received_qty', 'id')->map(fn ($q) => (int) $q)->all(), 'ตรวจแล้วตามที่แจ้ง');
     }
 
     private function warehouse(): Warehouse
@@ -101,6 +108,7 @@ class WarehouseGoLiveFixTest extends TestCase
             'requisition_date' => now()->toDateString(),
             'status' => 'approved',
             'billing_type' => 'chargeable',
+            'delivery_method' => 'office',
             'payroll_deduction_mode' => 'full',
             'parent_id' => 1,
             'created_by' => $requester->id,
@@ -147,6 +155,7 @@ class WarehouseGoLiveFixTest extends TestCase
             'purchase_order_id' => $po->id,
             'receipt_date' => now()->toDateString(),
             'status' => 'draft',
+            'discrepancy_reason' => 'ตะเข็บขาด',
             'parent_id' => 1,
             'created_by' => 1,
         ], $attributes));
@@ -304,7 +313,13 @@ class WarehouseGoLiveFixTest extends TestCase
         $reported = $flow->reportDiscrepancy($issued, (int) $req->requester_id, 'short', [$req->items->first()->id => 3], 'ขาด 2');
         $this->assertSame(750.0, $reported->chargeableAmount());
 
-        $fixed = $flow->resolveDiscrepancy($reported, 900, 'reissue');
+        $this->checkShortage($flow, $reported);
+        $prepared = $flow->resolveDiscrepancy($reported, 900, 'reissue');
+        // Flow 01: ของทดแทนกลับไปขั้นเตรียมของ สต็อกตัดเมื่อบันทึกจัดส่งและต้องเลือกวิธีจัดส่งใหม่
+        $this->assertSame([95, 'partially_disbursed', null], [$this->qty($item), $prepared->status, $prepared->delivery_method]);
+        $this->assertBlocked(fn () => $flow->confirmReceipt($prepared, (int) $req->requester_id));
+        $this->assertBlocked(fn () => $flow->disburse($prepared, 900));
+        $fixed = $flow->disburse($prepared, 900, null, 'post');
         $this->assertSame(93, $this->qty($item));
         $this->assertSame('disbursed', $fixed->status);
 
@@ -321,6 +336,7 @@ class WarehouseGoLiveFixTest extends TestCase
         $this->assertBlocked(fn () => $flow->reportDiscrepancy($req, (int) $req->requester_id, 'wrong_item', [], 'ผิดไซซ์'));
         $this->assertBlocked(fn () => $flow->reportDiscrepancy($req, (int) $req->requester_id, 'wrong_item', [$line => 5], 'ผิดไซซ์'));
         $reported = $flow->reportDiscrepancy($req, (int) $req->requester_id, 'wrong_item', [$line => 0], 'ผิดไซซ์');
+        $this->checkShortage($flow, $reported);
         $this->assertSame('resolved', $flow->resolveDiscrepancy($reported, 900, 'reissue')->discrepancy_status);
     }
 
@@ -330,13 +346,14 @@ class WarehouseGoLiveFixTest extends TestCase
         $flow = app(StockRequisitionE2eService::class);
         $req = $this->requisition($item, 5);
         $reported = $flow->reportDiscrepancy($flow->disburse($req, 900), (int) $req->requester_id, 'short', [$req->items->first()->id => 3], 'ขาด 2');
+        $this->checkShortage($flow, $reported);
         $fixed = $flow->resolveDiscrepancy($reported, 900, 'shortage_pr');
 
         $this->assertSame('partially_disbursed', $fixed->status);
         $this->assertSame(1, PurchaseRequest::where('stock_requisition_id', $req->id)->count());
         $this->assertBlocked(fn () => $flow->createShortagePrFromRequisition($fixed, 900));
 
-        $rest = $flow->disburse($fixed, 900);
+        $rest = $flow->disburse($fixed, 900, null, 'office');
         $this->assertSame(93, $this->qty($item));
         $this->assertSame('completed', $flow->confirmReceipt($rest, (int) $req->requester_id)->status);
     }
@@ -454,11 +471,13 @@ class WarehouseGoLiveFixTest extends TestCase
     public function test_h4_requester_receives_an_in_app_notification(): void
     {
         $req = $this->requisition($this->item(), 1);
+        $requester = User::find($req->requester_id);
+        $before = app(\App\Services\Marketing\UserNotificationService::class)->unreadCountForUser($requester);
         app(StockRequisitionE2eService::class)->disburse($req, 900);
         $note = UserNotification::where('user_id', $req->requester_id)->where('type', 'warehouse')->sole();
         $this->assertSame((int) $req->id, $note->related_id);
         $this->actingAs(User::find($req->requester_id));
-        $this->assertSame(1, app(\App\Services\Marketing\UserNotificationService::class)->unreadCountForUser(User::find($req->requester_id)));
+        $this->assertSame($before + 1, app(\App\Services\Marketing\UserNotificationService::class)->unreadCountForUser($requester));
     }
 
     public function test_l8_low_stock_alert_closes_after_restock(): void
@@ -521,7 +540,7 @@ class WarehouseGoLiveFixTest extends TestCase
         $both = $this->user(['approve stock requisition', 'executive approve stock requisition']);
 
         $this->actingAs($both)->post(route('stock-requisition.head-approve', $req->id))->assertSessionHas('error');
-        $this->actingAs($both)->post(route('stock-requisition.head-approve', $req->id), ['signature_head' => $this->png()])->assertSessionHas('success');
+        $this->actingAs($both)->post(route('stock-requisition.head-approve', $req->id), ['signature_head' => $this->png(), 'approval_note' => 'QA'])->assertSessionHas('success');
         $this->assertSame('pending_executive_approval', $req->fresh()->status);
         Storage::disk('public')->assertExists($req->fresh()->head_signature);
 
@@ -530,6 +549,51 @@ class WarehouseGoLiveFixTest extends TestCase
         $this->actingAs($this->user(['executive approve stock requisition']))
             ->post(route('stock-requisition.executive-approve', $req->id), ['signature_executive' => $this->png()])->assertSessionHas('success');
         $this->assertSame('approved', $req->fresh()->status);
+    }
+
+    public function test_flow01_head_records_a_reason_and_signature_then_prints_the_delivery_note(): void
+    {
+        $item = $this->item();
+        $req = $this->requisition($item, 3, ['status' => 'submitted']);
+        $head = $this->user(['approve stock requisition', 'manage stock requisition']);
+        $note = route('stock-requisition.delivery-note', encrypt($req->id));
+
+        $this->actingAs($head)->post(route('stock-requisition.head-approve', $req->id), ['signature_head' => $this->png()])->assertSessionHas('error');
+        $this->assertSame('submitted', $req->fresh()->status);
+        $this->get($note)->assertRedirect();
+        $this->get(route('stock-requisition.show', encrypt($req->id)))->assertOk()->assertSee('name="approval_note"', false);
+
+        $this->post(route('stock-requisition.head-approve', $req->id), ['signature_head' => $this->png(), 'approval_note' => 'ของเดิมชำรุด'])->assertSessionHas('success');
+        $this->get(route('stock-requisition.show', encrypt($req->id)))->assertOk()->assertSee('ของเดิมชำรุด')->assertSee('/delivery-note"', false);
+        $this->get(route('stock-requisition.print', encrypt($req->id)))->assertOk()->assertSee('ของเดิมชำรุด')->assertDontSee('ใบส่งมอบอุปกรณ์');
+
+        $issued = $req->items()->first();
+        $issued->forceFill(['disbursed_qty' => 2])->save();
+        $req->fresh()->forceFill(['status' => 'partially_disbursed', 'disbursed_at' => now(), 'delivery_method' => 'post'])->save();
+        $this->get($note)->assertOk()->assertSee('ใบส่งมอบอุปกรณ์')->assertSee('ส่งไปรษณีย์')->assertSee('<td class="sr-text-center">2</td>', false)
+            ->assertSee($head->name)->assertSee($req->fresh()->head_signature);
+
+        $this->actingAs($this->user([], 'security guard'))->get($note)->assertDontSee('ใบส่งมอบอุปกรณ์');
+
+        $req = $req->fresh();
+        $req->clearApprovals();
+        $this->assertNull($req->head_approval_note);
+    }
+
+    public function test_flow01_app_approval_needs_a_drawn_signature_and_a_reason(): void
+    {
+        $req = $this->requisition($this->item(), 1, ['status' => 'submitted']);
+        \Laravel\Sanctum\Sanctum::actingAs($this->user(['approve stock requisition']));
+        $url = "/api/stock-requisition/manager/{$req->id}/approve";
+
+        $this->postJson($url, ['signature' => $this->png()])->assertStatus(422);
+        $this->postJson($url, ['approval_note' => 'QA'])->assertStatus(422);
+        $this->postJson("/api/stock-requisition/manager/{$req->id}/upload-signed", ['signed_attachment' => \Illuminate\Http\UploadedFile::fake()->image('a.png')])->assertStatus(422);
+        $this->assertSame('submitted', $req->fresh()->status);
+
+        $this->postJson($url, ['signature' => $this->png(), 'approval_note' => 'QA'])->assertOk()->assertJsonPath('data.head_approval_note', 'QA');
+        $this->assertSame('approved', $req->fresh()->status);
+        Storage::disk('public')->assertExists($req->fresh()->head_signature);
     }
 
     public function test_wh03_3_requester_is_warned_without_seeing_the_balance(): void
@@ -554,7 +618,7 @@ class WarehouseGoLiveFixTest extends TestCase
         $item = $this->item(2);
         $req = $this->requisition($item, 3, ['status' => 'submitted']);
         $head = $this->user(['approve stock requisition']);
-        $approve = fn (StockRequisition $r) => $this->actingAs($head)->post(route('stock-requisition.head-approve', $r->id), ['signature_head' => $this->png()]);
+        $approve = fn (StockRequisition $r) => $this->actingAs($head)->post(route('stock-requisition.head-approve', $r->id), ['signature_head' => $this->png(), 'approval_note' => 'QA']);
 
         $viewer = $this->user(['approve stock requisition', 'manage stock requisition']);
         $this->actingAs($viewer)->get(route('stock-requisition.show', encrypt($req->id)))->assertOk()->assertSee('มี 2 / ขอเบิก 3');
@@ -679,7 +743,10 @@ class WarehouseGoLiveFixTest extends TestCase
         $this->assertNull($resubmitted->employee_agreed);
 
         $approved = $service->approveBuyback($service->recordEmployeeAgreement($resubmitted, true, null, $guard->id), 20);
-        $intaken = $service->warehouseIntake($approved, 30);
+        $this->assertBlocked(fn () => $service->warehouseIntake($approved, 30, 2, 'usable'));
+        $this->assertBlocked(fn () => $service->warehouseIntake($approved, 30, 1, 'damaged'));
+        $intaken = $service->warehouseIntake($approved, 30, 1, 'usable');
+        $this->assertSame([1, 'usable'], [(int) $intaken->intake_counted_qty, $intaken->intake_condition]);
         $proof = UploadedFile::fake()->create('slip.pdf', 10);
         $this->assertBlocked(fn () => $service->processFinancePayout($intaken, 'paid', 'โอน', null, 40, false, 125.0));
         $this->assertBlocked(fn () => $service->processFinancePayout($intaken, 'paid', 'โอน', $proof, 40, false, 100.0));
@@ -708,7 +775,7 @@ class WarehouseGoLiveFixTest extends TestCase
         $req = $this->requisition($this->item(), 1);
         \Laravel\Sanctum\Sanctum::actingAs($this->user([], 'manager'));
         $this->postJson("/api/stock-requisition/manager/{$req->id}/disburse")->assertStatus(403);
-        $this->postJson("/api/stock-requisition/manager/{$req->id}/upload-signed")->assertStatus(403);
+        $this->postJson("/api/stock-requisition/manager/{$req->id}/approve")->assertStatus(403);
         $this->assertSame('approved', $req->fresh()->status);
     }
 
@@ -878,7 +945,7 @@ class WarehouseGoLiveFixTest extends TestCase
             $lines[$short->id]->id => ['counted_qty' => 7, 'lot_no' => 'LOT-A'],
             $lines[$over->id]->id => ['counted_qty' => 6],
         ]])->assertSessionHas('success');
-        $service->verifyStep2($count->fresh(), 300);
+        $service->verifyStep2($this->explain($count), 300);
 
         $finance = $this->user(['verify 3way match']);
         $url = route('stock-count.accounting', $count->id);
@@ -909,7 +976,8 @@ class WarehouseGoLiveFixTest extends TestCase
         $english = $this->user(['approve stock requisition', 'manage stock requisition']);
         $english->forceFill(['lang' => 'english'])->save();
         $page = $this->actingAs($english)->get(route('stock-requisition.show', encrypt($req->id)))->assertOk();
-        $page->assertDontSee(StockRequisition::$statuses['submitted']);
+        // เมนูด้านข้างมีคำว่า "รออนุมัติ" จึงตรวจเฉพาะป้ายสถานะ
+        $this->assertDoesNotMatchRegularExpression('/>\s*' . preg_quote(StockRequisition::$statuses['submitted'], '/') . '\s*</u', $page->getContent());
 
         \Laravel\Sanctum\Sanctum::actingAs(User::find($req->requester_id));
         $path = "/api/stock-requisition/{$req->id}/confirm-receipt";
@@ -964,7 +1032,7 @@ class WarehouseGoLiveFixTest extends TestCase
 
     private function draftRequest(User $maker, StockItem $item, string $status = 'draft'): PurchaseRequest
     {
-        $pr = PurchaseRequest::create(['document_no' => 'PRD-' . uniqid(), 'reference_no' => 'PRR-' . uniqid(), 'department' => 'คลัง', 'requester_id' => $maker->id, 'requester_name' => 'GL', 'request_date' => now()->toDateString(), 'status' => $status, 'parent_id' => 1, 'created_by' => $maker->id]);
+        $pr = PurchaseRequest::create(['document_no' => 'PRD-' . uniqid(), 'reference_no' => 'PRR-' . uniqid(), 'department' => 'คลัง', 'requester_id' => $maker->id, 'requester_name' => 'GL', 'request_date' => now()->toDateString(), 'purchase_reason' => 'เติมสต็อก', 'status' => $status, 'parent_id' => 1, 'created_by' => $maker->id]);
         \App\Models\PurchaseRequestItem::create(['purchase_request_id' => $pr->id, 'stock_item_id' => $item->id, 'item_name' => 'Shirt', 'quantity' => 1, 'unit' => 'ตัว', 'unit_price' => 100]);
 
         return $pr;
@@ -986,10 +1054,10 @@ class WarehouseGoLiveFixTest extends TestCase
 
         $item->update(['quantity' => 30]);
         $large = $mine(30, 'submitted');
-        $this->assertNotifies($exec, fn () => $this->actingAs($head)->post(route('stock-requisition.head-approve', $large->id), ['signature_head' => $this->png()]), 'เกินวงเงิน');
+        $this->assertNotifies($exec, fn () => $this->actingAs($head)->post(route('stock-requisition.head-approve', $large->id), ['signature_head' => $this->png(), 'approval_note' => 'QA']), 'เกินวงเงิน');
 
         $draft = $mine(1, 'draft');
-        $this->actingAs($head)->post(route('stock-requisition.head-approve', $draft->id), ['signature_head' => $this->png()])->assertSessionHas('error');
+        $this->actingAs($head)->post(route('stock-requisition.head-approve', $draft->id), ['signature_head' => $this->png(), 'approval_note' => 'QA'])->assertSessionHas('error');
         $this->assertSame('draft', $draft->fresh()->status);
 
         $guard = $this->user([], 'security guard');
@@ -1090,7 +1158,7 @@ class WarehouseGoLiveFixTest extends TestCase
         $service->resubmitBuyback($return->fresh(), []);
         $this->actingAs($approver);
         $this->assertNotifies($store, fn () => $service->approveBuyback($return->fresh(), $approver->id), 'อนุมัติ');
-        $this->assertNotifies($finance, fn () => $service->warehouseIntake($return->fresh(), $store->id), 'รับเข้าคลัง');
+        $this->assertNotifies($finance, fn () => $service->warehouseIntake($return->fresh(), $store->id, 1, 'usable'), 'รับเข้าคลัง');
         $this->assertNotifies($employee, fn () => $service->processFinancePayout($return->fresh(), 'paid', 'โอน', UploadedFile::fake()->create('a.pdf', 5), $finance->id, false, 125.0), 'แจ้งผลจ่ายเงิน');
 
         $ask();
@@ -1100,8 +1168,11 @@ class WarehouseGoLiveFixTest extends TestCase
         $third = $service->recordEmployeeAgreement($latest(), true, null, $employee->id);
         $this->assertNotifies($employee, fn () => $service->rejectBuyback($third, $approver->id, 'x'), 'ยุติคำขอ');
 
-        $queue = app(WarehouseDashboardService::class)->getDashboardData($store, 1)['flow03_queues'];
-        $this->assertFalse($queue->contains('id', $third->id));
+        // ไม่อนุมัติแล้วยังอยู่ในคิวจนกว่าจะคืนชุดและพนักงานรับทราบ
+        $queued = fn () => app(WarehouseDashboardService::class)->getDashboardData($store, 1)['flow03_queues']->contains('id', $third->id);
+        $this->assertTrue($queued());
+        $service->acknowledgeItemReturn($service->returnItemToEmployee($third, $store->id), $employee->id);
+        $this->assertFalse($queued());
     }
 
     public function test_r1_r3_r7_stock_count_freezes_notifies_and_reaches_finance(): void
@@ -1120,12 +1191,16 @@ class WarehouseGoLiveFixTest extends TestCase
 
         $service = app(StockCountService::class);
         $rows = [$count->items->first()->id => ['counted_qty' => 8]];
-        $this->assertNotifies($head, fn () => $service->recordCount($count, $rows, $counter->id), 'นับเสร็จ');
+        $this->assertNotifies($this->user(['count stock']), fn () => $service->recordCount($count, $rows, $counter->id), 'พบผลต่าง');
+        $this->assertNotifies($head, fn () => $this->explain($count, $counter->id), 'แจ้งสาเหตุ');
         $this->assertNotifies($counter, fn () => $service->requestRecount($count->fresh(), $head->id, 'x'), 'ให้นับอีกครั้ง');
         $service->recordCount($count->fresh(), $rows, $counter->id);
+        $this->explain($count, $counter->id);
         $this->assertNotifies($exec, fn () => $service->verify($count->fresh(), $head->id), 'รออนุมัติปรับยอด');
         $this->assertNotifies($counter, fn () => $service->requestRecount($count->fresh(), $exec->id, 'x'), 'ไม่อนุมัติปรับยอด');
+        $this->assertSame('rejected', $count->fresh()->status);
         $service->recordCount($count->fresh(), $rows, $counter->id);
+        $this->explain($count, $counter->id);
         $service->verify($count->fresh(), $head->id);
         $this->assertNotifies($finance, fn () => $service->approveAdjustment($count->fresh(), $exec->id), 'ลงบัญชี');
 
@@ -1189,7 +1264,9 @@ class WarehouseGoLiveFixTest extends TestCase
         $item = $this->item(10);
         $req = $flow->disburse($this->requisition($item, 2), 900);
         $flow->reportDiscrepancy($req, 1, 'wrong_item', [$req->items->first()->id => 1], 'ผิดรุ่น 1');
+        $this->checkShortage($flow, $req->fresh());
         $flow->resolveDiscrepancy($req->fresh(), 900, 'reissue');
+        $flow->disburse($req->fresh(), 900, null, 'office');
         $done = $flow->confirmReceipt($req->fresh(), (int) $req->requester_id);
         $this->assertSame(7, $this->qty($item));
         $this->assertSame([300.0, 200.0], [(float) $done->total_cost_amount, (float) $done->total_profit_amount]);
@@ -1227,5 +1304,455 @@ class WarehouseGoLiveFixTest extends TestCase
         // บทบาทของบริษัทอื่นแก้ไม่ได้
         $other = $role('other', ['approve purchase order'], 999999);
         $this->actingAs($admin)->put(route('role.update', encrypt($other->id)), $body(['manage stock']))->assertNotFound();
+    }
+
+    public function test_flow02_the_same_warehouse_person_prepares_and_records_the_receipt(): void
+    {
+        $item = $this->item(0, $this->warehouse()->id);
+        $po = $this->purchaseOrder($item, 5);
+        $clerk = $this->user(['edit goods receipt', 'manage goods receipt']);
+        $gr = GoodsReceipt::create(['reference_no' => 'GR-GL-' . uniqid(), 'purchase_order_id' => $po->id, 'receipt_date' => now()->toDateString(), 'received_by' => $clerk->id, 'warehouse_id' => $item->warehouse_id, 'status' => 'draft', 'receiver_signature' => 'sig.png', 'parent_id' => 1, 'created_by' => $clerk->id]);
+        GoodsReceiptItem::create(['goods_receipt_id' => $gr->id, 'purchase_order_item_id' => $po->items()->first()->id, 'stock_item_id' => $item->id, 'item_name' => $item->name, 'ordered_qty' => 5, 'received_quantity' => 5]);
+
+        $this->actingAs($clerk)->post(route('goods-receipt.confirm', encrypt($gr->id)))->assertSessionHas('success');
+        $this->assertSame(5, $this->qty($item));
+    }
+
+    // ---- ผัง Draw.io ฉบับปัจจุบัน ----
+
+    public function test_dio_delivery_method_is_required_and_maker_cannot_issue_own_requisition(): void
+    {
+        $item = $this->item(10);
+        $store = $this->user(['disburse stock requisition', 'manage stock requisition']);
+        $req = $this->requisition($item, 1, ['delivery_method' => null]);
+        $url = route('stock-requisition.disburse-partial', $req->id);
+        $this->actingAs($store)->post($url, [])->assertSessionHas('error');
+        $this->assertSame('approved', $req->fresh()->status);
+        $this->actingAs($store)->post($url, ['delivery_method' => 'post'])->assertSessionHas('success');
+        $this->assertSame('post', $req->fresh()->delivery_method);
+        $this->get(route('stock-requisition.show', encrypt($req->id)))->assertOk()->assertSee('จัดส่งสินค้าแล้ว')->assertSee('ยังไม่หักเงินเดือน');
+
+        $own = $this->requisition($item, 1, ['requester_id' => $store->id]);
+        $this->post(route('stock-requisition.disburse-partial', $own->id), ['delivery_method' => 'post'])->assertSessionHas('error');
+        $this->assertSame('approved', $own->fresh()->status);
+    }
+
+    public function test_dio_shortage_notifies_the_whole_warehouse_and_finance_verifies_again(): void
+    {
+        $flow = app(StockRequisitionE2eService::class);
+        $colleague = $this->user(['disburse stock requisition']);
+        $finance = $this->user(['verify 3way match']);
+        $req = $flow->disburse($this->requisition($this->item(), 5), 900);
+        $flow->confirmPayrollDeductionAndNotify($req, $finance->id, now()->format('Y-m'));
+        $this->assertTrue($req->fresh()->isPayrollVerifiedByFinance());
+
+        $line = $req->items->first();
+        $this->assertNotifies($colleague, fn () => $flow->reportDiscrepancy($req->fresh(), (int) $req->requester_id, 'short', [$line->id => 3], 'ขาด'), 'แจ้งของขาด');
+        $this->assertFalse($req->fresh()->isPayrollVerifiedByFinance());
+
+        $this->checkShortage($flow, $req->fresh());
+        $flow->resolveDiscrepancy($req->fresh(), 900, 'reissue');
+        $message = UserNotification::where('user_id', $req->requester_id)->latest('id')->firstOrFail();
+        $text = json_encode($message->getAttributes(), JSON_UNESCAPED_UNICODE);
+        $this->assertStringContainsString('ได้รับ 3 ขาด 2', $text);
+        $this->assertStringNotContainsString('reissue', $text);
+        $this->assertNotifies($finance, fn () => $flow->disburse($req->fresh(), 900, null, 'post'), 'ให้การเงินตรวจซ้ำ');
+        $this->assertTrue($req->fresh()->canFinanceVerifyPayroll());
+    }
+
+    public function test_dio_only_the_executive_rejects_at_the_executive_stage(): void
+    {
+        $head = $this->user(['approve stock requisition', 'manage stock requisition']);
+        $exec = $this->user(['executive approve stock requisition', 'manage stock requisition']);
+        $req = $this->requisition($this->item(), 1, ['status' => 'pending_executive_approval']);
+        $url = route('stock-requisition.reject', $req->id);
+        $this->actingAs($head)->post($url, ['rejection_reason' => 'x'])->assertSessionHas('error');
+        $this->assertSame('pending_executive_approval', $req->fresh()->status);
+        $this->actingAs($exec)->post($url, ['rejection_reason' => 'x'])->assertSessionHas('success');
+        $this->assertSame('rejected', $req->fresh()->status);
+
+        $first = $this->requisition($this->item(), 1, ['status' => 'submitted']);
+        $this->actingAs($exec)->post(route('stock-requisition.reject', $first->id), ['rejection_reason' => 'x'])->assertSessionHas('error');
+    }
+
+    public function test_dio_finance_cannot_release_a_held_invoice(): void
+    {
+        $service = app(FinanceThreeWayMatchService::class);
+        $gr = app(GoodsReceiptService::class)->confirmReceipt($this->receipt($this->purchaseOrder($this->item(), 2), [['received_quantity' => 2]]), 1);
+        $service->verifyMatch($gr, ['invoice_no' => 'H1', 'invoice_amount' => 999], 1);
+        $right = ['invoice_no' => 'H1', 'invoice_amount' => $service->calculateAcceptedAmount($gr->fresh())];
+        $this->assertBlocked(fn () => $service->verifyMatch($gr->fresh(), $right, 1));
+        $service->resubmitInvoice($gr->fresh(), $right, 2);
+        $this->assertSame('matched', $service->verifyMatch($gr->fresh(), $right, 1)->three_way_match_status);
+    }
+
+    public function test_dio_purchase_request_needs_a_reason(): void
+    {
+        $buyer = $this->user(['create purchase request', 'edit purchase request', 'manage purchase request']);
+        $item = $this->item();
+        $body = ['department' => 'คลัง', 'requester_id' => $buyer->id, 'request_date' => now()->toDateString(), 'items' => [
+            ['stock_item_id' => $item->id, 'quantity' => 1, 'unit_price' => 100, 'required_date' => now()->toDateString()],
+        ]];
+        $this->actingAs($buyer)->post(route('purchase-request.store'), $body)->assertSessionHas('error');
+        $this->post(route('purchase-request.store'), $body + ['purchase_reason' => 'ของหมดก่อนเปิดไซต์'])->assertSessionHas('success');
+        $pr = PurchaseRequest::where('created_by', $buyer->id)->firstOrFail();
+        $this->get(route('purchase-request.show', encrypt($pr->id)))->assertOk()->assertSee('ของหมดก่อนเปิดไซต์');
+        $this->get(route('purchase-request.edit', encrypt($pr->id)))->assertOk()->assertSee('ของหมดก่อนเปิดไซต์');
+        $this->get(route('purchase-request.create'))->assertOk()->assertSee('purchase_reason');
+
+        $blank = $this->draftRequest($buyer, $item);
+        $blank->update(['purchase_reason' => null]);
+        $this->post(route('purchase-request.submit', encrypt($blank->id)))->assertSessionHas('error');
+        $this->assertSame('draft', $blank->fresh()->status);
+    }
+
+    public function test_dio_failed_goods_need_a_reason_and_late_goods_are_followed_up(): void
+    {
+        $service = app(GoodsReceiptService::class);
+        $buyer = $this->user(['create purchase order', 'manage goods receipt']);
+        $store = $this->user(['create goods receipt', 'manage goods receipt']);
+        $po = $this->purchaseOrder($this->item(), 10);
+
+        $noReason = $this->receipt($po, [['received_quantity' => 6, 'quarantine_qty' => 2, 'backorder_qty' => 4]], ['discrepancy_reason' => null]);
+        $this->assertBlocked(fn () => $service->confirmReceipt($noReason, 1));
+        $noReason->update(['discrepancy_reason' => 'สีเพี้ยน']);
+        $before = (int) UserNotification::max('id');
+        $service->confirmReceipt($noReason->fresh(), 1);
+        $texts = UserNotification::where('id', '>', $before)->where('user_id', $buyer->id)->get()
+            ->map(fn ($n) => json_encode($n->getAttributes(), JSON_UNESCAPED_UNICODE))->implode(' ');
+        $this->assertStringContainsString('สีเพี้ยน', $texts);
+        $this->assertStringContainsString('ค้างส่ง: Shirt 2', $texts);
+
+        $page = route('goods-receipt.show', encrypt($noReason->id));
+        $this->actingAs($store)->get($page)->assertOk()->assertSee('ค้างส่ง')->assertSee('parent_gr_id=' . $noReason->id, false);
+        $this->actingAs($buyer)->get($page)->assertOk()->assertDontSee('parent_gr_id=' . $noReason->id, false);
+
+        $service->confirmReceipt($this->receipt($po, [['received_quantity' => 2, 'backorder_qty' => 2]], ['parent_gr_id' => $noReason->id]), 1);
+        $this->assertNotSame('resolved', $noReason->fresh()->vendor_replacement_status);
+        $service->confirmReceipt($this->receipt($po, [['received_quantity' => 2]]), 1);
+        $this->assertSame('resolved', $noReason->fresh()->vendor_replacement_status);
+    }
+
+    public function test_dio_buyback_editor_cannot_approve_and_incomplete_request_is_sent_back(): void
+    {
+        $guard = $this->user();
+        $head = $this->user(['approve uniform buyback', 'manage stock']);
+        $service = app(UniformReturnService::class);
+        $return = $service->recordEmployeeAgreement($this->buyback($this->item(), $guard, 10), true, null, $guard->id);
+        $service->sendBackBuyback($return, $head->id, 'แก้ราคา');
+        $this->actingAs($head)->post(route('uniform-return.resubmit', $return->id), ['refund_rate' => 0.4])->assertSessionHas('success');
+        $agreed = $service->recordEmployeeAgreement($return->fresh(), true, null, $guard->id);
+        $this->assertSame($head->id, (int) $agreed->revised_by);
+        $this->assertBlocked(fn () => $service->approveBuyback($agreed, $head->id));
+        $this->assertSame('approved', $service->approveBuyback($agreed, 20)->approval_status);
+
+        $empty = $this->buyback($this->item(), $guard, 10);
+        $empty->update(['original_price' => 0, 'refund_amount' => 0]);
+        $sent = $service->recordEmployeeAgreement($empty, true, null, $guard->id);
+        $this->assertSame('sent_back', $sent->approval_status);
+        $this->assertStringContainsString('มูลค่า', $sent->sendback_reason);
+        $this->assertBlocked(fn () => $service->resubmitBuyback($sent, [], 10));
+        $this->assertSame('pending', $service->resubmitBuyback($sent, ['original_price' => 200], 10)->approval_status);
+    }
+
+    public function test_dio_payout_can_wait_for_the_result_or_fail(): void
+    {
+        $guard = $this->user();
+        $finance = $this->user(['verify 3way match', 'manage stock requisition']);
+        $service = app(UniformReturnService::class);
+        $agreed = $service->recordEmployeeAgreement($this->buyback($this->item(), $guard, 10), true, null, $guard->id);
+        $return = $service->warehouseIntake($service->approveBuyback($agreed, 20), 30, 2, 'usable');
+        $url = route('uniform-return.finance-payout', $return->id);
+
+        $this->actingAs($finance)->get(route('uniform-return.show', $return->id))->assertOk()->assertSee('name="payee_checked"', false);
+        $this->post($url, ['action' => 'payment_pending'])->assertSessionHas('error');
+        $this->post($url, ['action' => 'payment_pending', 'payee_checked' => 1])->assertSessionHas('success');
+        $this->assertSame('รอยืนยันผลการจ่าย', $return->fresh()->stageLabel());
+        $this->assertBlocked(fn () => $service->processFinancePayout($return, 'fix_required', 'x', null, 40));
+        $this->assertBlocked(fn () => $service->reportWarehouseIntakeDiscrepancy($return, 30, 'x'));
+        $this->post($url, ['action' => 'failed'])->assertSessionHas('error');
+        $this->post($url, ['action' => 'failed', 'finance_payment_info' => 'เลขบัญชีผิด'])->assertSessionHas('success');
+        $this->assertSame('จ่ายไม่สำเร็จ', $return->fresh()->stageLabel());
+        $paid = $service->processFinancePayout($return, 'paid', 'โอนใหม่', UploadedFile::fake()->create('a.pdf', 5), 40, false, 250.0);
+        $this->assertSame('paid', $paid->finance_review_status);
+    }
+
+    public function test_dio_intake_form_records_the_real_count(): void
+    {
+        $guard = $this->user();
+        $store = $this->user(['manage stock']);
+        $service = app(UniformReturnService::class);
+        $agreed = $service->recordEmployeeAgreement($this->buyback($this->item(), $guard, 10), true, null, $guard->id);
+        $return = $service->approveBuyback($agreed, 20);
+        $this->actingAs($store)->get(route('uniform-return.show', $return->id))->assertOk()->assertSee('name="counted_qty"', false);
+        $this->post(route('uniform-return.warehouse-intake', $return->id), [])->assertSessionHasErrors(['counted_qty', 'intake_condition']);
+        $this->post(route('uniform-return.warehouse-discrepancy', $return->id), ['counted_qty' => 1, 'intake_condition' => 'usable', 'discrepancy_reason' => 'หาย 1'])->assertSessionHas('success');
+        $return->refresh();
+        $this->assertSame(['sent_back', 1], [$return->approval_status, (int) $return->intake_counted_qty]);
+        $this->get(route('uniform-return.show', $return->id))->assertOk()->assertSee('ผลตรวจนับ');
+    }
+
+    public function test_dio_count_starts_at_the_cutoff_time(): void
+    {
+        $warehouse = $this->warehouse();
+        $item = $this->item(10, $warehouse->id);
+        $counter = $this->user(['count stock']);
+        $form = fn ($time) => ['warehouse_id' => $warehouse->id, 'count_date' => $time->toDateString(), 'count_time' => $time->format('H:i')];
+        $this->actingAs($counter)->post(route('stock-count.store'), $form(now()->subDay()))->assertSessionHas('error');
+        $this->post(route('stock-count.store'), $form(now()->addDay()))->assertSessionHas('success');
+        $count = StockCount::where('warehouse_id', $warehouse->id)->with('items')->firstOrFail();
+        $rows = [$count->items->first()->id => ['counted_qty' => 8]];
+
+        // ก่อนเวลาตัดยอดยังจ่ายของได้ และยังนับไม่ได้
+        app(StockMovementService::class)->issue($item->id, 2, null, 1, 100);
+        $this->assertBlocked(fn () => app(StockCountService::class)->recordCount($count, $rows, $counter->id));
+
+        $this->travelTo(now()->addDay()->addMinutes(5));
+        $this->assertBlocked(fn () => app(StockMovementService::class)->issue($item->id, 1, null, 1, 100));
+        $counted = app(StockCountService::class)->recordCount($count, $rows, $counter->id);
+        $this->assertSame(0, (int) $counted->items->first()->diff_qty);
+        $this->travelBack();
+    }
+
+    public function test_dio_warehouse_explains_variance_before_the_head_verifies(): void
+    {
+        $warehouse = $this->warehouse();
+        $item = $this->item(10, $warehouse->id);
+        $service = app(StockCountService::class);
+        $counter = $this->user(['count stock']);
+        $head = $this->user(['verify stock count']);
+        $exec = $this->user(['approve stock count']);
+        $count = $service->createCount($warehouse->id, null, null, 1, $counter->id, true);
+        $line = $count->items->first()->id;
+        $service->recordCount($count, [$line => ['counted_qty' => 6]], $counter->id);
+
+        $page = route('stock-count.show', $count->id);
+        $this->actingAs($head)->get($page)->assertOk()->assertDontSee('verify-step2');
+        $this->post(route('stock-count.verify-step2', $count->id))->assertSessionHas('error');
+
+        $url = route('stock-count.explain-variance', $count->id);
+        $this->actingAs($counter)->get($page)->assertOk()->assertSee('explain-variance');
+        $row = fn (int $qty, string $why = 'ชำรุดทิ้ง') => ['items' => [$line => ['adjustment_reason' => $why, 'proposed_adjust_qty' => $qty]]];
+        $this->post($url, $row(-4, ''))->assertSessionHasErrors();
+        $this->post($url, $row(-5))->assertSessionHas('error');
+        $this->post($url, $row(1))->assertSessionHas('error');
+        $this->post($url, $row(-3))->assertSessionHas('success');
+
+        $this->actingAs($head)->post(route('stock-count.verify-step2', $count->id))->assertSessionHas('success');
+        $this->post(route('stock-count.recount', $count->id), ['reject_reason' => 'x'])->assertSessionHas('error');
+        $this->actingAs($exec)->get($page)->assertOk()->assertSee('ไม่อนุมัติ (ให้นับใหม่)');
+        $this->post(route('stock-count.recount', $count->id), ['reject_reason' => 'เหตุผลไม่พอ'])->assertSessionHas('success');
+        $this->assertSame(['rejected', $head->id], [$count->fresh()->status, (int) $count->fresh()->verified_by]);
+        $this->actingAs($counter)->get($page)->assertOk()->assertSee('เหตุผลไม่พอ');
+
+        $service->recordCount($count->fresh(), [$line => ['counted_qty' => 6]], $counter->id);
+        $this->assertTrue($count->fresh('items')->needsVarianceExplanation());
+        $this->post($url, $row(-3))->assertSessionHas('success');
+        $service->verifyStep2($count->fresh(), $head->id);
+        $service->approveAdjustment($count->fresh(), $exec->id);
+        $this->assertSame(7, $this->qty($item));
+    }
+
+    public function test_dio_count_creator_cannot_verify_and_faulty_requisition_forces_a_recount(): void
+    {
+        $warehouse = $this->warehouse();
+        $item = $this->item(10, $warehouse->id);
+        $store = $this->user(['disburse stock requisition']);
+        $counter = $this->user(['count stock']);
+        $creator = $this->user(['verify stock count']);
+        $req = $this->requisition($item, 1);
+        $other = $this->requisition($this->item(), 1);
+        $service = app(StockCountService::class);
+        $count = $service->createCount($warehouse->id, null, null, 1, $creator->id, true);
+        $service->recordCount($count, [$count->items->first()->id => ['counted_qty' => 9]], $counter->id);
+        $this->assertBlocked(fn () => $service->verifyStep2($this->explain($count, $counter->id), $creator->id));
+
+        $url = route('stock-count.hold-adjustment', $count->id);
+        $this->actingAs($counter)->get(route('stock-count.show', $count->id))->assertOk()->assertSee($req->requisition_no)->assertDontSee($other->requisition_no);
+        $body = ['hold_reason' => 'จ่ายแล้วไม่ลงระบบ', 'disbursement_issue' => 1];
+        $this->post($url, ['hold_reason' => 'พักเฉย ๆ'])->assertSessionHas('error');
+        $this->post($url, $body)->assertSessionHasErrors('faulty_requisition');
+        $this->post($url, $body + ['faulty_requisition' => (string) $other->id])->assertSessionHas('error');
+        $this->assertNotifies($store, fn () => $this->post($url, $body + ['faulty_requisition' => (string) $req->id]), 'ส่งกลับงานเบิก–จ่าย');
+
+        $held = $count->fresh();
+        $this->assertSame(['on_hold', $req->id], [$held->status, (int) $held->faulty_requisition_id]);
+        $this->get(route('stock-count.show', $count->id))->assertOk()->assertSee('แก้แล้วต้องนับใหม่');
+        $this->assertBlocked(fn () => $service->resumeFromHold($held, $creator->id, 'verified_pending_approval'));
+        $this->assertSame('recount', $service->resumeFromHold($held, $creator->id, 'recount', 'แก้แล้ว')->status);
+    }
+
+    // ---- ผัง Draw.io ชุดที่สอง ----
+
+    public function test_dio_warehouse_checks_the_problem_before_fixing_it(): void
+    {
+        $flow = app(StockRequisitionE2eService::class);
+        $store = $this->user(['disburse stock requisition', 'manage stock requisition']);
+        $item = $this->item(6);
+        $requester = $this->user();
+        $req = $flow->disburse($this->requisition($item, 5, ['requester_id' => $requester->id]), 900);
+        $line = $req->items->first()->id;
+        $flow->reportDiscrepancy($req, $requester->id, 'short', [$line => 2], 'ขาด 3');
+        $this->assertBlocked(fn () => $flow->resolveDiscrepancy($req->fresh(), $store->id, 'reissue'));
+        $this->assertBlocked(fn () => $flow->confirmDiscrepancyCheck($req->fresh(), $requester->id, 'short', [$line => 2], 'x'));
+        $this->assertBlocked(fn () => $flow->confirmDiscrepancyCheck($req->fresh(), $store->id, 'short', [$line => 6], 'x'));
+
+        $page = fn () => $this->actingAs($store)->get(route('stock-requisition.show', encrypt($req->id)))->assertOk();
+        $page()->assertSee('checkDiscrepancyModal')->assertDontSee('name="resolution_action"', false);
+        $url = route('stock-requisition.check-discrepancy', $req->id);
+        $this->post($url, ['discrepancy_type' => 'wrong_item', 'received_qty' => [$line => 3]])->assertSessionHasErrors('discrepancy_check_note');
+        $this->assertNotifies($requester, fn () => $this->post($url, ['discrepancy_type' => 'wrong_item', 'received_qty' => [$line => 3], 'discrepancy_check_note' => 'หยิบผิดรุ่น 2 ตัว'])
+            ->assertSessionHas('success'), 'แจ้งผลตรวจผู้เบิก');
+        $checked = $req->fresh('items');
+        $this->assertSame(['wrong_item', 3, 2], [$checked->discrepancy_type, (int) $checked->items[0]->received_qty, (int) $checked->items[0]->shortage_qty]);
+        $page()->assertSee('name="resolution_action"', false)->assertSee('หยิบผิดรุ่น 2 ตัว');
+
+        // ในคลังเหลือ 1 แต่ต้องส่ง 2 จึงเลือกส่งใหม่ไม่ได้
+        $this->assertBlocked(fn () => $flow->resolveDiscrepancy($checked, $store->id, 'reissue'));
+        StockItem::whereKey($item->id)->update(['quantity' => 2]);
+        $flow->resolveDiscrepancy($checked, $store->id, 'reissue');
+        $page()->assertSee('partialDisburseModal');
+        $this->get(route('stock-requisition.delivery-note', encrypt($req->id)))->assertOk()->assertSee('รอส่งเพิ่ม');
+    }
+
+    public function test_dio_everything_wrong_is_sent_again_and_charged_once(): void
+    {
+        $flow = app(StockRequisitionE2eService::class);
+        $item = $this->item(10);
+        $req = $flow->disburse($this->requisition($item, 2), 900);
+        $line = $req->items->first()->id;
+        $flow->reportDiscrepancy($req, (int) $req->requester_id, 'wrong_item', [$line => 0], 'ผิดทั้งหมด');
+        $this->checkShortage($flow, $req->fresh());
+        $prepared = $flow->resolveDiscrepancy($req->fresh(), 900, 'reissue')->fresh('items');
+        $this->assertSame(0, $prepared->issuedQtyFor($prepared->items[0]));
+        $flow->disburse($prepared, 900, null, 'post');
+        $done = $flow->confirmReceipt($req->fresh(), (int) $req->requester_id);
+        $this->assertSame([6, 'completed', 500.0], [$this->qty($item), $done->status, $done->chargeableAmount()]);
+    }
+
+    public function test_dio_purchasing_is_told_when_a_shortage_request_is_opened(): void
+    {
+        $buyer = $this->user(['create purchase order']);
+        $flow = app(StockRequisitionE2eService::class);
+        $req = $this->requisition($this->item(1), 5);
+        $this->assertNotifies($buyer, fn () => $flow->createShortagePrFromRequisition($req, 900), 'เปิด PR จากของขาด');
+
+        $low = $this->item(1);
+        $low->update(['min_stock' => 5]);
+        $service = app(WarehouseDashboardService::class);
+        $service->scanLowStockItems(1);
+        $alert = StockLowAlert::where('stock_item_id', $low->id)->firstOrFail();
+        $this->assertNotifies($buyer, fn () => $service->createPrFromAlert($alert, 10, 'เติมสต็อก', 900), 'เปิด PR จากรายการเตือน');
+    }
+
+    public function test_dio_requester_edits_and_resubmits_a_rejected_requisition_from_the_app(): void
+    {
+        $guard = $this->user([], 'security guard');
+        $other = $this->user([], 'security guard');
+        $item = $this->item(10, $this->warehouse()->id);
+        $req = $this->requisition($item, 5, ['requester_id' => $guard->id, 'created_by' => 900]);
+        $req->update(['status' => 'rejected', 'rejection_reason' => 'มากไป', 'head_approved_by' => 901]);
+        $body = ['purpose' => $req->purpose, 'warehouse_id' => $item->warehouse_id, 'items' => [['stock_item_id' => $item->id, 'quantity' => 2]]];
+        if ($req->purpose === 'other') {
+            $body['purpose_other'] = 'x';
+        }
+
+        \Laravel\Sanctum\Sanctum::actingAs($other);
+        $this->postJson("/api/stock-requisition/{$req->id}/resubmit", $body)->assertNotFound();
+        \Laravel\Sanctum\Sanctum::actingAs($guard);
+        $this->getJson("/api/stock-requisition/{$req->id}")->assertOk()->assertJsonPath('data.can_resubmit', true)->assertJsonPath('data.items.0.stock_item_id', $item->id);
+        $this->postJson("/api/stock-requisition/{$req->id}/resubmit", $body)->assertOk()->assertJsonPath('data.requisition_no', $req->requisition_no);
+        $sent = $req->fresh('items');
+        $this->assertSame(['submitted', 1, 2, null, 900], [$sent->status, $sent->items->count(), (int) $sent->items[0]->quantity, $sent->head_approved_by, (int) $sent->created_by]);
+        $this->postJson("/api/stock-requisition/{$req->id}/resubmit", $body)->assertStatus(422);
+        $this->assertTrue(app(\App\Services\StockRequisitionAccess::class)->canEdit($guard, tap($sent)->forceFill(['status' => 'rejected'])));
+    }
+
+    public function test_dio_uniform_is_returned_and_acknowledged_before_the_request_closes(): void
+    {
+        $guard = $this->user();
+        $store = $this->user(['manage stock']);
+        $service = app(UniformReturnService::class);
+        $return = $service->recordEmployeeAgreement($this->buyback($this->item(), $guard, 10), false, null, $guard->id);
+        $this->assertSame('รอคลังคืนชุดให้พนักงาน', $return->stageLabel());
+        $queue = fn () => app(WarehouseDashboardService::class)->getDashboardData($store, 1)['flow03_queues']->pluck('id');
+        $this->assertTrue($queue()->contains($return->id));
+
+        $this->actingAs($guard)->post(route('uniform-return.acknowledge-return', $return->id))->assertSessionHas('error');
+        $this->actingAs($store)->get(route('uniform-return.show', $return->id))->assertOk()->assertSee(route('uniform-return.return-item', $return->id));
+        $this->assertNotifies($guard, fn () => $this->post(route('uniform-return.return-item', $return->id))->assertSessionHas('success'), 'คืนชุด');
+        $this->post(route('uniform-return.acknowledge-return', $return->id))->assertSessionHas('error');
+        $this->actingAs($guard)->get(route('uniform-return.show', $return->id))->assertOk()->assertSee(route('uniform-return.acknowledge-return', $return->id));
+        $this->post(route('uniform-return.acknowledge-return', $return->id))->assertSessionHas('success');
+        $this->assertSame('คืนชุดแล้ว ปิดคำขอ', $return->fresh()->stageLabel());
+        $this->assertFalse($queue()->contains($return->id));
+
+        $rejected = $service->recordEmployeeAgreement($this->buyback($this->item(), $guard, 10), true, null, $guard->id);
+        $service->rejectBuyback($rejected, 20, 'สภาพไม่ผ่าน');
+        $this->assertSame('pending', $rejected->fresh()->item_return_status);
+    }
+
+    public function test_dio_intake_difference_without_change_is_counted_again(): void
+    {
+        $guard = $this->user();
+        $store = $this->user(['manage stock']);
+        $service = app(UniformReturnService::class);
+        $approved = $service->approveBuyback($service->recordEmployeeAgreement($this->buyback($this->item(), $guard, 10), true, null, $guard->id), 20);
+        $url = route('uniform-return.warehouse-discrepancy', $approved->id);
+        $this->actingAs($store)->post($url, ['discrepancy_reason' => 'หยิบตกไป 1 นับใหม่แล้วครบ', 'counted_qty' => 1, 'intake_condition' => 'usable', 'return_to_sent_back' => 0])->assertSessionHas('success');
+        $this->assertSame(['approved', 'discrepancy'], [$approved->fresh()->approval_status, $approved->fresh()->warehouse_intake_status]);
+        $received = $service->warehouseIntake($approved, $store->id, 2, 'usable');
+        $this->assertSame(2, (int) StockItem::find($received->second_hand_stock_item_id)->quantity);
+
+        // การเงินส่งกลับ แต่รายการไม่เปลี่ยน ยอดรับเข้าต้องไม่ถูกกลับหรือรับซ้ำ
+        $service->processFinancePayout($received, 'fix_required', 'ตรวจจำนวนอีกครั้ง', null, 40);
+        $this->post($url, ['discrepancy_reason' => 'นับแล้วครบ', 'counted_qty' => 2, 'intake_condition' => 'usable', 'return_to_sent_back' => 0])->assertSessionHas('success');
+        $again = $service->warehouseIntake($received, $store->id, 2, 'usable');
+        $this->assertSame([2, 'pending'], [(int) StockItem::find($again->second_hand_stock_item_id)->quantity, $again->finance_review_status]);
+    }
+
+    public function test_dio_warehouse_can_move_stock_while_the_requisition_is_being_fixed(): void
+    {
+        $counts = app(StockCountService::class);
+        $movements = app(StockMovementService::class);
+        $counter = $this->user(['count stock']);
+        $creator = $this->user();
+        $item = $this->item(10, $this->warehouse()->id);
+        $count = null;
+        $this->assertNotifies($counter, function () use (&$count, $counts, $item, $creator) {
+            $count = $counts->createCount((int) $item->warehouse_id, null, null, 1, $creator->id, true, [$item->id]);
+        }, 'เปิดใบนับ');
+        $line = $count->items->first()->id;
+        $counts->recordCount($count, [$line => ['counted_qty' => 8]], $counter->id);
+        $this->assertBlocked(fn () => $movements->issue($item->id, 1, null, 1, 900));
+
+        $this->assertNotifies($creator, fn () => $counts->returnToDisbursement($count, 300, 'ลงรายการตกหล่น', null), 'พักใบนับ');
+        $movements->issue($item->id, 2, null, 1, 900);
+        $this->assertSame(8, $this->qty($item));
+
+        $counts->resumeFromHold($count, 300, 'recount', 'แก้แล้ว');
+        $this->assertBlocked(fn () => $movements->issue($item->id, 1, null, 1, 900));
+        $recounted = $counts->recordCount($count, [$line => ['counted_qty' => 8]], $counter->id);
+        $this->assertSame([8, 0], [(int) $recounted->items[0]->system_qty, (int) $recounted->items[0]->diff_qty]);
+        $this->assertSame(__('นับตรง จบการตรวจนับ'), $counts->verifyStep2($count, 300)->statusLabel());
+    }
+
+    public function test_dio_requisition_queue_shows_only_the_step_each_role_must_do(): void
+    {
+        $flow = app(StockRequisitionE2eService::class);
+        $make = fn (string $status) => tap($this->requisition($this->item(), 1))->update(['status' => $status]);
+        $pending = $make('submitted');
+        $executive = $make('pending_executive_approval');
+        $approved = $make('approved');
+        $payroll = $flow->disburse($this->requisition($this->item(), 1), 900);
+        $ids = [$pending->id, $executive->id, $approved->id, $payroll->id];
+        $see = fn (array $permissions) => array_values(array_intersect($ids, app(WarehouseDashboardService::class)
+            ->getDashboardData($this->user($permissions), 1)['flow01_queues']->pluck('id')->all()));
+
+        $this->assertSame([$pending->id], $see(['approve stock requisition']));
+        $this->assertSame([$executive->id], $see(['executive approve stock requisition']));
+        $this->assertSame([$approved->id], $see(['disburse stock requisition']));
+        $this->assertSame([$payroll->id], $see(['verify 3way match']));
+        $this->assertSame([], $see(['manage stock requisition']));
     }
 }

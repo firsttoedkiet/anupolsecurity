@@ -23,6 +23,7 @@ class UserPayrollService
         private StockRequisitionPayrollDeductionService $stockRequisitionPayrollDeductionService,
         private PayRollService $payRollService,
         private GuardPayrollSlipManualLinesService $slipManualLinesService,
+        private HolidayPaySuggestion $holidayPaySuggestion,
     ) {
     }
 
@@ -292,6 +293,13 @@ class UserPayrollService
                 ->whereDate('check_in_at', '<=', $endDate)
                 ->whereNotNull('check_out_at')
                 ->update(['generate_payroll' => $payRoll->id]);
+
+            // TOR SYS-05.7: เติมค่าแนะนำค่าจ้างวันหยุดเฉพาะสลิปที่สร้างใหม่ (ช่องยังว่าง/0)
+            // ทำหลังผูกแถวลงเวลาแล้ว เพื่อให้ SalaryData() คิดฐานค่าจ้างได้ครบ
+            if ($isNewPayroll && $this->holidayPaySuggestion->applyIfEmpty($payRoll) !== null) {
+                $payRoll->salary = $this->recalculateNetSalary($payRoll);
+                $payRoll->saveQuietly();
+            }
 
             PayRoll::query()
                 ->where('parent_id', $parentId)

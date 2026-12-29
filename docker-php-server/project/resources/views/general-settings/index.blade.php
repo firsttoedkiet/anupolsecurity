@@ -364,6 +364,48 @@
         </div>
 
         <div class="col-sm-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5>{{ __('ประเภทบัญชี (Account Types)') }}</h5>
+                    <small class="text-muted">{{ __('รายการกลางสำหรับฟอร์มค่าใช้จ่าย — เพิ่ม-ลบ-แก้ชื่อได้สูงสุด 20 รายการ ตัวอักษรย่อต้องเป็น a-z0-9_- ความยาว 2-30; ล้างทั้งหมด = คืนค่าเริ่มต้น 5 ชนิด') }}</small>
+                </div>
+                <div class="card-body">
+                    @php
+                        $accountTypeRows = json_decode((string) ($settings['account_types'] ?? ''), true);
+                        if (! is_array($accountTypeRows) || $accountTypeRows === []) {
+                            $accountTypeRows = array_map(
+                                fn ($v, $l) => ['value' => $v, 'label' => $l],
+                                array_keys(\App\Support\AccountTypeCatalog::DEFAULTS),
+                                array_values(\App\Support\AccountTypeCatalog::DEFAULTS)
+                            );
+                        }
+                    @endphp
+                    <div id="account-type-rows" data-next-idx="{{ count($accountTypeRows) }}">
+                        @foreach ($accountTypeRows as $row)
+                            <div class="row g-2 mb-2 catalog-row">
+                                <div class="col-md-4">
+                                    <input type="text" name="account_types_rows[{{ $loop->index }}][value]" value="{{ $row['value'] ?? '' }}"
+                                        class="form-control" placeholder="{{ __('เช่น salary') }}" maxlength="30">
+                                </div>
+                                <div class="col-md-6">
+                                    <input type="text" name="account_types_rows[{{ $loop->index }}][label]" value="{{ $row['label'] ?? '' }}"
+                                        class="form-control" placeholder="{{ __('ชื่อที่แสดง เช่น ค่าจ้าง/เงินเดือน') }}" maxlength="60">
+                                </div>
+                                <div class="col-md-2 d-grid">
+                                    <button type="button" class="btn btn-outline-danger btn-sm catalog-remove">{{ __('ลบ') }}</button>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-catalog-add="account-type-rows"
+                        data-row-template='{"name":"account_types_rows","valuePlaceholder":"{{ __('เช่น salary') }}","labelPlaceholder":"{{ __('ชื่อที่แสดง เช่น ค่าจ้าง/เงินเดือน') }}"}'>
+                        <i class="ti ti-plus align-text-bottom"></i> {{ __('เพิ่มประเภท') }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-12">
             <div class="text-end">
                 {{ Form::submit(__('Save'), ['class' => 'btn btn-secondary btn-rounded']) }}
             </div>

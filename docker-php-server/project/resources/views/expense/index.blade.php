@@ -96,7 +96,7 @@
                                 <tr>
                                     <th>{{ __('Title') }}</th>
                                     <th>{{ __('Date') }}</th>
-
+                                    <th>{{ __('ประเภทบัญชี') }}</th>
                                     <th>{{ __('Amount') }}</th>
                                     <th>{{ __('Attachment') }}</th>
                                     @if (Gate::check('edit expense') || Gate::check('delete expense'))
@@ -109,6 +109,7 @@
                                     <tr>
                                         <td>{{ $expense->title }} </td>
                                         <td>{{ dateFormat($expense->date) }} </td>
+                                        <td>{{ \App\Support\AccountTypeCatalog::label($expense->account_type) }}</td>
                                         <td>{{ priceFormat(formatDecimalDisplay($expense->amount)) }}</td>
                                         <td>
                                             @if ($expense->attachment)
@@ -141,7 +142,7 @@
                             </tbody>
                             <tfoot>
                                 <tr class="table-light">
-                                    <th scope="row" colspan="2" class="text-end">{{ __('Total expenses') }}</th>
+                                    <th scope="row" colspan="3" class="text-end">{{ __('Total expenses') }}</th>
                                     <th class="text-nowrap">{{ priceFormat(formatDecimalDisplay($expensesTotalAmount ?? 0)) }}</th>
                                     <th></th>
                                     @if (Gate::check('edit expense') || Gate::check('delete expense'))

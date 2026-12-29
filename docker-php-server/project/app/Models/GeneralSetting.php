@@ -40,6 +40,7 @@ class GeneralSetting extends Model
         'holiday_work_positions',
         'min_profit_percent',
         'line_alert_levels',
+        'account_types',
     ];
 
     protected $casts = [
@@ -100,6 +101,7 @@ class GeneralSetting extends Model
             'holiday_work_positions' => null,
             'min_profit_percent' => null,
             'line_alert_levels' => null,
+            'account_types' => null,
         ];
     }
 }

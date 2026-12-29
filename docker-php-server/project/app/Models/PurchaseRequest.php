@@ -4,12 +4,13 @@ namespace App\Models;
 
 use App\Models\Concerns\AuditableChanges;
 use App\Models\Concerns\HasRunningNumber;
+use App\Models\Concerns\RecordsApprovalDecisions;
 use App\Models\Concerns\Voidable;
 use Illuminate\Database\Eloquent\Model;
 
 class PurchaseRequest extends Model
 {
-    use AuditableChanges, HasRunningNumber, Voidable;
+    use AuditableChanges, HasRunningNumber, RecordsApprovalDecisions, Voidable;
 
     protected static array $runningNumbers = ['document_no' => 'generateDocumentNo', 'reference_no' => 'generateReferenceNo'];
 

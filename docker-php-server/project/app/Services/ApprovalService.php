@@ -2,17 +2,28 @@
 
 namespace App\Services;
 
+use App\Http\Controllers\PurchaseOrderController;
 use App\Models\ApprovalDelegate;
 use App\Models\ApprovalDecision;
 use App\Models\ApprovalMatrixRule;
 use App\Models\Expense;
 use App\Models\Leave;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseRequest;
+use App\Models\Quotation;
 use App\Models\ReserveMoney;
+use App\Models\SecurityEmploymentContract;
+use App\Models\StockRequisition;
 use App\Models\User;
 use App\Models\WithdrawMoney;
+use App\Services\Marketing\ApproverSignatureService;
+use App\Services\Marketing\MarketingWorkflowLogService;
+use App\Services\Warehouse\ProcurementNotifier;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
@@ -33,6 +44,8 @@ class ApprovalService
 
     /** @var array{source?:string, on_behalf_of?:int|null, reason?:string|null, decided_by?:int|null}|null */
     private static ?array $inboxHint = null;
+
+    private static bool $decisionRecordedInTransition = false;
 
     /**
      * @return array<string, array<string, mixed>>
@@ -112,6 +125,94 @@ class ApprovalService
                 'route' => 'expense.show',
                 'view_id' => 'raw',
             ],
+            'purchase-request' => [
+                'module' => 'purchase-request',
+                'label' => 'ใบขอสั่งซื้อ (PR)',
+                'model' => PurchaseRequest::class,
+                'status_column' => 'status',
+                'pending_values' => ['pending'],
+                'approved_values' => ['submitted'],
+                'rejected_values' => ['rejected'],
+                'allow_reject' => true,
+                'amount_column' => null,
+                'amount_accessor' => 'grand_total',
+                'creator_columns' => ['created_by', 'requester_id'],
+                'reason_column' => 'reject_reason',
+                'default_permissions' => ['approve purchase request'],
+                'route' => 'purchase-request.show',
+                'view_id' => 'encrypt',
+                'with' => ['items'],
+            ],
+            'purchase-order' => [
+                'module' => 'purchase-order',
+                'label' => 'ใบสั่งซื้อ (PO)',
+                'model' => PurchaseOrder::class,
+                'status_column' => 'status',
+                'pending_values' => ['pending', 'pending_executive_approval', 'emergency_pending_approval'],
+                'approved_values' => ['submitted'],
+                'rejected_values' => ['rejected'],
+                'allow_reject' => true,
+                'amount_column' => null,
+                'amount_accessor' => 'net_amount',
+                'creator_columns' => ['created_by'],
+                'reason_column' => 'reject_reason',
+                'default_permissions' => ['approve purchase order', 'executive approve purchase order', 'approve emergency purchase order'],
+                'route' => 'purchase-order.show',
+                'view_id' => 'encrypt',
+                'with' => ['items'],
+            ],
+            'stock-requisition' => [
+                'module' => 'stock-requisition',
+                'label' => 'ใบเบิกอุปกรณ์',
+                'model' => StockRequisition::class,
+                'status_column' => 'status',
+                'pending_values' => ['pending', 'submitted', 'pending_executive_approval'],
+                'approved_values' => ['approved'],
+                'rejected_values' => ['rejected'],
+                'allow_reject' => true,
+                'amount_column' => 'total_cost_amount',
+                'amount_accessor' => null,
+                'creator_columns' => ['created_by', 'requester_id'],
+                'reason_column' => 'rejection_reason',
+                'default_permissions' => ['disburse stock requisition', 'manage stock', 'approve stock requisition', 'executive approve stock requisition'],
+                'route' => 'stock-requisition.show',
+                'view_id' => 'encrypt',
+            ],
+            'quotation' => [
+                'module' => 'quotation',
+                'label' => 'ใบเสนอราคา',
+                'model' => Quotation::class,
+                'status_column' => 'approval_status',
+                'pending_values' => ['pending_mk_manager', 'pending_executive'],
+                'approved_values' => ['approved'],
+                'rejected_values' => ['mk_manager_rejected', 'executive_rejected'],
+                'allow_reject' => true,
+                'amount_column' => null,
+                'amount_accessor' => 'grand_total',
+                'creator_columns' => ['created_by'],
+                'reason_column' => 'executive_note',
+                'default_permissions' => ['approve quotation', 'manage quotation'],
+                'route' => 'marketing.v24.quotation.show',
+                'view_id' => 'raw',
+                'with' => ['items'],
+            ],
+            'employment-contract' => [
+                'module' => 'employment-contract',
+                'label' => 'สัญญาว่าจ้าง',
+                'model' => SecurityEmploymentContract::class,
+                'status_column' => 'executive_approval_status',
+                'pending_values' => ['pending_mk_manager', 'pending_executive'],
+                'approved_values' => ['approved'],
+                'rejected_values' => ['mk_manager_rejected', 'executive_rejected'],
+                'allow_reject' => true,
+                'amount_column' => 'total_amount',
+                'amount_accessor' => null,
+                'creator_columns' => ['created_by'],
+                'reason_column' => 'executive_note',
+                'default_permissions' => ['approve security employment contract', 'manage security employment contract'],
+                'route' => 'marketing.v24.contract.show',
+                'view_id' => 'raw',
+            ],
         ];
     }
 
@@ -159,6 +260,8 @@ class ApprovalService
             'source' => $hint['source'] ?? 'module',
             'ip_address' => app()->runningInConsole() ? null : request()->ip(),
         ]);
+
+        self::$decisionRecordedInTransition = true;
     }
 
     public static function amountOf(array $config, Model $record): ?float
@@ -229,13 +332,79 @@ class ApprovalService
     }
 
     /**
+     * ตรวจสิทธิ์ตามขั้นตอนเฉพาะของโมดูลที่มีการอนุมัติหลายขั้น (PO, ใบเบิกอุปกรณ์, ใบเสนอราคา, สัญญาว่าจ้าง)
+     */
+    private static function hasStageAuthority(User $user, array $config, Model $record, ?float $amount, int $parentId): bool
+    {
+        $module = $config['module'];
+        $isOwner = in_array($user->type, ['super admin', 'owner'], true);
+
+        if ($module === 'purchase-order' && $record instanceof PurchaseOrder) {
+            if ($record->status === 'pending_executive_approval') {
+                if ($record->head_approved_by !== null && (int) $record->head_approved_by === (int) $user->id) {
+                    return false;
+                }
+
+                return $isOwner || $user->can('executive approve purchase order');
+            }
+            if ($record->status === 'emergency_pending_approval') {
+                return $isOwner || $user->can('approve emergency purchase order');
+            }
+            if ($record->status === 'pending') {
+                return $isOwner || $user->can('approve purchase order');
+            }
+
+            return false;
+        }
+
+        if ($module === 'stock-requisition' && $record instanceof StockRequisition) {
+            $stage = $record->approvalStage();
+            if ($stage === null) {
+                return false;
+            }
+            if (in_array((int) $user->id, [(int) $record->warehouse_checked_by, (int) $record->head_approved_by], true)) {
+                return false;
+            }
+            if ($isOwner) {
+                return true;
+            }
+
+            return app(StockRequisitionAccess::class)->canDecide($user, $record);
+        }
+
+        if ($module === 'quotation' && $record instanceof Quotation) {
+            if ($record->approval_status === 'pending_mk_manager') {
+                return MarketingWorkflowLogService::isMarketingManager($user);
+            }
+            if ($record->approval_status === 'pending_executive') {
+                return MarketingWorkflowLogService::isExecutive($user);
+            }
+
+            return false;
+        }
+
+        if ($module === 'employment-contract' && $record instanceof SecurityEmploymentContract) {
+            if ($record->executive_approval_status === 'pending_mk_manager') {
+                return MarketingWorkflowLogService::isMarketingManager($user);
+            }
+            if ($record->executive_approval_status === 'pending_executive') {
+                return MarketingWorkflowLogService::isExecutive($user);
+            }
+
+            return false;
+        }
+
+        return static::hasBaseAuthority($user, $config, $amount, $parentId);
+    }
+
+    /**
      * @return array{can: bool, on_behalf_of: int|null}
      */
     public static function eligibility(User $user, array $config, Model $record, int $parentId): array
     {
         $amount = static::amountOf($config, $record);
 
-        if (static::hasBaseAuthority($user, $config, $amount, $parentId)) {
+        if (static::hasStageAuthority($user, $config, $record, $amount, $parentId)) {
             return ['can' => true, 'on_behalf_of' => null];
         }
 
@@ -243,7 +412,7 @@ class ApprovalService
         $delegates = ApprovalDelegate::activeFor((int) $user->id, $parentId, $config['module']);
         foreach ($delegates as $delegate) {
             $fromUser = User::find($delegate->from_user_id);
-            if ($fromUser !== null && static::hasBaseAuthority($fromUser, $config, $amount, $parentId)) {
+            if ($fromUser !== null && static::hasStageAuthority($fromUser, $config, $record, $amount, $parentId)) {
                 return ['can' => true, 'on_behalf_of' => (int) $delegate->from_user_id];
             }
         }
@@ -269,6 +438,10 @@ class ApprovalService
                 ->orderByDesc('created_at')
                 ->orderByDesc('id')
                 ->limit(100);
+
+            if (! empty($config['with'])) {
+                $query->with($config['with']);
+            }
 
             if (Schema::hasColumn($instance->getTable(), 'parent_id')) {
                 $query->where('parent_id', $parentId);
@@ -299,6 +472,7 @@ class ApprovalService
                 $items[] = [
                     'module' => $module,
                     'module_label' => $config['label'],
+                    'stage_label' => static::stageLabel($module, $record),
                     'record_id' => (int) $record->getKey(),
                     'title' => static::displayLabel($record, $config),
                     'requester' => static::requesterName($record, $config),
@@ -318,11 +492,50 @@ class ApprovalService
         return $items;
     }
 
+    private static function stageLabel(string $module, Model $record): ?string
+    {
+        if ($module === 'purchase-request') {
+            return 'รอหัวหน้าคลังอนุมัติ';
+        }
+        if ($module === 'purchase-order' && $record instanceof PurchaseOrder) {
+            return match ($record->status) {
+                'pending' => 'รอหัวหน้าคลังอนุมัติ',
+                'pending_executive_approval' => 'รอผู้บริหารอนุมัติ',
+                'emergency_pending_approval' => 'รออนุมัติฉุกเฉินย้อนหลัง',
+                default => null,
+            };
+        }
+        if ($module === 'stock-requisition' && $record instanceof StockRequisition) {
+            return match ($record->approvalStage()) {
+                'staff' => 'รอเจ้าหน้าที่คลังตรวจ',
+                'head' => 'รอหัวหน้าคลังอนุมัติ',
+                'executive' => 'รอผู้บริหารอนุมัติ',
+                default => null,
+            };
+        }
+        if ($module === 'quotation' && $record instanceof Quotation) {
+            return match ($record->approval_status) {
+                'pending_mk_manager' => 'รอหัวหน้าฝ่ายการตลาดตรวจสอบ',
+                'pending_executive' => 'รอผู้บริหารอนุมัติ',
+                default => null,
+            };
+        }
+        if ($module === 'employment-contract' && $record instanceof SecurityEmploymentContract) {
+            return match ($record->executive_approval_status) {
+                'pending_mk_manager' => 'รอหัวหน้าฝ่ายการตลาดตรวจสอบ',
+                'pending_executive' => 'รอผู้บริหารอนุมัติ',
+                default => null,
+            };
+        }
+
+        return null;
+    }
+
     private static function displayLabel(Model $record, array $config): string
     {
         $candidates = [
-            'document_number', 'document_no', 'requisition_no', 'reference_no', 'ref_no',
-            'title', 'requester_name', 'applicant_name', 'type',
+            'document_number', 'document_no', 'requisition_no', 'quotation_prefix_id', 'contract_no',
+            'reference_no', 'ref_no', 'title', 'requester_name', 'applicant_name', 'type',
         ];
 
         foreach ($candidates as $field) {
@@ -343,6 +556,9 @@ class ApprovalService
     {
         if ($record->getAttribute('requester_name')) {
             return (string) $record->getAttribute('requester_name');
+        }
+        if ($record->getAttribute('proposer')) {
+            return (string) $record->getAttribute('proposer');
         }
 
         foreach ($config['creator_columns'] as $col) {
@@ -443,8 +659,14 @@ class ApprovalService
             'reason' => $approved ? (trim((string) $reason) !== '' ? trim((string) $reason) : null) : trim((string) $reason),
         ]);
 
+        self::$decisionRecordedInTransition = false;
+
         try {
             static::applyTransition($module, $record, $approved, trim((string) $reason), (int) $user->id, $parentId);
+
+            if (! self::$decisionRecordedInTransition) {
+                static::recordDecision($record->fresh() ?? $record, $approved ? 'approved' : 'rejected', $config);
+            }
 
             return [
                 'ok' => true,
@@ -456,6 +678,7 @@ class ApprovalService
             return ['ok' => false, 'message' => $e->getMessage()];
         } finally {
             self::$inboxHint = null;
+            self::$decisionRecordedInTransition = false;
         }
     }
 
@@ -510,9 +733,410 @@ class ApprovalService
                 $record->save();
                 break;
 
+            case 'purchase-request':
+                static::applyPurchaseRequestTransition($record, $approved, $reason, $userId);
+                break;
+
+            case 'purchase-order':
+                static::applyPurchaseOrderTransition($record, $approved, $reason, $userId);
+                break;
+
+            case 'stock-requisition':
+                static::applyStockRequisitionTransition($record, $approved, $reason, $userId);
+                break;
+
+            case 'quotation':
+                static::applyQuotationTransition($record, $approved, $reason, $userId, $parentId);
+                break;
+
+            case 'employment-contract':
+                static::applyEmploymentContractTransition($record, $approved, $reason, $userId, $parentId);
+                break;
+
             default:
                 throw new InvalidArgumentException('ยังไม่รองรับโมดูลนี้ในกล่องรออนุมัติ');
         }
+    }
+
+    private static function applyPurchaseRequestTransition(Model $record, bool $approved, string $reason, int $userId): void
+    {
+        if (! $record instanceof PurchaseRequest) {
+            throw new InvalidArgumentException('เอกสารไม่ใช่ใบขอสั่งซื้อ');
+        }
+
+        if ($approved) {
+            $user = User::find($userId);
+            $guard = app(WarehouseApprovalGuardService::class);
+            $guard->assertCanSign($record, 'approver', $userId);
+
+            if (empty($record->approver_signature)) {
+                $sig = app(ApproverSignatureService::class)->copyToDocument($user, 'warehouse/signatures');
+                if ($sig !== null) {
+                    $record->approver_signature = $sig;
+                }
+            }
+            $guard->recordSigner($record, 'approver', $userId);
+            $record->status = 'submitted';
+            $record->reject_reason = null;
+            $record->save();
+            app(ProcurementNotifier::class)->requestApproved($record);
+        } else {
+            $record->status = 'rejected';
+            $record->reject_reason = $reason;
+            $record->save();
+            app(ProcurementNotifier::class)->requestRejected($record);
+        }
+    }
+
+    private static function applyPurchaseOrderTransition(Model $record, bool $approved, string $reason, int $userId): void
+    {
+        if (! $record instanceof PurchaseOrder) {
+            throw new InvalidArgumentException('เอกสารไม่ใช่ใบสั่งซื้อ');
+        }
+
+        if (! $approved) {
+            $record->status = 'rejected';
+            $record->reject_reason = $reason;
+            $record->save();
+            app(ProcurementNotifier::class)->orderRejected($record);
+
+            return;
+        }
+
+        $user = User::find($userId);
+        $signature = app(ApproverSignatureService::class)->copyToDocument($user, 'warehouse/signatures');
+
+        if ($record->status === 'pending') {
+            $record->head_approved_by = $userId;
+            $record->head_approved_at = now();
+            if ($signature !== null) {
+                $record->head_approver_signature = $signature;
+            }
+            $record->status = 'pending_executive_approval';
+            $record->save();
+            app(ProcurementNotifier::class)->orderHeadApproved($record);
+
+            return;
+        }
+
+        if ($record->status === 'pending_executive_approval') {
+            $record->executive_approved_by = $userId;
+            $record->executive_approved_at = now();
+            if ($signature !== null) {
+                $record->executive_approver_signature = $signature;
+                $record->order_approver_signature = $signature;
+            }
+            $record->order_approver_signed_by = $userId;
+            $record->status = 'submitted';
+            $record->save();
+            app(PurchaseOrderController::class)->finalizeApprovedPurchaseOrder($record);
+            app(ProcurementNotifier::class)->orderApproved($record);
+
+            return;
+        }
+
+        if ($record->status === 'emergency_pending_approval') {
+            app(WarehouseApprovalGuardService::class)->assertCanSign($record, 'order_approver', $userId);
+            if ($signature !== null) {
+                $record->order_approver_signature = $signature;
+            }
+            $record->order_approver_signed_by = $userId;
+            if (Schema::hasColumn($record->getTable(), 'emergency_approved_by')) {
+                $record->setAttribute('emergency_approved_by', $userId);
+            }
+            if (Schema::hasColumn($record->getTable(), 'emergency_approved_at')) {
+                $record->setAttribute('emergency_approved_at', now());
+            }
+            $record->status = 'submitted';
+            $record->save();
+            app(PurchaseOrderController::class)->finalizeApprovedPurchaseOrder($record);
+            app(ProcurementNotifier::class)->orderApproved($record);
+
+            return;
+        }
+
+        throw new InvalidArgumentException('สถานะใบสั่งซื้อไม่รองรับการอนุมัติ');
+    }
+
+    private static function applyStockRequisitionTransition(Model $record, bool $approved, string $reason, int $userId): void
+    {
+        if (! $record instanceof StockRequisition) {
+            throw new InvalidArgumentException('เอกสารไม่ใช่ใบเบิกอุปกรณ์');
+        }
+
+        $service = app(\App\Services\StockRequisitionE2eService::class);
+        if (! $approved) {
+            $service->reject($record, $userId, $reason);
+
+            return;
+        }
+
+        $stage = $record->approvalStage();
+        $user = User::find($userId);
+        $signature = app(ApproverSignatureService::class)->copyToDocument($user, 'warehouse/signatures');
+        $note = $reason !== '' ? $reason : null;
+
+        match ($stage) {
+            'staff' => $service->staffApprove($record, $userId, $signature, $note),
+            'head' => $service->headApprove($record, $userId, $signature, null, $note),
+            'executive' => $service->executiveApprove($record, $userId, $signature, $note),
+            default => throw new InvalidArgumentException('ใบเบิกอุปกรณ์ไม่ได้อยู่ในสถานะรออนุมัติ'),
+        };
+    }
+
+    private static function applyQuotationTransition(Model $record, bool $approved, string $reason, int $userId, int $parentId): void
+    {
+        if (! $record instanceof Quotation) {
+            throw new InvalidArgumentException('เอกสารไม่ใช่ใบเสนอราคา');
+        }
+
+        $user = User::find($userId);
+        $signatures = app(ApproverSignatureService::class);
+        $workflowLog = app(MarketingWorkflowLogService::class);
+        $fromStatus = (string) $record->approval_status;
+
+        if ($fromStatus === 'pending_mk_manager') {
+            $record->mk_manager_note = $reason !== '' ? $reason : null;
+            $record->mk_manager_reviewed_by = $userId;
+            $record->mk_manager_reviewed_at = Carbon::now();
+
+            if ($approved) {
+                $record->approval_status = 'pending_executive';
+                $record->save();
+                if ($user) {
+                    $signatures->stamp($record, 'proposer', $user);
+                }
+                $workflowLog->record(
+                    $parentId,
+                    'quotation',
+                    (int) $record->id,
+                    'mk_manager_approve',
+                    $fromStatus,
+                    'pending_executive',
+                    $reason !== '' ? $reason : __('หัวหน้าฝ่ายการตลาดตรวจสอบแล้ว ถูกต้อง — ส่งต่อผู้บริหารอนุมัติ')
+                );
+                $workflowLog->notifyRoles(
+                    $parentId,
+                    ['CEO', 'owner'],
+                    'quotation_pending_executive',
+                    __('ใบเสนอราคารอผู้บริหารอนุมัติ').': '.$record->quotation_prefix_id,
+                    ($record->customer_name ?: '-').' | '.__('ยอดรวม :amount บาท', ['amount' => number_format((float) $record->grand_total, 2)]),
+                    route('marketing.v24.quotation.show', $record->id),
+                    'quotations',
+                    (int) $record->id
+                );
+
+                return;
+            }
+
+            $signatures->clearApprovals($record);
+            $record->approval_status = 'mk_manager_rejected';
+            $record->revision_no = ((int) ($record->revision_no ?: 1)) + 1;
+            $record->save();
+            $workflowLog->record($parentId, 'quotation', (int) $record->id, 'mk_manager_reject', $fromStatus, 'mk_manager_rejected', $reason);
+            $workflowLog->notifyRoles(
+                $parentId,
+                ['Marketing'],
+                'quotation_mk_manager_rejected',
+                __('หัวหน้าฝ่ายการตลาดส่งกลับใบเสนอราคาให้แก้ไข').': '.$record->quotation_prefix_id,
+                $reason,
+                route('marketing.v24.quotation.show', $record->id),
+                'quotations',
+                (int) $record->id
+            );
+
+            return;
+        }
+
+        if ($fromStatus === 'pending_executive') {
+            $record->executive_note = $reason !== '' ? $reason : null;
+            $record->executive_reviewed_by = $userId;
+            $record->executive_reviewed_at = Carbon::now();
+
+            if ($approved) {
+                $record->approval_status = 'approved';
+                $record->save();
+                if ($user) {
+                    $signatures->stamp($record, 'managing_director', $user);
+                }
+                $workflowLog->record(
+                    $parentId,
+                    'quotation',
+                    (int) $record->id,
+                    'executive_approve',
+                    $fromStatus,
+                    'approved',
+                    $reason !== '' ? $reason : __('ผู้บริหารอนุมัติใบเสนอราคา')
+                );
+                $workflowLog->notifyRoles(
+                    $parentId,
+                    ['Marketing'],
+                    'quotation_executive_approved',
+                    __('ผู้บริหารอนุมัติใบเสนอราคาแล้ว').': '.$record->quotation_prefix_id,
+                    trim(($record->customer_name ?: '-').($reason !== '' ? ' | '.__('หมายเหตุ: :note', ['note' => $reason]) : '')),
+                    route('marketing.v24.quotation.show', $record->id),
+                    'quotations',
+                    (int) $record->id
+                );
+
+                return;
+            }
+
+            $signatures->clearApprovals($record);
+            $record->approval_status = 'executive_rejected';
+            $record->revision_no = ((int) ($record->revision_no ?: 1)) + 1;
+            $record->save();
+            $workflowLog->record($parentId, 'quotation', (int) $record->id, 'executive_reject', $fromStatus, 'executive_rejected', $reason);
+            $workflowLog->notifyRoles(
+                $parentId,
+                ['Marketing'],
+                'quotation_executive_rejected',
+                __('ผู้บริหารส่งกลับใบเสนอราคาให้แก้ไข').': '.$record->quotation_prefix_id,
+                $reason,
+                route('marketing.v24.quotation.show', $record->id),
+                'quotations',
+                (int) $record->id
+            );
+
+            return;
+        }
+
+        throw new InvalidArgumentException('ใบเสนอราคาไม่ได้อยู่ในสถานะรออนุมัติ');
+    }
+
+    private static function applyEmploymentContractTransition(Model $record, bool $approved, string $reason, int $userId, int $parentId): void
+    {
+        if (! $record instanceof SecurityEmploymentContract) {
+            throw new InvalidArgumentException('เอกสารไม่ใช่สัญญาว่าจ้าง');
+        }
+
+        $user = User::find($userId);
+        $signatures = app(ApproverSignatureService::class);
+        $workflowLog = app(MarketingWorkflowLogService::class);
+        $fromStatus = (string) $record->executive_approval_status;
+
+        $refreshPdf = function () use ($record): void {
+            try {
+                app(SecurityEmploymentContractAutoSignedPdfService::class)->generateAndAttachSignedPdf($record->fresh());
+            } catch (\Throwable $e) {
+                Log::error('Contract PDF refresh failed from approval inbox', ['contract_id' => $record->id, 'message' => $e->getMessage()]);
+            }
+        };
+
+        if ($fromStatus === 'pending_mk_manager') {
+            $record->mk_manager_note = $reason !== '' ? $reason : null;
+            $record->mk_manager_reviewed_by = $userId;
+            $record->mk_manager_reviewed_at = Carbon::now();
+
+            if ($approved) {
+                $record->executive_approval_status = 'pending_executive';
+                $record->save();
+                if ($user) {
+                    $signatures->stamp($record, 'contractor_witness', $user);
+                }
+                $refreshPdf();
+                $workflowLog->record(
+                    $parentId,
+                    'contract',
+                    (int) $record->id,
+                    'mk_manager_approve',
+                    $fromStatus,
+                    'pending_executive',
+                    $reason !== '' ? $reason : __('หัวหน้าฝ่ายการตลาดตรวจสอบสัญญาแล้ว ถูกต้อง — ส่งต่อผู้บริหารอนุมัติ')
+                );
+                $workflowLog->notifyRoles(
+                    $parentId,
+                    ['CEO', 'owner'],
+                    'contract_pending_executive',
+                    __('สัญญาจ้างรอผู้บริหารอนุมัติ').': '.$record->contract_no,
+                    ($record->employer_company_name ?: '-').' | '.__('ยอดรวม :amount บาท', ['amount' => number_format((float) $record->total_amount, 2)]),
+                    route('marketing.v24.contract.show', $record->id),
+                    'security_employment_contracts',
+                    (int) $record->id
+                );
+
+                return;
+            }
+
+            $signatures->clearApprovals($record);
+            $record->executive_approval_status = 'mk_manager_rejected';
+            $record->revision_no = ((int) ($record->revision_no ?: 1)) + 1;
+            $record->save();
+            $refreshPdf();
+            $workflowLog->record($parentId, 'contract', (int) $record->id, 'mk_manager_reject', $fromStatus, 'mk_manager_rejected', $reason);
+            $workflowLog->notifyRoles(
+                $parentId,
+                ['Marketing'],
+                'contract_mk_manager_rejected',
+                __('หัวหน้าฝ่ายการตลาดส่งกลับสัญญาให้แก้ไข').': '.$record->contract_no,
+                $reason,
+                route('marketing.v24.contract.show', $record->id),
+                'security_employment_contracts',
+                (int) $record->id
+            );
+
+            return;
+        }
+
+        if ($fromStatus === 'pending_executive') {
+            $record->executive_note = $reason !== '' ? $reason : null;
+            $record->executive_reviewed_by = $userId;
+            $record->executive_reviewed_at = Carbon::now();
+
+            if ($approved) {
+                $record->executive_approval_status = 'approved';
+                if ($record->customer_sign_status === 'revision_requested') {
+                    $record->customer_sign_status = 'pending';
+                }
+                $record->save();
+                if ($user) {
+                    $signatures->stamp($record, 'contractor', $user);
+                }
+                $refreshPdf();
+                $workflowLog->record(
+                    $parentId,
+                    'contract',
+                    (int) $record->id,
+                    'executive_approve',
+                    $fromStatus,
+                    'approved',
+                    $reason !== '' ? $reason : __('ผู้บริหารอนุมัติสัญญาเรียบร้อยแล้ว')
+                );
+                $workflowLog->notifyRoles(
+                    $parentId,
+                    ['Marketing'],
+                    'contract_executive_approved',
+                    __('ผู้บริหารอนุมัติสัญญาแล้ว').': '.$record->contract_no,
+                    trim(($record->employer_company_name ?: '-').($reason !== '' ? ' | '.__('หมายเหตุ: :note', ['note' => $reason]) : '')),
+                    route('marketing.v24.contract.show', $record->id),
+                    'security_employment_contracts',
+                    (int) $record->id
+                );
+
+                return;
+            }
+
+            $signatures->clearApprovals($record);
+            $record->executive_approval_status = 'executive_rejected';
+            $record->revision_no = ((int) ($record->revision_no ?: 1)) + 1;
+            $record->save();
+            $refreshPdf();
+            $workflowLog->record($parentId, 'contract', (int) $record->id, 'executive_reject', $fromStatus, 'executive_rejected', $reason);
+            $workflowLog->notifyRoles(
+                $parentId,
+                ['Marketing'],
+                'contract_executive_rejected',
+                __('ผู้บริหารส่งกลับสัญญาให้แก้ไข').': '.$record->contract_no,
+                $reason,
+                route('marketing.v24.contract.show', $record->id),
+                'security_employment_contracts',
+                (int) $record->id
+            );
+
+            return;
+        }
+
+        throw new InvalidArgumentException('สัญญาว่าจ้างไม่ได้อยู่ในสถานะรออนุมัติ');
     }
 
     /**

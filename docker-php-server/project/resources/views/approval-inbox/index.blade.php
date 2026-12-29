@@ -78,6 +78,11 @@
                                             @if ($item['on_behalf_of'])
                                                 <span class="badge bg-info text-dark ms-1">{{ __('รับมอบหมาย') }}</span>
                                             @endif
+                                            @if (!empty($item['stage_label']))
+                                                <div class="mt-1">
+                                                    <span class="badge bg-warning text-dark fw-normal">{{ __($item['stage_label']) }}</span>
+                                                </div>
+                                            @endif
                                         </td>
                                         <td>{{ __($item['module_label']) }}</td>
                                         <td>{{ $item['requester'] }}</td>
@@ -122,7 +127,7 @@
                     @forelse ($recent as $decision)
                         <div class="border-bottom pb-2 mb-2">
                             <div class="d-flex justify-content-between">
-                                <strong>{{ $modules[$decision->module]['label'] ?? $decision->module }} #{{ $decision->record_id }}</strong>
+                                <strong>{{ __($modules[$decision->module]['label'] ?? $decision->module) }} #{{ $decision->record_id }}</strong>
                                 <span class="badge {{ $decision->action === 'approved' ? 'bg-success' : 'bg-danger' }}">
                                     {{ $decision->action === 'approved' ? __('อนุมัติ') : __('ปฏิเสธ') }}
                                 </span>

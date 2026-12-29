@@ -4,12 +4,13 @@ namespace App\Models;
 
 use Carbon\Carbon;
 use App\Models\Concerns\AuditableChanges;
+use App\Models\Concerns\RecordsApprovalDecisions;
 use App\Models\Concerns\Voidable;
 use Illuminate\Database\Eloquent\Model;
 
 class SecurityEmploymentContract extends Model
 {
-    use AuditableChanges, Voidable;
+    use AuditableChanges, RecordsApprovalDecisions, Voidable;
 
     public const STATUS_DRAFT = 'draft';
 

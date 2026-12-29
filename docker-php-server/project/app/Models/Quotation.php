@@ -4,12 +4,13 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use App\Models\Concerns\AuditableChanges;
+use App\Models\Concerns\RecordsApprovalDecisions;
 use App\Models\Concerns\Voidable;
 use Illuminate\Database\Eloquent\Model;
 
 class Quotation extends Model
 {
-    use HasFactory, AuditableChanges, Voidable;
+    use HasFactory, AuditableChanges, RecordsApprovalDecisions, Voidable;
 
     private const RETURNED_STATUSES = ['mk_manager_rejected', 'executive_rejected', 'rejected', 'revision_requested'];
 

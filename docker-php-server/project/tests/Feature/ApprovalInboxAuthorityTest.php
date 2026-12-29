@@ -5,6 +5,11 @@ namespace Tests\Feature;
 use App\Models\ApprovalDelegate;
 use App\Models\ApprovalMatrixRule;
 use App\Models\Expense;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseRequest;
+use App\Models\Quotation;
+use App\Models\SecurityEmploymentContract;
+use App\Models\StockRequisition;
 use App\Models\User;
 use App\Services\ApprovalService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -116,5 +121,98 @@ class ApprovalInboxAuthorityTest extends TestCase
         ]);
         $this->assertSame([], $this->pendingIds($approver));
         $this->assertSame([$expense->id], $this->pendingIds($this->user('staff', null, ['approve large expense'])));
+    }
+
+    public function test_purchase_request_and_purchase_order_stage_visibility_and_approval(): void
+    {
+        $pr = PurchaseRequest::forceCreate([
+            'document_no' => 'FM-PC-TEST-0001',
+            'reference_no' => 'PRPC-TEST-0001',
+            'requester_name' => 'Requester',
+            'request_date' => now()->toDateString(),
+            'status' => 'pending',
+            'parent_id' => $this->owner->id,
+            'created_by' => $this->owner->id,
+        ]);
+
+        $po = PurchaseOrder::forceCreate([
+            'document_no' => 'FM-PO-TEST-0001',
+            'reference_no' => 'POPC-TEST-0001',
+            'to' => 'Vendor Test',
+            'order_date' => now()->toDateString(),
+            'status' => 'pending',
+            'parent_id' => $this->owner->id,
+            'created_by' => $this->owner->id,
+        ]);
+
+        $whHead = $this->user('staff', null, ['approve purchase request', 'approve purchase order']);
+        $ceo = $this->user('staff', null, ['executive approve purchase order']);
+
+        // Head sees PR + PO (pending); CEO does not see pending PO yet
+        $headItems = ApprovalService::pendingItems($whHead, (int) $this->owner->id);
+        $this->assertContains($pr->id, array_column(array_filter($headItems, fn ($i) => $i['module'] === 'purchase-request'), 'record_id'));
+        $this->assertContains($po->id, array_column(array_filter($headItems, fn ($i) => $i['module'] === 'purchase-order'), 'record_id'));
+        $this->assertSame([], array_values(array_filter(ApprovalService::pendingItems($ceo, (int) $this->owner->id), fn ($i) => $i['module'] === 'purchase-order')));
+
+        // Head approves PR -> submitted
+        $this->actingAs($whHead)->post(route('approval-inbox.decide', ['module' => 'purchase-request', 'id' => encrypt($pr->id)]), [
+            'action' => 'approve',
+        ])->assertSessionHas('success');
+        $this->assertSame('submitted', $pr->fresh()->status);
+
+        // Head approves PO -> pending_executive_approval -> now CEO sees it, Head does not
+        $this->actingAs($whHead)->post(route('approval-inbox.decide', ['module' => 'purchase-order', 'id' => encrypt($po->id)]), [
+            'action' => 'approve',
+        ])->assertSessionHas('success');
+        $this->assertSame('pending_executive_approval', $po->fresh()->status);
+        $this->assertContains($po->id, array_column(array_filter(ApprovalService::pendingItems($ceo, (int) $this->owner->id), fn ($i) => $i['module'] === 'purchase-order'), 'record_id'));
+        $this->assertSame([], array_values(array_filter(ApprovalService::pendingItems($whHead, (int) $this->owner->id), fn ($i) => $i['module'] === 'purchase-order')));
+
+        // CEO approves PO -> submitted
+        $this->actingAs($ceo)->post(route('approval-inbox.decide', ['module' => 'purchase-order', 'id' => encrypt($po->id)]), [
+            'action' => 'approve',
+        ])->assertSessionHas('success');
+        $this->assertSame('submitted', $po->fresh()->status);
+    }
+
+    public function test_stock_requisition_and_marketing_modules_are_registered(): void
+    {
+        $modules = ApprovalService::modules();
+        foreach (['purchase-request', 'purchase-order', 'stock-requisition', 'quotation', 'employment-contract'] as $key) {
+            $this->assertArrayHasKey($key, $modules);
+        }
+
+        $req = StockRequisition::forceCreate([
+            'requisition_no' => 'SR-TEST-0001',
+            'requester_name' => 'OP Requester',
+            'requisition_date' => now()->toDateString(),
+            'status' => 'submitted',
+            'parent_id' => $this->owner->id,
+            'created_by' => $this->owner->id,
+        ]);
+        $staff = $this->user('staff', null, ['disburse stock requisition']);
+        $head = $this->user('staff', null, ['approve stock requisition']);
+        $this->assertContains($req->id, array_column(array_filter(ApprovalService::pendingItems($staff, (int) $this->owner->id), fn ($i) => $i['module'] === 'stock-requisition'), 'record_id'));
+        $this->assertSame([], array_values(array_filter(ApprovalService::pendingItems($head, (int) $this->owner->id), fn ($i) => $i['module'] === 'stock-requisition')));
+
+        $qt = Quotation::forceCreate([
+            'quotation_prefix_id' => 'QT-TEST-0001',
+            'customer_name' => 'Client Test',
+            'approval_status' => 'pending_executive',
+            'parent_id' => $this->owner->id,
+            'created_by' => $this->owner->id,
+        ]);
+        $contract = SecurityEmploymentContract::forceCreate([
+            'contract_no' => 'CT-TEST-0001',
+            'employer_company_name' => 'Client Test',
+            'executive_approval_status' => 'pending_executive',
+            'total_amount' => 100000,
+            'parent_id' => $this->owner->id,
+            'created_by' => $this->owner->id,
+        ]);
+        $ceo = $this->user('CEO');
+        $ceoItems = ApprovalService::pendingItems($ceo, (int) $this->owner->id);
+        $this->assertContains($qt->id, array_column(array_filter($ceoItems, fn ($i) => $i['module'] === 'quotation'), 'record_id'));
+        $this->assertContains($contract->id, array_column(array_filter($ceoItems, fn ($i) => $i['module'] === 'employment-contract'), 'record_id'));
     }
 }

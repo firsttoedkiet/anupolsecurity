@@ -793,6 +793,15 @@
                             || Gate::check('approve withdraw money')
                             || Gate::check('approve expense')
                             || Gate::check('manage expense')
+                            || Gate::check('approve purchase request')
+                            || Gate::check('approve purchase order')
+                            || Gate::check('executive approve purchase order')
+                            || Gate::check('approve emergency purchase order')
+                            || Gate::check('approve stock requisition')
+                            || Gate::check('executive approve stock requisition')
+                            || Gate::check('disburse stock requisition')
+                            || \App\Services\Marketing\MarketingWorkflowLogService::isMarketingManager($approvalUser)
+                            || \App\Services\Marketing\MarketingWorkflowLogService::isExecutive($approvalUser)
                         );
                         $approvalActive = in_array($routeName, ['approval-inbox.index', 'approval-matrix.index', 'approval-delegate.index']);
                     @endphp

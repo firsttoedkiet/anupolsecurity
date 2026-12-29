@@ -12,7 +12,15 @@ class StockMovementRepository
 {
     public function paginateFiltered(Request $request, int $parentId, int $perPage = 20): LengthAwarePaginator
     {
-        $query = StockMovement::with(['stockItem.category', 'stockItem.warehouse', 'toWarehouse', 'toStockItem', 'creator', 'goodsReceipt'])
+        $query = StockMovement::with([
+            'stockItem.category',
+            'stockItem.warehouse',
+            'toWarehouse',
+            'toStockItem',
+            'creator',
+            'goodsReceipt.purchaseOrder',
+            'stockRequisition.requester',
+        ])
             ->where('parent_id', $parentId);
 
         if ($request->filled('type')) {
@@ -32,7 +40,15 @@ class StockMovementRepository
     public function findWithRelationsForParent(int $id, int $parentId): ?StockMovement
     {
         return StockMovement::query()
-            ->with(['stockItem.category', 'stockItem.warehouse', 'toWarehouse', 'toStockItem', 'creator', 'goodsReceipt', 'stockRequisition'])
+            ->with([
+                'stockItem.category',
+                'stockItem.warehouse',
+                'toWarehouse',
+                'toStockItem',
+                'creator',
+                'goodsReceipt.purchaseOrder',
+                'stockRequisition.requester',
+            ])
             ->where('parent_id', $parentId)
             ->find($id);
     }

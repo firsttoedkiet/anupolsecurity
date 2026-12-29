@@ -54,11 +54,11 @@
                         <dt class="col-sm-3">{{ __('อุปกรณ์') }}</dt>
                         <dd class="col-sm-9">{{ $movement->stockItem?->equipment_code }} — {{ $movement->stockItem?->name }}@if ($movement->stockItem?->size) ({{ $movement->stockItem->size }}) @endif</dd>
 
-                        <dt class="col-sm-3">{{ __('คลังต้นทาง') }}</dt>
-                        <dd class="col-sm-9">{{ $movement->stockItem?->warehouse?->name ?? '-' }}</dd>
+                        <dt class="col-sm-3">{{ __('ต้นทาง') }}</dt>
+                        <dd class="col-sm-9">{{ $movement->originLabel() }}</dd>
 
-                        <dt class="col-sm-3">{{ __('คลังปลายทาง') }}</dt>
-                        <dd class="col-sm-9">{{ $movement->toWarehouse?->name ?? '-' }}</dd>
+                        <dt class="col-sm-3">{{ __('ปลายทาง') }}</dt>
+                        <dd class="col-sm-9">{{ $movement->destinationLabel() }}</dd>
 
                         <dt class="col-sm-3">{{ __('จำนวน') }}</dt>
                         <dd class="col-sm-9">{{ number_format($movement->quantity) }}</dd>

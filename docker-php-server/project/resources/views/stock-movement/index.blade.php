@@ -91,8 +91,8 @@
                                     <th>{{ __('วันที่') }}</th>
                                     <th>{{ __('ประเภท') }}</th>
                                     <th>{{ __('อุปกรณ์') }}</th>
-                                    <th>{{ __('คลังต้นทาง') }}</th>
-                                    <th>{{ __('คลังปลายทาง') }}</th>
+                                    <th>{{ __('ต้นทาง') }}</th>
+                                    <th>{{ __('ปลายทาง') }}</th>
                                     <th>{{ __('จำนวน') }}</th>
                                     <th>{{ __('ข้อมูลอ้างอิง') }}</th>
                                     @if (Gate::check('manage stock movement'))
@@ -114,8 +114,8 @@
                                             @endif
                                         </td>
                                         <td>{{ $m->stockItem?->equipment_code }} — {{ $m->stockItem?->name }}@if ($m->stockItem?->size) ({{ $m->stockItem->size }}) @endif</td>
-                                        <td>{{ $m->stockItem?->warehouse?->name ?? '—' }}</td>
-                                        <td>{{ $m->toWarehouse?->name ?? '—' }}</td>
+                                        <td>{{ $m->originLabel() }}</td>
+                                        <td>{{ $m->destinationLabel() }}</td>
                                         <td>{{ number_format($m->quantity) }}</td>
                                         <td>
                                             @php $ref = $m->reference ?? $m->note; @endphp

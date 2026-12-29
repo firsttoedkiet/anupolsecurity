@@ -8694,5 +8694,8 @@
     "ตรวจยอดหักเงินเดือนใบเบิก": "Check Requisition Payroll Deductions",
     "เฉพาะผู้ขอเบิกเท่านั้นที่ยืนยันรับหรือแจ้งปัญหาการรับสินค้าได้": "Only the requester can confirm receipt or report a problem with the items",
     "ต้นทุนต่อหน่วย": "Unit cost",
-    "ราคาที่คิดกับพนักงาน": "Price charged to employee"
+    "ราคาที่คิดกับพนักงาน": "Price charged to employee",
+    "ต้นทาง": "Origin",
+    "รับเข้าคลัง (ภายนอก/ปรับเพิ่ม)": "External / Stock In",
+    "เบิกใช้งาน/จ่ายออก": "Issued / Disbursed"
 }

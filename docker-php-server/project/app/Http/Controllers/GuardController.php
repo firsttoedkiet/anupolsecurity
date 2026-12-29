@@ -367,6 +367,9 @@ class GuardController extends Controller
                 return redirect()->back()->with('error', $messages->first())->withInput();
             }
 
+            if ($request->filled('password') && \App\Support\PhonePassword::matches($request->input('password'), $request->input('phone_number'))) {
+                return redirect()->back()->with('error', 'รหัสผ่านต้องไม่ตรงกับเบอร์โทรศัพท์')->withInput($request->except('password', 'password_confirmation'));
+            }
 
 
             $guard = User::find($id);

@@ -1,4 +1,4 @@
-import { useState, useEffect, useContext } from "react";
+import { useState, useEffect, useContext, useRef } from "react";
 import {
   Box,
   Typography,
@@ -41,6 +41,11 @@ interface TrackingData {
   date: string;
 }
 
+const localDate = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
 const AttendanceTracking = () => {
   const navigate = useNavigate();
   const theme = useTheme();
@@ -48,14 +53,12 @@ const AttendanceTracking = () => {
   const { auth, AddAlert } = useContext(MainContext);
 
   const [showFilter, setShowFilter] = useState(true);
-  const [trackingDate, setTrackingDate] = useState(() => {
-    const d = new Date();
-    return d.toISOString().slice(0, 10);
-  });
+  const [trackingDate, setTrackingDate] = useState(localDate);
   const [clientId, setClientId] = useState("");
   const [clients, setClients] = useState<{ id: number; name: string }[]>([]);
   const [tracking, setTracking] = useState<TrackingData | null>(null);
   const [loading, setLoading] = useState(false);
+  const trackingRequest = useRef(0);
   const [replaceDialog, setReplaceDialog] = useState<{
     open: boolean;
     item: any;
@@ -75,22 +78,24 @@ const AttendanceTracking = () => {
 
   const isOwnerOrManager = auth?.role === "owner" || auth?.role === "manager";
 
-  const fetchTracking = async () => {
+  const fetchTracking = async (silent = false) => {
     if (!isOwnerOrManager) return;
+    const request = ++trackingRequest.current;
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       let url = `attendance/manager/tracking?date=${trackingDate}`;
       if (clientId) url += `&client_id=${encodeURIComponent(clientId)}`;
       const res = await Get(url);
+      if (request !== trackingRequest.current) return;
       if (res.data.success) {
         setTracking(res.data.data);
       } else {
         setTracking(null);
       }
     } catch {
-      setTracking(null);
+      if (request === trackingRequest.current && !silent) setTracking(null);
     } finally {
-      setLoading(false);
+      if (request === trackingRequest.current) setLoading(false);
     }
   };
 
@@ -109,14 +114,27 @@ const AttendanceTracking = () => {
   }, [isOwnerOrManager]);
 
   useEffect(() => {
-    if (isOwnerOrManager) fetchTracking();
+    if (!isOwnerOrManager) return;
+    fetchTracking();
+    const timer = window.setInterval(() => fetchTracking(true), 25000);
+    return () => {
+      window.clearInterval(timer);
+      trackingRequest.current++;
+    };
   }, [isOwnerOrManager, trackingDate, clientId]);
 
   useEffect(() => {
     setPageNotCheckedIn(1);
     setPageLate(1);
     setPageAbsent(1);
-  }, [trackingDate, clientId, tracking]);
+  }, [trackingDate, clientId]);
+
+  useEffect(() => {
+    if (!tracking) return;
+    setPageNotCheckedIn((page) => Math.min(page, Math.max(1, Math.ceil(tracking.not_checked_in.length / PER_PAGE))));
+    setPageLate((page) => Math.min(page, Math.max(1, Math.ceil(tracking.late.length / PER_PAGE))));
+    setPageAbsent((page) => Math.min(page, Math.max(1, Math.ceil(tracking.absent.length / PER_PAGE))));
+  }, [tracking]);
 
   const openReplaceDialog = (item: any, type: "not_checked_in" | "absent") => {
     setReplaceDialog({ open: true, item, type });
@@ -166,12 +184,12 @@ const AttendanceTracking = () => {
   };
 
   const clearFilter = () => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDate();
     setTrackingDate(today);
     setClientId("");
   };
 
-  const hasActiveFilter = clientId || trackingDate !== new Date().toISOString().slice(0, 10);
+  const hasActiveFilter = clientId || trackingDate !== localDate();
 
   const isDark = theme.palette.mode === "dark";
   const labelColor = isDark ? "white" : "#0a2342";

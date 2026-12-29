@@ -48,6 +48,11 @@ class NewPasswordController extends Controller
         $status = Password::reset(
             $request->only('email', 'password', 'password_confirmation', 'token'),
             function ($user) use ($request) {
+                if (\App\Support\PhonePassword::matches($request->password, $user->phone_number)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'password' => 'รหัสผ่านต้องไม่ตรงกับเบอร์โทรศัพท์',
+                    ]);
+                }
                 $user->forceFill([
                     'password' => Hash::make($request->password),
                     'remember_token' => Str::random(60),

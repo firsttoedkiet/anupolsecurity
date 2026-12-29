@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\GuardAttendanceCheckoutTimeService;
 use App\Services\GuardAttendanceOpenService;
 use App\Services\AttendanceFineService;
+use App\Services\AttendanceCoordinates;
 use App\Services\ReplacementGuardAvailabilityService;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
@@ -77,6 +78,10 @@ class AttendanceController extends Controller
                 'status' => 'error',
                 'message' => __('Latitude and longitude are required for check-in.'),
             ], 422);
+        }
+
+        if (!AttendanceCoordinates::valid($reqLat, $reqLng)) {
+            return response()->json(['status' => 'error', 'message' => 'Invalid latitude or longitude.'], 422);
         }
 
         $clientLocation = ClientLocation::find($scheduling->location);
@@ -199,6 +204,10 @@ class AttendanceController extends Controller
                 'status' => 'error',
                 'message' => __('Latitude and longitude are required for check-out.'),
             ], 422);
+        }
+
+        if (!AttendanceCoordinates::valid($reqLat, $reqLng)) {
+            return response()->json(['status' => 'error', 'message' => 'Invalid latitude or longitude.'], 422);
         }
 
         $clientLocation = ClientLocation::find($attendance->location);
@@ -858,6 +867,9 @@ class AttendanceController extends Controller
             ->where('attendances.parent_id', $pid)
             ->where('attendances.date', $today)
             ->where('attendances.late_fine', '>', 0)
+            ->when($request->filled('client_id'), function ($query) use ($request) {
+                $query->where('attendances.client', $request->input('client_id'));
+            })
             ->orderBy('attendances.start_time')
             ->get();
 

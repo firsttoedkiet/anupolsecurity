@@ -76,6 +76,9 @@ class UserController extends Controller
     public function store(Request $request, UserBankAccountInputService $bankInput)
     {
         if (\Auth::user()->can('create user')) {
+            if (\App\Support\PhonePassword::matches($request->input('password'), $request->input('phone_number'))) {
+                return redirect()->back()->with('error', 'รหัสผ่านต้องไม่ตรงกับเบอร์โทรศัพท์')->withInput($request->except('password'));
+            }
             if (\Auth::user()->type == 'super admin') {
                 $validator = \Validator::make(
                     $request->all(),

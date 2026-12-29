@@ -100,6 +100,9 @@ class SettingController extends Controller
 
             $current_password = $loginUser->password;
             if (Hash::check($data['current_password'], $current_password)) {
+                if (\App\Support\PhonePassword::matches($data['new_password'], $loginUser->phone_number)) {
+                    return redirect()->back()->with('error', 'รหัสผ่านต้องไม่ตรงกับเบอร์โทรศัพท์')->with('tab', 'password_settings');
+                }
                 $user_id = $loginUser->id;
                 $user = User::find($user_id);
                 $user->password = Hash::make($data['new_password']);

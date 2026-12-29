@@ -401,6 +401,13 @@ class AuthController extends Controller
             ], 422);
         }
 
+        if (\App\Support\PhonePassword::matches($request->password, $user->phone_number)) {
+            return response()->json([
+                'status' => 'error',
+                'errors' => ['password' => ['รหัสผ่านต้องไม่ตรงกับเบอร์โทรศัพท์']],
+            ], 422);
+        }
+
         $user->password = Hash::make($request->password);
         $user->save();
 

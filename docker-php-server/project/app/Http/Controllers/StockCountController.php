@@ -225,7 +225,7 @@ class StockCountController extends Controller
 
             return redirect()->route('stock-count.show', $stockCount->id)->with('success', $updatedCount->needsVarianceExplanation()
                 ? __('บันทึกผลตรวจนับแล้ว พบผลต่าง กรุณาแจ้งสาเหตุและจำนวนที่ขอปรับ')
-                : __('บันทึกผลตรวจนับเรียบร้อยแล้ว รอผู้ตรวจสอบระดับ 2 ยืนยัน'));
+                : __('บันทึกผลตรวจนับเรียบร้อยแล้ว นับตรงกับระบบ จบการตรวจนับ'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage())->withInput();
         }

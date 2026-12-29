@@ -368,13 +368,13 @@
         </div>
     </div>
     @endif
-    @if ($po->status === 'submitted' && Gate::check('approve purchase order'))
+    @if ($canRequestPartialClose)
     <div class="modal fade" id="closePartialModal" tabindex="-1">
         <div class="modal-dialog">
             <div class="modal-content">
                 {{ \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['purchase-order.close-partial', encrypt($po->id)]]) }}
                 <div class="modal-header">
-                    <h5 class="modal-title">{{ __('ปิดใบสั่งซื้อแบบรับไม่ครบ') }}</h5>
+                    <h5 class="modal-title">{{ __('ขอปิดใบสั่งซื้อที่รับไม่ครบ') }}</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
@@ -383,7 +383,7 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
-                    <button type="submit" class="btn btn-dark">{{ __('ยืนยันปิดใบสั่งซื้อ') }}</button>
+                    <button type="submit" class="btn btn-dark">{{ __('ส่งคำขอปิดใบสั่งซื้อ') }}</button>
                 </div>
                 {{ \Collective\Html\FormFacade::close() }}
             </div>

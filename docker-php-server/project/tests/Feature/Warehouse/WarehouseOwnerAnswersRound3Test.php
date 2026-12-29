@@ -105,7 +105,7 @@ class WarehouseOwnerAnswersRound3Test extends TestCase
     {
         Storage::fake('public');
 
-        $store = $this->makeUser(['manage stock', 'edit purchase order']);
+        $store = $this->makeUser(['manage stock', 'edit purchase order', 'manage purchase order']);
         $head = $this->makeUser(['approve purchase order']);
         $exec = $this->makeUser(['executive approve purchase order']);
         $finance = $this->makeUser(['verify 3way match', 'manage goods receipt']);
@@ -161,6 +161,11 @@ class WarehouseOwnerAnswersRound3Test extends TestCase
         $this->actingAs($finance)
             ->post(route('purchase-order.close-partial', encrypt($po->id)), ['closed_reason' => 'x'])
             ->assertSessionHas('error');
+
+        // ปุ่มขอปิดต้องมีหน้าต่างกรอกเหตุผลคู่กัน สำหรับคลังที่ไม่มีสิทธิ์อนุมัติ PO
+        $this->actingAs($store)->get(route('purchase-order.show', encrypt($po->id)))->assertOk()
+            ->assertSee('data-bs-target="#closePartialModal"', false)
+            ->assertSee('id="closePartialModal"', false);
 
         // 1. คลังขอปิด → 2. หัวหน้าไม่อนุมัติ → PO ยังเปิดและขอใหม่ได้
         $req1 = $closeSvc->requestClose($po, $store->id, 'ผู้ขายเลิกผลิต');

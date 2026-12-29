@@ -44,6 +44,7 @@ class GeneralSetting extends Model
         'payment_methods',
         'work_days',
         'work_hours',
+        'twofa_required_roles',
     ];
 
     protected $casts = [
@@ -108,6 +109,7 @@ class GeneralSetting extends Model
             'payment_methods' => null,
             'work_days' => null,
             'work_hours' => null,
+            'twofa_required_roles' => null,
         ];
     }
 }

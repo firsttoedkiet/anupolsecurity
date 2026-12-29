@@ -450,6 +450,36 @@
         <div class="col-sm-12">
             <div class="card">
                 <div class="card-header">
+                    <h5>{{ __('ความปลอดภัย: ตำแหน่งที่ต้องบังคับ 2FA') }}</h5>
+                    <small class="text-muted">{{ __('เลือกตำแหน่งที่ต้องเปิดใช้ 2FA ก่อนใช้งานระบบ — เว้นว่างทั้งหมด = 2FA ยังเป็นเรื่องสมัครใจสำหรับทุกคน') }}</small>
+                </div>
+                <div class="card-body">
+                    @php
+                        $requiredTwofaRoles = \App\Support\TwoFaPolicy::roles((int) parentId());
+                    @endphp
+                    <input type="hidden" name="twofa_required_roles[]" value="">
+                    <div class="row">
+                        @forelse ($twofaRoleOptions as $roleName)
+                            <div class="col-md-4">
+                                <div class="form-check">
+                                    <input type="checkbox" class="form-check-input" name="twofa_required_roles[]"
+                                        value="{{ $roleName }}" id="twofa-role-{{ $loop->index }}" @checked(in_array($roleName, $requiredTwofaRoles, true))>
+                                    <label class="form-check-label" for="twofa-role-{{ $loop->index }}">{{ $roleName }}</label>
+                                </div>
+                            </div>
+                        @empty
+                            <div class="col-md-12">
+                                <small class="text-muted">{{ __('ยังไม่มีตำแหน่งในระบบ') }}</small>
+                            </div>
+                        @endforelse
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-12">
+            <div class="card">
+                <div class="card-header">
                     <h5>{{ __('วัน-เวลาทำงานตั้งเอง (Work Schedule)') }}</h5>
                     <small class="text-muted">{{ __('ใช้กับรายการในใบเสนอราคาและสัญญาจ้าง — เพิ่ม-ลบได้สูงสุด 15 รายการต่อชุด (ชื่อที่เลือกจะถูกเก็บลงเอกสารตรง ๆ); ล้างทั้งหมด = คืนค่าเริ่มต้น และตัวเลือก "อื่น ๆ" มีเสมอ') }}</small>
                 </div>

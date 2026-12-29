@@ -55,7 +55,19 @@ class GeneralSettingsController extends Controller
                 : []
         );
 
-        return view('general-settings.index', compact('settings', 'dutyTimes', 'shiftNotifications', 'dutyTimeNotifyDefaults', 'holidayWorkPositions'));
+        // TOR SYS-02.8: ตำแหน่งที่ต้องบังคับ 2FA — ตัวเลือก role ของบริษัท (รวม role กลาง parent 0)
+        $twofaRoleOptions = \Spatie\Permission\Models\Role::query()
+            ->where('guard_name', 'web')
+            ->where(function ($query) use ($parentId) {
+                $query->where('parent_id', $parentId)->orWhere('parent_id', 0);
+            })
+            ->orderBy('name')
+            ->pluck('name')
+            ->unique()
+            ->values()
+            ->all();
+
+        return view('general-settings.index', compact('settings', 'dutyTimes', 'shiftNotifications', 'dutyTimeNotifyDefaults', 'holidayWorkPositions', 'twofaRoleOptions'));
     }
 
     public function store(Request $request)
@@ -67,7 +79,7 @@ class GeneralSettingsController extends Controller
         $parentId = parentId();
         $fillable = (new GeneralSetting)->getFillable();
         // คอลัมน์ JSON catalog ตั้งตรงไม่ได้ — ให้ผ่าน *_rows ด้านล่างเท่านั้น (กัน POST ค่ามั่วเข้า DB)
-        $catalogKeys = ['leave_types', 'banks', 'document_types', 'holidays', 'holiday_work_positions', 'account_types', 'payment_methods', 'work_days', 'work_hours', 'line_alert_levels'];
+        $catalogKeys = ['leave_types', 'banks', 'document_types', 'holidays', 'holiday_work_positions', 'account_types', 'payment_methods', 'work_days', 'work_hours', 'line_alert_levels', 'twofa_required_roles'];
         $data = [];
         foreach ($fillable as $key) {
             if ($key === 'parent_id' || in_array($key, $catalogKeys, true)) {
@@ -159,6 +171,15 @@ class GeneralSettingsController extends Controller
             $holidayIncomplete = max(0, $sent - count($clean));
             $holidayReasons = $holidayIncomplete > 0 ? \App\Support\HolidayCatalog::droppedReasons($rows) : [];
             $data['holidays'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
+        }
+
+        // TOR SYS-02.8: ตำแหน่งที่ต้องบังคับ 2FA — รับเฉพาะ array จาก checkbox; ว่าง = ไม่บังคับใคร
+        if ($request->has('twofa_required_roles')) {
+            $rows = $request->input('twofa_required_roles');
+            if (is_array($rows)) {
+                $clean = \App\Support\TwoFaPolicy::normalizeInput($rows);
+                $data['twofa_required_roles'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
+            }
         }
 
         // TOR SYS-05b: ตำแหน่งที่ต้องทำงานวันนักขัตฤกษ์ (users.type) — owner decision 2026-12-28

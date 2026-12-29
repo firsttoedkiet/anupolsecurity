@@ -8767,5 +8767,9 @@
     "สร้างจากใบขอซื้อที่อนุมัติแล้ว (ปุ่ม \"สร้างใบสั่งซื้อ\")": "Create from an approved purchase request (the \"Create Purchase Order\" button)",
     "ระบุผู้ขายและเงื่อนไขชำระ และ VAT ก่อนส่งอนุมัติ": "Enter the vendor, payment terms and VAT before submitting for approval",
     "เมื่อผู้บริหารอนุมัติแล้ว คลังกด \"ส่งใบสั่งซื้อให้ผู้ขาย\" จึงจะรับของได้": "After executive approval, the warehouse clicks \"Send PO to Vendor\" before goods can be received",
-    "เมื่อของมาส่ง กด \"ตรวจและรับของ\" เพื่อปิดรอบการสั่งซื้อ": "When the goods arrive, click \"Inspect and receive\" to complete the order"
+    "เมื่อของมาส่ง กด \"ตรวจและรับของ\" เพื่อปิดรอบการสั่งซื้อ": "When the goods arrive, click \"Inspect and receive\" to complete the order",
+    "ถ้าผู้รับของกดยืนยันเอง ระบบใช้ลายเซ็นในโปรไฟล์ ถ้าไม่มีลายเซ็นจะแสดงชื่อแทน": "When the receiver confirms, the profile signature is used. Without a signature, the name is shown instead",
+    "ไม่ต้องเซ็นก็ได้": "Signing here is optional.",
+    "กรุณาเลือกผู้ตรวจสอบและฝ่ายจัดซื้อก่อนกดตรวจเสร็จสิ้น": "Please select the inspector and the purchasing officer before completing the inspection",
+    "ช่องที่เป็นชื่อคุณ ระบบใช้ลายเซ็นในโปรไฟล์ ช่องที่ไม่มีลายเซ็นจะแสดงชื่อแทน": "Your own slot uses your profile signature. Slots without a signature show the name instead"
 }

@@ -36,8 +36,8 @@
                                     {!! \Collective\Html\FormFacade::close() !!}
                                 @endif
                                 @if (Gate::check('edit asset inspection'))
-                                    @if (!$ins->inspector_signature || !$ins->purchaser_signature)
-                                        <button type="button" class="btn btn-primary btn-sm" disabled title="{{ __('กรุณาลงลายเซ็นผู้ตรวจสอบและฝ่ายจัดซื้อในเมนูแก้ไขก่อนกดตรวจเสร็จสิ้น') }}">{{ __('ตรวจเสร็จสิ้น') }}</button>
+                                    @if (!$ins->hasBothSigners())
+                                        <button type="button" class="btn btn-primary btn-sm" disabled title="{{ __('กรุณาเลือกผู้ตรวจสอบและฝ่ายจัดซื้อก่อนกดตรวจเสร็จสิ้น') }}">{{ __('ตรวจเสร็จสิ้น') }}</button>
                                     @else
                                         {!! \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['asset-inspection.complete', encrypt($ins->id)], 'class' => 'd-inline']) !!}
                                         <button type="submit" class="btn btn-primary btn-sm">{{ __('ตรวจเสร็จสิ้น') }}</button>
@@ -58,9 +58,9 @@
                         <div class="col-md-4"><strong>{{ __('ฝ่ายจัดซื้อ') }}:</strong> {{ $ins->purchaser?->name ?? '-' }}</div>
                     </div>
 
-                    @if (($ins->status ?? 'draft') === 'draft' && (!$ins->inspector_signature || !$ins->purchaser_signature))
+                    @if (($ins->status ?? 'draft') === 'draft' && !$ins->hasBothSigners())
                     <div class="alert alert-warning mb-3">
-                        {{ __('ลงลายเซ็นผู้ตรวจสอบและฝ่ายจัดซื้อในเมนูแก้ไข ครบทั้งสองช่องก่อนกดตรวจเสร็จสิ้น') }}
+                        {{ __('กรุณาเลือกผู้ตรวจสอบและฝ่ายจัดซื้อก่อนกดตรวจเสร็จสิ้น') }}
                     </div>
                     @endif
 

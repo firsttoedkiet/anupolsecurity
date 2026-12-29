@@ -278,13 +278,15 @@ class WarehouseProcurementFixSpecTest extends TestCase
         $gr = $this->receiptOf($po);
         $this->assertSame(['draft', 0], [$gr->status, (int) $item->fresh()->quantity]);
 
-        // ไม่มีลายเซ็นทั้งในใบและในโปรไฟล์ ข้อมูลต้องยังอยู่เป็นแบบร่าง
+        // ยืนยันไม่ผ่าน (ใบสั่งซื้อไม่พร้อมรับของ) ข้อมูลต้องยังอยู่เป็นแบบร่าง
         $this->get(route('goods-receipt.edit', encrypt($gr->id)))->assertOk()->assertSee('บันทึกและยืนยันรับของ');
+        $po->forceFill(['status' => 'pending'])->save();
         $this->put(route('goods-receipt.update', encrypt($gr->id)), $this->receiptForm($po, 'confirm', ['notes' => 'เก็บไว้']))
             ->assertSessionHas('error')->assertRedirectContains('/edit');
         $gr->refresh();
         $this->assertSame(['draft', 'เก็บไว้', 0], [$gr->status, $gr->notes, (int) $item->fresh()->quantity]);
 
+        $po->forceFill(['status' => 'submitted'])->save();
         $this->withSignature($store);
         $this->put(route('goods-receipt.update', encrypt($gr->id)), $this->receiptForm($po, 'confirm'))->assertSessionHas('success');
         $gr->refresh();

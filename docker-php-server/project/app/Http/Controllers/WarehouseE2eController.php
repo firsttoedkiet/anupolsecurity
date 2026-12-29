@@ -583,7 +583,7 @@ class WarehouseE2eController extends Controller
                 isset($validated['refund_amount']) ? (float) $validated['refund_amount'] : null,
                 isset($validated['resale_price']) ? (float) $validated['resale_price'] : null,
                 isset($validated['repair_cost']) ? (float) $validated['repair_cost'] : null,
-                $validated['approval_signature'] ?? null
+                $validated['approval_signature'] ?? app(ApproverSignatureService::class)->copyToDocument(Auth::user(), 'warehouse/signatures')
             );
             if ($updated->approval_status !== 'approved') {
                 return redirect()->route('uniform-return.show', $return->id)->with('warning', __('เปลี่ยนราคารับซื้อคืนแล้ว ต้องให้พนักงานตกลงใหม่ก่อนอนุมัติ'));

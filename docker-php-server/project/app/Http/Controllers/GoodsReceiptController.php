@@ -300,14 +300,10 @@ class GoodsReceiptController extends Controller
         if ($gr->status !== 'draft') {
             return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
         }
-        if (!$gr->receiver_signature) {
-            return redirect()->back()->with('error', __('กรุณาลงลายเซ็นผู้รับของก่อนกดรับของ'));
-        }
-
         try {
             $gr = $this->goodsReceiptService->confirmReceipt($gr, (int) \Auth::id());
 
-            return redirect()->route('goods-receipt.show', encrypt($gr->id))->with('success', __('ยืนยันการรับของเรียบร้อย'));
+            return $this->receiptConfirmed($gr);
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
@@ -533,15 +529,6 @@ class GoodsReceiptController extends Controller
     private function confirmSavedDraft(GoodsReceipt $gr)
     {
         $gr->refresh();
-        if (!$gr->receiver_signature) {
-            $signature = app(ApproverSignatureService::class)->copyToDocument(\Auth::user(), 'warehouse/signatures');
-            if (!$signature) {
-                return redirect()->route('goods-receipt.edit', encrypt($gr->id))
-                    ->with('error', __('บันทึกเป็นแบบร่างแล้ว แต่ยังยืนยันรับของไม่ได้ กรุณาลงลายเซ็นผู้รับของ หรือตั้งลายเซ็นที่เมนูโปรไฟล์ก่อน'));
-            }
-            $gr->update(['receiver_signature' => $signature]);
-        }
-
         try {
             $gr = $this->goodsReceiptService->confirmReceipt($gr, (int) \Auth::id());
         } catch (InvalidArgumentException $e) {
@@ -549,7 +536,18 @@ class GoodsReceiptController extends Controller
                 ->with('error', __('บันทึกเป็นแบบร่างแล้ว แต่ยังยืนยันรับของไม่ได้') . ': ' . $e->getMessage());
         }
 
-        return redirect()->route('goods-receipt.show', encrypt($gr->id))->with('success', __('ยืนยันการรับของเรียบร้อย'));
+        return $this->receiptConfirmed($gr);
+    }
+
+    private function receiptConfirmed(GoodsReceipt $gr)
+    {
+        $gr->refresh();
+        $missing = !$gr->receiver_signature && (int) $gr->received_by === (int) \Auth::id();
+
+        return redirect()->route('goods-receipt.show', encrypt($gr->id))->with(array_filter([
+            'success' => __('ยืนยันการรับของเรียบร้อย'),
+            'warning' => $missing ? ApproverSignatureService::missingNotice() : null,
+        ]));
     }
 
     /** WPF-02: ผู้ที่ได้รับแจ้งเตือนรับของเปิดดูและพิมพ์ได้ แต่สิทธิ์แก้ไขและยืนยันแยกต่างหาก */

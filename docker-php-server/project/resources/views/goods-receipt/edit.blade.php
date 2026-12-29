@@ -131,7 +131,7 @@
             <div class="card">
                 <div class="card-header"><h5 class="mb-0">{{ __('ลายเซ็นในเอกสาร') }}</h5></div>
                 <div class="card-body">
-                    <p class="text-muted small mb-3">{{ __('ลงลายเซ็นผู้รับของ (แสดงในหน้าพิมพ์) ก่อนยืนยันการรับของ') }}</p>
+                    <p class="text-muted small mb-3">{{ __('ไม่ต้องเซ็นก็ได้') }} {{ __('ถ้าผู้รับของกดยืนยันเอง ระบบใช้ลายเซ็นในโปรไฟล์ ถ้าไม่มีลายเซ็นจะแสดงชื่อแทน') }}</p>
                     <div class="row g-3">
                         <div class="col-md-8">
                             <label class="form-label">{{ __('ลงชื่อผู้รับของ') }}</label>

@@ -154,7 +154,7 @@
                                 @if ($src = $sigSrc($gr->receiver_signature))
                                     <span style="display: inline-block; margin: 0 4px;"><img src="{{ $src }}" alt="" style="max-height: 56px; max-width: 220px; vertical-align: bottom;"></span>
                                 @else
-                                    <span class="paper-input" style="min-width: 150px;"></span>
+                                    <span class="paper-input" style="min-width: 150px;">{{ $gr->status === 'received' ? $gr->receivedByUser?->name : '' }}</span>
                                 @endif
                             </div>
                         </div>

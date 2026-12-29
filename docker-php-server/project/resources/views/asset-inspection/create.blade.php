@@ -70,7 +70,7 @@
             <div class="card">
                 <div class="card-header"><h5 class="mb-0">{{ __('ลายเซ็นในเอกสาร') }}</h5></div>
                 <div class="card-body">
-                    <p class="text-muted small mb-3">{{ __('ลงลายเซ็นผู้ตรวจสอบและฝ่ายจัดซื้อครบทั้งสองช่องก่อนกดตรวจเสร็จสิ้น (แสดงในหน้าพิมพ์)') }}</p>
+                    <p class="text-muted small mb-3">{{ __('ไม่ต้องเซ็นก็ได้') }} {{ __('ช่องที่เป็นชื่อคุณ ระบบใช้ลายเซ็นในโปรไฟล์ ช่องที่ไม่มีลายเซ็นจะแสดงชื่อแทน') }}</p>
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label class="form-label">{{ __('ผู้ตรวจสอบ') }}</label>

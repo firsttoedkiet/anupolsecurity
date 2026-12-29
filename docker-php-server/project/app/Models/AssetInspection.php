@@ -40,6 +40,12 @@ class AssetInspection extends Model
         return $this->belongsTo(Warehouse::class);
     }
 
+    /** มีผู้ลงนามครบทั้งสองช่อง โดยใช้ชื่อแทนลายเซ็นได้ */
+    public function hasBothSigners(): bool
+    {
+        return ($this->inspector_signature || $this->inspector_id) && ($this->purchaser_signature || $this->purchaser_id);
+    }
+
     public function inspector()
     {
         return $this->belongsTo(User::class, 'inspector_id');

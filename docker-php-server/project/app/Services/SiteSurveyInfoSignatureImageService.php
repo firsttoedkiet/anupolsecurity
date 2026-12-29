@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\SiteSurveyInfo;
+use App\Models\User;
+use App\Services\Marketing\ApproverSignatureService;
 use App\Repositories\SiteSurveyInfoRepository;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -64,6 +66,17 @@ class SiteSurveyInfoSignatureImageService
         if ($updates !== []) {
             $this->siteSurveyInfoRepository->update($record, $updates);
         }
+    }
+
+    /** ผู้สำรวจส่งผลเอง ใช้ลายเซ็นในโปรไฟล์ ถ้าไม่มีเอกสารแสดง surveyor_name แทน ผู้เรียกเป็นคนบันทึก record */
+    public function stampSurveyor(SiteSurveyInfo $record, User $user): void
+    {
+        if (Str::squish((string) $record->surveyor_name) !== Str::squish((string) $user->name)) {
+            return;
+        }
+        $old = $record->surveyor_signature_image;
+        $record->surveyor_signature_image = app(ApproverSignatureService::class)->copyToDocument($user, self::STORAGE_DIR);
+        $this->deleteStoredFileIfExists($old);
     }
 
     public function deleteStoredSignatures(SiteSurveyInfo $record): void

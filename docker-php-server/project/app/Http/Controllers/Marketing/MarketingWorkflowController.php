@@ -297,6 +297,7 @@ class MarketingWorkflowController extends Controller
         $survey->patrol_submitted_at = Carbon::now();
         $survey->surveyed_at = Carbon::now();
         $survey->surveyor_name = $survey->surveyor_name ?: (string) (Auth::user()->name ?? '');
+        app(\App\Services\SiteSurveyInfoSignatureImageService::class)->stampSurveyor($survey, Auth::user());
         $survey->status = SiteSurveyInfo::STATUS_PATROL_COMPLETED;
         $survey->op_review_status = 'pending';
         $survey->save();

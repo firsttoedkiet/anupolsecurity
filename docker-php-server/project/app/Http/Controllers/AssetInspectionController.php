@@ -8,6 +8,7 @@ use App\Models\StockRequisition;
 use App\Models\StockRequisitionItem;
 use App\Models\User;
 use App\Services\AssetInspectionSignatureImageService;
+use App\Services\Marketing\ApproverSignatureService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -114,6 +115,7 @@ class AssetInspectionController extends Controller
             } catch (ValidationException $e) {
                 return redirect()->back()->with('error', $e->validator->errors()->first('signature') ?? __('ข้อมูลลายเซ็นไม่ถูกต้อง'))->withInput();
             }
+            $this->stampOwnSignature($ins->refresh());
             $this->assetInspectionSignatureImageService->discardSignedAttachmentFile($ins->fresh());
 
             return redirect()->route('asset-inspection.index')->with('success', __('สร้างใบตรวจอุปกรณ์เรียบร้อย'));
@@ -179,6 +181,12 @@ class AssetInspectionController extends Controller
             $ins->inspected_at = $request->inspected_at;
             $ins->inspector_id = $request->inspector_id;
             $ins->purchaser_id = $request->purchaser_id;
+            // เปลี่ยนตัวผู้ลงนามแล้ว ลายเซ็นของคนเดิมต้องไม่ค้างอยู่ใต้ชื่อคนใหม่
+            foreach (['inspector', 'purchaser'] as $role) {
+                if ($ins->isDirty($role . '_id')) {
+                    $ins->setAttribute($role . '_signature', null);
+                }
+            }
             $ins->save();
 
             $ins->items()->delete();
@@ -199,6 +207,7 @@ class AssetInspectionController extends Controller
             } catch (ValidationException $e) {
                 return redirect()->back()->with('error', $e->validator->errors()->first('signature') ?? __('ข้อมูลลายเซ็นไม่ถูกต้อง'))->withInput();
             }
+            $this->stampOwnSignature($ins->refresh());
             $this->assetInspectionSignatureImageService->discardSignedAttachmentFile($ins->fresh());
 
             return redirect()->route('asset-inspection.index')->with('success', __('แก้ไขใบตรวจอุปกรณ์เรียบร้อย'));
@@ -226,9 +235,10 @@ class AssetInspectionController extends Controller
             if ($ins->status !== 'draft') {
                 return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
             }
-            if (!$ins->inspector_signature || !$ins->purchaser_signature) {
-                return redirect()->back()->with('error', __('กรุณาลงลายเซ็นผู้ตรวจสอบและฝ่ายจัดซื้อก่อนกดตรวจเสร็จสิ้น'));
+            if (!$ins->hasBothSigners()) {
+                return redirect()->back()->with('error', __('กรุณาเลือกผู้ตรวจสอบและฝ่ายจัดซื้อก่อนกดตรวจเสร็จสิ้น'));
             }
+            $this->stampOwnSignature($ins);
             $ins->status = 'completed';
             $ins->save();
             return redirect()->route('asset-inspection.show', encrypt($ins->id))->with('success', __('ตรวจเสร็จสิ้นเรียบร้อย'));
@@ -285,6 +295,18 @@ class AssetInspectionController extends Controller
             return view('asset-inspection.print', compact('ins', 'unitMap'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
+    }
+
+    /** ลงลายเซ็นโปรไฟล์เฉพาะช่องที่เป็นชื่อของผู้ใช้เอง ช่องของคนอื่นแสดงชื่อแทนจนกว่าเจ้าตัวจะลงเอง */
+    private function stampOwnSignature(AssetInspection $ins): void
+    {
+        foreach (['inspector', 'purchaser'] as $role) {
+            if (!$ins->{$role . '_signature'} && (int) $ins->{$role . '_id'} === (int) \Auth::id()) {
+                $ins->setAttribute($role . '_signature', app(ApproverSignatureService::class)
+                    ->copyToDocument(\Auth::user(), 'upload/asset-inspection/pads'));
+            }
+        }
+        $ins->save();
     }
 
     /**

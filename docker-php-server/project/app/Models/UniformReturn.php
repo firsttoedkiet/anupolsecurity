@@ -167,6 +167,11 @@ class UniformReturn extends Model
         return $this->belongsTo(StockItem::class, 'second_hand_stock_item_id');
     }
 
+    public function approver()
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
+
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');

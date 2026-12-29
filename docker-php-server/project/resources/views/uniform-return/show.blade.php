@@ -119,6 +119,10 @@
                         </div>
                     </div>
 
+                    @if ($approvalStatus === 'approved' && ($uniformReturn->approver || $uniformReturn->approval_signature))
+                        @include('warehouse.partials.signer-table', ['tableId' => 'uniform-return-signers', 'signers' => app(\App\Services\Warehouse\UniformReturnSigners::class)->for($uniformReturn)])
+                    @endif
+
                     <div class="wh-summary-strip mb-3">
                         <div class="wh-kv-item">
                             <div class="wh-kv-label">{{ __('ราคาเต็มตั้งต้น (อ้างอิง)') }}</div>
@@ -240,10 +244,7 @@
                                         <input type="number" step="0.01" min="0" class="form-control wh-num" id="approve_refund_amount" name="refund_amount" value="{{ old('refund_amount', $uniformReturn->refund_amount) }}" required>
                                         <small class="text-muted">{{ __('ถ้าเปลี่ยนราคา ระบบจะให้พนักงานตกลงใหม่ก่อนอนุมัติ') }}</small>
                                     </div>
-                                    <div class="mb-3">
-                                        <label for="approval_signature" class="form-label">{{ __('ลงชื่อผู้อนุมัติ (ถ้ามี)') }}</label>
-                                        <input type="text" class="form-control" id="approval_signature" name="approval_signature" value="{{ old('approval_signature', Auth::user()?->name) }}" placeholder="{{ __('ระบุชื่อหรือลายเซ็นผู้อนุมัติ') }}">
-                                    </div>
+                                    @include('warehouse.partials.my-signature-bar')
                                     <div class="d-flex flex-wrap gap-2">
                                         <button type="submit" class="btn btn-primary btn-sm">
                                             <i class="ti ti-check me-1"></i>{{ __('อนุมัติเครดิตซื้อคืน') }}

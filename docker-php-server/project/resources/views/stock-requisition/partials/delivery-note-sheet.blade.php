@@ -10,7 +10,8 @@
         $dnSigners[] = array_merge($reqSigners['executive'], ['label' => __('ผู้บริหาร (ผู้อนุมัติ)')]);
     }
     $dnSigners[] = array_merge($reqSigners['disburser'], ['label' => __('ผู้ส่งมอบ')]);
-    $dnSigners[] = ['label' => __('ผู้รับของ'), 'src' => null, 'name' => $req->receiver?->name ?? $req->requester_name, 'at' => $req->received_at];
+    // ยังไม่ยืนยันรับในระบบ เว้นช่องไว้ให้เซ็นบนกระดาษ
+    $dnSigners[] = app(\App\Services\Warehouse\RequisitionSigners::class)->receiver($req) ?? ['label' => __('ผู้รับของ'), 'src' => null, 'name' => $req->receiver?->name ?? $req->requester_name, 'at' => $req->received_at];
 @endphp
 <div class="sr-page" style="page-break-after: always; break-after: page;">
     @include('partials.print-company-letterhead', ['letterheadRowClass' => 'row align-items-start mb-2 pb-2 print-header'])

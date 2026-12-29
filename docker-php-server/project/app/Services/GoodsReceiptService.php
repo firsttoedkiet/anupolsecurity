@@ -7,6 +7,8 @@ use App\Models\GoodsReceiptItem;
 use App\Models\PurchaseOrder;
 use App\Models\StockItem;
 use App\Models\StockRequisition;
+use App\Models\User;
+use App\Services\Marketing\ApproverSignatureService;
 use App\Services\Warehouse\ProcurementNotifier;
 use App\Services\Warehouse\WarehouseNotifier;
 use Illuminate\Support\Facades\DB;
@@ -65,6 +67,12 @@ class GoodsReceiptService
             }
 
             $this->assertFailureExplained($lockedGr->items->map(fn ($i) => $i->getAttributes())->all(), $lockedGr->discrepancy_reason);
+
+            // ลงลายเซ็นโปรไฟล์ให้เฉพาะเมื่อผู้กดเป็นผู้รับของเอง กรณีอื่นเอกสารแสดงชื่อผู้รับของแทน
+            $lockedGr->received_by = $lockedGr->received_by ?: $userId;
+            if (!$lockedGr->receiver_signature && (int) $lockedGr->received_by === $userId) {
+                $lockedGr->receiver_signature = app(ApproverSignatureService::class)->copyToDocument(User::find($userId), 'warehouse/signatures');
+            }
 
             $sortedItems = $lockedGr->items->sortBy('stock_item_id')->values();
             foreach ($sortedItems as $gri) {

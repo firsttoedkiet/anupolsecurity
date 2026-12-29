@@ -33,13 +33,9 @@
                         <div class="col-auto">
                             @if ($gr->status === 'draft' && Gate::check('edit goods receipt'))
                                 <a href="{{ route('goods-receipt.edit', encrypt($gr->id)) }}" class="btn btn-secondary btn-sm">{{ __('Edit') }}</a>
-                                @if (!$receiverSigUrl)
-                                    <button type="button" class="btn btn-primary btn-sm" disabled title="{{ __('กรุณาลงลายเซ็นผู้รับของในหน้าแก้ไขก่อนกดรับของ') }}">{{ __('ยืนยันการรับของ') }}</button>
-                                @else
-                                    {!! \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['goods-receipt.confirm', encrypt($gr->id)], 'class' => 'd-inline']) !!}
-                                    <button type="submit" class="btn btn-primary btn-sm">{{ __('ยืนยันการรับของ') }}</button>
-                                    {!! \Collective\Html\FormFacade::close() !!}
-                                @endif
+                                {!! \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['goods-receipt.confirm', encrypt($gr->id)], 'class' => 'd-inline']) !!}
+                                <button type="submit" class="btn btn-primary btn-sm">{{ __('ยืนยันการรับของ') }}</button>
+                                {!! \Collective\Html\FormFacade::close() !!}
                             @endif
                             <a href="{{ route('goods-receipt.print', encrypt($gr->id)) }}" target="_blank" class="btn btn-secondary btn-sm"><i class="ti ti-printer"></i> {{ __('พิมพ์') }}</a>
                             <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#grPreviewModal"><i class="ti ti-eye me-1"></i>{{ __('ดูตัวอย่างใบรับของ (Preview)') }}</button>
@@ -149,8 +145,12 @@
                         <span class="ms-2 d-inline-block align-middle"><img src="{{ $receiverSigUrl }}" alt="" class="img-fluid border rounded bg-white" style="max-height: 72px;"></span>
                     </div>
                     @elseif ($gr->status === 'draft')
-                    <div class="alert alert-warning mb-3">
-                        <strong>{{ __('ลายเซ็นผู้รับของ') }}:</strong> {{ __('กรุณาลงลายเซ็นในหน้าแก้ไขก่อนกดรับของ') }}
+                    <div class="alert alert-light border mb-3">
+                        <strong>{{ __('ลายเซ็นผู้รับของ') }}:</strong> {{ __('ถ้าผู้รับของกดยืนยันเอง ระบบใช้ลายเซ็นในโปรไฟล์ ถ้าไม่มีลายเซ็นจะแสดงชื่อแทน') }}
+                    </div>
+                    @elseif ($gr->receivedByUser)
+                    <div class="alert alert-success mb-3" id="receiver-name-instead">
+                        <strong>{{ __('ลายเซ็นผู้รับของ') }}:</strong> <span class="ms-2 fw-semibold">{{ $gr->receivedByUser->name }}</span>
                     </div>
                     @endif
 

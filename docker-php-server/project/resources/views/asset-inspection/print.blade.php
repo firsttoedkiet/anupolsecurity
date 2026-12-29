@@ -156,7 +156,7 @@
                                     @if ($src = $sigSrc($ins->inspector_signature))
                                         <span style="display: inline-block; margin: 0 4px;"><img src="{{ $src }}" alt="" style="max-height: 56px; max-width: 200px; vertical-align: bottom;"></span>
                                     @else
-                                        <span class="sig-line"></span>
+                                        <span class="sig-line">{{ ($ins->status ?? 'draft') === 'completed' ? $ins->inspector?->name : '' }}</span>
                                     @endif
                                     <span>({{ $ins->inspector?->name ?? '-' }})</span>
                                 </div>
@@ -169,7 +169,7 @@
                                     @if ($src = $sigSrc($ins->purchaser_signature))
                                         <span style="display: inline-block; margin: 0 4px;"><img src="{{ $src }}" alt="" style="max-height: 56px; max-width: 200px; vertical-align: bottom;"></span>
                                     @else
-                                        <span class="sig-line"></span>
+                                        <span class="sig-line">{{ ($ins->status ?? 'draft') === 'completed' ? $ins->purchaser?->name : '' }}</span>
                                     @endif
                                     <span>({{ $ins->purchaser?->name ?? '-' }})</span>
                                 </div>

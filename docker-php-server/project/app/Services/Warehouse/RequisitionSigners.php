@@ -38,4 +38,16 @@ class RequisitionSigners
 
         return $signers;
     }
+
+    /**
+     * ช่องผู้รับของในใบส่งมอบ มีข้อมูลเมื่อยืนยันรับในระบบแล้วเท่านั้น
+     *
+     * @return array{label: string, src: ?string, text: ?string, name: ?string, at: mixed}|null
+     */
+    public function receiver(StockRequisition $req): ?array
+    {
+        return $req->received_at && $req->receiver
+            ? $this->person(__('ผู้รับของ'), null, $req->receiver, $req->received_at)
+            : null;
+    }
 }

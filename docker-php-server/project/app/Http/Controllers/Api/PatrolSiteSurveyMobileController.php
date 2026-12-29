@@ -316,6 +316,7 @@ class PatrolSiteSurveyMobileController extends Controller
             $survey->longitude = $data['longitude'];
         }
         $survey->surveyor_name = (string) ($user->name ?? '');
+        app(\App\Services\SiteSurveyInfoSignatureImageService::class)->stampSurveyor($survey, $user);
         $survey->patrol_submitted_at = Carbon::now();
         $survey->op_review_status = 'pending';
         $survey->status = 'patrol_completed';

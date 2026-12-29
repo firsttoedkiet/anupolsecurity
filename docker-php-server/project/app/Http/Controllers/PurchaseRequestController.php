@@ -37,7 +37,8 @@ class PurchaseRequestController extends Controller
                 $query,
                 $request,
                 ['document_no' => true, 'reference_no' => true, 'requester_name' => true, 'department' => true],
-                ['document_no', 'reference_no', 'department', 'requester_name', 'request_date', 'total_amount', 'status', 'created_at', 'id'],
+                ['document_no', 'reference_no', 'department', 'requester_name', 'request_date', 'status', 'created_at', 'id',
+                    'total_amount' => static fn ($q, string $dir) => $q->orderByGrandTotal($dir)],
                 'created_at', 'desc'
             )->paginate(20)->withQueryString();
             return view('purchase-request.index', compact('purchaseRequests'));

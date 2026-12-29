@@ -15,6 +15,12 @@
         var h = Math.round(header.getBoundingClientRect().height);
         if (h > 0) {
             container.style.top = h + 'px';
+            // container เลื่อนลงด้วย top โดยไม่ดัน footer ลงตาม จึงต้องเว้นเหนือ footer เท่ากัน
+            // ไม่งั้น footer ทับปุ่มท้ายหน้าบนมือถือ
+            var footer = document.querySelector('.pc-footer');
+            if (footer) {
+                footer.style.marginTop = h + 'px';
+            }
         }
     }
 

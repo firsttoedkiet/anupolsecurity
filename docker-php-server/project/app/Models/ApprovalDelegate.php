@@ -29,6 +29,21 @@ class ApprovalDelegate extends Model
      */
     public static function activeFor(int $userId, int $parentId, string $module)
     {
+        return static::activeQuery($userId, $parentId)
+            ->get()
+            ->filter(function (self $d) use ($module): bool {
+                return empty($d->modules) || in_array($module, $d->modules, true);
+            });
+    }
+
+    /** มีการมอบหมายที่ยังมีผลอยู่อย่างน้อยหนึ่งรายการ (ไม่แยกโมดูล) — ใช้แสดงเมนูกล่องรออนุมัติ */
+    public static function hasActiveFor(int $userId, int $parentId): bool
+    {
+        return static::activeQuery($userId, $parentId)->exists();
+    }
+
+    private static function activeQuery(int $userId, int $parentId)
+    {
         return static::query()
             ->where('parent_id', $parentId)
             ->where('to_user_id', $userId)
@@ -37,10 +52,6 @@ class ApprovalDelegate extends Model
             })
             ->where(function ($q): void {
                 $q->whereNull('ends_at')->orWhere('ends_at', '>=', now());
-            })
-            ->get()
-            ->filter(function (self $d) use ($module): bool {
-                return empty($d->modules) || in_array($module, $d->modules, true);
             });
     }
 

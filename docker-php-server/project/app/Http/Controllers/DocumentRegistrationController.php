@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\DocumentRegistration;
+use App\Support\DocumentTypeCatalog;
 use App\Repositories\DocumentRegistrationRepository;
 use App\Services\DocumentRegistrationService;
 use Illuminate\Http\RedirectResponse;
@@ -95,7 +96,7 @@ class DocumentRegistrationController extends Controller
 
         return view('document-registration.edit', [
             'documentRegistration' => $documentRegistration,
-            'typeLabels' => DocumentRegistration::typeLabels(),
+            'typeLabels' => DocumentTypeCatalog::withCurrent($documentRegistration->document_type),
         ]);
     }
 

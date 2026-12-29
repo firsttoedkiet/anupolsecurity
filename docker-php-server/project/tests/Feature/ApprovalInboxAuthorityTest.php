@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\ApprovalDecision;
 use App\Models\ApprovalDelegate;
 use App\Models\ApprovalMatrixRule;
 use App\Models\Expense;
@@ -228,5 +229,67 @@ class ApprovalInboxAuthorityTest extends TestCase
         $ceoItems = ApprovalService::pendingItems($ceo, (int) $this->owner->id);
         $this->assertContains($qt->id, array_column(array_filter($ceoItems, fn ($i) => $i['module'] === 'quotation'), 'record_id'));
         $this->assertContains($contract->id, array_column(array_filter($ceoItems, fn ($i) => $i['module'] === 'employment-contract'), 'record_id'));
+    }
+
+    private function decision(array $values = []): ApprovalDecision
+    {
+        return ApprovalDecision::create($values + [
+            'parent_id' => $this->owner->id, 'module' => 'expense', 'record_id' => 1, 'action' => 'rejected',
+            'amount' => 500, 'decided_by' => $this->owner->id, 'reason' => 'เหตุผลลับ', 'source' => 'module',
+        ]);
+    }
+
+    /** @return list<int> */
+    private function recentIds(User $user): array
+    {
+        return ApprovalService::recentDecisions($user, (int) $this->owner->id)->modelKeys();
+    }
+
+    /** APV-12: ช่อง "การตัดสินใจล่าสุด" ต้องไม่แสดงผลของผู้อื่นให้ผู้ไม่มีสิทธิ์อนุมัติ */
+    public function test_recent_decisions_are_hidden_from_staff_without_authority(): void
+    {
+        $decision = $this->decision();
+        $approver = $this->user('staff', null, ['approve expense']);
+
+        $this->actingAs($this->user('staff'))->get(route('approval-inbox.index'))
+            ->assertOk()->assertDontSee('เหตุผลลับ')->assertSee('ยังไม่มีประวัติการตัดสินใจ');
+        $this->actingAs($approver)->get(route('approval-inbox.index'))->assertOk()->assertSee('เหตุผลลับ');
+        $this->assertSame([$decision->id], $this->recentIds($this->owner));
+    }
+
+    public function test_recent_decisions_follow_module_amount_and_delegation(): void
+    {
+        $small = $this->decision();
+        $large = $this->decision(['amount' => 90000]);
+        $leave = $this->decision(['module' => 'leave', 'amount' => null]);
+        foreach ([[0, 1000, 'approve expense'], [1000.01, null, 'approve large expense']] as [$min, $max, $permission]) {
+            ApprovalMatrixRule::forceCreate([
+                'parent_id' => $this->owner->id, 'module' => 'expense', 'permission' => $permission,
+                'min_amount' => $min, 'max_amount' => $max,
+            ]);
+        }
+        $approver = $this->user('staff', null, ['approve expense']);
+        $delegate = $this->user('staff');
+        ApprovalDelegate::create([
+            'parent_id' => $this->owner->id, 'from_user_id' => $approver->id,
+            'to_user_id' => $delegate->id, 'modules' => ['expense'],
+        ]);
+
+        $this->assertSame([$small->id], $this->recentIds($approver));
+        $this->assertSame([$small->id], $this->recentIds($delegate));
+        $this->assertSame([$large->id], $this->recentIds($this->user('staff', null, ['approve large expense'])));
+        $this->assertSame([$leave->id], $this->recentIds($this->user('staff', null, ['approve leave'])));
+        $this->assertSame([$leave->id, $large->id, $small->id], $this->recentIds($this->owner));
+    }
+
+    public function test_own_decisions_stay_visible_but_other_companies_do_not(): void
+    {
+        $former = $this->user('staff');
+        $own = $this->decision(['decided_by' => $former->id]);
+        $onBehalf = $this->decision(['on_behalf_of' => $former->id]);
+        $this->decision(['parent_id' => $this->owner->id + 100000, 'decided_by' => $former->id]);
+
+        $this->assertSame([$onBehalf->id, $own->id], $this->recentIds($former));
+        $this->assertSame([$onBehalf->id, $own->id], $this->recentIds($this->owner));
     }
 }

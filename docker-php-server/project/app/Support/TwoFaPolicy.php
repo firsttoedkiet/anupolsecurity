@@ -4,7 +4,6 @@ namespace App\Support;
 
 use App\Models\GeneralSetting;
 use App\Models\User;
-use Illuminate\Support\Facades\Auth;
 
 /**
  * TOR SYS-02.8: ตำแหน่ง (Spatie role) ที่บริษัทบังคับให้ต้องเปิดใช้ 2FA
@@ -20,7 +19,7 @@ class TwoFaPolicy
      */
     public static function roles(?int $parentId = null): array
     {
-        $parentId = $parentId ?? self::currentParentId();
+        $parentId = $parentId ?? CurrentCompany::id();
 
         try {
             $raw = GeneralSetting::getForParent($parentId)['twofa_required_roles'] ?? null;
@@ -95,21 +94,5 @@ class TwoFaPolicy
         }
 
         return $clean;
-    }
-
-    private static function currentParentId(): int
-    {
-        foreach (['web', 'sanctum', 'api'] as $guard) {
-            try {
-                $u = Auth::guard($guard)->user();
-            } catch (\Throwable $e) {
-                continue;
-            }
-            if ($u && isset($u->parent_id)) {
-                return (int) $u->parent_id;
-            }
-        }
-
-        return 0;
     }
 }

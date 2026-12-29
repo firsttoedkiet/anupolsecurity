@@ -4,7 +4,7 @@
         @if (\Auth::user()->type != 'super admin')
             <div class="form-group col-md-6">
                 {{ Form::label('role', __('Assign Role'), ['class' => 'form-label']) }}
-                {!! Form::select('role', $userRoles, null, ['class' => 'form-control hidesearch', 'required' => 'required']) !!}
+                {!! Form::select('role', $userRoles, null, ['class' => 'form-control hidesearch', 'required' => 'required', 'placeholder' => __('Select Role')]) !!}
             </div>
         @endif
         <div class="form-group col-md-6">

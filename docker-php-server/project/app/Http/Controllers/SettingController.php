@@ -60,11 +60,10 @@ class SettingController extends Controller
         $user->name = $request->name;
         $user->email = $request->email;
         $user->phone_number = $request->phone_number;
-        $user->line_user_id = $request->line_user_id;
         $user->save();
 
 
-        return redirect()->back()->with('success', 'User profile settings successfully updated.')->with('tab', 'user_profile_settings');
+        return redirect()->back()->with('success', __('User profile settings successfully updated.'))->with('tab', 'user_profile_settings');
     }
 
     public function accountDelete(Request $request)
@@ -987,6 +986,7 @@ class SettingController extends Controller
 
             // avoid double OTP check
             session(["2fa_checked" => true]);
+            session()->forget(['2fa_secret', '2fa_pending_user']);
 
             return redirect()->back()->with('success', __('2 FA successfully enabled.'));
         }

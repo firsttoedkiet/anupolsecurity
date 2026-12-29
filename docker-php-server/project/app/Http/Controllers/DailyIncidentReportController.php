@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\DailyIncidentReportSignatureImageService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class DailyIncidentReportController extends Controller
@@ -68,6 +69,7 @@ class DailyIncidentReportController extends Controller
         }
 
         $validator = \Validator::make($request->all(), array_merge([
+            'guard_id' => $this->companyGuardRule(),
             'report_date' => 'required|date',
             'unit_name' => 'required|string|max:255',
             'recipient' => 'nullable|string|max:255',
@@ -75,7 +77,7 @@ class DailyIncidentReportController extends Controller
             'reporter_position' => 'nullable|string|max:255',
             'duty_start_time' => 'required|string|max:50',
             'duty_end_time' => 'required|string|max:50',
-        ], $this->inlineSignatureRules()));
+        ], $this->inlineSignatureRules()), ['guard_id.exists' => __('Guard not found.')]);
 
         if ($validator->fails()) {
             return redirect()->back()->with('error', $validator->errors()->first())->withInput();
@@ -166,6 +168,7 @@ class DailyIncidentReportController extends Controller
         }
 
         $validator = \Validator::make($request->all(), array_merge([
+            'guard_id' => $this->companyGuardRule(),
             'report_date' => 'required|date',
             'unit_name' => 'required|string|max:255',
             'recipient' => 'nullable|string|max:255',
@@ -173,7 +176,7 @@ class DailyIncidentReportController extends Controller
             'reporter_position' => 'nullable|string|max:255',
             'duty_start_time' => 'required|string|max:50',
             'duty_end_time' => 'required|string|max:50',
-        ], $this->inlineSignatureRules()));
+        ], $this->inlineSignatureRules()), ['guard_id.exists' => __('Guard not found.')]);
 
         if ($validator->fails()) {
             return redirect()->back()->with('error', $validator->errors()->first())->withInput();
@@ -298,7 +301,7 @@ class DailyIncidentReportController extends Controller
 
     private function fetchGuardDetails(int $guardId): array
     {
-        $user = User::with(['guards.types'])->find($guardId);
+        $user = User::inCurrentCompany()->with(['guards.types'])->find($guardId);
         $contractUser = ContractUser::where('user_id', $guardId)
             ->where('parent_id', parentId())
             ->orderByDesc('id')
@@ -335,6 +338,16 @@ class DailyIncidentReportController extends Controller
                 'description' => $row['description'] ?? null,
             ]);
         }
+    }
+
+    /**
+     * หน้ารายงานแสดงชื่อ รปภ. ตาม guard_id จึงต้องเป็นคนของบริษัทนี้
+     *
+     * @return list<mixed>
+     */
+    private function companyGuardRule(): array
+    {
+        return ['nullable', 'integer', Rule::exists('users', 'id')->where('parent_id', parentId())];
     }
 
     /**

@@ -91,6 +91,29 @@
             || Gate::check('manage unit asset register')
             || Gate::check('approve uniform buyback'));
 
+    $approvalUser = \Auth::user();
+    $canUseApprovalInbox = $approvalUser !== null && (
+        $isOwnerOrSuperAdmin
+        || $approvalUser->canApproveJobApplication()
+        || Gate::check('leave approve')
+        || Gate::check('approve reserve money')
+        || Gate::check('approve withdraw money')
+        || Gate::check('approve expense')
+        || Gate::check('manage expense')
+        || Gate::check('approve purchase request')
+        || Gate::check('approve purchase order')
+        || Gate::check('executive approve purchase order')
+        || Gate::check('approve emergency purchase order')
+        || Gate::check('approve stock requisition')
+        || Gate::check('executive approve stock requisition')
+        || Gate::check('disburse stock requisition')
+        || \App\Services\Marketing\MarketingWorkflowLogService::isMarketingManager($approvalUser)
+        || \App\Services\Marketing\MarketingWorkflowLogService::isExecutive($approvalUser)
+        // ผู้รับมอบสิทธิ์ชั่วคราวอาจไม่มีสิทธิ์อนุมัติของตัวเอง
+        || \App\Models\ApprovalDelegate::hasActiveFor((int) $approvalUser->id, (int) parentId())
+    );
+    $canUseVoidManage = \App\Http\Controllers\VoidManageController::canOpen(\Auth::user());
+
     // Business Management caption visibility = exact OR of rendered children
     $canShowBusinessManagement = Gate::check('manage guard')
         || Gate::check('manage client')
@@ -120,6 +143,8 @@
         || Gate::check('manage withdraw money')
         || Gate::check('manage contact')
         || Gate::check('manage note')
+        || $canUseApprovalInbox
+        || $canUseVoidManage
         || Gate::any(['show training', 'create training', 'edit training', 'delete training']);
 @endphp
 <style>
@@ -784,25 +809,6 @@
                         </li>
                     @endif
                     @php
-                        $approvalUser = \Auth::user();
-                        $canUseApprovalInbox = $approvalUser !== null && (
-                            in_array($approvalUser->type, ['super admin', 'owner'], true)
-                            || $approvalUser->canApproveJobApplication()
-                            || Gate::check('leave approve')
-                            || Gate::check('approve reserve money')
-                            || Gate::check('approve withdraw money')
-                            || Gate::check('approve expense')
-                            || Gate::check('manage expense')
-                            || Gate::check('approve purchase request')
-                            || Gate::check('approve purchase order')
-                            || Gate::check('executive approve purchase order')
-                            || Gate::check('approve emergency purchase order')
-                            || Gate::check('approve stock requisition')
-                            || Gate::check('executive approve stock requisition')
-                            || Gate::check('disburse stock requisition')
-                            || \App\Services\Marketing\MarketingWorkflowLogService::isMarketingManager($approvalUser)
-                            || \App\Services\Marketing\MarketingWorkflowLogService::isExecutive($approvalUser)
-                        );
                         $approvalActive = in_array($routeName, ['approval-inbox.index', 'approval-matrix.index', 'approval-delegate.index']);
                     @endphp
                     @if ($canUseApprovalInbox)
@@ -825,6 +831,14 @@
                                     </li>
                                 @endif
                             </ul>
+                        </li>
+                    @endif
+                    @if ($canUseVoidManage)
+                        <li class="pc-item {{ $routeName === 'void-manage.index' ? 'active' : '' }}">
+                            <a href="{{ route('void-manage.index') }}" class="pc-link">
+                                <span class="pc-micon"><i class="ti ti-archive"></i></span>
+                                <span class="pc-mtext">{{ __('จัดการรายการที่ถูกยกเลิก') }}</span>
+                            </a>
                         </li>
                     @endif
                     @php
@@ -1542,7 +1556,7 @@
                         </li>
                     @endif
                     @if (\Auth::user()->type == 'super admin')
-                        <li class="pc-item {{ in_array($routeName, ['logged.history', 'logged.history.show']) ? 'active' : '' }}">
+                        <li class="pc-item {{ in_array($routeName, ['logged.history']) ? 'active' : '' }}">
                             <a href="{{ route('logged.history') }}" class="pc-link">
                                 <span class="pc-micon"><i class="ti ti-history"></i></span>
                                 <span class="pc-mtext">{{ __('Usage History') }}</span>

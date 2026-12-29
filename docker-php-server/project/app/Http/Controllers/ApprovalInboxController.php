@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\ApprovalDecision;
 use App\Services\ApprovalService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -27,12 +26,7 @@ class ApprovalInboxController extends Controller
             $counts[$item['module']] = ($counts[$item['module']] ?? 0) + 1;
         }
 
-        $recent = ApprovalDecision::query()
-            ->where('parent_id', parentId())
-            ->with('decider')
-            ->latest('id')
-            ->limit(15)
-            ->get();
+        $recent = ApprovalService::recentDecisions($user, (int) parentId());
 
         return view('approval-inbox.index', [
             'items' => $moduleFilter === '' ? $items : array_values(array_filter($items, function (array $i) use ($moduleFilter): bool {

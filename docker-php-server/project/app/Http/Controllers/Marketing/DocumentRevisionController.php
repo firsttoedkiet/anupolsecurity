@@ -15,6 +15,11 @@ use Illuminate\Support\Facades\Schema;
 
 class DocumentRevisionController extends Controller
 {
+    private const VOID_PERMISSIONS = [
+        'wage_rate_agreement' => 'manage minimum wage rate',
+        'contract_addendum' => 'manage contract addendum',
+    ];
+
     public function __construct(
         protected DocumentRevisionService $revisionService
     ) {
@@ -46,6 +51,20 @@ class DocumentRevisionController extends Controller
         $model = $this->resolveDocument($docType, $id);
         $reason = trim((string) $request->input('reason', ''));
 
+        $restorable = $this->revisionService->restorableFromVoidManage($model);
+
+        if ($restorable) {
+            // เงื่อนไขเดียวกับหน้าจัดการรายการที่ถูกยกเลิก ผู้ที่ยกเลิกได้จึงกู้คืนได้
+            abort_unless($request->user()->can(self::VOID_PERMISSIONS[$docType]), 403);
+            if ($reason === '') {
+                $message = 'กรุณาระบุเหตุผลการยกเลิก';
+
+                return $request->expectsJson()
+                    ? response()->json(['ok' => false, 'message' => $message], 422)
+                    : redirect()->back()->with('error', $message);
+            }
+        }
+
         $result = $this->revisionService->void($docType, $model, (int) Auth::id(), $reason ?: null);
 
         if ($request->expectsJson()) {
@@ -57,6 +76,12 @@ class DocumentRevisionController extends Controller
                 'original_document_id' => $result['original_document_id'],
                 'document_id' => $result['document_id'],
             ]);
+        }
+
+        if ($restorable) {
+            return redirect()
+                ->route($docType === 'wage_rate_agreement' ? 'marketing.wage-rates.index' : 'marketing.addendums.index')
+                ->with('success', __('ยกเลิกเอกสารเรียบร้อยแล้ว'));
         }
 
         return $this->redirectBackWithResult($docType, $id, __('ยกเลิกเอกสารเรียบร้อยแล้ว'));

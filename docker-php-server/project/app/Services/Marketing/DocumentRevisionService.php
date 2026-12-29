@@ -2,6 +2,8 @@
 
 namespace App\Services\Marketing;
 
+use App\Models\ContractAddendum;
+use App\Models\WageRateAgreement;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -110,7 +112,10 @@ class DocumentRevisionService
 
             $nextRevisionNo = $latestRev + 1;
 
-            if (Schema::hasColumn($model->getTable(), 'status')) {
+            if ($this->restorableFromVoidManage($model)) {
+                // เก็บสถานะเดิมไว้ เพื่อให้กู้คืนจากหน้าจัดการรายการที่ถูกยกเลิกได้ครบ (TOR SYS-03)
+                $model->void($reason, $userId);
+            } elseif (Schema::hasColumn($model->getTable(), 'status')) {
                 $model->status = 'void';
                 $model->save();
             }
@@ -138,6 +143,11 @@ class DocumentRevisionService
                 'document' => $model,
             ];
         });
+    }
+
+    public function restorableFromVoidManage(Model $model): bool
+    {
+        return $model instanceof WageRateAgreement || $model instanceof ContractAddendum;
     }
 
     private function supportsAutoClone(Model $model): bool

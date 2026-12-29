@@ -115,7 +115,7 @@
                                     <tr>
                                         <td>{{ $history->user->name ?? '-' }}</td>
                                         <td>{{ $history->user->email ?? '-' }}</td>
-                                        <td>{{ $history->created_at ? dateFormat($history->created_at) : '-' }}</td>
+                                        <td class="text-nowrap">{{ $history->created_at ? btDate($history->created_at, 'd/m/Y H:i') : '-' }}</td>
                                         <td><span class="badge bg-light-primary">{{ $actionLabel }}</span></td>
                                         <td>{{ $moduleLabel }}</td>
                                         <td>{{ $history->description ?: '-' }}</td>

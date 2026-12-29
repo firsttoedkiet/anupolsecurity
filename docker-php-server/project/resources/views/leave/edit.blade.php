@@ -64,7 +64,7 @@
                     <label class="form-label small text-muted">{{ __('ประเภทการลา') }}</label>
                     {!! Form::select('leave_type', [
                         '' => __('เลือกประเภทการลา'),
-                    ] + \App\Support\LeaveTypeCatalog::options(), null, [
+                    ] + \App\Support\LeaveTypeCatalog::withCurrent($leave->leave_type), null, [
                         'class' => 'form-select basic-select hidesearch',
                         'required' => 'required',
                     ]) !!}
@@ -149,7 +149,7 @@
                             @endif
                         </div>
                     @endif
-                    {{ Form::file('attachment', ['class' => 'form-control', 'accept' => 'image/*,.pdf']) }}
+                    @include('leave.partials.attachment-input')
                     <small class="text-muted">{{ __('Leave empty to keep current file') }}</small>
                 </div>
             </div>

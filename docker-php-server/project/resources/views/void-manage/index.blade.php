@@ -61,7 +61,7 @@
                                             <strong>{{ $displayNames[$record->id] ?? ('#' . $record->id) }}</strong>
                                         </td>
                                         <td>{{ __($config['label']) }}</td>
-                                        <td>{{ $record->deleted_at ? dateFormat($record->deleted_at) : '-' }}</td>
+                                        <td class="text-nowrap">{{ $record->deleted_at ? btDate($record->deleted_at, 'd/m/Y H:i') : '-' }}</td>
                                         <td>
                                             @forelse ($histories as $history)
                                                 <div class="mb-2 pb-2 {{ $loop->last ? '' : 'border-bottom' }}">
@@ -75,7 +75,7 @@
                                                     <div class="small text-muted">
                                                         {{ $userNames[$history->user_id] ?? '-' }}
                                                         @if ($history->created_at)
-                                                            · {{ dateFormat($history->created_at) }}
+                                                            · {{ btDate($history->created_at, 'd/m/Y H:i') }}
                                                         @endif
                                                         @if ($history->ip_address)
                                                             · {{ $history->ip_address }}

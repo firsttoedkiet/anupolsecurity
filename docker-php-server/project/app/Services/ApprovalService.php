@@ -19,6 +19,7 @@ use App\Models\WithdrawMoney;
 use App\Services\Marketing\ApproverSignatureService;
 use App\Services\Marketing\MarketingWorkflowLogService;
 use App\Services\Warehouse\ProcurementNotifier;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -123,7 +124,7 @@ class ApprovalService
                 'reason_column' => 'reject_reason',
                 'default_permissions' => ['approve expense', 'manage expense'],
                 'route' => 'expense.show',
-                'view_id' => 'raw',
+                'view_id' => 'encrypt',
             ],
             'purchase-request' => [
                 'module' => 'purchase-request',
@@ -402,9 +403,21 @@ class ApprovalService
      */
     public static function eligibility(User $user, array $config, Model $record, int $parentId): array
     {
-        $amount = static::amountOf($config, $record);
+        return static::resolveEligibility($user, $config, $record, static::amountOf($config, $record), $parentId);
+    }
 
-        if (static::hasStageAuthority($user, $config, $record, $amount, $parentId)) {
+    /**
+     * มีเอกสาร: ตรวจตามขั้นที่เอกสารรออยู่ ไม่มีเอกสาร (ประวัติการตัดสินใจ): ตรวจสิทธิ์ของโมดูลและวงเงิน
+     *
+     * @return array{can: bool, on_behalf_of: int|null}
+     */
+    private static function resolveEligibility(User $user, array $config, ?Model $record, ?float $amount, int $parentId): array
+    {
+        $hasAuthority = static fn (User $candidate): bool => $record !== null
+            ? static::hasStageAuthority($candidate, $config, $record, $amount, $parentId)
+            : static::hasBaseAuthority($candidate, $config, $amount, $parentId);
+
+        if ($hasAuthority($user)) {
             return ['can' => true, 'on_behalf_of' => null];
         }
 
@@ -412,7 +425,7 @@ class ApprovalService
         $delegates = ApprovalDelegate::activeFor((int) $user->id, $parentId, $config['module']);
         foreach ($delegates as $delegate) {
             $fromUser = User::find($delegate->from_user_id);
-            if ($fromUser !== null && static::hasStageAuthority($fromUser, $config, $record, $amount, $parentId)) {
+            if ($fromUser !== null && $hasAuthority($fromUser)) {
                 return ['can' => true, 'on_behalf_of' => (int) $delegate->from_user_id];
             }
         }
@@ -529,6 +542,55 @@ class ApprovalService
         }
 
         return null;
+    }
+
+    /** เปิดดูเอกสารต้นทางได้เมื่อเป็นผู้ขอเอง หรือมีสิทธิ์อนุมัติ (รวมที่ได้รับมอบหมาย) */
+    public static function canViewRecord(User $user, Model $record, int $parentId): bool
+    {
+        $config = static::configForModel($record);
+        if ($config === null) {
+            return false;
+        }
+        foreach ($config['creator_columns'] as $column) {
+            if ((int) $record->getAttribute($column) === (int) $user->id) {
+                return true;
+            }
+        }
+
+        return static::eligibility($user, $config, $record, $parentId)['can'];
+    }
+
+    /**
+     * การตัดสินใจล่าสุดที่ user นี้ดูได้: ที่ตนเองตัดสิน ที่มีผู้ตัดสินแทนตน และรายการที่ตนมีสิทธิ์อนุมัติ
+     * สิทธิ์ขึ้นกับโมดูลและวงเงินจึงกรองใน SQL ไม่ได้ ดูย้อนหลังไม่เกิน 300 รายการเพื่อไม่ให้หน้าช้า
+     *
+     * @return Collection<int, ApprovalDecision>
+     */
+    public static function recentDecisions(User $user, int $parentId, int $limit = 15): Collection
+    {
+        $allowed = [];
+
+        return ApprovalDecision::query()
+            ->where('parent_id', $parentId)
+            ->latest('id')
+            ->limit(300)
+            ->get()
+            ->filter(function (ApprovalDecision $decision) use ($user, $parentId, &$allowed): bool {
+                if (in_array((int) $user->id, [(int) $decision->decided_by, (int) $decision->on_behalf_of], true)) {
+                    return true;
+                }
+                $config = static::moduleFor($decision->module);
+                if ($config === null) {
+                    return in_array($user->type, ['super admin', 'owner'], true);
+                }
+                $amount = $decision->amount === null ? null : (float) $decision->amount;
+
+                return $allowed[$decision->module . '|' . ($amount ?? '-')]
+                    ??= static::resolveEligibility($user, $config, null, $amount, $parentId)['can'];
+            })
+            ->take($limit)
+            ->values()
+            ->load('decider');
     }
 
     private static function displayLabel(Model $record, array $config): string

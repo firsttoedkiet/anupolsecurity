@@ -253,7 +253,7 @@ class GuardController extends Controller
     {
         if (\Auth::user()->can('show guard')) {
             $id = Crypt::decrypt($ids);
-            $guard = User::find($id);
+            $guard = User::inCurrentCompany()->findOrFail($id);
             return view('guard.show', compact('guard'));
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));
@@ -302,7 +302,7 @@ class GuardController extends Controller
     {
         if (\Auth::user()->can('edit guard')) {
             $id = Crypt::decrypt($ids);
-            $guard = User::find($id);
+            $guard = User::inCurrentCompany()->findOrFail($id);
             $gender = Guard::$gender;
             $namePrefixes = Guard::getNamePrefixesForForm();
             $guardType = GuardType::where('parent_id', parentId())->get()->pluck('name', 'id');
@@ -341,6 +341,7 @@ class GuardController extends Controller
 
         if (\Auth::user()->can('edit guard')) {
             $id = decrypt($id);
+            $guard = User::inCurrentCompany()->findOrFail($id);
 
             $validator = \Validator::make(
                 $request->all(),
@@ -367,9 +368,6 @@ class GuardController extends Controller
                 return redirect()->back()->with('error', $messages->first())->withInput();
             }
 
-
-
-            $guard = User::find($id);
 
             $guard->name = buildGuardFullName($request->name_prefix, $request->first_name, $request->middle_name, $request->last_name);
             $guard->email = $request->email;
@@ -443,7 +441,7 @@ class GuardController extends Controller
         if (\Auth::user()->can('delete guard')) {
             $id = decrypt($id);
 
-            $guard = User::find($id);
+            $guard = User::inCurrentCompany()->find($id);
             if (!$guard) {
                 return redirect()->back()->with('error', __('Guard not found.'));
             }
@@ -838,8 +836,18 @@ class GuardController extends Controller
         ]);
     }
 
+    /** เลข id ใน URL เดาได้ จึงต้องเป็น รปภ. ของบริษัทนี้เท่านั้น */
+    private function companyGuard($id): User
+    {
+        return User::inCurrentCompany()->whereIn('type', ['security guard', 'security_guard'])->findOrFail($id);
+    }
+
     public function trainingCreate($id)
     {
+        if (! \Auth::user()->can('create guard training')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $id = $this->companyGuard($id)->id;
         $trainingStatus = Guard::$trainingStatus;
         return view('guard.training_create', compact('id', 'trainingStatus'));
     }
@@ -847,6 +855,7 @@ class GuardController extends Controller
     public function trainingStore(Request $request, $id)
     {
         if (\Auth::user()->can('create guard training')) {
+            $id = $this->companyGuard($id)->id;
             $validator = \Validator::make(
                 $request->all(),
                 [
@@ -908,7 +917,7 @@ class GuardController extends Controller
     public function trainingDestroy($id, $tid)
     {
         if (\Auth::user()->can('delete guard training')) {
-            $training = GuardTraining::find($tid);
+            $training = GuardTraining::where('user_id', $this->companyGuard($id)->id)->findOrFail($tid);
             $training->delete();
             return redirect()->back()->with('success', __('Guard training successfully deleted.'));
         } else {
@@ -918,12 +927,17 @@ class GuardController extends Controller
 
     public function armsCreate($id)
     {
+        if (! \Auth::user()->can('create guard arms')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $id = $this->companyGuard($id)->id;
         return view('guard.arms_create', compact('id'));
     }
 
     public function armsStore(Request $request, $id)
     {
         if (\Auth::user()->can('create guard arms')) {
+            $id = $this->companyGuard($id)->id;
             $validator = \Validator::make(
                 $request->all(),
                 [
@@ -952,7 +966,7 @@ class GuardController extends Controller
     public function armsDestroy($id, $tid)
     {
         if (\Auth::user()->can('delete guard arms')) {
-            $arms = GuardArms::find($tid);
+            $arms = GuardArms::where('user_id', $this->companyGuard($id)->id)->findOrFail($tid);
             $arms->delete();
             return redirect()->back()->with('success', __('Guard arms successfully deleted.'));
         } else {
@@ -962,8 +976,12 @@ class GuardController extends Controller
 
     public function availabilityCreate($id)
     {
+        if (! \Auth::user()->can('create guard availability')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $id = $this->companyGuard($id)->id;
         $days = Guard::$days;
-        $guard = Guard::where('user_id', $id)->first();
+        $guard = Guard::where('user_id', $id)->firstOrFail();
         $availability = $guard->availabilities();
 
         return view('guard.availability_create', compact('id', 'days', 'availability'));
@@ -972,6 +990,7 @@ class GuardController extends Controller
     {
 
         if (\Auth::user()->can('create guard availability')) {
+            $id = $this->companyGuard($id)->id;
             $validator = \Validator::make(
                 $request->all(),
                 [
@@ -989,7 +1008,7 @@ class GuardController extends Controller
             if ($conflictMessage !== null) {
                 return redirect()->back()->with('error', $conflictMessage);
             }
-            $guard = Guard::where('user_id', $id)->first();
+            $guard = Guard::where('user_id', $id)->firstOrFail();
             $guard->availability = json_encode($request->availability, true);
             $guard->save();
             return redirect()->back()->with('success', __('Guard availability successfully created.'));

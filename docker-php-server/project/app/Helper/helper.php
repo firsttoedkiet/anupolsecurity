@@ -2345,8 +2345,10 @@ if (!function_exists('QrCode2FA')) {
 
         $google2fa = new Google2FA();
 
-        // generate a secret
-        $secret = $google2fa->generateSecretKey();
+        // ใช้กุญแจเดิมจนกว่าจะเปิด 2FA สำเร็จ ถ้าสุ่มใหม่ทุกครั้งที่หน้านี้ถูกโหลด
+        // (เช่น แท็บที่สอง หรือรูปที่หาไม่เจอแล้วถูกส่งต่อมาหน้านี้) QR ที่เห็นอยู่จะใช้ไม่ได้
+        $pending = session('2fa_pending_user') === $user->id ? session('2fa_secret') : null;
+        $secret = $pending ?: $google2fa->generateSecretKey();
 
         // generate the QR code, indicating the address
         // of the web application and the user name
@@ -2364,7 +2366,7 @@ if (!function_exists('QrCode2FA')) {
 
         // store the current secret in the session
         // will be used when we enable 2FA (see below)
-        session(["2fa_secret" => $secret]);
+        session(["2fa_secret" => $secret, "2fa_pending_user" => $user->id]);
 
         return $qr_code;
     }
@@ -3213,7 +3215,10 @@ if (!function_exists('btDate')) {
         try {
             $carbon = $date instanceof DateTimeInterface ? Carbon::instance($date) : Carbon::parse($date);
 
-            return $carbon->copy()->addYears(543)->format($format);
+            // แทนเฉพาะตัวเลขปี ไม่เลื่อนวันที่ เพราะ 29 ก.พ. + 543 ปีไม่มีอยู่จริงและจะกลายเป็น 1 มี.ค.
+            $year = $carbon->year + 543;
+
+            return $carbon->format(strtr($format, ['Y' => (string) $year, 'y' => substr((string) $year, -2)]));
         } catch (\Throwable $e) {
             if ($date instanceof DateTimeInterface) {
                 return $date->format($format);
@@ -3225,6 +3230,18 @@ if (!function_exists('btDate')) {
             }
 
             return (string) $date;
+        }
+    }
+}
+
+if (!function_exists('decryptIdOr404')) {
+    /** เลขรายการที่เข้ารหัสใน URL ถ้าอ่านไม่ได้ให้เป็นไม่พบหน้า แทน error 500 */
+    function decryptIdOr404($value): int
+    {
+        try {
+            return (int) decrypt($value);
+        } catch (\Illuminate\Contracts\Encryption\DecryptException $e) {
+            abort(404);
         }
     }
 }
@@ -3286,7 +3303,7 @@ if (! function_exists('applyListSearchSort')) {
      *
      * @param  \Illuminate\Database\Eloquent\Builder|\Illuminate\Database\Query\Builder  $query
      * @param  array<string|int, mixed>  $searchable  คอลัมน์ => true หรือ callable($q,$term) สำหรับ whereHas/พิเศษ
-     * @param  array<int, string>  $sortable  คอลัมน์ที่อนุญาตใน ?sort=
+     * @param  array<int|string, string|\Closure>  $sortable  คอลัมน์ที่อนุญาตใน ?sort= หรือ ชื่อ => fn($q, $dir) สำหรับค่าที่คำนวณ ไม่มีคอลัมน์จริง
      * @return mixed
      */
     function applyListSearchSort($query, $request, array $searchable, array $sortable, ?string $defaultSort = null, string $defaultDir = 'desc')
@@ -3308,7 +3325,9 @@ if (! function_exists('applyListSearchSort')) {
         $sort = (string) $request->input('sort', '');
         $dir = strtolower((string) $request->input('dir', '')) === 'asc' ? 'asc' : 'desc';
 
-        if ($sort !== '' && in_array($sort, $sortable, true)) {
+        if (($sortable[$sort] ?? null) instanceof \Closure) {
+            $sortable[$sort]($query, $dir);
+        } elseif ($sort !== '' && in_array($sort, $sortable, true)) {
             $query->orderBy($sort, $dir);
         } elseif ($defaultSort !== null) {
             $query->orderBy($defaultSort, $defaultDir === 'asc' ? 'asc' : 'desc');

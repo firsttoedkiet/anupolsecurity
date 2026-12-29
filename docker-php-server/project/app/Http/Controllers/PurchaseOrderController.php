@@ -42,7 +42,8 @@ class PurchaseOrderController extends Controller
                 $query,
                 $request,
                 ['document_no' => true, 'reference_no' => true, 'to' => true],
-                ['document_no', 'reference_no', 'to', 'order_date', 'sub_total', 'status', 'created_at', 'id'],
+                ['document_no', 'reference_no', 'to', 'order_date', 'status', 'created_at', 'id',
+                    'sub_total' => static fn ($q, string $dir) => $q->orderByNetAmount($dir)],
                 'created_at', 'desc'
             )->paginate(20)->withQueryString();
             return view('purchase-order.index', compact('purchaseOrders'));

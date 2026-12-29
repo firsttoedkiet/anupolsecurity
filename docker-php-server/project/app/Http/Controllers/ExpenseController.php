@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Expense;
+use App\Models\User;
+use App\Services\ApprovalService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -101,9 +103,16 @@ class ExpenseController extends Controller
     }
 
 
-    public function show(Expense $expense)
+    public function show($expense)
     {
-        //
+        $expense = Expense::where('parent_id', parentId())->findOrFail(decryptIdOr404($expense));
+        abort_unless(
+            \Auth::user()->can('manage expense') || ApprovalService::canViewRecord(\Auth::user(), $expense, (int) parentId()),
+            403
+        );
+        $names = User::whereIn('id', array_filter([$expense->created_by, $expense->approved_by]))->pluck('name', 'id');
+
+        return view('expense.show', compact('expense', 'names'));
     }
 
 
@@ -122,21 +131,21 @@ class ExpenseController extends Controller
     public function update(Request $request, $id)
     {
         if (\Auth::user()->can('edit expense')) {
+            $id = decrypt($id);
+            $expense = Expense::where('parent_id', parentId())->findOrFail($id);
             $validator = \Validator::make(
                 $request->all(),
                 [
                     'title' => 'required',
                     'date' => 'required',
                     'amount' => 'required',
-                    'account_type' => 'nullable|in:'.implode(',', \App\Support\AccountTypeCatalog::values()),
+                    'account_type' => 'nullable|in:'.implode(',', array_keys(\App\Support\AccountTypeCatalog::withCurrent($expense->account_type))),
                 ]
             );
             if ($validator->fails()) {
                 $messages = $validator->getMessageBag();
                 return redirect()->back()->with('error', $messages->first());
             }
-            $id = decrypt($id);
-            $expense = Expense::where('parent_id', parentId())->findOrFail($id);
 
             $expense->title = $request->title;
             $expense->account_type = $request->input('account_type');

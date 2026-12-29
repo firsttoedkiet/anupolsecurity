@@ -322,7 +322,8 @@ class MarketingWageAddendumAndRevisionTest extends TestCase
         $this->assertSame('void', $voidResult['action']);
 
         $revisedAgreement->refresh();
-        $this->assertSame(WageRateAgreement::STATUS_VOID, $revisedAgreement->status);
+        $this->assertTrue($revisedAgreement->isVoided());
+        $this->assertSame('draft', $revisedAgreement->status);
 
         $this->assertDatabaseHas('document_revisions', [
             'document_type' => 'wage_rate_agreement',

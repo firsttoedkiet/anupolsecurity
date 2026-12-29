@@ -432,12 +432,12 @@ class ClientController extends Controller
     {
         if (\Auth::user()->can('show client')) {
             $id = Crypt::decrypt($ids);
-            $client = User::with([
+            $client = User::inCurrentCompany()->with([
                 'clients.parameterZone',
                 'clients.location' => static function ($q): void {
                     $q->orderBy('id');
                 },
-            ])->find($id);
+            ])->findOrFail($id);
             $clientMapPins = $this->clientMapPinsService->pinsForUser($client);
 
             return view('clients.show', compact('client', 'clientMapPins'));
@@ -451,12 +451,12 @@ class ClientController extends Controller
     {
         if (\Auth::user()->can('edit client')) {
             $id = Crypt::decrypt($ids);
-            $client = User::with([
+            $client = User::inCurrentCompany()->with([
                 'clients.parameterZone',
                 'clients.location' => static function ($q): void {
                     $q->orderBy('id');
                 },
-            ])->find($id);
+            ])->findOrFail($id);
             $contract_status = Client::$contract_status;
             $parameterZoneOptions = $this->parameterZoneSelectOptions();
             $clientMapPins = $this->clientMapPinsService->pinsForUser($client);
@@ -473,6 +473,7 @@ class ClientController extends Controller
         if (\Auth::user()->can('create client')) {
             $id = Crypt::decrypt($id);
             $parentId = parentId();
+            $client = User::inCurrentCompany()->findOrFail($id);
 
             $validator = \Validator::make(
                 $request->all(),
@@ -501,7 +502,6 @@ class ClientController extends Controller
 
                 return redirect()->back()->with('error', $messages->first());
             }
-            $client = User::find($id);
             $ids = [];
             foreach ($client->clients->location as $key => $value) {
                 $ids[$value->id] = $value->id;
@@ -547,6 +547,10 @@ class ClientController extends Controller
                             $clientLocation->latitude = $request->latitude[$key] ?? null;
                             $clientLocation->longitude = $request->longitude[$key] ?? null;
                             $clientLocation->radius = isset($request->radius[$key]) && $request->radius[$key] !== '' ? (int) $request->radius[$key] : null;
+                            // ฟอร์มที่ไม่ส่งค่านี้มา = คงค่าเดิมของหน้างานไว้
+                            if (isset($request->input('open_holiday')[$key])) {
+                                $clientLocation->open_on_public_holidays = (string) $request->input('open_holiday')[$key] === '1';
+                            }
                             $clientLocation->sub_sites = $this->buildSubSitesFromRequest($request, $key);
                             $clientLocation->save();
                             unset($ids[$request->id[$key]]);
@@ -560,6 +564,10 @@ class ClientController extends Controller
                             $clientLocation->latitude = $request->latitude[$key] ?? null;
                             $clientLocation->longitude = $request->longitude[$key] ?? null;
                             $clientLocation->radius = isset($request->radius[$key]) && $request->radius[$key] !== '' ? (int) $request->radius[$key] : null;
+                            // ฟอร์มที่ไม่ส่งค่านี้มา = คงค่าเดิมของหน้างานไว้
+                            if (isset($request->input('open_holiday')[$key])) {
+                                $clientLocation->open_on_public_holidays = (string) $request->input('open_holiday')[$key] === '1';
+                            }
                             $clientLocation->sub_sites = $this->buildSubSitesFromRequest($request, $key);
                             $clientLocation->save();
                         }
@@ -588,7 +596,7 @@ class ClientController extends Controller
     {
         if (\Auth::user()->can('delete client')) {
             $id = Crypt::decrypt($id);
-            $client = User::find($id);
+            $client = User::inCurrentCompany()->find($id);
             if (empty($client)) {
                 return redirect()->back()->with('error', __('Client not found.'));
             }

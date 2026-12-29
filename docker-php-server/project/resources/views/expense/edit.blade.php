@@ -1,6 +1,6 @@
 @php
     $expenseTitleSuggestions = \App\Repositories\ExpenseRepository::suggestedManualExpenseTitles();
-    $accountTypeOptions = \App\Support\AccountTypeCatalog::options();
+    $accountTypeOptions = \App\Support\AccountTypeCatalog::withCurrent($expense->account_type);
 @endphp
 {{ Form::model($expense, ['route' => ['expense.update', encrypt($expense->id)], 'method' => 'PUT', 'enctype' => 'multipart/form-data']) }}
 

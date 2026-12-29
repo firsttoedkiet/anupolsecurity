@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Models\GeneralSetting;
-use Illuminate\Support\Facades\Auth;
 
 /**
  * TOR SYS-17: "วันทำงาน / เวลาทำงาน" ของใบเสนอราคาและสัญญาจ้าง — รายการกลางที่ tenant แก้จากหน้าจอได้
@@ -84,7 +83,7 @@ class WorkScheduleCatalog
      */
     private static function read(string $key, array $defaults, ?int $parentId): array
     {
-        $parentId = $parentId ?? self::currentParentId();
+        $parentId = $parentId ?? CurrentCompany::id();
 
         try {
             $raw = GeneralSetting::getForParent($parentId)[$key] ?? null;
@@ -100,21 +99,5 @@ class WorkScheduleCatalog
         $list = self::normalizeList(is_array($decoded) ? $decoded : []);
 
         return $list !== [] ? $list : $defaults;
-    }
-
-    private static function currentParentId(): int
-    {
-        foreach (['web', 'sanctum', 'api'] as $guard) {
-            try {
-                $u = Auth::guard($guard)->user();
-            } catch (\Throwable $e) {
-                continue;
-            }
-            if ($u && isset($u->parent_id)) {
-                return (int) $u->parent_id;
-            }
-        }
-
-        return 0;
     }
 }

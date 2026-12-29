@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Models\GeneralSetting;
-use Illuminate\Support\Facades\Auth;
 
 /**
  * TOR SYS-17: แหล่งเดียวของ "ประเภทเอกสาร" (Document Registration) — เดิม hardcode ใน DocumentRegistration const
@@ -29,7 +28,7 @@ class DocumentTypeCatalog
      */
     public static function options(?int $parentId = null): array
     {
-        $parentId = $parentId ?? self::currentParentId();
+        $parentId = $parentId ?? CurrentCompany::id();
 
         try {
             $raw = GeneralSetting::getForParent($parentId)['document_types'] ?? null;
@@ -80,6 +79,18 @@ class DocumentTypeCatalog
     }
 
     /**
+     * ตัวเลือกสำหรับหน้าแก้ไข: ถ้ารายการเก่าใช้ค่าที่ถูกลบจากหน้าตั้งค่าแล้ว ให้ค่าเดิมยังเลือกอยู่
+     *
+     * @return array<string, string> value => label
+     */
+    public static function withCurrent(?string $current, ?int $parentId = null): array
+    {
+        $options = self::options($parentId);
+
+        return $current === null || $current === '' ? $options : $options + [$current => $current];
+    }
+
+    /**
      * @return list<string>
      */
     public static function values(?int $parentId = null): array
@@ -126,21 +137,5 @@ class DocumentTypeCatalog
         }
 
         return $clean;
-    }
-
-    private static function currentParentId(): int
-    {
-        foreach (['web', 'sanctum', 'api'] as $guard) {
-            try {
-                $u = Auth::guard($guard)->user();
-            } catch (\Throwable $e) {
-                continue;
-            }
-            if ($u && isset($u->parent_id)) {
-                return (int) $u->parent_id;
-            }
-        }
-
-        return 0;
     }
 }

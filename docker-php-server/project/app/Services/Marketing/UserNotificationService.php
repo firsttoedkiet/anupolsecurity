@@ -187,8 +187,12 @@ class UserNotificationService
 
     private function resolveParentId(User $user): int
     {
-        if (method_exists($user, 'parentId')) {
-            return (int) $user->parentId();
+        // กฎเดียวกับ parentId(): เจ้าของใช้ id ตัวเองหรือบริษัทที่ผูกไว้ เพราะ parent_id ของเจ้าของชี้ไปที่ผู้ดูแลแพลตฟอร์ม
+        if ($user->type === 'owner') {
+            return (int) ($user->tenant_root_user_id ?: $user->id);
+        }
+        if ($user->type === 'super admin') {
+            return (int) $user->id;
         }
 
         return (int) ($user->parent_id ?: $user->id);

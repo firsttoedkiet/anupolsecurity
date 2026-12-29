@@ -11,6 +11,15 @@
     $rdSections = array_values(array_filter($dashboardSections ?? ['header', 'cards', 'list'], fn ($k) => in_array($k, ['header', 'cards', 'list'], true)));
     if ($rdSections === []) { $rdSections = ['header', 'cards', 'list']; }
 @endphp
+{{-- ซ่อนส่วนหัวแล้วยังต้องมีปุ่มตั้งค่า ไม่เช่นนั้นเปิดส่วนที่ซ่อนกลับมาไม่ได้ --}}
+@unless (in_array('header', $rdSections, true))
+<div class="col-12 mb-2 text-end d-print-none">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#dashboard-widget-modal"
+            title="{{ __('ตั้งค่า widget ของหน้านี้') }}">
+        <i class="ti ti-settings"></i>
+    </button>
+</div>
+@endunless
 @foreach ($rdSections as $rdSec)
 @if ($rdSec === 'header')
 <div class="col-12 mb-3">

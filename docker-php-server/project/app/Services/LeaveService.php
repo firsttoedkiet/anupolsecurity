@@ -322,16 +322,23 @@ class LeaveService
         }
     }
 
+    /** กติกาไฟล์แนบใบลา ใช้ร่วมกันทั้งเว็บและแอปมือถือ */
+    public static function attachmentRule(): string
+    {
+        return 'nullable|file|mimes:jpg,jpeg,png,pdf|max:' . fileMaxKb('document');
+    }
+
     /**
      * @return array<string, mixed>
      */
-    public function storeValidationRules(Request $request): array
+    public function storeValidationRules(Request $request, ?string $currentLeaveType = null): array
     {
         $rules = [
             'reason' => 'required|string|max:1000',
             // TOR SYS-17: in ตาม catalog ของ tenant (เดิม web ไม่ validate field นี้เลย)
-            'leave_type' => 'required|in:' . implode(',', LeaveTypeCatalog::values()),
+            'leave_type' => 'required|in:' . implode(',', array_keys(LeaveTypeCatalog::withCurrent($currentLeaveType))),
             'leave_unit' => 'sometimes|in:day,half_day,hour',
+            'attachment' => self::attachmentRule(),
         ];
 
         $leaveUnit = $request->input('leave_unit', 'day');
@@ -353,10 +360,10 @@ class LeaveService
     public function mobileSubmitValidationRules(User $user, string $leaveUnit): array
     {
         $rules = [
-            'leave_type' => 'required|in:' . implode(',', LeaveTypeCatalog::values((int) $user->parent_id)),
+            'leave_type' => 'required|in:' . implode(',', LeaveTypeCatalog::values()),
             'leave_unit' => 'sometimes|in:day,half_day,hour',
             'reason' => 'required|string|max:1000',
-            'attachment' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:' . fileMaxKb('document'),
+            'attachment' => self::attachmentRule(),
         ];
 
         if ($leaveUnit === 'hour') {

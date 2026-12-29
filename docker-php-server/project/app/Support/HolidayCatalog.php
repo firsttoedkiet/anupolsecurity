@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Models\GeneralSetting;
-use Illuminate\Support\Facades\Auth;
 
 /**
  * TOR SYS-05: "วันหยุด" ตัวแปรที่ 4 ตาม TOR — เดิมระบบไม่มี concept วันหยุดนักขัตฤกษ์เลย
@@ -252,25 +251,6 @@ class HolidayCatalog
 
     public static function currentParentId(): int
     {
-        foreach (['web', 'sanctum', 'api'] as $guard) {
-            try {
-                $u = Auth::guard($guard)->user();
-            } catch (\Throwable $e) {
-                continue;
-            }
-            if (! $u) {
-                continue;
-            }
-
-            // ตรง semanticsเดียวกับ parentId() helper (helper.php) — จอ General Settings
-            // บันทึกรายการใต้ id ตาม helper นี้ ถ้า อ่านด้วย raw parent_id เจ้าของ (owner) จะไม่เห็นของตัว
-            if (in_array($u->type ?? '', ['owner', 'super admin'], true)) {
-                return (int) (($u->tenant_root_user_id ?? null) ?: $u->id);
-            }
-
-            return (int) ($u->parent_id ?? 0);
-        }
-
-        return 0;
+        return CurrentCompany::id();
     }
 }

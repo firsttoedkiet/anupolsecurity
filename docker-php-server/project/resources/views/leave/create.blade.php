@@ -1,5 +1,6 @@
 {{ Form::open(['route' => 'leave.store', 'method' => 'post', 'enctype' => 'multipart/form-data', 'id' => 'leave-form', 'data-guard-details-url' => route('leave.guard-details', ['guardId' => '__ID__'])]) }}
 <div class="modal-body">
+    @include('partials.contextual-help', ['helpId' => 'contextual-help-leave-form'])
     <div class="leave-modal-sections">
         @if (!empty($canSelectApplicant))
         <div class="leave-section mb-4">
@@ -138,8 +139,7 @@
                 </div>
                 <div class="col-12">
                     <label class="form-label small text-muted">{{ __('Attachment') }}</label>
-                    {{ Form::file('attachment', ['class' => 'form-control', 'accept' => 'image/*,.pdf']) }}
-                    <small class="text-muted">{{ __('Accepted: images, PDF. Max 10MB') }}</small>
+                    @include('leave.partials.attachment-input')
                 </div>
             </div>
         </div>

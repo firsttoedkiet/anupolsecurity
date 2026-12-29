@@ -6,6 +6,8 @@ use App\Models\LineBudget;
 use App\Models\LineMessageLog;
 use App\Models\User;
 use App\Models\UserNotification;
+use App\Services\Marketing\UserNotificationService;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -136,9 +138,9 @@ class LineBudgetService
         }
 
         $alreadySent = UserNotification::query()
-            ->where('parent_id', $parentId)
             ->where('type', $type)
             ->where('related_type', 'line_budget')
+            ->where('related_id', $parentId ?: null)
             ->where('created_at', '>=', now()->startOfMonth())
             ->exists();
 
@@ -146,33 +148,31 @@ class LineBudgetService
             return;
         }
 
-        $targets = User::query()
-            ->where(function ($q) use ($parentId): void {
-                if ($parentId > 0) {
-                    $q->where('parent_id', $parentId);
-                }
-            })
-            ->whereIn('type', ['owner', 'super admin'])
-            ->where('is_active', 1)
-            ->limit(20)
-            ->get(['id']);
-
-        $now = now();
-        foreach ($targets as $target) {
-            UserNotification::query()->insert([
-                'parent_id' => $parentId,
-                'user_id' => $target->id,
-                'role_name' => null,
-                'type' => $type,
-                'severity' => $severity,
-                'title' => $title,
-                'body' => $body,
-                'related_type' => 'line_budget',
-                'related_id' => $parentId ?: null,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
+        foreach ($this->budgetOwners($parentId) as $target) {
+            app(UserNotificationService::class)->sendToUser(
+                $parentId ?: (int) $target->id, (int) $target->id, $type, $title, $body,
+                route('line-budget.index', $parentId ? [] : ['global' => 1]),
+                'line_budget', $parentId ?: null, $severity
+            );
         }
+    }
+
+    /**
+     * รหัสบริษัทคือ id ของบัญชีเจ้าของเอง (parent_id ของเจ้าของชี้ไปที่ผู้ดูแลแพลตฟอร์ม)
+     * รวมเจ้าของร่วมที่ผูกผ่าน tenant_root_user_id ส่วนโควตากลาง (0) เป็นของผู้ดูแลแพลตฟอร์ม
+     *
+     * @return Collection<int, User>
+     */
+    private function budgetOwners(int $parentId): Collection
+    {
+        $query = User::query()->where('is_active', 1);
+        if ($parentId === 0) {
+            return $query->where('type', 'super admin')->get(['id']);
+        }
+
+        return $query->whereIn('type', ['owner', 'super admin'])
+            ->where(fn ($q) => $q->where('id', $parentId)->orWhere('tenant_root_user_id', $parentId))
+            ->get(['id']);
     }
 
     /**

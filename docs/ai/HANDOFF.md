@@ -4,6 +4,14 @@
 
 ## รายการล่าสุด
 
+### 2026-12-29 — SYS-17 ต่อ: ย้าย "วิธีชำระเงิน" จาก hardcode เป็น catalog กลาง (ชิ้นแรกของสายคลัง/การตลาด)
+
+- **สถานะ** โค้ด+migration+เทสต์เสร็จบน branch `development` ยังไม่ขึ้น Dev/Production (deploy ต้องรัน `php artisan migrate` — เพิ่มคอลัมน์ `general_settings.payment_methods`)
+- **เหตุผล** ข้อ 17.5 ของ TOR ยังค้าง catalog ของงานคลัง/การตลาดที่ hardcode อยู่ ผลสำรวจรายการที่ย้ายได้: วิธีชำระเงิน, จุดประสงค์/วิธีรับของใบขอเบิกอุปกรณ์, แหล่งที่มาจากตลาด/ขั้นตอนการขาย, ประเภทสถานที่สำรวจ, วัน-เวลาทำงานใบเสนอราคา — รอบนี้เริ่มชิ้นที่ใช้บ่อยสุดคือวิธีชำระเงินของใบแจ้งหนี้ (เดิม hardcode 4 ค่าภาษาอังกฤษใน `Invoice::$paymentMethod`)
+- **จุดในโค้ด** [PaymentMethodCatalog](../../docker-php-server/project/app/Support/PaymentMethodCatalog.php) ตามสูตร AccountTypeCatalog ทุกอย่าง (default 4 วิธี bank/cash/upi/cheque ป้ายไทย, สูงสุด 20 แถว) แต่มีเพิ่มเติม: ค่า gateway (`Bank Transfer/Stripe/Paypal/Flutterwave/Paystack`) ที่โค้ดช่องทางออนไลน์เขียนลง `payment_type` เอง **รับได้และแสดงได้เสมอ** แม้ tenant ตั้งรายการใหม่ (`acceptedValues()` + `displayLabel()`) · การ์ด "วิธีชำระเงิน" ใน general-settings + handler `payment_methods_rows` + เพิ่มใน blacklisted `$catalogKeys` · ฟอร์มชำระเงินใบแจ้งหนี้: dropdown ใช้ catalog, validate `in:` catalog+gateway, ตารางประวัติในหน้าใบแจ้งหนี้แสดงผ่าน `displayLabel` (แก้จุดเดิมที่หา key ตรง ๆ แล้ว fatal ถ้าค่าไม่อยู่ใน array) · โมดูลอื่น (withdraw/reserve) ตรวจแล้วไม่ได้ใช้ dropdown นี้
+- **การตรวจสอบ** [PaymentMethodCatalogTest](../../docker-php-server/project/tests/Feature/PaymentMethodCatalogTest.php) 7 เทสต์ผ่าน (default, แก้จากหน้าจอแล้วฟอร์มตาม, รับค่า catalog+gateway, ปฏิเสธค่าที่ไม่อยู่ในรายการ, ของเก่ายังแสดงได้, ล้าง=คืน default, POST JSON ตรงถูกบล็อก); `php -l` ครบทุกไฟล์ที่แก้; ชุด regression เอกสารการเงินคง baseline เดิม (ล้ม 3 รายการ = ของเดิมก่อนแก้ ไม่ใช่ถอยหลัง)
+- **ทำต่อ** catalog ชิ้นถัดไปตามผลสำรวจ: purposes/delivery methods ของใบขอเบิกอุปกรณ์, deal stage/lead channel การตลาด, place types หน้าสำรวจ, working day/hours ใบเสนอราคา (ใช้สูตรเดียวกันหมด); **บั๊กเดิมที่เจอระหว่างเทสต์**: `invoicePaymentStore` ตรวจ `max:` ด้วยยอดที่ผ่าน `number_format` แล้ว ทำให้เลขมีจุลภาค — rule พังกลางตัวเลข เหลือ max เท่าหลักแรก (ใบหนี้ 900 → max กลายเป็น 9) ยังไม่ได้แก้ เพราะต้องดูผลกระทบต่อฟอร์มที่ใช้อยู่จริงบน Dev — ยังหาทางที่ปลอดภัยได้ตอน QA
+
 ### 2026-12-29 — คลัง Flow 01 ตาม Draw.io: เหตุผลอนุมัติ ลายเซ็นในแอป และใบส่งมอบ
 
 - **สถานะ** แก้แล้ว ขึ้น Dev พร้อม commit นี้ทั้งเว็บและแอป มี migration [add_approval_notes_to_stock_requisitions](../../docker-php-server/project/database/migrations/2026_12_29_150000_add_approval_notes_to_stock_requisitions.php) ยังไม่ขึ้น Production

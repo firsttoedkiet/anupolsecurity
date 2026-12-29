@@ -263,7 +263,7 @@ class InvoiceController extends Controller
         if (!$invoice) {
             return redirect()->route('invoice.index')->with('error', __('Invoice not found.'));
         }
-        $paymentMethod = Invoice::$paymentMethod;
+        $paymentMethod = \App\Support\PaymentMethodCatalog::options(parentId());
         $InvoicePaymentData = $invoice->InvoicePaymentData();
 
         if (auth()->user()->type == 'owner') {
@@ -287,7 +287,7 @@ class InvoiceController extends Controller
                 [
                     'payment_date' => 'required',
                     'amount' => 'required|numeric|min:1|max:' . $dueAmount,
-                    'payment_type' => 'required',
+                    'payment_type' => 'required|in:' . implode(',', \App\Support\PaymentMethodCatalog::acceptedValues(parentId())),
                 ],
 
             );

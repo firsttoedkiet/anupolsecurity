@@ -41,6 +41,7 @@ class GeneralSetting extends Model
         'min_profit_percent',
         'line_alert_levels',
         'account_types',
+        'payment_methods',
     ];
 
     protected $casts = [
@@ -102,6 +103,7 @@ class GeneralSetting extends Model
             'min_profit_percent' => null,
             'line_alert_levels' => null,
             'account_types' => null,
+            'payment_methods' => null,
         ];
     }
 }

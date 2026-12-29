@@ -421,7 +421,7 @@
                                     <tr role="row">
                                         <td>{{ $payment->transaction_id }} </td>
                                         <td>{{ dateFormat($payment->payment_date) }} </td>
-                                        <td>{{ \App\Models\Invoice::$paymentMethodnew[$payment->payment_type] }} </td>
+                                        <td>{{ \App\Support\PaymentMethodCatalog::displayLabel($payment->payment_type, $invoice->parent_id) }} </td>
                                         <td>{{ priceFormat($payment->amount) }} </td>
                                         <td>
                                             @if ($payment->payment_status == 'pending')

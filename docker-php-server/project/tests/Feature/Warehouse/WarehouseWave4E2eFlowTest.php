@@ -93,6 +93,7 @@ class WarehouseWave4E2eFlowTest extends TestCase
             $this->assertSame(1, (int) $reported->items->first()->shortage_qty);
 
             // 4. แก้ปัญหาด้วยการขอซื้อของที่ขาด ระบบสร้าง PR และคืนเป็นยอดค้างจ่าย
+            $svc->confirmDiscrepancyCheck($reported, 2, 'short', [$reqItem->id => 2], 'ขาด 1 ตัวจริง');
             $resolved = $svc->resolveDiscrepancy($reported, 2, 'shortage_pr', 'เปิด PR แล้ว');
             $this->assertSame('resolved', $resolved->discrepancy_status);
             $this->assertSame('partially_disbursed', $resolved->status);
@@ -410,6 +411,7 @@ class WarehouseWave4E2eFlowTest extends TestCase
             'stock-requisition.reject',
             'stock-requisition.disburse-partial',
             'stock-requisition.report-discrepancy',
+            'stock-requisition.check-discrepancy',
             'stock-requisition.resolve-discrepancy',
             'stock-requisition.shortage-pr',
             'stock-requisition.confirm-payroll',

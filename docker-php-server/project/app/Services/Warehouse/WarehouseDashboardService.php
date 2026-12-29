@@ -22,31 +22,13 @@ class WarehouseDashboardService
 {
     public function getDashboardData(User $user, int $parentId): array
     {
-        $flow01Statuses = ['draft', 'pending', 'submitted', 'pending_executive_approval', 'approved', 'partially_disbursed', 'disbursed', 'rejected'];
-
-        $isRequesterOnly = $user->can('create stock requisition')
-            && !$user->can('manage stock')
-            && !$user->can('manage warehouse')
-            && !$user->can('manage stock requisition')
-            && !$user->can('approve stock requisition')
-            && !$user->can('executive approve stock requisition')
-            && !$user->can('disburse stock requisition')
-            && !$user->can('verify 3way match')
-            && !$user->can('manage expense')
-            && !$user->can('manage purchase tax report')
-            && !in_array(strtolower(trim((string) ($user->type ?? ''))), ['super admin', 'owner'], true);
+        $isFullAccess = in_array(strtolower(trim((string) ($user->type ?? ''))), ['super admin', 'owner'], true);
+        $canAny = fn (array $permissions): bool => $isFullAccess || $user->canAny($permissions);
+        $finance = ['verify 3way match', 'manage expense', 'manage purchase tax report'];
 
         $flow01Query = StockRequisition::with(['requester', 'items', 'warehouse'])
             ->where('parent_id', $parentId)
-            ->when($isRequesterOnly || $user->type === 'security guard', function ($q) use ($user) {
-                $q->where('requester_id', (int) $user->id);
-            })
-            ->where(function ($q) use ($flow01Statuses) {
-                $q->whereIn('status', $flow01Statuses);
-                if (Schema::hasColumn('stock_requisitions', 'discrepancy_status')) {
-                    $q->orWhereIn('discrepancy_status', ['open', 'reported']);
-                }
-            });
+            ->where(fn ($q) => $this->scopeRequisitionsAwaiting($q, $user, $canAny, $finance));
 
         $pendingRequisitionsCount = (clone $flow01Query)->count();
         $flow01Queues = (clone $flow01Query)
@@ -55,9 +37,6 @@ class WarehouseDashboardService
             ->get();
 
         // แต่ละคิวแสดงเฉพาะผู้ที่ทำงานในขั้นนั้นได้
-        $isFullAccess = in_array(strtolower(trim((string) ($user->type ?? ''))), ['super admin', 'owner'], true);
-        $canAny = fn (array $permissions): bool => $isFullAccess || $user->canAny($permissions);
-        $finance = ['verify 3way match', 'manage expense', 'manage purchase tax report'];
         $hideUnless = fn (bool $allowed) => fn ($q) => $allowed ? $q : $q->whereRaw('1 = 0');
         $canSeeAllPrs = $canAny(['manage purchase request', 'edit purchase request', 'approve purchase request', 'manage purchase order', 'create purchase order']);
         $canSeePos = $canAny(['manage purchase order', 'create purchase order', 'approve purchase order', 'executive approve purchase order', 'approve emergency purchase order', 'manage goods receipt']);
@@ -113,8 +92,12 @@ class WarehouseDashboardService
             $uniformQuery = UniformReturn::with(['guardUser', 'stockItem'])
                 ->where('parent_id', $parentId)
                 ->when(!$canSeeReturns, fn ($q) => $q->where('guard_user_id', (int) $user->id))
-                ->where('accounting_status', 'pending_accounting')
-                ->whereNotIn('approval_status', ['rejected', 'cancelled']);
+                ->where(fn ($q) => $q
+                    ->where(fn ($open) => $open
+                        ->where('accounting_status', 'pending_accounting')
+                        ->whereNotIn('approval_status', ['rejected', 'cancelled']))
+                    // ไม่ผ่านหรือไม่ตกลง ยังต้องคืนชุดและให้พนักงานรับทราบ
+                    ->orWhereIn('item_return_status', ['pending', 'returned']));
             $pendingUniformReturnsCount = (clone $uniformQuery)->count();
             $flow03Queues = (clone $uniformQuery)->orderByDesc('created_at')->limit(10)->get();
         }
@@ -194,6 +177,43 @@ class WarehouseDashboardService
             'low_stock_alerts' => $lowStockAlerts,
             'role_flags' => $roleFlags,
         ];
+    }
+
+    /** ใบเบิกที่ผู้ใช้คนนี้ต้องทำต่อ แยกตามขั้นใน Flow 01 และใบของตัวเองที่ยังไม่จบ */
+    private function scopeRequisitionsAwaiting($query, User $user, callable $canAny, array $finance): void
+    {
+        $noOpenIssue = fn ($q) => $q->whereNull('discrepancy_status')->orWhereNotIn('discrepancy_status', ['open', 'reported']);
+
+        $query->where(fn ($own) => $own
+            ->where(fn ($q) => $q->where('requester_id', (int) $user->id)->orWhere('created_by', (int) $user->id))
+            ->whereNotIn('status', ['completed']));
+        if ($user->type === 'security guard') {
+            return;
+        }
+        if ($canAny(['approve stock requisition'])) {
+            $query->orWhereIn('status', ['pending', 'submitted']);
+        }
+        if ($canAny(['executive approve stock requisition'])) {
+            $query->orWhere('status', 'pending_executive_approval');
+        }
+        if ($canAny(['disburse stock requisition', 'manage stock'])) {
+            $query->orWhere('status', 'approved')
+                ->orWhereIn('discrepancy_status', ['open', 'reported'])
+                ->orWhere(fn ($q) => $q->where('status', 'partially_disbursed')
+                    ->whereHas('items', fn ($i) => $i->whereRaw('COALESCE(disbursed_qty, 0) < quantity')));
+        }
+        // ของไม่พอ ต้องไปขอซื้อก่อน (Flow 01 → Flow 02)
+        if ($canAny(['create purchase request'])) {
+            $query->orWhere(fn ($q) => $q->whereIn('status', ['pending', 'submitted'])
+                ->whereHas('items.stockItem', fn ($i) => $i->whereColumn('stock_items.quantity', '<', 'stock_requisition_items.quantity')));
+        }
+        if ($canAny($finance)) {
+            $query->orWhere(fn ($q) => $q
+                ->whereIn('status', ['disbursed', 'completed'])
+                ->where('payroll_deduction_status', 'pending_deduction')
+                ->where(fn ($v) => $v->whereNull('payroll_notified_at')->orWhereNull('payroll_period')->orWhere('payroll_period', ''))
+                ->where($noOpenIssue));
+        }
     }
 
     /**
@@ -365,6 +385,7 @@ class WarehouseDashboardService
             $lockedAlert->reviewed_at = now();
             $lockedAlert->review_notes = $notes;
             $lockedAlert->save();
+            app(ProcurementNotifier::class)->requestDrafted($pr);
 
             return $pr->load('items');
         });

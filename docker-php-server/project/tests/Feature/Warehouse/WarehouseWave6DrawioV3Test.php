@@ -370,7 +370,7 @@ class WarehouseWave6DrawioV3Test extends TestCase
             $declined = $service->recordEmployeeAgreement($returnDecline, false, 'Employee declined price');
             $this->assertFalse((bool) $declined->employee_agreed);
             $this->assertSame('cancelled', $declined->approval_status);
-            $this->assertSame('returned_to_employee', $declined->warehouse_intake_status);
+            $this->assertSame('pending', $declined->item_return_status);
         } finally {
             DB::rollBack();
         }

@@ -14,7 +14,7 @@ import {
   useTheme,
 } from "@mui/material";
 import { Add, Delete, HistoryOutlined } from "@mui/icons-material";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { HttpContext, MainContext } from "@/context/Context";
 import AppLayout from "@/_layout/Applayout";
 import { useWarehouseLang } from "@/utils/warehouseI18n";
@@ -65,6 +65,10 @@ const FORM_PAGE_WRAPPER_SX = {
 
 const StockRequisitionForm = () => {
   const navigate = useNavigate();
+  // มี id = แก้ใบที่ไม่อนุมัติแล้วส่งใหม่ด้วยเลขเดิม
+  const { id: editId } = useParams<{ id: string }>();
+  const pageTitle = (t: (th: string, en: string) => string) =>
+    editId ? t("แก้ไขใบเบิก", "Edit Request") : t("สร้างใบเบิก", "New Request");
   const theme = useTheme();
   const { Get, Post } = useContext(HttpContext);
   const { AddAlert } = useContext(MainContext);
@@ -96,6 +100,27 @@ const StockRequisitionForm = () => {
           setStockItems(d.stock_items || []);
           setRequesterPosition(d.requester_position || "");
           setRequesterAffiliation(d.requester_affiliation || "");
+        }
+        if (editId) {
+          const detail = (await Get(`stock-requisition/${editId}`)).data.data;
+          if (!detail.can_resubmit) {
+            AddAlert(t("แก้ไขได้เฉพาะใบที่ไม่อนุมัติ", "Only rejected requests can be edited"), "error");
+            navigate(`/driver/stock-requisition/${editId}`, { replace: true });
+            return;
+          }
+          setRequesterPosition(detail.requester_position || "");
+          setRequesterAffiliation(detail.requester_affiliation || "");
+          setPurpose(detail.purpose);
+          setPurposeOther(detail.purpose_other || "");
+          setWarehouseId(detail.warehouse_id);
+          setItems(
+            detail.items.map((i: FormItem) => ({
+              stock_item_id: i.stock_item_id,
+              quantity: i.quantity,
+              unit: i.unit || "ชิ้น",
+              remark: i.remark || "",
+            }))
+          );
         }
       } catch (error) {
         AddAlert(t("โหลดข้อมูลไม่สำเร็จ", "Could not load form data"), "error");
@@ -196,7 +221,7 @@ const StockRequisitionForm = () => {
           remark: i.remark || null,
         })),
       };
-      const res = await Post("stock-requisition/submit", payload);
+      const res = await Post(editId ? `stock-requisition/${editId}/resubmit` : "stock-requisition/submit", payload);
       if (res.data.success) {
         AddAlert(t("ส่งใบเบิกเรียบร้อยแล้ว", "Request submitted"), "success");
         navigate("/driver/stock-requisition/history");
@@ -232,7 +257,7 @@ const StockRequisitionForm = () => {
         showHeader={true}
         showBackButton={true}
         onBackClick={() => navigate(-1)}
-        title={t("สร้างใบเบิก", "New Request")}
+        title={pageTitle(t)}
         contentSx={{ alignItems: "stretch", width: "100%" }}
       >
         <Box sx={FORM_PAGE_WRAPPER_SX}>
@@ -254,7 +279,7 @@ const StockRequisitionForm = () => {
       onBackClick={() => navigate(-1)}
       showSubmitButton={false}
       showBackgroundCircles={false}
-      title={t("สร้างใบเบิก", "New Request")}
+      title={pageTitle(t)}
       containerSx={{
         backgroundColor: isDark ? "#10221e" : "#f6f8f8",
       }}
@@ -296,7 +321,7 @@ const StockRequisitionForm = () => {
         </Box>
         <Box sx={{ textAlign: "center", pt: 1, pb: 2 }}>
           <Typography sx={{ fontWeight: 700, fontSize: 20, color: labelColor }}>
-            {t("สร้างใบเบิกชุดและอุปกรณ์", "New Uniform & Gear Request")}
+            {editId ? pageTitle(t) : t("สร้างใบเบิกชุดและอุปกรณ์", "New Uniform & Gear Request")}
           </Typography>
         </Box>
 
@@ -679,7 +704,7 @@ const StockRequisitionForm = () => {
               {t("กำลังส่ง...", "Sending...")}
             </Box>
           ) : (
-            t("ส่งใบเบิก", "Submit Request")
+            editId ? t("ส่งใบเบิกใหม่", "Resubmit Request") : t("ส่งใบเบิก", "Submit Request")
           )}
         </Button>
       </Box>

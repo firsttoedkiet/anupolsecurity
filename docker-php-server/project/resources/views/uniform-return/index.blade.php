@@ -84,15 +84,18 @@
                                                 @endif
 
                                                 <span class="badge bg-{{ $approvalBadge[0] }}">{{ $approvalBadge[1] }}</span>
+                                                @if ($ret->item_return_status)
+                                                    <span class="badge bg-info text-dark">{{ __($ret->stageLabel()) }}</span>
+                                                @endif
 
                                                 @if ($approvalStatus === 'approved' || in_array($intakeStatus, ['received', 'discrepancy', 'returned_to_employee'], true))
                                                     @if ($intakeStatus === 'received')
                                                         <span class="badge bg-primary">{{ __('รับเข้าสต็อกมือสองแล้ว') }}</span>
                                                     @elseif ($intakeStatus === 'discrepancy')
                                                         <span class="badge bg-danger">{{ __('ตรวจนับไม่ตรง') }}</span>
-                                                    @elseif ($intakeStatus === 'returned_to_employee')
+                                                    @elseif ($intakeStatus === 'returned_to_employee' && !$ret->item_return_status)
                                                         <span class="badge bg-secondary">{{ __('คืนชุดให้พนักงาน') }}</span>
-                                                    @else
+                                                    @elseif (!$ret->item_return_status)
                                                         <span class="badge bg-light text-dark border">{{ __('รอรับเข้าสต็อกมือสอง') }}</span>
                                                     @endif
                                                 @endif

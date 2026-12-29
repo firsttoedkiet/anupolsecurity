@@ -53,6 +53,13 @@ class UniformReturn extends Model
         'finance_paid_at',
         'finance_paid_by',
         'finance_payment_proof',
+        'item_return_status',
+        'item_returned_by',
+        'item_returned_at',
+        'item_return_note',
+        'item_return_ack_by',
+        'item_return_ack_at',
+        'item_return_proof',
         'returned_at',
         'created_by',
         'notes',
@@ -80,6 +87,8 @@ class UniformReturn extends Model
         'finance_paid_at' => 'datetime',
         'finance_paid_by' => 'integer',
         'returned_at' => 'date',
+        'item_returned_at' => 'datetime',
+        'item_return_ack_at' => 'datetime',
         'created_by' => 'integer',
     ];
 
@@ -105,6 +114,9 @@ class UniformReturn extends Model
     public function stageLabel(): string
     {
         return match (true) {
+            $this->item_return_status === 'pending' => 'รอคลังคืนชุดให้พนักงาน',
+            $this->item_return_status === 'returned' => 'รอพนักงานรับทราบ',
+            $this->item_return_status === 'acknowledged' => 'คืนชุดแล้ว ปิดคำขอ',
             $this->approval_status === 'requested' => 'รอคลังตรวจสภาพ',
             $this->approval_status === 'cancelled' => 'พนักงานไม่ตกลง',
             $this->approval_status === 'rejected' => 'ไม่อนุมัติ',

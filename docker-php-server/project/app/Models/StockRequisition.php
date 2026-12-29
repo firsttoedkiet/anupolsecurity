@@ -60,6 +60,9 @@ class StockRequisition extends Model
         'discrepancy_notified_at',
         'discrepancy_reported_by',
         'discrepancy_reported_at',
+        'discrepancy_checked_by',
+        'discrepancy_checked_at',
+        'discrepancy_check_note',
         'discrepancy_resolved_by',
         'discrepancy_resolved_at',
         'signed_attachment',
@@ -94,6 +97,7 @@ class StockRequisition extends Model
         'rejected_at' => 'datetime',
         'allow_partial_issue' => 'boolean',
         'discrepancy_reported_at' => 'datetime',
+        'discrepancy_checked_at' => 'datetime',
         'discrepancy_resolved_at' => 'datetime',
         'payroll_notified_at' => 'datetime',
         'total_cost_amount' => 'decimal:2',
@@ -242,7 +246,7 @@ class StockRequisition extends Model
      */
     public function issuedQtyFor(StockRequisitionItem $item): int
     {
-        $hasIssuedQty = $this->items->contains(fn ($i) => (int) $i->disbursed_qty > 0);
+        $hasIssuedQty = $this->status === 'partially_disbursed' || $this->items->contains(fn ($i) => (int) $i->disbursed_qty > 0);
 
         return $hasIssuedQty ? (int) $item->disbursed_qty : (int) $item->quantity;
     }
@@ -270,6 +274,17 @@ class StockRequisition extends Model
 
         return $this->status === 'disbursed'
             || ($this->status === 'partially_disbursed' && !$this->isIssuedStockReceived());
+    }
+
+    public function hasOpenDiscrepancy(): bool
+    {
+        return in_array($this->discrepancy_status, ['open', 'reported'], true);
+    }
+
+    /** ผู้เบิกแจ้งของขาดหรือผิดแล้ว แต่คลังยังไม่ตรวจและยืนยันจำนวน */
+    public function needsDiscrepancyCheck(): bool
+    {
+        return $this->hasOpenDiscrepancy() && $this->discrepancy_checked_at === null;
     }
 
     public function chargeableAmount(): float

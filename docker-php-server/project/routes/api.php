@@ -148,6 +148,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/stock-requisition/submit', [ApiStockRequisitionController::class, 'submit']);
         Route::get('/stock-requisition/history', [ApiStockRequisitionController::class, 'history']);
         Route::get('/stock-requisition/{id}', [ApiStockRequisitionController::class, 'show']);
+        Route::post('/stock-requisition/{id}/resubmit', [ApiStockRequisitionController::class, 'submit']);
         Route::post('/stock-requisition/{id}/upload-received', [ApiStockRequisitionController::class, 'uploadReceived']);
         Route::post('/stock-requisition/{id}/receive', [ApiStockRequisitionController::class, 'receive']);
         Route::post('/stock-requisition/{id}/confirm-receipt', [ApiStockRequisitionController::class, 'confirmReceipt']);

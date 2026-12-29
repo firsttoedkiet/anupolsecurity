@@ -106,7 +106,7 @@ class StockRequisitionController extends Controller
     /**
      * สร้างใบเบิก (สำหรับ รปภ. / บทบาท Patrol)
      */
-    public function submit(Request $request)
+    public function submit(Request $request, $id = null)
     {
         $user = $request->user();
 
@@ -134,6 +134,14 @@ class StockRequisitionController extends Controller
         }
 
         $pid = $user->parent_id ?? $user->id;
+        // Flow 01: ใบที่ไม่อนุมัติ ผู้ขอแก้แล้วส่งใหม่ด้วยเลขเดิม
+        $resubmitting = $id !== null;
+        if ($resubmitting) {
+            $req = StockRequisition::where('requester_id', $user->id)->findOrFail($id);
+            if ($req->status !== 'rejected') {
+                return response()->json(['success' => false, 'message' => __('แก้ไขและส่งใหม่ได้เฉพาะใบที่ไม่อนุมัติ')], 422);
+            }
+        }
         $items = is_string($request->items) ? json_decode($request->items, true) : $request->items;
         $itemError = $this->validateWarehouseItemsExist($items, (int) $request->warehouse_id, (int) $pid);
         if ($itemError) {
@@ -141,8 +149,12 @@ class StockRequisitionController extends Controller
         }
         $shortageItems = $this->collectStockShortageItems($items, (int) $request->warehouse_id, (int) $pid);
 
-        $req = new StockRequisition();
-        $req->requisition_no = StockRequisition::generateRequisitionNo($pid);
+        if (! $resubmitting) {
+            $req = new StockRequisition();
+            $req->requisition_no = StockRequisition::generateRequisitionNo($pid);
+            $req->parent_id = $pid;
+            $req->created_by = $user->id;
+        }
         $req->requester_id = $user->id;
         $req->requester_name = $user->name;
         $req->requester_position = $request->input('requester_position');
@@ -151,34 +163,40 @@ class StockRequisitionController extends Controller
         $req->purpose_other = $request->input('purpose_other');
         $req->warehouse_id = $request->input('warehouse_id');
         $req->requisition_date = $request->input('requisition_date') ?: now()->toDateString();
-        $req->status = 'draft';
-        // ผู้ขอเลือกเองไม่ได้ว่าจะคิดเงินหรือไม่ ระบบกำหนดจากวัตถุประสงค์
-        $isPayrollDeductible = $request->input('purpose') !== 'new_unit';
-        $billingType = $isPayrollDeductible ? 'chargeable' : 'no_charge';
-        if (Schema::hasColumn('stock_requisitions', 'is_payroll_deductible')) {
-            $req->is_payroll_deductible = $isPayrollDeductible;
-        }
-        if (Schema::hasColumn('stock_requisitions', 'billing_type')) {
-            $req->billing_type = $billingType;
-        }
-        $req->parent_id = $pid;
-        $req->created_by = $user->id;
-        $req->save();
-
-        foreach ($items as $row) {
-            $item = StockItem::find($row['stock_item_id']);
-            $ri = new StockRequisitionItem();
-            $ri->stock_requisition_id = $req->id;
-            $ri->stock_item_id = $row['stock_item_id'];
-            $ri->quantity = $row['quantity'];
-            $ri->unit = $row['unit'] ?? __('ชิ้น');
-            $ri->unit_price = $item ? $item->effectiveGuardDeductPrice() : 0;
-            $ri->remark = $row['remark'] ?? null;
-            $ri->save();
-        }
-
         $req->status = 'submitted';
-        $req->save();
+        // ผู้ขอเลือกเองไม่ได้ว่าจะคิดเงินหรือไม่ ระบบกำหนดจากวัตถุประสงค์ ใบที่ส่งใหม่โดยไม่เปลี่ยนวัตถุประสงค์คงค่าที่สำนักงานตั้งไว้
+        if (! $resubmitting || $req->isDirty('purpose')) {
+            $isPayrollDeductible = $request->input('purpose') !== 'new_unit';
+            $req->is_payroll_deductible = $isPayrollDeductible;
+            $req->billing_type = $isPayrollDeductible ? 'chargeable' : 'no_charge';
+        }
+        $saved = \DB::transaction(function () use ($req, $items, $resubmitting) {
+            if ($resubmitting) {
+                // กันกดส่งซ้ำหรือมีคนแก้ใบเดียวกันพร้อมกัน
+                if (StockRequisition::whereKey($req->id)->lockForUpdate()->value('status') !== 'rejected') {
+                    return false;
+                }
+                $req->clearApprovals();
+            }
+            $req->save();
+            $req->items()->delete();
+            foreach ($items as $row) {
+                $item = StockItem::find($row['stock_item_id']);
+                $ri = new StockRequisitionItem();
+                $ri->stock_requisition_id = $req->id;
+                $ri->stock_item_id = $row['stock_item_id'];
+                $ri->quantity = $row['quantity'];
+                $ri->unit = $row['unit'] ?? __('ชิ้น');
+                $ri->unit_price = $item ? $item->effectiveGuardDeductPrice() : 0;
+                $ri->remark = $row['remark'] ?? null;
+                $ri->save();
+            }
+
+            return true;
+        }, 3);
+        if (! $saved) {
+            return response()->json(['success' => false, 'message' => __('ใบเบิกนี้ถูกส่งใหม่ไปแล้ว')], 422);
+        }
         $this->requisitionE2eService->notifySubmitted($req);
 
         $hasShortage = $shortageItems !== [];
@@ -745,6 +763,7 @@ class StockRequisitionController extends Controller
         $req = $req->loadMissing(['warehouse', 'items.stockItem', 'disburser', 'receiver']);
         $items = $req->items->map(fn ($i) => [
             'id' => $i->id,
+            'stock_item_id' => $i->stock_item_id,
             'equipment_code' => $i->stockItem?->equipment_code,
             'name' => $i->stockItem?->name,
             'size' => $i->stockItem?->size,
@@ -775,7 +794,9 @@ class StockRequisitionController extends Controller
                 ? (StockRequisition::$deliveryMethods[$req->delivery_method] ?? $req->delivery_method)
                 : null,
             'allow_partial_issue' => (bool) $req->allow_partial_issue,
+            'warehouse_id' => $req->warehouse_id,
             'warehouse_name' => $req->warehouse?->name ?? '-',
+            'can_resubmit' => $req->status === 'rejected' && (int) $req->requester_id === (int) $user->id,
             'status' => $req->status,
             'status_label' => StockRequisition::$statuses[$req->status] ?? $req->status,
             'billing_type' => $req->billing_type ?? 'chargeable',
@@ -806,6 +827,7 @@ class StockRequisitionController extends Controller
                 ? (StockRequisitionE2eService::$discrepancyTypeLabels[$req->discrepancy_type] ?? $req->discrepancy_type)
                 : null,
             'discrepancy_notes' => $req->discrepancy_notes,
+            'discrepancy_check_note' => $req->discrepancy_check_note,
             'discrepancy_reported_at' => $req->discrepancy_reported_at ? btDate($req->discrepancy_reported_at, 'd/m/Y H:i') : null,
             'discrepancy_resolved_at' => $req->discrepancy_resolved_at ? btDate($req->discrepancy_resolved_at, 'd/m/Y H:i') : null,
             'can_approve' => in_array($req->status, ['submitted', 'pending'], true)

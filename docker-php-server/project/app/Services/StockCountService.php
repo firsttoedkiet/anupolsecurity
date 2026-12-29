@@ -36,12 +36,18 @@ class StockCountService
     /** แจ้งผู้นับและผู้สร้างใบว่าต้องนับใหม่ พร้อมเหตุผล */
     protected function notifyCounter(StockCount $count, int $actorId, string $reason): void
     {
-        foreach (array_unique(array_filter([(int) $count->counted_by, (int) $count->created_by])) as $userId) {
+        $this->notifyInvolved($count, $actorId, 'ใบตรวจนับต้องนับใหม่', 'ถูกส่งกลับให้นับใหม่ เหตุผล: ' . $reason);
+    }
+
+    /** แจ้งผู้สร้าง ผู้นับ และผู้ทวนสอบของใบนี้ ยกเว้นคนที่กดเอง */
+    protected function notifyInvolved(StockCount $count, int $actorId, string $title, string $text): void
+    {
+        foreach (array_unique(array_filter([(int) $count->counted_by, (int) $count->created_by, (int) $count->verified_by])) as $userId) {
             if ($userId !== $actorId) {
                 app(WarehouseNotifier::class)->send(
                     $userId,
-                    'ใบตรวจนับต้องนับใหม่: ' . $count->count_no,
-                    $count->count_no . ' ถูกส่งกลับให้นับใหม่ เหตุผล: ' . $reason,
+                    $title . ': ' . $count->count_no,
+                    $count->count_no . ' ' . $text,
                     route('stock-count.show', $count->id),
                     'stock_count',
                     (int) $count->id
@@ -89,6 +95,8 @@ class StockCountService
                     'diff_qty' => 0,
                 ]);
             }
+
+            $this->notifyPermission($count, 'count stock', 'เปิดใบตรวจนับแล้ว', 'เวลาตัดยอด ' . $count->cutoff_at->format('d/m/Y H:i') . ' กรุณานับสินค้าหลังเวลานี้');
 
             return $count->fresh('items.stockItem');
         }, 3);
@@ -257,6 +265,7 @@ class StockCountService
             $locked->status = 'cancelled';
             $locked->reject_reason = $trimmed . ' (' . (User::find($userId)?->name ?? $userId) . ' ' . now()->format('d/m/Y H:i') . ')';
             $locked->save();
+            $this->notifyInvolved($locked, $userId, 'ยกเลิกใบตรวจนับ', 'ถูกยกเลิก รับ–จ่ายของได้ตามปกติ เหตุผล: ' . $trimmed);
 
             return $locked;
         }, 3);
@@ -468,6 +477,7 @@ class StockCountService
             $locked->held_by = $userId;
             $locked->held_at = now();
             $locked->save();
+            $this->notifyInvolved($locked, $userId, 'พักใบตรวจนับ', 'ถูกพักรอตรวจสอบ เหตุผล: ' . $trimmed);
 
             return $locked->fresh('items.stockItem');
         }, 3);
@@ -535,6 +545,10 @@ class StockCountService
                     $targetStatus = 'counted';
                 }
             } else {
+                // ระหว่างแก้ใบเบิกคลังรับ–จ่ายได้ จึงตัดยอดใหม่ตอนเริ่มนับอีกครั้ง
+                if ($locked->disbursement_issue) {
+                    $locked->cutoff_at = now();
+                }
                 $locked->recount_count = ((int) ($locked->recount_count ?? 0)) + 1;
                 $locked->reject_reason = $trimmedNote !== ''
                     ? $trimmedNote

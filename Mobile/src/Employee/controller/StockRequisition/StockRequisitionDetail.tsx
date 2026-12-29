@@ -403,6 +403,11 @@ const StockRequisitionDetail = () => {
                       ? t("ได้ของไม่ครบและผิดชิ้น", "Missing and wrong items")
                       : t("ได้ของไม่ครบตามใบเบิก", "Missing items"))}
               </Typography>
+              {detail.discrepancy_check_note && (
+                <Typography sx={{ fontSize: 13, mt: 0.5 }}>
+                  {t("ผลที่คลังตรวจ:", "Warehouse check:")} {detail.discrepancy_check_note}
+                </Typography>
+              )}
               {detail.discrepancy_notes && (
                 <Typography sx={{ fontSize: 13, mt: 0.5 }}>
                   {t("รายละเอียด:", "Details:")} {detail.discrepancy_notes}

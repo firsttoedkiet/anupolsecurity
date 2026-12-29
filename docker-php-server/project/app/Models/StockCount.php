@@ -135,6 +135,20 @@ class StockCount extends Model
             && $this->items->contains(fn ($item) => $item->variance_value !== null);
     }
 
+    /** สถานะที่แสดงบนหน้าจอ ใบที่ปรับยอดแล้วแยกว่ารอบันทึกบัญชีหรือจบแล้ว */
+    public function statusLabel(): string
+    {
+        if ($this->status !== 'verified') {
+            return __(self::$statuses[$this->status] ?? $this->status);
+        }
+
+        return match (true) {
+            $this->needsAccounting() => __('ปรับยอดแล้ว รอบันทึกบัญชี'),
+            $this->varianceItems()->isEmpty() => __('นับตรง จบการตรวจนับ'),
+            default => __('ปรับยอดแล้ว จบการตรวจนับ'),
+        };
+    }
+
     public function accountant()
     {
         return $this->belongsTo(User::class, 'accounting_recorded_by');

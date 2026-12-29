@@ -249,6 +249,7 @@ class UniformReturnService
                 'repair_cost' => (float) ($data['repair_cost'] ?? 0),
                 'accounting_status' => 'pending_accounting',
                 'approval_status' => $conditionStatus === 'usable' ? 'pending' : 'rejected',
+                'item_return_status' => $conditionStatus === 'usable' ? null : 'pending',
                 'proposed_by' => $proposedBy,
                 'returned_at' => $data['returned_at'] ?? now()->toDateString(),
                 'notes' => $data['notes'] ?? null,
@@ -450,9 +451,7 @@ class UniformReturnService
                 $locked->approval_status = 'pending';
             } else {
                 $locked->approval_status = 'cancelled';
-                if (Schema::hasColumn('uniform_returns', 'warehouse_intake_status')) {
-                    $locked->warehouse_intake_status = 'returned_to_employee';
-                }
+                $locked->item_return_status = 'pending';
             }
             if ($notes !== null && trim($notes) !== '') {
                 $locked->notes = trim(($locked->notes ? $locked->notes . "\n" : '') . trim($notes));
@@ -752,7 +751,8 @@ class UniformReturnService
             $locked->intake_counted_qty = $countedQty;
             $locked->intake_condition = $condition;
 
-            $netReceivedQty = $this->getNetReceivedQty((int) $locked->id);
+            // ไม่เปลี่ยนรายการที่อนุมัติ: บันทึกผลแก้ แล้วตรวจนับอีกครั้ง ยอดรับเข้าเดิมไม่ต้องกลับรายการ
+            $netReceivedQty = $returnToSentBack ? $this->getNetReceivedQty((int) $locked->id) : 0;
             if ($netReceivedQty > 0 && $locked->second_hand_stock_item_id) {
                 $reversal = $this->stockMovementService->issue(
                     (int) $locked->second_hand_stock_item_id,
@@ -782,7 +782,7 @@ class UniformReturnService
                 $locked->sendback_reason = '[คลังตรวจนับไม่ตรง] ' . $trimmed;
             }
 
-            $locked->notes = trim(($locked->notes ? $locked->notes . "\n" : '') . '[คลังแจ้งตรวจนับไม่ตรง] ' . $trimmed);
+            $locked->notes = trim(($locked->notes ? $locked->notes . "\n" : '') . ($returnToSentBack ? '[คลังแจ้งตรวจนับไม่ตรง] ' : '[แก้ผลต่างแล้ว รอตรวจนับอีกครั้ง] ') . $trimmed);
             $locked->save();
             if ($returnToSentBack && (int) $locked->proposed_by !== $userId) {
                 $this->notifyUser((int) $locked->proposed_by, $locked, 'คำขอรับซื้อคืนถูกส่งกลับแก้ไข', 'คลังตรวจนับไม่ตรง เหตุผล: ' . $trimmed);
@@ -873,6 +873,58 @@ class UniformReturnService
         }, 3);
     }
 
+    /** Flow 03.2: คลังคืนชุดให้พนักงานหลังไม่ผ่านตรวจ ไม่ตกลง หรือไม่อนุมัติ */
+    public function returnItemToEmployee(UniformReturn $return, int $userId, ?string $note = null): UniformReturn
+    {
+        return DB::transaction(function () use ($return, $userId, $note) {
+            $locked = UniformReturn::lockForUpdate()->findOrFail($return->id);
+            if ($locked->item_return_status !== 'pending') {
+                throw new InvalidArgumentException(__('รายการนี้ไม่มีชุดที่รอคืนพนักงาน'));
+            }
+            if ((int) $locked->guard_user_id === $userId) {
+                throw new InvalidArgumentException(__('พนักงานเจ้าของชุดบันทึกคืนชุดให้ตนเองไม่ได้'));
+            }
+            $locked->update([
+                'item_return_status' => 'returned',
+                'warehouse_intake_status' => 'returned_to_employee',
+                'item_returned_by' => $userId,
+                'item_returned_at' => now(),
+                'item_return_note' => trim((string) $note) ?: null,
+            ]);
+            $this->notifyEmployee($locked, 'คลังคืนชุดให้แล้ว', 'คลังบันทึกคืนชุดแล้ว กรุณาตรวจชุด แล้วกดรับทราบเพื่อปิดคำขอ');
+
+            return $locked;
+        }, 3);
+    }
+
+    /** Flow 03.2: พนักงานรับชุดคืนและรับทราบเหตุผล คำขอปิดที่ขั้นนี้ */
+    public function acknowledgeItemReturn(UniformReturn $return, int $userId, ?UploadedFile $proof = null): UniformReturn
+    {
+        return DB::transaction(function () use ($return, $userId, $proof) {
+            $locked = UniformReturn::lockForUpdate()->findOrFail($return->id);
+            if ($locked->item_return_status !== 'returned') {
+                throw new InvalidArgumentException(__('ต้องรอคลังบันทึกคืนชุดก่อนจึงจะรับทราบได้'));
+            }
+            if ((int) $locked->guard_user_id !== $userId) {
+                if ((int) $locked->item_returned_by === $userId) {
+                    throw new InvalidArgumentException(__('ผู้คืนชุดรับทราบแทนพนักงานไม่ได้'));
+                }
+                if (!$proof) {
+                    throw new InvalidArgumentException(__('กรุณาแนบหลักฐานที่พนักงานรับชุดคืนเมื่อบันทึกแทน'));
+                }
+            }
+            $locked->update([
+                'item_return_status' => 'acknowledged',
+                'item_return_ack_by' => $userId,
+                'item_return_ack_at' => now(),
+                'item_return_proof' => $proof?->store('warehouse/uniform_returns', 'public'),
+            ]);
+            $this->notifyUser((int) $locked->item_returned_by, $locked, 'พนักงานรับชุดคืนแล้ว', 'พนักงานรับชุดคืนและรับทราบเหตุผลแล้ว ปิดคำขอ');
+
+            return $locked;
+        }, 3);
+    }
+
     public function rejectBuyback(UniformReturn $return, int $approverId, string $reason): UniformReturn
     {
         $trimmed = trim($reason);
@@ -897,7 +949,9 @@ class UniformReturnService
             $locked->approved_at = now();
             $locked->rejection_reason = $trimmed;
             $locked->credit_amount = 0;
+            $locked->item_return_status = 'pending';
             $locked->save();
+            $this->notifyPermission($locked, 'manage stock', 'รอคืนชุดให้พนักงาน', 'ไม่ได้รับอนุมัติ กรุณาคืนชุดให้พนักงานและบันทึกในระบบ');
             $this->notifyEmployee($locked, 'คำขอขายคืนชุดไม่ได้รับอนุมัติ', 'ไม่ได้รับอนุมัติ เหตุผล: ' . $trimmed . ' กรุณารับชุดคืนจากคลัง');
 
             return $locked;

@@ -51,10 +51,10 @@
                                     : asset($evidencePath);
                             }
                         @endphp
-                        <span class="badge bg-{{ $badge }} ms-1">{{ __(\App\Models\StockCount::$statuses[$stockCount->status] ?? $stockCount->status) }}</span>
+                        <span class="badge bg-{{ $badge }} ms-1">{{ $stockCount->statusLabel() }}</span>
                         @if ($stockCount->cutoff_at?->isFuture())
                             <span class="badge bg-info text-dark ms-1">{{ __('รอเวลาตัดยอด') }}</span>
-                        @elseif (!empty($stockCount->freeze_stock_movements) && !in_array($stockCount->status, ['verified', 'cancelled'], true))
+                        @elseif (!empty($stockCount->freeze_stock_movements) && !in_array($stockCount->status, ['verified', 'cancelled'], true) && !($stockCount->status === 'on_hold' && $stockCount->disbursement_issue))
                             <span class="badge bg-dark ms-1">
                                 <i class="ti ti-snowflake me-1"></i>{{ __('ล็อกไม่ให้รับ–จ่ายของระหว่างนับ') }}
                             </span>
@@ -418,6 +418,11 @@
                                                                                 {{ $mv->stockRequisition->requisition_no ?? ('REQ #' . $mv->stock_requisition_id) }}
                                                                             </a>
                                                                             <span class="badge bg-light text-dark border ms-1">{{ __(\App\Models\StockRequisition::$statuses[$mv->stockRequisition->status] ?? (string) $mv->stockRequisition->status) }}</span>
+                                                                            @php $mvLines = $mv->stockRequisition->items->where('stock_item_id', $mv->stock_item_id); @endphp
+                                                                            <div class="text-muted">
+                                                                                {{ __('จ่าย') }} {{ $mvLines->sum(fn ($line) => $mv->stockRequisition->issuedQtyFor($line)) }},
+                                                                                {{ $mvLines->whereNotNull('received_qty')->isEmpty() ? __('ผู้รับยังไม่ยืนยัน') : __('ผู้รับยืนยัน') . ' ' . $mvLines->sum('received_qty') }}
+                                                                            </div>
                                                                         @elseif ($mv->goods_receipt_id && $mv->goodsReceipt)
                                                                             <span class="fw-semibold">{{ $mv->goodsReceipt->reference_no ?? ('GR #' . $mv->goods_receipt_id) }}</span>
                                                                         @elseif (!empty($mv->reference))

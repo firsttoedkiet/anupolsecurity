@@ -164,7 +164,7 @@ class StockCountController extends Controller
                 ->orderByDesc('id')
                 ->limit(50)
                 ->pluck('requisition_no', 'id');
-            $varianceMovements = StockMovement::with(['stockItem', 'stockRequisition', 'goodsReceipt', 'creator'])
+            $varianceMovements = StockMovement::with(['stockItem', 'stockRequisition.items', 'goodsReceipt', 'creator'])
                 ->where('parent_id', parentId())
                 ->whereIn('stock_item_id', $varianceStockItemIds)
                 ->orderByDesc('created_at')

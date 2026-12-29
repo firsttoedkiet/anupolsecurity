@@ -281,6 +281,17 @@
                             @if (in_array($req->discrepancy_status, ['open', 'reported'], true))
                                 <div class="alert alert-warning py-2 px-3 mb-2">
                                     <strong>{{ $discrepancyLabels[$req->discrepancy_type] ?? __('แจ้งรับสินค้าไม่ครบ/ไม่ถูกต้อง') }}:</strong> {{ $req->discrepancy_notes }}
+                                    <ul class="mb-0 mt-1 ps-3">
+                                        @foreach ($req->items->where('shortage_qty', '>', 0) as $shortItem)
+                                            <li>{{ $shortItem->stockItem?->name }}: {{ __('ได้รับ') }} {{ (int) $shortItem->received_qty }} {{ __('ขาด') }} {{ (int) $shortItem->shortage_qty }} {{ $shortItem->unit ?: __('ชิ้น') }}</li>
+                                        @endforeach
+                                    </ul>
+                                    @if (!empty($req->discrepancy_received_items['summary']))
+                                        <div class="mt-1">{{ __('ของที่ได้รับจริง') }}: {{ $req->discrepancy_received_items['summary'] }}</div>
+                                    @endif
+                                    <div class="mt-1 fw-semibold">
+                                        {{ $req->needsDiscrepancyCheck() ? __('รอคลังตรวจและยืนยันรายการ') : __('คลังตรวจแล้ว') . ': ' . $req->discrepancy_check_note }}
+                                    </div>
                                 </div>
                             @endif
                             @if ($req->head_approval_note)
@@ -308,6 +319,8 @@
                             && (int) $req->head_approved_by !== (int) Auth::id();
                         $canDisburseReq = $currentUser->can('disburse stock requisition') || $currentUser->can('manage stock');
                         $canIssueReq = in_array($req->status, ['approved', 'partially_disbursed'], true) && $canDisburseReq && !$isReqMaker;
+                        $canCheckDiscrepancy = $req->needsDiscrepancyCheck() && $canDisburseReq
+                            && !in_array((int) Auth::id(), [(int) $req->requester_id, (int) $req->discrepancy_reported_by], true);
                         $canFinancePayroll = ($currentUser->can('verify 3way match') || $currentUser->can('manage expense') || $currentUser->can('manage purchase tax report'))
                             && $reqBillingType !== 'no_charge';
                         $canActOnReceiptWeb = ($isRequester || $currentUser->can('manage stock requisition')) && !$isDisburser;
@@ -355,15 +368,19 @@
                                     </button>
                                 </form>
                             @endif
-                            @if (in_array($req->discrepancy_status, ['reported', 'open'], true) && $canDisburseReq)
+                            @if ($canCheckDiscrepancy)
+                                <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#checkDiscrepancyModal">{{ __('ตรวจและยืนยันรายการที่ผิด') }}</button>
+                            @elseif ($req->hasOpenDiscrepancy() && !$req->needsDiscrepancyCheck() && $canDisburseReq)
                                 <form method="POST" action="{{ route('stock-requisition.resolve-discrepancy', $req->id) }}" class="d-inline-flex align-items-center gap-1 flex-wrap">
                                     @csrf
                                     <select name="resolution_action" class="form-select form-select-sm w-auto" required aria-label="{{ __('แนวทางการแก้ไขปัญหา') }}">
-                                        <option value="resolved">{{ __('แก้ไข/ปิดปัญหาแล้ว') }}</option>
-                                        <option value="reissue">{{ __('จ่ายสินค้าทดแทนเพิ่มเติม') }}</option>
-                                        <option value="shortage_pr">{{ __('ขอซื้อของที่ขาดเพิ่ม') }}</option>
+                                        <option value="">{{ __('เลือกวิธีแก้') }}</option>
+                                        <option value="reissue">{{ __('มีของที่ถูกต้อง: เตรียมและส่งใหม่') }}</option>
+                                        <option value="shortage_pr">{{ __('ไม่มีของ: ส่งให้จัดซื้อ') }}</option>
+                                        <option value="resolved">{{ __('ปิดเรื่องโดยไม่ส่งของเพิ่ม') }}</option>
                                     </select>
-                                    <button type="submit" class="btn btn-success btn-sm">{{ __('ปิดรายการแจ้งของไม่ครบ/ผิด') }}</button>
+                                    <button type="submit" class="btn btn-success btn-sm">{{ __('บันทึกวิธีแก้') }}</button>
+                                    <span class="small text-muted">{{ __('ในคลังมี') }}: {{ $req->items->where('shortage_qty', '>', 0)->map(fn ($i) => ($i->stockItem?->name ?? '-') . ' ' . (int) $i->stockItem?->quantity)->implode(', ') ?: '-' }}</span>
                                 </form>
                             @endif
                             @if ($req->canFinanceVerifyPayroll() && $canFinancePayroll)
@@ -522,6 +539,65 @@
                     <div class="modal-footer">
                         <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
                         <button type="submit" class="btn btn-success">{{ __('ยืนยันและแจ้งผู้เบิก') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    @endif
+
+    @if ($canCheckDiscrepancy)
+    <div class="modal fade" id="checkDiscrepancyModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <form method="POST" action="{{ route('stock-requisition.check-discrepancy', $req->id) }}">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title">{{ __('ตรวจและยืนยันรายการที่ผิด') }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label" for="check_discrepancy_type">{{ __('ปัญหาที่ตรวจพบ') }} <span class="text-danger">*</span></label>
+                            <select name="discrepancy_type" id="check_discrepancy_type" class="form-select" required>
+                                <option value="short" @selected(in_array($req->discrepancy_type, ['short', 'shortage'], true))>{{ __('จำนวนไม่ครบตามใบเบิก') }}</option>
+                                <option value="wrong_item" @selected($req->discrepancy_type === 'wrong_item')>{{ __('รายการหรือรุ่นไม่ตรงใบเบิก') }}</option>
+                                <option value="both" @selected($req->discrepancy_type === 'both')>{{ __('ทั้งไม่ครบและไม่ตรงรายการ') }}</option>
+                            </select>
+                        </div>
+                        <div class="table-responsive mb-3">
+                            <table class="table table-sm table-bordered mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>{{ __('รายการ') }}</th>
+                                        <th class="text-end">{{ __('จำนวนที่จ่าย') }}</th>
+                                        <th class="text-end">{{ __('ผู้เบิกแจ้งว่าได้รับ') }}</th>
+                                        <th class="text-end" style="width:160px;">{{ __('คลังยืนยันว่าได้รับถูกต้อง') }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($req->items as $item)
+                                        @php
+                                            $issuedQty = $req->issuedQtyFor($item);
+                                            $reportedQty = max(0, $issuedQty - (int) $item->shortage_qty);
+                                        @endphp
+                                        @continue($issuedQty === 0)
+                                        <tr>
+                                            <td>{{ $item->stockItem?->name ?? ('#' . $item->stock_item_id) }}</td>
+                                            <td class="text-end">{{ $issuedQty }}</td>
+                                            <td class="text-end">{{ $reportedQty }}</td>
+                                            <td><input type="number" name="received_qty[{{ $item->id }}]" class="form-control form-control-sm text-end" min="0" max="{{ $issuedQty }}" value="{{ $reportedQty }}" aria-label="{{ __('คลังยืนยันว่าได้รับถูกต้อง') }}" required></td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                        <label class="form-label" for="discrepancy_check_note">{{ __('ผลที่คลังตรวจพบ') }} <span class="text-danger">*</span></label>
+                        <textarea name="discrepancy_check_note" id="discrepancy_check_note" rows="3" class="form-control" maxlength="2000" required></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+                        <button type="submit" class="btn btn-primary">{{ __('ยืนยันผลและแจ้งผู้เบิก') }}</button>
                     </div>
                 </form>
             </div>

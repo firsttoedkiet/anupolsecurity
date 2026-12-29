@@ -15,6 +15,12 @@ class ProcurementNotifier
     {
     }
 
+    /** คลังเปิดใบขอซื้อจากของขาดหรือรายการเตือนสต็อก ให้จัดซื้อทำต่อ */
+    public function requestDrafted(PurchaseRequest $pr): void
+    {
+        $this->toPermission($pr, 'create purchase order', 'ใบขอซื้อของที่ต้องเติม รอจัดซื้อ', 'เหตุผล: ' . $pr->purchase_reason . ' กรุณาตรวจรายการและส่งขออนุมัติ');
+    }
+
     public function requestSubmitted(PurchaseRequest $pr): void
     {
         $this->toPermission($pr, 'approve purchase request', 'ใบขอซื้อรออนุมัติ', 'รอหัวหน้าคลังพิจารณา');

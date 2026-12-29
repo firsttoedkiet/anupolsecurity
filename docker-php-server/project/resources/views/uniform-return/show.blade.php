@@ -196,7 +196,37 @@
                         @endif
                     @elseif ($empAgreed === false)
                         <div class="alert alert-secondary mb-3">
-                            <strong>{{ __('พนักงานไม่ตกลงขายคืน') }}</strong> — {{ __('ส่งคืนชุดให้พนักงานเรียบร้อยแล้ว') }}
+                            <strong>{{ __('พนักงานไม่ตกลงขายคืน') }}</strong>
+                        </div>
+                    @endif
+
+                    {{-- Flow 03.2: คืนชุด -> พนักงานรับทราบ -> ปิดคำขอ --}}
+                    @if ($uniformReturn->item_return_status)
+                        <div class="wh-3way-form-box mb-3">
+                            <h6 class="fw-bold mb-2">{{ __('คืนชุดให้พนักงาน') }}: {{ __($uniformReturn->stageLabel()) }}</h6>
+                            @if ($uniformReturn->item_returned_at)
+                                <p class="small mb-2">{{ __('คลังคืนชุดเมื่อ') }} <span class="wh-num">{{ $uniformReturn->item_returned_at->format('d/m/Y H:i') }}</span> {{ $uniformReturn->item_return_note }}</p>
+                            @endif
+                            @if ($uniformReturn->item_return_ack_at)
+                                <p class="small mb-0">{{ __('พนักงานรับทราบเมื่อ') }} <span class="wh-num">{{ $uniformReturn->item_return_ack_at->format('d/m/Y H:i') }}</span></p>
+                            @endif
+                            @if ($uniformReturn->item_return_status === 'pending' && $canWarehouse && $agreesOnBehalf)
+                                <form method="POST" action="{{ route('uniform-return.return-item', $uniformReturn->id) }}">
+                                    @csrf
+                                    <label for="item_return_note" class="form-label">{{ __('หมายเหตุการคืนชุด (ถ้ามี)') }}</label>
+                                    <input type="text" class="form-control mb-3" id="item_return_note" name="item_return_note" maxlength="2000">
+                                    <button type="submit" class="btn btn-primary btn-sm">{{ __('บันทึกคืนชุดให้พนักงานแล้ว') }}</button>
+                                </form>
+                            @elseif ($uniformReturn->item_return_status === 'returned' && (!$agreesOnBehalf || ($canWarehouse && (int) $uniformReturn->item_returned_by !== (int) Auth::id())))
+                                <form method="POST" action="{{ route('uniform-return.acknowledge-return', $uniformReturn->id) }}" enctype="multipart/form-data">
+                                    @csrf
+                                    @if ($agreesOnBehalf)
+                                        <label for="item_return_proof" class="form-label">{{ __('หลักฐานที่พนักงานรับชุดคืน') }} <span class="text-danger">*</span></label>
+                                        <input type="file" class="form-control mb-3" id="item_return_proof" name="item_return_proof" accept=".jpg,.jpeg,.png,.pdf,.webp" required>
+                                    @endif
+                                    <button type="submit" class="btn btn-success btn-sm">{{ __('ได้รับชุดคืนและรับทราบเหตุผลแล้ว') }}</button>
+                                </form>
+                            @endif
                         </div>
                     @endif
 
@@ -399,7 +429,33 @@
                                     @endif
                                     <form method="POST" action="{{ route('uniform-return.finance-payout', $uniformReturn->id) }}" enctype="multipart/form-data">
                                         @csrf
+                                        @php
+                                            // รปภ. เก็บบัญชีไว้ในประวัติ รปภ. พนักงานอื่นเก็บที่บัญชีผู้ใช้
+                                            $payee = $uniformReturn->guardUser?->guards?->bank_account_number ? $uniformReturn->guardUser->guards : $uniformReturn->guardUser;
+                                        @endphp
+                                        <div class="wh-kv-grid mb-3">
+                                            <div class="wh-kv-item">
+                                                <div class="wh-kv-label">{{ __('ผู้รับเงิน') }}</div>
+                                                <div class="wh-kv-value">{{ $payee?->bank_account_holder ?: ($uniformReturn->guardUser?->name ?? '-') }}</div>
+                                            </div>
+                                            <div class="wh-kv-item">
+                                                <div class="wh-kv-label">{{ __('บัญชีรับเงิน') }}</div>
+                                                <div class="wh-kv-value wh-num">{{ $payee?->bank_account_number ? trim($payee->bank_name . ' ' . $payee->bank_account_number) : __('ยังไม่มีเลขบัญชีในประวัติพนักงาน') }}</div>
+                                            </div>
+                                            <div class="wh-kv-item">
+                                                <div class="wh-kv-label">{{ __('ยอดที่อนุมัติ') }}</div>
+                                                <div class="wh-kv-value wh-num">{{ number_format((float) $uniformReturn->credit_amount, 2) }} {{ __('บาท') }}</div>
+                                            </div>
+                                        </div>
                                         <div class="row g-3">
+                                            @if ($financeStatus !== 'payment_pending')
+                                            <div class="col-12">
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="checkbox" value="1" id="payee_checked" name="payee_checked" @checked(old('payee_checked'))>
+                                                    <label class="form-check-label" for="payee_checked">{{ __('ตรวจผู้รับเงิน บัญชี และยอดจ่ายแล้ว ข้อมูลถูกต้อง') }}</label>
+                                                </div>
+                                            </div>
+                                            @endif
                                             <div class="col-md-6">
                                                 <label for="finance_payment_info" class="form-label">{{ __('ข้อมูลการจ่ายเงิน / หมายเหตุการเงิน') }}</label>
                                                 <input type="text" class="form-control" id="finance_payment_info" name="finance_payment_info" value="{{ old('finance_payment_info', $uniformReturn->finance_payment_info) }}" placeholder="{{ __('ระบุเลขบัญชี โอนเข้าบัญชี หรือรอบจ่ายเงิน') }}">
@@ -515,11 +571,21 @@
                             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                         </div>
                         <div class="modal-body">
-                            <p class="small text-muted mb-2">{{ __('หากรับเข้าสต็อกมือสองไปแล้ว ระบบจะกลับรายการสต็อกให้อัตโนมัติ และส่งรายการกลับเพื่อแก้ไข/รออนุมัติใหม่') }}</p>
+                            <fieldset class="mb-3">
+                                <legend class="form-label fs-6">{{ __('ต้องแก้รายการหรือมูลค่าที่อนุมัติหรือไม่') }} <span class="text-danger">*</span></legend>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="return_to_sent_back" id="discrepancy_keep" value="0" required>
+                                    <label class="form-check-label" for="discrepancy_keep">{{ __('ไม่เปลี่ยน: แก้ผลต่างแล้ว ให้ตรวจนับอีกครั้ง') }}</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="return_to_sent_back" id="discrepancy_change" value="1" required>
+                                    <label class="form-check-label" for="discrepancy_change">{{ __('เปลี่ยน: กลับยอดที่รับเข้าไว้ และส่งกลับไปแก้คำขอ') }}</label>
+                                </div>
+                            </fieldset>
                             <div class="row g-3 mb-3">
                                 @include('uniform-return.partials.intake-fields', ['prefix' => 'discrepancy'])
                             </div>
-                            <label for="discrepancy_reason" class="form-label">{{ __('รายละเอียดความไม่ตรงของการตรวจนับ') }} <span class="text-danger">*</span></label>
+                            <label for="discrepancy_reason" class="form-label">{{ __('สิ่งที่ไม่ตรงและวิธีแก้') }} <span class="text-danger">*</span></label>
                             <textarea name="discrepancy_reason" id="discrepancy_reason" rows="3" class="form-control" required placeholder="{{ __('ระบุเหตุผล เช่น จำนวนจริงไม่ตรงกับที่อนุมัติ หรือสภาพชุดชำรุด') }}"></textarea>
                         </div>
                         <div class="modal-footer">

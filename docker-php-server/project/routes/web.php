@@ -459,6 +459,7 @@ Route::group(
         Route::post('stock-requisition/{id}/reject', [\App\Http\Controllers\WarehouseE2eController::class, 'rejectRequisition'])->name('stock-requisition.reject');
         Route::post('stock-requisition/{id}/disburse-partial', [\App\Http\Controllers\WarehouseE2eController::class, 'disburseRequisition'])->name('stock-requisition.disburse-partial');
         Route::post('stock-requisition/{id}/report-discrepancy', [\App\Http\Controllers\WarehouseE2eController::class, 'reportDiscrepancy'])->name('stock-requisition.report-discrepancy');
+        Route::post('stock-requisition/{id}/check-discrepancy', [\App\Http\Controllers\WarehouseE2eController::class, 'checkDiscrepancy'])->name('stock-requisition.check-discrepancy');
         Route::post('stock-requisition/{id}/resolve-discrepancy', [\App\Http\Controllers\WarehouseE2eController::class, 'resolveDiscrepancy'])->name('stock-requisition.resolve-discrepancy');
         Route::post('stock-requisition/{id}/shortage-pr', [\App\Http\Controllers\WarehouseE2eController::class, 'createShortagePr'])->name('stock-requisition.shortage-pr');
         Route::post('stock-requisition/{id}/confirm-payroll', [\App\Http\Controllers\WarehouseE2eController::class, 'confirmPayrollDeduction'])->name('stock-requisition.confirm-payroll');
@@ -478,6 +479,8 @@ Route::group(
         Route::post('uniform-return/{id}/finance-payout', [\App\Http\Controllers\WarehouseE2eController::class, 'financePayoutBuyback'])->name('uniform-return.finance-payout');
         Route::post('uniform-return/{id}/approve-buyback', [\App\Http\Controllers\WarehouseE2eController::class, 'approveBuyback'])->name('uniform-return.approve-buyback');
         Route::post('uniform-return/{id}/reject-buyback', [\App\Http\Controllers\WarehouseE2eController::class, 'rejectBuyback'])->name('uniform-return.reject-buyback');
+        Route::post('uniform-return/{id}/return-item', [\App\Http\Controllers\WarehouseE2eController::class, 'returnItemBuyback'])->name('uniform-return.return-item');
+        Route::post('uniform-return/{id}/acknowledge-return', [\App\Http\Controllers\WarehouseE2eController::class, 'acknowledgeReturnBuyback'])->name('uniform-return.acknowledge-return');
         Route::post('unit-asset-register/{id}/transfer-request', [\App\Http\Controllers\WarehouseE2eController::class, 'createAssetTransferRequest'])->name('unit-asset-register.transfer-request');
         Route::post('asset-transfer/{id}/handover', [\App\Http\Controllers\WarehouseE2eController::class, 'handOverAssetTransfer'])->name('asset-transfer.handover');
         Route::post('asset-transfer/{id}/verify-receive', [\App\Http\Controllers\WarehouseE2eController::class, 'receiveAssetTransfer'])->name('asset-transfer.verify-receive');

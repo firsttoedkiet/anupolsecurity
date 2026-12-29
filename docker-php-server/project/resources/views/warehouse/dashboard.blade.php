@@ -485,7 +485,7 @@
                                                 <td class="wh-num">{{ $sc->count_date?->format('d/m/Y') ?? '-' }}</td>
                                                 <td>
                                                     <span class="badge bg-{{ $scBadge }}">
-                                                        {{ $sc->status === 'verified' ? __('รอบันทึกบัญชีส่วนต่าง') : __(\App\Models\StockCount::$statuses[$sc->status] ?? $sc->status) }}
+                                                        {{ $sc->statusLabel() }}
                                                     </span>
                                                 </td>
                                                 <td class="text-end">

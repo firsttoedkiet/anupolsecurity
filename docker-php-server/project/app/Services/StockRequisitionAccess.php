@@ -45,8 +45,9 @@ class StockRequisitionAccess
             return $requisition->canEdit();
         }
 
-        return (int) $requisition->created_by === (int) $user->id
-            && in_array($requisition->status, ['draft', 'rejected'], true);
+        // Flow 01: ผู้ขอแก้ใบที่ไม่อนุมัติและส่งใหม่ได้ แม้คนอื่นเป็นผู้สร้างใบให้
+        return ((int) $requisition->created_by === (int) $user->id && in_array($requisition->status, ['draft', 'rejected'], true))
+            || ((int) $requisition->requester_id === (int) $user->id && $requisition->status === 'rejected');
     }
 
     public function canSubmit(User $user, StockRequisition $requisition): bool

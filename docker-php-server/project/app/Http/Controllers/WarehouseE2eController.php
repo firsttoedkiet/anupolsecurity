@@ -196,6 +196,34 @@ class WarehouseE2eController extends Controller
         }
     }
 
+    /** คลังตรวจและยืนยันรายการที่ผู้เบิกแจ้งว่าขาดหรือผิด */
+    public function checkDiscrepancy(Request $request, int $id)
+    {
+        if (!Auth::user()->can('manage stock') && !Auth::user()->can('disburse stock requisition')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $validated = $request->validate([
+            'discrepancy_type' => 'required|in:short,wrong_item,both',
+            'discrepancy_check_note' => 'required|string|max:2000',
+            'received_qty' => 'required|array',
+            'received_qty.*' => 'required|integer|min:0',
+        ]);
+        $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
+
+        try {
+            $this->reqE2e->confirmDiscrepancyCheck(
+                $req,
+                (int) Auth::id(),
+                $validated['discrepancy_type'],
+                array_map('intval', $validated['received_qty']),
+                $validated['discrepancy_check_note']
+            );
+            return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', __('บันทึกผลตรวจและแจ้งผู้เบิกแล้ว กรุณาเลือกวิธีแก้'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
     public function resolveDiscrepancy(Request $request, int $id)
     {
         if (!Auth::user()->can('manage stock') && !Auth::user()->can('disburse stock requisition')) {
@@ -538,7 +566,7 @@ class WarehouseE2eController extends Controller
             }
             $msg = $updated->employee_agreed
                 ? __('บันทึกพนักงานตกลงขายคืนแล้ว ส่งต่อรออนุมัติเครดิต')
-                : __('บันทึกพนักงานไม่ตกลงขายคืน และคืนชุดให้พนักงานแล้ว');
+                : __('บันทึกพนักงานไม่ตกลงขายคืนแล้ว รอคลังคืนชุด');
             return redirect()->route('uniform-return.show', $updated->id)->with('success', $msg);
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
@@ -624,7 +652,9 @@ class WarehouseE2eController extends Controller
                 (int) $validated['counted_qty'],
                 $validated['intake_condition']
             );
-            return redirect()->route('uniform-return.show', $updated->id)->with('success', __('บันทึกผลตรวจนับไม่ตรงและส่งกลับแก้ไขเรียบร้อยแล้ว'));
+            return redirect()->route('uniform-return.show', $updated->id)->with('success', $updated->approval_status === 'approved'
+                ? __('บันทึกผลการแก้ไขแล้ว กรุณาตรวจนับอีกครั้ง')
+                : __('บันทึกผลตรวจนับไม่ตรงและส่งกลับแก้ไขเรียบร้อยแล้ว'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
@@ -646,6 +676,12 @@ class WarehouseE2eController extends Controller
             return redirect()->back()->with('error', $validator->getMessageBag()->first())->withInput();
         }
         $return = UniformReturn::where('parent_id', parentId())->findOrFail($this->resolveId($id));
+        // Flow 03.2: การเงินตรวจผู้รับเงิน บัญชี และยอด ก่อนส่งจ่าย
+        if (in_array($request->input('action'), ['payment_pending', 'paid'], true)
+            && $return->finance_review_status !== 'payment_pending'
+            && !$request->boolean('payee_checked')) {
+            return redirect()->back()->with('error', __('กรุณาตรวจผู้รับเงิน บัญชี และยอดจ่าย แล้วติ๊กยืนยันก่อนจ่ายเงิน'))->withInput();
+        }
 
         try {
             $updated = $this->uniformReturnService->processFinancePayout(
@@ -658,6 +694,38 @@ class WarehouseE2eController extends Controller
                 $request->filled('finance_paid_amount') ? (float) $request->input('finance_paid_amount') : null
             );
             return redirect()->route('uniform-return.show', $updated->id)->with('success', __('บันทึกสถานะการจ่ายเงินคืนชุดพนักงานเรียบร้อยแล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function returnItemBuyback(Request $request, int $id)
+    {
+        if (!Auth::user()->can('manage stock')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $validated = $request->validate(['item_return_note' => 'nullable|string|max:2000']);
+        $return = UniformReturn::where('parent_id', parentId())->findOrFail($id);
+
+        try {
+            $this->uniformReturnService->returnItemToEmployee($return, (int) Auth::id(), $validated['item_return_note'] ?? null);
+            return redirect()->route('uniform-return.show', $return->id)->with('success', __('บันทึกคืนชุดแล้ว รอพนักงานรับทราบ'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function acknowledgeReturnBuyback(Request $request, int $id)
+    {
+        $request->validate(['item_return_proof' => 'nullable|file|mimes:jpg,jpeg,png,pdf,webp|max:5120']);
+        $return = UniformReturn::where('parent_id', parentId())->findOrFail($id);
+        if ((int) $return->guard_user_id !== (int) Auth::id() && !Auth::user()->can('manage stock')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        try {
+            $this->uniformReturnService->acknowledgeItemReturn($return, (int) Auth::id(), $request->file('item_return_proof'));
+            return redirect()->route('uniform-return.show', $return->id)->with('success', __('รับชุดคืนและรับทราบเหตุผลแล้ว ปิดคำขอ'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }

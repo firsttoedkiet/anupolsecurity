@@ -54,7 +54,12 @@
                         {{-- ก่อนจ่ายเว้นว่างให้คลังกรอกตามที่จัดได้จริง --}}
                         <td class="sr-text-center">{{ $isIssued ? number_format($req->issuedQtyFor($item)) : '' }}</td>
                         <td class="sr-text-center">{{ $item->unit ?? __('ชิ้น') }}</td>
-                        <td>{{ $item->remark ?? '-' }}</td>
+                        <td>
+                            {{ $item->remark ?? '-' }}
+                            @if ($req->status === 'partially_disbursed' && (int) $item->quantity > $req->issuedQtyFor($item))
+                                ({{ __('รอส่งเพิ่ม') }} {{ (int) $item->quantity - $req->issuedQtyFor($item) }})
+                            @endif
+                        </td>
                     </tr>
                 @endforeach
             </tbody>

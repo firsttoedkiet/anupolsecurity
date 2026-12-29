@@ -94,6 +94,25 @@ class PatrolSiteSurveyMobileController extends Controller
         ];
     }
 
+    /** @return list<string> */
+    private function itemNotes($items): array
+    {
+        return array_values(array_map(
+            fn ($item) => trim(($item['name'] ?? '') . ' ' . max(1, (int) ($item['quantity'] ?? 1)) . ' ' . ($item['unit'] ?? 'ชิ้น')),
+            array_filter(is_array($items) ? $items : [], fn ($item) => is_array($item) && !empty($item['name']))
+        ));
+    }
+
+    /** @param list<string> $itemNotes */
+    private function withoutItemNotes(string $notes, array $itemNotes): string
+    {
+        foreach (array_unique($itemNotes) as $itemNote) {
+            $notes = preg_replace('/(^|, )' . preg_quote($itemNote, '/') . '(?=, |$)/u', '', $notes) ?? $notes;
+        }
+
+        return trim($notes, ', ');
+    }
+
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -273,7 +292,11 @@ class PatrolSiteSurveyMobileController extends Controller
             $composedParts[] = $si->name . ' ' . $q . ' ' . $u;
         }
 
-        $manualNotes = trim((string) ($data['equipment_notes'] ?? ''));
+        // แอปส่งข้อความเดิมกลับมาด้วย จึงตัดส่วนที่ระบบเคยต่อจากรายการอุปกรณ์ออกก่อน ไม่ให้ซ้ำเมื่อส่งใหม่
+        $manualNotes = $this->withoutItemNotes(
+            trim((string) ($data['equipment_notes'] ?? '')),
+            array_merge($composedParts, $this->itemNotes($survey->equipment_items))
+        );
         $finalEquipNotes = trim(implode(', ', array_filter([
             implode(', ', $composedParts),
             $manualNotes,

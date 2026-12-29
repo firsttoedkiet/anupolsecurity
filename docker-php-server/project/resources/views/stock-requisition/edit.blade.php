@@ -129,7 +129,7 @@
                                         <select name="items[{{ $idx }}][stock_item_id]" class="form-control form-select item-select basic-select" required>
                                             <option value="">{{ __('Select') }}</option>
                                             @foreach ($stockItems as $si)
-                                                <option value="{{ $si->id }}" data-warehouse="{{ $si->warehouse_id }}" data-name="{{ $si->name }}" data-code="{{ $si->equipment_code }}" data-selling-price="{{ $si->effectiveGuardDeductPrice() }}" @if($canManageStock ?? false) data-quantity="{{ $si->quantity }}" @endif {{ $ritem->stock_item_id == $si->id ? 'selected' : '' }}>{{ $si->equipment_code }} - {{ $si->name }}@if($si->size) ({{ $si->size }})@endif</option>
+                                                <option value="{{ $si->id }}" data-warehouse="{{ $si->warehouse_id }}" data-name="{{ $si->name }}" data-code="{{ $si->equipment_code }}" data-selling-price="{{ $si->effectiveGuardDeductPrice() }}" @if($canManageStock ?? false) data-quantity="{{ $si->quantity }}" @endif @if ($ritem->stock_item_id == $si->id) data-saved="1" selected @endif>{{ $si->equipment_code }} - {{ $si->name }}@if($si->size) ({{ $si->size }})@endif</option>
                                             @endforeach
                                         </select>
                                     </td>
@@ -137,7 +137,7 @@
                                     @if ($canManageStock ?? false)
                                         <td class="text-center stock-qty">{{ $ritem->stockItem?->quantity ?? '-' }}</td>
                                     @endif
-                                    <td><input type="number" name="items[{{ $idx }}][quantity]" class="form-control qty-input" min="1" value="{{ $ritem->quantity }}" required></td>
+                                    <td><input type="number" name="items[{{ $idx }}][quantity]" class="form-control qty-input" style="min-width:80px" min="1" value="{{ $ritem->quantity }}" required></td>
                                     <td><input type="text" name="items[{{ $idx }}][unit]" class="form-control" value="{{ $ritem->unit ?? __('ชิ้น') }}" style="width:70px"></td>
                                     @php $sell = (float) ($ritem->stockItem?->effectiveGuardDeductPrice() ?? $ritem->unit_price ?? 0); @endphp
                                     <td class="selling-price">{{ number_format($sell, 2) }}</td>
@@ -181,6 +181,7 @@
         var selfOnly = {{ $selfOnly ? 'true' : 'false' }};
         var userDetails = {!! $userDetailsJson ?? '{}' !!};
         var rowIdx = {{ $req->items->count() }};
+        var savedWarehouseId = {{ (int) $req->warehouse_id }};
         var canManageStock = {{ !empty($canManageStock) ? 'true' : 'false' }};
         function initSrWarehouseRequesterSelect2() {
             if (typeof jQuery === 'undefined' || !jQuery.fn.select2) {
@@ -261,7 +262,8 @@
                         if ($o.val() === '') {
                             return;
                         }
-                        var show = !wh || $o.data('warehouse') == wh;
+                        // รายการเดิมของใบนี้อาจอยู่คลังอื่น ให้คงไว้จนกว่าจะเปลี่ยนคลัง
+                        var show = !wh || $o.data('warehouse') == wh || ($o.data('saved') && wh == savedWarehouseId);
                         $o.prop('disabled', !show);
                     });
                     if (cur) {
@@ -287,7 +289,7 @@
                 var selPh = @json(__('Select'));
                 var html='<tr class="item-row"><td class="row-num">'+(rowIdx+1)+'</td><td><select name="items['+rowIdx+'][stock_item_id]" class="form-control form-select item-select basic-select" required><option value="">'+selPh+'</option>';
                 stockItems.forEach(function(s){ html+='<option value="'+s.id+'" data-warehouse="'+s.warehouse_id+'" data-name="'+s.name+'" data-code="'+s.code+'" data-selling-price="'+(s.selling_price||0)+'"'+(canManageStock ? ' data-quantity="'+(s.quantity||0)+'"' : '')+'>'+s.code+' - '+s.name+'</option>'; });
-                html+='</select></td><td class="item-name">-</td>'+(canManageStock ? '<td class="text-center stock-qty">-</td>' : '')+'<td><input type="number" name="items['+rowIdx+'][quantity]" class="form-control qty-input" min="1" value="1" required></td><td><input type="text" name="items['+rowIdx+'][unit]" class="form-control" value="'+defaultUnit+'" style="width:70px"></td><td class="selling-price">0</td><td class="row-total">0</td>';
+                html+='</select></td><td class="item-name">-</td>'+(canManageStock ? '<td class="text-center stock-qty">-</td>' : '')+'<td><input type="number" name="items['+rowIdx+'][quantity]" class="form-control qty-input" style="min-width:80px" min="1" value="1" required></td><td><input type="text" name="items['+rowIdx+'][unit]" class="form-control" value="'+defaultUnit+'" style="width:70px"></td><td class="selling-price">0</td><td class="row-total">0</td>';
                 if (!selfOnly) {
                     var masterChecked = $('#is-payroll-deductible').length ? $('#is-payroll-deductible').is(':checked') : true;
                     html += '<td class="text-center"><input type="hidden" name="items['+rowIdx+'][is_chargeable]" value="0"><input type="checkbox" name="items['+rowIdx+'][is_chargeable]" value="1" class="form-check-input item-chargeable-cb"'+(masterChecked ? ' checked' : '')+'></td>';

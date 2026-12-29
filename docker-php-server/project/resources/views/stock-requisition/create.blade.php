@@ -142,7 +142,7 @@
                                     @if ($canManageStock ?? false)
                                         <td class="text-center stock-qty">-</td>
                                     @endif
-                                    <td><input type="number" name="items[0][quantity]" class="form-control qty-input" min="1" value="1" required></td>
+                                    <td><input type="number" name="items[0][quantity]" class="form-control qty-input" style="min-width:80px" min="1" value="1" required></td>
                                     <td><input type="text" name="items[0][unit]" class="form-control" value="{{ __('ชิ้น') }}" style="width:70px"></td>
                                     <td class="selling-price">0</td>
                                     <td class="row-total">0</td>
@@ -313,7 +313,7 @@
                     html += '<option value="'+s.id+'" data-warehouse="'+s.warehouse_id+'" data-name="'+s.name+'" data-code="'+s.code+'" data-condition="'+(s.item_condition||'new')+'" data-condition-label="'+condLabel+'" data-selling-price="'+(s.selling_price||0)+'"'+(canManageStock ? ' data-quantity="'+(s.quantity||0)+'"' : '')+'>'+s.code+' - '+s.name+' ['+condLabel+']</option>';
                 });
                 html += '</select></td><td class="item-name">-</td>' + (canManageStock ? '<td class="text-center stock-qty">-</td>' : '');
-                html += '<td><input type="number" name="items['+rowIdx+'][quantity]" class="form-control qty-input" min="1" value="1" required></td>';
+                html += '<td><input type="number" name="items['+rowIdx+'][quantity]" class="form-control qty-input" style="min-width:80px" min="1" value="1" required></td>';
                 html += '<td><input type="text" name="items['+rowIdx+'][unit]" class="form-control" value="'+defaultUnit+'" style="width:70px"></td>';
                 html += '<td class="selling-price">0</td><td class="row-total">0</td>';
                 if (!selfOnly) {

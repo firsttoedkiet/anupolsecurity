@@ -387,7 +387,10 @@ class StockRequisitionController extends Controller
             }
 
             $pid = parentId();
-            $itemError = $this->validateWarehouseItemsExist($request->items, (int) $request->warehouse_id, (int) $pid);
+            // ใบเบิกเปิดหน่วยงานมีของจากหลายคลังได้ จึงคงรายการเดิมไว้เมื่อไม่ได้เปลี่ยนคลัง
+            $savedItemIds = (int) $request->warehouse_id === (int) $req->warehouse_id ? $req->items()->pluck('stock_item_id')->all() : [];
+            $newItems = array_filter($request->items, fn ($row) => !in_array((int) $row['stock_item_id'], array_map('intval', $savedItemIds), true));
+            $itemError = $this->validateWarehouseItemsExist($newItems, (int) $request->warehouse_id, (int) $pid);
             if ($itemError) {
                 return redirect()->back()->with('error', $itemError);
             }

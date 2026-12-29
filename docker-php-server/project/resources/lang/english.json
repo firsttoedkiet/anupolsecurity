@@ -8699,5 +8699,16 @@
     "รับเข้าคลัง (ภายนอก/ปรับเพิ่ม)": "External / Stock In",
     "เบิกใช้งาน/จ่ายออก": "Issued / Disbursed",
     "ใบขอซื้อนี้ออกใบสั่งซื้อครบแล้ว สั่งซ้ำไม่ได้": "This purchase request is already fully ordered and cannot be ordered again.",
-    "รายการ :item เกินจำนวนที่ยังสั่งได้จากใบขอซื้อนี้": "Item :item exceeds the quantity still available to order from this purchase request."
+    "รายการ :item เกินจำนวนที่ยังสั่งได้จากใบขอซื้อนี้": "Item :item exceeds the quantity still available to order from this purchase request.",
+    "ฝ่ายจัดซื้อ (Procurement)": "Purchasing",
+    "สรุปงานจัดซื้อ — ใบขอซื้อ/ใบสั่งซื้อ": "Purchasing summary: purchase requests and orders",
+    "ติดตามเอกสารรอเซ็น/รอส่ง และรายการที่ยังไม่ปิดรอบ": "Track documents waiting to be signed or sent, and items not yet closed",
+    "ใบขอซื้อแบบร่าง": "Draft purchase requests",
+    "ใบขอซื้อรอเซ็น/ส่งแล้ว": "Purchase requests waiting or sent",
+    "ใบสั่งซื้อแบบร่าง": "Draft purchase orders",
+    "ใบสั่งซื้อรอเซ็น/ส่งแล้ว": "Purchase orders waiting or sent",
+    "เอกสารจัดซื้อค้างดำเนินการล่าสุด": "Latest open purchasing documents",
+    "ไม่มีใบขอซื้อ/ใบสั่งซื้อค้างในขณะนี้": "No open purchase requests or orders",
+    "ดูใบขอซื้อทั้งหมด": "View all purchase requests",
+    "ใบขอซื้อ": "Purchase request"
 }

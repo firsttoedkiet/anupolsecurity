@@ -241,6 +241,11 @@ class HomeController extends Controller
             return 'finance';
         }
 
+        // เจ้าหน้าที่และหัวหน้าคลังมีสิทธิ์จัดซื้อด้วย จึงต้องแยกออกก่อนฝ่ายจัดซื้อ
+        if (app(\App\Services\StockRequisitionAccess::class)->canDisburse($user)) {
+            return 'warehouse';
+        }
+
         // TOR SYS-13: function ระดับจัดซื้อ — เดิมใช้หน้าเดียวกับ finance/warehouse
         if ($user->can('manage purchase request') || $user->can('manage purchase order') || $uType === 'procurement') {
             return 'procurement';

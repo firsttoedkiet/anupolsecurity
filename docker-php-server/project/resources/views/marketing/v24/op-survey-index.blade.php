@@ -336,12 +336,14 @@
                                                 </td>
                                                 <td>
                                                     @if ($linkedEqu && $linkedEqu->isContractDraft())
-                                                        <span class="mkt-pill mkt-pill-warning mb-1">{{ __('ร่างรอตรวจ') }} {{ $linkedEqu->requisition_no }}</span>
-                                                        @if ($isOpOrAdmin)
-                                                            <a href="{{ route('operations.v24.contract.work.equipment', $c->id) }}" class="btn btn-sm btn-warning text-dark fw-semibold w-100">
-                                                                <i class="ti ti-edit me-1"></i>{{ __('ตรวจและส่งร่างใบเบิก') }}
-                                                            </a>
-                                                        @endif
+                                                        <div class="d-flex flex-column align-items-start gap-1">
+                                                            <span class="mkt-pill mkt-pill-warning text-wrap">{{ __('ร่างรอตรวจ') }} {{ $linkedEqu->requisition_no }}</span>
+                                                            @if ($isOpOrAdmin)
+                                                                <a href="{{ route('operations.v24.contract.work.equipment', $c->id) }}" class="btn btn-sm btn-warning text-dark fw-semibold w-100">
+                                                                    <i class="ti ti-edit me-1"></i>{{ __('ตรวจและส่งร่างใบเบิก') }}
+                                                                </a>
+                                                            @endif
+                                                        </div>
                                                     @elseif ($linkedEqu)
                                                         <div class="d-flex flex-column align-items-start gap-1">
                                                             <span class="mkt-pill mkt-pill-success">

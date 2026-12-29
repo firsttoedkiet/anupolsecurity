@@ -14,7 +14,7 @@
         $dashboardMode = $result['dashboardMode'] ?? 'default';
         $showCompanyOverview = !empty($result['showCompanyOverview']);
         $showScheduleCalendar = !empty($result['showScheduleCalendar']);
-        $isRoleDedicated = in_array($dashboardMode, ['patrol', 'marketing', 'mk_manager', 'operations', 'hr', 'finance', 'warehouse'], true);
+        $isRoleDedicated = in_array($dashboardMode, ['patrol', 'marketing', 'mk_manager', 'operations', 'hr', 'finance', 'warehouse', 'procurement'], true);
     @endphp
     <div class="row">
         @if (auth()->user()->type == 'security guard')

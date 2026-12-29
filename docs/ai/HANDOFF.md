@@ -4,6 +4,15 @@
 
 ## รายการล่าสุด
 
+### 2026-12-29 — แก้ 4 จุดที่พบตอนทดสอบการตลาดทั้งสายงานบน Dev
+
+- **สถานะ** ไม่มี migration ขึ้น Dev พร้อม commit นี้ ยังไม่ขึ้น Production
+- **แดชบอร์ดคลังและจัดซื้อ** บัญชีคลังที่มีสิทธิ์จัดซื้อถูกจัดเป็นฝ่ายจัดซื้อ และหน้าแดชบอร์ดไม่แสดงส่วนของฝ่ายจัดซื้อ ทั้งสองฝ่ายจึงเห็นการ์ดเป็นศูนย์ [HomeController](../../docker-php-server/project/app/Http/Controllers/HomeController.php) ให้ผู้ที่จ่ายของได้ตาม `StockRequisitionAccess::canDisburse()` เป็นฝ่ายคลังก่อน และ [dashboard](../../docker-php-server/project/resources/views/dashboard/index.blade.php) รองรับแบบ `procurement` แล้ว
+- **ศูนย์งานฝ่ายปฏิบัติการ** ปุ่มตรวจและส่งร่างใบเบิกใน [op-survey-index](../../docker-php-server/project/resources/views/marketing/v24/op-survey-index.blade.php) ไม่ถูกปุ่มข้างเคียงบัง
+- **ส่งผลสำรวจซ้ำจากแอปมือถือ** แอปส่งข้อความอุปกรณ์เดิมกลับมา [PatrolSiteSurveyMobileController](../../docker-php-server/project/app/Http/Controllers/Api/PatrolSiteSurveyMobileController.php) จึงตัดส่วนที่ระบบสร้างจากรายการอุปกรณ์ออกก่อนต่อใหม่ ไม่ต้อง build แอป
+- **แก้ไขใบเบิกที่มีของจากหลายคลัง** [หน้าแก้ไข](../../docker-php-server/project/resources/views/stock-requisition/edit.blade.php) คงรายการเดิมไว้จนกว่าจะเปลี่ยนคลัง และการบันทึกรับรายการเดิมที่อยู่คลังอื่น ของที่เพิ่มใหม่ยังต้องอยู่ในคลังที่เลือก ช่องจำนวนกว้างขึ้นทั้งหน้าสร้างและแก้ไข
+- **การตรวจสอบ** ชุดการตลาด สายตรวจ คลัง แดชบอร์ด ลายเซ็น และ Thai PDF ผ่านในเครื่อง 335 เทสต์ เทสต์ใหม่อยู่ใน [DashboardAndRequisitionFollowUpTest](../../docker-php-server/project/tests/Feature/DashboardAndRequisitionFollowUpTest.php)
+
 ### 2026-12-29 — กันออกใบสั่งซื้อซ้ำจากใบขอซื้อเดิม
 
 - **เหตุผล** ใบขอซื้อที่รับของครบและปิดแล้วยังออกใบสั่งซื้อเต็มจำนวนได้อีก

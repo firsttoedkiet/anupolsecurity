@@ -55,6 +55,40 @@
     }
     .pc-sidebar #pc-navbar-menu-filter::placeholder,
     .pc-sidebar .pc-sidebar-search { color: #bdcee2; }
+    nav.pc-sidebar .navbar-wrapper {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+    }
+    nav.pc-sidebar .navbar-content { flex: 1 1 0; min-height: 0; overflow: hidden; }
+    nav.pc-sidebar .navbar-content:not([data-simplebar]) { overflow-y: auto; }
+    .pc-sidebar .menu-footer {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
+        border-top: 1px solid #ffffff24;
+        color: #c3d4e8;
+        font-size: 13px;
+    }
+    .pc-sidebar .menu-footer button {
+        margin-inline-start: auto;
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        border: 0;
+        border-radius: 9px;
+        color: inherit;
+        background: transparent;
+    }
+    .pc-sidebar .menu-footer button:is(:hover, :focus-visible) {
+        color: #fff;
+        background: #315990;
+    }
     .pc-sidebar-menu-caption-search .pc-sidebar-caption-row { align-items: center; }
     #pc-navbar-menu-filter { font-size: 0.8125rem; }
     #pc-navbar li.pc-item.menu-filter-hide { display: none !important; }
@@ -1761,10 +1795,35 @@
                 <div class="badge theme-version badge rounded-pill bg-light text-dark f-12"></div>
             </div>
         </div>
+        <div class="menu-footer">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+                <path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z M8 12l3 3 5-6"/>
+            </svg>
+            Anupol Security
+            <button type="button" id="sidebar-fold" aria-label="พับเมนูด้านข้าง" title="พับเมนูด้านข้าง">
+                <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+                    <rect x="2" y="3" width="20" height="18" rx="2"/>
+                    <path d="M9 3v18m7-12-3 3 3 3"/>
+                </svg>
+            </button>
+        </div>
     </div>
 </nav>
 <script>
 (function () {
+    document.getElementById('sidebar-fold').addEventListener('click', function () {
+        var mobile = window.matchMedia('(max-width: 1024px)').matches;
+        var toggle = document.getElementById(mobile ? 'mobile-collapse' : 'sidebar-hide');
+        var sidebar = this.closest('.pc-sidebar');
+        if (mobile) {
+            var overlay = sidebar.querySelector('.pc-menu-overlay');
+            if (overlay) overlay.click();
+            else sidebar.classList.remove('mob-sidebar-active');
+        } else {
+            sidebar.classList.add('pc-sidebar-hide');
+        }
+        if (toggle) toggle.focus({ preventScroll: true });
+    });
     var nav = document.getElementById('pc-navbar');
     var input = document.getElementById('pc-navbar-menu-filter');
     if (!nav || !input) {

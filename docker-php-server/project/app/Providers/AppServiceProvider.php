@@ -46,5 +46,8 @@ class AppServiceProvider extends ServiceProvider
         }
 
         View::composer('admin.menu', SidebarMenuComposer::class);
+
+        // TOR SYS-12: เก็บเวอร์ชันไฟล์แนบอัตโนมัติเมื่อมีการแทนที่ไฟล์
+        \App\Support\DocumentFileHistory::register();
     }
 }

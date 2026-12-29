@@ -287,6 +287,8 @@ Route::group(
         Route::get('logged/model-audits/{id}', [\App\Http\Controllers\ModelAuditController::class, 'show'])->where('id', '[0-9]+')->name('model-audits.show');
         Route::get('documents', [\App\Http\Controllers\DocumentCenterController::class, 'index'])->name('documents.index');
         Route::get('documents/file', [\App\Http\Controllers\DocumentCenterController::class, 'download'])->middleware('signed')->name('documents.download');
+        Route::get('documents/history', [\App\Http\Controllers\DocumentCenterController::class, 'history'])->middleware('signed')->name('documents.history');
+        Route::get('documents/version', [\App\Http\Controllers\DocumentCenterController::class, 'versionDownload'])->middleware('signed')->name('documents.version-download');
 
         //-------------------------------Plan Payment-------------------------------------------
         Route::post('subscription/{id}/bank-transfer', [PaymentController::class, 'subscriptionBankTransfer'])->name('subscription.bank.transfer');

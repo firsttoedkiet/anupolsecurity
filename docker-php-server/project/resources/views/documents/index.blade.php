@@ -67,6 +67,8 @@
                                                 <a href="{{ signedDownloadUrl('documents.download', ['e' => $row['module'], 'r' => $row['record_id'], 'f' => $row['file_col']]) }}"
                                                     class="btn btn-sm btn-outline-primary">{{ __('Download') }}</a>
                                             @endif
+                                            <a href="{{ signedDownloadUrl('documents.history', ['e' => $row['module'], 'r' => $row['record_id'], 'f' => $row['file_col']]) }}"
+                                                class="btn btn-sm btn-outline-secondary">{{ __('History') }}</a>
                                         </td>
                                     </tr>
                                 @empty

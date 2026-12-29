@@ -67,7 +67,7 @@ class GeneralSettingsController extends Controller
         $parentId = parentId();
         $fillable = (new GeneralSetting)->getFillable();
         // คอลัมน์ JSON catalog ตั้งตรงไม่ได้ — ให้ผ่าน *_rows ด้านล่างเท่านั้น (กัน POST ค่ามั่วเข้า DB)
-        $catalogKeys = ['leave_types', 'banks', 'document_types', 'holidays', 'holiday_work_positions', 'account_types', 'payment_methods', 'line_alert_levels'];
+        $catalogKeys = ['leave_types', 'banks', 'document_types', 'holidays', 'holiday_work_positions', 'account_types', 'payment_methods', 'work_days', 'work_hours', 'line_alert_levels'];
         $data = [];
         foreach ($fillable as $key) {
             if ($key === 'parent_id' || in_array($key, $catalogKeys, true)) {
@@ -137,6 +137,16 @@ class GeneralSettingsController extends Controller
             $rows = $request->input('payment_methods_rows');
             $clean = \App\Support\PaymentMethodCatalog::normalizeRows(is_array($rows) ? $rows : []);
             $data['payment_methods'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
+        }
+
+        // TOR SYS-17: วัน/เวลาทำงานกลาง (ใบเสนอราคา + สัญญาจ้าง) — list of strings, ล้าง = คืน default
+        if ($request->has('work_days_rows')) {
+            $clean = \App\Support\WorkScheduleCatalog::normalizeList((array) $request->input('work_days_rows'));
+            $data['work_days'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
+        }
+        if ($request->has('work_hours_rows')) {
+            $clean = \App\Support\WorkScheduleCatalog::normalizeList((array) $request->input('work_hours_rows'));
+            $data['work_hours'] = $clean !== [] ? json_encode($clean, JSON_UNESCAPED_UNICODE) : null;
         }
 
         // TOR SYS-05: รายการวันหยุด — ล้างทั้งหมด = ไม่มีวันหยุดตั้งไว้

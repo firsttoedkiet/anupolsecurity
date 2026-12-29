@@ -4,6 +4,14 @@
 
 ## รายการล่าสุด
 
+### 2026-12-29 — SYS-17 ต่อ 2: "วัน-เวลาทำงาน" ใบเสนอราคา/สัญญาจ้าง เป็น catalog กลาง (list of strings)
+
+- **สถานะ** โค้ด+migration+เทสต์เสร็จบน branch `development` ยังไม่ขึ้น Dev/Production (deploy ต้องรัน `php artisan migrate` — เพิ่ม `general_settings.work_days`, `general_settings.work_hours`)
+- **เหตุผล** ต่อจากชิ้นวิธีชำระเงิน — รายการวัน/เวลาทำงานที่ hardcode ใน helper ถูกใช้ทั้งใบเสนอราคาและสัญญาจ้าง จึงย้ายขึ้นมาแก้ไขเองได้
+- **จุดในโค้ด** [WorkScheduleCatalog](../../docker-php-server/project/app/Support/WorkScheduleCatalog.php) ต่างจาก catalog อื่นเพราะเก็บเป็น **JSON list of strings** (ค่าที่เลือกถูกเขียนลงเอกสารเป็นตัวอักษรตรง ๆ ไม่มี slug → ไม่ต้อง migrate ข้อมูลเก่า และเอกสารเก่ายังแสดงค่าเดิมได้) — default = ค่าเดิมทั้งชุด, `__other__` (ตัวเลือกกรอกเอง) ระบบเติมให้อัตโนมัติ, ตัดซ้ำ/ว่าง/ยาวเกิน 60, สูงสุด 15 รายการ · `quotationWorkingDayOptions()`/`quotationWorkingHoursOptions()` ใน [helper.php](../../docker-php-server/project/app/Helper/helper.php) อ่านจาก catalog แล้ว ทุกหน้าจอ (create/edit ใบเสนอราคา + ฟอร์มสัญญาจ้าง) ใช้ค่าใหม่ทันทีโดยไม่ต้องแก้ controller · การ์ด "วัน-เวลาทำงานตั้งเอง" ใน general-settings ใช้ handler `work_days_rows`/`work_hours_rows` + blacklisted และขยาย JS `data-row-template` ให้รองรับประเภท textlist (ปุ่มเพิ่มแถวไม่ต้อง hardcode name อีกต่อไป)
+- **การตรวจสอบ** [WorkScheduleCatalogTest](../../docker-php-server/project/tests/Feature/WorkScheduleCatalogTest.php) 6 เทสต์ผ่าน (default, แก้จากหน้าจอแล้วฟอร์มตาม+ล้างของเสีย, ล้าง=คืน default, JSON พังไม่ทำให้หน้าพัง, POST ตรงถูกบล็อก, cap 15) · ชุด regression `(Quotation|Contract|ThaiPdf|FormReference|PaymentMethodCatalog|WorkScheduleCatalog|ListSearchSort)` 39 เคสผ่านหมด · `php -l` + `view:cache` ผ่าน
+- **ทำต่อ** ชิ้นที่เหลือตามผลสำรวจ: purposes/delivery ของใบขอเบิกอุปกรณ์ (ระวัง — ทีมอีกสายกำลังทำ Flow 01 ที่ไฟล์เดียวกัน ให้อัปเดต branch ก่อนลงมือ), deal stage/lead channel การตลาด, place types หน้าสำรวจ
+
 ### 2026-12-29 — SYS-17 ต่อ: ย้าย "วิธีชำระเงิน" จาก hardcode เป็น catalog กลาง (ชิ้นแรกของสายคลัง/การตลาด)
 
 - **สถานะ** โค้ด+migration+เทสต์เสร็จบน branch `development` ยังไม่ขึ้น Dev/Production (deploy ต้องรัน `php artisan migrate` — เพิ่มคอลัมน์ `general_settings.payment_methods`)

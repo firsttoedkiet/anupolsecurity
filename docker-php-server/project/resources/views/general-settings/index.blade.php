@@ -356,7 +356,7 @@
                         @endforeach
                     </div>
                     <button type="button" class="btn btn-outline-secondary btn-sm" data-catalog-add="bank-rows"
-                        data-row-template='{"name":"banks_rows"}'>
+                        data-row-template='{"name":"banks_rows","maxlength":80}'>
                         <i class="ti ti-plus align-text-bottom"></i> {{ __('เพิ่มธนาคาร') }}
                     </button>
                 </div>
@@ -448,6 +448,53 @@
         </div>
 
         <div class="col-sm-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5>{{ __('วัน-เวลาทำงานตั้งเอง (Work Schedule)') }}</h5>
+                    <small class="text-muted">{{ __('ใช้กับรายการในใบเสนอราคาและสัญญาจ้าง — เพิ่ม-ลบได้สูงสุด 15 รายการต่อชุด (ชื่อที่เลือกจะถูกเก็บลงเอกสารตรง ๆ); ล้างทั้งหมด = คืนค่าเริ่มต้น และตัวเลือก "อื่น ๆ" มีเสมอ') }}</small>
+                </div>
+                <div class="card-body">
+                    @php
+                        $workDayNames = json_decode((string) ($settings['work_days'] ?? ''), true);
+                        if (! is_array($workDayNames) || $workDayNames === []) {
+                            $workDayNames = \App\Support\WorkScheduleCatalog::DEFAULT_DAYS;
+                        }
+                        $workHourNames = json_decode((string) ($settings['work_hours'] ?? ''), true);
+                        if (! is_array($workHourNames) || $workHourNames === []) {
+                            $workHourNames = \App\Support\WorkScheduleCatalog::DEFAULT_HOURS;
+                        }
+                    @endphp
+                    <h6>{{ __('วันทำงาน') }}</h6>
+                    <div id="work-day-rows" class="row">
+                        @foreach ($workDayNames as $workDayName)
+                            <div class="col-md-6 mb-2 catalog-row d-flex gap-2">
+                                <input type="text" name="work_days_rows[]" value="{{ $workDayName }}" class="form-control" maxlength="60">
+                                <button type="button" class="btn btn-outline-danger btn-sm catalog-remove flex-shrink-0">{{ __('ลบ') }}</button>
+                            </div>
+                        @endforeach
+                    </div>
+                    <button type="button" class="btn btn-outline-secondary btn-sm mb-3" data-catalog-add="work-day-rows"
+                        data-row-template='{"name":"work_days_rows","type":"textlist","maxlength":60}'>
+                        <i class="ti ti-plus align-text-bottom"></i> {{ __('เพิ่มวันทำงาน') }}
+                    </button>
+                    <h6>{{ __('เวลาทำงาน') }}</h6>
+                    <div id="work-hour-rows" class="row">
+                        @foreach ($workHourNames as $workHourName)
+                            <div class="col-md-6 mb-2 catalog-row d-flex gap-2">
+                                <input type="text" name="work_hours_rows[]" value="{{ $workHourName }}" class="form-control" maxlength="60">
+                                <button type="button" class="btn btn-outline-danger btn-sm catalog-remove flex-shrink-0">{{ __('ลบ') }}</button>
+                            </div>
+                        @endforeach
+                    </div>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-catalog-add="work-hour-rows"
+                        data-row-template='{"name":"work_hours_rows","type":"textlist","maxlength":60}'>
+                        <i class="ti ti-plus align-text-bottom"></i> {{ __('เพิ่มเวลาทำงาน') }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-12">
             <div class="text-end">
                 {{ Form::submit(__('Save'), ['class' => 'btn btn-secondary btn-rounded']) }}
             </div>
@@ -485,9 +532,9 @@
                     var idx = parseInt(container.getAttribute('data-next-idx') || container.children.length, 10) || 0;
                     container.setAttribute('data-next-idx', idx + 1);
                     var row = document.createElement('div');
-                    if (tpl.name === 'banks_rows') {
+                    if (tpl.name === 'banks_rows' || tpl.type === 'textlist') {
                         row.className = 'col-md-6 mb-2 catalog-row d-flex gap-2';
-                        row.innerHTML = '<input type="text" name="banks_rows[]" class="form-control" maxlength="80">'
+                        row.innerHTML = '<input type="text" name="' + tpl.name + '[]" class="form-control" maxlength="' + (tpl.maxlength || 60) + '">'
                             + '<button type="button" class="btn btn-outline-danger btn-sm catalog-remove flex-shrink-0">{{ __('ลบ') }}</button>';
                     } else if (tpl.type === 'holiday') {
                         row.className = 'row g-2 mb-2 catalog-row';

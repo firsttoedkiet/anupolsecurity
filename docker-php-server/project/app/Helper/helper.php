@@ -1428,24 +1428,16 @@ if (!function_exists('getQuotationPrefix')) {
 if (!function_exists('quotationWorkingDayOptions')) {
     function quotationWorkingDayOptions()
     {
-        return [
-            'จันทร์ - ศุกร์' => 'จันทร์ - ศุกร์',
-            'จันทร์ - อาทิตย์' => 'จันทร์ - อาทิตย์',
-            'ตามตารางที่ตกลง' => 'ตามตารางที่ตกลง',
-            '__other__' => __('Other'),
-        ];
+        // TOR SYS-17: อ่านจาก catalog กลางของ tenant (ว่าง/พัง = ค่า default เดิม)
+        return \App\Support\WorkScheduleCatalog::selectOptions(\App\Support\WorkScheduleCatalog::days());
     }
 }
 
 if (!function_exists('quotationWorkingHoursOptions')) {
     function quotationWorkingHoursOptions()
     {
-        return [
-            '07.00-19.00 น.' => '07.00-19.00 น.',
-            '19.00-07.00 น.' => '19.00-07.00 น.',
-            '07.00-19.00 น. และ 19.00-07.00 น.' => '07.00-19.00 น. และ 19.00-07.00 น.',
-            '__other__' => __('Other'),
-        ];
+        // TOR SYS-17: อ่านจาก catalog กลางของ tenant (ว่าง/พัง = ค่า default เดิม)
+        return \App\Support\WorkScheduleCatalog::selectOptions(\App\Support\WorkScheduleCatalog::hours());
     }
 }
 

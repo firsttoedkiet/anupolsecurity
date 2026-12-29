@@ -42,6 +42,8 @@ class GeneralSetting extends Model
         'line_alert_levels',
         'account_types',
         'payment_methods',
+        'work_days',
+        'work_hours',
     ];
 
     protected $casts = [
@@ -104,6 +106,8 @@ class GeneralSetting extends Model
             'line_alert_levels' => null,
             'account_types' => null,
             'payment_methods' => null,
+            'work_days' => null,
+            'work_hours' => null,
         ];
     }
 }

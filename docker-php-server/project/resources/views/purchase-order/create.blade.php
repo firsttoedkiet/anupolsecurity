@@ -38,7 +38,7 @@
                         </div>
                         <div class="form-group col-md-6">
                             {{ Form::label('order_date', __('วันที่'), ['class' => 'form-label']) }}
-                            {{ Form::date('order_date', $pr->request_date ?? date('Y-m-d'), ['class' => 'form-control', 'required' => true]) }}
+                            {{ Form::date('order_date', date('Y-m-d'), ['class' => 'form-control', 'required' => true]) }}
                         </div>
                         @unless ($pr)
                         {{-- เปิดฟอร์มโดยไม่มี PR ได้เฉพาะ PO ฉุกเฉิน --}}

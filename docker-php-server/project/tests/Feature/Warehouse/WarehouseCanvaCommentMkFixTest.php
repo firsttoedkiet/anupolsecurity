@@ -395,6 +395,20 @@ class WarehouseCanvaCommentMkFixTest extends TestCase
         $this->assertGreaterThanOrEqual(1, $cards->firstWhere('label', __('ใบสั่งซื้อรอส่งผู้ขาย'))['value']);
     }
 
+    public function test_new_order_is_dated_today_and_pending_order_names_the_head(): void
+    {
+        $staff = $this->staff();
+        $pr = $this->purchaseRequest($staff, 'submitted');
+        $pr->forceFill(['request_date' => now()->subDays(9)->toDateString()])->save();
+        $html = $this->actingAs($staff)->get(route('purchase-order.create', ['from_pr' => encrypt($pr->id)]))->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/<input[^>]*name="order_date"[^>]*>/', $html, $input));
+        $this->assertStringContainsString('value="' . date('Y-m-d') . '"', $input[0]);
+
+        $po = $this->purchaseOrder($staff, 'pending');
+        $this->get(route('purchase-order.show', encrypt($po->id)))->assertOk()
+            ->assertSee(__('รอหัวหน้าคลังอนุมัติ'))->assertDontSee(__('รอเอกสารที่เซ็นแล้ว'));
+    }
+
     // ==================== หน้า 34 ====================
 
     public function test_quantities_are_shown_and_accepted_as_whole_numbers(): void

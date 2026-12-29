@@ -80,7 +80,7 @@ class PurchaseOrder extends Model
 
     public static $statuses = [
         'draft' => 'แบบร่าง',
-        'pending' => 'รอเอกสารที่เซ็นแล้ว',
+        'pending' => 'รอหัวหน้าคลังอนุมัติ',
         'pending_executive_approval' => 'รอผู้บริหารอนุมัติ',
         'approved' => 'อนุมัติแล้ว (รอคลังส่งผู้ขาย)',
         'emergency_pending_approval' => 'รอการอนุมัติย้อนหลัง',

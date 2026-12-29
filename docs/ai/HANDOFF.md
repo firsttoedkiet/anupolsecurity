@@ -4,6 +4,13 @@
 
 ## รายการล่าสุด
 
+### 2026-12-29 — หน้าแรก: เปิดใบวางบิลและใบเบิกจากรายการล่าสุดแล้ว error 500
+
+- **สถานะ** แก้แล้ว ไม่มี migration ขึ้น Dev พร้อม commit นี้ ยังไม่ขึ้น Production
+- **เหตุผล** [HomeController](../../docker-php-server/project/app/Http/Controllers/HomeController.php) ส่ง id ดิบไปที่ `invoice-new.show` (ฝ่ายการเงิน) และ `stock-requisition.show` (ฝ่ายคลัง) แต่หน้าปลายทางถอดรหัส id จึงขึ้น `The payload is invalid` ตอนนี้ส่ง id ที่เข้ารหัส
+- **การตรวจสอบ** [DashboardListLinkTest](../../docker-php-server/project/tests/Feature/DashboardListLinkTest.php) เปิดลิงก์จากหน้าแรกของทั้งสองฝ่าย ล้มกับโค้ดเดิมและผ่านกับโค้ดใหม่
+- **ทำต่อ** ลิงก์เก่าที่คัดลอกหรือบุ๊กมาร์กแบบ id ดิบยังเปิดไม่ได้ ให้เข้าจากหน้าแรกหรือหน้ารายการ
+
 ### 2026-12-29 — แก้เมนูเลื่อนไม่ถึงรายการท้าย
 
 - [เมนูเว็บ](../../docker-php-server/project/resources/views/admin/menu.blade.php) บังคับให้กรอบเมนูใช้ flex แม้ธีมกำหนดทับ ให้ SimpleBar เลื่อนแนวตั้งในพื้นที่ที่เหลือและแยกการเลื่อนออกจากหน้าหลัก

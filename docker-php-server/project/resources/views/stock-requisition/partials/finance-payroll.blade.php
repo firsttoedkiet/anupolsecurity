@@ -31,7 +31,8 @@
                         <tr>
                             <th>{{ __('รายการที่คิดเงิน') }}</th>
                             <th class="text-end">{{ __('จำนวนที่จ่ายจริง') }}</th>
-                            <th class="text-end">{{ __('ราคาต่อหน่วย') }}</th>
+                            <th class="text-end">{{ __('ต้นทุนต่อหน่วย') }}</th>
+                            <th class="text-end">{{ __('ราคาที่คิดกับพนักงาน') }}</th>
                             <th class="text-end">{{ __('ยอดหัก') }}</th>
                         </tr>
                     </thead>
@@ -45,6 +46,7 @@
                                         <div class="small text-danger">{{ __('ไม่ได้รับ') }} {{ number_format((int) $i->shortage_qty) }}</div>
                                     @endif
                                 </td>
+                                <td class="text-end wh-num">{{ priceFormat((float) ($i->unit_cost_snapshot ?: ($i->stockItem?->unit_price ?? 0))) }}</td>
                                 <td class="text-end wh-num">{{ priceFormat($i->unit_price) }}</td>
                                 <td class="text-end wh-num">{{ priceFormat($req->chargeableQtyFor($i) * (float) $i->unit_price) }}</td>
                             </tr>
@@ -52,21 +54,21 @@
                     </tbody>
                     <tfoot>
                         <tr>
-                            <th colspan="3" class="text-end">{{ __('ยอดรวมหักเงินเดือน') }}</th>
+                            <th colspan="4" class="text-end">{{ __('ยอดรวมหักเงินเดือน') }}</th>
                             <th class="text-end wh-num">{{ priceFormat($payrollReview['amount']) }}</th>
                         </tr>
                         @if ($payrollReview['deducted'] > 0)
                             <tr>
-                                <td colspan="3" class="text-end">{{ __('หักไปแล้วในรอบก่อน') }}</td>
+                                <td colspan="4" class="text-end">{{ __('หักไปแล้วในรอบก่อน') }}</td>
                                 <td class="text-end wh-num">{{ priceFormat($payrollReview['deducted']) }}</td>
                             </tr>
                         @endif
                         <tr>
-                            <td colspan="3" class="text-end">{{ __('ต้นทุน') }}</td>
+                            <td colspan="4" class="text-end">{{ __('ต้นทุน') }}</td>
                             <td class="text-end wh-num">{{ priceFormat($payrollReview['cost']) }}</td>
                         </tr>
                         <tr>
-                            <td colspan="3" class="text-end">{{ __('กำไรโดยประมาณ') }}</td>
+                            <td colspan="4" class="text-end">{{ __('กำไรโดยประมาณ') }}</td>
                             <td class="text-end wh-num">{{ priceFormat($payrollReview['profit']) }}</td>
                         </tr>
                     </tfoot>

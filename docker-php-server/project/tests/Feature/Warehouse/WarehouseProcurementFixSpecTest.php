@@ -531,6 +531,7 @@ class WarehouseProcurementFixSpecTest extends TestCase
 
         $this->actingAs($finance)->get($show)->assertOk()
             ->assertSee('ฝ่ายการเงิน: ตรวจสอบและยืนยันยอดหักเงินเดือน')->assertSee('ยืนยันผลหักเงินเดือนส่งกลับระบบ')
+            ->assertSeeInOrder(['ต้นทุนต่อหน่วย', 'ราคาที่คิดกับพนักงาน', priceFormat(100), priceFormat(250), 'กำไรโดยประมาณ', priceFormat(300)])
             ->assertSee('value="' . now()->format('Y-m') . '"', false);
         $this->get(route('stock-requisition.index', ['status' => 'awaiting_finance']))->assertOk()->assertSee($req->requisition_no);
         $this->assertTrue(app(WarehouseDashboardService::class)->getDashboardData($finance, 1)['flow01_queues']->contains('id', $req->id));

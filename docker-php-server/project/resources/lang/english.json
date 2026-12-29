@@ -8692,5 +8692,7 @@
     "ถ้ารอบเงินเดือนที่เลือกออกไปแล้ว ระบบจะเลื่อนไปรอบถัดไป": "If the selected payroll period has already been issued, the deduction moves to the next one.",
     "ใบเบิกนี้แจ้งของไม่ครบอยู่ การเงินตรวจยอดได้หลังคลังแก้ไขเสร็จ": "A shortage has been reported on this requisition. Finance can check the amount after the warehouse resolves it.",
     "ตรวจยอดหักเงินเดือนใบเบิก": "Check Requisition Payroll Deductions",
-    "เฉพาะผู้ขอเบิกเท่านั้นที่ยืนยันรับหรือแจ้งปัญหาการรับสินค้าได้": "Only the requester can confirm receipt or report a problem with the items"
+    "เฉพาะผู้ขอเบิกเท่านั้นที่ยืนยันรับหรือแจ้งปัญหาการรับสินค้าได้": "Only the requester can confirm receipt or report a problem with the items",
+    "ต้นทุนต่อหน่วย": "Unit cost",
+    "ราคาที่คิดกับพนักงาน": "Price charged to employee"
 }

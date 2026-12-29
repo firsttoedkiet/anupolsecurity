@@ -160,6 +160,7 @@
     @push('script-page')
     <script>
         var stockItems = {!! $stockItemsJson !!};
+        var selfOnly = {{ $selfOnly ? 'true' : 'false' }};
         var userDetails = {!! $userDetailsJson ?? '{}' !!};
         var rowIdx = {{ $req->items->count() }};
         var canManageStock = {{ !empty($canManageStock) ? 'true' : 'false' }};
@@ -211,16 +212,23 @@
         }
         $(function(){
             initSrWarehouseRequesterSelect2();
-            $('#requester-id').on('change', function(){
-                var d = userDetails[$(this).val()];
-                if (d) {
-                    $('#requester-position').val(d.position);
-                    $('#requester-affiliation').val(d.affiliation);
-                } else {
-                    $('#requester-position').val('');
-                    $('#requester-affiliation').val('');
+            // เบิกให้ตัวเอง: ช่องที่ระบบมีข้อมูลแล้วแก้ไม่ได้
+            function setRequesterDetail(selector, value) {
+                $(selector).val(value || '').prop('readonly', selfOnly && !!value);
+            }
+            function fillRequesterDetails() {
+                var d = userDetails[$('#requester-id').val()] || {};
+                setRequesterDetail('#requester-position', d.position);
+                setRequesterDetail('#requester-affiliation', d.affiliation);
+            }
+            $('#requester-id').on('change', fillRequesterDetails);
+            // เปิดมาแก้ไข: คงค่าที่บันทึกไว้ เติมให้เฉพาะเมื่อยังไม่มีข้อมูล
+            var saved = userDetails[$('#requester-id').val()] || {};
+            [['#requester-position', saved.position], ['#requester-affiliation', saved.affiliation]].forEach(function (field) {
+                if (field[1] && (selfOnly || ['', '-'].includes($(field[0]).val()))) {
+                    setRequesterDetail(field[0], field[1]);
                 }
-            }).trigger('change');
+            });
             function updateRow($row){ var $opt=$row.find('.item-select option:selected'); var qty=parseInt($row.find('.qty-input').val())||0; var sellPrice=parseFloat($opt.data('selling-price'))||0; var stockQty=parseInt($opt.data('quantity'))||0; $row.find('.item-name').text($opt.data('name')||'-'); if(canManageStock){ $row.find('.stock-qty').text($opt.val()?stockQty:'-'); } $row.find('.selling-price').text(sellPrice.toFixed(2)); $row.find('.row-total').text((qty*sellPrice).toFixed(2)); }
             function applyWarehouseFilterToItemSelects() {
                 var wh = $('#warehouse-id').val();

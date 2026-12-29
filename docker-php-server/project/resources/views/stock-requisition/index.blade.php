@@ -136,7 +136,7 @@
                                                 @if ($access->canEdit(Auth::user(), $r))
                                                         <a href="{{ route('stock-requisition.edit', encrypt($r->id)) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('Edit') }}"><i data-feather="edit"></i></a>
                                                 @endif
-                                                @can('edit stock requisition')
+                                                @if ($access->canSetPayrollDeduction(Auth::user(), $r))
                                                     <a href="#" role="button" class="avtar avtar-xs btn-link-secondary"
                                                         title="{{ __('กำหนดการหัก') }}"
                                                         data-bs-toggle="modal" data-bs-target="#payrollDeductionModal"
@@ -145,7 +145,7 @@
                                                         data-installments="{{ max(2, $pdN) }}"
                                                         data-req-no="{{ $r->requisition_no }}"
                                                         onclick="event.preventDefault();"><i data-feather="percent"></i></a>
-                                                @endcan
+                                                @endif
                                                 @can('delete stock requisition')
                                                     @if ($r->canDelete())
                                                         {!! \Collective\Html\FormFacade::open(['method' => 'DELETE', 'route' => ['stock-requisition.destroy', encrypt($r->id)], 'class' => 'd-inline m-0 js-void-form']) !!}
@@ -203,7 +203,7 @@
                                 </div>
                             @endif
                             <p class="text-muted small mb-2">{{ __('stock requisition import modal intro') }}</p>
-                            @if ((Auth::user()->type ?? '') === 'security guard')
+                            @if (!$access->actsForOthers(Auth::user()))
                                 <p class="text-muted small mb-3">{{ __('stock requisition import guard hint') }}</p>
                             @endif
                             <div class="mb-3">

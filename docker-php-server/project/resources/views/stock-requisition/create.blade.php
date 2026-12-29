@@ -214,15 +214,14 @@
         }
         $(function(){
             initSrWarehouseRequesterSelect2();
+            // เบิกให้ตัวเอง: ช่องที่ระบบมีข้อมูลแล้วแก้ไม่ได้
+            function setRequesterDetail(selector, value) {
+                $(selector).val(value || '').prop('readonly', selfOnly && !!value);
+            }
             function fillRequesterDetails(uid) {
-                var d = userDetails[uid];
-                if (d) {
-                    $('#requester-position').val(d.position);
-                    $('#requester-affiliation').val(d.affiliation);
-                } else {
-                    $('#requester-position').val('');
-                    $('#requester-affiliation').val('');
-                }
+                var d = userDetails[uid] || {};
+                setRequesterDetail('#requester-position', d.position);
+                setRequesterDetail('#requester-affiliation', d.affiliation);
             }
             $('#requester-id').on('change', function(){
                 fillRequesterDetails($(this).val());

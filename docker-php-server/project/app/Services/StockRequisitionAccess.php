@@ -24,13 +24,13 @@ class StockRequisitionAccess
 
     public function seesOnlyOwn(User $user): bool
     {
-        return $this->isGuard($user) || !$user->can('manage stock requisition');
+        return $this->isFieldStaff($user) || !$user->can('manage stock requisition');
     }
 
     /** เลือกผู้เบิกเป็นคนอื่น และกำหนดได้ว่าใบนั้นหักเงินเดือนหรือไม่ */
     public function actsForOthers(User $user): bool
     {
-        return !$this->isGuard($user) && $user->canAny(['create stock requisition', 'edit stock requisition']);
+        return !$this->isFieldStaff($user) && $user->canAny(['create stock requisition', 'edit stock requisition']);
     }
 
     public function canView(User $user, StockRequisition $requisition): bool
@@ -53,14 +53,21 @@ class StockRequisitionAccess
         return $requisition->status === 'draft' && $this->canEdit($user, $requisition);
     }
 
+    /** ผู้ที่เบิกได้เฉพาะของตัวเองกำหนดการหักเงินเดือนเองไม่ได้ */
+    public function canSetPayrollDeduction(User $user, StockRequisition $requisition): bool
+    {
+        return $user->can('edit stock requisition') && $this->actsForOthers($user) && $this->canView($user, $requisition);
+    }
+
     private function isOwn(User $user, StockRequisition $requisition): bool
     {
         return in_array((int) $user->id, [(int) $requisition->requester_id, (int) $requisition->created_by], true);
     }
 
-    private function isGuard(User $user): bool
+    /** รปภ. และสายตรวจเบิกและเห็นได้เฉพาะของตัวเอง แม้บทบาทจะมีสิทธิ์จัดการใบเบิก */
+    private function isFieldStaff(User $user): bool
     {
-        return in_array($user->type, ['security guard', 'security_guard'], true);
+        return in_array(strtolower(trim((string) $user->type)), ['security guard', 'security_guard', 'patrol'], true);
     }
 
     private function isStaff(User $user): bool

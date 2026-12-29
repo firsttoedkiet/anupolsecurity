@@ -819,20 +819,9 @@ class StockRequisitionController extends Controller
 
     protected function getRequesterDetails(array $userIds): array
     {
-        $result = [];
-        $users = User::with('guards.types')->whereIn('id', $userIds)->get();
-        $contractUsers = \App\Models\ContractUser::whereIn('user_id', $userIds)->orderByDesc('id')->get()->groupBy('user_id');
-        $typeLabels = ['security guard' => 'พนักงานรักษาความปลอดภัย', 'manager' => 'ผู้จัดการ', 'owner' => 'เจ้าของ'];
-        foreach ($users as $u) {
-            $cu = $contractUsers->get($u->id)?->first();
-            $position = $u->guards?->types?->name ?? $cu?->position_label ?? ($typeLabels[$u->type] ?? $u->type ?? '-');
-            $affiliation = $cu?->unit_name ?? '-';
-            if ($affiliation === '-' && $u->type === 'security guard') {
-                $sched = \App\Models\Scheduling::where('guard_id', $u->id)->where('end_date', '>=', now())->latest()->first();
-                $affiliation = $sched?->clients?->name ?? '-';
-            }
-            $result[$u->id] = ['position' => $position ?: '-', 'affiliation' => $affiliation ?: '-'];
-        }
-        return $result;
+        return array_map(
+            fn ($row) => array_map(fn ($value) => $value ?: '-', $row),
+            app(\App\Services\RequesterProfileService::class)->forUsers($userIds)
+        );
     }
 }

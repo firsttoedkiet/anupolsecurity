@@ -58,7 +58,8 @@ class SelfServiceRequisitionTest extends TestCase
         return [
             'รปภ. สิทธิ์ตามจริง' => ['security guard', ['manage stock requisition', 'create stock requisition']],
             'รปภ. ไม่มีบทบาท' => ['security guard', []],
-            'สายตรวจ' => ['Patrol', []],
+            'สายตรวจ สิทธิ์ตามจริง' => ['Patrol', ['manage stock requisition', 'create stock requisition', 'edit stock requisition', 'delete stock requisition']],
+            'สายตรวจ ไม่มีบทบาท' => ['Patrol', []],
             'พนักงานออฟฟิศ' => ['employee', []],
             'การเงิน' => ['Finance', []],
             'การตลาด' => ['Marketing', []],
@@ -88,9 +89,12 @@ class SelfServiceRequisitionTest extends TestCase
         $this->post($submit)->assertSessionMissing('error');
         $this->assertSame('submitted', $mine->fresh()->status);
 
-        // ส่งแล้วแก้เองไม่ได้
-        $this->put(route('stock-requisition.update', encrypt($mine->id)), $this->form($user->id, ['purpose' => 'new_unit']))->assertSessionHas('error');
-        $this->assertSame('operational', $mine->fresh()->purpose);
+        // แก้หลังส่งได้เฉพาะผู้มีสิทธิ์แก้ไข และยังเป็นของตัวเองเท่านั้น
+        $response = $this->put(route('stock-requisition.update', encrypt($mine->id)), $this->form($other->id, ['purpose' => 'replacement']));
+        $canEdit = in_array('edit stock requisition', $permissions, true);
+        $canEdit ? $response->assertSessionMissing('error') : $response->assertSessionHas('error');
+        $this->assertSame($canEdit ? 'replacement' : 'operational', $mine->fresh()->purpose);
+        $this->assertSame($user->id, (int) $mine->fresh()->requester_id);
         $this->get(route('stock-requisition.print', encrypt($mine->id)))->assertOk();
     }
 
@@ -108,6 +112,8 @@ class SelfServiceRequisitionTest extends TestCase
             $this->get(route("stock-requisition.$page", encrypt($theirs->id)))->assertRedirect()->assertSessionHas('error');
         }
         $this->post(route('stock-requisition.submit', encrypt($theirs->id)))->assertSessionHas('error');
+        $this->delete(route('stock-requisition.destroy', encrypt($theirs->id)), ['reason' => 'QA'])->assertSessionHas('error');
+        $this->patch(route('stock-requisition.payroll-deduction', encrypt($theirs->id)), ['payroll_deduction_mode' => 'installment', 'payroll_deduction_installments' => 3])->assertSessionHas('error');
         $this->assertSame('draft', $theirs->fresh()->status);
     }
 
@@ -135,5 +141,33 @@ class SelfServiceRequisitionTest extends TestCase
     {
         $this->actingAs($this->user('employee'))->get(route('stock-requisition.index'))->assertOk()
             ->assertSee('ใบเบิกพัสดุ');
+    }
+
+    public function test_position_and_affiliation_come_from_the_system(): void
+    {
+        $patrol = $this->user('Patrol');
+        $this->actingAs($patrol)->post(route('stock-requisition.store'), $this->form($patrol->id, ['requester_position' => 'CEO', 'requester_affiliation' => 'x']));
+        $mine = StockRequisition::where('created_by', $patrol->id)->sole();
+        $this->assertSame(['สายตรวจ', 'ฝ่ายปฏิบัติการ'], [$mine->requester_position, $mine->requester_affiliation]);
+
+        // ระบบไม่รู้ฝ่ายของพนักงานทั่วไป ใช้ค่าที่กรอก
+        $employee = $this->user('employee');
+        $this->actingAs($employee)->post(route('stock-requisition.store'), $this->form($employee->id, ['requester_affiliation' => 'ฝ่ายไอที']));
+        $this->assertSame('ฝ่ายไอที', StockRequisition::where('created_by', $employee->id)->sole()->requester_affiliation);
+    }
+
+    public function test_guard_affiliation_prefers_the_site_on_duty_today(): void
+    {
+        $guard = $this->user('security guard');
+        foreach ([['Site Today', 0], ['Site Next Month', 30]] as [$name, $days]) {
+            $client = $this->user('client');
+            $client->forceFill(['name' => $name])->save();
+            \App\Models\Scheduling::forceCreate([
+                'guard_id' => $guard->id, 'client' => $client->id, 'parent_id' => $this->owner->id,
+                'start_date' => now()->addDays($days)->toDateString(), 'end_date' => now()->addDays($days)->toDateString(),
+            ]);
+        }
+        $profile = app(\App\Services\RequesterProfileService::class)->forUsers([$guard->id])[$guard->id];
+        $this->assertSame(['position' => 'พนักงานรักษาความปลอดภัย', 'affiliation' => 'Site Today'], $profile);
     }
 }

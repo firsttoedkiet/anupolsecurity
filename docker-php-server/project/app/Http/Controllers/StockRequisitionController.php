@@ -12,6 +12,7 @@ use App\Models\StockRequisitionItem;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Exports\StockRequisitionImportTemplateExport;
+use App\Services\RequesterProfileService;
 use App\Services\StockMovementService;
 use App\Services\StockRequisitionAccess;
 use App\Services\StockRequisitionE2eService;
@@ -449,6 +450,9 @@ class StockRequisitionController extends Controller
         if (\Auth::user()->can('delete stock requisition')) {
             $id = decrypt($id);
             $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
+            if (! $this->access->canView(\Auth::user(), $req)) {
+                return redirect()->back()->with('error', __('Permission Denied.'));
+            }
             if (! $req->canDelete()) {
                 return redirect()->back()->with('error', __('สามารถลบได้เฉพาะใบเบิกที่ยังไม่ได้จ่ายสินค้า'));
             }
@@ -503,6 +507,9 @@ class StockRequisitionController extends Controller
 
         $id = decrypt($id);
         $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
+        if (!$this->access->canView(\Auth::user(), $req)) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
         if ($req->status !== 'submitted') {
             return redirect()->back()->with('error', __('สถานะไม่ถูกต้อง'));
         }
@@ -812,11 +819,11 @@ class StockRequisitionController extends Controller
 
     public function updatePayrollDeduction(Request $request, $id)
     {
-        if (! \Auth::user()->can('edit stock requisition')) {
-            return redirect()->back()->with('error', __('Permission Denied.'));
-        }
         $id = decrypt($id);
         $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
+        if (! $this->access->canSetPayrollDeduction(\Auth::user(), $req)) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
 
         $validated = $request->validate([
             'payroll_deduction_mode' => 'required|string|in:full,installment',
@@ -840,7 +847,11 @@ class StockRequisitionController extends Controller
     private function forceOwnRequest(Request $request): void
     {
         if (!$this->access->actsForOthers(\Auth::user())) {
-            $request->merge(['requester_id' => \Auth::id()]);
+            // ตำแหน่งและสังกัดใช้ค่าจากระบบ ช่องที่ระบบไม่มีข้อมูลใช้ค่าที่กรอก
+            $known = array_filter($this->getRequesterDetails([\Auth::id()])[\Auth::id()] ?? []);
+            $request->merge(['requester_id' => \Auth::id()]
+                + (isset($known['position']) ? ['requester_position' => $known['position']] : [])
+                + (isset($known['affiliation']) ? ['requester_affiliation' => $known['affiliation']] : []));
         }
     }
 
@@ -930,21 +941,6 @@ class StockRequisitionController extends Controller
 
     protected function getRequesterDetails($userIds): array
     {
-        $result = [];
-        $ids = is_array($userIds) ? $userIds : $userIds->all();
-        $users = User::with('guards.types')->whereIn('id', $ids)->get();
-        $contractUsers = \App\Models\ContractUser::whereIn('user_id', $ids)->orderByDesc('id')->get()->groupBy('user_id');
-        $typeLabels = ['security guard' => 'พนักงานรักษาความปลอดภัย', 'manager' => 'ผู้จัดการ', 'owner' => 'เจ้าของ'];
-        foreach ($users as $u) {
-            $cu = $contractUsers->get($u->id)?->first();
-            $position = $u->guards?->types?->name ?? $cu?->position_label ?? ($typeLabels[$u->type] ?? $u->type ?? '-');
-            $affiliation = $cu?->unit_name ?? '-';
-            if ($affiliation === '-' && $u->type === 'security guard') {
-                $sched = \App\Models\Scheduling::where('guard_id', $u->id)->where('end_date', '>=', now())->latest()->first();
-                $affiliation = $sched?->clients?->name ?? '-';
-            }
-            $result[$u->id] = ['position' => $position ?: '-', 'affiliation' => $affiliation ?: '-'];
-        }
-        return $result;
+        return app(RequesterProfileService::class)->forUsers($userIds);
     }
 }

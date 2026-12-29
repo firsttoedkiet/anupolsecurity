@@ -8345,5 +8345,6 @@
     "ไม่ผ่านตรวจ (ส่งคืน/เปลี่ยน)": "Failed inspection (return/replace)",
     "ไม่สามารถจ่ายสินค้าใบเบิกที่ตนเองจัดทำหรือเป็นผู้ขอได้": "You cannot issue goods for a requisition you made or requested",
     "ไม่อนุมัติ (ให้นับใหม่)": "Not approved (count again)",
-    "ไม่อนุมัติปรับยอด และให้นับใหม่": "Reject the adjustment and count again"
+    "ไม่อนุมัติปรับยอด และให้นับใหม่": "Reject the adjustment and count again",
+    "บันทึกผลตรวจนับแล้ว พบผลต่าง กรุณาแจ้งสาเหตุและจำนวนที่ขอปรับ": "Count saved. Differences found. Enter the cause and proposed adjustment."
 }

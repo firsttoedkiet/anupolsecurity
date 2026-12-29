@@ -79,7 +79,7 @@ class GeneralSettingsController extends Controller
         $parentId = parentId();
         $fillable = (new GeneralSetting)->getFillable();
         // คอลัมน์ JSON catalog ตั้งตรงไม่ได้ — ให้ผ่าน *_rows ด้านล่างเท่านั้น (กัน POST ค่ามั่วเข้า DB)
-        $catalogKeys = ['leave_types', 'banks', 'document_types', 'holidays', 'holiday_work_positions', 'account_types', 'payment_methods', 'work_days', 'work_hours', 'line_alert_levels', 'twofa_required_roles'];
+        $catalogKeys = ['leave_types', 'banks', 'document_types', 'holidays', 'holiday_work_positions', 'account_types', 'payment_methods', 'work_days', 'work_hours', 'line_alert_levels', 'twofa_required_roles', 'holiday_pay_rules'];
         $data = [];
         foreach ($fillable as $key) {
             if ($key === 'parent_id' || in_array($key, $catalogKeys, true)) {
@@ -186,6 +186,15 @@ class GeneralSettingsController extends Controller
         if ($request->has('holiday_work_positions')) {
             $types = \App\Support\HolidayPolicy::normalizeWorkPositions((array) $request->input('holiday_work_positions'));
             $data['holiday_work_positions'] = $types !== [] ? json_encode($types, JSON_UNESCAPED_UNICODE) : null;
+        }
+
+        // TOR SYS-05.7: ตัวคูณค่าจ้างวันหยุด — รับเฉพาะ array จากฟอร์ม, ล้าง/ว่าง = คืน default ตามกฎหมาย
+        if ($request->has('holiday_pay_rules')) {
+            $rulesInput = $request->input('holiday_pay_rules');
+            if (is_array($rulesInput)) {
+                $cleanRules = \App\Support\HolidayPayRules::normalizeInput($rulesInput);
+                $data['holiday_pay_rules'] = $cleanRules !== [] ? json_encode($cleanRules, JSON_UNESCAPED_UNICODE) : null;
+            }
         }
 
         GeneralSetting::updateOrCreate(

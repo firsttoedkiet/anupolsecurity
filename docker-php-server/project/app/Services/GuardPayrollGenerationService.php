@@ -16,6 +16,7 @@ final class GuardPayrollGenerationService
         private GuardPayrollNetSalaryService $guardPayrollNetSalaryService,
         private GuardPayrollPaymentDateService $guardPayrollPaymentDateService,
         private GuardPayrollYtdAccumulatorService $guardPayrollYtdAccumulatorService,
+        private HolidayPaySuggestion $holidayPaySuggestion,
     ) {
     }
 
@@ -119,6 +120,11 @@ final class GuardPayrollGenerationService
                 ->where('guard_id', $guardUserId)
                 ->whereBetween('date', [$startDate, $endDate])
                 ->update(['generate_payroll' => $payRoll->id]);
+
+            // TOR SYS-05.7: เติมค่าแนะนำค่าจ้างวันหยุดก่อนคิดยอดสุทธิ (เฉพาะสลิปที่สร้างใหม่/ช่องยังว่าง)
+            if ($isNewPayroll) {
+                $this->holidayPaySuggestion->applyIfEmpty($payRoll);
+            }
 
             $payRoll->salary = $this->guardPayrollNetSalaryService->recalculateNetSalary($payRoll);
             $payRoll->saveQuietly();

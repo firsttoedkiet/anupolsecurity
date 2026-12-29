@@ -4,6 +4,15 @@
 
 ## รายการล่าสุด
 
+### 2026-12-29 — SYS-05.7 ค่าจ้างเมื่อทำงานในวันหยุด (ค่าแนะนำบนสลิป + ตัวคูณตั้งได้) — ทำโดย subagent, ตรวจซ้ำโดยหลักแล้ว
+
+- **สถานะ** เสร็จบน branch `development` commit พร้อม push — เฉพาะเว็บ; ป้ายในแอปมือถือเป็นอีก repo ยังไม่ทำ (deploy ต้องรัน `php artisan migrate` — เพิ่ม `general_settings.holiday_pay_rules`)
+- **เหตุผล** เจ้าของงานสรุปสูตรเมื่อ 29 ธ.ค.: ใช้ตามกฎหมายคุ้มครองแรงงานเป็นค่า default แต่**ตั้งตัวคูณเองได้ต่อบริษัท** และให้ระบบ**เสนอค่า**ลงช่องวันนักขัตฤกษ์ของสลิปโดยยังแก้ไข/ล้างก่อนอนุมัติได้ (เดิมมีแค่ช่องกรอกมือ `pay_rolls.slip_holiday_pay` ที่ต้องนั่งคำนวณเอง)
+- **กติกาเงิน (ตรวจหลักฐานจากโค้ดจริง)**: วันหยุดที่ทำงาน**ถูกนับอยู่ในฐานค่าจ้างของงวดแล้ว** — ฝั่งยาม `SalaryData()` คิดจาก attendance ทุกแถวในช่วงงวด ฝั่งพนักงานคิดจากนาทีลงเวลาทุกแถว ไม่มีข้อยกเว้นวันหยุด → ช่องนี้จึงเป็น**ส่วนเพิ่ม** = วัน × ค่าจ้างรายวัน × (ตัวคูณ − 1) เช่น default 2 = จ่ายเพิ่มอีก 1 เท่า รวมเป็น 2 เท่าตามกฎหมาย ค่าจ้างรายวันใช้ฐานเดียวกับที่สลิปใช้อยู่ (ยาม = PayPerDay, พนักงาน = PayPerHour × 8 ชม.) ไม่มีการ lookup ใหม่
+- **จุดในโค้ด** [HolidayPayRules](../../docker-php-server/project/app/Support/HolidayPayRules.php) ตัวคูณ 3 ค่า (รายวัน 2 / OT วันหยุด 3 / พนักงานประจำ 2) clamp 0–10 ว่าง/พัง=default · [HolidayWorkCounter](../../docker-php-server/project/app/Support/HolidayWorkCounter.php) นับวันทำงานวันหยุดรายคนต่องวด (วันหยุด tenant + มี assignment/หลักฐานลงเวลา + ไม่เป็นวันหยุดตาม HolidayPolicy + ตัดวันลาอนุมัติเต็มวัน — ข้อจำกัด documented ในคลาส) · [HolidayPaySuggestion](../../docker-php-server/project/app/Services/HolidayPaySuggestion.php) `applyIfEmpty()` เติมเฉพาะสลิป creation ใหม่ที่ช่องยัง 0 ไม่ทับค่าที่บันทึก · ผูกที่ [GuardPayrollGenerationService](../../docker-php-server/project/app/Services/GuardPayrollGenerationService.php) + [UserPayrollService](../../docker-php-server/project/app/Services/UserPayrollService.php) ก่อนคิดยอดสุทธิ · การ์ด "ค่าจ้างทำงานวันหยุด" ใน general-settings (handler + blacklisted `$catalogKeys`) · หน้าแก้สลิปทั้งสองแบบแสดงคำใบ้ "ทำงาน x วันหยุด (แนะนำ ฿Y)" คำนวณตอน GET ไม่เขียน DB
+- **การตรวจสอบ** [HolidayPayTest](../../docker-php-server/project/tests/Feature/HolidayPayTest.php) 6 เทสต์ (default/clamp, บันทึก+ล้างจากหน้าจอ, POST JSON ตรงถูกบล็อก, ตัวนับนับเฉพาะวันหยุดที่ทำงานจริงตัดวันลา, pre-fill เฉพาะช่องว่างไม่ทับ, hint) · รันซ้ำโดยหลัก: ชุดใหม่+catalog ข้างเคียง 27 เคสผ่าน, regression `(Payroll|PayRoll|Slip|UserPayroll|GeneralSettings)` 13 เคสผ่าน · `php -l` + `migrate` + `view:cache` + สแกนอักษรแปลกผ่านหมด
+- **ทำต่อ** ปุ่ม HR เดิม "ใช้ค่าวันหยุดจากวันทำงาน" จะถูก disable บ่อยขึ้นเพราะสลิปใหม่มีค่าเติมแล้ว — ตัดสินใจตอน QA ว่าจะเก็บปุ่มไว้ทับค่าอัตโนมัติหรือไม่; `monthly_multiplier` ยังไม่ได้ใช้ (รอสูตรเงินเดือนรายเดือน); ป้ายค่าจ้างวันหยุดในแอปมือถือ (repo แยก); ตั้งตัวคูณจริง + ทดสอบกับข้อมูลจริงบน Dev หลัง deploy
+
 ### 2026-12-29 — คลัง Flow 02 ตาม Draw.io: คนทำใบรับของยืนยันรับเองได้
 
 - **สถานะ** แก้แล้ว ไม่มี migration ยังไม่ขึ้น Production

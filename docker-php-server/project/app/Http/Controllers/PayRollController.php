@@ -319,6 +319,14 @@ class PayRollController extends Controller
                 ? (float) $payroll->slip_early_checkout_fine_deduction
                 : $earlyCheckoutFineFromAttendance;
 
+            // TOR SYS-05.7: ค่าแนะนำค่าจ้างวันหยุดสำหรับงวดนี้ (แสดงเป็นคำใบ้ ไม่ทับค่าที่บันทึกไว้)
+            $holidayPayHint = null;
+            try {
+                $holidayPayHint = app(\App\Services\HolidayPaySuggestion::class)->suggest($payroll);
+            } catch (\Throwable $e) {
+                $holidayPayHint = null;
+            }
+
             return view('payroll.edit', compact(
                 'guard',
                 'payroll',
@@ -328,7 +336,8 @@ class PayRollController extends Controller
                 'lateFineFromAttendance',
                 'slipLateFineValue',
                 'earlyCheckoutFineFromAttendance',
-                'slipEarlyCheckoutFineValue'
+                'slipEarlyCheckoutFineValue',
+                'holidayPayHint'
             ))->withHeaders([
                 'Cache-Control' => 'no-store, no-cache, must-revalidate',
             ]);

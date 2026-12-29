@@ -171,6 +171,41 @@
         <div class="col-sm-12">
             <div class="card">
                 <div class="card-header">
+                    <h5>{{ __('ค่าจ้างทำงานวันหยุด') }}</h5>
+                    <small class="text-muted">{{ __('ตัวคูณที่ใช้เสนอค่าจ้างเมื่อพนักงานทำงานในวันหยุด — ค่าเริ่มต้นตามกฎหมายคุ้มครองแรงงาน ทำงานวันหยุดได้ค่าจ้าง 2 เท่า, OT วันหยุด 3 เท่า, พนักงานเงินเดือนประจำ 2 เท่า · ล้างช่องทั้งหมด = คืนค่าเริ่มต้น · ระบบเสนอเป็นค่าแนะนำบนสลิปและแก้ยอดเองได้เสมอ') }}</small>
+                </div>
+                <div class="card-body">
+                    @php
+                        $holidayPayRules = \App\Support\HolidayPayRules::get((int) parentId());
+                    @endphp
+                    <div class="row g-3">
+                        <div class="form-group col-md-4">
+                            <label class="form-label" for="holiday-pay-daily">{{ __('ตัวคูณค่าจ้างรายวันวันหยุด') }}</label>
+                            <input type="number" step="0.01" min="0" max="10" class="form-control"
+                                id="holiday-pay-daily" name="holiday_pay_rules[daily_multiplier]"
+                                value="{{ number_format((float) $holidayPayRules['daily_multiplier'], 2, '.', '') }}">
+                        </div>
+                        <div class="form-group col-md-4">
+                            <label class="form-label" for="holiday-pay-ot">{{ __('ตัวคูณ OT วันหยุด') }}</label>
+                            <input type="number" step="0.01" min="0" max="10" class="form-control"
+                                id="holiday-pay-ot" name="holiday_pay_rules[holiday_ot_multiplier]"
+                                value="{{ number_format((float) $holidayPayRules['holiday_ot_multiplier'], 2, '.', '') }}">
+                        </div>
+                        <div class="form-group col-md-4">
+                            <label class="form-label" for="holiday-pay-monthly">{{ __('ตัวคูณพนักงานประจำ') }}</label>
+                            <input type="number" step="0.01" min="0" max="10" class="form-control"
+                                id="holiday-pay-monthly" name="holiday_pay_rules[monthly_multiplier]"
+                                value="{{ number_format((float) $holidayPayRules['monthly_multiplier'], 2, '.', '') }}">
+                        </div>
+                    </div>
+                    <small class="text-muted d-block mt-2">{{ __('ตัวคูณพนักงานประจำเก็บไว้สำหรับกฎค่าจ้างรายเดือน ส่วนสลิปที่คิดจากวัน/ชั่วโมงทำงานจริงใช้ตัวคูณรายวัน (จ่ายส่วนเพิ่มจากฐานที่จ่ายในงวดแล้ว)') }}</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-12">
+            <div class="card">
+                <div class="card-header">
                     <h5>{{ __('การตั้งค่าเวลาในการแจ้งเตือน') }}</h5>
                     <small class="text-muted">{{ __('ตั้งค่าต่อผลัดงาน ถ้าไม่มีผลัดให้ไปสร้างที่ Duty Time ก่อน') }}</small>
                 </div>

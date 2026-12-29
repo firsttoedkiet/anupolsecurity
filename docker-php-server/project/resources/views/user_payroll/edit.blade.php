@@ -64,6 +64,9 @@
                 <div class="form-group mb-2">
                     {{ Form::label('slip_holiday_pay', 'ค่าประสบการณ์', ['class' => 'form-label small mb-0']) }}
                     {{ Form::number('slip_holiday_pay', old('slip_holiday_pay', $payroll->slip_holiday_pay ?? 0), ['class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => '0']) }}
+                    @if (!empty($holidayPayHint) && (int) ($holidayPayHint['days'] ?? 0) > 0)
+                        <p class="small text-muted mb-0 mt-1">ทำงาน {{ (int) $holidayPayHint['days'] }} วันหยุด (แนะนำ ฿{{ number_format((float) $holidayPayHint['amount'], 2) }})</p>
+                    @endif
                 </div>
                 <div class="form-group mb-2">
                     {{ Form::label('slip_travel_allowance', 'ค่าน้ำมัน', ['class' => 'form-label small mb-0']) }}

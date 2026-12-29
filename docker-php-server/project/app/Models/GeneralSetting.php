@@ -45,6 +45,7 @@ class GeneralSetting extends Model
         'work_days',
         'work_hours',
         'twofa_required_roles',
+        'holiday_pay_rules',
     ];
 
     protected $casts = [
@@ -110,6 +111,7 @@ class GeneralSetting extends Model
             'work_days' => null,
             'work_hours' => null,
             'twofa_required_roles' => null,
+            'holiday_pay_rules' => null,
         ];
     }
 }

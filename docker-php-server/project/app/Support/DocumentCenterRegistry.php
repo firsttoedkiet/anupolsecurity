@@ -92,8 +92,8 @@ class DocumentCenterRegistry
                 return (string) ($record->document_number ?: $record->employee_code ?: ('#'.$record->id));
             case 'withdraw_money':
                 // แถวคือ withdraw_money_report_signatures — แสดงรอบรายงาน (start→end) แทนวันที่ที่ย้ายตาราง
-                $period = $record->start_date?->format('d/m/Y');
-                $end = $record->end_date?->format('d/m/Y');
+                $period = btDate($record->start_date);
+                $end = btDate($record->end_date);
                 $range = $period ? 'WD-'.$record->id.' · '.$period.($end ? '–'.$end : '') : 'WD-'.$record->id;
 
                 return $range.($record->tier ? ' · '.$record->tier : '');

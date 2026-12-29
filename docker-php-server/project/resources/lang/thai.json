@@ -350,6 +350,8 @@
     "usage_history.action.edit": "แก้ไข",
     "usage_history.action.delete": "ลบ",
     "usage_history.action.export": "ส่งออก",
+    "usage_history.action.download": "ดาวน์โหลด",
+    "usage_history.action.logout": "ออกจากระบบ",
     "usage_history.action.import": "นำเข้า",
     "usage_history.action.search": "ค้นหา",
     "usage_history.action.login": "เข้าสู่ระบบ",

@@ -4,6 +4,19 @@
 
 ## รายการล่าสุด
 
+### 2026-12-29 — แก้ 5 ข้อสุดท้ายของชุดทดสอบระบบหลัก (VOID-02, LOG-02, LOG-03, UX-02, UX-11)
+
+- **สถานะ** แก้โค้ดและเพิ่มเทสต์แล้วบน branch `feature/core-system` ทดสอบผ่านเบราว์เซอร์บนสำเนาในเครื่อง commit บน branch นี้แล้ว ยังไม่ push และยังไม่ deploy ไม่มี migration
+- **เหตุผลและสิ่งที่เปลี่ยน**
+  - VOID-02, LOG-02 หน้า [รายการที่ถูกยกเลิก](../../docker-php-server/project/resources/views/void-manage/index.blade.php) และ [ประวัติการใช้งาน](../../docker-php-server/project/resources/views/usage_history/index.blade.php) แสดงวันที่ พ.ศ. พร้อมเวลา เดิมมีเฉพาะวันที่
+  - LOG-03 ตัวกรองการกระทำใน [UserController](../../docker-php-server/project/app/Http/Controllers/UserController.php) เพิ่ม "ดาวน์โหลด" และ "ออกจากระบบ" ซึ่งระบบบันทึกอยู่แล้วแต่ไม่มีให้เลือก
+  - UX-02 [ฟอร์มยื่นใบลา](../../docker-php-server/project/resources/views/leave/create.blade.php) เปิดเป็นหน้าต่างซ้อน จึงไม่ได้แถบคำแนะนำจาก layout หลัก ฟอร์มอื่นที่เปิดแบบเดียวกันให้ include [contextual-help](../../docker-php-server/project/resources/views/partials/contextual-help.blade.php) พร้อมส่ง `helpId` ของตัวเอง
+  - UX-11 ช่วงวันที่ของรายการเบิกเงินใน [DocumentCenterRegistry](../../docker-php-server/project/app/Support/DocumentCenterRegistry.php) เป็น พ.ศ. และ `btDate()` ใน [helper](../../docker-php-server/project/app/Helper/helper.php) เปลี่ยนเฉพาะเลขปี เดิมเลื่อนวันที่ไป 543 ปี ทำให้ 29 ก.พ. แสดงเป็น 1 มี.ค.
+- **ผลกระทบ** `btDate()` ใช้ทั้งระบบรวมเอกสารพิมพ์ ผลต่างจากเดิมมีเฉพาะวันที่ 29 ก.พ.
+- **การตรวจสอบ** [เทสต์ใหม่ 5 กรณี](../../docker-php-server/project/tests/Feature/ListDetailDisplayTest.php) ผ่าน และไม่ผ่านบนโค้ดเดิมทั้ง 5 กรณี ชุดเดิมที่ไม่ล้างฐานข้อมูลไม่มีข้อที่เสียเพิ่ม (ไม่ผ่าน 80 ข้อเดิม) บนหน้าจอผ่านทั้ง 5 ข้อ และทดสอบกลุ่ม VOID, LOG, DOC และ UX ซ้ำไม่มีข้อเสียใหม่ ผลรวมใน `Core-System-Test-Cases.xlsx` ผ่าน 200 จาก 200 ข้อ งานหลังบ้าน 10 จาก 13 ข้อ อีก 3 ข้อทดสอบในเครื่องไม่ได้
+- **พบเพิ่มและยังไม่แก้** หน้าประวัติการเข้าสู่ระบบของเจ้าของบริษัทและหน้าบันทึกการแก้ไขข้อมูลยังแสดงเฉพาะวันที่ ไม่มีเวลา
+- **งานต่อ** รีวิว push แล้ว deploy ขึ้น Dev เพื่อทดสอบซ้ำ รวมการส่ง LINE และอีเมลจริงซึ่งรอบนี้ใช้ระบบจำลอง
+
 ### 2026-12-29 — แก้แดชบอร์ดจัดซื้อ การตั้งค่า widget ของ HR และแจ้งเตือนโควตา LINE (DSH-09, 11, 12, 14, LINE-05)
 
 - **สถานะ** แก้โค้ดและเพิ่มเทสต์แล้วบน branch `feature/core-system` ทดสอบผ่านเบราว์เซอร์บนสำเนาในเครื่อง commit บน branch นี้แล้ว ยังไม่ push และยังไม่ deploy ไม่มี migration

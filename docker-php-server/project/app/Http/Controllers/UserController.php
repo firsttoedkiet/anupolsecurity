@@ -522,9 +522,11 @@ class UserController extends Controller
             'edit',
             'delete',
             'export',
+            'download',
             'import',
             'search',
             'login',
+            'logout',
             'other',
         ];
     }

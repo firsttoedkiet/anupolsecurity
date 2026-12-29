@@ -3215,7 +3215,10 @@ if (!function_exists('btDate')) {
         try {
             $carbon = $date instanceof DateTimeInterface ? Carbon::instance($date) : Carbon::parse($date);
 
-            return $carbon->copy()->addYears(543)->format($format);
+            // แทนเฉพาะตัวเลขปี ไม่เลื่อนวันที่ เพราะ 29 ก.พ. + 543 ปีไม่มีอยู่จริงและจะกลายเป็น 1 มี.ค.
+            $year = $carbon->year + 543;
+
+            return $carbon->format(strtr($format, ['Y' => (string) $year, 'y' => substr((string) $year, -2)]));
         } catch (\Throwable $e) {
             if ($date instanceof DateTimeInterface) {
                 return $date->format($format);

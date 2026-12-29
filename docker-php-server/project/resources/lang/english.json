@@ -301,6 +301,8 @@
     "usage_history.action.edit": "Edit",
     "usage_history.action.delete": "Delete",
     "usage_history.action.export": "Export",
+    "usage_history.action.download": "Download",
+    "usage_history.action.logout": "Logout",
     "usage_history.action.import": "Import",
     "usage_history.action.search": "Search",
     "usage_history.action.login": "Login",

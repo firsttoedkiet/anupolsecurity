@@ -1,5 +1,6 @@
 {{ Form::open(['route' => 'leave.store', 'method' => 'post', 'enctype' => 'multipart/form-data', 'id' => 'leave-form', 'data-guard-details-url' => route('leave.guard-details', ['guardId' => '__ID__'])]) }}
 <div class="modal-body">
+    @include('partials.contextual-help', ['helpId' => 'contextual-help-leave-form'])
     <div class="leave-modal-sections">
         @if (!empty($canSelectApplicant))
         <div class="leave-section mb-4">

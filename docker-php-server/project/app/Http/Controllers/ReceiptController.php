@@ -407,9 +407,6 @@ class ReceiptController extends Controller
         if ($result['skipped'] > 0) {
             $message .= ' ' . __('Skipped :count already approved.', ['count' => $result['skipped']]);
         }
-        if ($result['errors'] !== []) {
-            $message .= ' ' . implode(' ', $result['errors']);
-        }
 
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json([

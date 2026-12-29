@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Exceptions\MissingAuthorizedSignatureException;
 use App\Models\CreditNoteTaxInvoice;
 use App\Models\InvoiceNew;
 use App\Models\Receipt;
@@ -15,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * กฎการลงลายเซ็นของใบแจ้งหนี้ ใบเสร็จ และใบลดหนี้
  *
- * CEO เซ็นช่องผู้มีอำนาจลงนาม และต้องเซ็นก่อนอนุมัติ ช่องอื่นฝ่ายการเงินหรือผู้มีสิทธิ์แก้ไขเป็นผู้ลง
+ * CEO เซ็นช่องผู้มีอำนาจลงนาม (ไม่บังคับก่อนอนุมัติ) ช่องอื่นฝ่ายการเงินหรือผู้มีสิทธิ์แก้ไขเป็นผู้ลง
  * เมื่ออนุมัติแล้ว ลายเซ็นที่มีอยู่เปลี่ยนไม่ได้ แต่ยังลงช่องที่ว่างได้ เช่น ลูกค้าเซ็นรับภายหลัง
  */
 class FinanceDocumentSignatureService
@@ -108,18 +107,6 @@ class FinanceDocumentSignatureService
                 }
             }
             $document->forceFill(['signature_log' => $log ?: null])->save();
-        }
-    }
-
-    /**
-     * เรียกก่อนเปลี่ยนสถานะเป็นอนุมัติแล้วทุกทาง
-     *
-     * @throws MissingAuthorizedSignatureException
-     */
-    public static function assertReadyToApprove(Model $document): void
-    {
-        if (!$document->isCompleted() && !$document->sign_authorized_signatory) {
-            throw new MissingAuthorizedSignatureException();
         }
     }
 

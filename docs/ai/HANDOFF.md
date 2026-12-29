@@ -4,6 +4,18 @@
 
 ## รายการล่าสุด
 
+### 2026-12-29 — คลัง Flow 01 ตาม Draw.io: เหตุผลอนุมัติ ลายเซ็นในแอป และใบส่งมอบ
+
+- **สถานะ** แก้แล้ว ขึ้น Dev พร้อม commit นี้ทั้งเว็บและแอป มี migration [add_approval_notes_to_stock_requisitions](../../docker-php-server/project/database/migrations/2026_12_29_150000_add_approval_notes_to_stock_requisitions.php) ยังไม่ขึ้น Production
+- **เหตุผล** Draw.io ให้หัวหน้าคลังบันทึกเหตุผลและลายเซ็นอิเล็กทรอนิกส์ และให้มีใบส่งมอบที่แนบใบเบิกซึ่งมีลายเซ็นผู้อนุมัติ ระบบเดิมไม่มีช่องเหตุผล ไม่มีใบส่งมอบ และแอปอนุมัติด้วยไฟล์แนบ
+- **อนุมัติ** หัวหน้าคลังต้องกรอกเหตุผลและเซ็น ทั้ง[เว็บ](../../docker-php-server/project/app/Http/Controllers/WarehouseE2eController.php)และแอป ผู้บริหารกรอกเหตุผลหรือไม่ก็ได้ เก็บใน `head_approval_note` และ `executive_approval_note` ซึ่งถูกล้างพร้อมผลอนุมัติเมื่อแก้ใบ
+- **แอป** [หน้าอนุมัติ](../../Mobile/src/Employee/controller/StockRequisition/StockRequisitionDetail.tsx)วาดลายเซ็นแล้วส่ง `POST /api/stock-requisition/manager/{id}/approve` ส่วน `upload-signed` เดิมชี้มาที่เดียวกัน แอปรุ่นเก่าที่ค้างในแคชจึงได้ข้อความให้เซ็นแทน ใบเก่าที่อนุมัติด้วยไฟล์แนบมีหมายเหตุในหน้าพิมพ์
+- **ใบส่งมอบ** `stock-requisition/{id}/delivery-note` ใช้ได้หลังอนุมัติ พิมพ์[ใบส่งมอบ](../../docker-php-server/project/resources/views/stock-requisition/partials/delivery-note-sheet.blade.php)ต่อด้วยใบเบิก จำนวนที่ส่งมอบคือยอดจ่ายสะสม และเว้นว่างก่อนจ่าย
+- **เอกสารการเงิน** ถอนข้อบังคับ CEO เซ็นก่อนอนุมัติที่เพิ่มในรายการก่อนหน้า เพราะไม่มีใน Draw.io กฎผู้เซ็นแต่ละช่อง การล็อกหลังอนุมัติ และประวัติผู้เซ็นยังใช้อยู่
+- **สิทธิ์** ถอน `approve stock requisition` จากบทบาท Purchasing (id 8) บน Dev เพราะ Draw.io ให้หัวหน้าคลังอนุมัติ [WarehousePermissionSeeder](../../docker-php-server/project/database/seeders/WarehousePermissionSeeder.php) ไม่ได้ให้สิทธิ์นี้กับบทบาทนี้อยู่แล้ว บทบาท owner manager และ CEO ยังมีสิทธิ์
+- **การตรวจสอบ** [WarehouseGoLiveFixTest](../../docker-php-server/project/tests/Feature/Warehouse/WarehouseGoLiveFixTest.php) เพิ่ม 2 tests ผ่าน และยังล้ม 2 ตัวเดิม (`test_h4…`, `test_l3_l4…`) ชุดคลังอื่น FinanceSignature MarketingAccounting และ DocumentSignaturePrint ผ่าน แอป build ผ่าน
+- **ทำต่อ** การจ่ายหลายรอบใช้ใบส่งมอบแบบยอดสะสม ยังไม่แยกใบต่อรอบ
+
 ### 2026-12-29 — ลายเซ็นเอกสารการเงิน: CEO เซ็นก่อนอนุมัติ
 
 - **สถานะ** แก้แล้ว ขึ้น Dev พร้อม commit นี้ มี migration [add_signature_log_to_finance_documents](../../docker-php-server/project/database/migrations/2026_12_29_140000_add_signature_log_to_finance_documents.php) ยังไม่ขึ้น Production

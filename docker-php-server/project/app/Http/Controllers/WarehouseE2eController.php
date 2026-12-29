@@ -44,9 +44,15 @@ class WarehouseE2eController extends Controller
         }
         $req = StockRequisition::where('parent_id', parentId())->findOrFail($this->resolveId($id));
 
+        // Flow 01: หัวหน้าคลังบันทึกเหตุผลและลายเซ็นอิเล็กทรอนิกส์
+        $note = trim((string) $request->input('approval_note'));
+        if ($note === '' || mb_strlen($note) > 2000) {
+            return redirect()->back()->with('error', __('กรุณาระบุเหตุผลการอนุมัติ ไม่เกิน 2,000 ตัวอักษร'));
+        }
+
         try {
             $signature = $this->signatureStorage->store($request->input('signature_head'), 'warehouse/signatures');
-            $updated = $this->reqE2e->headApprove($req, (int) Auth::id(), $signature);
+            $updated = $this->reqE2e->headApprove($req, (int) Auth::id(), $signature, null, $note);
             $msg = $updated->status === 'pending_executive_approval'
                 ? __('หัวหน้าคลังอนุมัติแล้ว — ยอดเกินวงเงิน ส่งต่อรอผู้บริหารอนุมัติ')
                 : __('หัวหน้าคลังอนุมัติใบเบิกเรียบร้อยแล้ว');
@@ -65,7 +71,8 @@ class WarehouseE2eController extends Controller
 
         try {
             $signature = $this->signatureStorage->store($request->input('signature_executive'), 'warehouse/signatures');
-            $updated = $this->reqE2e->executiveApprove($req, (int) Auth::id(), $signature);
+            $note = mb_substr(trim((string) $request->input('approval_note')), 0, 2000);
+            $updated = $this->reqE2e->executiveApprove($req, (int) Auth::id(), $signature, $note ?: null);
             return redirect()->route('stock-requisition.show', encrypt($updated->id))->with('success', __('ผู้บริหารอนุมัติใบเบิกเรียบร้อยแล้ว'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());

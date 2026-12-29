@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Exceptions\MissingAuthorizedSignatureException;
 use App\Models\Client;
 use App\Models\ClientLocation;
 use App\Models\GuardType;
@@ -572,10 +571,6 @@ class InvoiceNewService
 
     public function update(InvoiceNew $invoice, array $data): InvoiceNew
     {
-        if (($data['status'] ?? null) === InvoiceNew::STATUS_COMPLETED) {
-            FinanceDocumentSignatureService::assertReadyToApprove($invoice);
-        }
-
         if (!canEditRefNo()) {
             unset($data['ref_no']);
         } elseif (isset($data['ref_no'])) {
@@ -623,7 +618,6 @@ class InvoiceNewService
         if (($invoice->status ?? InvoiceNew::STATUS_PENDING) !== InvoiceNew::STATUS_PENDING) {
             return false;
         }
-        FinanceDocumentSignatureService::assertReadyToApprove($invoice);
 
         $this->repository->update($invoice, [
             'status' => InvoiceNew::STATUS_COMPLETED,
@@ -674,10 +668,10 @@ class InvoiceNewService
                 continue;
             }
 
-            try {
-                $this->approveInvoice($invoice) ? $approved++ : $skipped++;
-            } catch (MissingAuthorizedSignatureException $e) {
-                $errors[] = $e->getMessage();
+            if ($this->approveInvoice($invoice)) {
+                $approved++;
+            } else {
+                $skipped++;
             }
         }
 

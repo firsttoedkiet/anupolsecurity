@@ -155,7 +155,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('/stock-requisition/manager/list', [ApiStockRequisitionController::class, 'managerList']);
         Route::get('/stock-requisition/manager/{id}', [ApiStockRequisitionController::class, 'managerShow']);
-        Route::post('/stock-requisition/manager/{id}/upload-signed', [ApiStockRequisitionController::class, 'managerUploadSigned']);
+        Route::post('/stock-requisition/manager/{id}/approve', [ApiStockRequisitionController::class, 'managerApprove']);
+        // แอปรุ่นเก่าที่ค้างในแคชจะได้ข้อความให้ลงลายเซ็น แทนการอนุมัติด้วยไฟล์แนบ
+        Route::post('/stock-requisition/manager/{id}/upload-signed', [ApiStockRequisitionController::class, 'managerApprove']);
         Route::post('/stock-requisition/manager/{id}/disburse', [ApiStockRequisitionController::class, 'managerDisburse']);
         Route::post('/stock-requisition/manager/{id}/confirm-receipt', [ApiStockRequisitionController::class, 'confirmReceipt']);
         Route::post('/stock-requisition/manager/{id}/report-discrepancy', [ApiStockRequisitionController::class, 'reportDiscrepancy']);

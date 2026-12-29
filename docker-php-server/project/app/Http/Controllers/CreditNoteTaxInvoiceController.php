@@ -414,8 +414,6 @@ class CreditNoteTaxInvoiceController extends Controller
         if ($creditNote->isCompleted()) {
             return redirect()->route('credit-note-tax-invoice.index')->with('error', __('Approved credit notes cannot be edited or deleted.'));
         }
-        // การแนบไฟล์ใบลดหนี้ถือเป็นการอนุมัติ
-        FinanceDocumentSignatureService::assertReadyToApprove($creditNote);
 
         $request->validate([
             'attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('upload'),

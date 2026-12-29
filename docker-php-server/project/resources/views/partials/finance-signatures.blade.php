@@ -17,7 +17,7 @@
                             <div class="fw-semibold">
                                 {{ $loop->iteration }}. {{ __($slot['label']) }}
                                 @if ($slot['is_ceo_slot'])
-                                    <span class="text-muted small">({{ __('CEO เซ็น ก่อนอนุมัติ') }})</span>
+                                    <span class="text-muted small">({{ __('CEO เซ็น') }})</span>
                                 @endif
                             </div>
                             @if ($slot['signer'])

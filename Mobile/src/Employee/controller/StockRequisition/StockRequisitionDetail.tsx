@@ -1,4 +1,4 @@
-import { useState, useEffect, useContext, useRef } from "react";
+import { useState, useEffect, useContext } from "react";
 import {
   Box,
   Typography,
@@ -12,7 +12,6 @@ import {
   TableHead,
   TableRow,
   Button,
-  IconButton,
   Alert,
   AlertTitle,
   useTheme,
@@ -27,9 +26,6 @@ import {
 } from "@mui/material";
 import {
   AttachFile,
-  CameraAlt,
-  InsertDriveFile,
-  Close,
   LocalShipping,
   CheckCircle,
   ReportProblem,
@@ -37,12 +33,13 @@ import {
 import { useNavigate, useParams } from "react-router-dom";
 import { HttpContext, MainContext } from "@/context/Context";
 import AppLayout from "@/_layout/Applayout";
+import ApplicantSignaturePad from "@/components/leave/ApplicantSignaturePad";
 import { useWarehouseLang } from "@/utils/warehouseI18n";
 
 const getStatusMap = (t: (th: string, en: string) => string): Record<string, { label: string; color: string; bg: string }> => ({
   draft: { label: t("แบบร่าง", "Draft"), color: "#757575", bg: "#e0e0e0" },
   pending: { label: t("รออนุมัติ", "Waiting for Approval"), color: "#ed6c02", bg: "#fff3e0" },
-  submitted: { label: t("รอแนบเอกสาร", "Waiting for Signed Form"), color: "#e65100", bg: "#fff3e0" },
+  submitted: { label: t("รออนุมัติ", "Waiting for Approval"), color: "#e65100", bg: "#fff3e0" },
   pending_executive_approval: { label: t("รอผู้บริหารอนุมัติ", "Waiting for Boss Approval"), color: "#0277bd", bg: "#e1f5fe" },
   approved: { label: t("อนุมัติแล้ว", "Approved"), color: "#2ca58d", bg: "rgba(44,165,141,0.15)" },
   partially_disbursed: { label: t("จ่ายบางส่วนแล้ว", "Partially Handed Out"), color: "#0288d1", bg: "#e1f5fe" },
@@ -55,16 +52,16 @@ const StockRequisitionDetail = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const theme = useTheme();
-  const { Get, Post, PostForm } = useContext(HttpContext);
+  const { Get, Post } = useContext(HttpContext);
   const { AddAlert } = useContext(MainContext);
   const { lang, setLang, t } = useWarehouseLang();
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [loading, setLoading] = useState(true);
   const [detail, setDetail] = useState<any>(null);
-  const [uploading, setUploading] = useState(false);
+  const [approving, setApproving] = useState(false);
+  const [approvalNote, setApprovalNote] = useState("");
   const [disbursing, setDisbursing] = useState(false);
-  const [signedFile, setSignedFile] = useState<File | null>(null);
+  const [signature, setSignature] = useState("");
   const [confirmDisburseOpen, setConfirmDisburseOpen] = useState(false);
   const [confirmReceiptOpen, setConfirmReceiptOpen] = useState(false);
   const [confirmingReceipt, setConfirmingReceipt] = useState(false);
@@ -97,39 +94,26 @@ const StockRequisitionDetail = () => {
     loadDetail();
   }, [id]);
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files?.[0]) {
-      const file = e.target.files[0];
-      if (file.size > 5 * 1024 * 1024) {
-        AddAlert(t("ไฟล์ใหญ่เกิน 5MB", "File is larger than 5MB"), "error");
-        return;
-      }
-      setSignedFile(file);
-    }
-  };
-
-  const handleUploadSigned = async () => {
-    if (!id || !signedFile) {
-      AddAlert(t("กรุณาเลือกรูปหรือไฟล์", "Please choose a photo or file"), "error");
+  const handleApprove = async () => {
+    if (!id || !signature || !approvalNote.trim()) {
+      AddAlert(t("กรุณาระบุเหตุผลและลงลายเซ็น", "Please enter a reason and sign"), "error");
       return;
     }
     try {
-      setUploading(true);
-      const fd = new FormData();
-      fd.append("signed_attachment", signedFile);
-      const res = await PostForm(`stock-requisition/manager/${id}/upload-signed`, fd);
+      setApproving(true);
+      const res = await Post(`stock-requisition/manager/${id}/approve`, { signature, approval_note: approvalNote.trim() });
       if (res.data.success) {
-        AddAlert(t("แนบเอกสารที่เซ็นแล้วเรียบร้อย", "Signed form attached"), "success");
+        AddAlert(res.data.message || t("อนุมัติใบเบิกแล้ว", "Request approved"), "success");
         setDetail(res.data.data);
-        setSignedFile(null);
-        if (fileInputRef.current) fileInputRef.current.value = "";
+        setSignature("");
+        setApprovalNote("");
       } else {
-        AddAlert(res.data.message || t("อัปโหลดไม่สำเร็จ", "Upload failed"), "error");
+        AddAlert(res.data.message || t("อนุมัติไม่สำเร็จ", "Approval failed"), "error");
       }
     } catch (error: any) {
       AddAlert(error?.response?.data?.message || t("เกิดข้อผิดพลาด", "Something went wrong"), "error");
     } finally {
-      setUploading(false);
+      setApproving(false);
     }
   };
 
@@ -216,7 +200,7 @@ const StockRequisitionDetail = () => {
     }
   };
 
-  const canUploadSigned = detail?.can_approve === true;
+  const canApprove = detail?.can_approve === true;
   const canDisburse = detail?.can_disburse === true;
   const canConfirmReceiptAction =
     typeof detail?.can_confirm_receipt === "boolean"
@@ -496,68 +480,30 @@ const StockRequisitionDetail = () => {
             </Box>
           )}
 
-          {canUploadSigned && (
-            <Box sx={{ mt: 2, p: 2, bgcolor: "rgba(44,165,141,0.08)", borderRadius: 3, border: "2px dashed", borderColor: "rgba(44,165,141,0.3)" }}>
-              <Typography sx={{ fontWeight: 600, fontSize: 15, mb: 1.5, color: labelColor }}>{t("แนบเอกสารที่เซ็นแล้ว", "Attach Signed Form")}</Typography>
-              <Typography sx={{ fontSize: 13, color: secondaryColor, mb: 1.5 }}>
-                {t("อัปโหลดรูปหรือไฟล์ที่เซ็นอนุมัติแล้ว (PDF, JPG, PNG ไม่เกิน 5MB)", "Upload the signed form (PDF, JPG, PNG up to 5MB)")}
-              </Typography>
-              <input
-                type="file"
-                ref={fileInputRef}
-                onChange={handleFileSelect}
-                accept=".pdf,.jpg,.jpeg,.png,image/*"
-                capture="environment"
-                hidden
+          {canApprove && (
+            <Box sx={{ mt: 2, p: 2, bgcolor: "rgba(44,165,141,0.08)", borderRadius: 3, border: "1px solid rgba(44,165,141,0.3)" }}>
+              <Typography sx={{ fontWeight: 600, fontSize: 15, mb: 1.5, color: labelColor }}>{t("อนุมัติใบเบิก", "Approve Request")}</Typography>
+              <TextField
+                fullWidth
+                multiline
+                minRows={2}
+                required
+                label={t("เหตุผลการอนุมัติ", "Approval reason")}
+                value={approvalNote}
+                onChange={(e) => setApprovalNote(e.target.value)}
+                inputProps={{ maxLength: 2000 }}
+                sx={{ mb: 1.5 }}
               />
-              {signedFile ? (
-                <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, p: 1.5, bgcolor: isDark ? "rgba(10,35,66,0.5)" : "rgba(44,165,141,0.06)", borderRadius: 2, mb: 1.5, border: "1px solid rgba(44,165,141,0.2)" }}>
-                  <InsertDriveFile sx={{ color: "#2ca58d", fontSize: 24 }} />
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography sx={{ fontSize: 14, fontWeight: 600, color: labelColor }} noWrap>
-                      {signedFile.name}
-                    </Typography>
-                    <Typography sx={{ fontSize: 12, color: secondaryColor }}>
-                      {(signedFile.size / 1024).toFixed(1)} KB
-                    </Typography>
-                  </Box>
-                  <IconButton
-                    size="small"
-                    onClick={() => { setSignedFile(null); fileInputRef.current!.value = ""; }}
-                    sx={{ color: "#2ca58d" }}
-                  >
-                    <Close />
-                  </IconButton>
-                </Box>
-              ) : (
-                <Box
-                  onClick={() => fileInputRef.current?.click()}
-                  sx={{
-                    py: 2,
-                    border: "2px dashed",
-                    borderColor: "rgba(44,165,141,0.3)",
-                    borderRadius: 3,
-                    textAlign: "center",
-                    cursor: "pointer",
-                    "&:hover": { bgcolor: "rgba(44,165,141,0.08)", borderColor: "#2ca58d" },
-                  }}
-                >
-                  <CameraAlt sx={{ fontSize: 36, color: "#2ca58d", mb: 0.5, opacity: 0.7 }} />
-                  <Typography sx={{ fontSize: 14, color: secondaryColor }}>{t("กดเพื่อถ่ายรูปหรือเลือกไฟล์", "Tap to take a photo or choose a file")}</Typography>
-                </Box>
-              )}
+              <Typography sx={{ fontSize: 13, color: secondaryColor, mb: 0.5 }}>{t("ลายเซ็นผู้อนุมัติ", "Approver signature")}</Typography>
+              <ApplicantSignaturePad value={signature} onChange={setSignature} />
               <Button
                 variant="contained"
                 fullWidth
-                onClick={handleUploadSigned}
-                disabled={!signedFile || uploading}
+                onClick={handleApprove}
+                disabled={!signature || !approvalNote.trim() || approving}
                 sx={{ mt: 1.5, py: 1.5, borderRadius: 3, bgcolor: "#2ca58d", "&:hover": { bgcolor: "#248f7a" } }}
               >
-                {uploading ? (
-                  <CircularProgress size={22} color="inherit" />
-                ) : (
-                  t("อัปโหลดเอกสาร", "Upload File")
-                )}
+                {approving ? <CircularProgress size={22} color="inherit" /> : t("อนุมัติ", "Approve")}
               </Button>
             </Box>
           )}

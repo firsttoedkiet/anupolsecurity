@@ -48,9 +48,10 @@ class StockRequisitionE2eService
         StockRequisition $requisition,
         int $userId,
         ?string $signature = null,
-        ?float $overrideThreshold = null
+        ?float $overrideThreshold = null,
+        ?string $note = null
     ): StockRequisition {
-        return DB::transaction(function () use ($requisition, $userId, $signature, $overrideThreshold) {
+        return DB::transaction(function () use ($requisition, $userId, $signature, $overrideThreshold, $note) {
             $locked = StockRequisition::with('items')->lockForUpdate()->findOrFail($requisition->id);
 
             if (!in_array($locked->status, ['pending', 'submitted'], true)) {
@@ -81,6 +82,7 @@ class StockRequisitionE2eService
             if ($signature !== null && Schema::hasColumn('stock_requisitions', 'head_signature')) {
                 $locked->head_signature = $signature;
             }
+            $locked->head_approval_note = $note;
             if (Schema::hasColumn('stock_requisitions', 'requires_executive_approval')) {
                 $locked->requires_executive_approval = $requiresExec;
             }
@@ -119,9 +121,10 @@ class StockRequisitionE2eService
     public function executiveApprove(
         StockRequisition $requisition,
         int $userId,
-        ?string $signature = null
+        ?string $signature = null,
+        ?string $note = null
     ): StockRequisition {
-        return DB::transaction(function () use ($requisition, $userId, $signature) {
+        return DB::transaction(function () use ($requisition, $userId, $signature, $note) {
             $locked = StockRequisition::lockForUpdate()->findOrFail($requisition->id);
 
             if ($locked->status !== 'pending_executive_approval') {
@@ -145,6 +148,7 @@ class StockRequisitionE2eService
             if ($signature !== null && Schema::hasColumn('stock_requisitions', 'executive_signature')) {
                 $locked->executive_signature = $signature;
             }
+            $locked->executive_approval_note = $note;
 
             $locked->status = 'approved';
             $locked->approved_by = $userId;

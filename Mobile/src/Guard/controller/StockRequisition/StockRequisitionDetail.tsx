@@ -34,7 +34,7 @@ import { useWarehouseLang } from "@/utils/warehouseI18n";
 const getStatusMap = (t: (th: string, en: string) => string): Record<string, { label: string; color: string; bg: string }> => ({
   draft: { label: t("แบบร่าง", "Draft"), color: "#757575", bg: "#e0e0e0" },
   pending: { label: t("รออนุมัติ", "Waiting for Approval"), color: "#ed6c02", bg: "#fff3e0" },
-  submitted: { label: t("รอแนบเอกสาร", "Waiting for Signed Form"), color: "#e65100", bg: "#fff3e0" },
+  submitted: { label: t("รออนุมัติ", "Waiting for Approval"), color: "#e65100", bg: "#fff3e0" },
   pending_executive_approval: { label: t("รอผู้บริหารอนุมัติ", "Waiting for Boss Approval"), color: "#0277bd", bg: "#e1f5fe" },
   approved: { label: t("อนุมัติแล้ว", "Approved"), color: "#1565c0", bg: "#e3f2fd" },
   partially_disbursed: { label: t("จ่ายบางส่วนแล้ว", "Partially Handed Out"), color: "#0288d1", bg: "#e1f5fe" },

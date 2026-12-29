@@ -574,9 +574,9 @@ class StockRequisitionController extends Controller
     }
 
     /**
-     * แนบเอกสารที่เซ็นแล้ว (สิทธิ์ approve stock requisition)
+     * Flow 01: หัวหน้าคลังอนุมัติพร้อมเหตุผลและลายเซ็นที่วาดในแอป (สิทธิ์ approve stock requisition)
      */
-    public function managerUploadSigned(Request $request, $id)
+    public function managerApprove(Request $request, $id)
     {
         $user = $request->user();
         if (!$user->can('approve stock requisition')) {
@@ -584,7 +584,11 @@ class StockRequisitionController extends Controller
         }
 
         $validator = \Validator::make($request->all(), [
-            'signed_attachment' => 'required|file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('upload'),
+            'signature' => 'required|string|max:750000',
+            'approval_note' => 'required|string|max:2000',
+        ], [
+            'signature.required' => __('กรุณาลงลายเซ็นผู้อนุมัติ'),
+            'approval_note.required' => __('กรุณาระบุเหตุผลการอนุมัติ'),
         ]);
         if ($validator->fails()) {
             return response()->json(['success' => false, 'message' => $validator->errors()->first()], 422);
@@ -604,19 +608,15 @@ class StockRequisitionController extends Controller
         }
 
         try {
-            $updated = $this->requisitionE2eService->headApprove($req, (int) $user->id);
-            $file = $request->file('signed_attachment');
-            $name = \Str::uuid() . '.' . $file->getClientOriginalExtension();
-            $file->storeAs('upload/stock-requisition', $name, 'public');
-            $updated->signed_attachment = $name;
-            $updated->save();
+            $signature = app(\App\Services\Warehouse\WarehouseSignatureStorage::class)->store($request->input('signature'), 'warehouse/signatures');
+            $updated = $this->requisitionE2eService->headApprove($req, (int) $user->id, $signature, null, trim($request->input('approval_note')));
 
             $updated = StockRequisition::with(['warehouse', 'items.stockItem', 'disburser', 'receiver'])
                 ->find($updated->id);
 
             $msg = $updated->status === 'pending_executive_approval'
-                ? __('แนบเอกสารและอนุมัติขั้นที่ 1 เรียบร้อย — ยอดเกินวงเงิน ส่งต่อรอผู้บริหารอนุมัติ')
-                : __('แนบเอกสารและอนุมัติใบเบิกเรียบร้อย');
+                ? __('อนุมัติขั้นที่ 1 เรียบร้อย — ยอดเกินวงเงิน ส่งต่อรอผู้บริหารอนุมัติ')
+                : __('อนุมัติใบเบิกเรียบร้อย');
 
             return response()->json([
                 'success' => true,
@@ -781,6 +781,8 @@ class StockRequisitionController extends Controller
             'billing_type' => $req->billing_type ?? 'chargeable',
             'payroll_deduction_status' => $req->payroll_deduction_status ?? 'none',
             'requires_executive_approval' => (bool) ($req->requires_executive_approval ?? false),
+            'head_approval_note' => $req->head_approval_note,
+            'executive_approval_note' => $req->executive_approval_note,
             'rejection_reason' => $req->rejection_reason,
             'rejected_at' => $req->rejected_at ? btDate($req->rejected_at, 'd/m/Y H:i') : null,
             'requisition_date' => btDate($req->requisition_date ?? $req->created_at),

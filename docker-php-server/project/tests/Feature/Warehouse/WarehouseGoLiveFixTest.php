@@ -521,7 +521,7 @@ class WarehouseGoLiveFixTest extends TestCase
         $both = $this->user(['approve stock requisition', 'executive approve stock requisition']);
 
         $this->actingAs($both)->post(route('stock-requisition.head-approve', $req->id))->assertSessionHas('error');
-        $this->actingAs($both)->post(route('stock-requisition.head-approve', $req->id), ['signature_head' => $this->png()])->assertSessionHas('success');
+        $this->actingAs($both)->post(route('stock-requisition.head-approve', $req->id), ['signature_head' => $this->png(), 'approval_note' => 'QA'])->assertSessionHas('success');
         $this->assertSame('pending_executive_approval', $req->fresh()->status);
         Storage::disk('public')->assertExists($req->fresh()->head_signature);
 
@@ -530,6 +530,51 @@ class WarehouseGoLiveFixTest extends TestCase
         $this->actingAs($this->user(['executive approve stock requisition']))
             ->post(route('stock-requisition.executive-approve', $req->id), ['signature_executive' => $this->png()])->assertSessionHas('success');
         $this->assertSame('approved', $req->fresh()->status);
+    }
+
+    public function test_flow01_head_records_a_reason_and_signature_then_prints_the_delivery_note(): void
+    {
+        $item = $this->item();
+        $req = $this->requisition($item, 3, ['status' => 'submitted']);
+        $head = $this->user(['approve stock requisition', 'manage stock requisition']);
+        $note = route('stock-requisition.delivery-note', encrypt($req->id));
+
+        $this->actingAs($head)->post(route('stock-requisition.head-approve', $req->id), ['signature_head' => $this->png()])->assertSessionHas('error');
+        $this->assertSame('submitted', $req->fresh()->status);
+        $this->get($note)->assertRedirect();
+        $this->get(route('stock-requisition.show', encrypt($req->id)))->assertOk()->assertSee('name="approval_note"', false);
+
+        $this->post(route('stock-requisition.head-approve', $req->id), ['signature_head' => $this->png(), 'approval_note' => 'ของเดิมชำรุด'])->assertSessionHas('success');
+        $this->get(route('stock-requisition.show', encrypt($req->id)))->assertOk()->assertSee('ของเดิมชำรุด')->assertSee('/delivery-note"', false);
+        $this->get(route('stock-requisition.print', encrypt($req->id)))->assertOk()->assertSee('ของเดิมชำรุด')->assertDontSee('ใบส่งมอบอุปกรณ์');
+
+        $issued = $req->items()->first();
+        $issued->forceFill(['disbursed_qty' => 2])->save();
+        $req->fresh()->forceFill(['status' => 'partially_disbursed', 'disbursed_at' => now(), 'delivery_method' => 'post'])->save();
+        $this->get($note)->assertOk()->assertSee('ใบส่งมอบอุปกรณ์')->assertSee('ส่งไปรษณีย์')->assertSee('<td class="sr-text-center">2</td>', false)
+            ->assertSee($head->name)->assertSee($req->fresh()->head_signature);
+
+        $this->actingAs($this->user([], 'security guard'))->get($note)->assertDontSee('ใบส่งมอบอุปกรณ์');
+
+        $req = $req->fresh();
+        $req->clearApprovals();
+        $this->assertNull($req->head_approval_note);
+    }
+
+    public function test_flow01_app_approval_needs_a_drawn_signature_and_a_reason(): void
+    {
+        $req = $this->requisition($this->item(), 1, ['status' => 'submitted']);
+        \Laravel\Sanctum\Sanctum::actingAs($this->user(['approve stock requisition']));
+        $url = "/api/stock-requisition/manager/{$req->id}/approve";
+
+        $this->postJson($url, ['signature' => $this->png()])->assertStatus(422);
+        $this->postJson($url, ['approval_note' => 'QA'])->assertStatus(422);
+        $this->postJson("/api/stock-requisition/manager/{$req->id}/upload-signed", ['signed_attachment' => \Illuminate\Http\UploadedFile::fake()->image('a.png')])->assertStatus(422);
+        $this->assertSame('submitted', $req->fresh()->status);
+
+        $this->postJson($url, ['signature' => $this->png(), 'approval_note' => 'QA'])->assertOk()->assertJsonPath('data.head_approval_note', 'QA');
+        $this->assertSame('approved', $req->fresh()->status);
+        Storage::disk('public')->assertExists($req->fresh()->head_signature);
     }
 
     public function test_wh03_3_requester_is_warned_without_seeing_the_balance(): void
@@ -554,7 +599,7 @@ class WarehouseGoLiveFixTest extends TestCase
         $item = $this->item(2);
         $req = $this->requisition($item, 3, ['status' => 'submitted']);
         $head = $this->user(['approve stock requisition']);
-        $approve = fn (StockRequisition $r) => $this->actingAs($head)->post(route('stock-requisition.head-approve', $r->id), ['signature_head' => $this->png()]);
+        $approve = fn (StockRequisition $r) => $this->actingAs($head)->post(route('stock-requisition.head-approve', $r->id), ['signature_head' => $this->png(), 'approval_note' => 'QA']);
 
         $viewer = $this->user(['approve stock requisition', 'manage stock requisition']);
         $this->actingAs($viewer)->get(route('stock-requisition.show', encrypt($req->id)))->assertOk()->assertSee('มี 2 / ขอเบิก 3');
@@ -708,7 +753,7 @@ class WarehouseGoLiveFixTest extends TestCase
         $req = $this->requisition($this->item(), 1);
         \Laravel\Sanctum\Sanctum::actingAs($this->user([], 'manager'));
         $this->postJson("/api/stock-requisition/manager/{$req->id}/disburse")->assertStatus(403);
-        $this->postJson("/api/stock-requisition/manager/{$req->id}/upload-signed")->assertStatus(403);
+        $this->postJson("/api/stock-requisition/manager/{$req->id}/approve")->assertStatus(403);
         $this->assertSame('approved', $req->fresh()->status);
     }
 
@@ -986,10 +1031,10 @@ class WarehouseGoLiveFixTest extends TestCase
 
         $item->update(['quantity' => 30]);
         $large = $mine(30, 'submitted');
-        $this->assertNotifies($exec, fn () => $this->actingAs($head)->post(route('stock-requisition.head-approve', $large->id), ['signature_head' => $this->png()]), 'เกินวงเงิน');
+        $this->assertNotifies($exec, fn () => $this->actingAs($head)->post(route('stock-requisition.head-approve', $large->id), ['signature_head' => $this->png(), 'approval_note' => 'QA']), 'เกินวงเงิน');
 
         $draft = $mine(1, 'draft');
-        $this->actingAs($head)->post(route('stock-requisition.head-approve', $draft->id), ['signature_head' => $this->png()])->assertSessionHas('error');
+        $this->actingAs($head)->post(route('stock-requisition.head-approve', $draft->id), ['signature_head' => $this->png(), 'approval_note' => 'QA'])->assertSessionHas('error');
         $this->assertSame('draft', $draft->fresh()->status);
 
         $guard = $this->user([], 'security guard');

@@ -503,6 +503,7 @@ Route::group(
         Route::post('stock-requisition/create-shortage-pr', [\App\Http\Controllers\StockRequisitionController::class, 'createShortagePr'])->name('stock-requisition.create-shortage-pr');
         Route::post('stock-requisition/{id}/submit', [\App\Http\Controllers\StockRequisitionController::class, 'submit'])->name('stock-requisition.submit');
         Route::get('stock-requisition/{id}/print', [\App\Http\Controllers\StockRequisitionController::class, 'print'])->name('stock-requisition.print');
+        Route::get('stock-requisition/{id}/delivery-note', [\App\Http\Controllers\StockRequisitionController::class, 'deliveryNote'])->name('stock-requisition.delivery-note');
         Route::post('stock-requisition/{id}/signatures', [\App\Http\Controllers\StockRequisitionController::class, 'saveSignatures'])->name('stock-requisition.signatures');
         Route::post('stock-requisition/{id}/upload-received', [\App\Http\Controllers\StockRequisitionController::class, 'uploadReceived'])->name('stock-requisition.upload-received');
         Route::post('stock-requisition/{id}/disburse', [\App\Http\Controllers\StockRequisitionController::class, 'disburse'])->name('stock-requisition.disburse');

@@ -494,6 +494,20 @@ class StockRequisitionController extends Controller
         return redirect()->back()->with('error', __('Permission Denied.'));
     }
 
+    /** Flow 01: ใบส่งมอบ พร้อมใบเบิกที่มีลายเซ็นผู้อนุมัติแนบท้าย */
+    public function deliveryNote($id)
+    {
+        $req = $this->findRequisition(decrypt($id))->load(['requester', 'warehouse', 'items.stockItem', 'disburser', 'receiver']);
+        if (!$this->access->canView(\Auth::user(), $req)) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        if (!$req->canPrintDeliveryNote()) {
+            return redirect()->back()->with('error', __('พิมพ์ใบส่งมอบได้หลังใบเบิกอนุมัติแล้ว'));
+        }
+
+        return view('stock-requisition.print', ['req' => $req, 'withDeliveryNote' => true]);
+    }
+
     public function saveSignatures(Request $request, $id)
     {
         if (!\Auth::user()->can('edit stock requisition')) {

@@ -83,6 +83,10 @@
                                     {!! \Collective\Html\FormFacade::close() !!}
                                 @endif
                             @endcan
+                            @if ($req->canPrintDeliveryNote())
+                                <a href="{{ route('stock-requisition.print', encrypt($req->id)) }}" target="_blank" class="btn btn-secondary btn-sm"><i class="ti ti-printer"></i> {{ __('พิมพ์ใบเบิก') }}</a>
+                                <a href="{{ route('stock-requisition.delivery-note', encrypt($req->id)) }}" target="_blank" class="btn btn-secondary btn-sm"><i class="ti ti-truck-delivery"></i> {{ __('พิมพ์ใบส่งมอบ') }}</a>
+                            @endif
                             <a href="{{ route('stock-requisition.index') }}" class="btn btn-light btn-sm">{{ __('Back') }}</a>
                         </div>
                     </div>
@@ -283,6 +287,12 @@
                                     <strong>{{ $discrepancyLabels[$req->discrepancy_type] ?? __('แจ้งรับสินค้าไม่ครบ/ไม่ถูกต้อง') }}:</strong> {{ $req->discrepancy_notes }}
                                 </div>
                             @endif
+                            @if ($req->head_approval_note)
+                                <p class="mb-1"><strong>{{ __('เหตุผลการอนุมัติ (หัวหน้าคลัง)') }}:</strong> {{ $req->head_approval_note }}</p>
+                            @endif
+                            @if ($req->executive_approval_note)
+                                <p class="mb-1"><strong>{{ __('เหตุผลการอนุมัติ (ผู้บริหาร)') }}:</strong> {{ $req->executive_approval_note }}</p>
+                            @endif
                             @if ($req->status === 'rejected' && $req->rejection_reason)
                                 <div class="alert alert-danger py-2 px-3 mb-0">
                                     <strong>{{ __('เหตุผลการไม่อนุมัติ') }}:</strong> {{ $req->rejection_reason }}
@@ -402,6 +412,8 @@
                     <div class="modal-body">
                         <label class="form-label">{{ __('ลายเซ็นผู้อนุมัติ') }}</label>
                         @include('partials.signature-pad-inline', ['roleKey' => $approveTier])
+                        <label class="form-label mt-3" for="approval_note">{{ __('เหตุผลการอนุมัติ') }} @if ($approveTier === 'head')<span class="text-danger">*</span>@endif</label>
+                        <textarea class="form-control" id="approval_note" name="approval_note" rows="3" maxlength="2000" @if ($approveTier === 'head') required @endif></textarea>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>

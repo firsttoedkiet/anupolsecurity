@@ -28,7 +28,7 @@
 @push('script-page')
 <script>
     $(document).on('click', '.print', function() {
-        var fileName = '{{ "stock-requisition-" . ($req->requisition_no ?? "doc") }}';
+        var fileName = '{{ (!empty($withDeliveryNote) ? "delivery-note-" : "stock-requisition-") . ($req->requisition_no ?? "doc") }}';
         var styles = document.getElementById('sr-print-styles').textContent;
         var content = document.getElementById('sr-print-content').innerHTML;
         var printWindow = window.open('', '_blank');
@@ -237,6 +237,9 @@
         </div>
 
         <div class="col-sm-12" id="sr-print-content">
+            @if (!empty($withDeliveryNote))
+                @include('stock-requisition.partials.delivery-note-sheet')
+            @endif
             <div class="sr-page">
             @include('partials.print-company-letterhead', [
                 'letterheadRowClass' => 'row align-items-start mb-2 pb-2 print-header',
@@ -333,36 +336,8 @@
                     }
                     $signers[] = ['label' => __('ผู้อนุมัติจ่าย'), 'path' => $req->approver_disburse_signature, 'name' => null, 'at' => null];
                 @endphp
-                <table class="sr-signature-table">
-                    <thead>
-                        <tr>
-                            @foreach ($signers as $signer)
-                                <th>{{ $signer['label'] }}</th>
-                            @endforeach
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            @foreach ($signers as $signer)
-                                <td class="sr-signature-cell">
-                                    @if ($src = $sigSrc($signer['path']))
-                                        <img src="{{ $src }}" alt="" class="sr-signature-img">
-                                    @endif
-                                </td>
-                            @endforeach
-                        </tr>
-                        <tr>
-                            @foreach ($signers as $signer)
-                                <td class="sr-name-cell">{{ $signer['name'] }}</td>
-                            @endforeach
-                        </tr>
-                        <tr>
-                            @foreach ($signers as $signer)
-                                <td class="sr-date-cell">{{ __('วันที่') }} {{ $signer['at'] ? btDate($signer['at']) : '....................' }}</td>
-                            @endforeach
-                        </tr>
-                    </tbody>
-                </table>
+                @include('stock-requisition.partials.signature-table', ['signers' => $signers])
+                @include('stock-requisition.partials.approval-notes')
             </div>
             </div>
         </div>

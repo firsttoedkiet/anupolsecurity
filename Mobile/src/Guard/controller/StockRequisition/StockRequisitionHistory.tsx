@@ -100,7 +100,7 @@ const StockRequisitionHistory = () => {
       icon: <Assignment sx={{ fontSize: 14 }} />,
     },
     submitted: {
-      label: t("รอแนบเอกสาร", "Waiting for Signed Form"),
+      label: t("รออนุมัติ", "Waiting for Approval"),
       color: isDark ? "#ffb74d" : "#e65100",
       bg: isDark ? "rgba(255,152,0,0.2)" : "#fff3e0",
       icon: <HourglassTop sx={{ fontSize: 14 }} />,

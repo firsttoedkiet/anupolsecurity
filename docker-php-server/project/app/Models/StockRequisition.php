@@ -34,11 +34,13 @@ class StockRequisition extends Model
         'head_approved_by',
         'head_approved_at',
         'head_signature',
+        'head_approval_note',
         'requires_executive_approval',
         'executive_threshold_amount',
         'executive_approved_by',
         'executive_approved_at',
         'executive_signature',
+        'executive_approval_note',
         'billing_type',
         'payroll_deduction_status',
         'disbursed_by',
@@ -139,13 +141,18 @@ class StockRequisition extends Model
     public function clearApprovals(): void
     {
         foreach ([
-            'head_approved_by', 'head_approved_at', 'head_signature',
-            'executive_approved_by', 'executive_approved_at', 'executive_signature',
+            'head_approved_by', 'head_approved_at', 'head_signature', 'head_approval_note',
+            'executive_approved_by', 'executive_approved_at', 'executive_signature', 'executive_approval_note',
             'approved_by', 'approved_at',
         ] as $column) {
             $this->setAttribute($column, null);
         }
         $this->requires_executive_approval = false;
+    }
+
+    public function canPrintDeliveryNote(): bool
+    {
+        return in_array($this->status, ['approved', 'partially_disbursed', 'disbursed', 'completed'], true);
     }
 
     /** @return list<string> */

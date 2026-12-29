@@ -11,13 +11,12 @@ use App\Models\User;
 use App\Services\WarehouseApprovalGuardService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
 /**
- * CEO เซ็นช่องผู้มีอำนาจลงนามก่อนอนุมัติ การเงินเซ็นช่องของตัวเอง และลายเซ็นถูกล็อกหลังอนุมัติ
+ * CEO เซ็นช่องผู้มีอำนาจลงนาม การเงินเซ็นช่องของตัวเอง และลายเซ็นถูกล็อกหลังอนุมัติ
  */
 class FinanceSignatureTest extends TestCase
 {
@@ -107,26 +106,11 @@ class FinanceSignatureTest extends TestCase
     }
 
     /** @dataProvider documents */
-    public function test_no_way_to_approve_before_the_ceo_signs(string $route, string $permission, string $class, string $financeSlot, array $extra): void
+    public function test_approval_does_not_wait_for_the_ceo_signature(string $route, string $permission, string $class, string $financeSlot, array $extra): void
     {
         $document = $this->document($class, $extra);
-        $id = encrypt($document->id);
         $this->actingAs($this->user('manager', ["show $permission", "create $permission", "edit $permission"]));
-
-        $this->putJson(route("$route.approve", $id))->assertStatus(422)->assertJsonPath('status', 'error');
-        if (\Route::has("$route.bulk-approve")) {
-            $this->postJson(route("$route.bulk-approve"), ['ids' => [$id]])->assertStatus(422);
-        }
-        $form = ['client_id' => $this->client->id, 'customer_name' => 'QA', 'status' => 'completed', 'invoice_date' => '2026-12-28', 'receipt_date' => '2026-12-28',
-            'groups' => [['description' => 'QA', 'children' => [['description' => 'QA', 'quantity' => 1, 'unit_price' => 100]]]]];
-        $this->put(route("$route.update", $id), $form)->assertSessionHas('error');
-        if ($route === 'credit-note-tax-invoice') {
-            $this->post(route("$route.complete", $id), ['attachment' => UploadedFile::fake()->create('a.pdf', 5, 'application/pdf')])->assertSessionHas('error');
-        }
-        $this->assertSame('pending', $document->fresh()->status);
-
-        $document->forceFill(['sign_authorized_signatory' => 'upload/x.png'])->save();
-        $this->putJson(route("$route.approve", $id))->assertOk();
+        $this->putJson(route("$route.approve", encrypt($document->id)))->assertOk();
         $this->assertSame('completed', $document->fresh()->status);
     }
 

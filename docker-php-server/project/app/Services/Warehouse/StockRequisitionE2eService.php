@@ -39,17 +39,19 @@ class StockRequisitionE2eService
         StockRequisition $requisition,
         int $userId,
         ?string $signature = null,
-        ?float $overrideThreshold = null
+        ?float $overrideThreshold = null,
+        ?string $note = null
     ): StockRequisition {
-        return $this->coreService->headApprove($requisition, $userId, $signature, $overrideThreshold);
+        return $this->coreService->headApprove($requisition, $userId, $signature, $overrideThreshold, $note);
     }
 
     public function executiveApprove(
         StockRequisition $requisition,
         int $userId,
-        ?string $signature = null
+        ?string $signature = null,
+        ?string $note = null
     ): StockRequisition {
-        return $this->coreService->executiveApprove($requisition, $userId, $signature);
+        return $this->coreService->executiveApprove($requisition, $userId, $signature, $note);
     }
 
     public function reject(StockRequisition $requisition, int $userId, string $reason): StockRequisition

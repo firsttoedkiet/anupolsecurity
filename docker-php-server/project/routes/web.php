@@ -271,6 +271,7 @@ Route::group(
         //-------------------------------LINE Budget (TOR SYS-15)-------------------------------------------
         Route::get('line-budget', [LineBudgetController::class, 'index'])->name('line-budget.index');
         Route::post('line-budget', [LineBudgetController::class, 'update'])->name('line-budget.update');
+        Route::post('line-budget/alert-levels', [LineBudgetController::class, 'updateAlertLevels'])->name('line-budget.alert-levels');
 
         //-------------------------------Background export (TOR SYS-06)-------------------------------------
         Route::post('dashboard/widgets', [HomeController::class, 'saveWidgets'])->name('dashboard.widgets.save');

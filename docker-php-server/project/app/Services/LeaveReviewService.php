@@ -130,7 +130,7 @@ class LeaveReviewService
                     ->where(fn ($q) => $q->where('parent_id', $leave->parent_id)->orWhere('id', $leave->parent_id))
                     ->find($nextId);
                 if ($reviewer?->line_user_id && $this->eligibleReviewer($reviewer)) {
-                    $line->multicast([$reviewer->line_user_id], $templates->getLeaveRequestMessage($leave, $employee->name));
+                    $line->multicast([$reviewer->line_user_id], $templates->getLeaveRequestMessage($leave, $employee->name), null, 'leave_request');
                 }
             } elseif ($employee->line_user_id) {
                 $message = $templates->getLeaveStatusUpdateMessage($leave, $employee->name);

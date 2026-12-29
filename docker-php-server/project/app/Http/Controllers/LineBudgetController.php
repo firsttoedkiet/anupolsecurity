@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\GeneralSetting;
 use App\Models\LineBudget;
 use App\Models\LineMessageLog;
 use App\Services\LineBudgetService;
+use App\Support\LineAlertLevels;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 /**
@@ -44,7 +47,38 @@ class LineBudgetController extends Controller
             'stats' => $budget->monthlyStats($parentId, 3),
             'blockedRecent' => $blockedRecent,
             'isGlobal' => $parentId === 0,
+            // TOR SYS-15: ตั้งระดับขั้นต่ำของการแจ้งเตือนต่อประเภทงาน
+            'alertCategories' => LineAlertLevels::CATEGORIES,
+            'alertLevelLabels' => LineAlertLevels::levelLabels(),
+            'alertMinimums' => LineAlertLevels::minimums($parentId),
         ]);
+    }
+
+    /** TOR SYS-15: บันทึกระดับขั้นต่ำของการแจ้งเตือน LINE ต่อประเภทงาน */
+    public function updateAlertLevels(Request $request, LineBudgetService $budget): RedirectResponse
+    {
+        $this->authorizeBudgetManager();
+
+        $validator = \Validator::make($request->all(), [
+            'levels' => 'nullable|array',
+            'levels.*' => 'integer|between:1,3',
+        ]);
+        if ($validator->fails()) {
+            return redirect()->route('line-budget.index')
+                ->with('error', $validator->getMessageBag()->first());
+        }
+
+        $parentId = $request->input('global') && $this->isSuperAdmin() ? 0 : $budget->resolveParentId();
+        $levels = LineAlertLevels::normalizeInput($request->input('levels'));
+
+        $row = GeneralSetting::query()->firstOrNew(['parent_id' => $parentId]);
+        if (Schema::hasColumn($row->getTable(), 'line_alert_levels')) {
+            $row->line_alert_levels = json_encode($levels, JSON_UNESCAPED_UNICODE);
+            $row->save();
+        }
+
+        return redirect()->route('line-budget.index', $request->filled('global') ? ['global' => 1] : [])
+            ->with('success', 'บันทึกระดับขั้นต่ำของการแจ้งเตือนเรียบร้อย');
     }
 
     public function update(Request $request, LineBudgetService $budget): RedirectResponse
@@ -54,6 +88,8 @@ class LineBudgetController extends Controller
         $validator = \Validator::make($request->all(), [
             'monthly_limit' => 'nullable|integer|min:1|max:100000000',
             'warn_percent' => 'nullable|integer|min:1|max:99',
+            'levels' => 'nullable|array',
+            'levels.*' => 'integer|between:1,3',
         ]);
         if ($validator->fails()) {
             return redirect()->route('line-budget.index')->with('error', $validator->getMessageBag()->first());

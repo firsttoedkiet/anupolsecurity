@@ -130,7 +130,7 @@ class IncidentController extends Controller
                     $guardUser = User::find($incident->guard_id);
                     $guardName = $guardUser ? $guardUser->name : '-';
                     $message = $this->lineMessageTemplateService->getIncidentReportMessage($incident, $guardName);
-                    $this->lineMessagingService->multicast($lineUserIds, $message);
+                    $this->lineMessagingService->multicast($lineUserIds, $message, null, 'incident');
                 }
             } catch (\Exception $e) {
                 Log::error('Line Incident Notification Error: ' . $e->getMessage());

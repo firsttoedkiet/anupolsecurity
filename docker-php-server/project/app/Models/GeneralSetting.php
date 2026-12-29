@@ -39,6 +39,7 @@ class GeneralSetting extends Model
         'holidays',
         'holiday_work_positions',
         'min_profit_percent',
+        'line_alert_levels',
     ];
 
     protected $casts = [
@@ -98,6 +99,7 @@ class GeneralSetting extends Model
             'holidays' => null,
             'holiday_work_positions' => null,
             'min_profit_percent' => null,
+            'line_alert_levels' => null,
         ];
     }
 }

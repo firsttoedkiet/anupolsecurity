@@ -590,7 +590,7 @@ class JobApplicationController extends Controller
 
                 if (!empty($lineUserIds)) {
                     $message = $this->lineMessageTemplateService->getNewJobApplicationMessage($application);
-                    $this->lineMessagingService->multicast($lineUserIds, $message);
+                    $this->lineMessagingService->multicast($lineUserIds, $message, null, 'job_application');
                 } else {
                     Log::info('Job application created but no users with LINE connected to notify.');
                 }

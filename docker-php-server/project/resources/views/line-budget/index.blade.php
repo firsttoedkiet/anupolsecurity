@@ -141,6 +141,49 @@
                     </form>
                 </div>
             </div>
+
+            <div class="card mt-3">
+                <div class="card-header"><h5 class="mb-0">{{ __('ระดับขั้นต่ำของการแจ้งเตือนต่อประเภทงาน') }}</h5></div>
+                <div class="card-body p-0 table-responsive">
+                    <form method="POST" action="{{ route('line-budget.alert-levels') }}">
+                        @csrf
+                        @if ($isGlobal)
+                            <input type="hidden" name="global" value="1">
+                        @endif
+                        <table class="table mb-0 align-middle">
+                            <thead>
+                                <tr>
+                                    <th>{{ __('ประเภทงาน') }}</th>
+                                    <th>{{ __('ระดับของข้อความ') }}</th>
+                                    <th style="min-width: 220px;">{{ __('รับขั้นต่ำ') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($alertCategories as $key => $meta)
+                                    @php $levelBadge = [1 => 'bg-secondary', 2 => 'bg-warning', 3 => 'bg-danger'][$meta['severity']]; @endphp
+                                    <tr>
+                                        <td>{{ __($meta['label']) }}</td>
+                                        <td><span class="badge {{ $levelBadge }}">{{ __(['ต่ำ', 'ปานกลาง', 'สูง'][$meta['severity'] - 1]) }}</span></td>
+                                        <td>
+                                            <select name="levels[{{ $key }}]" class="form-select form-select-sm">
+                                                @foreach ($alertLevelLabels as $value => $label)
+                                                    <option value="{{ $value }}" @selected(($alertMinimums[$key] ?? 1) === $value)>
+                                                        {{ __($label) }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                        <div class="p-3">
+                            <p class="text-muted small">{{ __('ตัวอย่าง: ตั้ง "มาสาย/ขาดงาน" เป็นสูง = ระบบจะหยุดส่งข้อความระดับปานกลางของหมวดนี้ และบันทึกไว้ในรายการที่ถูกหยุดส่งล่าสุด') }}</p>
+                            <button type="submit" class="btn btn-primary">{{ __('บันทึก') }}</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
         </div>
     </div>
 @endsection

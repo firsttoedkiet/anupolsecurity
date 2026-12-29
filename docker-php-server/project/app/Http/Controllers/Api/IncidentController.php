@@ -334,7 +334,7 @@ class IncidentController extends Controller
             if (! empty($lineUserIds)) {
                 $incident->load('clients');
                 $message = $this->lineMessageTemplateService->getIncidentReportMessage($incident, $user->name);
-                $this->lineMessagingService->multicast($lineUserIds, $message);
+                $this->lineMessagingService->multicast($lineUserIds, $message, null, 'incident');
             }
         } catch (\Exception $e) {
             Log::error('Line Incident Notification Error: ' . $e->getMessage());

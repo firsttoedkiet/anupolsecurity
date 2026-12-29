@@ -45,8 +45,7 @@
                                 $canHeadApprovePo = Gate::check('approve purchase order') && !$isPoMaker;
                                 $canExecApprovePo = Gate::check('executive approve purchase order') && !$isPoMaker && !$isHeadApprover;
                                 $canApproveEmergencyPo = Gate::check('approve emergency purchase order') && !$isPoMaker;
-                                $canRejectPo = ($po->status === 'draft' && Gate::check('edit purchase order'))
-                                    || ($po->status === 'pending' && ($canHeadApprovePo || Gate::check('edit purchase order')))
+                                $canRejectPo = ($po->status === 'pending' && $canHeadApprovePo)
                                     || ($po->status === 'pending_executive_approval' && $canExecApprovePo)
                                     || ($po->status === 'emergency_pending_approval' && $canApproveEmergencyPo);
                                 $poHasReceipt = $po->is_emergency && \App\Models\GoodsReceipt::where('purchase_order_id', $po->id)->exists();
@@ -61,7 +60,6 @@
                                 {!! \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['purchase-order.submit', encrypt($po->id)], 'class' => 'd-inline']) !!}
                                 <button type="submit" class="btn btn-primary btn-sm">{{ __('ส่งใบสั่งซื้อ') }}</button>
                                 {!! \Collective\Html\FormFacade::close() !!}
-                                <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectModal">{{ __('ปฏิเสธ') }}</button>
                             @endif
                             @if ($po->status === 'pending' && $canHeadApprovePo)
                                 <a href="#po-sig-form" class="btn btn-primary btn-sm">
@@ -76,7 +74,7 @@
                                     <i class="ti ti-x me-1"></i>{{ __('ไม่อนุมัติ / ส่งกลับ') }}
                                 </button>
                             @endif
-                            @if ($po->status === 'pending' && ($canHeadApprovePo || Gate::check('edit purchase order')))
+                            @if ($po->status === 'pending' && $canHeadApprovePo)
                                 <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectModal">{{ __('ปฏิเสธ') }}</button>
                             @endif
                             @if ($po->status === 'emergency_pending_approval' && $canApproveEmergencyPo)
@@ -183,41 +181,6 @@
                         <a href="{{ route('purchase-request.show', encrypt($po->purchaseRequest->id)) }}">{{ $po->purchaseRequest->reference_no ?? $po->purchaseRequest->document_no }}</a>
                     </div>
                     @endif
-                    @if (($po->status === 'pending' && $canHeadApprovePo) || ($po->status === 'pending_executive_approval' && $canExecApprovePo))
-                    <div class="card border mb-3">
-                        <div class="card-header py-2">
-                            <h6 class="mb-0">
-                                {{ $po->status === 'pending_executive_approval' ? __('ลงลายเซ็นผู้บริหารอนุมัติขั้นสุดท้าย') : __('ลงลายเซ็นหัวหน้าคลังอนุมัติ (ส่งต่อผู้บริหาร)') }}
-                            </h6>
-                        </div>
-                        <div class="card-body">
-                            <p class="text-muted small">
-                                {{ $po->status === 'pending_executive_approval' ? __('ลงลายเซ็นผู้บริหารเพื่ออนุมัติใบสั่งซื้อขั้นสุดท้าย') : __('ลงลายเซ็นหัวหน้าคลังเพื่อส่งต่อให้ผู้บริหารอนุมัติ') }}
-                            </p>
-                            {{ \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['purchase-order.signatures', encrypt($po->id)], 'id' => 'po-sig-form']) }}
-                            <div class="row g-3">
-                                <div class="col-md-6">
-                                    <label class="form-label">{{ __('ผู้อนุมัติ') }}</label>
-                                    @include('partials.signature-pad-inline', ['roleKey' => 'order_approver', 'existingPath' => null])
-                                </div>
-                            </div>
-                            <div class="mt-3">
-                                {{ \Collective\Html\FormFacade::submit($po->status === 'pending_executive_approval' ? __('บันทึกและอนุมัติขั้นสุดท้าย') : __('บันทึกและส่งต่อผู้บริหาร'), ['class' => 'btn btn-primary btn-sm']) }}
-                            </div>
-                            {{ \Collective\Html\FormFacade::close() }}
-                        </div>
-                    </div>
-                    @elseif ($po->status === 'pending_executive_approval' && Gate::check('executive approve purchase order') && ($isPoMaker || $isHeadApprover))
-                    <div class="alert alert-warning mb-3 small">
-                        <i class="ti ti-shield-lock me-1"></i>
-                        {{ $isPoMaker ? __('ผู้สร้างใบสั่งซื้อไม่สามารถอนุมัติใบสั่งซื้อของตนเองได้') : __('ผู้อนุมัติระดับหัวหน้าคลังไม่สามารถอนุมัติในขั้นตอนผู้บริหารซ้ำได้') }}
-                    </div>
-                    @elseif ($po->status === 'submitted' && $poHasApproverSig && $po->order_approver_signature && \Illuminate\Support\Facades\Storage::disk('public')->exists($po->order_approver_signature))
-                    <div class="alert alert-success mb-3">
-                        <strong>{{ __('ลายเซ็นผู้อนุมัติ') }}:</strong>
-                        <span class="ms-2 d-inline-block"><img src="{{ asset('storage/' . ltrim($po->order_approver_signature, '/')) }}" alt="" class="img-fluid border rounded bg-white" style="max-height: 72px;"></span>
-                    </div>
-                    @endif
                     <div class="row mb-3">
                         <div class="col-md-4"><strong>{{ __('เลขเอกสาร') }}:</strong> {{ $po->document_no }}</div>
                         <div class="col-md-4"><strong>{{ __('เลขที่') }}:</strong> {{ $po->reference_no ?? $po->document_no }}</div>
@@ -321,6 +284,41 @@
                             @endif
                         </tfoot>
                     </table>
+                    @if (($po->status === 'pending' && $canHeadApprovePo) || ($po->status === 'pending_executive_approval' && $canExecApprovePo))
+                    <div class="card border mb-3">
+                        <div class="card-header py-2">
+                            <h6 class="mb-0">
+                                {{ $po->status === 'pending_executive_approval' ? __('ลงลายเซ็นผู้บริหารอนุมัติขั้นสุดท้าย') : __('ลงลายเซ็นหัวหน้าคลังอนุมัติ (ส่งต่อผู้บริหาร)') }}
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <p class="text-muted small">
+                                {{ $po->status === 'pending_executive_approval' ? __('ลงลายเซ็นผู้บริหารเพื่ออนุมัติใบสั่งซื้อขั้นสุดท้าย') : __('ลงลายเซ็นหัวหน้าคลังเพื่อส่งต่อให้ผู้บริหารอนุมัติ') }}
+                            </p>
+                            {{ \Collective\Html\FormFacade::open(['method' => 'POST', 'route' => ['purchase-order.signatures', encrypt($po->id)], 'id' => 'po-sig-form']) }}
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">{{ __('ผู้อนุมัติ') }}</label>
+                                    @include('partials.signature-pad-inline', ['roleKey' => 'order_approver', 'existingPath' => null])
+                                </div>
+                            </div>
+                            <div class="mt-3">
+                                {{ \Collective\Html\FormFacade::submit($po->status === 'pending_executive_approval' ? __('บันทึกและอนุมัติขั้นสุดท้าย') : __('บันทึกและส่งต่อผู้บริหาร'), ['class' => 'btn btn-primary btn-sm']) }}
+                            </div>
+                            {{ \Collective\Html\FormFacade::close() }}
+                        </div>
+                    </div>
+                    @elseif ($po->status === 'pending_executive_approval' && Gate::check('executive approve purchase order') && ($isPoMaker || $isHeadApprover))
+                    <div class="alert alert-warning mb-3 small">
+                        <i class="ti ti-shield-lock me-1"></i>
+                        {{ $isPoMaker ? __('ผู้สร้างใบสั่งซื้อไม่สามารถอนุมัติใบสั่งซื้อของตนเองได้') : __('ผู้อนุมัติระดับหัวหน้าคลังไม่สามารถอนุมัติในขั้นตอนผู้บริหารซ้ำได้') }}
+                    </div>
+                    @elseif ($po->status === 'submitted' && $poHasApproverSig && $po->order_approver_signature && \Illuminate\Support\Facades\Storage::disk('public')->exists($po->order_approver_signature))
+                    <div class="alert alert-success mb-3">
+                        <strong>{{ __('ลายเซ็นผู้อนุมัติ') }}:</strong>
+                        <span class="ms-2 d-inline-block"><img src="{{ asset('storage/' . ltrim($po->order_approver_signature, '/')) }}" alt="" class="img-fluid border rounded bg-white" style="max-height: 72px;"></span>
+                    </div>
+                    @endif
                     @if (in_array($po->status, ['draft', 'pending', 'rejected'], true) && Gate::check('edit purchase order'))
                     <div class="wh-action-dock">
                         <div class="wh-action-dock-group">

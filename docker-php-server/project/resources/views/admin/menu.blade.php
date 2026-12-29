@@ -93,6 +93,32 @@
     #pc-navbar-menu-filter { font-size: 0.8125rem; }
     #pc-navbar li.pc-item.menu-filter-hide { display: none !important; }
     #pc-navbar li.pc-hasmenu.menu-search-force-open > ul.pc-submenu { display: block !important; }
+    @media (min-width: 1025px) {
+        nav.pc-sidebar.pc-sidebar-hide { width: 72px; }
+        nav.pc-sidebar.pc-sidebar-hide ~ .pc-header { left: 72px; }
+        nav.pc-sidebar.pc-sidebar-hide ~ :is(.pc-container, .pc-footer) { margin-left: 72px; }
+        nav.pc-sidebar.pc-sidebar-hide .navbar-wrapper { width: 72px; }
+        nav.pc-sidebar.pc-sidebar-hide .navbar-content { width: 72px; }
+        nav.pc-sidebar.pc-sidebar-hide .m-header { width: 72px; padding: 0; justify-content: center; }
+        .pc-sidebar-hide .m-header .b-brand { width: 40px; overflow: hidden; }
+        .pc-sidebar-hide .m-header img.logo { display: block; width: 162px !important; max-width: none !important; transform: translateX(-16px); }
+        .pc-sidebar-hide #pc-navbar { width: 72px; padding: 8px; }
+        .pc-sidebar-hide #pc-navbar :is(.pc-caption, .pc-arrow, .pc-submenu, .pc-mtext, .badge) { display: none !important; }
+        .pc-sidebar-hide #pc-navbar > li.pc-item { padding: 0; margin: 0; }
+        .pc-sidebar-hide #pc-navbar > li > .pc-link {
+            width: 56px;
+            display: grid;
+            place-items: center;
+            height: 44px;
+            padding: 0;
+            margin: 2px 0;
+            font-size: 0;
+        }
+        .pc-sidebar-hide #pc-navbar .pc-micon { margin: 0; font-size: 20px; }
+        .pc-sidebar-hide .menu-footer { flex-direction: column; gap: 0; font-size: 0; }
+        nav.pc-sidebar-hide .menu-footer button { margin: 0; }
+        .pc-sidebar-hide #sidebar-fold svg { transform: scaleX(-1); }
+    }
 </style>
 <nav class="pc-sidebar">
     <div class="navbar-wrapper">
@@ -1811,7 +1837,35 @@
 </nav>
 <script>
 (function () {
-    document.getElementById('sidebar-fold').addEventListener('click', function () {
+    var foldButton = document.getElementById('sidebar-fold');
+    var panel = foldButton.closest('.pc-sidebar');
+    var desktop = window.matchMedia('(min-width: 1025px)');
+    var foldLabel = foldButton.title;
+    function syncFoldButton() {
+        var compact = desktop.matches && panel.classList.contains('pc-sidebar-hide');
+        foldButton.title = compact ? 'ขยายเมนูด้านข้าง' : foldLabel;
+        foldButton.setAttribute('aria-label', foldButton.title);
+        foldButton.setAttribute('aria-expanded', String(!compact));
+    }
+    new MutationObserver(syncFoldButton).observe(panel, { attributes: true, attributeFilter: ['class'] });
+    desktop.addEventListener('change', syncFoldButton);
+    syncFoldButton();
+    panel.querySelectorAll('#pc-navbar > li > .pc-link').forEach(function (link) {
+        var label = link.textContent.trim();
+        if (!link.title) link.title = label;
+        if (!link.hasAttribute('aria-label')) link.setAttribute('aria-label', label);
+        if (link.parentElement.classList.contains('pc-hasmenu')) {
+            link.addEventListener('click', function (event) {
+                if (!desktop.matches || !panel.classList.contains('pc-sidebar-hide')) return;
+                panel.classList.remove('pc-sidebar-hide');
+                if (link.parentElement.classList.contains('pc-trigger')) {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                }
+            }, true);
+        }
+    });
+    foldButton.addEventListener('click', function () {
         var mobile = window.matchMedia('(max-width: 1024px)').matches;
         var toggle = document.getElementById(mobile ? 'mobile-collapse' : 'sidebar-hide');
         var sidebar = this.closest('.pc-sidebar');
@@ -1820,7 +1874,8 @@
             if (overlay) overlay.click();
             else sidebar.classList.remove('mob-sidebar-active');
         } else {
-            sidebar.classList.add('pc-sidebar-hide');
+            sidebar.classList.toggle('pc-sidebar-hide');
+            return;
         }
         if (toggle) toggle.focus({ preventScroll: true });
     });

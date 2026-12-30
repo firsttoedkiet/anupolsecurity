@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\WarehousePolicySettings;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use App\Models\Concerns\AuditableChanges;
 use App\Models\Concerns\Voidable;
@@ -22,6 +23,7 @@ class StockItem extends Model
         'selling_price',
         'guard_deduct_price',
         'min_stock',
+        'pre_reorder_qty',
         'item_condition',
         'barcode',
         'description',
@@ -37,6 +39,7 @@ class StockItem extends Model
         'selling_price' => 'decimal:2',
         'guard_deduct_price' => 'decimal:2',
         'min_stock' => 'integer',
+        'pre_reorder_qty' => 'integer',
     ];
 
     public static $types = [
@@ -119,6 +122,17 @@ class StockItem extends Model
     public function vendorPrices()
     {
         return $this->hasMany(VendorItemPrice::class);
+    }
+
+    /** จุดเตือนล่วงหน้าที่ใช้จริง ถ้าไม่ได้ตั้งรายสินค้าใช้ตัวคูณของบริษัท (ค่าเริ่มต้นปิด) */
+    public function effectivePreReorderQty(): int
+    {
+        if ((int) $this->pre_reorder_qty > 0 || (int) $this->min_stock <= 0) {
+            return (int) $this->pre_reorder_qty;
+        }
+        $multiplier = WarehousePolicySettings::preReorderMultiplier((int) $this->parent_id);
+
+        return $multiplier ? (int) ceil(round((int) $this->min_stock * $multiplier, 4)) : 0;
     }
 
     /** สินค้าเดียวกันที่มีอยู่แล้วในคลัง หมวดหมู่ ขนาด และสภาพเดียวกัน */

@@ -5,9 +5,12 @@ namespace App\Services;
 use App\Models\StockCount;
 use App\Models\StockItem;
 use App\Models\StockMovement;
+use App\Models\StockRequisition;
 use App\Models\Warehouse;
+use App\Services\Warehouse\StockAlertService;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 
@@ -65,6 +68,7 @@ class StockMovementService
 
             $item->quantity += $quantity;
             $item->save();
+            $this->scheduleAlertCheck($item->id, $item->quantity - $quantity, 'receive', $reference);
 
             return $this->createMovement(
                 'receive',
@@ -124,6 +128,12 @@ class StockMovementService
 
             $item->quantity -= $quantity;
             $item->save();
+            $this->scheduleAlertCheck(
+                $item->id,
+                $item->quantity + $quantity,
+                $stockRequisitionId ? 'requisition' : 'issue',
+                $reference ?: ($stockRequisitionId ? StockRequisition::whereKey($stockRequisitionId)->value('requisition_no') : null)
+            );
 
             return $this->createMovement(
                 'issue',
@@ -199,6 +209,8 @@ class StockMovementService
 
             $toItem->quantity += $quantity;
             $toItem->save();
+            $this->scheduleAlertCheck($item->id, $item->quantity + $quantity, 'transfer');
+            $this->scheduleAlertCheck($toItem->id, $toItem->quantity - $quantity, 'receive');
 
             return $this->createMovement(
                 'transfer',
@@ -271,6 +283,7 @@ class StockMovementService
 
             $item->quantity -= $quantity;
             $item->save();
+            $this->scheduleAlertCheck($item->id, $item->quantity + $quantity, $type);
 
             return $this->createMovement($type, $item->id, $quantity, null, null, $note, $pid, $createdBy, null, null, null, $occurredAt, sale: $sale);
         }, 3);
@@ -346,6 +359,7 @@ class StockMovementService
             $delta = $newQuantity - (int) $item->quantity;
             $item->quantity = $newQuantity;
             $item->save();
+            $this->scheduleAlertCheck($item->id, $newQuantity - $delta, 'adjustment', $reference);
 
             return $this->createMovement(
                 'adjustment',
@@ -619,8 +633,10 @@ class StockMovementService
             }
 
             $this->assertItemsNotFrozen([$movement->stock_item_id, $movement->to_stock_item_id], $parentId);
+            $before = $this->lockedQuantities([$movement->stock_item_id, $movement->to_stock_item_id]);
             $this->reverseManualMovementEffects($movement);
             $movement->delete();
+            $this->scheduleAlertChecks($before);
         }, 3);
     }
 
@@ -656,6 +672,7 @@ class StockMovementService
             }
 
             $this->assertItemsNotFrozen([$locked->stock_item_id, $locked->to_stock_item_id, $stockItemId], $parentId);
+            $before = $this->lockedQuantities([$locked->stock_item_id, $locked->to_stock_item_id, $stockItemId]);
             $this->reverseManualMovementEffects($locked);
 
             $newSource = $this->resolveStockItem($stockItemId, $parentId);
@@ -681,6 +698,7 @@ class StockMovementService
                 $this->assertItemsNotFrozen([$toItem->id], $parentId);
                 $locked->to_warehouse_id = $toWarehouseId;
                 $locked->to_stock_item_id = $toItem->id;
+                $before += $this->lockedQuantities([$toItem->id]);
             }
 
             $this->applyManualMovementEffects($locked);
@@ -693,7 +711,40 @@ class StockMovementService
             }
             $locked->timestamps = false;
             $locked->save();
+            $this->scheduleAlertChecks($before);
         }, 3);
+    }
+
+    /**
+     * ตรวจแจ้งเตือนสต็อกหลัง transaction ชั้นนอกสุดบันทึกสำเร็จเท่านั้น
+     * ถ้าการแจ้งเตือนผิดพลาด ยอดสต็อกที่บันทึกไปแล้วไม่ได้รับผล
+     */
+    private function scheduleAlertCheck(int $stockItemId, int $previousQty, string $cause, ?string $reference = null): void
+    {
+        DB::afterCommit(function () use ($stockItemId, $previousQty, $cause, $reference) {
+            try {
+                app(StockAlertService::class)->evaluateAfterQuantityChange($stockItemId, $previousQty, $cause, $reference);
+            } catch (\Throwable $e) {
+                Log::warning('warehouse.stock_alert.failed', ['stock_item_id' => $stockItemId, 'error' => $e->getMessage()]);
+            }
+        });
+    }
+
+    /** @param array<int, int> $before ยอดก่อนแก้ แยกตามรหัสสินค้า */
+    private function scheduleAlertChecks(array $before): void
+    {
+        foreach ($before as $itemId => $quantity) {
+            $this->scheduleAlertCheck((int) $itemId, (int) $quantity, 'manual_edit');
+        }
+    }
+
+    /**
+     * @param  array<int, int|null>  $itemIds
+     * @return array<int, int>
+     */
+    private function lockedQuantities(array $itemIds): array
+    {
+        return StockItem::whereIn('id', array_filter($itemIds))->orderBy('id')->lockForUpdate()->pluck('quantity', 'id')->all();
     }
 
     protected function reverseManualMovementEffects(StockMovement $m): void

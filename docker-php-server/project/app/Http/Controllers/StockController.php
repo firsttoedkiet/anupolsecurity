@@ -74,6 +74,7 @@ class StockController extends Controller
                 'selling_price' => 'nullable|numeric|min:0',
                 'guard_deduct_price' => 'nullable|numeric|min:0',
                 'min_stock' => 'nullable|integer|min:0',
+                'pre_reorder_qty' => ['nullable', 'integer', 'min:0', $this->preReorderRule($request)],
                 'item_condition' => 'nullable|in:new,second_hand',
             ]);
             if ($validator->fails()) {
@@ -95,6 +96,7 @@ class StockController extends Controller
             $item->selling_price = $request->input('selling_price', 0) ?? 0;
             $item->guard_deduct_price = $request->input('guard_deduct_price', 0) ?? 0;
             $item->min_stock = (int) ($request->input('min_stock', 0) ?? 0);
+            $item->pre_reorder_qty = (int) $request->input('pre_reorder_qty');
             $item->description = $request->description;
             $item->brand_model = $request->brand_model;
             $item->parent_id = $pid;
@@ -166,6 +168,7 @@ class StockController extends Controller
                 'selling_price' => 'nullable|numeric|min:0',
                 'guard_deduct_price' => 'nullable|numeric|min:0',
                 'min_stock' => 'nullable|integer|min:0',
+                'pre_reorder_qty' => ['nullable', 'integer', 'min:0', $this->preReorderRule($request)],
                 'item_condition' => 'nullable|in:new,second_hand',
             ]);
             if ($validator->fails()) {
@@ -208,6 +211,9 @@ class StockController extends Controller
             if ($request->has('min_stock')) {
                 $item->min_stock = (int) ($request->input('min_stock', 0) ?? 0);
             }
+            if ($request->has('pre_reorder_qty')) {
+                $item->pre_reorder_qty = (int) $request->input('pre_reorder_qty');
+            }
             $item->description = $request->description;
             $item->brand_model = $request->brand_model;
             if ($request->hasFile('image')) {
@@ -238,6 +244,7 @@ class StockController extends Controller
             'selling_price' => 'nullable|numeric|min:0',
             'guard_deduct_price' => 'nullable|numeric|min:0',
             'min_stock' => 'nullable|integer|min:0',
+            'pre_reorder_qty' => ['nullable', 'integer', 'min:0', $this->preReorderRule($request)],
             'brand_model' => 'nullable|string|max:255',
             'description' => 'nullable|string|max:1000',
             'image' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:' . fileMaxKb('image'),
@@ -260,6 +267,7 @@ class StockController extends Controller
         $item->selling_price = $request->input('selling_price', 0) ?? 0;
         $item->guard_deduct_price = $request->input('guard_deduct_price', 0) ?? 0;
         $item->min_stock = (int) ($request->input('min_stock', 0) ?? 0);
+        $item->pre_reorder_qty = (int) $request->input('pre_reorder_qty');
         $item->brand_model = $request->brand_model;
         $item->description = $request->description;
         $item->parent_id = $pid;
@@ -288,6 +296,16 @@ class StockController extends Controller
             'success' => true,
             'item' => $itemPayload,
         ]);
+    }
+
+    /** จุดเตือนล่วงหน้าต้องไม่ต่ำกว่าจุดสั่งซื้อ 0 คือไม่ตั้ง */
+    private function preReorderRule(Request $request): \Closure
+    {
+        return function ($attribute, $value, $fail) use ($request) {
+            if ((int) $value > 0 && (int) $value < (int) $request->input('min_stock')) {
+                $fail(__('จุดแจ้งเตือนล่วงหน้าต้องไม่น้อยกว่าจำนวนขั้นต่ำ'));
+            }
+        };
     }
 
     private function categoryRule()

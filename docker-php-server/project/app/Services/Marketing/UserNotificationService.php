@@ -185,7 +185,8 @@ class UserNotificationService
         return Schema::hasTable('user_notifications') && Schema::hasTable('user_notification_states');
     }
 
-    private function resolveParentId(User $user): int
+    /** บริษัทที่ใช้ทั้งตอนบันทึกและตอนเปิดกล่องแจ้งเตือน ต้องตรงกัน */
+    public function resolveParentId(User $user): int
     {
         // กฎเดียวกับ parentId(): เจ้าของใช้ id ตัวเองหรือบริษัทที่ผูกไว้ เพราะ parent_id ของเจ้าของชี้ไปที่ผู้ดูแลแพลตฟอร์ม
         if ($user->type === 'owner') {

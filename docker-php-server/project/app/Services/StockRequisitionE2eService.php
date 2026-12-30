@@ -494,7 +494,6 @@ class StockRequisitionE2eService
                 'ใบเบิก ' . $locked->requisition_no . ' คลังจ่ายสินค้าแล้ว กรุณาตรวจนับและยืนยันรับของ',
                 ['stock_requisition_id' => $locked->id]
             );
-            $this->notifyLowStock($locked);
 
             return $locked->fresh(['warehouse', 'items.stockItem', 'disburser', 'receiver']);
         }, 3);
@@ -739,26 +738,6 @@ class StockRequisitionE2eService
                 $item->unit ?: 'ชิ้น'
             ))
             ->implode(', ');
-    }
-
-    /** เตือนเมื่อจ่ายแล้วของเหลือถึงจุดสั่งซื้อ */
-    protected function notifyLowStock(StockRequisition $requisition): void
-    {
-        $items = StockItem::whereIn('id', $requisition->items->pluck('stock_item_id'))
-            ->where('min_stock', '>', 0)
-            ->whereColumn('quantity', '<=', 'min_stock')
-            ->get();
-        foreach ($items as $item) {
-            app(WarehouseNotifier::class)->sendToPermissions(
-                (int) $requisition->parent_id,
-                ['manage stock', 'create purchase request'],
-                'แจ้งเตือนสต็อกต่ำกว่าจุดสั่งซื้อ: ' . $item->name,
-                sprintf('สินค้า %s %s คงเหลือ %d (ขั้นต่ำ %d) แนะนำให้สร้างใบขอซื้อ (PR)', $item->equipment_code, $item->name, (int) $item->quantity, (int) $item->min_stock),
-                route('purchase-request.create'),
-                'stock_requisition',
-                (int) $requisition->id
-            );
-        }
     }
 
     /** ผู้เบิกรับของแล้ว: ถ้าการเงินยังไม่ตรวจให้เตือนการเงิน ถ้าตรวจไว้แล้วให้แจ้งผู้ตรวจว่าหักเงินเดือนแล้ว */

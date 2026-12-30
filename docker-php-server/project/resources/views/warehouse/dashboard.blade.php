@@ -121,9 +121,9 @@
             <div class="wh-dash-kpi-meta">{{ __('Flow 04 ตรวจนับ') }}</div>
         </div>
         <div class="wh-dash-kpi {{ $kpiLowStock > 0 ? 'is-alert' : '' }}" style="--wh-kpi-accent: {{ $kpiLowStock > 0 ? '#b91c1c' : '#15803d' }};">
-            <div class="wh-dash-kpi-label">{{ __('สินค้าต่ำกว่าจุดสั่งซื้อ') }}</div>
+            <div class="wh-dash-kpi-label">{{ __('แจ้งเตือนสต็อก') }}</div>
             <div class="wh-dash-kpi-value">{{ number_format($kpiLowStock) }}</div>
-            <div class="wh-dash-kpi-meta">{{ $kpiLowStock > 0 ? __('ต้องพิจารณาเปิด PR') : __('สต็อกอยู่ในเกณฑ์ปกติ') }}</div>
+            <div class="wh-dash-kpi-meta">{{ $kpiLowStock > 0 ? __('หมด :out ถึงจุดสั่ง :low ใกล้ถึง :pre', ['out' => $kpis['out_of_stock_count'] ?? 0, 'low' => $kpis['low_stock_count'] ?? 0, 'pre' => $kpis['pre_reorder_count'] ?? 0]) : __('สต็อกอยู่ในเกณฑ์ปกติ') }}</div>
         </div>
     </div>
 
@@ -512,12 +512,12 @@
         </div>
 
         {{-- Right Column: Flow 00.1 Auto Low-Stock Alert Panel --}}
-        <div class="col-12 col-xl-5">
+        <div class="col-12 col-xl-5" id="low-stock-alerts">
             <div class="wh-dash-panel">
                 <div class="wh-dash-panel-head">
                     <h5 class="wh-dash-panel-title">
                         <i class="ti ti-alert-triangle text-warning"></i>
-                        {{ __('แจ้งเตือนสต็อกต่ำกว่าเกณฑ์ (Low Stock)') }}
+                        {{ __('แจ้งเตือนสต็อก') }}
                     </h5>
                     <span class="badge bg-{{ $openLowAlerts->isNotEmpty() ? 'danger' : 'success' }} wh-num">
                         {{ $openLowAlerts->count() }} {{ __('รายการรอตัดสินใจ') }}
@@ -540,6 +540,12 @@
                         </div>
                     @else
                         @php $canCreateLowStockPr = Auth::user()->can('manage stock') || Auth::user()->can('create purchase request'); @endphp
+                        <div class="d-flex flex-wrap gap-1 mb-2 px-1" role="group" aria-label="{{ __('กรองตามระดับ') }}">
+                            <button type="button" class="btn btn-sm btn-secondary js-alert-level" data-level="" aria-pressed="true">{{ __('ทั้งหมด') }} {{ $openLowAlerts->count() }}</button>
+                            @foreach (\App\Models\StockLowAlert::$levels as $levelKey => $levelMeta)
+                                <button type="button" class="btn btn-sm btn-outline-secondary js-alert-level" data-level="{{ $levelKey }}" aria-pressed="false">{{ __($levelMeta['label']) }} {{ $openLowAlerts->where('alert_level', $levelKey)->count() }}</button>
+                            @endforeach
+                        </div>
                         @if ($canCreateLowStockPr)
                             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 px-1">
                                 <div class="form-check mb-0">
@@ -556,17 +562,21 @@
                         <div class="mb-3" style="max-height: 430px; overflow-y: auto; padding-right: 4px;">
                             @foreach ($openLowAlerts as $alert)
                                 @php
-                                    $itemName = $alert->stockItem?->name ?? __('สินค้า #') . $alert->stock_item_id;
+                                    $itemName = $alert->stockItem?->documentName() ?? __('สินค้า #') . $alert->stock_item_id;
                                     $itemCode = $alert->stockItem?->equipment_code ?? '-';
                                     $currentQty = (int) ($alert->current_qty ?? 0);
                                     $minStock = (int) ($alert->min_stock ?? 0);
                                     $shortfall = max(0, $minStock - $currentQty);
-                                    $suggestedOrder = max(1, $shortfall > 0 ? $shortfall : $minStock);
+                                    $preReorder = (int) ($alert->pre_reorder_qty ?? 0);
+                                    $suggestedOrder = $alert->suggestedOrderQty();
+                                    $levelMeta = \App\Models\StockLowAlert::$levels[$alert->alert_level] ?? \App\Models\StockLowAlert::$levels['low_stock'];
+                                    // ของมือสองมาจากการรับคืน จึงไม่มีปุ่มสั่งซื้อ
+                                    $canOrder = $canCreateLowStockPr && !$alert->stockItem?->isSecondHand();
                                 @endphp
-                                <div class="wh-dash-alert-item {{ $currentQty <= 0 ? 'is-critical' : '' }}">
+                                <div class="wh-dash-alert-item {{ $currentQty <= 0 ? 'is-critical' : '' }}" data-alert-level="{{ $alert->alert_level }}">
                                     <div class="wh-dash-alert-top">
                                         <div class="d-flex align-items-start gap-2">
-                                            @if ($canCreateLowStockPr)
+                                            @if ($canOrder)
                                                 <input type="checkbox"
                                                     class="form-check-input mt-1 lowstock-select-cb"
                                                     value="{{ $alert->id }}"
@@ -575,6 +585,7 @@
                                                     data-item-code="{{ $itemCode }}"
                                                     data-current-qty="{{ $currentQty }}"
                                                     data-min-stock="{{ $minStock }}"
+                                                    data-pre-reorder="{{ $preReorder }}"
                                                     data-suggested-qty="{{ $suggestedOrder }}"
                                                     aria-label="{{ __('เลือก') }} {{ $itemName }}">
                                             @endif
@@ -588,19 +599,19 @@
                                                 </div>
                                             </div>
                                         </div>
-                                        @if ($currentQty <= 0)
-                                            <span class="badge bg-danger">{{ __('หมดสต็อก') }}</span>
-                                        @else
-                                            <span class="badge bg-warning text-dark">{{ __('ต่ำกว่าเกณฑ์') }}</span>
-                                        @endif
+                                        <span class="badge" style="{{ $levelMeta['badge'] }}">{{ __($levelMeta['label']) }}</span>
                                     </div>
                                     <div class="wh-dash-alert-metrics">
                                         <span>{{ __('คงเหลือ') }}: <strong>{{ number_format($currentQty) }}</strong></span>
                                         <span>{{ __('จุดสั่งซื้อ (Min)') }}: <strong>{{ number_format($minStock) }}</strong></span>
-                                        <span class="wh-dash-alert-shortfall">{{ __('ขาดอีก') }}: {{ number_format($shortfall) }}</span>
+                                        <span>{{ __('เตือนล่วงหน้า') }}: <strong>{{ number_format($preReorder) }}</strong></span>
+                                        @if ($shortfall > 0)
+                                            <span class="wh-dash-alert-shortfall">{{ __('ขาดอีก') }}: {{ number_format($shortfall) }}</span>
+                                        @endif
                                     </div>
                                     @if (Auth::user()->can('manage stock') || Auth::user()->can('create purchase request'))
                                         <div class="wh-dash-alert-actions">
+                                            @if ($canOrder)
                                             <button type="button"
                                                 class="btn btn-primary btn-sm btn-open-lowstock-pr"
                                                 data-submit-url="{{ route('warehouse.dashboard.low-stock.create-pr', $alert->id) }}"
@@ -608,6 +619,7 @@
                                                 data-suggested-qty="{{ $suggestedOrder }}">
                                                 <i class="ti ti-shopping-cart-plus me-1"></i>{{ __('เปิด PR เติมสต็อก') }}
                                             </button>
+                                            @endif
                                             <button type="button"
                                                 class="btn btn-outline-secondary btn-sm btn-open-lowstock-review"
                                                 data-submit-url="{{ route('warehouse.dashboard.low-stock.mark-reviewed', $alert->id) }}"
@@ -737,7 +749,7 @@
                                     <tr>
                                         <th>{{ __('รายการสินค้า') }}</th>
                                         <th class="text-center" style="width: 90px;">{{ __('คงเหลือ') }}</th>
-                                        <th class="text-center" style="width: 90px;">{{ __('ขั้นต่ำ') }}</th>
+                                        <th class="text-center" style="width: 130px;">{{ __('เตือนล่วงหน้า / ขั้นต่ำ') }}</th>
                                         <th class="text-center" style="width: 130px;">{{ __('จำนวนสั่งซื้อ') }}</th>
                                     </tr>
                                 </thead>
@@ -769,8 +781,32 @@
             var batchBtn = document.getElementById('btnOpenLowStockBatchPr');
             var selectedCountEl = document.getElementById('lowStockSelectedCount');
 
+            function visibleCheckboxes() {
+                return Array.prototype.slice.call(document.querySelectorAll('.lowstock-select-cb')).filter(function (cb) {
+                    return !cb.closest('.wh-dash-alert-item').hidden;
+                });
+            }
+
+            // รายการที่ถูกกรองออกต้องไม่ติดไปกับใบขอซื้อโดยไม่เห็น
+            document.querySelectorAll('.js-alert-level').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    document.querySelectorAll('.js-alert-level').forEach(function (other) {
+                        var active = other === button;
+                        other.classList.toggle('btn-secondary', active);
+                        other.classList.toggle('btn-outline-secondary', !active);
+                        other.setAttribute('aria-pressed', String(active));
+                    });
+                    document.querySelectorAll('[data-alert-level]').forEach(function (row) {
+                        row.hidden = button.dataset.level !== '' && row.dataset.alertLevel !== button.dataset.level;
+                        var cb = row.querySelector('.lowstock-select-cb');
+                        if (row.hidden && cb) { cb.checked = false; }
+                    });
+                    syncLowStockSelection();
+                });
+            });
+
             function syncLowStockSelection() {
-                var cbs = Array.prototype.slice.call(document.querySelectorAll('.lowstock-select-cb'));
+                var cbs = visibleCheckboxes();
                 var checked = cbs.filter(function (cb) { return cb.checked; });
                 if (selectedCountEl) selectedCountEl.textContent = String(checked.length);
                 if (batchBtn) batchBtn.disabled = checked.length === 0;
@@ -782,7 +818,7 @@
 
             if (selectAllCb) {
                 selectAllCb.addEventListener('change', function () {
-                    document.querySelectorAll('.lowstock-select-cb').forEach(function (cb) {
+                    visibleCheckboxes().forEach(function (cb) {
                         cb.checked = selectAllCb.checked;
                     });
                     syncLowStockSelection();
@@ -828,7 +864,7 @@
 
                         var tdMin = document.createElement('td');
                         tdMin.className = 'text-center wh-num';
-                        tdMin.textContent = min;
+                        tdMin.textContent = (cb.getAttribute('data-pre-reorder') || '0') + ' / ' + min;
 
                         var tdQty = document.createElement('td');
                         var qtyInput = document.createElement('input');

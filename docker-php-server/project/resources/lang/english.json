@@ -8811,5 +8811,19 @@
     "บันทึกหมวดหมู่": "Save category",
     "ระบบบันทึกเป็นรายการรับเข้ายอดตั้งต้นให้": "Recorded automatically as an opening stock receipt",
     "จัดการหมวดหมู่": "Manage categories",
-    "รหัส ชื่อ หรือยี่ห้อ": "Code, name or brand"
+    "รหัส ชื่อ หรือยี่ห้อ": "Code, name or brand",
+    "จุดแจ้งเตือนล่วงหน้า (Pre-Reorder)": "Early warning point (Pre-Reorder)",
+    "เช่น จุดสั่งซื้อ 5 ชิ้น ตั้งเตือนล่วงหน้าที่ 10 ชิ้น ใส่ 0 ถ้าไม่ใช้": "E.g. reorder point 5, early warning at 10. Enter 0 to turn off",
+    "เตือนล่วงหน้า": "Early warning",
+    "จุดแจ้งเตือนล่วงหน้าต้องไม่น้อยกว่าจำนวนขั้นต่ำ": "The early warning point must not be below the minimum stock",
+    "ตัวคูณแจ้งเตือนล่วงหน้าอัตโนมัติ (เท่าของจุดสั่งซื้อ)": "Automatic early warning multiplier (times the reorder point)",
+    "เช่น 2 เท่า จุดสั่งซื้อ 5 ชิ้น จะเตือนที่ 10 ชิ้น ใช้กับสินค้าที่ไม่ได้ตั้งจุดเตือนล่วงหน้าเอง เว้นว่างเพื่อปิด": "E.g. 2 times: a reorder point of 5 warns at 10. Applies to items without their own early warning point. Leave blank to turn off",
+    "แจ้งเตือนสต็อก": "Stock alerts",
+    "หมด :out ถึงจุดสั่ง :low ใกล้ถึง :pre": "Out :out, reorder :low, near :pre",
+    "กรองตามระดับ": "Filter by level",
+    "หมดคลัง": "Out of stock",
+    "ถึงจุดสั่งซื้อ": "Reorder now",
+    "ใกล้ถึงจุดสั่งซื้อ": "Near reorder point",
+    "สินค้ามือสองเปิดใบขอซื้อไม่ได้ (:name)": "Second-hand items cannot be purchased (:name)",
+    "เตือนล่วงหน้า / ขั้นต่ำ": "Early warning / minimum"
 }

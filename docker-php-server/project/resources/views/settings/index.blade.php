@@ -1140,6 +1140,11 @@
                                             <small class="text-muted d-block mt-1">{{ __('ใบเบิกที่ยอดเกินจำนวนนี้ต้องให้ผู้บริหารอนุมัติต่อจากหัวหน้าคลัง ใส่ 0 เพื่อส่งผู้บริหารทุกใบ') }}</small>
                                         </div>
                                         <div class="form-group mt-3">
+                                            {{ Form::label('warehouse_pre_reorder_multiplier', __('ตัวคูณแจ้งเตือนล่วงหน้าอัตโนมัติ (เท่าของจุดสั่งซื้อ)'), ['class' => 'form-label fw-semibold']) }}
+                                            {{ Form::number('warehouse_pre_reorder_multiplier', \App\Support\WarehousePolicySettings::preReorderMultiplier(parentId()), ['class' => 'form-control', 'min' => \App\Support\WarehousePolicySettings::MIN_PRE_REORDER_MULTIPLIER, 'max' => \App\Support\WarehousePolicySettings::MAX_PRE_REORDER_MULTIPLIER, 'step' => '0.01']) }}
+                                            <small class="text-muted d-block mt-1">{{ __('เช่น 2 เท่า จุดสั่งซื้อ 5 ชิ้น จะเตือนที่ 10 ชิ้น ใช้กับสินค้าที่ไม่ได้ตั้งจุดเตือนล่วงหน้าเอง เว้นว่างเพื่อปิด') }}</small>
+                                        </div>
+                                        <div class="form-group mt-3">
                                             {{ Form::label('warehouse_default_second_hand_id', __('คลังมือสองหลักสำหรับรับคืนชุด'), ['class' => 'form-label fw-semibold']) }}
                                             {{ Form::select('warehouse_default_second_hand_id', ['' => __('Select')] + \App\Models\Warehouse::where('parent_id', parentId())->where('is_active', true)->condition('second_hand')->orderBy('name')->pluck('name', 'id')->all(), \App\Support\WarehousePolicySettings::defaultSecondHandWarehouseId(parentId()), ['class' => 'form-control form-select']) }}
                                             <small class="text-muted d-block mt-1">{{ __('ถ้าไม่เลือก ระบบใช้คลังมือสองแรกที่เปิดใช้งาน ถ้ายังไม่มีคลังมือสองเลย ชุดที่รับคืนจะเข้าคลังเดิมของสินค้า') }}</small>

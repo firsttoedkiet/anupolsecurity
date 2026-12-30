@@ -15,6 +15,9 @@ class WarehousePolicySettings
     public const MIN_EMERGENCY_PO_DAYS = 1;
     public const MAX_EMERGENCY_PO_DAYS = 30;
 
+    public const MIN_PRE_REORDER_MULTIPLIER = 1.1;
+    public const MAX_PRE_REORDER_MULTIPLIER = 5.0;
+
     /** ค่าตั้งต้นวันที่เตือนตรวจนับประจำเดือน (เสนอไว้ที่วันที่ 25, ช่วง 1–31, null = ปิดเตือน) */
     public const DEFAULT_COUNT_REMINDER_DAY = 25;
 
@@ -100,6 +103,27 @@ class WarehousePolicySettings
         $first = $warehouses->orderBy('id')->value('id');
 
         return $first ? (int) $first : null;
+    }
+
+    /** ตัวคูณจุดสั่งซื้อสำหรับเตือนล่วงหน้าทั้งบริษัท null = ปิด */
+    public static function preReorderMultiplier(?int $parentId = null): ?float
+    {
+        if (!Schema::hasColumn('general_settings', 'warehouse_pre_reorder_multiplier')) {
+            return null;
+        }
+
+        return self::normalizePreReorderMultiplier(
+            GeneralSetting::where('parent_id', $parentId ?? HolidayCatalog::currentParentId())->value('warehouse_pre_reorder_multiplier')
+        );
+    }
+
+    public static function normalizePreReorderMultiplier(mixed $value): ?float
+    {
+        if (!is_numeric($value) || (float) $value <= 0) {
+            return null;
+        }
+
+        return max(self::MIN_PRE_REORDER_MULTIPLIER, min(self::MAX_PRE_REORDER_MULTIPLIER, round((float) $value, 2)));
     }
 
     public static function normalizeEmergencyDays(mixed $value): int

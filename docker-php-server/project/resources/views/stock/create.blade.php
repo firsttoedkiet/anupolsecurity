@@ -50,6 +50,11 @@
             {{ Form::label('min_stock', __('จำนวนขั้นต่ำ (Min Stock)'), ['class' => 'form-label']) }}
             {{ Form::number('min_stock', 0, ['class' => 'form-control', 'min' => 0]) }}
         </div>
+        <div class="form-group col-md-6">
+            {{ Form::label('pre_reorder_qty', __('จุดแจ้งเตือนล่วงหน้า (Pre-Reorder)'), ['class' => 'form-label']) }}
+            {{ Form::number('pre_reorder_qty', 0, ['class' => 'form-control', 'min' => 0]) }}
+            <div class="form-text">{{ __('เช่น จุดสั่งซื้อ 5 ชิ้น ตั้งเตือนล่วงหน้าที่ 10 ชิ้น ใส่ 0 ถ้าไม่ใช้') }}</div>
+        </div>
         <div class="form-group col-md-12">
             {{ Form::label('description', __('รายละเอียด'), ['class' => 'form-label']) }}
             {{ Form::textarea('description', null, ['class' => 'form-control', 'rows' => 2, 'placeholder' => __('Enter description')]) }}

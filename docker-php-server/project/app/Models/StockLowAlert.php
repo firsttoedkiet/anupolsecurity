@@ -11,12 +11,39 @@ class StockLowAlert extends Model
     public const STATUS_REVIEWED_NO_ORDER = 'reviewed_no_order';
     public const STATUS_RESTOCKED = 'restocked';
 
+    public const LEVEL_PRE_REORDER = 'pre_reorder';
+    public const LEVEL_LOW_STOCK = 'low_stock';
+    public const LEVEL_OUT_OF_STOCK = 'out_of_stock';
+
+    /** เรียงจากรุนแรงมากไปน้อย */
+    public static $levels = [
+        self::LEVEL_OUT_OF_STOCK => ['label' => 'หมดคลัง', 'severity' => 'critical', 'badge' => 'background:#b91c1c;color:#fff'],
+        self::LEVEL_LOW_STOCK => ['label' => 'ถึงจุดสั่งซื้อ', 'severity' => 'warn', 'badge' => 'background:#c2410c;color:#fff'],
+        self::LEVEL_PRE_REORDER => ['label' => 'ใกล้ถึงจุดสั่งซื้อ', 'severity' => 'info', 'badge' => 'background:#fde047;color:#422006'],
+    ];
+
+    /** ยิ่งมากยิ่งรุนแรง 0 คือไม่ต้องเตือน */
+    public static function rank(?string $level): int
+    {
+        $position = array_search($level, array_keys(self::$levels), true);
+
+        return $position === false ? 0 : count(self::$levels) - $position;
+    }
+
+    /** จำนวนแนะนำให้สั่ง เติมให้ถึงจุดเตือนล่วงหน้า หรือสองเท่าของจุดสั่งซื้อ */
+    public function suggestedOrderQty(): int
+    {
+        return max(1, ((int) $this->pre_reorder_qty ?: (int) $this->min_stock * 2) - (int) $this->current_qty);
+    }
+
     protected $fillable = [
         'parent_id',
         'stock_item_id',
         'warehouse_id',
         'current_qty',
         'min_stock',
+        'pre_reorder_qty',
+        'alert_level',
         'status',
         'purchase_request_id',
         'reviewed_by',
@@ -31,6 +58,7 @@ class StockLowAlert extends Model
         'warehouse_id' => 'integer',
         'current_qty' => 'integer',
         'min_stock' => 'integer',
+        'pre_reorder_qty' => 'integer',
         'purchase_request_id' => 'integer',
         'reviewed_by' => 'integer',
         'reviewed_at' => 'datetime',

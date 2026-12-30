@@ -13,6 +13,7 @@ use App\Models\StockRequisition;
 use App\Models\UniformReturn;
 use App\Models\User;
 use App\Services\StockRequisitionAccess;
+use App\Support\WarehousePolicySettings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -120,6 +121,7 @@ class WarehouseDashboardService
         }
 
         $openLowStockCount = 0;
+        $lowStockLevels = collect();
         $lowStockAlerts = collect();
         if ($canSeeLowStock && Schema::hasTable('stock_low_alerts')) {
             $openAlerts = StockLowAlert::with(['stockItem', 'warehouse', 'purchaseRequest', 'reviewer'])
@@ -127,9 +129,12 @@ class WarehouseDashboardService
                 ->where('status', StockLowAlert::STATUS_OPEN)
                 ->orderBy('current_qty')
                 ->orderByDesc('created_at')
-                ->get();
+                ->get()
+                ->sortByDesc(fn ($alert) => StockLowAlert::rank($alert->alert_level))
+                ->values();
 
             $openLowStockCount = $openAlerts->count();
+            $lowStockLevels = $openAlerts->countBy('alert_level');
 
             $recentResolved = StockLowAlert::with(['stockItem', 'warehouse', 'purchaseRequest', 'reviewer'])
                 ->where('parent_id', $parentId)
@@ -169,6 +174,9 @@ class WarehouseDashboardService
                 'pending_uniform_returns' => $pendingUniformReturnsCount,
                 'pending_stock_counts' => $pendingStockCountsCount,
                 'open_low_stock_alerts' => $openLowStockCount,
+                'out_of_stock_count' => (int) ($lowStockLevels[StockLowAlert::LEVEL_OUT_OF_STOCK] ?? 0),
+                'low_stock_count' => (int) ($lowStockLevels[StockLowAlert::LEVEL_LOW_STOCK] ?? 0),
+                'pre_reorder_count' => (int) ($lowStockLevels[StockLowAlert::LEVEL_PRE_REORDER] ?? 0),
                 'pending_3way_match' => $pending3WayMatchCount,
             ],
             'flow01_queues' => $flow01Queues,
@@ -217,123 +225,70 @@ class WarehouseDashboardService
     }
 
     /**
-     * Scan StockItem rows where min_stock > 0 and quantity <= min_stock,
-     * upserting open alerts in stock_low_alerts.
+     * สแกนสินค้าที่หมด ถึงจุดสั่งซื้อ หรือใกล้ถึงจุดสั่งซื้อ แล้วปรับแจ้งเตือนให้ตรงกับยอดปัจจุบัน
      *
-     * @return array{checked: int, created: int, updated: int}
+     * @return array{checked: int, created: int, updated: int, notified: int}
      */
     public function scanLowStockItems(int $parentId): array
     {
+        $multiplier = WarehousePolicySettings::preReorderMultiplier($parentId);
         $items = StockItem::where('parent_id', $parentId)
-            ->where('min_stock', '>', 0)
-            ->whereColumn('quantity', '<=', 'min_stock')
+            ->where(fn ($q) => $q->where('quantity', '<=', 0)
+                ->orWhere(fn ($low) => $low->where('min_stock', '>', 0)->whereColumn('quantity', '<=', 'min_stock'))
+                ->orWhere(fn ($pre) => $pre->where('pre_reorder_qty', '>', 0)->whereColumn('quantity', '<=', 'pre_reorder_qty'))
+                ->when($multiplier, fn ($q) => $q->orWhere(fn ($pre) => $pre->where('min_stock', '>', 0)
+                    ->where('pre_reorder_qty', 0)
+                    ->whereRaw('quantity <= CEIL(min_stock * ?)', [$multiplier]))))
             ->get();
 
-        // ปิดแจ้งเตือนของสินค้าที่เติมจนเกินจุดต่ำสุดแล้ว
+        // ปิดแจ้งเตือนของสินค้าที่เติมจนพ้นทุกระดับแล้ว
         StockLowAlert::where('parent_id', $parentId)
             ->where('status', StockLowAlert::STATUS_OPEN)
             ->whereNotIn('stock_item_id', $items->pluck('id'))
             ->update(['status' => StockLowAlert::STATUS_RESTOCKED, 'last_checked_at' => now()]);
 
-        // สินค้าที่มีใบขอซื้อจากแจ้งเตือนเดิมค้างอยู่ ไม่ต้องแจ้งซ้ำ
-        $alreadyOrdered = StockLowAlert::where('parent_id', $parentId)
-            ->where('status', StockLowAlert::STATUS_PR_CREATED)
-            ->whereHas('purchaseRequest', fn ($q) => $q
-                ->whereNotIn('status', ['rejected', 'cancelled'])
-                ->whereDoesntHave('purchaseOrders', fn ($po) => $po->where('status', 'closed')))
-            ->pluck('stock_item_id')
-            ->all();
-
-        $checked = $items->count();
-        $created = 0;
-        $updated = 0;
-        $newlyAlertedItems = [];
-        $now = now();
-
-        foreach ($items as $item) {
-            $existing = StockLowAlert::where('parent_id', $parentId)
-                ->where('stock_item_id', $item->id)
-                ->where('status', StockLowAlert::STATUS_OPEN)
-                ->first();
-
-            if ($existing) {
-                $existing->warehouse_id = $item->warehouse_id;
-                $existing->current_qty = (int) $item->quantity;
-                $existing->min_stock = (int) $item->min_stock;
-                $existing->last_checked_at = $now;
-                $existing->save();
-                $updated++;
-            } elseif (!in_array($item->id, $alreadyOrdered)) {
-                StockLowAlert::create([
-                    'parent_id' => $parentId,
-                    'stock_item_id' => $item->id,
-                    'warehouse_id' => $item->warehouse_id,
-                    'current_qty' => (int) $item->quantity,
-                    'min_stock' => (int) $item->min_stock,
-                    'status' => StockLowAlert::STATUS_OPEN,
-                    'last_checked_at' => $now,
-                ]);
-                $created++;
-                $newlyAlertedItems[] = $item;
-            }
-        }
-
-        $notified = 0;
-        if ($newlyAlertedItems !== []) {
-            $notified = $this->notifyLowStockItems($parentId, $newlyAlertedItems);
-        }
+        $alerts = app(StockAlertService::class);
+        $results = $items->map(fn (StockItem $item) => ['item' => $item, 'result' => $alerts->syncItem($item)]);
+        $toNotify = $results->whereIn('result', [StockAlertService::CREATED, StockAlertService::ESCALATED])->pluck('item')->all();
 
         return [
-            'checked' => $checked,
-            'created' => $created,
-            'updated' => $updated,
-            'notified' => $notified,
+            'checked' => $items->count(),
+            'created' => $results->where('result', StockAlertService::CREATED)->count(),
+            'updated' => $results->whereIn('result', [StockAlertService::UPDATED, StockAlertService::ESCALATED])->count(),
+            'notified' => $this->notifyLowStockItems($parentId, $toNotify),
         ];
     }
 
     /**
-     * Notify warehouse & purchasing staff when newly detected low-stock alerts are created.
+     * รวมผลสแกนเป็นกระดิ่งเดียว รายการที่รุนแรงกว่าขึ้นก่อน
      *
-     * @param array<int, StockItem> $lowStockItems
+     * @param array<int, StockItem> $items
      */
-    protected function notifyLowStockItems(int $parentId, array $lowStockItems): int
+    protected function notifyLowStockItems(int $parentId, array $items): int
     {
-        if ($lowStockItems === []) {
+        if ($items === []) {
             return 0;
         }
 
-        $summaryParts = array_map(
-            static fn (StockItem $item): string => sprintf(
-                '%s %s (คงเหลือ %d / ขั้นต่ำ %d)',
-                $item->equipment_code ?? ('#' . $item->id),
-                $item->name,
-                (int) $item->quantity,
-                (int) $item->min_stock
-            ),
-            array_slice($lowStockItems, 0, 5)
+        $alerts = app(StockAlertService::class);
+        $byLevel = collect($items)->groupBy(fn (StockItem $item) => $alerts->resolveAlertLevel($item));
+        $levels = collect(StockLowAlert::$levels)->filter(fn ($meta, $level) => $byLevel->has($level));
+        $counts = $levels->map(fn ($meta, $level) => $meta['label'] . ' ' . $byLevel[$level]->count())->implode(', ');
+        $sorted = $levels->keys()->flatMap(fn ($level) => $byLevel[$level]);
+        $summary = $sorted->take(5)
+            ->map(fn (StockItem $item) => sprintf('%s %s (คงเหลือ %d)', $item->equipment_code ?? ('#' . $item->id), $item->documentName(), (int) $item->quantity))
+            ->implode(', ');
+        $extra = $sorted->count() - 5;
+
+        return app(WarehouseNotifier::class)->sendToPermissions(
+            $parentId,
+            ['manage stock', 'create purchase request'],
+            sprintf('แจ้งเตือนสต็อก %d รายการ', $sorted->count()),
+            $counts . ': ' . $summary . ($extra > 0 ? " และอีก {$extra} รายการ" : ''),
+            route('warehouse.dashboard') . '#low-stock-alerts',
+            severity: $levels->first()['severity'],
+            excludeActor: false
         );
-        $extraCount = count($lowStockItems) - count($summaryParts);
-        $summary = implode(', ', $summaryParts) . ($extraCount > 0 ? " และอีก {$extraCount} รายการ" : '');
-
-        $title = sprintf('แจ้งเตือนสต็อกต่ำกว่าจุดสั่งซื้อ (%d รายการ)', count($lowStockItems));
-        $message = 'พบสินค้าคงเหลือต่ำกว่าจุดสั่งซื้อ: ' . $summary;
-
-        $recipients = User::query()
-            ->where(function ($q) use ($parentId) {
-                $q->where('parent_id', $parentId)->orWhere('id', $parentId);
-            })
-            ->get()
-            ->filter(static fn (User $u): bool => $u->can('manage stock') || $u->can('create purchase request'));
-
-        $notifier = app(WarehouseNotifier::class);
-        $notified = 0;
-        foreach ($recipients as $user) {
-            if ($notifier->send((int) $user->id, $title, $message, route('warehouse.dashboard'))) {
-                $notified++;
-            }
-        }
-
-        return $notified;
     }
 
     /**
@@ -353,6 +308,7 @@ class WarehouseDashboardService
             }
 
             $stockItem = StockItem::findOrFail($lockedAlert->stock_item_id);
+            $this->assertPurchasable($stockItem);
             $user = User::find($userId);
 
             $pr = new PurchaseRequest();
@@ -423,6 +379,7 @@ class WarehouseDashboardService
             $stockItems = StockItem::whereIn('id', $lockedAlerts->pluck('stock_item_id')->unique()->all())
                 ->get()
                 ->keyBy('id');
+            $stockItems->each(fn (StockItem $item) => $this->assertPurchasable($item));
 
             $user = User::find($userId);
 
@@ -469,6 +426,14 @@ class WarehouseDashboardService
 
             return $pr->load('items');
         });
+    }
+
+    /** ของมือสองมาจากการรับคืนเท่านั้น สั่งซื้อจากผู้ขายเข้าคลังมือสองไม่ได้ */
+    private function assertPurchasable(StockItem $item): void
+    {
+        if ($item->isSecondHand()) {
+            throw new InvalidArgumentException(__('สินค้ามือสองเปิดใบขอซื้อไม่ได้ (:name)', ['name' => $item->name]));
+        }
     }
 
     /**

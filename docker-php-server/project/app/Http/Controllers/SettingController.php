@@ -1058,6 +1058,7 @@ class SettingController extends Controller
         $key = 'warehouse_requisition_executive_threshold';
         $validator = \Validator::make($request->all(), [
             $key => 'nullable|numeric|min:0|max:999999999',
+            'warehouse_pre_reorder_multiplier' => 'nullable|numeric|min:' . \App\Support\WarehousePolicySettings::MIN_PRE_REORDER_MULTIPLIER . '|max:' . \App\Support\WarehousePolicySettings::MAX_PRE_REORDER_MULTIPLIER,
             'warehouse_default_second_hand_id' => [
                 'nullable',
                 \Illuminate\Validation\Rule::exists('warehouses', 'id')->where('parent_id', parentId())->where('stock_condition', 'second_hand'),
@@ -1072,6 +1073,13 @@ class SettingController extends Controller
         ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)',
             [(string) ($request->input($key) ?? \App\Services\StockRequisitionE2eService::DEFAULT_EXECUTIVE_THRESHOLD), $key, parentId()]
         );
+
+        if ($request->has('warehouse_pre_reorder_multiplier')) {
+            \App\Models\GeneralSetting::updateOrCreate(
+                ['parent_id' => parentId()],
+                ['warehouse_pre_reorder_multiplier' => \App\Support\WarehousePolicySettings::normalizePreReorderMultiplier($request->input('warehouse_pre_reorder_multiplier'))]
+            );
+        }
 
         if ($request->has('warehouse_default_second_hand_id')) {
             \App\Models\GeneralSetting::updateOrCreate(

@@ -85,6 +85,7 @@
                                     <th>{{ __('ราคาขาย') }}</th>
                                     <th>{{ __('ราคาหักค่าชุด') }}</th>
                                     <th>{{ __('ขั้นต่ำ') }}</th>
+                                    <th>{{ __('เตือนล่วงหน้า') }}</th>
                                     @if ($canViewCost ?? false)
                                         <th>{{ __('กำไร/หน่วย') }}</th>
                                         <th>{{ __('รวม (ต้นทุน)') }}</th>
@@ -119,6 +120,7 @@
                                         <td class="text-end wh-num">{{ priceFormat(formatDecimalDisplay($item->selling_price ?? 0)) }}</td>
                                         <td class="text-end wh-num">{{ priceFormat(formatDecimalDisplay($item->effectiveGuardDeductPrice())) }}</td>
                                         <td class="text-end wh-num">{{ formatDecimalDisplay($item->min_stock ?? 0, 0) }}</td>
+                                        <td class="text-end wh-num">{{ formatDecimalDisplay($item->pre_reorder_qty ?? 0, 0) }}</td>
                                         @if ($canViewCost ?? false)
                                             <td class="text-end wh-num">{{ priceFormat(formatDecimalDisplay((float) ($item->selling_price ?? 0) - (float) $item->unit_price)) }}</td>
                                             <td class="text-end wh-num">{{ priceFormat(formatDecimalDisplay($item->totalValue())) }}</td>

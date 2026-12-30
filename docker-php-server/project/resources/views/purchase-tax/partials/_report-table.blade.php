@@ -23,14 +23,16 @@
             color: #000;
             font-weight: 600;
             border-color: #000 !important;
-            font-size: 11px;
+            font-size: 12pt;
+            line-height: 1.2;
             vertical-align: middle;
             text-align: center;
             white-space: nowrap;
         }
         .purchase-tax-grid td {
             border-color: #000 !important;
-            font-size: 11px;
+            font-size: 12pt;
+            line-height: 1.2;
             vertical-align: middle;
         }
         .purchase-tax-grid .purchase-tax-totals td {
@@ -41,7 +43,7 @@
             text-align: center;
             font-weight: 700;
             margin-bottom: 12px;
-            font-size: 14px;
+            font-size: 20pt;
         }
     </style>
     <div class="purchase-tax-heading-print">{{ __('purchase_tax report_heading', ['period' => $report->periodLabelBuddhist()]) }}</div>

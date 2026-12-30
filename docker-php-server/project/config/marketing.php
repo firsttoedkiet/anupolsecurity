@@ -38,6 +38,6 @@ return [
     |--------------------------------------------------------------------------
     */
     'export_formats' => ['pdf', 'excel'],
-    'print_font_family' => env('MARKETING_PRINT_FONT_FAMILY', 'Angsana New'),
+    'print_font_family' => env('MARKETING_PRINT_FONT_FAMILY', 'TH Sarabun New'),
     'print_font_size_pt' => (int) env('MARKETING_PRINT_FONT_SIZE_PT', 16),
 ];

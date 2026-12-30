@@ -7,7 +7,7 @@
     @include('marketing.partials.print-style')
     <style>
         body, .paper-form {
-            font-family: "Anupol Thai", "DejaVu Sans", sans-serif;
+            font-family: "TH Sarabun New", "DejaVu Sans", sans-serif;
             font-size: 15pt;
             line-height: 0.9;
             color: #000;
@@ -43,9 +43,6 @@
         .c-list-sub .c-num { width: 1.2cm; padding-left: 2.2cm; }
         .c-list-note .c-num { width: 1.9cm; padding-left: 1.2cm; }
 
-        .ec-sig-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-        .ec-sig-table td { width: 50%; text-align: center; vertical-align: bottom; padding: 4px 4px 12px; }
-        .ec-sig-img { max-height: 48px; max-width: 180px; }
     </style>
 </head>
 <body>

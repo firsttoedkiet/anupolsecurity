@@ -13,21 +13,7 @@
 @endsection
 
 @push('script-page')
-<script>
-    $(document).on('click', '.print', function() {
-        var fileName = '{{ $gr->reference_no }}';
-        var originalTitle = document.title;
-        document.title = fileName;
-        $('.action').addClass('d-none');
-        var printContents = document.getElementById('document-print').innerHTML;
-        var originalContents = document.body.innerHTML;
-        document.body.innerHTML = printContents;
-        window.print();
-        document.body.innerHTML = originalContents;
-        document.title = originalTitle;
-        $('.action').removeClass('d-none');
-    });
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
@@ -64,8 +50,9 @@
         <div class="col-sm-12">
             @include('partials.print-company-letterhead', ['letterheadRowClass' => 'row align-items-start mb-3 pb-3'])
 
+            @include('partials.standard-print-styles')
             <style>
-                .paper-form { font-family: "Sarabun", sans-serif; color: #000; line-height: 1.8; font-size: 12px; }
+                .paper-form { color: #000; line-height: 1.35; font-size: 16pt; }
                 .paper-row { display: flex; flex-wrap: wrap; align-items: baseline; margin-bottom: 5px; }
                 .paper-label { white-space: nowrap; margin-right: 5px; }
                 .paper-input { border-bottom: 1px dotted #000; padding: 0 5px; flex-grow: 1; min-width: 50px; }
@@ -76,8 +63,8 @@
             </style>
 
             <div class="card bg-white">
-                <div class="card-body p-4 paper-form">
-                    <h3 class="form-title" style="text-align: center; text-decoration: underline; font-weight: bold; margin-bottom: 20px;">{{ __('ใบรับของ') }}</h3>
+                <div class="card-body p-4 paper-form anupol-doc">
+                    <h3 class="form-title anupol-doc-title">{{ __('ใบรับของ') }}</h3>
 
                     <div class="paper-row">
                         <span class="paper-label">{{ __('เลขที่') }}</span>
@@ -95,7 +82,7 @@
                     </div>
                     @endif
 
-                    <table class="table table-black-border mt-3" style="font-size: 12px; margin-bottom: 0;">
+                    <table class="table table-black-border anupol-doc-table mt-3" style="margin-bottom: 0;">
                         <thead>
                             <tr>
                                 <th style="width: 40px; text-align: center;">{{ __('ลำดับ') }}</th>
@@ -115,15 +102,15 @@
                                     <td class="text-center">{{ $i->unit }}</td>
                                     <td class="text-center">{{ number_format($i->order_quantity, 0) }}</td>
                                     <td class="text-center">{{ number_format($i->received_quantity, 0) }}</td>
-                                    <td class="text-center">{{ number_format($i->unit_price, 2) }}</td>
-                                    <td class="text-center">{{ number_format($i->received_quantity * $i->unit_price, 2) }}</td>
+                                    <td class="anupol-doc-num">{{ number_format($i->unit_price, 2) }}</td>
+                                    <td class="anupol-doc-num">{{ number_format($i->received_quantity * $i->unit_price, 2) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
                         <tfoot>
                             <tr>
                                 <td colspan="6" style="text-align: right;">{{ __('รวมจำนวนเงิน') }}</td>
-                                <td class="text-center">{{ number_format($gr->total_received, 2) }}</td>
+                                <td class="anupol-doc-num">{{ number_format($gr->total_received, 2) }}</td>
                             </tr>
                         </tfoot>
                     </table>
@@ -136,35 +123,14 @@
                     @endif
 
                     @php
-                        $sigSrc = function (?string $path) {
-                            if ($path === null || $path === '') {
-                                return null;
-                            }
-                            if (!\Illuminate\Support\Facades\Storage::disk('public')->exists($path)) {
-                                return null;
-                            }
-
-                            return \Illuminate\Support\Facades\Storage::disk('public')->url($path);
-                        };
+                        // คนที่กดแทนผู้รับของไม่ได้เซ็นเอง จึงใช้เฉพาะลายเซ็นที่เก็บกับใบ ถ้าไม่มีแสดงชื่อ
+                        $isReceived = $gr->status === 'received';
+                        $receiverSlot = \App\Support\DocumentSignatureSlot::make(
+                            __('ผู้รับของ'), $gr->receiver_signature, $isReceived ? $gr->receivedByUser : null,
+                            $isReceived || $gr->receiver_signature ? $gr->receipt_date : null, null, $gr->receivedByUser?->name
+                        );
                     @endphp
-                    <div class="row mt-4">
-                        <div class="col-6">
-                            <div class="d-flex align-items-end mb-3 flex-wrap">
-                                <span class="paper-label">{{ __('ลงชื่อผู้รับของ') }}</span>
-                                @if ($src = $sigSrc($gr->receiver_signature))
-                                    <span style="display: inline-block; margin: 0 4px;"><img src="{{ $src }}" alt="" style="max-height: 56px; max-width: 220px; vertical-align: bottom;"></span>
-                                @else
-                                    <span class="paper-input" style="min-width: 150px;">{{ $gr->status === 'received' ? $gr->receivedByUser?->name : '' }}</span>
-                                @endif
-                            </div>
-                        </div>
-                        <div class="col-6">
-                            <div class="d-flex align-items-end mb-3">
-                                <span class="paper-label">{{ __('วันที่') }}</span>
-                                <span class="paper-input" style="min-width: 100px;">{{ btDate($gr->receipt_date, 'd/m/Y') ?? '' }}</span>
-                            </div>
-                        </div>
-                    </div>
+                    @include('partials.standard-signature-block', ['slots' => [$receiverSlot]])
                 </div>
             </div>
         </div>

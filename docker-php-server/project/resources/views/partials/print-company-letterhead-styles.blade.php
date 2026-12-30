@@ -13,8 +13,17 @@
     $addressPx = $address_font_px ?? $docLetterhead['address_font_px'];
     $logoColPx = $logo_col_width_px ?? $docLetterhead['logo_col_width_px'];
     $certColPx = $cert_col_width_px ?? $docLetterhead['cert_col_width_px'];
+    // ตัวอักษร TH Sarabun New แคบกว่า Sarabun ราว 1.5 เท่า จึงขยายค่าที่ตั้งไว้ให้ดูเท่าเดิม PDF เนื้อที่จำกัดจึงขยายน้อยกว่า
+    $fontScale = !empty($letterheadPdfMode) ? 1.15 : 1.4;
+    // dompdf เผื่อความสูงบรรทัดของฟอนต์นี้มากกว่าเบราว์เซอร์
+    $lineHeight = !empty($letterheadPdfMode) ? 0.8 : 1.15;
 @endphp
 <style>
+    @if (empty($letterheadPdfMode))
+    @font-face { font-family: 'TH Sarabun New'; font-weight: 400; src: url('{{ asset('fonts/th-sarabun-new/THSarabunNew.ttf') }}') format('truetype'); }
+    @font-face { font-family: 'TH Sarabun New'; font-weight: 700; src: url('{{ asset('fonts/th-sarabun-new/THSarabunNew-Bold.ttf') }}') format('truetype'); }
+    @endif
+    .quotation-letterhead, .quotation-letterhead * { font-family: 'TH Sarabun New', 'TH Sarabun PSK', 'Sarabun', sans-serif !important; }
     .quotation-letterhead {
         width: 100% !important;
         table-layout: auto !important;
@@ -31,6 +40,7 @@
     }
     .quotation-letterhead .letterhead-logo-cell {
         width: {{ $logoColPx }}px !important;
+        min-width: {{ $logoColPx }}px;
         vertical-align: middle !important;
         padding: 0 12px 0 0 !important;
         border: none !important;
@@ -73,16 +83,16 @@
         white-space: nowrap !important;
     }
     .quotation-letterhead .letterhead-name-th {
-        font-size: {{ $nameThRem }}rem !important;
+        font-size: {{ round($nameThRem * $fontScale, 2) }}rem !important;
         font-weight: 700 !important;
-        line-height: 1.28 !important;
+        line-height: {{ $lineHeight }} !important;
         color: #1a4480 !important;
         margin: 0 0 0.1rem 0 !important;
     }
     .quotation-letterhead .letterhead-name-en {
-        font-size: {{ $nameEnRem }}rem !important;
+        font-size: {{ round($nameEnRem * $fontScale, 2) }}rem !important;
         font-weight: 700 !important;
-        line-height: 1.22 !important;
+        line-height: {{ $lineHeight }} !important;
         color: #1a4480 !important;
         text-transform: uppercase;
         margin: 0 0 0.12rem 0 !important;
@@ -93,8 +103,8 @@
     .quotation-letterhead .letterhead-contact,
     .quotation-letterhead .letterhead-text-line {
         display: block !important;
-        font-size: {{ $addressPx }}px !important;
-        line-height: 1.32 !important;
+        font-size: {{ round($addressPx * $fontScale, 1) }}px !important;
+        line-height: {{ $lineHeight }} !important;
         color: #000 !important;
         margin: 0 !important;
         padding: 0 !important;

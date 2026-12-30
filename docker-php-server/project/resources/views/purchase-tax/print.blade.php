@@ -15,22 +15,12 @@
 @endsection
 
 @push('script-page')
-    <script>
-        $(document).on('click', '.print', function() {
-            $('.action').addClass('d-none');
-            var printContents = document.getElementById('document-print').innerHTML;
-            var originalContents = document.body.innerHTML;
-            document.body.innerHTML = printContents;
-            window.print();
-            document.body.innerHTML = originalContents;
-            $('.action').removeClass('d-none');
-        });
-    </script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
     @php $encId = encrypt($report->id); @endphp
-    <div class="row" id="document-print">
+    <div class="row" id="document-print" data-filename="purchase-tax-{{ $report->id }}">
         <div class="col-sm-12">
             <div class="d-print-none card mb-3 action">
                 <div class="card-body p-3">
@@ -55,32 +45,9 @@
         <div class="col-sm-12">
             @include('partials.print-company-letterhead', ['letterheadRowClass' => 'row align-items-start mb-3 pb-3'])
 
-            <style>
-                .paper-form-purchase-tax {
-                    font-family: "Sarabun", sans-serif;
-                    color: #000;
-                    line-height: 1.6;
-                    font-size: 12px;
-                }
-
-                @media print {
-                    .no-print {
-                        display: none !important;
-                    }
-
-                    .card {
-                        border: none !important;
-                        box-shadow: none !important;
-                    }
-
-                    .card-body {
-                        padding: 0 !important;
-                    }
-                }
-            </style>
-
+            @include('partials.standard-print-styles', ['paperOrientation' => 'landscape'])
             <div class="card bg-white">
-                <div class="card-body p-4 paper-form-purchase-tax">
+                <div class="card-body p-4 anupol-doc">
                     @if ($report->notes)
                         <div class="mb-2 small">{{ __('purchase_tax notes') }}: {{ strip_tags($report->notes) }}</div>
                     @endif

@@ -13,61 +13,25 @@
 @endsection
 
 @push('script-page')
-<script>
-    $(document).on('click', '.print', function() {
-        var fileName = '{{ (!empty($withDeliveryNote) ? "delivery-note-" : "stock-requisition-") . ($req->requisition_no ?? "doc") }}';
-        var styles = document.getElementById('sr-print-styles').textContent;
-        var content = document.getElementById('sr-print-content').innerHTML;
-        var printWindow = window.open('', '_blank');
-
-        if (!printWindow) {
-            alert('{{ __("Please allow pop-ups to print this document.") }}');
-            return;
-        }
-
-        printWindow.document.open();
-        printWindow.document.write('<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>' + fileName + '</title>');
-        printWindow.document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap">');
-        printWindow.document.write('<style>' + styles + '</style></head><body>');
-        printWindow.document.write(content);
-        printWindow.document.write('</body></html>');
-        printWindow.document.close();
-
-        printWindow.onload = function() {
-            printWindow.focus();
-            printWindow.print();
-            printWindow.close();
-        };
-    });
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
-    <style id="sr-print-styles">
-        @page { size: A4 portrait; margin: 10mm; }
-        * { box-sizing: border-box; }
-        html, body {
-            width: 100%;
-            margin: 0;
-            padding: 0;
-            font-family: "Sarabun", "TH Sarabun New", Tahoma, sans-serif;
-            color: #000;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-        }
+    @include('partials.standard-print-styles')
+    <style>
         .sr-page {
             width: 100%;
         }
         .sr-paper {
-            font-size: 11px;
-            line-height: 1.45;
+            font-size: 14pt;
+            line-height: 1.25;
             width: 100%;
         }
         .sr-title {
             text-align: center;
             text-decoration: underline;
             font-weight: 700;
-            font-size: 15px;
+            font-size: 20pt;
             margin: 0 0 12px;
         }
         .sr-row {
@@ -80,13 +44,13 @@
         .sr-label {
             white-space: nowrap;
             font-weight: 400;
-            font-size: 11px;
+            font-size: 14pt;
         }
         .sr-value {
             border-bottom: 1px dotted #000;
             padding: 0 4px;
             font-weight: 600;
-            font-size: 11px;
+            font-size: 14pt;
             min-width: 48px;
         }
         .sr-value.flex-grow { flex: 1 1 120px; }
@@ -98,30 +62,18 @@
             table-layout: fixed;
             border-collapse: collapse;
             border: 1px solid #000;
-            font-size: 10px;
+            font-size: 14pt;
             margin-top: 8px;
         }
-        .sr-signature-table {
-            width: 100%;
-            max-width: 100%;
-            table-layout: fixed;
-            border-collapse: collapse;
-            border: 1px solid #000;
-            font-size: 10px;
-            margin-top: 28px;
-        }
         .sr-items-table th,
-        .sr-items-table td,
-        .sr-signature-table th,
-        .sr-signature-table td {
+        .sr-items-table td{
             border: 1px solid #000;
             padding: 3px 4px;
             vertical-align: middle;
             word-wrap: break-word;
             overflow-wrap: anywhere;
         }
-        .sr-items-table thead th,
-        .sr-signature-table thead th {
+        .sr-items-table thead th{
             font-weight: 700;
             text-align: center;
             background: #fff;
@@ -132,76 +84,9 @@
             text-align: center;
         }
         .sr-text-center { text-align: center; }
-        .sr-signature-img {
-            display: block;
-            max-height: 48px;
-            max-width: 100%;
-            margin: 0 auto;
-        }
-        .sr-signature-cell {
-            height: 56px;
-            vertical-align: middle;
-            text-align: center;
-        }
-        .sr-name-cell {
-            height: 26px;
-            text-align: center;
-            font-weight: 600;
-            font-size: 10px;
-            vertical-align: middle;
-        }
-        .sr-date-cell {
-            height: 22px;
-            text-align: center;
-            font-size: 10px;
-            padding: 2px 4px !important;
-            vertical-align: middle;
-        }
-
-        /* หัวกระดาษ */
-        .print-header {
-            display: flex !important;
-            flex-direction: row !important;
-            align-items: flex-start !important;
-            justify-content: space-between !important;
-            flex-wrap: nowrap !important;
-            width: 100%;
-            margin-bottom: 8px !important;
-            padding-bottom: 8px !important;
-            border-bottom: 2px solid #000 !important;
-        }
-        .print-header > .col-auto:first-child {
-            flex: 0 0 auto;
-            padding-right: 14px;
-        }
-        .print-header > .col {
-            flex: 1 1 auto;
-            min-width: 0;
-            padding-left: 12px !important;
-            padding-right: 10px;
-        }
-        .print-header > .col-auto.text-end {
-            flex: 0 0 auto;
-            text-align: right;
-            margin-left: auto;
-        }
-        .print-header h5 {
-            margin: 0 0 2px;
-            font-size: 13px;
-            font-weight: 700;
-            color: #000;
-        }
-        .print-header h6 {
-            margin: 0 0 4px;
-            font-size: 11px;
-            font-weight: 700;
-            color: #000;
-            text-transform: uppercase;
-        }
-        .print-header img { display: block; height: auto; }
     </style>
 
-    <div class="row">
+    <div class="row" id="document-print" data-filename="{{ (!empty($withDeliveryNote) ? 'delivery-note-' : 'stock-requisition-') . ($req->requisition_no ?? 'doc') }}">
         <div class="col-sm-12">
             <div class="d-print-none card mb-3 action">
                 <div class="card-body p-3">
@@ -223,7 +108,7 @@
             </div>
         </div>
 
-        <div class="col-sm-12" id="sr-print-content">
+        <div class="col-sm-12 anupol-doc">
             @if (!empty($withDeliveryNote))
                 @include('stock-requisition.partials.delivery-note-sheet')
             @endif
@@ -266,9 +151,9 @@
 
                 <table class="sr-items-table">
                     <colgroup>
-                        <col style="width:5%">
+                        <col style="width:7%">
                         <col style="width:12%">
-                        <col style="width:28%">
+                        <col style="width:26%">
                         <col style="width:8%">
                         <col style="width:8%">
                         <col style="width:11%">
@@ -295,8 +180,8 @@
                                 <td>{{ $i->stockItem?->name }} @if($i->stockItem?->size)({{ $i->stockItem->size }})@endif</td>
                                 <td class="sr-text-center">{{ number_format($i->quantity) }}</td>
                                 <td class="sr-text-center">{{ $i->unit ?? __('ชิ้น') }}</td>
-                                <td class="sr-text-center">{{ number_format($i->unit_price, 2) }}</td>
-                                <td class="sr-text-center">{{ number_format($i->quantity * $i->unit_price, 2) }}</td>
+                                <td class="anupol-doc-num">{{ number_format($i->unit_price, 2) }}</td>
+                                <td class="anupol-doc-num">{{ number_format($i->quantity * $i->unit_price, 2) }}</td>
                                 <td>{{ $i->remark ?? '-' }}</td>
                             </tr>
                         @endforeach
@@ -304,7 +189,7 @@
                     <tfoot>
                         <tr>
                             <th colspan="6">{{ __('รวมทั้งสิ้น') }}</th>
-                            <th class="sr-text-center">{{ number_format($req->total_amount, 2) }}</th>
+                            <th class="anupol-doc-num">{{ number_format($req->total_amount, 2) }}</th>
                             <th></th>
                         </tr>
                     </tfoot>

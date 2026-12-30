@@ -74,7 +74,8 @@ class ThaiPdfDocumentsTest extends TestCase
     private function assertThaiPdf(string $content): void
     {
         $this->assertStringStartsWith('%PDF', $content);
-        $this->assertStringContainsString('AngsanaNew', str_replace([' ', '#20'], '', $content));
+        $this->assertStringContainsString('THSarabunNew', $content);
+        $this->assertStringNotContainsString('AngsanaNew', str_replace([' ', '#20'], '', $content));
         $this->assertDirectoryExists(storage_path('fonts'));
     }
 
@@ -164,7 +165,7 @@ class ThaiPdfDocumentsTest extends TestCase
             $this->assertStringNotContainsString('<script', $html);
             $this->assertStringNotContainsString('fonts.googleapis.com', $html);
             $this->assertStringContainsString($document->ref_no, $html);
-            $this->assertSame(1, substr_count($html, 'class="signature"'));
+            $this->assertSame(1, substr_count($html, 'class="std-sig-img"'));
         }
     }
 

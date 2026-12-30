@@ -27,18 +27,4 @@
             <td class="line">{{ $receipt->payment_received_date ? dateFormatThaiBuddhist($receipt->payment_received_date) : '' }}</td>
         </tr>
     </table>
-    <table>
-        <tr>
-            <td class="caption">ผู้รับเงิน</td>
-            <td class="line">@include('partials.pdf-signature', ['path' => $receipt->sign_recipient])</td>
-            <td class="caption" style="padding-left: 10px;">ผู้มีอำนาจลงนาม</td>
-            <td class="line">@include('partials.pdf-signature', ['path' => $receipt->sign_authorized_signatory])</td>
-        </tr>
-    </table>
-    <table>
-        <tr>
-            <td class="caption">ลูกค้า</td>
-            <td class="line">@include('partials.pdf-signature', ['path' => $receipt->sign_customer])</td>
-        </tr>
-    </table>
 @endsection

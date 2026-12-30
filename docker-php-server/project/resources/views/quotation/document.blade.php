@@ -213,7 +213,6 @@
         iDoc.open();
         iDoc.write('<!DOCTYPE html><html lang="th"><head><meta charset="utf-8">');
         iDoc.write('<meta name="viewport" content="width=794, initial-scale=1">');
-        iDoc.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap">');
         iDoc.write('<style>' + getQuotationPrintCss() + '</style></head><body>');
         iDoc.write('<div class="quotation-print-page">');
         if (clone.getAttribute('data-item-rows') !== itemRows) {
@@ -278,6 +277,7 @@
 </div>
 
 <div id="document-print" class="quotation-print-root">
+    @include('partials.standard-print-styles')
     @include('quotation.partials.quotation-document-styles', ['styleScope' => '#document-print .quotation-document'])
     <style>
         #document-print.quotation-print-root {

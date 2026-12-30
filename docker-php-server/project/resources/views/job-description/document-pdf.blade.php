@@ -5,7 +5,7 @@
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <title>{{ __('ใบกำหนดหน้าที่งาน') }}</title>
     <style>
-        body { font-family: "Anupol Thai", "DejaVu Sans", sans-serif; font-size: 14pt; color: #000; line-height: 0.9; margin: 12px; }
+        body { font-family: "TH Sarabun New", "DejaVu Sans", sans-serif; font-size: 14pt; color: #000; line-height: 0.9; margin: 12px; }
         .row { display: table; width: 100%; table-layout: fixed; }
         .row > [class*="col-"] { display: table-cell; vertical-align: top; padding: 4px; }
         .paper-form ol { padding-left: 18px; margin-bottom: 0.6rem; }

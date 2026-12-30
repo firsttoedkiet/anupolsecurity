@@ -1,30 +1,9 @@
 @php
-    // PDF สร้างผ่าน ThaiPdfService ซึ่งลงทะเบียนฟอนต์ "Anupol Thai" ให้แล้ว ส่วนหน้าเว็บโหลดฟอนต์เอง
     $isPdf = !empty($isPdf);
-    $printFont = ($isPdf ? '"Anupol Thai"' : '"Angsana New", "AngsanaUPC", "Sarabun"') . ', "DejaVu Sans", sans-serif';
+    $printFont = '"TH Sarabun New", "TH Sarabun PSK", "Sarabun", "DejaVu Sans", sans-serif';
 @endphp
+@include('partials.standard-print-styles', ['isPdf' => $isPdf, 'paperOrientation' => empty($landscape) ? 'portrait' : 'landscape'])
 <style>
-    @if (!$isPdf && file_exists(public_path('fonts/angsa.ttf')))
-    @font-face {
-        font-family: "Sarabun", "Angsana New";
-        font-style: normal;
-        font-weight: 400;
-        src: url("{{ asset('fonts/angsa.ttf') }}") format("truetype");
-    }
-
-    @font-face {
-        font-family: "Sarabun", "Angsana New";
-        font-style: normal;
-        font-weight: 700;
-        src: url("{{ asset('fonts/angsa.ttf') }}") format("truetype");
-    }
-    @endif
-
-    @page {
-        size: A4{{ empty($landscape) ? '' : ' landscape' }};
-        margin: 14mm;
-    }
-
     body,
     .paper-form,
     .print-doc {

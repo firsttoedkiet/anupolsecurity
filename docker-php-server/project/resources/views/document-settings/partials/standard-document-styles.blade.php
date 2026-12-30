@@ -4,14 +4,14 @@
         position: relative;
         min-height: 240mm;
         padding: 0 2mm;
-        font-family: Sarabun, 'TH Sarabun New', sans-serif;
-        font-size: 12px;
-        line-height: 1.5;
+        font-family: 'TH Sarabun New', 'TH Sarabun PSK', 'Sarabun', sans-serif;
+        font-size: 14pt;
+        line-height: 1.25;
         color: #111;
     }
     #document-print .doc-standard-title,
     .doc-layout-canvas .doc-standard-title {
-        font-size: 15px;
+        font-size: 20pt;
     }
     .doc-standard-line {
         display: flex;
@@ -36,7 +36,7 @@
     }
     .doc-standard-mini-table {
         border-collapse: collapse;
-        font-size: 10px;
+        font-size: 13pt;
     }
     .doc-standard-mini-table th,
     .doc-standard-mini-table td {

@@ -13,21 +13,7 @@
 @endsection
 
 @push('script-page')
-<script>
-    $(document).on('click', '.print', function() {
-        var fileName = '{{ $po->reference_no ?? $po->document_no }}';
-        var originalTitle = document.title;
-        document.title = fileName;
-        $('.action').addClass('d-none');
-        var printContents = document.getElementById('document-print').innerHTML;
-        var originalContents = document.body.innerHTML;
-        document.body.innerHTML = printContents;
-        window.print();
-        document.body.innerHTML = originalContents;
-        document.title = originalTitle;
-        $('.action').removeClass('d-none');
-    });
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
@@ -56,8 +42,9 @@
         <div class="col-sm-12">
             @include('partials.print-company-letterhead', ['letterheadRowClass' => 'row align-items-start mb-3 pb-3'])
 
+            @include('partials.standard-print-styles')
             <style>
-                .paper-form { font-family: "Sarabun", sans-serif; color: #000; line-height: 1.8; font-size: 12px; }
+                .paper-form { color: #000; line-height: 1.35; font-size: 16pt; }
                 .paper-row { display: flex; flex-wrap: wrap; align-items: baseline; margin-bottom: 5px; }
                 .paper-label { white-space: nowrap; margin-right: 5px; }
                 .paper-input { border-bottom: 1px dotted #000; padding: 0 5px; flex-grow: 1; min-width: 50px; }
@@ -68,10 +55,8 @@
                 .paper-cell-left { flex: 1; display: flex; align-items: baseline; min-width: 0; }
                 .paper-cell-mid { flex: 1; display: flex; align-items: baseline; min-width: 0; padding-left: 15px; }
                 .paper-cell-right { width: 180px; flex-shrink: 0; display: flex; align-items: flex-start; }
-                .paper-summary-table { margin: 0; font-size: 12px; }
+                .paper-summary-table { margin: 0; }
                 .paper-summary-table td { padding: 4px 8px; }
-                .paper-signature-row { margin-top: 15px; }
-                .paper-signature-box { border: 1px solid #ccc; background: #f8f9fa; padding: 12px 15px; width: 100%; }
                 @media print { .no-print { display: none !important; } .card { border: none !important; box-shadow: none !important; } .card-body { padding: 0 !important; } }
                 .table-black-border { border-collapse: collapse; width: 100%; }
                 .table-black-border th, .table-black-border td { border: 1px solid #000 !important; padding: 4px 8px; }
@@ -79,8 +64,8 @@
             </style>
 
             <div class="card bg-white">
-                <div class="card-body p-4 paper-form">
-                    <h3 class="form-title">{{ __('ใบสั่งซื้อ') }}</h3>
+                <div class="card-body p-4 paper-form anupol-doc">
+                    <h3 class="form-title anupol-doc-title">{{ __('ใบสั่งซื้อ') }}</h3>
 
                     <div class="paper-row">
                         <span class="paper-label">{{ __('ถึง') }}</span>
@@ -99,7 +84,7 @@
                         <div class="paper-input" style="max-width: 280px;">{{ $po->is_vat_applicable ? __('มี VAT') : __('ไม่มี VAT') }}@if ($po->is_vat_applicable) ({{ number_format((float) config('vat.rate', 0.07) * 100, 0) }}%)@endif</div>
                     </div>
 
-                    <table class="table table-black-border mt-3" style="font-size: 12px; margin-bottom: 0;">
+                    <table class="table table-black-border anupol-doc-table mt-3" style="margin-bottom: 0;">
                         <thead>
                             <tr>
                                 <th style="width: 40px; text-align: center;">{{ __('ลำดับ') }}</th>
@@ -117,8 +102,8 @@
                                     <td>{{ $i->item_name }}</td>
                                     <td class="text-center">{{ $i->unit }}</td>
                                     <td class="text-center">{{ number_format($i->quantity, 0) }}</td>
-                                    <td class="text-center">{{ number_format($i->unit_price, 2) }}</td>
-                                    <td class="text-center">{{ number_format($i->quantity * $i->unit_price, 2) }}</td>
+                                    <td class="anupol-doc-num">{{ number_format($i->unit_price, 2) }}</td>
+                                    <td class="anupol-doc-num">{{ number_format($i->quantity * $i->unit_price, 2) }}</td>
                                 </tr>
                             @endforeach
                             <!-- Fill empty rows if needed (Optional, keeping it exactly as original logic but matching visual) -->
@@ -137,7 +122,7 @@
                                     </div>
                                 </td>
                                 <td style="vertical-align: middle;">{{ $po->is_vat_applicable ? __('รวมเงิน (ก่อน VAT)') : __('รวมทั้งสิ้น') }}</td>
-                                <td class="text-end" style="vertical-align: middle;">{{ number_format($po->sub_total, 2) }}</td>
+                                <td class="anupol-doc-num" style="vertical-align: middle;">{{ number_format($po->sub_total, 2) }}</td>
                             </tr>
                             @if ($po->is_vat_applicable)
                             <tr>
@@ -150,7 +135,7 @@
                                     </div>
                                 </td>
                                 <td style="vertical-align: middle;">{{ __('ภาษีมูลค่าเพิ่ม') }} {{ number_format((float) config('vat.rate', 0.07) * 100, 0) }}%</td>
-                                <td class="text-end" style="vertical-align: middle;">{{ number_format($po->vat_amount, 2) }}</td>
+                                <td class="anupol-doc-num" style="vertical-align: middle;">{{ number_format($po->vat_amount, 2) }}</td>
                             </tr>
                             @else
                             <tr>
@@ -173,59 +158,29 @@
                                     </div>
                                 </td>
                                 <td style="vertical-align: middle;">{{ __('จำนวนเงินสุทธิ') }}</td>
-                                <td class="text-end" style="vertical-align: middle;">{{ number_format($po->net_amount, 2) }}</td>
+                                <td class="anupol-doc-num" style="vertical-align: middle;">{{ number_format($po->net_amount, 2) }}</td>
                             </tr>
                         </tfoot>
                     </table>
 
-                    <div class="row" style="margin-top: 25px;">
-                        <div class="col-6">
-                            <div class="d-flex align-items-end mb-3 mt-4">
-                                <span class="paper-label">{{ __('ร้าน') }}</span>
-                                <span class="paper-dots">{{ $po->to ?? '' }}</span>
-                            </div>
-                            <div class="d-flex align-items-end mb-3 mt-4">
-                                <span class="paper-label">{{ __('ที่ตั้ง') }}</span>
-                                <span class="paper-dots">{{ $po->store_address ?? '' }}</span>
-                            </div>
-                            <div class="d-flex align-items-end mb-3 mt-4">
-                                <span class="paper-label">{{ __('เบอร์โทร') }}</span>
-                                <span class="paper-dots">{{ $po->store_phone ?? '' }}</span>
-                            </div>
+                    <div class="mt-3">
+                        <div class="d-flex align-items-end mb-1">
+                            <span class="paper-label">{{ __('ร้าน') }}</span>
+                            <span class="paper-dots">{{ $po->to ?? '' }}</span>
+                            <span class="paper-label ms-3">{{ __('เบอร์โทร') }}</span>
+                            <span class="paper-dots">{{ $po->store_phone ?? '' }}</span>
                         </div>
-                        <div class="col-6 position-relative">
-                            @php
-                                // แบบฟอร์มมีเฉพาะช่องผู้อนุมัติ ช่องหัวหน้าคลังแสดงเมื่ออนุมัติแล้ว
-                                $printSigners = collect($signers)->except('preparer')->reject(fn ($signer, $slot) => $slot === 'head' && !$signer['name'] && !$signer['src']);
-                            @endphp
-                            <div class="d-flex justify-content-end gap-2">
-                                @foreach ($printSigners as $slot => $signer)
-                                    <div class="paper-signature-box" style="flex: 1 1 0; min-width: 0; max-width: 320px; background: white;">
-                                        <div class="d-flex align-items-end justify-content-center mb-2" style="height: 72px;">
-                                            @if ($signer['src'])
-                                                <img src="{{ $signer['src'] }}" alt="" style="max-height: 72px; max-width: 100%;">
-                                            @elseif ($signer['text'])
-                                                <span>{{ $signer['text'] }}</span>
-                                            @else
-                                                <span class="paper-label">{{ __('ลงชื่อ') }}</span>
-                                                <span class="paper-dots"></span>
-                                            @endif
-                                        </div>
-                                        <div class="d-flex align-items-end justify-content-center mb-1">
-                                            <span class="paper-label">(</span>
-                                            <span class="paper-dots text-center">{{ $signer['name'] }}</span>
-                                            <span class="paper-label">)</span>
-                                        </div>
-                                        <div class="text-center my-2" style="font-size: 13px;"><strong>{{ $slot === 'executive' ? __('ผู้อนุมัติ') : $signer['label'] }}</strong></div>
-                                        <div class="d-flex align-items-end">
-                                            <span class="paper-label">{{ __('วันที่') }}</span>
-                                            <span class="paper-dots text-center">{{ btDate($signer['at']) }}</span>
-                                        </div>
-                                    </div>
-                                @endforeach
-                            </div>
+                        <div class="d-flex align-items-end">
+                            <span class="paper-label">{{ __('ที่ตั้ง') }}</span>
+                            <span class="paper-dots">{{ $po->store_address ?? '' }}</span>
                         </div>
                     </div>
+                    @php
+                        // แบบฟอร์มมีเฉพาะช่องผู้อนุมัติ ช่องหัวหน้าคลังแสดงเมื่ออนุมัติแล้ว
+                        $printSigners = collect($signers)->except('preparer')->reject(fn ($signer, $slot) => $slot === 'head' && !$signer['name'] && !$signer['src'])
+                            ->map(fn ($signer, $slot) => $slot === 'executive' ? ['label' => __('ผู้อนุมัติ')] + $signer : $signer)->all();
+                    @endphp
+                    @include('partials.standard-signature-block', ['slots' => $printSigners])
                 </div>
             </div>
         </div>

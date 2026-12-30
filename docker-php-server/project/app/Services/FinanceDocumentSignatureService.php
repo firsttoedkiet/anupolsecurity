@@ -7,6 +7,7 @@ use App\Models\InvoiceNew;
 use App\Models\Receipt;
 use App\Models\User;
 use App\Support\AccountType;
+use App\Support\DocumentSignatureSlot;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -60,6 +61,25 @@ class FinanceDocumentSignatureService
                 'can_sign' => $this->canSign($user, $document, $role),
                 'is_ceo_slot' => $role === self::AUTHORIZED_ROLE,
             ];
+        }
+
+        return $slots;
+    }
+
+    /** ช่องลงนามสำหรับหน้าพิมพ์และ PDF ชื่อและวันที่มาจาก signature_log เอกสารเก่าที่ไม่มี log จะเว้นไว้ */
+    public function printableSlots(Model $document, bool $forPdf = false): array
+    {
+        $slots = [];
+        foreach (self::DOCUMENTS[$document::class]['labels'] as $role => $label) {
+            $log = $document->signature_log[$role] ?? [];
+            $slots[$role] = DocumentSignatureSlot::make(
+                $label,
+                $document->{'sign_' . $role},
+                null,
+                $log['at'] ?? null,
+                fallbackName: $log['name'] ?? null,
+                forPdf: $forPdf
+            );
         }
 
         return $slots;

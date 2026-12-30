@@ -183,16 +183,16 @@ class MarketingPrintAndExportTest extends TestCase
         );
     }
 
-    public function test_print_style_partial_renders_angsana_16pt_and_config_defaults(): void
+    public function test_print_style_partial_renders_th_sarabun_new_16pt_and_config_defaults(): void
     {
         $html = view('marketing.partials.print-style')->render();
 
-        $this->assertStringContainsString('Angsana New', $html);
+        $this->assertStringContainsString('TH Sarabun New', $html);
         $this->assertStringContainsString('16pt', $html);
         $this->assertStringContainsString('.num-right', $html);
         $this->assertStringContainsString('size: A4', $html);
 
-        $this->assertSame('Angsana New', config('marketing.print_font_family'));
+        $this->assertSame('TH Sarabun New', config('marketing.print_font_family'));
         $this->assertSame(16, (int) config('marketing.print_font_size_pt'));
         $this->assertSame('full_next_month', config('marketing.addendum_billing_mode'));
         $this->assertSame(['pdf', 'excel'], config('marketing.export_formats'));

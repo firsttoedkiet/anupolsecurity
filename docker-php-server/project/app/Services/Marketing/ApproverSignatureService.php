@@ -5,6 +5,7 @@ namespace App\Services\Marketing;
 use App\Models\Quotation;
 use App\Models\SecurityEmploymentContract;
 use App\Models\User;
+use App\Support\DocumentSignatureSlot;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -183,6 +184,61 @@ class ApproverSignatureService
         return $reviewer
             ? ['name' => (string) $reviewer->name, 'at' => $document->{$isExecutiveStep ? 'executive_reviewed_at' : 'mk_manager_reviewed_at'}]
             : null;
+    }
+
+    /** ช่องลงนามสำหรับหน้าพิมพ์และ PDF ของใบเสนอราคาและสัญญา */
+    public function printableSlots(Model $document, bool $forPdf = false): array
+    {
+        return $document instanceof Quotation
+            ? $this->quotationSlots($document, $forPdf)
+            : $this->contractSlots($document, $forPdf);
+    }
+
+    private function quotationSlots(Quotation $quotation, bool $forPdf): array
+    {
+        $approver = function (string $role, string $label, string $position) use ($quotation, $forPdf) {
+            $approval = self::approval($quotation, $role);
+
+            return DocumentSignatureSlot::make(
+                $label, $quotation->{self::APPROVER_ROLES[Quotation::class][$role]['column']}, null, $approval['at'] ?? null,
+                $position, $approval['name'] ?? null, $forPdf
+            );
+        };
+
+        return [
+            'proposer' => $approver('proposer', 'ผู้เสนอราคา', 'ผู้จัดการฝ่ายขาย'),
+            'managing_director' => $approver('managing_director', 'ผู้มีอำนาจลงนาม', 'กรรมการผู้จัดการ'),
+            // ข้อความเห็นชอบเป็นส่วนหนึ่งของการยืนยันสั่งจ้าง จึงคงไว้ในช่องลูกค้า
+            'customer' => DocumentSignatureSlot::make(
+                'ลูกค้า / ผู้ยืนยันคำสั่งซื้อ', $quotation->signatory_signature, null, null, 'เห็นชอบให้ดำเนินการตามเอกสารเสนอราคานี้', forPdf: $forPdf
+            ),
+        ];
+    }
+
+    private function contractSlots(SecurityEmploymentContract $contract, bool $forPdf): array
+    {
+        $slot = function (string $label, ?string $path, ?string $name, ?string $company, ?string $role = null) use ($contract, $forPdf) {
+            $slot = DocumentSignatureSlot::make($label, $path, null, null, $company, $name, $forPdf);
+            if ($role === null) {
+                return $slot;
+            }
+            // ชื่อที่พิมพ์ในสัญญาอาจไม่ใช่ผู้อนุมัติ ใส่วันที่เฉพาะเมื่อช่องนั้นมีลายเซ็นหรือชื่อของผู้อนุมัติจริง
+            $slot['text'] = self::contractNameInPlaceOfSignature($contract, $role);
+            if ($slot['text'] || ($slot['src'] && self::isStamped($path))) {
+                $slot['at'] = self::approval($contract, $role)['at'] ?? null;
+            }
+
+            return $slot;
+        };
+        $employer = $contract->employer_name_with_site;
+        $contractor = $contract->contractor_company_name;
+
+        return [
+            'employer' => $slot('ผู้ว่าจ้าง', $contract->employer_signature, $contract->employer_rep_name, $employer),
+            'contractor' => $slot('ผู้รับจ้าง', $contract->contractor_signature, $contract->contractor_rep_name, $contractor, 'contractor'),
+            'employer_witness' => $slot('พยาน (ฝ่ายผู้ว่าจ้าง)', $contract->employer_witness_signature, $contract->employer_witness_name, $employer),
+            'contractor_witness' => $slot('พยาน (ฝ่ายผู้รับจ้าง)', $contract->contractor_witness_signature, $contract->contractor_witness_name, $contractor, 'contractor_witness'),
+        ];
     }
 
     /** ชื่อที่ใช้แทนลายเซ็นในสัญญา ใช้ได้เมื่อผู้อนุมัติเป็นคนเดียวกับชื่อที่พิมพ์ใต้ช่อง */

@@ -13,25 +13,11 @@
 @endsection
 
 @push('script-page')
-<script>
-    $(document).on('click', '.print', function() {
-        var fileName = @json('ver-' . ($record->document_no ?? $record->id));
-        var originalTitle = document.title;
-        document.title = fileName;
-        $('.action').addClass('d-none');
-        var printContents = document.getElementById('ver-eval-print').innerHTML;
-        var originalContents = document.body.innerHTML;
-        document.body.innerHTML = printContents;
-        window.print();
-        document.body.innerHTML = originalContents;
-        document.title = originalTitle;
-        $('.action').removeClass('d-none');
-    });
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
-    <div id="ver-eval-print">
+    <div id="document-print" data-filename="ver-{{ $record->document_no ?? $record->id }}">
         <div class="row">
             <div class="col-12 mb-2 action d-print-none">
                 <div class="card">
@@ -51,20 +37,20 @@
                 @include('partials.print-company-letterhead', [
                     'letterheadRowClass' => 'row align-items-start mb-2 pb-2 print-header',
                 ])
+                @include('partials.standard-print-styles', ['paperOrientation' => 'landscape'])
                 <style>
-                    .ver-paper { font-family: "Sarabun", "TH Sarabun New", sans-serif; color: #000; font-size: 10px; line-height: 1.35; }
-                    .ver-paper h3 { text-align: center; font-weight: 700; font-size: 16px; margin: 8px 0 12px; }
-                    .ver-meta { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 10px; font-size: 11px; }
+                    .ver-paper { font-size: 14pt; line-height: 1.2; }
+                    .ver-paper h3 { text-align: center; font-weight: 700; font-size: 20pt; margin: 8px 0 12px; }
+                    .ver-meta { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 10px; }
                     .ver-tbl { width: 100%; border-collapse: collapse; table-layout: fixed; }
                     .ver-tbl th, .ver-tbl td { border: 1px solid #000; padding: 3px 4px; vertical-align: top; word-break: break-word; }
-                    .ver-tbl thead th { text-align: center; font-weight: 700; font-size: 9px; }
-                    @page { size: A4 landscape; margin: 8mm; }
+                    .ver-tbl thead th { text-align: center; font-weight: 700; font-size: 13pt; }
                     @media print {
                         html, body { margin: 0 !important; padding: 0 !important; }
                         .action { display: none !important; }
                     }
                 </style>
-                <div class="ver-paper">
+                <div class="ver-paper anupol-doc">
                     <h3>{{ __('vendor_eval_document_title') }}</h3>
                     <p class="text-center small mb-2">{{ __('เลขที่') }}: {{ $record->document_no }}</p>
                     <div class="ver-meta">

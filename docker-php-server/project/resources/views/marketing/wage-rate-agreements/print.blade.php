@@ -48,11 +48,13 @@
         </tr>
     </table>
 
-    <div style="margin-top: 40px; text-align:right;">
+    <div style="margin-top: 16px; text-align:right;">
         <p>สถานะเอกสาร: {{ __(\Illuminate\Support\Str::headline($agreement->status)) }}</p>
-        @if ($agreement->approver)
-            <p>ผู้อนุมัติ: {{ $agreement->approver->name }} ({{ btDate($agreement->approved_at, 'd/m/Y H:i') }})</p>
-        @endif
     </div>
+    @if ($agreement->approver)
+        @include('partials.standard-signature-block', ['slots' => [
+            \App\Support\DocumentSignatureSlot::make('ผู้อนุมัติ', null, $agreement->approver, $agreement->approved_at, forPdf: true, signedBySelf: true),
+        ]])
+    @endif
 </body>
 </html>

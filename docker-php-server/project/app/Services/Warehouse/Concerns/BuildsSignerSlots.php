@@ -3,25 +3,18 @@
 namespace App\Services\Warehouse\Concerns;
 
 use App\Models\User;
-use App\Services\Marketing\ApproverSignatureService;
-use Illuminate\Support\Facades\Storage;
+use App\Support\DocumentSignatureSlot;
 
 /**
- * ข้อมูลหนึ่งช่องลงนาม: ใช้รูปที่เก็บกับเอกสารก่อน ถ้าไม่มีใช้ลายเซ็นในโปรไฟล์ ถ้ายังไม่มีอีกแสดงชื่อแทน
+ * ช่องลงนามของเอกสารคลัง ผู้ใช้ที่ส่งเข้ามาคือคนที่ทำรายการเองเสมอ จึงใช้ลายเซ็นในโปรไฟล์ได้
  */
 trait BuildsSignerSlots
 {
-    public function __construct(private readonly ApproverSignatureService $signatures)
-    {
-    }
-
-    /** @return array{label: string, src: ?string, text: ?string, name: ?string, at: mixed} */
+    /** @return array{label: string, sublabel: ?string, src: ?string, text: ?string, name: ?string, at: mixed} */
     private function person(string $label, ?string $storedPath, ?User $user, mixed $at): array
     {
-        $src = $storedPath && Storage::disk('public')->exists($storedPath)
-            ? asset('storage/' . ltrim($storedPath, '/'))
-            : ($user ? $this->signatures->previewDataUrl($user) : null);
+        $slot = DocumentSignatureSlot::make($label, $storedPath, $user, $at, signedBySelf: true);
 
-        return ['label' => $label, 'src' => $src, 'text' => $src ? null : $user?->name, 'name' => $user?->name, 'at' => $user ? $at : null];
+        return $user ? $slot : ['at' => null] + $slot;
     }
 }

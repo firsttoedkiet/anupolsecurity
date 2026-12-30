@@ -41,8 +41,7 @@
     {{ $styleScope }} .sr-value.flex-grow { flex: 1 1 120px; }
     {{ $styleScope }} .sr-value.w-sm { width: 90px; flex: 0 0 auto; }
     {{ $styleScope }} .sr-value.w-md { width: 160px; flex: 0 0 auto; }
-    {{ $styleScope }} .sr-items-table,
-    {{ $styleScope }} .sr-signature-table {
+    {{ $styleScope }} .sr-items-table{
         width: 100%;
         table-layout: fixed;
         border-collapse: collapse;
@@ -52,36 +51,19 @@
     {{ $styleScope }} .sr-items-table {
         margin-top: 8px;
     }
-    {{ $styleScope }} .sr-signature-table {
-        margin-top: 12px;
-    }
     {{ $styleScope }} .sr-items-table th,
-    {{ $styleScope }} .sr-items-table td,
-    {{ $styleScope }} .sr-signature-table th,
-    {{ $styleScope }} .sr-signature-table td {
+    {{ $styleScope }} .sr-items-table td{
         border: 1px solid #000;
         padding: 3px 4px;
         vertical-align: middle;
         word-wrap: break-word;
     }
-    {{ $styleScope }} .sr-items-table thead th,
-    {{ $styleScope }} .sr-signature-table thead th {
+    {{ $styleScope }} .sr-items-table thead th{
         font-weight: 700;
         text-align: center;
         background: #fff;
     }
     {{ $styleScope }} .sr-text-center { text-align: center; }
-    {{ $styleScope }} .sr-signature-cell {
-        height: 56px;
-        text-align: center;
-        vertical-align: middle;
-    }
-    {{ $styleScope }} .sr-name-cell,
-    {{ $styleScope }} .sr-date-cell {
-        text-align: center;
-        font-size: 10px;
-        vertical-align: middle;
-    }
     .doc-layout-canvas .doc-layout-paper-scale .sr-doc {
         position: relative;
         min-height: 200mm;

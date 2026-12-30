@@ -3,7 +3,7 @@
 @php
     $settings = settings();
     $totals = $document->getTotals();
-    $companyPhone = trim((string) ($settings['company_phone'] ?? '043042608'));
+    $letterhead = documentLetterheadContent($settings);
     $logoPath = public_path('upload/logo/favicon.png');
     $rows = [];
     $rowNo = 0;
@@ -37,7 +37,7 @@
         return $row;
     }, $rows);
     // เว้นที่ว่างให้ตารางเต็มหน้าเมื่อรายการน้อย และไม่ดันขึ้นหน้าใหม่เมื่อรายการมาก
-    $fillerHeight = max(0, 330 - 20 * array_sum(array_map(fn ($row) => max(1, count($row['lines'])), $rows)));
+    $fillerHeight = max(0, 210 - 22 * array_sum(array_map(fn ($row) => max(1, count($row['lines'])), $rows)));
 @endphp
 <!DOCTYPE html>
 <html lang="th">
@@ -45,23 +45,23 @@
     <meta charset="UTF-8">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <title>{{ $documentTitle }} {{ $documentNo }}</title>
+    @include('partials.standard-print-styles', ['isPdf' => true])
     <style>
-        @page { size: A4; margin: 10mm; }
-        body { font-family: "Anupol Thai", "DejaVu Sans", sans-serif; font-size: 13pt; line-height: 0.9; color: #000; margin: 0; }
+        body { font-size: 14pt; line-height: 0.95; }
         table { width: 100%; border-collapse: collapse; }
         td, th { vertical-align: top; padding: 0; }
         .header td { padding-right: 8px; }
-        .company-name { font-size: 16pt; font-weight: bold; }
-        .company-line { font-size: 11pt; }
-        .doc-title { font-size: 16pt; font-weight: bold; text-align: center; margin-bottom: 4px; }
+        .company-name { font-size: 17pt; font-weight: bold; }
+        .company-line { font-size: 11.5pt; }
+        .doc-title { font-size: 18pt; font-weight: bold; text-align: center; margin-bottom: 4px; }
         .box { border: 1.5px solid #000; border-radius: 6px; padding: 3px 8px 6px; }
-        .badge { text-align: center; font-weight: bold; margin-top: 4px; }
+        .badge { text-align: center; font-weight: bold; margin-top: 4px; font-size: 13pt; white-space: nowrap; }
         .customer { margin-top: 10px; }
         .customer .label { white-space: nowrap; font-weight: bold; padding-right: 6px; width: 1%; }
         .book { text-align: center; font-weight: bold; padding: 10px 6px 14px; }
         .items { margin-top: 10px; border: 2px solid #000; }
         .items th { border-right: 1px solid #000; border-bottom: 2px solid #000; padding: 2px 4px 5px; text-align: center; }
-        .items th span { font-weight: normal; font-size: 11pt; }
+        .items th span { font-weight: normal; font-size: 12pt; }
         .items td { border-right: 1px solid #000; padding: 1px 6px 3px; }
         .items .totals td { font-weight: bold; white-space: nowrap; }
         .items .first-total td, .items .amount-text td { border-top: 1.5px solid #000; }
@@ -72,7 +72,6 @@
         .footer td { vertical-align: bottom; padding: 2px 4px 2px 0; }
         .footer .caption { white-space: nowrap; font-weight: bold; width: 1%; }
         .line { border-bottom: 1px dotted #000; text-align: center; height: 30px; }
-        .signature { max-height: 34px; max-width: 130px; }
         .check { display: inline-block; width: 11px; height: 11px; border: 1px solid #000; border-radius: 6px; }
     </style>
 </head>
@@ -83,13 +82,13 @@
                 @if (file_exists($logoPath))<img src="{{ $logoPath }}" style="width: 78px;" alt="">@endif
             </td>
             <td>
-                <div class="company-name">{{ $settings['company_name'] ?? 'บริษัท รักษาความปลอดภัย อนุพล อินเตอร์กรุ๊ป จำกัด' }}</div>
-                <div class="company-line" style="font-weight: bold;">SECURITY ANUPOL INTERGROUP CO., LTD.</div>
-                <div class="company-line">{{ $settings['company_address'] ?? '137/2 หมู่ที่ 15 ตำบลเมืองเก่า อำเภอเมืองขอนแก่น จังหวัดขอนแก่น 40000' }}</div>
-                @if ($companyPhone !== '')<div class="company-line">โทร. {{ $companyPhone }}</div>@endif
-                <div class="company-line">137/2 Moo 15 Tambon Muang Kao, Amphur Muang, Khon Kaen, 40000 @if ($companyPhone !== '')Tel. {{ $companyPhone }}@endif</div>
+                <div class="company-name">{{ $letterhead['name_th'] }}</div>
+                <div class="company-line" style="font-weight: bold;">{{ $letterhead['name_en'] }}</div>
+                <div class="company-line">{{ $letterhead['address_th'] }}</div>
+                <div class="company-line">{{ $letterhead['contact_line'] }}</div>
+                <div class="company-line">{{ $letterhead['address_en'] }}</div>
             </td>
-            <td style="width: 34%; padding-right: 0;">
+            <td style="width: 35%; padding-right: 0;">
                 <div class="doc-title">{{ $documentTitle }}</div>
                 <div class="box badge">สำนักงานใหญ่</div>
                 <div class="box badge">เลขประจำตัวผู้เสียภาษี : {{ $settings['company_tax_id'] ?? '0105552128523' }}</div>
@@ -171,6 +170,7 @@
         @if ($document->attachment)
             <div style="margin-top: 8px;"><strong>ไฟล์แนบ:</strong> {{ $document->attachment }}</div>
         @endif
+        @include('partials.standard-signature-block', ['slots' => app(\App\Services\FinanceDocumentSignatureService::class)->printableSlots($document, true)])
     </div>
 </body>
 </html>

@@ -233,7 +233,7 @@ class MarketingSignatureListAndPreviewTest extends TestCase
         $response = $this->actingAs($this->mk)->get(route('quotation.pdf', encrypt($quotation->id)))->assertOk();
         $this->assertStringStartsWith('%PDF', $response->getContent());
         $this->assertStringContainsString('quotation-2569-', $response->headers->get('content-disposition'));
-        $this->assertStringContainsString('AngsanaNew', str_replace([' ', '#20'], '', $response->getContent()));
+        $this->assertStringContainsString('THSarabunNew', $response->getContent());
 
         // โค้ด Blade ต้องไม่หลุดออกมาในเอกสาร และต้องฝังลายเซ็นทั้งสองช่อง
         $html = view('quotation.document-pdf', ['quotation' => $quotation, 'settings' => settings(), 'isPdf' => true])->render();
@@ -241,7 +241,7 @@ class MarketingSignatureListAndPreviewTest extends TestCase
         $this->assertStringNotContainsString('@endif', $html);
         $signature = base64_encode(Storage::disk('public')->get($quotation->sign_proposer));
         $this->assertStringContainsString('(' . e($this->manager->name) . ')', $html);
-        $this->assertSame(2, substr_count($html, 'class="signature-image"'));
+        $this->assertSame(2, substr_count($html, 'class="std-sig-img"'));
         $this->assertStringContainsString($signature, $html);
     }
 

@@ -90,7 +90,7 @@ class WarehouseSignatureFallbackTest extends TestCase
         $this->assertSame(['received', null, $unsigned->id], [$gr->status, $gr->receiver_signature, (int) $gr->received_by]);
         $this->get(route('goods-receipt.show', encrypt($gr->id)))->assertOk()->assertSee('receiver-name-instead', false);
         $this->get(route('goods-receipt.print', encrypt($gr->id)))->assertOk()
-            ->assertSee('<span class="paper-input" style="min-width: 150px;">' . $unsigned->name . '</span>', false);
+            ->assertSee('<span class="std-sig-text">' . $unsigned->name . '</span>', false);
 
         // กดแทนผู้รับของ ต้องไม่ได้ลายเซ็นของใครเลย
         $gr = $this->receipt($signed, $unsigned->id);

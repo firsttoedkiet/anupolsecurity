@@ -10,10 +10,16 @@
         color: #000;
         box-sizing: border-box;
     }
+    {{ $styleScope }},
+    {{ $styleScope }} *:not(i) {
+        font-family: 'TH Sarabun New', 'TH Sarabun PSK', 'Sarabun', sans-serif !important;
+    }
+    :where({{ $styleScope }}) p {
+        font-size: inherit;
+    }
     {{ $styleScope }} {
-        font-family: 'Sarabun', 'TH Sarabun New', Tahoma, sans-serif;
-        font-size: 15px;
-        line-height: 1.5;
+        font-size: 16pt;
+        line-height: 1.2;
         width: 100%;
     }
     {{ $styleScope }} .quotation-letterhead {
@@ -62,16 +68,16 @@
         width: auto !important;
     }
     {{ $styleScope }} .quotation-letterhead .letterhead-name-th {
-        font-size: 1.45rem !important;
+        font-size: 2.03rem !important;
         font-weight: 700 !important;
-        line-height: 1.28 !important;
+        line-height: 1.1 !important;
         color: #1a4480 !important;
         margin: 0 0 0.1rem 0 !important;
     }
     {{ $styleScope }} .quotation-letterhead .letterhead-name-en {
-        font-size: 1.12rem !important;
+        font-size: 1.57rem !important;
         font-weight: 700 !important;
-        line-height: 1.22 !important;
+        line-height: 1.1 !important;
         color: #1a4480 !important;
         text-transform: uppercase;
         margin: 0 0 0.35rem 0 !important;
@@ -80,8 +86,8 @@
     {{ $styleScope }} .quotation-letterhead .letterhead-contact-line,
     {{ $styleScope }} .quotation-letterhead .letterhead-address-en,
     {{ $styleScope }} .quotation-letterhead .letterhead-contact {
-        font-size: 13px !important;
-        line-height: 1.42 !important;
+        font-size: 18px !important;
+        line-height: 1.15 !important;
         color: #000 !important;
         margin: 0 !important;
     }
@@ -89,18 +95,18 @@
         margin-top: 0.2rem !important;
     }
     {{ $styleScope }} .doc-title {
-        font-size: 1.25rem;
+        font-size: 20pt;
         font-weight: 700;
         text-align: center;
         margin-bottom: 0.75rem;
     }
     {{ $styleScope }} .quotation-meta-row {
-        font-size: 15px !important;
-        line-height: 1.6 !important;
+        font-size: 16pt !important;
+        line-height: 1.2 !important;
     }
     {{ $styleScope }} .quotation-customer-info {
-        font-size: 15px !important;
-        line-height: 1.75 !important;
+        font-size: 16pt !important;
+        line-height: 1.2 !important;
     }
     {{ $styleScope }} .quotation-customer-line {
         margin-bottom: 0.15rem !important;
@@ -137,8 +143,8 @@
         vertical-align: middle;
     }
     {{ $styleScope }} .print-customer-row {
-        font-size: 15px !important;
-        line-height: 1.85 !important;
+        font-size: 16pt !important;
+        line-height: 1.2 !important;
         width: 100% !important;
         border: none !important;
         table-layout: fixed;
@@ -172,19 +178,19 @@
     {{ $styleScope }} .quotation-table th,
     {{ $styleScope }} .quotation-table td {
         border: 1.5px solid #000 !important;
-        font-size: 13px !important;
+        font-size: 14pt !important;
         padding: 6px 5px !important;
         vertical-align: middle;
         white-space: normal !important;
         word-wrap: break-word !important;
         overflow-wrap: break-word !important;
         word-break: break-word !important;
-        line-height: 1.45 !important;
+        line-height: 1.2 !important;
     }
     {{ $styleScope }} .quotation-table .quotation-cell-hours {
         max-width: none;
-        font-size: 12px !important;
-        line-height: 1.4 !important;
+        font-size: 14pt !important;
+        line-height: 1.2 !important;
         text-align: left;
     }
     {{ $styleScope }} .quotation-table .quotation-cell-day {
@@ -206,7 +212,7 @@
         background-color: #fff !important;
         font-weight: 700 !important;
         text-align: center;
-        font-size: 13px !important;
+        font-size: 14pt !important;
         padding: 7px 6px !important;
         border-bottom: 1.5px solid #000 !important;
     }
@@ -214,8 +220,8 @@
         background-color: #e9ecef !important;
         font-weight: 700 !important;
         text-align: center;
-        font-size: 13px !important;
-        line-height: 1.4 !important;
+        font-size: 14pt !important;
+        line-height: 1.2 !important;
         white-space: normal !important;
         vertical-align: middle !important;
         padding: 8px 6px !important;
@@ -242,15 +248,15 @@
         padding: 4px 0;
         margin-top: 0.35rem;
         margin-bottom: 0.15rem;
-        font-size: 14px;
+        font-size: 15pt;
     }
     {{ $styleScope }} .quotation-contact-block-print,
     {{ $styleScope }} .quotation-footer-notes-print {
         display: none;
     }
     {{ $styleScope }} .quotation-footer-notes {
-        font-size: 14px !important;
-        line-height: 1.55;
+        font-size: 15pt !important;
+        line-height: 1.2;
         margin-top: 0.35rem;
         margin-bottom: 0;
         padding-top: 0;
@@ -264,59 +270,11 @@
         width: 100%;
         margin-top: 0.75rem;
     }
-    {{ $styleScope }} .quotation-signature-box {
-        border: 1.5px solid #000;
-        padding: 8px 6px 10px;
-    }
-    {{ $styleScope }} .quotation-signature-table {
-        width: 100% !important;
-        border: none !important;
-        border-collapse: collapse !important;
-        table-layout: fixed;
-    }
-    {{ $styleScope }} .quotation-signature-table td {
-        border: none !important;
-        width: 33.33%;
-        vertical-align: top;
-        text-align: center;
-        padding: 4px;
-        font-size: 13px;
-        line-height: 1.4;
-    }
-    {{ $styleScope }} .quotation-signature-table td + td {
-        border-left: 1.5px solid #000 !important;
-    }
-    {{ $styleScope }} .quotation-signature-title-short {
-        display: none;
-    }
-    {{ $styleScope }} .quotation-signature-title-full {
-        display: block;
-        font-size: 12px;
-        line-height: 1.25;
-    }
-    {{ $styleScope }} .quotation-signature-line {
-        position: relative;
-        overflow: visible;
-        max-width: 220px;
-        min-height: 40px;
-        margin: 0 auto;
-        border-bottom: 1px dotted #000;
-    }
-    {{ $styleScope }} .quotation-signature-name {
-        display: block;
-        padding-top: 14px;
-    }
-    {{ $styleScope }} .quotation-signature-line img {
-        display: block;
-        margin: 0 auto 2px;
-        max-height: 44px;
-        max-width: 95%;
-        object-fit: contain;
-    }
-    {{ $styleScope }} .quotation-signature-date {
-        margin-top: 0.15rem;
-        color: #000 !important;
-        visibility: visible !important;
+    @include('partials.standard-signature-styles')
+    {{ $styleScope }} .std-sig-table {
+        font-size: 14pt;
+        line-height: 1.2;
+        margin-top: 0;
     }
 @if($wrapInStyleTag)
 </style>

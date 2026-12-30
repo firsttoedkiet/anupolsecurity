@@ -18,26 +18,12 @@
     $rcVatIncl = $totals['vat_included'] ?? true;
 @endphp
 
-@push('css-page')
-<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
-@endpush
-
 @push('script-page')
-<script>
-$(document).on('click', '.print', function() {
-    $('.action').addClass('d-none');
-    var printContents = document.getElementById('document-print').innerHTML;
-    var originalContents = document.body.innerHTML;
-    document.body.innerHTML = printContents;
-    window.print();
-    document.body.innerHTML = originalContents;
-    $('.action').removeClass('d-none');
-});
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
-    <div class="row" id="document-print">
+    <div class="row" id="document-print" data-filename="{{ $receipt->ref_no }}">
         <div class="col-sm-12">
             <div class="d-print-none card mb-3 action">
                 <div class="card-body p-3">
@@ -99,12 +85,12 @@ $(document).on('click', '.print', function() {
         </div>
 
         <div class="col-sm-12">
+            @include('partials.standard-print-styles')
             <style>
                 .receipt-form {
-                    font-family: "Sarabun", "TH Sarabun New", "Angsana New", serif;
                     color: #000;
-                    line-height: 1.4;
-                    font-size: 11px;
+                    line-height: 1.2;
+                    font-size: 14pt;
                     max-width: 210mm;
                     min-height: 277mm;
                     margin: 0 auto;
@@ -134,20 +120,20 @@ $(document).on('click', '.print', function() {
                 }
                 .rc-header-company .rc-co-name-th {
                     font-weight: bold;
-                    font-size: 13px;
-                    line-height: 1.3;
+                    font-size: 16pt;
+                    line-height: 1.2;
                     word-break: break-word;
                 }
                 .rc-header-company .rc-co-name-en {
                     font-weight: bold;
-                    font-size: 10px;
+                    font-size: 13pt;
                     margin-top: 1px;
                 }
                 .rc-header-company .rc-co-addr,
                 .rc-header-company .rc-co-phone,
                 .rc-header-company .rc-co-addr-en {
-                    font-size: 9.5px;
-                    line-height: 1.35;
+                    font-size: 12pt;
+                    line-height: 1.2;
                     margin-top: 2px;
                     word-break: break-word;
                     overflow-wrap: anywhere;
@@ -160,7 +146,7 @@ $(document).on('click', '.print', function() {
                 }
                 .rc-header-right .rc-doc-title {
                     font-weight: bold;
-                    font-size: 13px;
+                    font-size: 16pt;
                     line-height: 1.25;
                     margin-bottom: 4px;
                 }
@@ -171,13 +157,13 @@ $(document).on('click', '.print', function() {
                     font-weight: bold;
                     margin-top: 3px;
                     padding: 2px 4px;
-                    font-size: 11px;
+                    font-size: 14pt;
                     word-break: break-word;
                 }
                 .rc-header-right .rc-tax-badge {
-                    font-size: 10px;
+                    font-size: 13pt;
                     padding: 3px 5px;
-                    line-height: 1.3;
+                    line-height: 1.2;
                 }
                 .rc-customer-block {
                     display: flex;
@@ -211,7 +197,7 @@ $(document).on('click', '.print', function() {
                     font-weight: bold;
                     padding: 6px 8px;
                     text-align: center;
-                    line-height: 1.3;
+                    line-height: 1.2;
                 }
                 .rc-field-row {
                     display: flex;
@@ -225,19 +211,19 @@ $(document).on('click', '.print', function() {
                     flex: 0 0 auto;
                     font-weight: bold;
                     white-space: nowrap;
-                    font-size: 10.5px;
-                    line-height: 1.35;
+                    font-size: 13pt;
+                    line-height: 1.2;
                 }
                 .rc-field-value {
                     flex: 1 1 0;
                     min-width: 0;
                     word-break: break-word;
                     overflow-wrap: anywhere;
-                    line-height: 1.35;
-                    font-size: 10.5px;
+                    line-height: 1.2;
+                    font-size: 13pt;
                 }
                 .rc-field-value--name {
-                    font-size: 11px;
+                    font-size: 14pt;
                     font-weight: 500;
                 }
                 .rc-items-section {
@@ -271,17 +257,17 @@ $(document).on('click', '.print', function() {
                     padding: 5px 4px;
                     text-align: center;
                     border-bottom: 2px solid #000;
-                    font-size: 10.5px;
+                    font-size: 13pt;
                     line-height: 1.25;
                 }
                 .rc-items-table thead th span {
                     font-weight: normal;
-                    font-size: 9px;
+                    font-size: 11pt;
                 }
                 .rc-items-table tbody td {
                     padding: 3px 5px;
-                    font-size: 10.5px;
-                    line-height: 1.35;
+                    font-size: 13pt;
+                    line-height: 1.2;
                 }
                 .rc-items-table tbody td.rc-col-num,
                 .rc-items-table tbody td.rc-col-qty,
@@ -291,7 +277,7 @@ $(document).on('click', '.print', function() {
                 }
                 .rc-desc-lines {
                     display: block;
-                    line-height: 1.4;
+                    line-height: 1.2;
                 }
                 .rc-filler-row {
                     height: 100%;
@@ -329,7 +315,7 @@ $(document).on('click', '.print', function() {
                 }
                 .rc-amount-text-row td {
                     padding: 5px 10px !important;
-                    line-height: 1.35 !important;
+                    line-height: 1.2 !important;
                     font-weight: bold;
                 }
                 .rc-footer-box {
@@ -337,8 +323,8 @@ $(document).on('click', '.print', function() {
                     border-radius: 8px;
                     padding: 10px 14px;
                     margin-top: 10px;
-                    font-size: 10.5px;
-                    line-height: 1.4;
+                    font-size: 13pt;
+                    line-height: 1.2;
                     flex-shrink: 0;
                 }
                 @media print {
@@ -351,25 +337,25 @@ $(document).on('click', '.print', function() {
                     }
                     @page {
                         size: A4 portrait;
-                        margin: 8mm 10mm;
+                        margin: 12mm 14mm;
                     }
                     .receipt-form {
                         max-width: none;
                         width: 100%;
-                        min-height: 281mm;
+                        min-height: 271mm;
                         margin: 0;
                         padding: 0;
                         box-shadow: none;
-                        font-size: 10.5px;
+                        font-size: 13pt;
                     }
                     .rc-header-logo img { max-height: 88px; }
                     .rc-header-right { flex: 0 0 175px; max-width: 36%; }
-                    .rc-filler-spacer { min-height: 340px; }
+                    .rc-filler-spacer { min-height: 60px; }
                     .rc-customer-box { padding: 7px 9px; }
                 }
             </style>
 
-            <div class="receipt-form">
+            <div class="receipt-form anupol-doc">
                 <!-- Header Block -->
                 <div class="rc-header">
                     <div class="rc-header-logo">
@@ -584,33 +570,7 @@ $(document).on('click', '.print', function() {
                         </span>
                     </div>
 
-                    <div style="margin-bottom: 12px; display: flex; justify-content: space-between; gap: 12px;">
-                        <div style="display: flex; align-items: flex-end; width: 45%;">
-                            <span style="font-weight: bold; white-space: nowrap;">ผู้รับเงิน</span>
-                            <span style="position: relative; flex: 1; min-height: 32px; margin-left: 6px; border-bottom: 1px dotted #000;">
-                                @if ($receipt->sign_recipient && \Illuminate\Support\Facades\Storage::disk('public')->exists($receipt->sign_recipient))
-                                    <img src="{{ asset('storage/' . ltrim($receipt->sign_recipient, '/')) }}" alt="" style="position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); max-height: 36px; max-width: 95%; object-fit: contain;">
-                                @endif
-                            </span>
-                        </div>
-                        <div style="display: flex; align-items: flex-end; width: 45%;">
-                            <span style="font-weight: bold; white-space: nowrap;">ผู้มีอำนาจลงนาม</span>
-                            <span style="position: relative; flex: 1; min-height: 32px; margin-left: 6px; border-bottom: 1px dotted #000;">
-                                @if ($receipt->sign_authorized_signatory && \Illuminate\Support\Facades\Storage::disk('public')->exists($receipt->sign_authorized_signatory))
-                                    <img src="{{ asset('storage/' . ltrim($receipt->sign_authorized_signatory, '/')) }}" alt="" style="position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); max-height: 36px; max-width: 95%; object-fit: contain;">
-                                @endif
-                            </span>
-                        </div>
-                    </div>
-
-                    <div style="display: flex; align-items: flex-end;">
-                        <span style="font-weight: bold; white-space: nowrap;">ลูกค้า</span>
-                        <span style="position: relative; flex: 1; min-width: 200px; min-height: 32px; margin-left: 6px; border-bottom: 1px dotted #000;">
-                            @if ($receipt->sign_customer && \Illuminate\Support\Facades\Storage::disk('public')->exists($receipt->sign_customer))
-                                <img src="{{ asset('storage/' . ltrim($receipt->sign_customer, '/')) }}" alt="" style="position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); max-height: 36px; max-width: 95%; object-fit: contain;">
-                            @endif
-                        </span>
-                    </div>
+                    @include('partials.standard-signature-block', ['slots' => app(\App\Services\FinanceDocumentSignatureService::class)->printableSlots($receipt)])
 
                     @if ($receipt->attachment)
                     <div style="margin-top: 12px; padding-top: 12px; border-top: 1px dashed #000;">

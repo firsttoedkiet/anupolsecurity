@@ -19,26 +19,12 @@
     $vatIncl = $totals['vat_included'] ?? true;
 @endphp
 
-@push('css-page')
-<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
-@endpush
-
 @push('script-page')
-<script>
-$(document).on('click', '.print', function() {
-    $('.action').addClass('d-none');
-    var printContents = document.getElementById('document-print').innerHTML;
-    var originalContents = document.body.innerHTML;
-    document.body.innerHTML = printContents;
-    window.print();
-    document.body.innerHTML = originalContents;
-    $('.action').removeClass('d-none');
-});
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
-    <div class="row" id="document-print">
+    <div class="row" id="document-print" data-filename="{{ $invoice->ref_no }}">
         <div class="col-sm-12">
             <div class="d-print-none card mb-3 action">
                 <div class="card-body p-3">
@@ -86,12 +72,12 @@ $(document).on('click', '.print', function() {
         </div>
 
         <div class="col-sm-12">
+            @include('partials.standard-print-styles')
             <style>
                 .invoice-new-form {
-                    font-family: "Sarabun", "TH Sarabun New", "Angsana New", serif;
                     color: #000;
-                    line-height: 1.4;
-                    font-size: 11px;
+                    line-height: 1.2;
+                    font-size: 14pt;
                     max-width: 210mm;
                     min-height: 277mm;
                     margin: 0 auto;
@@ -121,20 +107,20 @@ $(document).on('click', '.print', function() {
                 }
                 .inv-header-company .inv-co-name-th {
                     font-weight: bold;
-                    font-size: 13px;
-                    line-height: 1.3;
+                    font-size: 16pt;
+                    line-height: 1.2;
                     word-break: break-word;
                 }
                 .inv-header-company .inv-co-name-en {
                     font-weight: bold;
-                    font-size: 10px;
+                    font-size: 13pt;
                     margin-top: 1px;
                 }
                 .inv-header-company .inv-co-addr,
                 .inv-header-company .inv-co-phone,
                 .inv-header-company .inv-co-addr-en {
-                    font-size: 9.5px;
-                    line-height: 1.35;
+                    font-size: 12pt;
+                    line-height: 1.2;
                     margin-top: 2px;
                     word-break: break-word;
                     overflow-wrap: anywhere;
@@ -147,7 +133,7 @@ $(document).on('click', '.print', function() {
                 }
                 .inv-header-right .inv-doc-title {
                     font-weight: bold;
-                    font-size: 13px;
+                    font-size: 16pt;
                     line-height: 1.25;
                     margin-bottom: 4px;
                 }
@@ -158,13 +144,13 @@ $(document).on('click', '.print', function() {
                     font-weight: bold;
                     margin-top: 3px;
                     padding: 2px 4px;
-                    font-size: 11px;
+                    font-size: 14pt;
                     word-break: break-word;
                 }
                 .inv-header-right .inv-tax-badge {
-                    font-size: 10px;
+                    font-size: 13pt;
                     padding: 3px 5px;
-                    line-height: 1.3;
+                    line-height: 1.2;
                 }
                 .inv-customer-block {
                     display: flex;
@@ -198,7 +184,7 @@ $(document).on('click', '.print', function() {
                     font-weight: bold;
                     padding: 6px 8px;
                     text-align: center;
-                    line-height: 1.3;
+                    line-height: 1.2;
                 }
                 .inv-field-row {
                     display: flex;
@@ -212,19 +198,19 @@ $(document).on('click', '.print', function() {
                     flex: 0 0 auto;
                     font-weight: bold;
                     white-space: nowrap;
-                    font-size: 10.5px;
-                    line-height: 1.35;
+                    font-size: 13pt;
+                    line-height: 1.2;
                 }
                 .inv-field-value {
                     flex: 1 1 0;
                     min-width: 0;
                     word-break: break-word;
                     overflow-wrap: anywhere;
-                    line-height: 1.35;
-                    font-size: 10.5px;
+                    line-height: 1.2;
+                    font-size: 13pt;
                 }
                 .inv-field-value--name {
-                    font-size: 11px;
+                    font-size: 14pt;
                     font-weight: 500;
                 }
                 .inv-items-section {
@@ -258,17 +244,17 @@ $(document).on('click', '.print', function() {
                     padding: 5px 4px;
                     text-align: center;
                     border-bottom: 2px solid #000;
-                    font-size: 10.5px;
+                    font-size: 13pt;
                     line-height: 1.25;
                 }
                 .inv-items-table thead th span {
                     font-weight: normal;
-                    font-size: 9px;
+                    font-size: 11pt;
                 }
                 .inv-items-table tbody td {
                     padding: 3px 5px;
-                    font-size: 10.5px;
-                    line-height: 1.35;
+                    font-size: 13pt;
+                    line-height: 1.2;
                 }
                 .inv-items-table tbody td.inv-col-num,
                 .inv-items-table tbody td.inv-col-qty,
@@ -278,7 +264,7 @@ $(document).on('click', '.print', function() {
                 }
                 .inv-desc-lines {
                     display: block;
-                    line-height: 1.4;
+                    line-height: 1.2;
                 }
                 .inv-filler-row {
                     height: 100%;
@@ -316,7 +302,7 @@ $(document).on('click', '.print', function() {
                 }
                 .inv-amount-text-row td {
                     padding: 5px 10px !important;
-                    line-height: 1.35 !important;
+                    line-height: 1.2 !important;
                     font-weight: bold;
                 }
                 .inv-footer-box {
@@ -324,8 +310,8 @@ $(document).on('click', '.print', function() {
                     border-radius: 8px;
                     padding: 10px 14px;
                     margin-top: 10px;
-                    font-size: 10.5px;
-                    line-height: 1.4;
+                    font-size: 13pt;
+                    line-height: 1.2;
                     flex-shrink: 0;
                 }
                 @media print {
@@ -338,25 +324,25 @@ $(document).on('click', '.print', function() {
                     }
                     @page {
                         size: A4 portrait;
-                        margin: 8mm 10mm;
+                        margin: 12mm 14mm;
                     }
                     .invoice-new-form {
                         max-width: none;
                         width: 100%;
-                        min-height: 281mm;
+                        min-height: 271mm;
                         margin: 0;
                         padding: 0;
                         box-shadow: none;
-                        font-size: 10.5px;
+                        font-size: 13pt;
                     }
                     .inv-header-logo img { max-height: 88px; }
                     .inv-header-right { flex: 0 0 175px; max-width: 36%; }
-                    .inv-filler-spacer { min-height: 340px; }
+                    .inv-filler-spacer { min-height: 60px; }
                     .inv-customer-box { padding: 7px 9px; }
                 }
             </style>
 
-            <div class="invoice-new-form">
+            <div class="invoice-new-form anupol-doc">
                 <!-- Header Block -->
                 <div class="inv-header">
                     <div class="inv-header-logo">
@@ -532,55 +518,7 @@ $(document).on('click', '.print', function() {
                         <span style="font-weight: bold; margin-right: 8px;">กำหนดชำระเงินภายใน</span>
                         <span>....................../....................../......................</span>
                     </div>
-                    <div style="margin-bottom: 14px;">
-                        <div style="display: flex; align-items: flex-end; flex-wrap: wrap;">
-                            <span style="font-weight: bold; margin-right: 8px;">ผู้รับนัดชำระเงิน</span>
-                            <span style="position: relative; flex: 1; min-width: 160px; min-height: 36px; border-bottom: 1px dotted #000;">
-                                @if ($invoice->sign_payment_appointment_receiver && \Illuminate\Support\Facades\Storage::disk('public')->exists($invoice->sign_payment_appointment_receiver))
-                                    <img src="{{ asset('storage/' . ltrim($invoice->sign_payment_appointment_receiver, '/')) }}" alt="" style="position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); max-height: 40px; max-width: 95%; object-fit: contain;">
-                                @endif
-                            </span>
-                        </div>
-                    </div>
-
-                    <div style="display: flex; justify-content: space-between;">
-                        <div style="width: 33%;">
-                            <div style="display: flex; align-items: flex-end; flex-wrap: nowrap;">
-                                <span style="font-weight: bold; white-space: nowrap;">ผู้รับวางบิล</span>
-                                <span style="position: relative; flex: 1; min-width: 40px; min-height: 32px; margin-left: 6px; border-bottom: 1px dotted #000;">
-                                    @if ($invoice->sign_invoice_receiver && \Illuminate\Support\Facades\Storage::disk('public')->exists($invoice->sign_invoice_receiver))
-                                        <img src="{{ asset('storage/' . ltrim($invoice->sign_invoice_receiver, '/')) }}" alt="" style="position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); max-height: 36px; max-width: 95%; object-fit: contain;">
-                                    @endif
-                                </span>
-                            </div>
-                            <div style="margin-top: 8px;">
-                                <span style="font-weight: bold;">วันที่</span><span style="letter-spacing: 1px;">............./............/.............</span>
-                            </div>
-                        </div>
-                        <div style="width: 33%;">
-                            <div style="display: flex; align-items: flex-end; flex-wrap: nowrap;">
-                                <span style="font-weight: bold; white-space: nowrap;">ผู้วางบิล</span>
-                                <span style="position: relative; flex: 1; min-width: 40px; min-height: 32px; margin-left: 6px; border-bottom: 1px dotted #000;">
-                                    @if ($invoice->sign_invoice_submitter && \Illuminate\Support\Facades\Storage::disk('public')->exists($invoice->sign_invoice_submitter))
-                                        <img src="{{ asset('storage/' . ltrim($invoice->sign_invoice_submitter, '/')) }}" alt="" style="position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); max-height: 36px; max-width: 95%; object-fit: contain;">
-                                    @endif
-                                </span>
-                            </div>
-                            <div style="margin-top: 8px;">
-                                <span style="font-weight: bold;">วันที่</span><span style="letter-spacing: 1px;">............./............/.............</span>
-                            </div>
-                        </div>
-                        <div style="width: 30%;">
-                            <div style="display: flex; align-items: flex-end; flex-wrap: nowrap;">
-                                <span style="font-weight: bold; white-space: nowrap;">ผู้มีอำนาจลงนาม</span>
-                                <span style="position: relative; flex: 1; min-width: 40px; min-height: 32px; margin-left: 6px; border-bottom: 1px dotted #000;">
-                                    @if ($invoice->sign_authorized_signatory && \Illuminate\Support\Facades\Storage::disk('public')->exists($invoice->sign_authorized_signatory))
-                                        <img src="{{ asset('storage/' . ltrim($invoice->sign_authorized_signatory, '/')) }}" alt="" style="position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); max-height: 36px; max-width: 95%; object-fit: contain;">
-                                    @endif
-                                </span>
-                            </div>
-                        </div>
-                    </div>
+                    @include('partials.standard-signature-block', ['slots' => app(\App\Services\FinanceDocumentSignatureService::class)->printableSlots($invoice)])
                     @if ($invoice->attachment)
                     <div style="margin-top: 12px; padding-top: 12px; border-top: 1px dashed #000;">
                         <span style="font-weight: bold; margin-right: 8px;">ไฟล์แนบ:</span>

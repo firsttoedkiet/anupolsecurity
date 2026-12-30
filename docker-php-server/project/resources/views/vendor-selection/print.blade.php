@@ -13,25 +13,11 @@
 @endsection
 
 @push('script-page')
-<script>
-    $(document).on('click', '.print', function() {
-        var fileName = @json('vs-' . ($record->document_no ?? $record->id));
-        var originalTitle = document.title;
-        document.title = fileName;
-        $('.action').addClass('d-none');
-        var printContents = document.getElementById('document-print').innerHTML;
-        var originalContents = document.body.innerHTML;
-        document.body.innerHTML = printContents;
-        window.print();
-        document.body.innerHTML = originalContents;
-        document.title = originalTitle;
-        $('.action').removeClass('d-none');
-    });
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
-<div id="document-print">
+<div id="document-print" data-filename="vs-{{ $record->document_no ?? $record->id }}">
     <div class="print-fit">
         <div class="row">
             <div class="col-sm-12">
@@ -56,17 +42,17 @@
                 @include('partials.print-company-letterhead', [
                     'letterheadRowClass' => 'row align-items-start mb-3 pb-3 print-header',
                 ])
+                @include('partials.standard-print-styles')
                 <style>
-                    .paper-form { font-family: "Sarabun", "TH Sarabun New", sans-serif; color: #000; line-height: 1.45; font-size: 13px; }
-                    .paper-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 11px; }
+                    .paper-form { font-size: 16pt; line-height: 1.25; }
+                    .paper-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 14pt; }
                     .paper-table th, .paper-table td { border: 1px solid #000; padding: 4px 6px; vertical-align: top; word-break: break-word; }
                     .paper-table thead th { text-align: center; font-weight: 700; }
-                    h3.form-title { text-align: center; font-weight: 700; margin: 10px 0 14px; font-size: 17px; }
+                    h3.form-title { text-align: center; font-weight: 700; margin: 10px 0 14px; }
                     .paper-row { display: flex; flex-wrap: wrap; align-items: baseline; margin-bottom: 8px; gap: 6px; }
                     .paper-label { white-space: nowrap; font-weight: 600; }
                     .paper-val { border-bottom: 1px dotted #000; flex: 1; min-width: 120px; min-height: 22px; }
                     .chk { display: inline-block; width: 13px; height: 13px; border: 1px solid #000; margin-right: 4px; vertical-align: middle; text-align: center; line-height: 11px; font-size: 10px; }
-                    @page { size: A4; margin: 10mm; }
                     @media print {
                         html, body { margin: 0 !important; padding: 0 !important; }
                         .no-print { display: none !important; }
@@ -74,8 +60,8 @@
                     }
                 </style>
                 <div class="card border-0 shadow-none bg-transparent">
-                    <div class="card-body p-0 paper-form">
-                        <h3 class="form-title">{{ __('vendor_selection_document_title') }}</h3>
+                    <div class="card-body p-0 paper-form anupol-doc">
+                        <h3 class="form-title anupol-doc-title">{{ __('vendor_selection_document_title') }}</h3>
                         <p class="text-center small mb-2">{{ __('เลขที่') }}: {{ $record->document_no }}</p>
 
                         <p class="fw-bold mb-1">{{ __('vendor_selection_section_vendor') }}</p>

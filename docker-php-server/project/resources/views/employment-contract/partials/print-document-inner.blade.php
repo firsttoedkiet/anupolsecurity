@@ -1,7 +1,7 @@
 @php
     $publicPrint = !empty($publicPrint ?? false);
 @endphp
-<div class="row" id="document-print">
+<div class="row" id="document-print" data-filename="{{ $contract->contract_no }}">
     <div class="col-sm-12">
         <div class="d-print-none card mb-3 action">
             <div class="card-body p-3">
@@ -26,21 +26,15 @@
     </div>
 
     <div class="col-sm-12">
+        @include('partials.standard-print-styles')
         <style>
-            @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap');
-
-            @page {
-                size: A4;
-                margin: 0.5in !important;
-            }
             body, html {
                 background-color: #f4f5f7;
             }
             .paper-form {
-                font-family: "Sarabun", "TH SarabunPSK", sans-serif;
                 color: #000;
-                line-height: 1.5;
-                font-size: 12pt;
+                line-height: 1.25;
+                font-size: 16pt;
             }
             .paper-form b, .paper-form strong, .fw-bold {
                 font-weight: 700;
@@ -71,7 +65,7 @@
             }
 
             .c-title {
-                font-size: 14pt;
+                font-size: 20pt;
                 font-weight: bold;
                 text-align: center;
                 margin-bottom: 0.8rem;
@@ -161,7 +155,7 @@
         </style>
 
         <div class="card bg-white mt-0 mb-0">
-            <div class="card-body p-5 paper-form">
+            <div class="card-body p-5 paper-form anupol-doc">
 
                 @include('employment-contract.partials.company-letterhead')
 

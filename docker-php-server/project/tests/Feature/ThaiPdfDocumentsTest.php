@@ -169,6 +169,27 @@ class ThaiPdfDocumentsTest extends TestCase
         }
     }
 
+    /** ข้อความที่ยาวจนตัดบรรทัดเคยดันช่องลายเซ็นไปหน้า 2 */
+    public function test_receipt_with_wrapped_text_fits_on_one_page(): void
+    {
+        $client = $this->client();
+        $invoice = $this->invoice($client);
+        foreach ([1, 2, 3] as $count) {
+            $receipt = Receipt::forceCreate([
+                'receipt_prefix_id' => random_int(900000, 999999), 'ref_no' => "R2569/W{$count}", 'parent_id' => $this->owner->id,
+                'client_id' => $client->user_id, 'invoice_new_id' => $invoice->id, 'customer_name' => 'บริษัท ทดสอบเอกสาร จำกัด',
+                'customer_address' => str_repeat('99/9 หมู่ 15 ถนนตัวอย่าง ', 4),
+                'receipt_date' => '2026-12-28', 'status' => 'pending', 'vat_included' => true,
+            ]);
+            foreach (range(1, $count) as $i) {
+                ReceiptItem::create(['receipt_id' => $receipt->id, 'invoice_new_id' => $invoice->id, 'description' => 'ค่าบริการรักษาความปลอดภัยตามสัญญาเลขที่ A.N.P. 2569 / 83328 ไซต์หลัก', 'quantity' => 1, 'unit_price' => 100, 'amount' => 100]);
+            }
+            $pdf = app(\App\Services\ThaiPdfService::class)->fromView('receipt.document-pdf', ['receipt' => $receipt->fresh()]);
+            $pdf->output();
+            $this->assertSame(1, $pdf->getDomPDF()->getCanvas()->get_page_count(), "{$count} รายการ");
+        }
+    }
+
     public function test_quotation_with_five_items_and_a_note_fits_on_one_page(): void
     {
         $quotation = new \App\Models\Quotation([

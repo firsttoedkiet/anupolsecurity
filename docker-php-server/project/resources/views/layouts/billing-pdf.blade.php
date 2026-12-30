@@ -37,7 +37,16 @@
         return $row;
     }, $rows);
     // เว้นที่ว่างให้ตารางเต็มหน้าเมื่อรายการน้อย และไม่ดันขึ้นหน้าใหม่เมื่อรายการมาก
-    $fillerHeight = max(0, 210 - 22 * array_sum(array_map(fn ($row) => max(1, count($row['lines'])), $rows)));
+    // นับบรรทัดหลังตัดคำโดยไม่รวมสระบน-ล่างและวรรณยุกต์ ช่องรายการจุราว 42 ตัวอักษร ช่องลูกค้าราว 48
+    $wrapped = fn ($text, int $width) => max(1, (int) ceil(mb_strlen(preg_replace('/\p{Mn}/u', '', (string) $text)) / $width));
+    $usedHeight = 0;
+    foreach ($rows as $row) {
+        $usedHeight += 4 + 26 * max(1, array_sum(array_map(fn ($line) => $wrapped($line, 42), $row['lines'])));
+    }
+    foreach ([$document->getDisplayCustomerName(), $document->getDisplayCustomerAddress()] as $text) {
+        $usedHeight += 26 * ($wrapped($text, 48) - 1);
+    }
+    $fillerHeight = max(0, 270 - $usedHeight - ($document->attachment ? 30 : 0));
 @endphp
 <!DOCTYPE html>
 <html lang="th">

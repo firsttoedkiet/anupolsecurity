@@ -250,11 +250,8 @@ class MarketingWorkflowRoleGuardTest extends TestCase
     {
         $mine = $this->survey(['patrol_user_id' => $this->users['patrol']->id, 'status' => 'patrol_assigned']);
         $other = $this->survey();
-        // บทบาท Patrol ของบริษัทอาจได้สิทธิ์จัดการใบสำรวจทั้งหมด ทดสอบเฉพาะคนที่ไม่มีสิทธิ์นั้น
-        $this->users['patrol']->roles->each->revokePermissionTo('manage site survey info');
-
         $this->actingAs($this->users['patrol']->fresh())->get(route('site-survey-info.print', $mine->id))->assertOk()->assertSee('Guard Co.');
-        $this->get(route('site-survey-info.print', $other->id))->assertRedirect()->assertSessionHas('error');
+        $this->get(route('site-survey-info.print', $other->id))->assertNotFound();
     }
 
     public function test_schedule_menu_follows_the_permission_of_its_page_and_shared_texts_follow_the_language(): void
@@ -366,7 +363,12 @@ class MarketingWorkflowRoleGuardTest extends TestCase
         ];
         foreach ($cases as [$model, $page, $command, $allowed]) {
             foreach (self::ROLES as $role) {
-                $html = $this->actingAs($this->users[$role])->get(route($page, $model->id))->assertOk()->getContent();
+                $response = $this->actingAs($this->users[$role])->get(route($page, $model->id));
+                if ($role === 'patrol' && $model instanceof SiteSurveyInfo) {
+                    $response->assertNotFound();
+                    continue;
+                }
+                $html = $response->assertOk()->getContent();
                 $this->assertSame(in_array($role, $allowed, true), str_contains($html, route($command, $model->id)), "{$role} on {$page}: {$command}");
             }
         }

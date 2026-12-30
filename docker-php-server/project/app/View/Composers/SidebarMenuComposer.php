@@ -73,13 +73,13 @@ class SidebarMenuComposer
                         $mk = 0;
 
                         if ($canOp) {
-                            $op = (int) SiteSurveyInfo::where('parent_id', $parentId)
+                            $op = (int) SiteSurveyInfo::where('parent_id', $parentId)->visibleTo($menuUser)
                                 ->whereIn('status', ['requested', 'patrol_completed'])
                                 ->count();
                         }
 
                         if ($canPatrol) {
-                            $patrolQ = SiteSurveyInfo::where('parent_id', $parentId)
+                            $patrolQ = SiteSurveyInfo::where('parent_id', $parentId)->visibleTo($menuUser)
                                 ->whereIn('status', ['patrol_assigned', 'in_progress', 'patrol_returned']);
                             if ($isPatrolOnlyMenu && $menuUser) {
                                 $patrolQ->where('patrol_user_id', (int) $menuUser->id);
@@ -102,7 +102,7 @@ class SidebarMenuComposer
                                 );
                             } else {
                                 $mk = (int) (
-                                    SiteSurveyInfo::where('parent_id', $parentId)->where('status', 'returned')->whereNull('quotation_id')->count()
+                                    SiteSurveyInfo::where('parent_id', $parentId)->visibleTo($menuUser)->where('status', 'returned')->whereNull('quotation_id')->count()
                                     + Quotation::where('parent_id', $parentId)->whereIn('approval_status', ['mk_manager_rejected', 'rejected'])->count()
                                     + SecurityEmploymentContract::where('parent_id', $parentId)->whereIn('executive_approval_status', ['mk_manager_rejected', 'rejected'])->count()
                                 );

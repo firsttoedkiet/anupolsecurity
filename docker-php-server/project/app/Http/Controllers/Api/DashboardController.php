@@ -105,7 +105,7 @@ class DashboardController extends Controller
                 || $user->can('manage patrol work');
 
             if ($canSurvey) {
-                $svBase = SiteSurveyInfo::where('parent_id', $pid);
+                $svBase = SiteSurveyInfo::where('parent_id', $pid)->visibleTo($user);
                 if ($isPatrolOnly) {
                     $svBase->where('patrol_user_id', (int) $user->id);
                     $pendingCount = (clone $svBase)->whereIn('status', ['patrol_assigned', 'in_progress', 'patrol_returned'])->count();

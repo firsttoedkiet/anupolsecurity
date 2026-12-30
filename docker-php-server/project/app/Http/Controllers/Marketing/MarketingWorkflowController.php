@@ -88,8 +88,7 @@ class MarketingWorkflowController extends Controller
     {
         $user = Auth::user();
         $parentId = (int) parentId();
-        $roleType = strtolower(trim((string) ($user->type ?? '')));
-        $isPatrolOnly = $roleType === 'patrol' && !$user->actsAsType(['operations', 'manager', 'owner']);
+        $isPatrolOnly = SiteSurveyInfo::limitedToOwn($user);
 
         $query = SiteSurveyInfo::query()
             ->where('parent_id', $parentId)

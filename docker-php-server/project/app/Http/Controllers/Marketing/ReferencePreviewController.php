@@ -43,7 +43,7 @@ class ReferencePreviewController extends Controller
 
     private function survey(User $user, int $id): array
     {
-        $survey = SiteSurveyInfo::where('parent_id', parentId())->with('patrolUser')->findOrFail($id);
+        $survey = SiteSurveyInfo::where('parent_id', parentId())->visibleTo($user)->with('patrolUser')->findOrFail($id);
         $locked = in_array($survey->status, ['patrol_completed', 'returned'], true);
         $status = [
             'draft' => [__('ฉบับร่าง'), 'mkt-pill-muted'],

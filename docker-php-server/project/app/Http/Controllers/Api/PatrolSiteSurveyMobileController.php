@@ -47,6 +47,9 @@ class PatrolSiteSurveyMobileController extends Controller
 
     private function isAdminOrOp($user): bool
     {
+        if (SiteSurveyInfo::limitedToOwn($user)) {
+            return false;
+        }
         $type = strtolower(trim((string) ($user->type ?? '')));
 
         return $type === 'super admin'

@@ -420,7 +420,7 @@ class HomeController extends Controller
                     ];
                 }
             } elseif ($mode === 'marketing') {
-                $surveysReadyQt = SiteSurveyInfo::where('parent_id', $parentId)
+                $surveysReadyQt = SiteSurveyInfo::where('parent_id', $parentId)->visibleTo($user)
                     ->where('status', 'returned')
                     ->whereNull('quotation_id')
                     ->orderByDesc('id')
@@ -446,7 +446,7 @@ class HomeController extends Controller
                     ->get();
 
                 $inboxTotal = $surveysReadyQt->count() + $qtActionable->count() + $ctActionable->count();
-                $surveysInFlight = SiteSurveyInfo::where('parent_id', $parentId)
+                $surveysInFlight = SiteSurveyInfo::where('parent_id', $parentId)->visibleTo($user)
                     ->whereIn('status', ['requested', 'scheduled', 'patrol_assigned', 'in_progress', 'patrol_completed', 'patrol_returned'])
                     ->count();
                 $pendingApproval = Quotation::where('parent_id', $parentId)->whereIn('approval_status', ['pending_mk_manager', 'pending_executive'])->count()
@@ -511,11 +511,11 @@ class HomeController extends Controller
                     ];
                 }
             } elseif ($mode === 'operations') {
-                $needAssign = SiteSurveyInfo::where('parent_id', $parentId)->where('status', 'requested')->count();
-                $needReview = SiteSurveyInfo::where('parent_id', $parentId)->where('status', 'patrol_completed')->count();
+                $needAssign = SiteSurveyInfo::where('parent_id', $parentId)->visibleTo($user)->where('status', 'requested')->count();
+                $needReview = SiteSurveyInfo::where('parent_id', $parentId)->visibleTo($user)->where('status', 'patrol_completed')->count();
                 $signedContracts = SecurityEmploymentContract::where('parent_id', $parentId)->where('customer_sign_status', 'signed')->count();
 
-                $opSurveys = SiteSurveyInfo::where('parent_id', $parentId)
+                $opSurveys = SiteSurveyInfo::where('parent_id', $parentId)->visibleTo($user)
                     ->whereIn('status', ['requested', 'patrol_completed', 'patrol_assigned', 'in_progress'])
                     ->orderByRaw("CASE status WHEN 'requested' THEN 1 WHEN 'patrol_completed' THEN 2 WHEN 'patrol_assigned' THEN 3 ELSE 4 END")
                     ->orderByDesc('id')

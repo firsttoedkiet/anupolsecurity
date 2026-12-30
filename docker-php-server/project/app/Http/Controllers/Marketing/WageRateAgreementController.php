@@ -42,7 +42,7 @@ class WageRateAgreementController extends Controller
         $clients = Client::with('users')->where('parent_id', $parentId)->orderByDesc('id')->get();
         $locations = ClientLocation::where('parent_id', $parentId)->orderBy('site_name')->get();
         $quotations = Quotation::where('parent_id', $parentId)->orderByDesc('id')->limit(100)->get();
-        $surveys = SiteSurveyInfo::where('parent_id', $parentId)->orderByDesc('id')->limit(100)->get();
+        $surveys = SiteSurveyInfo::where('parent_id', $parentId)->visibleTo(auth()->user())->orderByDesc('id')->limit(100)->get();
         $contracts = SecurityEmploymentContract::where('parent_id', $parentId)->orderByDesc('id')->limit(100)->get();
 
         $prefill = [

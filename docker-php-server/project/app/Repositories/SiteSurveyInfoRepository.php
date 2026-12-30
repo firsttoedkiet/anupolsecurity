@@ -11,6 +11,7 @@ class SiteSurveyInfoRepository
     {
         return SiteSurveyInfo::query()
             ->where('parent_id', $parentId)
+            ->visibleTo(auth()->user())
             ->orderByDesc('updated_at')
             ->orderByDesc('id')
             ->paginate($perPage)
@@ -21,6 +22,7 @@ class SiteSurveyInfoRepository
     {
         return SiteSurveyInfo::query()
             ->where('parent_id', $parentId)
+            ->visibleTo(auth()->user())
             ->findOrFail($id);
     }
 

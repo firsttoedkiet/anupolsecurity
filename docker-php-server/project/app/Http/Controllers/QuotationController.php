@@ -115,6 +115,7 @@ class QuotationController extends Controller
         if (request()->filled('survey')) {
             $sourceSurvey = \App\Models\SiteSurveyInfo::with(['client.user'])
                 ->where('parent_id', parentId())
+                ->visibleTo(auth()->user())
                 ->where('id', (int) request()->query('survey'))
                 ->first();
 

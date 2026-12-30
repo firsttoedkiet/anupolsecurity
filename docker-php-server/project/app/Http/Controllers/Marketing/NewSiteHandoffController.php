@@ -75,6 +75,7 @@ class NewSiteHandoffController extends Controller
 
         $surveys = SiteSurveyInfo::with(['client.users', 'clientLocation'])
             ->where('parent_id', $pid)
+            ->visibleTo($user)
             ->orderByDesc('id')
             ->limit(50)
             ->get();
@@ -94,8 +95,8 @@ class NewSiteHandoffController extends Controller
             : 0;
         $pendingCount = max(0, $allLocationsCount - $scheduledCount);
         $openSurveysCount = Schema::hasColumn('site_survey_infos', 'status')
-            ? SiteSurveyInfo::where('parent_id', $pid)->whereIn('status', [SiteSurveyInfo::STATUS_REQUESTED, SiteSurveyInfo::STATUS_SCHEDULED])->count()
-            : SiteSurveyInfo::where('parent_id', $pid)->count();
+            ? SiteSurveyInfo::where('parent_id', $pid)->visibleTo($user)->whereIn('status', [SiteSurveyInfo::STATUS_REQUESTED, SiteSurveyInfo::STATUS_SCHEDULED])->count()
+            : SiteSurveyInfo::where('parent_id', $pid)->visibleTo($user)->count();
 
         $summary = [
             'total_sites' => $allLocationsCount,

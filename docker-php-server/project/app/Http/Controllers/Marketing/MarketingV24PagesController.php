@@ -42,6 +42,7 @@ class MarketingV24PagesController extends Controller
 
         $surveys = SiteSurveyInfo::query()
             ->where('parent_id', $parentId)
+            ->visibleTo(Auth::user())
             ->with(['client.user', 'patrolUser'])
             ->orderByDesc('id')
             ->limit(30)
@@ -311,6 +312,7 @@ class MarketingV24PagesController extends Controller
         $parentId = (int) parentId();
         $survey = SiteSurveyInfo::query()
             ->where('parent_id', $parentId)
+            ->visibleTo(Auth::user())
             ->with(['client.user', 'patrolUser', 'opReviewer', 'quotation'])
             ->findOrFail($id);
 
@@ -319,8 +321,13 @@ class MarketingV24PagesController extends Controller
         ]);
     }
 
-    public function opSurveyIndex(Request $request): View
+    public function opSurveyIndex(Request $request): View|RedirectResponse
     {
+        // หน้านี้รวมงานส่งมอบสัญญาของฝ่ายปฏิบัติการด้วย สายตรวจใช้หน้างานสำรวจของตัวเอง
+        if (SiteSurveyInfo::limitedToOwn(Auth::user())) {
+            return redirect()->route('marketing.workflow.patrol.inbox');
+        }
+
         $parentId = (int) parentId();
         $statusFilter = (string) $request->query('status', 'all');
         $activeTab = (string) $request->query('tab', 'surveys');
@@ -330,6 +337,7 @@ class MarketingV24PagesController extends Controller
 
         $query = SiteSurveyInfo::query()
             ->where('parent_id', $parentId)
+            ->visibleTo(Auth::user())
             ->with(['client.user', 'patrolUser'])
             ->orderByDesc('id');
 
@@ -341,6 +349,7 @@ class MarketingV24PagesController extends Controller
 
         $statusCounts = SiteSurveyInfo::query()
             ->where('parent_id', $parentId)
+            ->visibleTo(Auth::user())
             ->selectRaw('status, COUNT(*) as total')
             ->groupBy('status')
             ->pluck('total', 'status')
@@ -436,6 +445,7 @@ class MarketingV24PagesController extends Controller
         $parentId = (int) parentId();
         $survey = SiteSurveyInfo::query()
             ->where('parent_id', $parentId)
+            ->visibleTo(Auth::user())
             ->with(['client.user', 'patrolUser', 'opReviewer', 'quotation'])
             ->findOrFail($id);
 
@@ -456,6 +466,7 @@ class MarketingV24PagesController extends Controller
         $parentId = (int) parentId();
         $survey = SiteSurveyInfo::query()
             ->where('parent_id', $parentId)
+            ->visibleTo(Auth::user())
             ->with(['client.user', 'patrolUser'])
             ->findOrFail($id);
 

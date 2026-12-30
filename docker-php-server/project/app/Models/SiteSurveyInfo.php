@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\AuditableChanges;
 use App\Models\Concerns\Voidable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class SiteSurveyInfo extends Model
@@ -106,6 +107,38 @@ class SiteSurveyInfo extends Model
         'equipment_items' => 'array',
         'guard_headcount' => 'integer',
     ];
+
+    /** บทบาทที่ทำงานกับใบสำรวจของทั้งบริษัท สายตรวจที่ถือหรือรับมอบบทบาทเหล่านี้จึงไม่ถูกจำกัด */
+    private const COMPANY_WIDE_ROLES = ['super admin', 'owner', 'ceo', 'manager', 'operations', 'marketing', 'marketing manager'];
+
+    /** สายตรวจเห็นเฉพาะใบสำรวจของตัวเอง ไม่ว่าบทบาท Patrol จะถูกติ๊กสิทธิ์ใบสำรวจข้อใดไว้ */
+    public static function limitedToOwn(?User $user): bool
+    {
+        if (!$user || $user->hasEffectiveRole(self::COMPANY_WIDE_ROLES)) {
+            return false;
+        }
+
+        $patrolNames = array_merge(['patrol', 'สายตรวจ', (string) config('patrol.role_name')], (array) config('patrol.additional_roles', []));
+        $patrolNames = array_map(fn ($name) => \App\Support\AccountType::normalize($name), $patrolNames);
+
+        return $user->getRoleNames()->push((string) $user->type)
+            ->contains(fn ($name) => in_array(\App\Support\AccountType::normalize($name), $patrolNames, true));
+    }
+
+    /**
+     * ใช้ทุกครั้งที่ค้นใบสำรวจมาแสดง สายตรวจได้เฉพาะใบที่มอบหมายให้ตัวเอง
+     * และใบที่ตัวเองสร้างซึ่งยังไม่มีสายตรวจ
+     */
+    public function scopeVisibleTo(Builder $query, ?User $user): Builder
+    {
+        if (!self::limitedToOwn($user)) {
+            return $query;
+        }
+
+        return $query->where(fn (Builder $own) => $own
+            ->where('patrol_user_id', $user->id)
+            ->orWhere(fn (Builder $created) => $created->whereNull('patrol_user_id')->where('requested_by', $user->id)));
+    }
 
     /** สายตรวจต้องกดรับงานก่อนกรอกผล รวมถึงงานที่ฝ่ายปฏิบัติการส่งกลับให้แก้ไข */
     public function needsPatrolAcceptance(): bool

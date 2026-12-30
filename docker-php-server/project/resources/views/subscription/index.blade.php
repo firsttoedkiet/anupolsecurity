@@ -48,7 +48,7 @@
                                                 <h3 class="text-muted mb-0 mt-5">
                                                     <b>
                                                         <sup>{{ subscriptionPaymentSettings()['CURRENCY_SYMBOL'] }}</sup>
-                                                        {{ $subscription->package_amount }}
+                                                        {{ moneyFormat($subscription->package_amount) }}
                                                         <span>/{{ $subscription->interval }}</span>
                                                     </b>
                                                 </h3>

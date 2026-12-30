@@ -88,11 +88,11 @@
                         <div class="row g-2 mb-2">
                             <div class="col">
                                 <label class="form-label">{{ __('วงเงินตั้งแต่') }}</label>
-                                <input type="number" step="0.01" min="0" name="min_amount" class="form-control" placeholder="0">
+                                <input data-money-input type="number" step="0.01" min="0" name="min_amount" class="form-control" placeholder="0">
                             </div>
                             <div class="col">
                                 <label class="form-label">{{ __('ถึง (เว้นว่าง = ไม่จำกัด)') }}</label>
-                                <input type="number" step="0.01" min="0" name="max_amount" class="form-control" placeholder="∞">
+                                <input data-money-input type="number" step="0.01" min="0" name="max_amount" class="form-control" placeholder="∞">
                             </div>
                         </div>
                         <div class="mb-3">

@@ -194,7 +194,7 @@
                                                                 <td>{{ dateFormat($transaction->created_at) }}</td>
                                                                 <td>{{ !empty($transaction->subscriptions) ? $transaction->subscriptions->title : '-' }}
                                                                 </td>
-                                                                <td>{{ $settings['CURRENCY_SYMBOL'] . $transaction->amount }}
+                                                                <td>{{ settingPriceFormat($settings, $transaction->amount) }}
                                                                 </td>
                                                                 <td>{{ $transaction->payment_type }}</td>
                                                                 <td>
@@ -408,7 +408,7 @@
                                                                         </span>
                                                                         <span class="flex-shrink-0">
                                                                             <span class="h3 mb-0">
-                                                                                {{ $item->package_amount }}{{ subscriptionPaymentSettings()['CURRENCY_SYMBOL'] }}/
+                                                                                {{ moneyFormat($item->package_amount) }}{{ subscriptionPaymentSettings()['CURRENCY_SYMBOL'] }}/
                                                                                 <span
                                                                                     class="text-sm">{{ $item->interval }}</span>
                                                                             </span>

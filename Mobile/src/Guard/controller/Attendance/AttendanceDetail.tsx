@@ -15,6 +15,7 @@ import {
   GUARD_HOME_PATH,
 } from "@/constants/guardPaths";
 import { resolveMediaUrl } from "@/utils/resolveMediaUrl";
+import { formatTHB } from "../../../utils/formatMoney";
 
 type Detail = {
   id: number;
@@ -168,7 +169,7 @@ const GuardAttendanceDetail = () => {
             {(detail.late_fine ?? 0) > 0 && (
               <Row
                 label="ค่าปรับมาสาย"
-                value={`฿${Number(detail.late_fine).toLocaleString("th-TH", { minimumFractionDigits: 2 })}`}
+                value={formatTHB(detail.late_fine)}
                 labelColor="#dc2626"
                 secondaryColor={secondaryColor}
               />

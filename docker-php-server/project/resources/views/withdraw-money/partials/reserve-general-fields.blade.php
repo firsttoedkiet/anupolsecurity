@@ -43,7 +43,7 @@
                 <td class="item-no">{{ $idx + 1 }}</td>
                 <td><input type="date" name="item_date[]" value="{{ old('item_date.'.$idx) }}" class="form-control form-control-sm"></td>
                 <td><input type="text" name="item_name[]" value="{{ old('item_name.'.$idx, $v) }}" class="form-control form-control-sm"></td>
-                <td><input type="number" name="item_amount[]" value="{{ old('item_amount.'.$idx, 0) }}" class="form-control form-control-sm" min="0" step="0.01"></td>
+                <td><input data-money-input type="number" name="item_amount[]" value="{{ old('item_amount.'.$idx, 0) }}" class="form-control form-control-sm" min="0" step="0.01"></td>
                 <td><input type="text" name="item_notes[]" value="{{ old('item_notes.'.$idx) }}" class="form-control form-control-sm"></td>
                 <td><button type="button" class="btn btn-outline-danger btn-sm rm-general-item-remove"><i class="ti ti-trash"></i></button></td>
             </tr>

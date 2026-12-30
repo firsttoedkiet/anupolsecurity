@@ -30,6 +30,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { HttpContext, MainContext } from "@/context/Context";
 import AppLayout from "@/_layout/Applayout";
 import { useWarehouseLang } from "@/utils/warehouseI18n";
+import { formatTHB } from "../../../utils/formatMoney";
 
 const getStatusMap = (t: (th: string, en: string) => string): Record<string, { label: string; color: string; bg: string }> => ({
   draft: { label: t("แบบร่าง", "Draft"), color: "#757575", bg: "#e0e0e0" },
@@ -640,15 +641,15 @@ const StockRequisitionDetail = () => {
                     {item.size ? ` (${item.size})` : ""}
                   </TableCell>
                   <TableCell align="center" sx={{ fontSize: 13, color: secondaryColor }}>{item.quantity} {item.unit}</TableCell>
-                  <TableCell align="right" sx={{ fontSize: 13, color: secondaryColor }}>฿{Number(item.unit_price).toLocaleString()}</TableCell>
-                  <TableCell align="right" sx={{ fontSize: 13, color: secondaryColor }}>฿{Number(item.total_amount).toLocaleString()}</TableCell>
+                  <TableCell align="right" sx={{ fontSize: 13, color: secondaryColor }}>{formatTHB(item.unit_price)}</TableCell>
+                  <TableCell align="right" sx={{ fontSize: 13, color: secondaryColor }}>{formatTHB(item.total_amount)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
           <Box sx={{ p: 1.5, bgcolor: "rgba(44,165,141,0.1)", borderTop: "1px solid", borderColor: "rgba(44,165,141,0.2)" }}>
             <Typography sx={{ fontWeight: 700, fontSize: 14, textAlign: "right", color: "#2ca58d" }}>
-              {t("รวมทั้งหมด:", "Grand Total:")} ฿{Number(detail.total_amount).toLocaleString()}
+              {t("รวมทั้งหมด:", "Grand Total:")} {formatTHB(detail.total_amount)}
             </Typography>
           </Box>
         </TableContainer>

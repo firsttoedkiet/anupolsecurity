@@ -105,16 +105,16 @@
                                         <td><input type="date" name="lines[{{ $i }}][document_date]"
                                                 value="{{ old('lines.'.$i.'.document_date', $row['document_date'] ?? '') }}"
                                                 class="form-control form-control-sm"></td>
-                                        <td><input type="number" step="0.01" name="lines[{{ $i }}][amount_ex_vat]"
+                                        <td><input data-money-input type="number" step="0.01" name="lines[{{ $i }}][amount_ex_vat]"
                                                 value="{{ old('lines.'.$i.'.amount_ex_vat', $row['amount_ex_vat'] ?? '') }}"
                                                 class="form-control form-control-sm text-end"></td>
-                                        <td><input type="number" step="0.01" name="lines[{{ $i }}][vat_amount]"
+                                        <td><input data-money-input type="number" step="0.01" name="lines[{{ $i }}][vat_amount]"
                                                 value="{{ old('lines.'.$i.'.vat_amount', $row['vat_amount'] ?? '') }}"
                                                 class="form-control form-control-sm text-end"></td>
-                                        <td><input type="number" step="0.01" name="lines[{{ $i }}][penalty]"
+                                        <td><input data-money-input type="number" step="0.01" name="lines[{{ $i }}][penalty]"
                                                 value="{{ old('lines.'.$i.'.penalty', $row['penalty'] ?? '') }}"
                                                 class="form-control form-control-sm text-end"></td>
-                                        <td><input type="number" step="0.01" name="lines[{{ $i }}][wht_pnd53]"
+                                        <td><input data-money-input type="number" step="0.01" name="lines[{{ $i }}][wht_pnd53]"
                                                 value="{{ old('lines.'.$i.'.wht_pnd53', $row['wht_pnd53'] ?? '') }}"
                                                 class="form-control form-control-sm text-end"></td>
                                     </tr>

@@ -41,7 +41,7 @@
                     </div>
                     <div class="col-md-4">
                         <label class="form-label" for="monthly_rate_delta">{{ __('ยอดเงินต่อเดือนที่เพิ่ม/ลด (บาท)') }} <span class="text-danger">*</span></label>
-                        <input type="number" name="monthly_rate_delta" id="monthly_rate_delta" step="0.01" value="{{ old('monthly_rate_delta', 0) }}" class="form-control" required>
+                        <input data-money-input type="number" name="monthly_rate_delta" id="monthly_rate_delta" step="0.01" value="{{ old('monthly_rate_delta', 0) }}" class="form-control" required>
                     </div>
                     <div class="col-md-4">
                         <label class="form-label">{{ __('โหมดคำนวณวางบิลค่าเริ่มต้น') }}</label>

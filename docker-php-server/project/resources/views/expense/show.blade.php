@@ -44,7 +44,7 @@
                             </tr>
                             <tr>
                                 <th width="30%">{{ __('Amount') }}</th>
-                                <td>{{ priceFormat(formatDecimalDisplay($expense->amount)) }}</td>
+                                <td class="text-end wh-num">{{ priceFormat(formatDecimalDisplay($expense->amount)) }}</td>
                             </tr>
                             <tr>
                                 <th width="30%">{{ __('Notes') }}</th>

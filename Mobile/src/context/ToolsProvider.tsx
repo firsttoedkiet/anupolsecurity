@@ -1,5 +1,6 @@
 import { ToolsContext } from "./Context";
 import * as xlsx from "@e965/xlsx";
+import { formatMoney, formatTHB } from "../utils/formatMoney";
 
 function ToolsProvider({ children }: { children: React.ReactNode }) {
   function getDaysInYear(year) {
@@ -11,19 +12,8 @@ function ToolsProvider({ children }: { children: React.ReactNode }) {
       const date = new Date(dateString);
       return !isNaN(date.getTime());
     },
-    toFloat: (amount: any) => {
-      if (isNaN(amount)) return "฿0.00";
-      return Number(amount).toLocaleString("th-TH", {
-        minimumFractionDigits: 2,
-      });
-    },
-    toTHB: (amount: any) => {
-      if (isNaN(amount)) return "฿0.00";
-      return Number(amount).toLocaleString("th-TH", {
-        style: "currency",
-        currency: "THB",
-      });
-    },
+    toFloat: (amount: unknown) => formatMoney(amount),
+    toTHB: (amount: unknown) => formatTHB(amount),
     toDate: (isoDateString: any, option: number = 0, timezone: string) => {
       if (!isoDateString) return "N/A";
 

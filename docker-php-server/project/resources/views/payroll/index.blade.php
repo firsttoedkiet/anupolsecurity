@@ -407,7 +407,7 @@ use Collective\Html\FormFacade as Form;
                                     <th>{{ __('Guard Type') }}</th>
                                     <th>{{ __('Pay Start Date') }}</th>
                                     <th>{{ __('Pay End Date') }}</th>
-                                    <th>{{ __('Amount') }}</th>
+                                    <th class="text-end">{{ __('Amount') }}</th>
                                     <th>{{ __('Status') }}</th>
                                     @if (Gate::check('edit payroll') || Gate::check('show payroll') || Gate::check('delete payroll'))
                                         <th>{{ __('Action') }}</th>
@@ -431,7 +431,7 @@ use Collective\Html\FormFacade as Form;
                                         </td>
                                         <td>{{ dateFormat($item->start_date) }}</td>
                                         <td>{{ dateFormat($item->end_date) }}</td>
-                                        <td>{{ priceFormat(formatDecimalDisplay($item->salary)) }}</td>
+                                        <td class="text-end wh-num">{{ priceFormat(formatDecimalDisplay($item->salary)) }}</td>
                                         <td>
                                             @if ($item->status == 'Unpaid')
                                                 <span class="badge text-bg-danger">{{ __('Unpaid') }}</span>
@@ -485,7 +485,7 @@ use Collective\Html\FormFacade as Form;
                             <tfoot>
                                 <tr class="table-light">
                                     <th scope="row" colspan="{{ $payrollTotalLabelColspan }}" class="text-end">{{ __('Total amount') }}</th>
-                                    <th class="text-nowrap">{{ priceFormat(formatDecimalDisplay($payrollsTotalSalary)) }}</th>
+                                    <th class="text-end wh-num">{{ priceFormat(formatDecimalDisplay($payrollsTotalSalary)) }}</th>
                                     <th></th>
                                     @if ($payrollHasActionColumn)
                                         <th></th>

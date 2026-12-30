@@ -18,6 +18,7 @@ import {
   GUARD_ATTENDANCE_DETAIL_PATH,
   GUARD_HOME_PATH,
 } from "@/constants/guardPaths";
+import { formatTHB } from "../../../utils/formatMoney";
 
 type AttendanceRow = {
   id: number;
@@ -197,7 +198,7 @@ const GuardAttendanceHistory = () => {
                   >
                     <AccessTime sx={{ fontSize: 14 }} />
                     {row.start_time || "-"} – {row.end_time || "-"}
-                    {(row.late_fine ?? 0) > 0 ? ` • ปรับ ฿${Number(row.late_fine).toFixed(0)}` : ""}
+                    {(row.late_fine ?? 0) > 0 ? ` • ปรับ ${formatTHB(row.late_fine)}` : ""}
                   </Typography>
                 </Box>
                 <ChevronRight sx={{ color: secondaryColor }} />

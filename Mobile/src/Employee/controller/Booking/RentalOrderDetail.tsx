@@ -13,6 +13,7 @@ import ProfileComponent from "@/_layout/ProfileComponent";
 import profileImage from "../../../assets/icon/profile.png";
 import { HttpContext, MainContext } from "@/context/Context";
 import * as Icon from "@mui/icons-material";
+import { formatMoney } from "../../../utils/formatMoney";
 
 interface RentalOrderData {
   id: number;
@@ -547,7 +548,7 @@ const RentalOrderDetail = () => {
                         ราคา
                       </Typography>
                       <Typography sx={{ color: "#000", fontWeight: "bold" }}>
-                        {order.price.toLocaleString()} บาท
+                        {formatMoney(order.price)} บาท
                       </Typography>
                     </Box>
                   </>

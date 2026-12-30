@@ -256,8 +256,8 @@
                         <td><input type="number" name="day_shift_count[]" class="form-control form-control-sm ec-day" min="0" value="{{ (int)($item->day_shift_count ?? 0) }}"></td>
                         <td><input type="number" name="night_shift_count[]" class="form-control form-control-sm ec-night" min="0" value="{{ (int)($item->night_shift_count ?? 0) }}"></td>
                         <td><input type="number" name="total_count[]" class="form-control form-control-sm ec-total" readonly value="{{ (int)($item->total_count ?? 0) }}"></td>
-                        <td><input type="number" name="price_per_person[]" class="form-control form-control-sm ec-ppp" step="0.01" min="0" value="{{ number_format((float)($item->price_per_person ?? 0), 2, '.', '') }}"></td>
-                        <td><input type="number" name="price_per_month[]" class="form-control form-control-sm ec-ppm" step="0.01" readonly value="{{ number_format((float)($item->price_per_month ?? 0), 2, '.', '') }}"></td>
+                        <td><input data-money-input type="number" name="price_per_person[]" class="form-control form-control-sm ec-ppp" step="0.01" min="0" value="{{ number_format((float)($item->price_per_person ?? 0), 2, '.', '') }}"></td>
+                        <td><input data-money-input type="number" name="price_per_month[]" class="form-control form-control-sm ec-ppm" step="0.01" readonly value="{{ number_format((float)($item->price_per_month ?? 0), 2, '.', '') }}"></td>
                         <td><a href="#!" class="text-danger ec-item-remove"><i data-feather="trash-2"></i></a></td>
                     </tr>
                     @endforeach
@@ -603,7 +603,7 @@
     }
 
     function ecFormatNumber(n) {
-        return n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        return AnupolMoney.format(n);
     }
 
     function ecBahtText(number) {

@@ -14,6 +14,8 @@ styleTableActions รองรับปุ่มเปิดจัดการ (
 
 ฟอร์มค้นหาใน `.pc-container` ใช้ [CSS กลาง](../../docker-php-server/project/resources/views/admin/menu.blade.php) กำหนดความสูงขั้นต่ำด้วย `--list-control-height` ฟอร์ม GET รับสไตล์อัตโนมัติ แถบค้นหาแบบกำหนดเองให้ใส่ `list-filter row` ที่กรอบช่องและปุ่ม ใช้ `form-control`, `form-select` และ `btn` ตามประเภท
 
+ยอดเงินบนเว็บใช้ `moneyFormat()` หรือ `priceFormat()` ใน [helper.php](../../docker-php-server/project/app/Helper/helper.php) ยอดที่คำนวณด้วย JavaScript ใช้ `AnupolMoney.format()` และช่องกรอกเงินใส่ `data-money-input` ตาม [money-format.js](../../docker-php-server/project/public/js/money-format.js) บนมือถือใช้ `formatMoney()` หรือ `formatTHB()` ใน [formatMoney.ts](../../Mobile/src/utils/formatMoney.ts)
+
 | ส่วน | เริ่มอ่านที่ไหน |
 | --- | --- |
 | หลังบ้านและ API | [Laravel 9](../../docker-php-server/project/composer.json) ใช้ [web routes](../../docker-php-server/project/routes/web.php) กับ [Blade](../../docker-php-server/project/resources/views/) และ [API routes](../../docker-php-server/project/routes/api.php) กับ [API controllers](../../docker-php-server/project/app/Http/Controllers/Api/) โดย [RouteServiceProvider](../../docker-php-server/project/app/Providers/RouteServiceProvider.php) เติม `/api` ให้ API routes |

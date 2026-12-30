@@ -49,7 +49,7 @@
                                     @include('partials.sortable-th', ['col' => 'to', 'label' => __('ถึง')])
                                     @include('partials.sortable-th', ['col' => 'order_date', 'label' => __('วันที่')])
                                     <th>{{ __('จำนวนรายการ') }}</th>
-                                    @include('partials.sortable-th', ['col' => 'sub_total', 'label' => __('จำนวนเงินสุทธิ')])
+                                    @include('partials.sortable-th', ['col' => 'sub_total', 'label' => __('จำนวนเงินสุทธิ'), 'class' => 'text-end'])
                                     @include('partials.sortable-th', ['col' => 'status', 'label' => __('สถานะ')])
                                     <th>{{ __('Action') }}</th>
                                 </tr>
@@ -62,7 +62,7 @@
                                         <td>{{ $po->to }}</td>
                                         <td>{{ btDate($po->order_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>{{ $po->items->count() }}</td>
-                                        <td>{{ priceFormat(formatDecimalDisplay($po->net_amount)) }}</td>
+                                        <td class="text-end wh-num">{{ priceFormat(formatDecimalDisplay($po->net_amount)) }}</td>
                                         <td>
                                             @php
                                                 $poBadge = match($po->status) { 'submitted' => 'primary', 'approved' => 'info', 'pending' => 'warning', 'rejected' => 'danger', default => 'secondary' };

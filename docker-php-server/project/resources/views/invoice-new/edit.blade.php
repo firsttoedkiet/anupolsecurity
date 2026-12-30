@@ -346,11 +346,11 @@ $(document).on('input', '.deduction-qty, .deduction-price', function() {
                                         </div>
                                         <div class="col-md-3">
                                             <label class="form-label">{{ __('Unit Price') }}</label>
-                                            {{ Form::number("groups[{$gIdx}][children][{$cIdx}][unit_price]", $child->unit_price, ['class' => 'form-control deduction-price', 'step' => '0.01', 'min' => '0', 'data-child-field' => 'unit_price']) }}
+                                            {{ Form::number("groups[{$gIdx}][children][{$cIdx}][unit_price]", $child->unit_price, ['data-money-input' => '', 'class' => 'form-control deduction-price', 'step' => '0.01', 'min' => '0', 'data-child-field' => 'unit_price']) }}
                                         </div>
                                         <div class="col-md-3">
                                             <label class="form-label">{{ __('Amount') }}</label>
-                                            {{ Form::text("groups[{$gIdx}][children][{$cIdx}][amount]", number_format($child->amount, 2), ['class' => 'form-control deduction-amount', 'readonly', 'data-child-field' => 'amount']) }}
+                                            {{ Form::text("groups[{$gIdx}][children][{$cIdx}][amount]", number_format($child->amount, 2), ['data-money-input' => '', 'class' => 'form-control deduction-amount', 'readonly', 'data-child-field' => 'amount']) }}
                                         </div>
                                     </div>
                                     @endforeach
@@ -363,11 +363,11 @@ $(document).on('input', '.deduction-qty, .deduction-price', function() {
                                         </div>
                                         <div class="col-md-3">
                                             <label class="form-label">{{ __('Unit Price') }}</label>
-                                            {{ Form::number("groups[{$gIdx}][children][0][unit_price]", 0, ['class' => 'form-control deduction-price', 'step' => '0.01', 'min' => '0', 'data-child-field' => 'unit_price']) }}
+                                            {{ Form::number("groups[{$gIdx}][children][0][unit_price]", 0, ['data-money-input' => '', 'class' => 'form-control deduction-price', 'step' => '0.01', 'min' => '0', 'data-child-field' => 'unit_price']) }}
                                         </div>
                                         <div class="col-md-3">
                                             <label class="form-label">{{ __('Amount') }}</label>
-                                            {{ Form::text("groups[{$gIdx}][children][0][amount]", '0.00', ['class' => 'form-control deduction-amount', 'readonly', 'data-child-field' => 'amount']) }}
+                                            {{ Form::text("groups[{$gIdx}][children][0][amount]", '0.00', ['data-money-input' => '', 'class' => 'form-control deduction-amount', 'readonly', 'data-child-field' => 'amount']) }}
                                         </div>
                                     </div>
                                     @endif
@@ -406,11 +406,11 @@ $(document).on('input', '.deduction-qty, .deduction-price', function() {
                                             </div>
                                             <div class="col-md-2">
                                                 <label class="form-label">{{ __('Unit Price') }}</label>
-                                                {{ Form::number("groups[{$gIdx}][children][{$cIdx}][unit_price]", $child->unit_price, ['class' => 'form-control child-price', 'step' => '0.01', 'min' => '0', 'data-child-field' => 'unit_price']) }}
+                                                {{ Form::number("groups[{$gIdx}][children][{$cIdx}][unit_price]", $child->unit_price, ['data-money-input' => '', 'class' => 'form-control child-price', 'step' => '0.01', 'min' => '0', 'data-child-field' => 'unit_price']) }}
                                             </div>
                                             <div class="col-md-2">
                                                 <label class="form-label">{{ __('Amount') }}</label>
-                                                {{ Form::text("groups[{$gIdx}][children][{$cIdx}][amount]", number_format($child->amount, 2), ['class' => 'form-control child-amount', 'readonly', 'data-child-field' => 'amount']) }}
+                                                {{ Form::text("groups[{$gIdx}][children][{$cIdx}][amount]", number_format($child->amount, 2), ['data-money-input' => '', 'class' => 'form-control child-amount', 'readonly', 'data-child-field' => 'amount']) }}
                                             </div>
                                             <div class="col-md-1">
                                                 <button type="button" class="btn btn-sm btn-outline-danger child-remove"><i class="ti ti-trash"></i></button>
@@ -434,11 +434,11 @@ $(document).on('input', '.deduction-qty, .deduction-price', function() {
                                             </div>
                                             <div class="col-md-2">
                                                 <label class="form-label">{{ __('Unit Price') }}</label>
-                                                {{ Form::number("groups[{$gIdx}][children][0][unit_price]", 0, ['class' => 'form-control child-price', 'step' => '0.01', 'min' => '0', 'data-child-field' => 'unit_price']) }}
+                                                {{ Form::number("groups[{$gIdx}][children][0][unit_price]", 0, ['data-money-input' => '', 'class' => 'form-control child-price', 'step' => '0.01', 'min' => '0', 'data-child-field' => 'unit_price']) }}
                                             </div>
                                             <div class="col-md-2">
                                                 <label class="form-label">{{ __('Amount') }}</label>
-                                                {{ Form::text("groups[{$gIdx}][children][0][amount]", '0.00', ['class' => 'form-control child-amount', 'readonly', 'data-child-field' => 'amount']) }}
+                                                {{ Form::text("groups[{$gIdx}][children][0][amount]", '0.00', ['data-money-input' => '', 'class' => 'form-control child-amount', 'readonly', 'data-child-field' => 'amount']) }}
                                             </div>
                                             <div class="col-md-1">
                                                 <button type="button" class="btn btn-sm btn-outline-danger child-remove"><i class="ti ti-trash"></i></button>
@@ -479,11 +479,11 @@ $(document).on('input', '.deduction-qty, .deduction-price', function() {
                                         </div>
                                         <div class="col-md-2">
                                             <label class="form-label">{{ __('Unit Price') }}</label>
-                                            {{ Form::number('groups[0][children][0][unit_price]', 0, ['class' => 'form-control child-price', 'step' => '0.01', 'min' => '0', 'data-child-field' => 'unit_price']) }}
+                                            {{ Form::number('groups[0][children][0][unit_price]', 0, ['data-money-input' => '', 'class' => 'form-control child-price', 'step' => '0.01', 'min' => '0', 'data-child-field' => 'unit_price']) }}
                                         </div>
                                         <div class="col-md-2">
                                             <label class="form-label">{{ __('Amount') }}</label>
-                                            {{ Form::text('groups[0][children][0][amount]', '0.00', ['class' => 'form-control child-amount', 'readonly', 'data-child-field' => 'amount']) }}
+                                            {{ Form::text('groups[0][children][0][amount]', '0.00', ['data-money-input' => '', 'class' => 'form-control child-amount', 'readonly', 'data-child-field' => 'amount']) }}
                                         </div>
                                         <div class="col-md-1">
                                             <button type="button" class="btn btn-sm btn-outline-danger child-remove"><i class="ti ti-trash"></i></button>
@@ -523,11 +523,11 @@ $(document).on('input', '.deduction-qty, .deduction-price', function() {
                                     </div>
                                     <div class="col-md-2">
                                         <label class="form-label">{{ __('Unit Price') }}</label>
-                                        <input type="number" class="form-control child-price" step="0.01" min="0" value="0" data-child-field="unit_price" disabled>
+                                        <input data-money-input type="number" class="form-control child-price" step="0.01" min="0" value="0" data-child-field="unit_price" disabled>
                                     </div>
                                     <div class="col-md-2">
                                         <label class="form-label">{{ __('Amount') }}</label>
-                                        <input type="text" class="form-control child-amount" value="0.00" readonly data-child-field="amount" disabled>
+                                        <input data-money-input type="text" class="form-control child-amount" value="0.00" readonly data-child-field="amount" disabled>
                                     </div>
                                     <div class="col-md-1">
                                         <button type="button" class="btn btn-sm btn-outline-danger child-remove"><i class="ti ti-trash"></i></button>
@@ -559,11 +559,11 @@ $(document).on('input', '.deduction-qty, .deduction-price', function() {
                                     </div>
                                     <div class="col-md-3">
                                         <label class="form-label">{{ __('Unit Price') }}</label>
-                                        <input type="number" class="form-control deduction-price" step="0.01" min="0" value="0" data-child-field="unit_price" disabled>
+                                        <input data-money-input type="number" class="form-control deduction-price" step="0.01" min="0" value="0" data-child-field="unit_price" disabled>
                                     </div>
                                     <div class="col-md-3">
                                         <label class="form-label">{{ __('Amount') }}</label>
-                                        <input type="text" class="form-control deduction-amount" value="0.00" readonly data-child-field="amount" disabled>
+                                        <input data-money-input type="text" class="form-control deduction-amount" value="0.00" readonly data-child-field="amount" disabled>
                                     </div>
                                 </div>
                             </div>

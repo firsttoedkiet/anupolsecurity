@@ -29,6 +29,7 @@
     </div>
 </footer>
 <script src="{{ asset('js/jquery.js') }}"></script>
+<script src="{{ asset('js/money-format.js') }}?v={{ file_exists(public_path('js/money-format.js')) ? filemtime(public_path('js/money-format.js')) : time() }}"></script>
 <!-- Required Js -->
 <script src="{{ asset('assets/js/plugins/popper.min.js') }}"></script>
 <script src="{{ asset('assets/js/plugins/simplebar.min.js') }}"></script>

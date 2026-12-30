@@ -288,10 +288,7 @@
         var i18nNoMatch = @json(__('ไม่พบสัญญาที่ตรงกับการค้นหา'));
 
         function formatMoney(num) {
-            return Number(num || 0).toLocaleString('th-TH', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2
-            });
+            return AnupolMoney.format(num);
         }
 
         function syncCheckAllState() {

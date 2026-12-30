@@ -45,7 +45,7 @@
                 <td class="item-no">1</td>
                 <td><input type="date" name="item_date[]" class="form-control form-control-sm" value="{{ old('item_date.0') }}"></td>
                 <td><input type="text" name="item_name[]" class="form-control form-control-sm" value="{{ old('item_name.0') }}"></td>
-                <td><input type="number" name="item_amount[]" value="{{ old('item_amount.0', 0) }}" class="form-control form-control-sm" min="0" step="0.01"></td>
+                <td><input data-money-input type="number" name="item_amount[]" value="{{ old('item_amount.0', 0) }}" class="form-control form-control-sm" min="0" step="0.01"></td>
                 <td><input type="text" name="item_work_task[]" class="form-control form-control-sm" value="{{ old('item_work_task.0') }}"></td>
                 <td><input type="text" name="item_origin_district[]" class="form-control form-control-sm" value="{{ old('item_origin_district.0') }}"></td>
                 <td><input type="text" name="item_destination_district[]" class="form-control form-control-sm" value="{{ old('item_destination_district.0') }}"></td>

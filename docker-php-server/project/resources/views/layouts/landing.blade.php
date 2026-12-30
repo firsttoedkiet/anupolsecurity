@@ -496,7 +496,7 @@
                                         <h2 class="">{{ $subscription->title }}</h2>
                                         <div class="price-price mt-4">
                                             <sup>{{ subscriptionPaymentSettings()['CURRENCY_SYMBOL'] }}</sup>
-                                            {{ $subscription->package_amount }}
+                                            {{ moneyFormat($subscription->package_amount) }}
                                             <span>/{{ $subscription->interval }}</span>
                                         </div>
                                         <ul class="list-group list-group-flush product-list">

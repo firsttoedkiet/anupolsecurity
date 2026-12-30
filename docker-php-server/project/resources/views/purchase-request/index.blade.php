@@ -48,7 +48,7 @@
                                     @include('partials.sortable-th', ['col' => 'requester_name', 'label' => __('ผู้ขอซื้อ')])
                                     @include('partials.sortable-th', ['col' => 'request_date', 'label' => __('วันที่ขอซื้อ')])
                                     <th>{{ __('จำนวนรายการ') }}</th>
-                                    @include('partials.sortable-th', ['col' => 'total_amount', 'label' => __('รวมเงิน')])
+                                    @include('partials.sortable-th', ['col' => 'total_amount', 'label' => __('รวมเงิน'), 'class' => 'text-end'])
                                     @include('partials.sortable-th', ['col' => 'status', 'label' => __('สถานะ')])
                                     <th>{{ __('Action') }}</th>
                                 </tr>
@@ -62,7 +62,7 @@
                                         <td>{{ $pr->requester_name ?? $pr->requester?->name }}</td>
                                         <td>{{ btDate($pr->request_date, 'd/m/Y') ?? '-' }}</td>
                                         <td>{{ $pr->items->count() }}</td>
-                                        <td>{{ priceFormat(formatDecimalDisplay($pr->grand_total)) }}</td>
+                                        <td class="text-end wh-num">{{ priceFormat(formatDecimalDisplay($pr->grand_total)) }}</td>
                                         <td>
                                             @php
                                                 $prBadge = match($pr->status) { 'submitted' => 'primary', 'pending' => 'warning', 'rejected' => 'danger', default => 'secondary' };

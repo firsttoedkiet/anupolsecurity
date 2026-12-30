@@ -97,7 +97,7 @@
                                     <th>{{ __('Title') }}</th>
                                     <th>{{ __('Date') }}</th>
                                     <th>{{ __('ประเภทบัญชี') }}</th>
-                                    <th>{{ __('Amount') }}</th>
+                                    <th class="text-end">{{ __('Amount') }}</th>
                                     <th>{{ __('Attachment') }}</th>
                                     @if (Gate::check('edit expense') || Gate::check('delete expense'))
                                         <th>{{ __('Action') }}</th>
@@ -110,7 +110,7 @@
                                         <td><a href="{{ route('expense.show', encrypt($expense->id)) }}">{{ $expense->title }}</a></td>
                                         <td>{{ dateFormat($expense->date) }} </td>
                                         <td>{{ \App\Support\AccountTypeCatalog::label($expense->account_type) }}</td>
-                                        <td>{{ priceFormat(formatDecimalDisplay($expense->amount)) }}</td>
+                                        <td class="text-end wh-num">{{ priceFormat(formatDecimalDisplay($expense->amount)) }}</td>
                                         <td>
                                             @if ($expense->attachment)
                                                 <a href="{{ Storage::url('upload/expense/' . $expense->attachment) }}"
@@ -143,7 +143,7 @@
                             <tfoot>
                                 <tr class="table-light">
                                     <th scope="row" colspan="3" class="text-end">{{ __('Total expenses') }}</th>
-                                    <th class="text-nowrap">{{ priceFormat(formatDecimalDisplay($expensesTotalAmount ?? 0)) }}</th>
+                                    <th class="text-end wh-num">{{ priceFormat(formatDecimalDisplay($expensesTotalAmount ?? 0)) }}</th>
                                     <th></th>
                                     @if (Gate::check('edit expense') || Gate::check('delete expense'))
                                         <th></th>

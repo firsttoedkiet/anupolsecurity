@@ -71,7 +71,7 @@ $withdrawDateValue = $withdrawal->withdraw_date
                         </div>
                         <div class="col-md-6 mb-3">
                             {{ Form::label('amount', __('จำนวนเงิน'), ['class' => 'form-label']) }}
-                            {{ Form::number('amount', old('amount', $withdrawal->amount), ['class' => 'form-control', 'step' => '0.01', 'min' => '0.01', 'required' => true]) }}
+                            {{ Form::number('amount', old('amount', $withdrawal->amount), ['data-money-input' => '', 'class' => 'form-control', 'step' => '0.01', 'min' => '0.01', 'required' => true]) }}
                         </div>
                         @if (($withdrawal->withdrawal_type ?? 'normal') === 'normal')
                             <div class="col-md-6 mb-3">

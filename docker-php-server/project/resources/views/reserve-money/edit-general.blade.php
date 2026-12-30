@@ -60,7 +60,7 @@
                                     <td class="item-no">{{ $idx + 1 }}</td>
                                     <td><input type="date" name="item_date[]" value="{{ $item->item_date?->format('Y-m-d') }}" class="form-control form-control-sm"></td>
                                     <td><input type="text" name="item_name[]" value="{{ $item->item_name }}" class="form-control form-control-sm"></td>
-                                    <td><input type="number" name="item_amount[]" value="{{ $item->amount }}" class="form-control form-control-sm" min="0" step="0.01"></td>
+                                    <td><input data-money-input type="number" name="item_amount[]" value="{{ $item->amount }}" class="form-control form-control-sm" min="0" step="0.01"></td>
                                     <td><input type="text" name="item_notes[]" value="{{ $item->notes }}" class="form-control form-control-sm"></td>
                                     <td><button type="button" class="btn btn-outline-danger btn-sm item-remove"><i class="ti ti-trash"></i></button></td>
                                 </tr>
@@ -69,7 +69,7 @@
                                     <td class="item-no">1</td>
                                     <td><input type="date" name="item_date[]" class="form-control form-control-sm"></td>
                                     <td><input type="text" name="item_name[]" class="form-control form-control-sm"></td>
-                                    <td><input type="number" name="item_amount[]" value="0" class="form-control form-control-sm" min="0" step="0.01"></td>
+                                    <td><input data-money-input type="number" name="item_amount[]" value="0" class="form-control form-control-sm" min="0" step="0.01"></td>
                                     <td><input type="text" name="item_notes[]" class="form-control form-control-sm"></td>
                                     <td><button type="button" class="btn btn-outline-danger btn-sm item-remove"><i class="ti ti-trash"></i></button></td>
                                 </tr>

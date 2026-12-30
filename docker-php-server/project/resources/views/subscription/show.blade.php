@@ -247,7 +247,7 @@
                                 </td>
                                 <td>
                                     <b class="discoutedPrice">
-                                        {{ subscriptionPaymentSettings()['CURRENCY_SYMBOL'] }}{{ $subscription->package_amount }}</b>
+                                        {{ subscriptionPaymentSettings()['CURRENCY_SYMBOL'] }}{{ moneyFormat($subscription->package_amount) }}</b>
                                 </td>
                                 <td>{{ $subscription->interval }} </td>
                                 <td>{{ $subscription->user_limit }} </td>

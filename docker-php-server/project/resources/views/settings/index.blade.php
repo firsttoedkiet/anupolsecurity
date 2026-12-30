@@ -1136,7 +1136,7 @@
                                         {{ Form::open(['route' => ['setting.warehouse'], 'method' => 'post']) }}
                                         <div class="form-group">
                                             {{ Form::label('warehouse_requisition_executive_threshold', __('วงเงินเบิกอุปกรณ์ที่ต้องส่งผู้บริหาร (CEO) อนุมัติ (บาท)'), ['class' => 'form-label fw-semibold']) }}
-                                            {{ Form::number('warehouse_requisition_executive_threshold', \App\Services\StockRequisitionE2eService::executiveThreshold(), ['class' => 'form-control', 'min' => 0, 'max' => 999999999, 'step' => '0.01']) }}
+                                            {{ Form::number('warehouse_requisition_executive_threshold', \App\Services\StockRequisitionE2eService::executiveThreshold(), ['data-money-input' => '', 'class' => 'form-control', 'min' => 0, 'max' => 999999999, 'step' => '0.01']) }}
                                             <small class="text-muted d-block mt-1">{{ __('ใบเบิกที่ยอดเกินจำนวนนี้ต้องให้ผู้บริหารอนุมัติต่อจากหัวหน้าคลัง ใส่ 0 เพื่อส่งผู้บริหารทุกใบ') }}</small>
                                         </div>
                                         <div class="text-end mt-3">

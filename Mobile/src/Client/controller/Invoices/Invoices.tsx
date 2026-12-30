@@ -6,6 +6,7 @@ import AppLayout from "@/_layout/Applayout";
 import { HttpContext, MainContext } from "@/context/Context";
 import { CLIENT_HOME_PATH, CLIENT_INVOICES_PATH } from "@/constants/clientPaths";
 import { useEmployeePortalTheme } from "@/Client/useEmployeePortalTheme";
+import { formatTHB } from "../../../utils/formatMoney";
 
 interface InvoiceRow {
   id: number;
@@ -189,7 +190,7 @@ const ClientInvoices = () => {
                       </Stack>
                       <Stack alignItems="flex-end" spacing={1} sx={{ pl: 1 }}>
                         <Typography variant="subtitle2" fontWeight={800} sx={{ color: labelColor }}>
-                          ฿{Number(r.total_amount ?? 0).toLocaleString("th-TH", { minimumFractionDigits: 2 })}
+                          {formatTHB(r.total_amount)}
                         </Typography>
                         <Chip 
                           label={r.status_label ?? r.status ?? "ไม่ระบุ"} 

@@ -21,7 +21,7 @@
                     <th>{{ __('วันที่ขอซื้อ') }}</th>
                     <th>{{ __('จำนวนรายการ') }}</th>
                     <th>{{ __('VAT') }}</th>
-                    <th>{{ __('รวมเงิน') }}</th>
+                    <th class="text-end">{{ __('รวมเงิน') }}</th>
                     <th>{{ __('Action') }}</th>
                 </tr>
             </thead>
@@ -35,7 +35,7 @@
                         <td>{{ btDate($pr->request_date, 'd/m/Y') ?? '-' }}</td>
                         <td>{{ $pr->items->count() }}</td>
                         <td>{{ $pr->is_vat_applicable ? __('มี') : __('ไม่มี') }}</td>
-                        <td>{{ priceFormat($pr->grand_total) }}</td>
+                        <td class="text-end wh-num">{{ priceFormat($pr->grand_total) }}</td>
                         <td>
                             <div class="d-flex flex-wrap gap-1">
                                 @include('purchase-order.partials.pr-preview-button', ['previewPr' => $pr])

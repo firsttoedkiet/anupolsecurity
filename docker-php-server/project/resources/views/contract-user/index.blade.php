@@ -35,7 +35,7 @@
                                     <th>{{ __('Position') }}</th>
                                     <th>{{ __('Assigned Unit') }}</th>
                                     <th>{{ __('Contract Duration') }}</th>
-                                    <th>{{ __('Hourly Rate (Baht/8hrs)') }}</th>
+                                    <th class="text-end">{{ __('Hourly Rate (Baht/8hrs)') }}</th>
                                     @if (Gate::check('edit employee contract') || Gate::check('delete employee contract') || Gate::check('show employee contract'))
                                         <th>{{ __('Action') }}</th>
                                     @endif
@@ -52,7 +52,7 @@
                                             @php $d = $item->duration; @endphp
                                             {{ $d['years'] }} {{ __('years') }} {{ $d['months'] }} {{ __('months') }} {{ $d['days'] }} {{ __('days') }}
                                         </td>
-                                        <td>{{ number_format($item->hourly_rate) }} {{ __('Baht/8hrs') }}</td>
+                                        <td class="text-end wh-num">{{ moneyFormat($item->hourly_rate) }} {{ __('Baht/8hrs') }}</td>
                                         @if (Gate::check('edit employee contract') || Gate::check('delete employee contract') || Gate::check('show employee contract'))
                                             <td>
                                                 <div class="cart-action">

@@ -31,6 +31,7 @@ import AppLayout from "@/_layout/Applayout";
 import { useNavigate } from "react-router-dom";
 import { useContext, useState, useEffect, useRef } from "react";
 import { MainContext, HttpContext } from "@/context/Context";
+import { formatTHB } from "../../../utils/formatMoney";
 
 interface DashboardStats {
   total_guards: number;
@@ -192,13 +193,7 @@ const Home = () => {
   const labelColor = isDark ? "white" : "#0a2342";
   const secondaryColor = isDark ? "rgba(255,255,255,0.75)" : "rgba(10,35,66,0.75)";
 
-  const formatCurrency = (num: number) =>
-    new Intl.NumberFormat("th-TH", {
-      style: "currency",
-      currency: "THB",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(num);
+  const formatCurrency = (num: number) => formatTHB(num);
 
   const formatDate = (iso?: string) => {
     if (!iso) return "-";

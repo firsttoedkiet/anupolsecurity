@@ -97,7 +97,7 @@
             วัน
         </p>
         <p class="mb-1">
-            ในอัตราค่าจ้าง {{ number_format($contractUser->hourly_rate ?? 0) }} บาท /8 ชั่วโมง
+            ในอัตราค่าจ้าง {{ moneyFormat($contractUser->hourly_rate) }} บาท /8 ชั่วโมง
             ({{ bahtText($contractUser->hourly_rate ?? 0) }})
         </p>
         <p class="mb-4">

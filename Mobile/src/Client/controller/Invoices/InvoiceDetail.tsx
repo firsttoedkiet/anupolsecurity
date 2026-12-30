@@ -26,6 +26,7 @@ import { HttpContext, MainContext } from "@/context/Context";
 import { CLIENT_HOME_PATH, CLIENT_INVOICES_PATH } from "@/constants/clientPaths";
 import { useEmployeePortalTheme } from "@/Client/useEmployeePortalTheme";
 import { resolveMediaUrl } from "@/utils/resolveMediaUrl";
+import { formatMoney, formatTHB } from "../../../utils/formatMoney";
 
 interface LineGroup {
   description?: string | null;
@@ -214,7 +215,7 @@ const ClientInvoiceDetail = () => {
                 </Typography>
                 <Typography variant="h3" fontWeight={800} sx={{ color: labelColor, fontFamily: "monospace", letterSpacing: -1 }}>
                   <Typography component="span" variant="h5" sx={{ color: secondaryColor, fontWeight: 600, mr: 0.5 }}>฿</Typography>
-                  {Number(grandTotal ?? 0).toLocaleString("th-TH", { minimumFractionDigits: 2 })}
+                  {formatMoney(grandTotal)}
                 </Typography>
                 <Typography variant="subtitle2" sx={{ color: labelColor, fontWeight: 700, mt: 1, letterSpacing: 1 }}>
                   {data.ref_no ?? `#${data.id}`}
@@ -312,7 +313,7 @@ const ClientInvoiceDetail = () => {
                     if (k === "vat_included") return null;
                     
                     const isTotalAmount = k === "total_amount" || k === "ยอดรวมสุทธิ";
-                    let displayValue = `฿${Number(v).toLocaleString("th-TH", { minimumFractionDigits: 2 })}`;
+                    let displayValue = formatTHB(v);
                     
                     if (k === "vat_rate") {
                       displayValue = `${Number(Number(v) * 100).toFixed(0)}%`;
@@ -376,12 +377,12 @@ const ClientInvoiceDetail = () => {
                                     </Typography>
                                     {(c.quantity || c.unit_price) ? (
                                       <Typography variant="caption" sx={{ color: secondaryColor, display: "block", mt: 0.25 }}>
-                                        จำนวน: {c.quantity ?? 1} &times; ฿{Number(c.unit_price ?? c.amount ?? 0).toLocaleString("th-TH")}
+                                        จำนวน: {c.quantity ?? 1} &times; {formatTHB(c.unit_price ?? c.amount)}
                                       </Typography>
                                     ) : null}
                                   </Box>
                                   <Typography variant="body2" fontWeight={600} sx={{ color: labelColor, mt: 0.25 }}>
-                                    ฿{Number(c.amount ?? 0).toLocaleString("th-TH", { minimumFractionDigits: 2 })}
+                                    {formatTHB(c.amount)}
                                   </Typography>
                                 </Stack>
                               ))}

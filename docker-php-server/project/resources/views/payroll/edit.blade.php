@@ -92,7 +92,7 @@ use Collective\Html\FormFacade as Form;
                                     value="{{ $erow['label'] ?? '' }}" placeholder="{{ __('Description') }}">
                             </div>
                             <div class="col-4">
-                                <input type="number" step="0.01" min="0" name="slip_extra_earnings[{{ $idx }}][amount]" class="form-control form-control-sm"
+                                <input data-money-input type="number" step="0.01" min="0" name="slip_extra_earnings[{{ $idx }}][amount]" class="form-control form-control-sm"
                                     value="{{ $erow['amount'] ?? '' }}" placeholder="{{ __('Amount') }}">
                             </div>
                             <div class="col-1">
@@ -145,7 +145,7 @@ use Collective\Html\FormFacade as Form;
                                     value="{{ $drow['label'] ?? '' }}" placeholder="{{ __('Description') }}">
                             </div>
                             <div class="col-4">
-                                <input type="number" step="0.01" min="0" name="slip_extra_deductions[{{ $idx }}][amount]" class="form-control form-control-sm"
+                                <input data-money-input type="number" step="0.01" min="0" name="slip_extra_deductions[{{ $idx }}][amount]" class="form-control form-control-sm"
                                     value="{{ $drow['amount'] ?? '' }}" placeholder="{{ __('Amount') }}">
                             </div>
                             <div class="col-1">
@@ -216,7 +216,7 @@ use Collective\Html\FormFacade as Form;
     $('#add-slip-earning').on('click', function () {
         var row = '<div class="row g-1 mb-1 align-items-end slip-earn-row">' +
             '<div class="col-7"><input type="text" name="slip_extra_earnings[' + earnIdx + '][label]" class="form-control form-control-sm" placeholder="{{ e(__('Description')) }}"></div>' +
-            '<div class="col-4"><input type="number" step="0.01" min="0" name="slip_extra_earnings[' + earnIdx + '][amount]" class="form-control form-control-sm" placeholder="{{ e(__('Amount')) }}"></div>' +
+            '<div class="col-4"><input data-money-input type="number" step="0.01" min="0" name="slip_extra_earnings[' + earnIdx + '][amount]" class="form-control form-control-sm" placeholder="{{ e(__('Amount')) }}"></div>' +
             '<div class="col-1"><button type="button" class="btn btn-sm btn-outline-danger w-100 slip-remove-earn py-0" title="{{ e(__('Remove')) }}">&times;</button></div>' +
             '</div>';
         $('#slip-extra-earnings').append(row);
@@ -225,7 +225,7 @@ use Collective\Html\FormFacade as Form;
     $('#add-slip-deduction').on('click', function () {
         var row = '<div class="row g-1 mb-1 align-items-end slip-ded-row">' +
             '<div class="col-7"><input type="text" name="slip_extra_deductions[' + dedIdx + '][label]" class="form-control form-control-sm" placeholder="{{ e(__('Description')) }}"></div>' +
-            '<div class="col-4"><input type="number" step="0.01" min="0" name="slip_extra_deductions[' + dedIdx + '][amount]" class="form-control form-control-sm" placeholder="{{ e(__('Amount')) }}"></div>' +
+            '<div class="col-4"><input data-money-input type="number" step="0.01" min="0" name="slip_extra_deductions[' + dedIdx + '][amount]" class="form-control form-control-sm" placeholder="{{ e(__('Amount')) }}"></div>' +
             '<div class="col-1"><button type="button" class="btn btn-sm btn-outline-danger w-100 slip-remove-ded py-0" title="{{ e(__('Remove')) }}">&times;</button></div>' +
             '</div>';
         $('#slip-extra-deductions').append(row);

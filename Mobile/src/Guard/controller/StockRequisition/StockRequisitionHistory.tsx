@@ -25,6 +25,7 @@ import { useNavigate } from "react-router-dom";
 import { HttpContext, MainContext } from "@/context/Context";
 import AppLayout from "@/_layout/Applayout";
 import { useWarehouseLang } from "@/utils/warehouseI18n";
+import { formatTHB } from "../../../utils/formatMoney";
 
 const StockRequisitionHistory = () => {
   const navigate = useNavigate();
@@ -389,7 +390,7 @@ const StockRequisitionHistory = () => {
                       letterSpacing: 0.2,
                     }}
                   >
-                    ฿{Number(item.total_amount).toLocaleString()}
+                    {formatTHB(item.total_amount)}
                   </Typography>
                 </Box>
               </Paper>

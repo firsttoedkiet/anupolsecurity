@@ -102,7 +102,7 @@
                                     <td class="item-name">-</td>
                                     <td><input type="number" name="items[0][quantity]" class="form-control qty-input" min="1" step="1" value="1" required style="width:90px"></td>
                                     <td><input type="text" name="items[0][unit]" class="form-control" value="{{ __('ชิ้น') }}" style="width:70px"></td>
-                                    <td><input type="number" name="items[0][unit_price]" class="form-control price-input" min="0" step="0.01" value="0" style="width:100px"></td>
+                                    <td><input data-money-input type="number" name="items[0][unit_price]" class="form-control price-input" min="0" step="0.01" value="0" style="width:100px"></td>
                                     <td><input type="date" name="items[0][required_date]" class="form-control" value="{{ date('Y-m-d') }}" required style="width:150px"></td>
                                     <td class="row-total">0.00</td>
                                     <td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td>
@@ -194,7 +194,7 @@
                             </div>
                             <div class="col-md-6 mb-2">
                                 <label class="form-label">{{ __('ราคาต่อหน่วย') }} <span class="text-danger">*</span></label>
-                                <input type="number" name="unit_price" class="form-control" min="0" step="0.01" value="0" required>
+                                <input data-money-input type="number" name="unit_price" class="form-control" min="0" step="0.01" value="0" required>
                             </div>
                         </div>
                         <div class="mb-2">
@@ -238,9 +238,9 @@
                 var vatOn = $('#pr_is_vat').is(':checked');
                 var vat = vatOn ? Math.round(sub * prVatRate * 100) / 100 : 0;
                 var grand = Math.round((sub + vat) * 100) / 100;
-                $('#pr-subtotal').text(sub.toFixed(2));
-                $('#pr-vat-amt').text(vat.toFixed(2));
-                $('#pr-grand').text(grand.toFixed(2));
+                $('#pr-subtotal').text(AnupolMoney.format(sub));
+                $('#pr-vat-amt').text(AnupolMoney.format(vat));
+                $('#pr-grand').text(AnupolMoney.format(grand));
                 $('#pr-vat-row').toggleClass('d-none', !vatOn);
             }
             $('#pr_is_vat').on('change', recalcPrTotals);
@@ -293,7 +293,7 @@
                 var qty = parseFloat($row.find('.qty-input').val()) || 0;
                 var price = parseFloat($row.find('.price-input').val()) || 0;
                 $row.find('.item-name').text($opt.data('name') || '-');
-                $row.find('.row-total').text((qty * price).toFixed(2));
+                $row.find('.row-total').text(AnupolMoney.format(qty * price));
                 recalcPrTotals();
             }
             $(document).on('change', '.item-select', function(){
@@ -321,7 +321,7 @@
                 html += '<td class="item-name">-</td>';
                 html += '<td><input type="number" name="items['+rowIdx+'][quantity]" class="form-control qty-input" min="1" step="1" value="1" required style="width:90px"></td>';
                 html += '<td><input type="text" name="items['+rowIdx+'][unit]" class="form-control" value="'+defaultUnit+'" style="width:70px"></td>';
-                html += '<td><input type="number" name="items['+rowIdx+'][unit_price]" class="form-control price-input" min="0" step="0.01" value="0" style="width:100px"></td>';
+                html += '<td><input data-money-input type="number" name="items['+rowIdx+'][unit_price]" class="form-control price-input" min="0" step="0.01" value="0" style="width:100px"></td>';
                 html += '<td><input type="date" name="items['+rowIdx+'][required_date]" class="form-control" value="{{ date('Y-m-d') }}" required style="width:150px"></td>';
                 html += '<td class="row-total">0.00</td>';
                 html += '<td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td></tr>';

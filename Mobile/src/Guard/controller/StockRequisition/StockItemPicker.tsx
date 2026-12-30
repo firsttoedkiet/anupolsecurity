@@ -12,6 +12,7 @@ import {
   Typography,
 } from "@mui/material";
 import { ArrowDropDown, Close, Search } from "@mui/icons-material";
+import { formatTHB } from "../../../utils/formatMoney";
 
 export interface StockItemOption {
   id: number;
@@ -134,7 +135,7 @@ const StockItemPicker = ({ items, value, onChange, t, inputSx }: Props) => {
                     <Typography variant="caption" color="text.secondary">{item.equipment_code || "-"}</Typography>
                   </Box>
                   <Box sx={{ textAlign: "right", flexShrink: 0 }}>
-                    <Typography sx={{ fontWeight: 600, fontSize: 14 }}>฿{sellingPrice(item).toLocaleString()}</Typography>
+                    <Typography sx={{ fontWeight: 600, fontSize: 14 }}>{formatTHB(sellingPrice(item))}</Typography>
                     {stock && (
                       <Typography variant="caption" sx={{ color: stock.ok ? "success.main" : "error.main" }}>
                         {stock.text}

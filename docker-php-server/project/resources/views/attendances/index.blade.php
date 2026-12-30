@@ -222,12 +222,12 @@
                                             @endphp
                                             @if ($lateFine > 0)
                                                 <span class="badge bg-danger" title="{{ __('Late fine deduction') }}">
-                                                    {{ __('Late') }} ฿{{ number_format($lateFine, 0) }}
+                                                    {{ __('Late') }} ฿{{ moneyFormat($lateFine) }}
                                                 </span>
                                             @endif
                                             @if ($earlyFine > 0)
                                                 <span class="badge bg-warning text-dark ms-1" title="{{ __('Early checkout fine deduction') }}">
-                                                    {{ __('Early checkout') }} ฿{{ number_format($earlyFine, 0) }}
+                                                    {{ __('Early checkout') }} ฿{{ moneyFormat($earlyFine) }}
                                                 </span>
                                             @endif
                                             @if ($lateFine <= 0 && $earlyFine <= 0)

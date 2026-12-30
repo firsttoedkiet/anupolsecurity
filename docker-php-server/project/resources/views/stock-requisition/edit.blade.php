@@ -248,7 +248,7 @@
                     setRequesterDetail(field[0], field[1]);
                 }
             });
-            function updateRow($row){ var $opt=$row.find('.item-select option:selected'); var qty=parseInt($row.find('.qty-input').val())||0; var sellPrice=parseFloat($opt.data('selling-price'))||0; var stockQty=parseInt($opt.data('quantity'))||0; $row.find('.item-name').text($opt.data('name')||'-'); if(canManageStock){ $row.find('.stock-qty').text($opt.val()?stockQty:'-'); } $row.find('.selling-price').text(sellPrice.toFixed(2)); $row.find('.row-total').text((qty*sellPrice).toFixed(2)); }
+            function updateRow($row){ var $opt=$row.find('.item-select option:selected'); var qty=parseInt($row.find('.qty-input').val())||0; var sellPrice=parseFloat($opt.data('selling-price'))||0; var stockQty=parseInt($opt.data('quantity'))||0; $row.find('.item-name').text($opt.data('name')||'-'); if(canManageStock){ $row.find('.stock-qty').text($opt.val()?stockQty:'-'); } $row.find('.selling-price').text(AnupolMoney.format(sellPrice)); $row.find('.row-total').text((qty*sellPrice).toFixed(2)); }
             function applyWarehouseFilterToItemSelects() {
                 var wh = $('#warehouse-id').val();
                 $('.item-select').each(function () {

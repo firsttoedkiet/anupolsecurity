@@ -19,6 +19,7 @@ import { HttpContext, MainContext } from "@/context/Context";
 import AppLayout from "@/_layout/Applayout";
 import { useWarehouseLang } from "@/utils/warehouseI18n";
 import StockItemPicker, { sellingPrice, StockItemOption } from "./StockItemPicker";
+import { formatTHB } from "../../../utils/formatMoney";
 
 interface FormItem {
   stock_item_id: number;
@@ -484,7 +485,7 @@ const StockRequisitionForm = () => {
                   <TextField
                     size="small"
                     label={t("ราคาต่อชิ้น", "Item price")}
-                    value={`฿${getSellingPrice(item.stock_item_id).toLocaleString()}`}
+                    value={formatTHB(getSellingPrice(item.stock_item_id))}
                     InputProps={{ readOnly: true }}
                     sx={{ flex: 1, minWidth: 0, ...inputSx }}
                   />
@@ -536,7 +537,7 @@ const StockRequisitionForm = () => {
             />
             {item.stock_item_id > 0 && (
               <Typography sx={{ fontSize: 12, color: "#2ca58d", mt: 0.5, fontWeight: 600 }}>
-                {t("รวม:", "Subtotal:")} ฿{(item.quantity * getSellingPrice(item.stock_item_id)).toLocaleString()}
+                {t("รวม:", "Subtotal:")} {formatTHB(item.quantity * getSellingPrice(item.stock_item_id))}
               </Typography>
             )}
           </Box>
@@ -544,7 +545,7 @@ const StockRequisitionForm = () => {
 
         <Box sx={{ display: "flex", justifyContent: "flex-end", mt: 2 }}>
           <Typography sx={{ fontWeight: 700, fontSize: 16, color: "#2ca58d" }}>
-            {t("รวมทั้งหมด:", "Grand Total:")} ฿{totalAmount.toLocaleString()}
+            {t("รวมทั้งหมด:", "Grand Total:")} {formatTHB(totalAmount)}
           </Typography>
         </Box>
       </Paper>

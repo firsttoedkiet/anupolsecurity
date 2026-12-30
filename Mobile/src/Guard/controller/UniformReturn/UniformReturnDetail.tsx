@@ -16,6 +16,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { HttpContext, MainContext } from "@/context/Context";
 import AppLayout from "@/_layout/Applayout";
 import { useWarehouseLang } from "@/utils/warehouseI18n";
+import { formatMoney } from "../../../utils/formatMoney";
 
 interface UniformReturnDetailData {
   id: number;
@@ -147,7 +148,7 @@ const UniformReturnDetail = () => {
               <Alert severity="info" sx={{ mb: 2 }}>
                 <Typography variant="body2" fontWeight={700}>
                   {t("ยอดเสนอรับซื้อคืน", "Offered Buyback Amount")}:{" "}
-                  {detail.refund_amount.toLocaleString(undefined, { minimumFractionDigits: 2 })} {t("บาท", "THB")}
+                  {formatMoney(detail.refund_amount)} {t("บาท", "THB")}
                 </Typography>
               </Alert>
             )}

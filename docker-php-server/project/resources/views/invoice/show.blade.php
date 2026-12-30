@@ -329,7 +329,7 @@
                                     <thead>
                                         <tr>
                                             <th>{{ __('Location Name') }}</th>
-                                            <th>{{ __('Amount') }}</th>
+                                            <th class="text-end">{{ __('Amount') }}</th>
                                             <th>{{ __('Notes') }}</th>
 
 
@@ -339,7 +339,7 @@
                                         @foreach ($invoice->InvoiceItems as $itemDetails)
                                             <tr>
                                                 <td>{{ !empty($itemDetails->SiteData) ? $itemDetails->SiteData->site_name : '-' }}</td>
-                                                <td>{{ priceFormat($itemDetails->amount) }}</td>
+                                                <td class="text-end wh-num">{{ priceFormat($itemDetails->amount) }}</td>
                                                 <td>{{ $itemDetails->description }}</td>
                                             </tr>
                                         @endforeach
@@ -408,7 +408,7 @@
                                     <th>{{ __('Transaction Id') }}</th>
                                     <th>{{ __('Payment Date') }}</th>
                                     <th>{{ __('Payment Method') }}</th>
-                                    <th>{{ __('Amount') }}</th>
+                                    <th class="text-end">{{ __('Amount') }}</th>
                                     <th>{{ __('Status') }}</th>
                                     <th>{{ __('Notes') }}</th>
                                     @can('delete invoice payment')
@@ -422,7 +422,7 @@
                                         <td>{{ $payment->transaction_id }} </td>
                                         <td>{{ dateFormat($payment->payment_date) }} </td>
                                         <td>{{ \App\Support\PaymentMethodCatalog::displayLabel($payment->payment_type, $invoice->parent_id) }} </td>
-                                        <td>{{ priceFormat($payment->amount) }} </td>
+                                        <td class="text-end wh-num">{{ priceFormat($payment->amount) }} </td>
                                         <td>
                                             @if ($payment->payment_status == 'pending')
                                                 <span

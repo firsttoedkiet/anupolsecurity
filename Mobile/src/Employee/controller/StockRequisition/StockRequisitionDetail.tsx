@@ -35,6 +35,7 @@ import { HttpContext, MainContext } from "@/context/Context";
 import AppLayout from "@/_layout/Applayout";
 import ApplicantSignaturePad from "@/components/leave/ApplicantSignaturePad";
 import { useWarehouseLang } from "@/utils/warehouseI18n";
+import { formatMoney } from "../../../utils/formatMoney";
 
 const getStatusMap = (t: (th: string, en: string) => string): Record<string, { label: string; color: string; bg: string }> => ({
   draft: { label: t("แบบร่าง", "Draft"), color: "#757575", bg: "#e0e0e0" },
@@ -214,20 +215,6 @@ const StockRequisitionDetail = () => {
   const statusConfig = getStatusMap(t);
   const getStatusConfig = (status: string) =>
     statusConfig[status] || { label: status, color: "#757575", bg: "#e0e0e0" };
-
-  const formatCurrency = (v: any): string => {
-    if (v == null || v === "") return "0.00";
-    const num =
-      typeof v === "number"
-        ? v
-        : parseFloat(String(v).replace(/[^\d.-]/g, ""));
-    return isNaN(num)
-      ? "0.00"
-      : num.toLocaleString(undefined, {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        });
-  };
 
   const isDarkLoading = theme.palette.mode === "dark";
 
@@ -560,9 +547,9 @@ const StockRequisitionDetail = () => {
                     {item.size ? ` (${item.size})` : ""}
                   </TableCell>
                   <TableCell align="center" sx={{ fontSize: 13, color: secondaryColor }}>{item.quantity} {item.unit}</TableCell>
-                  <TableCell align="right" sx={{ fontSize: 13, color: secondaryColor }}>฿{formatCurrency(item.unit_price)}</TableCell>
+                  <TableCell align="right" sx={{ fontSize: 13, color: secondaryColor }}>฿{formatMoney(item.unit_price)}</TableCell>
                   <TableCell align="right" sx={{ fontSize: 13, color: labelColor }}>
-                    ฿{formatCurrency(item.total_amount)}
+                    ฿{formatMoney(item.total_amount)}
                   </TableCell>
                 </TableRow>
               ))}
@@ -570,7 +557,7 @@ const StockRequisitionDetail = () => {
           </Table>
           <Box sx={{ p: 1.5, bgcolor: "rgba(44,165,141,0.08)", borderTop: "1px solid", borderColor: "rgba(44,165,141,0.2)" }}>
             <Typography sx={{ fontWeight: 700, fontSize: 14, textAlign: "right", color: labelColor }}>
-              {t("รวมทั้งหมด:", "Grand Total:")} ฿{formatCurrency(detail.total_amount)}
+              {t("รวมทั้งหมด:", "Grand Total:")} ฿{formatMoney(detail.total_amount)}
             </Typography>
           </Box>
         </TableContainer>

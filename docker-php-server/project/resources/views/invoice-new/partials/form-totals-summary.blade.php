@@ -51,10 +51,7 @@
     window.invoiceNewVatRate = {{ (float) config('vat.rate', 0.07) }};
 
     function invoiceNewFmtAmount(n) {
-        return (Math.round(n * 100) / 100).toLocaleString('en-US', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
-        });
+        return AnupolMoney.format(n);
     }
 
     function invoiceNewParseAmount(val) {

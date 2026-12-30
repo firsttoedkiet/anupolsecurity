@@ -123,7 +123,7 @@ use Collective\Html\FormFacade as Form;
                         <div id="amount-field" class="col-md-6">
                             <div class="form-group">
                                 {{ Form::label('amount', __('จำนวนเงิน (บาท)'), ['class' => 'form-label']) }}
-                                {{ Form::number('amount', null, ['class' => 'form-control', 'id' => 'withdraw_money_amount', 'step' => '0.01', 'min' => '0.01', 'placeholder' => __('ระบบเติมให้อัตโนมัติ — แก้ได้เมื่อเป็นยอดตามเพดา')]) }}
+                                {{ Form::number('amount', null, ['data-money-input' => '', 'class' => 'form-control', 'id' => 'withdraw_money_amount', 'step' => '0.01', 'min' => '0.01', 'placeholder' => __('ระบบเติมให้อัตโนมัติ — แก้ได้เมื่อเป็นยอดตามเพดา')]) }}
                                 <small class="text-muted d-block mt-1" id="withdraw_money_amount_hint"></small>
                             </div>
                         </div>

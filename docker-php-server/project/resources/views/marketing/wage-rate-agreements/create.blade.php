@@ -80,7 +80,7 @@
                     </div>
                     <div class="col-md-3">
                         <label class="form-label" for="monthly_rate_per_guard">{{ __('อัตราต่อคน/เดือน (บาท)') }} <span class="text-danger">*</span></label>
-                        <input type="number" name="monthly_rate_per_guard" id="monthly_rate_per_guard" step="0.01" min="0" value="{{ old('monthly_rate_per_guard', 0) }}" class="form-control" required>
+                        <input data-money-input type="number" name="monthly_rate_per_guard" id="monthly_rate_per_guard" step="0.01" min="0" value="{{ old('monthly_rate_per_guard', 0) }}" class="form-control" required>
                     </div>
                     <div class="col-md-3">
                         <label class="form-label" for="shift_info">{{ __('ข้อมูลผลัดงาน') }}</label>

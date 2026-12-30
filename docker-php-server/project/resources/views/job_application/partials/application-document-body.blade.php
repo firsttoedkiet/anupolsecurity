@@ -163,7 +163,7 @@ $historyDocumentEndAtEducation = $historyDocumentEndAtEducation ?? false;
                         <div class="paper-row" style="margin-right: 4cm;">
                             <span class="paper-label">ค่าตอบแทนที่ต้องการ</span>
                             <div class="paper-input fixed-medium">
-                                {{ $application->expected_salary ? number_format($application->expected_salary) : '-' }}</div>
+                                {{ $application->expected_salary ? moneyFormat($application->expected_salary) : '-' }}</div>
                             <span class="paper-label ms-1">บาท/เดือน</span>
                         </div>
                     @endif

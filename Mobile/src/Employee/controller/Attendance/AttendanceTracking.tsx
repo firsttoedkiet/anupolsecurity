@@ -33,6 +33,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import { HttpContext, MainContext } from "@/context/Context";
 import AppLayout from "@/_layout/Applayout";
+import { formatTHB } from "../../../utils/formatMoney";
 
 interface TrackingData {
   not_checked_in: any[];
@@ -489,7 +490,7 @@ const AttendanceTracking = () => {
                           >
                             <Box onClick={() => navigate(`/attendance-management/${item.id}`)} sx={{ flex: 1, minWidth: 0, cursor: "pointer" }}>
                               <Typography sx={{ fontSize: 14, fontWeight: 600, color: labelColor }}>{item.guard_name}</Typography>
-                              <Typography sx={{ fontSize: 13, color: secondaryColor }}>{item.start_time} • ฿{Number(item.late_fine).toLocaleString()} • {item.location}</Typography>
+                              <Typography sx={{ fontSize: 13, color: secondaryColor }}>{item.start_time} • {formatTHB(item.late_fine)} • {item.location}</Typography>
                             </Box>
                             {item.guard_phone && (
                               <IconButton size="small" onClick={() => handleCall(item.guard_phone)} sx={{ color: "#2ca58d", border: "1px solid", borderColor: "#2ca58d" }}>

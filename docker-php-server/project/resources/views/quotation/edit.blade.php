@@ -275,9 +275,9 @@
                                 <td>{!! Form::number('day_shift_count[]', $item->day_shift_count, ['class' => 'form-control form-control-sm', 'min' => 0]) !!}</td>
                                 <td>{!! Form::number('night_shift_count[]', $item->night_shift_count, ['class' => 'form-control form-control-sm', 'min' => 0]) !!}</td>
                                 <td>{!! Form::number('total_count[]', $item->total_count, ['class' => 'form-control form-control-sm', 'readonly' => true]) !!}</td>
-                                <td>{!! Form::number('price_per_person[]', $item->price_per_person, ['class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => 0]) !!}</td>
-                                <td>{!! Form::number('price_per_month[]', $item->price_per_month, ['class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => 0, 'readonly' => true]) !!}</td>
-                                <td>{!! Form::number('cost_per_month[]', $item->cost_per_month, ['class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => 0]) !!}</td>
+                                <td>{!! Form::number('price_per_person[]', $item->price_per_person, ['data-money-input' => '', 'class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => 0]) !!}</td>
+                                <td>{!! Form::number('price_per_month[]', $item->price_per_month, ['data-money-input' => '', 'class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => 0, 'readonly' => true]) !!}</td>
+                                <td>{!! Form::number('cost_per_month[]', $item->cost_per_month, ['data-money-input' => '', 'class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => 0]) !!}</td>
                                 <td><a href="#!" class="text-danger item_remove"><i data-feather="trash-2"></i></a></td>
                             </tr>
                             @empty
@@ -288,9 +288,9 @@
                                 <td>{!! Form::number('day_shift_count[]', 0, ['class' => 'form-control form-control-sm', 'min' => 0]) !!}</td>
                                 <td>{!! Form::number('night_shift_count[]', 0, ['class' => 'form-control form-control-sm', 'min' => 0]) !!}</td>
                                 <td>{!! Form::number('total_count[]', 0, ['class' => 'form-control form-control-sm', 'readonly' => true]) !!}</td>
-                                <td>{!! Form::number('price_per_person[]', 0, ['class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => 0]) !!}</td>
-                                <td>{!! Form::number('price_per_month[]', 0, ['class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => 0, 'readonly' => true]) !!}</td>
-                                <td>{!! Form::number('cost_per_month[]', null, ['class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => 0, 'placeholder' => __('เว้นว่าง')]) !!}</td>
+                                <td>{!! Form::number('price_per_person[]', 0, ['data-money-input' => '', 'class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => 0]) !!}</td>
+                                <td>{!! Form::number('price_per_month[]', 0, ['data-money-input' => '', 'class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => 0, 'readonly' => true]) !!}</td>
+                                <td>{!! Form::number('cost_per_month[]', null, ['data-money-input' => '', 'class' => 'form-control form-control-sm', 'step' => '0.01', 'min' => 0, 'placeholder' => __('เว้นว่าง')]) !!}</td>
                                 <td><a href="#!" class="text-danger item_remove"><i data-feather="trash-2"></i></a></td>
                             </tr>
                             @endforelse

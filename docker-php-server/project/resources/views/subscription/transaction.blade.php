@@ -39,7 +39,7 @@
                                 <td>{{!empty($transaction->users)?$transaction->users->name:''}}</td>
                                 <td>{{dateFormat($transaction->created_at)}}</td>
                                 <td>{{!empty($transaction->subscriptions)?$transaction->subscriptions->title:'-'}}</td>
-                                <td>{{$settings['CURRENCY_SYMBOL'].$transaction->amount}}</td>
+                                <td>{{settingPriceFormat($settings, $transaction->amount)}}</td>
                                 <td>{{$transaction->payment_type}}</td>
                                 <td>
                                     @if($transaction->payment_status=='Pending')

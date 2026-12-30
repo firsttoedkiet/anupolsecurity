@@ -99,7 +99,7 @@
                                         </td>
                                         <td><input type="text" name="items[{{ $idx }}][unit]" class="form-control" value="{{ $item->unit }}" style="width:80px" required></td>
                                         <td><input type="number" name="items[{{ $idx }}][quantity]" class="form-control qty-input" min="1" step="1" value="{{ (int) $item->quantity }}" required style="width:90px"></td>
-                                        <td><input type="number" name="items[{{ $idx }}][unit_price]" class="form-control price-input" min="0" step="0.01" value="{{ $item->unit_price }}" required style="width:100px"></td>
+                                        <td><input data-money-input type="number" name="items[{{ $idx }}][unit_price]" class="form-control price-input" min="0" step="0.01" value="{{ $item->unit_price }}" required style="width:100px"></td>
                                         <td class="row-total text-end wh-num">{{ number_format($item->quantity * $item->unit_price, 2) }}</td>
                                         <td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td>
                                     </tr>
@@ -225,9 +225,9 @@
                 var vatOn = $('#po_is_vat').is(':checked');
                 var vat = vatOn ? Math.round(sub * poVatRate * 100) / 100 : 0;
                 var net = Math.round((sub + vat) * 100) / 100;
-                $('#po-subtotal').text(sub.toFixed(2));
-                $('#po-vat-amt').text(vat.toFixed(2));
-                $('#po-net').text(net.toFixed(2));
+                $('#po-subtotal').text(AnupolMoney.format(sub));
+                $('#po-vat-amt').text(AnupolMoney.format(vat));
+                $('#po-net').text(AnupolMoney.format(net));
                 $('#po-vat-row').toggleClass('d-none', !vatOn);
             }
             function fetchVendorItemPrice($row) {
@@ -291,7 +291,7 @@
                         }
                         var html = '<table class="table table-sm table-bordered mb-0"><thead><tr><th>{{ __('ผู้ขาย') }}</th><th class="text-end">{{ __('ราคาต่ำสุด') }}</th><th class="text-end">{{ __('ราคาล่าสุด') }}</th><th>{{ __('สั่งซื้อล่าสุด') }}</th></tr></thead><tbody>';
                         rows.forEach(function (v) {
-                            html += '<tr><td>' + v.vendor_name + '</td><td class="text-end">' + Number(v.lowest_price).toFixed(2) + '</td><td class="text-end">' + Number(v.latest_price).toFixed(2) + '</td><td>' + (v.last_order_date || '-') + '</td></tr>';
+                            html += '<tr><td>' + v.vendor_name + '</td><td class="text-end">' + AnupolMoney.format(v.lowest_price) + '</td><td class="text-end">' + AnupolMoney.format(v.latest_price) + '</td><td>' + (v.last_order_date || '-') + '</td></tr>';
                         });
                         html += '</tbody></table>';
                         $('#priceCompareBody').html(html);
@@ -303,7 +303,7 @@
             function updateRow($row) {
                 var qty = parseFloat($row.find('.qty-input').val()) || 0;
                 var price = parseFloat($row.find('.price-input').val()) || 0;
-                $row.find('.row-total').text((qty * price).toFixed(2));
+                $row.find('.row-total').text(AnupolMoney.format(qty * price));
                 recalcPoTotals();
             }
             $(document).on('change input', '.qty-input, .price-input', function(){ updateRow($(this).closest('tr')); });
@@ -320,7 +320,7 @@
                 html += '</div></td>';
                 html += '<td><input type="text" name="items['+rowIdx+'][unit]" class="form-control" value="'+defaultUnit+'" style="width:80px" required></td>';
                 html += '<td><input type="number" name="items['+rowIdx+'][quantity]" class="form-control qty-input" min="1" step="1" value="1" required style="width:90px"></td>';
-                html += '<td><input type="number" name="items['+rowIdx+'][unit_price]" class="form-control price-input" min="0" step="0.01" value="0" required style="width:100px"></td>';
+                html += '<td><input data-money-input type="number" name="items['+rowIdx+'][unit_price]" class="form-control price-input" min="0" step="0.01" value="0" required style="width:100px"></td>';
                 html += '<td class="row-total text-end wh-num">0.00</td>';
                 html += '<td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td></tr>';
                 var $newRow = $(html);

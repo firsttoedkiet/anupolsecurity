@@ -266,8 +266,8 @@
                 if (canManageStock) {
                     $row.find('.stock-qty').text($opt.val() ? stockQty : '-');
                 }
-                $row.find('.selling-price').text(sellPrice.toFixed(2));
-                $row.find('.row-total').text((qty * sellPrice).toFixed(2));
+                $row.find('.selling-price').text(AnupolMoney.format(sellPrice));
+                $row.find('.row-total').text(AnupolMoney.format(qty * sellPrice));
             }
             function applyWarehouseFilterToItemSelects() {
                 var wh = $('#warehouse-id').val();

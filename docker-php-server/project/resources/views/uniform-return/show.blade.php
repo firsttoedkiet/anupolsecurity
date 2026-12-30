@@ -241,7 +241,7 @@
                                     @csrf
                                     <div class="mb-3">
                                         <label for="approve_refund_amount" class="form-label">{{ __('ราคารับซื้อคืน (บาท)') }}</label>
-                                        <input type="number" step="0.01" min="0" class="form-control wh-num" id="approve_refund_amount" name="refund_amount" value="{{ old('refund_amount', $uniformReturn->refund_amount) }}" required>
+                                        <input data-money-input type="number" step="0.01" min="0" class="form-control wh-num" id="approve_refund_amount" name="refund_amount" value="{{ old('refund_amount', $uniformReturn->refund_amount) }}" required>
                                         <small class="text-muted">{{ __('ถ้าเปลี่ยนราคา ระบบจะให้พนักงานตกลงใหม่ก่อนอนุมัติ') }}</small>
                                     </div>
                                     @include('warehouse.partials.my-signature-bar')
@@ -462,7 +462,7 @@
                                             </div>
                                             <div class="col-md-6">
                                                 <label for="finance_paid_amount" class="form-label">{{ __('ยอดที่จ่ายจริง') }}</label>
-                                                <input type="number" class="form-control wh-num" id="finance_paid_amount" name="finance_paid_amount" step="0.01" min="0" value="{{ old('finance_paid_amount') }}" placeholder="{{ number_format((float) $uniformReturn->credit_amount, 2) }}">
+                                                <input data-money-input type="number" class="form-control wh-num" id="finance_paid_amount" name="finance_paid_amount" step="0.01" min="0" value="{{ old('finance_paid_amount') }}" placeholder="{{ number_format((float) $uniformReturn->credit_amount, 2) }}">
                                             </div>
                                             <div class="col-md-6">
                                                 <label for="finance_payment_proof" class="form-label">{{ __('หลักฐานการจ่ายเงิน') }}</label>
@@ -573,7 +573,7 @@
                                     </div>
                                     <div class="col-md-4">
                                         <label for="corr_actual_paid" class="form-label">{{ __('ยอดที่จ่ายจริง') }} <span class="text-danger">*</span></label>
-                                        <input type="number" step="0.01" min="0" name="actual_paid_amount" id="corr_actual_paid" class="form-control wh-num" required>
+                                        <input data-money-input type="number" step="0.01" min="0" name="actual_paid_amount" id="corr_actual_paid" class="form-control wh-num" required>
                                     </div>
                                     <div class="col-md-4">
                                         <label for="corr_actual_payee" class="form-label">{{ __('ชื่อผู้รับเงินจริง (บังคับเมื่อจ่ายผิดคน)') }}</label>

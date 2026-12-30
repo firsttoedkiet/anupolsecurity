@@ -117,7 +117,7 @@
                                         <td><input type="number" name="items[{{ $idx }}][received_quantity]" class="form-control qty-input" min="0" step="1" value="{{ (int) $item->received_quantity }}" required style="width:90px"></td>
                                         <td><input type="number" name="items[{{ $idx }}][claim_qty]" class="form-control" min="0" step="1" value="{{ $item->claim_qty ?? 0 }}" style="width:75px"></td>
                                         <td><input type="number" name="items[{{ $idx }}][quarantine_qty]" class="form-control" min="0" step="1" value="{{ $item->quarantine_qty ?? 0 }}" style="width:75px"></td>
-                                        <td><input type="number" name="items[{{ $idx }}][unit_price]" class="form-control price-input" min="0" step="0.01" value="{{ $item->unit_price }}" style="width:100px"></td>
+                                        <td><input data-money-input type="number" name="items[{{ $idx }}][unit_price]" class="form-control price-input" min="0" step="0.01" value="{{ $item->unit_price }}" style="width:100px"></td>
                                         <td class="row-total">{{ number_format($item->received_quantity * $item->unit_price, 2) }}</td>
                                         <td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td>
                                     </tr>
@@ -160,7 +160,7 @@
             function updateRow($row) {
                 var qty = parseFloat($row.find('.qty-input').val()) || 0;
                 var price = parseFloat($row.find('.price-input').val()) || 0;
-                $row.find('.row-total').text((qty * price).toFixed(2));
+                $row.find('.row-total').text(AnupolMoney.format(qty * price));
             }
             $(document).on('change input', '.qty-input, .price-input', function(){ updateRow($(this).closest('tr')); });
 
@@ -174,7 +174,7 @@
                 html += '<td><input type="number" name="items['+rowIdx+'][received_quantity]" class="form-control qty-input" min="0" step="1" value="1" required style="width:90px"></td>';
                 html += '<td><input type="number" name="items['+rowIdx+'][claim_qty]" class="form-control" min="0" step="1" value="0" style="width:75px"></td>';
                 html += '<td><input type="number" name="items['+rowIdx+'][quarantine_qty]" class="form-control" min="0" step="1" value="0" style="width:75px"></td>';
-                html += '<td><input type="number" name="items['+rowIdx+'][unit_price]" class="form-control price-input" min="0" step="0.01" value="0" style="width:100px"></td>';
+                html += '<td><input data-money-input type="number" name="items['+rowIdx+'][unit_price]" class="form-control price-input" min="0" step="0.01" value="0" style="width:100px"></td>';
                 html += '<td class="row-total">0.00</td>';
                 html += '<td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td></tr>';
                 $('#items-tbody').append(html);

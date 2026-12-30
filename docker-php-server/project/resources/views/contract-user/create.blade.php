@@ -65,7 +65,7 @@
                         </div>
                         <div class="form-group col-md-12">
                             {{ Form::label('hourly_rate', __('Hourly Rate (Baht/8hrs)'), ['class' => 'form-label']) }}
-                            {{ Form::number('hourly_rate', old('hourly_rate'), ['class' => 'form-control', 'step' => '0.01', 'min' => '0', 'required' => 'required', 'placeholder' => '0']) }}
+                            {{ Form::number('hourly_rate', old('hourly_rate'), ['data-money-input' => '', 'class' => 'form-control', 'step' => '0.01', 'min' => '0', 'required' => 'required', 'placeholder' => '0']) }}
                             <small class="text-muted" id="hourly_rate_text">{{ __('Amount in Words') }}: -</small>
                         </div>
                     </div>

@@ -89,7 +89,7 @@ use Collective\Html\FormFacade as Form;
                         </div>
                         <div class="form-group col-md-4">
                             {{ Form::label('amount', __('ค่าเสียหายที่ต้องรับผิดชอบเป็นเงิน'), ['class' => 'form-label']) }}
-                            {{ Form::number('amount', old('amount', $record->amount), ['class' => 'form-control', 'id' => 'amount', 'required' => 'required', 'min' => 0, 'step' => '0.01']) }}
+                            {{ Form::number('amount', old('amount', $record->amount), ['data-money-input' => '', 'class' => 'form-control', 'id' => 'amount', 'required' => 'required', 'min' => 0, 'step' => '0.01']) }}
                             <small class="text-muted" id="amount_text">{{ __('Amount in Words') }}: <span id="amount_words">{{ bahtText($record->amount ?? 0) }}</span></small>
                         </div>
                     </div>
@@ -120,7 +120,7 @@ use Collective\Html\FormFacade as Form;
                                 <tr class="installment-row">
                                     <td class="text-center align-middle installment-no">{{ $idx + 1 }}</td>
                                     <td><input type="text" name="installments[{{ $idx }}][installment_date]" value="{{ $row['installment_date'] ?? '' }}" class="form-control form-control-sm installment-date" readonly></td>
-                                    <td><input type="number" name="installments[{{ $idx }}][amount]" value="{{ $row['amount'] ?? '' }}" class="form-control form-control-sm" min="0" step="0.01" placeholder="0.00"></td>
+                                    <td><input data-money-input type="number" name="installments[{{ $idx }}][amount]" value="{{ $row['amount'] ?? '' }}" class="form-control form-control-sm" min="0" step="0.01" placeholder="0.00"></td>
                                     <td class="align-middle"><button type="button" class="btn btn-outline-danger btn-sm installment-remove" title="{{ __('Remove') }}"><i class="ti ti-trash"></i></button></td>
                                 </tr>
                                 @endforeach
@@ -215,7 +215,7 @@ $(function() {
 
     function addInstallmentRow() {
         var idx = $('.installment-row').length;
-        var $row = $('<tr class="installment-row"><td class="text-center align-middle installment-no">' + (idx + 1) + '</td><td><input type="text" name="installments[' + idx + '][installment_date]" class="form-control form-control-sm installment-date" readonly></td><td><input type="number" name="installments[' + idx + '][amount]" class="form-control form-control-sm" min="0" step="0.01" placeholder="0.00"></td><td class="align-middle"><button type="button" class="btn btn-outline-danger btn-sm installment-remove" title="{{ __("Remove") }}"><i class="ti ti-trash"></i></button></td></tr>');
+        var $row = $('<tr class="installment-row"><td class="text-center align-middle installment-no">' + (idx + 1) + '</td><td><input type="text" name="installments[' + idx + '][installment_date]" class="form-control form-control-sm installment-date" readonly></td><td><input data-money-input type="number" name="installments[' + idx + '][amount]" class="form-control form-control-sm" min="0" step="0.01" placeholder="0.00"></td><td class="align-middle"><button type="button" class="btn btn-outline-danger btn-sm installment-remove" title="{{ __("Remove") }}"><i class="ti ti-trash"></i></button></td></tr>');
         $('.installments-tbody').append($row);
         $row.find('.installment-date').flatpickr({ dateFormat: 'Y-m-d', locale: 'th', allowInput: false });
         updateInstallmentNumbers();

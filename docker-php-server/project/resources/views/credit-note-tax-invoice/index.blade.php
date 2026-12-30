@@ -59,7 +59,7 @@
                                     <th>{{ __('Customer') }}</th>
                                     <th>{{ __('Receipt Date') }}</th>
                                     <th>{{ __('Status') }}</th>
-                                    <th>{{ __('Amount') }}</th>
+                                    <th class="text-end">{{ __('Amount') }}</th>
                                     @if (Gate::check('edit credit note tax invoice') || Gate::check('delete credit note tax invoice') || Gate::check('show credit note tax invoice') || Gate::check('create credit note tax invoice'))
                                         <th>{{ __('Action') }}</th>
                                     @endif
@@ -78,7 +78,7 @@
                                                 {{ \App\Models\CreditNoteTaxInvoice::$statuses[$status] ?? $status }}
                                             </span>
                                         </td>
-                                        <td>{{ priceFormat(number_format($totals['total_amount'], 2)) }}</td>
+                                        <td class="text-end wh-num">{{ priceFormat(number_format($totals['total_amount'], 2)) }}</td>
                                         @if (Gate::check('edit credit note tax invoice') || Gate::check('delete credit note tax invoice') || Gate::check('show credit note tax invoice') || Gate::check('create credit note tax invoice'))
                                             <td>
                                                 <div class="cart-action">

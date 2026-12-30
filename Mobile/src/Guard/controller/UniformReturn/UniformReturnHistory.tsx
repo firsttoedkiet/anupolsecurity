@@ -13,6 +13,7 @@ import { useNavigate } from "react-router-dom";
 import { HttpContext, MainContext } from "@/context/Context";
 import AppLayout from "@/_layout/Applayout";
 import { useWarehouseLang } from "@/utils/warehouseI18n";
+import { formatMoney } from "../../../utils/formatMoney";
 
 interface UniformReturnRow {
   id: number;
@@ -134,7 +135,7 @@ const UniformReturnHistory = () => {
                 </Typography>
                 {row.refund_amount > 0 && (
                   <Typography variant="body2" fontWeight={600} color="primary">
-                    {row.refund_amount.toLocaleString(undefined, { minimumFractionDigits: 2 })} {t("บาท", "THB")}
+                    {formatMoney(row.refund_amount)} {t("บาท", "THB")}
                   </Typography>
                 )}
               </Box>

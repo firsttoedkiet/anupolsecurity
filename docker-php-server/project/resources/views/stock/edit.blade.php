@@ -37,16 +37,16 @@
         @if ($canViewCost ?? false)
             <div class="form-group col-md-6">
                 {{ Form::label('unit_price', __('ราคาต้นทุนต่อหน่วย'), ['class' => 'form-label']) }}
-                {{ Form::number('unit_price', null, ['class' => 'form-control', 'min' => 0, 'step' => '0.01']) }}
+                {{ Form::number('unit_price', null, ['data-money-input' => '', 'class' => 'form-control', 'min' => 0, 'step' => '0.01']) }}
             </div>
         @endif
         <div class="form-group col-md-6">
             {{ Form::label('selling_price', __('ราคาขาย'), ['class' => 'form-label']) }}
-            {{ Form::number('selling_price', null, ['class' => 'form-control', 'min' => 0, 'step' => '0.01']) }}
+            {{ Form::number('selling_price', null, ['data-money-input' => '', 'class' => 'form-control', 'min' => 0, 'step' => '0.01']) }}
         </div>
         <div class="form-group col-md-6">
             {{ Form::label('guard_deduct_price', __('ราคาหักค่าชุดพนักงาน'), ['class' => 'form-label']) }}
-            {{ Form::number('guard_deduct_price', null, ['class' => 'form-control', 'min' => 0, 'step' => '0.01']) }}
+            {{ Form::number('guard_deduct_price', null, ['data-money-input' => '', 'class' => 'form-control', 'min' => 0, 'step' => '0.01']) }}
         </div>
         <div class="form-group col-md-6">
             {{ Form::label('min_stock', __('จำนวนขั้นต่ำ (Min Stock)'), ['class' => 'form-label']) }}

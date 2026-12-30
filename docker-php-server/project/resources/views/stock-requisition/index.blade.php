@@ -108,7 +108,7 @@
                                     <th>{{ __('วัตถุประสงค์') }}</th>
                                     <th>{{ __('คลัง') }}</th>
                                     <th>{{ __('จำนวนรายการ') }}</th>
-                                    <th>{{ __('รวมเงิน') }}</th>
+                                    <th class="text-end">{{ __('รวมเงิน') }}</th>
                                     <th>{{ __('สถานะ') }}</th>
                                     <th>{{ __('การหักจากเงินเดือน') }}</th>
                                     <th>{{ __('วันเบิก') }}</th>
@@ -123,7 +123,7 @@
                                         <td>{{ __(\App\Models\StockRequisition::$purposes[$r->purpose] ?? $r->purpose) }}</td>
                                         <td>{{ $r->warehouse?->name ?? '-' }}</td>
                                         <td>{{ $r->items->count() }}</td>
-                                        <td>{{ priceFormat($r->total_amount) }}</td>
+                                        <td class="text-end wh-num">{{ priceFormat($r->total_amount) }}</td>
                                         <td><span class="badge bg-{{ $r->status === 'completed' ? 'success' : ($r->status === 'draft' ? 'secondary' : 'primary') }}">{{ $r->statusLabel() }}</span></td>
                                         <td>
                                             @php

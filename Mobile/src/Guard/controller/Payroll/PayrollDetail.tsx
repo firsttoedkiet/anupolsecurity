@@ -26,6 +26,7 @@ import {
 import { useNavigate, useParams } from "react-router-dom";
 import { HttpContext, MainContext } from "@/context/Context";
 import AppLayout from "@/_layout/Applayout";
+import { formatMoney } from "../../../utils/formatMoney";
 
 const PayrollDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -92,16 +93,10 @@ const PayrollDetail = () => {
     (detail.withheld_tax ?? 0) > 0 ||
     (detail.social_security ?? 0) > 0;
 
-  const formatCurrency = (v: any): string => {
-    if (v == null || v === '') return '0.00';
-    const num = typeof v === 'number' ? v : parseFloat(String(v).replace(/[^\d.-]/g, ''));
-    return isNaN(num) ? '0.00' : num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  };
-
   const formatAmtDash = (v: number | null | undefined, isDayUnit?: boolean): string => {
     if (v == null || v === undefined || (typeof v === "number" && Math.abs(v) < 0.00001)) return "—";
     if (isDayUnit) return Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    return `฿${formatCurrency(v)}`;
+    return `฿${formatMoney(v)}`;
   };
 
   const thaiSlip = detail.thai_slip as
@@ -265,7 +260,7 @@ const PayrollDetail = () => {
                 }}
               >
                 <Typography component="span" sx={{ fontSize: 24, fontWeight: 600, mr: 0.5, opacity: 0.9 }}>฿</Typography>
-                {Number(detail.total_salary).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                {formatMoney(detail.total_salary)}
               </Typography>
             </Box>
           </Box>
@@ -295,7 +290,7 @@ const PayrollDetail = () => {
                       label="ค่าแรง / วัน"
                       value={
                         thaiSlip.employee.pay_per_day != null && thaiSlip.employee.pay_per_day > 0
-                          ? `${formatCurrency(thaiSlip.employee.pay_per_day)} วัน`
+                          ? `${formatMoney(thaiSlip.employee.pay_per_day)} วัน`
                           : "—"
                       }
                     />
@@ -303,7 +298,7 @@ const PayrollDetail = () => {
                       label="โอที / วัน"
                       value={
                         thaiSlip.employee.ot_pay_per_day != null && thaiSlip.employee.ot_pay_per_day > 0
-                          ? `${formatCurrency(thaiSlip.employee.ot_pay_per_day)} วัน`
+                          ? `${formatMoney(thaiSlip.employee.ot_pay_per_day)} วัน`
                           : "—"
                       }
                     />
@@ -348,7 +343,7 @@ const PayrollDetail = () => {
                                     {ln.type_label != null && String(ln.type_label)}
                                     {ln.document_no != null ? `${ln.document_no} · ` : ""}
                                     {ln.requisition_no != null ? `${ln.requisition_no} · ` : ""}
-                                    {ln.amount != null ? `฿${formatCurrency(ln.amount)}` : ""}
+                                    {ln.amount != null ? `฿${formatMoney(ln.amount)}` : ""}
                                   </Typography>
                                 ))}
                               </Box>
@@ -371,7 +366,7 @@ const PayrollDetail = () => {
                     <Divider sx={{ borderStyle: "dashed", my: 2, borderColor: "rgba(44,165,141,0.25)" }} />
                     <Row label="รวมรายได้" value={formatAmtDash(thaiSlip.summary.sum_income)} valueColor="#2ca58d" />
                     <Row label="รวมรายการหัก" value={formatAmtDash(thaiSlip.summary.sum_deduction)} valueColor="#dc2626" />
-                    <Row label="เงินได้สุทธิ (Net)" value={`฿${formatCurrency(thaiSlip.summary.net_salary)}`} valueColor="#2ca58d" />
+                    <Row label="เงินได้สุทธิ (Net)" value={`฿${formatMoney(thaiSlip.summary.net_salary)}`} valueColor="#2ca58d" />
 
                     <Typography sx={{ fontWeight: 700, fontSize: 13, color: textPrimary, mt: 2, mb: 1 }}>ยอดสะสม (YTD)</Typography>
                     <Row label="เงินได้สะสม" value={formatAmtDash(thaiSlip.ytd.income)} />
@@ -448,7 +443,7 @@ const PayrollDetail = () => {
                     )}
                   <Row icon={<Schedule sx={{ fontSize: 18 }} />} label="จำนวนแรง" value={formatRang(detail.total_minutes ?? 0)} />
                   <Row icon={<Schedule sx={{ fontSize: 18 }} />} label="จำนวนแรง OT" value={formatRang(detail.total_ot_minutes ?? 0)} />
-                  <Row icon={<MonetizationOnOutlined sx={{ fontSize: 18 }}/>} label="อัตราค่าจ้าง/ชั่วโมง" value={`฿${formatCurrency(detail.pay_per_hour)}`} />
+                  <Row icon={<MonetizationOnOutlined sx={{ fontSize: 18 }}/>} label="อัตราค่าจ้าง/ชั่วโมง" value={`฿${formatMoney(detail.pay_per_hour)}`} />
                 </SectionCard>
               </Box>
             </Grow>
@@ -463,7 +458,7 @@ const PayrollDetail = () => {
                     {detail.gross_salary && (
                       <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", py: 1.5, borderBottom: "1px dashed", borderColor: "rgba(44,165,141,0.15)", mb: 1 }}>
                         <Typography sx={{ fontSize: 13.5, color: textSecondary, fontWeight: 500 }}>เงินเดือนก่อนหัก</Typography>
-                        <Typography sx={{ fontSize: 14, fontWeight: 600, color: textPrimary }}>฿{formatCurrency(detail.gross_salary)}</Typography>
+                        <Typography sx={{ fontSize: 14, fontWeight: 600, color: textPrimary }}>฿{formatMoney(detail.gross_salary)}</Typography>
                       </Box>
                     )}
                     {detail.total_ot_minutes > 0 && (
@@ -476,7 +471,7 @@ const PayrollDetail = () => {
                             <Typography sx={{ fontSize: 14, color: textPrimary, fontWeight: 500 }}>ค่าล่วงเวลา (OT)</Typography>
                           </Box>
                           <Box sx={{ textAlign: "right" }}>
-                            <Typography sx={{ fontSize: 14, fontWeight: 700, color: "#2ca58d" }}>+ ฿{formatCurrency(detail.ot_pay)}</Typography>
+                            <Typography sx={{ fontSize: 14, fontWeight: 700, color: "#2ca58d" }}>+ ฿{formatMoney(detail.ot_pay)}</Typography>
                             <Typography sx={{ fontSize: 12, color: textSecondary }}>{formatRang(detail.total_ot_minutes ?? 0)}</Typography>
                           </Box>
                         </Box>
@@ -492,7 +487,7 @@ const PayrollDetail = () => {
                             <Typography sx={{ fontSize: 14, color: textPrimary, fontWeight: 500 }}>หักค่ามาสาย</Typography>
                           </Box>
                           <Box sx={{ textAlign: "right" }}>
-                            <Typography sx={{ fontSize: 14, fontWeight: 700, color: "#dc2626" }}>- ฿{formatCurrency(detail.late_fine)}</Typography>
+                            <Typography sx={{ fontSize: 14, fontWeight: 700, color: "#dc2626" }}>- ฿{formatMoney(detail.late_fine)}</Typography>
                           </Box>
                       </Box>
                     )}
@@ -505,7 +500,7 @@ const PayrollDetail = () => {
                           <Typography sx={{ fontSize: 14, color: textPrimary, fontWeight: 500 }}>ประกันสังคม</Typography>
                         </Box>
                         <Box sx={{ textAlign: "right" }}>
-                          <Typography sx={{ fontSize: 14, fontWeight: 700, color: "#dc2626" }}>- ฿{formatCurrency(detail.social_security)}</Typography>
+                          <Typography sx={{ fontSize: 14, fontWeight: 700, color: "#dc2626" }}>- ฿{formatMoney(detail.social_security)}</Typography>
                         </Box>
                       </Box>
                     )}
@@ -518,7 +513,7 @@ const PayrollDetail = () => {
                             <Typography sx={{ fontSize: 14, color: textPrimary, fontWeight: 500 }}>ภาษีหัก ณ ที่จ่าย</Typography>
                         </Box>
                         <Box sx={{ textAlign: "right" }}>
-                          <Typography sx={{ fontSize: 14, fontWeight: 700, color: "#dc2626" }}>- ฿{formatCurrency(detail.withheld_tax)}</Typography>
+                          <Typography sx={{ fontSize: 14, fontWeight: 700, color: "#dc2626" }}>- ฿{formatMoney(detail.withheld_tax)}</Typography>
                         </Box>
                       </Box>
                     )}
@@ -546,7 +541,7 @@ const PayrollDetail = () => {
                             </Box>
                           </Box>
                           <Box sx={{ textAlign: "right" }}>
-                            <Typography sx={{ fontSize: 14, fontWeight: 700, color: "#dc2626" }}>- ฿{formatCurrency(w.amount)}</Typography>
+                            <Typography sx={{ fontSize: 14, fontWeight: 700, color: "#dc2626" }}>- ฿{formatMoney(w.amount)}</Typography>
                           </Box>
                         </Box>
                       ))}
@@ -574,7 +569,7 @@ const PayrollDetail = () => {
                             </Box>
                           </Box>
                           <Box sx={{ textAlign: "right" }}>
-                            <Typography sx={{ fontSize: 14, fontWeight: 700, color: "#dc2626" }}>- ฿{formatCurrency(item.amount)}</Typography>
+                            <Typography sx={{ fontSize: 14, fontWeight: 700, color: "#dc2626" }}>- ฿{formatMoney(item.amount)}</Typography>
                           </Box>
                         </Box>
                       ))}
@@ -602,7 +597,7 @@ const PayrollDetail = () => {
                             </Box>
                           </Box>
                           <Box sx={{ textAlign: "right" }}>
-                            <Typography sx={{ fontSize: 14, fontWeight: 700, color: "#dc2626" }}>- ฿{formatCurrency(sr.amount)}</Typography>
+                            <Typography sx={{ fontSize: 14, fontWeight: 700, color: "#dc2626" }}>- ฿{formatMoney(sr.amount)}</Typography>
                           </Box>
                         </Box>
                       ))}

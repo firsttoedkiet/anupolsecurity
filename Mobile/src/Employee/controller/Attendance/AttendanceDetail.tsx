@@ -19,6 +19,7 @@ import {
 import { useNavigate, useParams } from "react-router-dom";
 import { HttpContext, MainContext } from "@/context/Context";
 import AppLayout from "@/_layout/Applayout";
+import { formatTHB } from "../../../utils/formatMoney";
 
 const AttendanceDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -190,7 +191,7 @@ const AttendanceDetail = () => {
             <Row label="ลูกค้า" value={detail.client_name} icon={<Person sx={{ fontSize: 18 }} />} />
             <Row label="สถานที่" value={detail.location} icon={<Place sx={{ fontSize: 18 }} />} />
             {detail.late_fine > 0 && (
-              <Row label="ค่าปรับมาสาย" value={`฿${Number(detail.late_fine).toLocaleString("th-TH", { minimumFractionDigits: 2 })}`} />
+              <Row label="ค่าปรับมาสาย" value={formatTHB(detail.late_fine)} />
             )}
             {detail.notes && detail.notes !== "-" && (
               <Box sx={{ pt: 1.5 }}>

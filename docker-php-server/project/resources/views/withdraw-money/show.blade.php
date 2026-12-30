@@ -65,7 +65,7 @@
                                 </tr>
                                 <tr>
                                     <th>{{ __('จำนวนเงิน') }}</th>
-                                    <td>{{ priceFormat($withdrawal->amount) }}</td>
+                                    <td class="text-end wh-num">{{ priceFormat($withdrawal->amount) }}</td>
                                 </tr>
                                 <tr>
                                     <th>{{ __('สถานะ') }}</th>

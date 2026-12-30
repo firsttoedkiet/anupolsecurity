@@ -38,6 +38,7 @@ import AppLayout from "@/_layout/Applayout";
 import { useNavigate } from "react-router-dom";
 import { useContext, useState, useEffect, useCallback } from "react";
 import { HttpContext } from "@/context/Context";
+import { formatTHB } from "../../../utils/formatMoney";
 
 interface ApplicationItem {
   id: number;
@@ -262,12 +263,7 @@ const JobApplication = () => {
     if (!val) return "-";
     const num = parseFloat(val);
     if (isNaN(num)) return val;
-    return new Intl.NumberFormat("th-TH", {
-      style: "currency",
-      currency: "THB",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(num);
+    return formatTHB(num);
   };
 
   const getStatusChip = (status: string) => {

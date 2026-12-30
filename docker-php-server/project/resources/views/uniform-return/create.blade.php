@@ -79,7 +79,7 @@
                             </div>
                             <div class="col-md-4">
                                 <label for="original_price" class="form-label">{{ __('ราคาเต็มตั้งต้น (อ้างอิง)') }}</label>
-                                <input type="number" step="0.01" min="0" id="original_price" name="original_price" class="form-control" value="{{ old('original_price', $buybackRequest?->original_price) }}">
+                                <input data-money-input type="number" step="0.01" min="0" id="original_price" name="original_price" class="form-control" value="{{ old('original_price', $buybackRequest?->original_price) }}">
                                 <small class="text-muted">{{ __('เว้นว่างเพื่อใช้ราคาหักค่าชุด') }}</small>
                             </div>
                             <div class="col-md-4">
@@ -91,12 +91,12 @@
                             </div>
                             <div class="col-md-4" id="refundAmountWrap">
                                 <label for="refund_amount" class="form-label">{{ __('ราคาที่เสนอรับซื้อคืน (บาท)') }} <span class="text-danger">*</span></label>
-                                <input type="number" step="0.01" min="0" id="refund_amount" name="refund_amount" class="form-control" value="{{ old('refund_amount', (float) ($buybackRequest?->refund_amount ?? 0) > 0 ? $buybackRequest->refund_amount : '') }}" required>
+                                <input data-money-input type="number" step="0.01" min="0" id="refund_amount" name="refund_amount" class="form-control" value="{{ old('refund_amount', (float) ($buybackRequest?->refund_amount ?? 0) > 0 ? $buybackRequest->refund_amount : '') }}" required>
                                 <small class="text-muted">{{ __('ราคารวมทุกชิ้นที่คืน') }}</small>
                             </div>
                             <div class="col-md-4" id="repairCostWrap">
                                 <label for="repair_cost" class="form-label">{{ __('ต้นทุนซ่อม/ทำความสะอาด (ถ้ามี)') }}</label>
-                                <input type="number" step="0.01" min="0" id="repair_cost" name="repair_cost" class="form-control" value="{{ old('repair_cost', 0) }}">
+                                <input data-money-input type="number" step="0.01" min="0" id="repair_cost" name="repair_cost" class="form-control" value="{{ old('repair_cost', 0) }}">
                             </div>
                             <div class="col-md-6" id="rejectionReasonWrap" style="display:none;">
                                 <label for="rejection_reason" class="form-label">{{ __('เหตุผลไม่รับซื้อคืน') }} <span class="text-danger">*</span></label>
@@ -174,7 +174,7 @@
                         const btn = document.createElement('button');
                         btn.type = 'button';
                         btn.className = 'wh-history-chip';
-                        btn.textContent = `${r.requisition_no} • ${r.item_name} (${Number(r.original_price).toLocaleString()} ${bahtLabel})`;
+                        btn.textContent = `${r.requisition_no} • ${r.item_name} (${AnupolMoney.format(r.original_price)} ${bahtLabel})`;
                         btn.addEventListener('click', () => {
                             list.querySelectorAll('.wh-history-chip').forEach(el => el.classList.remove('is-selected'));
                             btn.classList.add('is-selected');

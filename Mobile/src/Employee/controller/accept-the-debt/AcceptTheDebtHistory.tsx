@@ -26,6 +26,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import { HttpContext, MainContext } from "@/context/Context";
 import AppLayout from "@/_layout/Applayout";
+import { formatMoney } from "../../../utils/formatMoney";
 
 interface AcceptTheDebtItem {
   id: number;
@@ -102,11 +103,6 @@ const AcceptTheDebtHistory = () => {
     if (pagination.current_page < pagination.total_pages) {
       fetchList(pagination.current_page + 1, statusFilter, true);
     }
-  };
-
-  const formatCurrency = (v: number | null | undefined): string => {
-    if (v == null) return "0.00";
-    return Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   };
 
   const isDark = theme.palette.mode === "dark";
@@ -394,7 +390,7 @@ const AcceptTheDebtHistory = () => {
                             }}
                           >
                             <Box component="span" sx={{ fontSize: 13, fontWeight: 600, mr: 1, opacity: 0.8 }}>฿</Box>
-                            {formatCurrency(item.amount)}
+                            {formatMoney(item.amount)}
                           </Typography>
                           <ChevronRight sx={{ fontSize: 20, color: secondaryColor }} />
                         </Box>

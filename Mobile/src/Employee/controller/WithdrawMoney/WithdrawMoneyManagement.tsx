@@ -31,6 +31,7 @@ import { useNavigate } from "react-router-dom";
 import { HttpContext, MainContext } from "@/context/Context";
 import AppLayout from "@/_layout/Applayout";
 import { getWithdrawalTypeListAccent } from "@/utils/withdrawMoneyUi";
+import { formatMoney } from "../../../utils/formatMoney";
 
 interface WithdrawItem {
   source?: "withdraw" | "reserve";
@@ -138,10 +139,6 @@ const WithdrawMoneyManagement = () => {
     } finally {
       setStatusUpdating(false);
     }
-  };
-
-  const formatCurrency = (v: number): string => {
-    return v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   };
 
   const isDark = theme.palette.mode === "dark";
@@ -301,7 +298,7 @@ const WithdrawMoneyManagement = () => {
                   อนุมัติแล้ว
                 </Typography>
                 <Typography sx={{ fontSize: 20, fontWeight: 800, color: isDark ? "#34d399" : "#059669" }}>
-                  ฿{formatCurrency(totalApproved)}
+                  ฿{formatMoney(totalApproved)}
                 </Typography>
               </Box>
               <Box
@@ -318,7 +315,7 @@ const WithdrawMoneyManagement = () => {
                   รออนุมัติ
                 </Typography>
                 <Typography sx={{ fontSize: 20, fontWeight: 800, color: isDark ? "#fbbf24" : "#b45309" }}>
-                  ฿{formatCurrency(totalPending)}
+                  ฿{formatMoney(totalPending)}
                 </Typography>
               </Box>
             </Stack>
@@ -515,7 +512,7 @@ const WithdrawMoneyManagement = () => {
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, mb: 0.5 }}>
                       <Typography sx={{ fontWeight: 700, fontSize: 20, color: labelColor }}>
-                        ฿{formatCurrency(item.amount)}
+                        ฿{formatMoney(item.amount)}
                       </Typography>
                       <Chip
                         icon={cfg.icon as React.ReactElement}
@@ -616,7 +613,7 @@ const WithdrawMoneyManagement = () => {
                   </Box>
                   <Box>
                     <Typography sx={{ fontSize: 24, fontWeight: 800, color: labelColor }}>
-                      ฿{formatCurrency(selectedItem.amount)}
+                      ฿{formatMoney(selectedItem.amount)}
                     </Typography>
                     <Chip
                       label={selectedItem.status_label}

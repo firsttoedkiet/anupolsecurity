@@ -28,6 +28,7 @@ import {
 import { useNavigate, useParams } from "react-router-dom";
 import { HttpContext, MainContext } from "@/context/Context";
 import AppLayout from "@/_layout/Applayout";
+import { formatMoney } from "../../../utils/formatMoney";
 
 interface InstallmentItem {
   installment_date: string;
@@ -135,11 +136,6 @@ const AcceptTheDebtDetail = () => {
       : detail.status === "pending"
         ? { label: "รอดำเนินการ", bg: isDark ? "rgba(245,158,11,0.15)" : "#fef3c7", color: "#d97706", dot: "#f59e0b" }
         : { label: detail.status_label || detail.status, bg: isDark ? "rgba(148,163,184,0.15)" : "rgba(44,165,141,0.08)", color: "#2ca58d", dot: "#94a3b8" };
-
-  const formatCurrency = (v: number | null | undefined): string => {
-    if (v == null) return "0.00";
-    return Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  };
 
   const SectionCard = ({ children, sx = {} }: { children: React.ReactNode; sx?: object }) => (
     <Box
@@ -268,7 +264,7 @@ const AcceptTheDebtDetail = () => {
                 }}
               >
                 <Box component="span" sx={{ fontSize: 24, fontWeight: 600, mr: 0.5, opacity: 0.9 }}>฿</Box>
-                {formatCurrency(detail.amount)}
+                {formatMoney(detail.amount)}
               </Typography>
               <Typography sx={{ fontSize: 12, color: "rgba(255,255,255,0.85)" }}>{detail.document_no || `#${detail.id}`}</Typography>
             </Box>
@@ -329,7 +325,7 @@ const AcceptTheDebtDetail = () => {
                         }}
                       >
                         <Typography sx={{ fontSize: 13.5, color: textSecondary }}>งวดที่ {idx + 1} · {inst.installment_date}</Typography>
-                        <Typography sx={{ fontSize: 14, fontWeight: 700, color: textPrimary }}>฿{formatCurrency(inst.amount)}</Typography>
+                        <Typography sx={{ fontSize: 14, fontWeight: 700, color: textPrimary }}>฿{formatMoney(inst.amount)}</Typography>
                       </Box>
                     ))}
                   </SectionCard>

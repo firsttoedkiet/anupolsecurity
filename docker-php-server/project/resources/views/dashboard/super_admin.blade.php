@@ -153,7 +153,7 @@
                         <div class="flex-grow-1 ms-3">
                             <p class="mb-1">{{ __('Total Income') }}</p>
                             <div class="d-flex align-items-center justify-content-between">
-                                <h4 class="mb-0">{{ getSettingsValByName('CURRENCY_SYMBOL') . $result['totalIncome'] }}
+                                <h4 class="mb-0">{{ getSettingsValByName('CURRENCY_SYMBOL') . moneyFormat($result['totalIncome']) }}
                                 </h4>
                             </div>
                         </div>

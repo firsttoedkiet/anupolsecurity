@@ -4,6 +4,18 @@
 
 ## รายการล่าสุด
 
+### 2026-12-30 — รูปแบบตัวเลขเงินกลาง (Feedback #7)
+
+- **สถานะ** แก้ในเครื่องที่สาขา `development` ยังไม่ commit และยังไม่ขึ้น Dev ไม่มี migration Production ไม่ได้แตะ
+- **เหตุผล** `priceFormat()` ต่อสัญลักษณ์กับตัวเลขดิบ หลายหน้าจึงแสดงยอดโดยไม่มีลูกน้ำหรือทศนิยม
+- **เว็บ** `moneyFormat()` ใน [helper.php](../../docker-php-server/project/app/Helper/helper.php) เป็นตัวจัดรูปแบบกลาง `priceFormat()`, `settingPriceFormat()` และ `formatDecimalDisplay()` เรียกใช้ตัวนี้ รับข้อความที่มีลูกน้ำอยู่แล้วได้ ค่าว่างใน `priceFormat()` แสดง 0.00
+- **ช่องกรอกเงิน** [money-format.js](../../docker-php-server/project/public/js/money-format.js) ทำงานกับช่องที่มี `data-money-input` แสดงลูกน้ำเมื่อออกจากช่อง โค้ดที่อ่าน `.value` หรือ `.val()` และข้อมูลที่ส่งไปเซิร์ฟเวอร์ได้ตัวเลขไม่มีลูกน้ำ ใส่แล้วในฟอร์มการเงิน การตลาด จัดซื้อ คลัง เงินเดือน เบิกเงิน และรับสภาพหนี้
+- **มือถือ** `formatMoney()` และ `formatTHB()` ใน [formatMoney.ts](../../Mobile/src/utils/formatMoney.ts) ใช้แทนการจัดรูปแบบเองในหน้าที่แสดงยอดเงิน ไม่ได้แตะพิกัด GPS
+- **การตรวจสอบ** `MoneyFormatHelperTest` ผ่าน 4 ข้อ `tests/Feature/Warehouse` ผ่าน 225 ข้อ เทสต์การตลาด เอกสาร PDF และกล่องอนุมัติผ่าน ยกเว้น `MarketingWave0FoundationTest` ข้อแจ้งเตือน 1 ข้อที่ล้มบน `f193781a` อยู่ก่อนแล้ว เทสต์ HR 31 ข้อถูกข้ามในเครื่องนี้ `view:cache` ผ่าน Mobile build ผ่าน และ lint ลดจาก 468 เหลือ 461 จุด ทดสอบในเบราว์เซอร์บน `anupol_test`: ยอดรวมใบสั่งซื้อคำนวณถูก และค่าใช้จ่าย 250,000.50 บันทึกถูก
+- **ยังไม่ได้ตรวจ** หน้าแอปมือถือด้วยสายตา PDF จริง และการบันทึกฟอร์มอื่นนอกจากค่าใช้จ่าย
+- **พบเพิ่ม** `expenses.amount` และ `invoice_payments.amount` เป็น `double(8,2)` เก็บได้ไม่เกิน 999,999.99 การบันทึกค่าใช้จ่าย 1,250,000.50 ล้มที่ฐานข้อมูล ยังไม่ได้แก้เพราะ #7 กำหนดว่าไม่มี migration
+- **ต้องทำก่อน commit และ deploy** `docker-php-server/project/public/` ถูก git ignore ต้องใช้ `git add -f` กับ `public/js/money-format.js` และส่งไฟล์นี้ขึ้นเซิร์ฟเวอร์พร้อม Blade
+
 ### 2026-12-30 — ลายเซ็นผู้เบิก และรายการขอขายคืนชุด
 
 - **สถานะ** push และขึ้น Dev แล้ว ไม่มี migration Production ไม่ได้แตะ

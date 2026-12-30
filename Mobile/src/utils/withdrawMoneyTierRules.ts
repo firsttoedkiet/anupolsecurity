@@ -1,3 +1,4 @@
+import { formatMoney } from "./formatMoney";
 export type NormalTier = "new" | "under_2_months" | "over_2_months";
 
 export interface NormalTierOption {
@@ -35,7 +36,7 @@ export function tierShortLabel(tierKey: NormalTier): string {
 
 export function normalTierAmountHelperText(tier: NormalTier | ""): string | undefined {
   if (tier === "under_2_months") {
-    return `ต่อรอบจันทร์หรือพฤหัสไม่เกิน ${UNDER_2_MONTHS_PERIOD_CAP.toLocaleString()} บาท (รวมสัปดาห์ไม่เกิน ${UNDER_2_MONTHS_WEEKLY_CAP.toLocaleString()} บาท)`;
+    return `ต่อรอบจันทร์หรือพฤหัสไม่เกิน ${formatMoney(UNDER_2_MONTHS_PERIOD_CAP)} บาท (รวมสัปดาห์ไม่เกิน ${formatMoney(UNDER_2_MONTHS_WEEKLY_CAP)} บาท)`;
   }
   if (tier === "new") {
     return "ไม่เกิน 200 บาท/วัน";
@@ -49,7 +50,7 @@ export function normalTierAmountHelperText(tier: NormalTier | ""): string | unde
 /** ตรวจยอดก่อนส่ง — คืนข้อความ error หรือ null ถ้าผ่าน */
 export function validateNormalTierAmount(tier: NormalTier | "", amount: number): string | null {
   if (tier === "under_2_months" && amount > UNDER_2_MONTHS_PERIOD_CAP + 0.001) {
-    return `ช่วงยังไม่ถึง 2 เดือน: เบิกได้ไม่เกิน ${UNDER_2_MONTHS_PERIOD_CAP} บาทต่อรอบ (จันทร์ / พฤหัส)`;
+    return `ช่วงยังไม่ถึง 2 เดือน: เบิกได้ไม่เกิน ${formatMoney(UNDER_2_MONTHS_PERIOD_CAP)} บาทต่อรอบ (จันทร์ / พฤหัส)`;
   }
   if (tier === "new" && amount > 200 + 0.001) {
     return "ช่วงพนักงานใหม่: เบิกได้ไม่เกิน 200 บาทต่อวัน";

@@ -24,6 +24,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import { HttpContext, MainContext } from "@/context/Context";
 import AppLayout from "@/_layout/Applayout";
+import { formatMoney } from "../../../utils/formatMoney";
 
 const PayrollHistory = () => {
   const navigate = useNavigate();
@@ -88,12 +89,6 @@ const PayrollHistory = () => {
     if (pagination.current_page < pagination.total_pages) {
       fetchList(pagination.current_page + 1, statusFilter, true);
     }
-  };
-
-  const formatCurrency = (v: any): string => {
-    if (v == null || v === "") return "0.00";
-    const num = typeof v === "number" ? v : parseFloat(String(v).replace(/[^\d.-]/g, ""));
-    return isNaN(num) ? "0.00" : num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   };
 
   const isDark = theme.palette.mode === "dark";
@@ -439,7 +434,7 @@ const PayrollHistory = () => {
                             <Typography component="span" sx={{ fontSize: 13, fontWeight: 600, mr: 1, opacity: 0.8 }}>
                               ฿
                             </Typography>
-                            {formatCurrency(item.salary)}
+                            {formatMoney(item.salary)}
                           </Typography>
                           <ChevronRight sx={{ fontSize: 20, color: secondaryColor }} />
                         </Box>

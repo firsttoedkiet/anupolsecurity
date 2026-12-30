@@ -106,7 +106,7 @@
                                     <th>{{ __('ไซต์หลัก') }}</th>
                                     <th>{{ __('Invoice Date') }}</th>
                                     <th>{{ __('Status') }}</th>
-                                    <th>{{ __('Amount') }}</th>
+                                    <th class="text-end">{{ __('Amount') }}</th>
                                     @if ($invoiceNewIndexHasAction)
                                         <th>{{ __('Action') }}</th>
                                     @endif
@@ -135,7 +135,7 @@
                                                 {{ \App\Models\InvoiceNew::$statuses[$status] ?? $status }}
                                             </span>
                                         </td>
-                                        <td>{{ priceFormat(number_format($totals['total_amount'], 2)) }}</td>
+                                        <td class="text-end wh-num">{{ priceFormat(number_format($totals['total_amount'], 2)) }}</td>
                                         @if ($invoiceNewIndexHasAction)
                                             <td>
                                                 <div class="cart-action">
@@ -180,7 +180,7 @@
                                         <th></th>
                                     @endif
                                     <th scope="row" colspan="5" class="text-end">{{ __('รวมจำนวนเงิน') }}</th>
-                                    <th class="text-nowrap">{{ priceFormat(number_format($invoicesGrandTotal ?? 0, 2)) }}</th>
+                                    <th class="text-end wh-num">{{ priceFormat(number_format($invoicesGrandTotal ?? 0, 2)) }}</th>
                                     @if ($invoiceNewIndexHasAction)
                                         <th></th>
                                     @endif

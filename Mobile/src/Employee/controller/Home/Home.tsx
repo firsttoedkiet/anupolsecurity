@@ -56,6 +56,7 @@ import {
   EMPLOYEE_TRAINING_LIST_PATH,
 } from "@/constants/employeePaths";
 import { drawAttendancePhotoTimestamp } from "@/utils/stampAttendancePhotoTimestamp";
+import { formatTHB } from "../../../utils/formatMoney";
 
 interface DashboardStats {
   show_expense?: boolean;
@@ -865,13 +866,7 @@ const Home = () => {
   const formatNumber = (num: number) =>
     num >= 1000 ? `${(num / 1000).toFixed(1)}k` : String(num);
 
-  const formatCurrency = (num: number) =>
-    new Intl.NumberFormat("th-TH", {
-      style: "currency",
-      currency: "THB",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(num);
+  const formatCurrency = (num: number) => formatTHB(num);
 
   const formatDate = (iso?: string) => {
     if (!iso) return "-";

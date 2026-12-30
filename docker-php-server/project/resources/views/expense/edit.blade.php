@@ -25,7 +25,7 @@
         </div>
         <div class="form-group  col-md-12">
             {{ Form::label('amount', __('amount'), ['class' => 'form-label']) }}
-            {{ Form::number('amount', null, ['class' => 'form-control', 'placeholder' => __('Enter amount')]) }}
+            {{ Form::number('amount', null, ['data-money-input' => '', 'class' => 'form-control', 'placeholder' => __('Enter amount')]) }}
         </div>
         <div class="form-group  col-md-12">
             {{ Form::label('attachment', __('attachment'), ['class' => 'form-label']) }}

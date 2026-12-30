@@ -128,7 +128,7 @@
                                     @endif
                                     <th>{{ __('ชื่อหน่วยงาน') }}</th>
                                     <th>{{ __('ประเภท') }}</th>
-                                    <th>{{ __('จำนวนเงิน') }}</th>
+                                    <th class="text-end">{{ __('จำนวนเงิน') }}</th>
                                     <th>{{ __('สถานะ') }}</th>
                                     @if (Gate::check('manage withdraw money') || Gate::check('approve withdraw money'))
                                         <th>{{ __('Action') }}</th>
@@ -177,7 +177,7 @@
                                                 <span class="badge text-bg-secondary">{{ __('เบิกเงิน') }}</span>
                                             @endif
                                         </td>
-                                        <td>{{ priceFormat(formatDecimalDisplay($row->amount)) }}</td>
+                                        <td class="text-end wh-num">{{ priceFormat(formatDecimalDisplay($row->amount)) }}</td>
                                         <td>
                                             @if ($row->status == 'Pending')
                                                 <span class="badge text-bg-warning">{{ __('รออนุมัติ') }}</span>
@@ -298,7 +298,7 @@
                                         <th></th>
                                     @endif
                                     <th scope="row" colspan="{{ $wmLabelColspan }}" class="text-end">{{ __('Total withdrawal amount') }}</th>
-                                    <th class="text-nowrap">{{ priceFormat(formatDecimalDisplay($withdrawalsTotalAmount)) }}</th>
+                                    <th class="text-end wh-num">{{ priceFormat(formatDecimalDisplay($withdrawalsTotalAmount)) }}</th>
                                     <th></th>
                                     @if ($wmHasAction)
                                         <th></th>

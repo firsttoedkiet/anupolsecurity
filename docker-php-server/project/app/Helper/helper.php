@@ -564,9 +564,9 @@ if (!function_exists('settingDateFormat')) {
     }
 }
 if (!function_exists('settingPriceFormat')) {
-    function settingPriceFormat($settings, $price)
+    function settingPriceFormat($settings, $price, int $decimals = 2)
     {
-        return $settings['CURRENCY_SYMBOL'] . $price;
+        return $settings['CURRENCY_SYMBOL'] . moneyFormat($price, $decimals);
     }
 }
 if (!function_exists('settingTimeFormat')) {
@@ -746,12 +746,25 @@ if (!function_exists('timeFormat')) {
         return date($settings['company_time_format'], strtotime($time));
     }
 }
+if (!function_exists('moneyFormat')) {
+    /**
+     * รูปแบบตัวเลขเงินกลาง: 100,000.00 รับสตริงที่มีลูกน้ำหรือ ฿ อยู่แล้วได้
+     */
+    function moneyFormat($value, int $decimals = 2, string $empty = '0.00'): string
+    {
+        if (is_string($value)) {
+            $value = str_replace([',', ' ', '฿', 'บาท'], '', trim($value));
+        }
+
+        return is_numeric($value) ? number_format((float) $value, $decimals, '.', ',') : $empty;
+    }
+}
 if (!function_exists('priceFormat')) {
-    function priceFormat($price)
+    function priceFormat($price, int $decimals = 2)
     {
         $settings = settings();
 
-        return $settings['CURRENCY_SYMBOL'] . $price;
+        return $settings['CURRENCY_SYMBOL'] . moneyFormat($price, $decimals);
     }
 }
 
@@ -764,14 +777,7 @@ if (!function_exists('formatDecimalDisplay')) {
      */
     function formatDecimalDisplay($value, int $decimals = 2): string
     {
-        if ($value === null || $value === '') {
-            return '-';
-        }
-        if (!is_numeric($value)) {
-            return '-';
-        }
-
-        return number_format((float) $value, $decimals, '.', ',');
+        return moneyFormat($value, $decimals, '-');
     }
 }
 

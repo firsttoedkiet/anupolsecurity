@@ -47,7 +47,7 @@
 @if($inboxTotal > $inbox->count())<div class="text-muted">แสดง {{ $inbox->count() }} ใบล่าสุด ใบถัดไปจะขึ้นมาเมื่อตรวจแล้ว</div>@endif
 @foreach($inbox as $leave)
 <form class="fields" method="post" action="{{ route('leave.decide',$leave->id) }}">@csrf
-<div>#{{ $leave->id }} {{ $leave->guards?->name }} · {{ $leave->leave_type }}<br>{{ $leave->start_date }} ถึง {{ $leave->end_date }}<br>{{ $leave->reason }}</div>
+<div>#{{ $leave->id }} {{ $leave->guards?->name }} · {{ \App\Support\LeaveTypeCatalog::options()[$leave->leave_type] ?? $leave->leave_type }}<br>{{ $leave->start_date }} ถึง {{ $leave->end_date }}<br>{{ $leave->reason }}</div>
 <input name="rejection_reason" class="form-control" placeholder="เหตุผลหากไม่อนุมัติ" maxlength="1000">
 <button class="btn btn-success" name="decision" value="approve">อนุมัติขั้นนี้</button>
 <button class="btn btn-outline-danger" name="decision" value="reject">ไม่อนุมัติ</button>

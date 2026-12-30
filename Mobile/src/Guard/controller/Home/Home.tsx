@@ -180,6 +180,14 @@ function resolveModalConfirmTone(
   };
 }
 
+// API ของเมนูเหล่านี้รับเฉพาะ รปภ. สายตรวจกดแล้วจะเจอแต่ข้อความผิดพลาด
+const GUARD_ONLY_PATHS = [
+  "/driver/resignation/form",
+  "/driver/accept-the-debt/history",
+  "/driver/incident/form",
+  "/driver/check-spot",
+];
+
 function isPatrolMobileUser(
   user: { is_patrol_role?: boolean; role?: string; type?: string } | undefined | null
 ): boolean {
@@ -1828,6 +1836,7 @@ const HomeGuard = () => {
     ];
 
     return quickActionConfig.filter((item) => {
+      if (isPatrolRoleUser && GUARD_ONLY_PATHS.includes(item.path)) return false;
       if (usePermissionBasedMenu) {
         const perms = item.permissions ?? [];
         const stockRequisitionForPatrol =

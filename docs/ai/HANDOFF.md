@@ -6,9 +6,9 @@
 
 ### 2026-12-30 — ปรับ UX/UI ส่วนเลือกชุดและอุปกรณ์บนมือถือ (Feedback #26)
 
-- **สถานะ** แก้ในเครื่องที่สาขา `development` ยังไม่ commit และยังไม่ขึ้น Dev ไม่มี migration Production ไม่ได้แตะ
+- **สถานะ** push และขึ้น Dev แล้วที่ `2cd64c7c` สำรองไฟล์เดิมไว้ที่ `/root/backups/dev-pre-2cd64c7c` และแท็ก image เดิมไว้ที่ `anupolsecurity-dev-mobile-dev:pre-2cd64c7c` ไม่มี migration Production ไม่ได้แตะ
 - **ที่แก้** ปรับส่วน "เลือกชุดและอุปกรณ์" ใน [StockRequisitionForm.tsx](../../Mobile/src/Guard/controller/StockRequisition/StockRequisitionForm.tsx), [UniformCatalogCard.tsx](../../Mobile/src/Guard/controller/StockRequisition/UniformCatalogCard.tsx) และ [ItemThumbnail.tsx](../../Mobile/src/Guard/controller/StockRequisition/ItemThumbnail.tsx) ลดการ์ดซ้อนการ์ดและปุ่มทรงแคปซูลซ้ำซ้อน เปลี่ยนเป็นรายการคั่นด้วยเส้น 1px แถบกรองสภาพแบบ Segmented Tab แถบหมวดหมู่แบบเลื่อนแนวนอน ตารางเลือกไซซ์แบบกริด 5 คอลัมน์พร้อมยอดในตะกร้า และซ่อนแถวปุ่มขนาดใหญ่จนกว่าจะเลือกไซซ์ (สินค้าไซซ์เดียวแสดงไซซ์ในบรรทัดข้อมูลและกดเพิ่มได้ทันที)
-- **การตรวจสอบ** `npm run build` ใน `Mobile` ผ่าน (`built in 14.61s`) ยังไม่ได้เปิดดูบน Dev และยังไม่ได้ rebuild image ฝั่งมือถือ
+- **การตรวจสอบ** `npm run build` ในเครื่องและ `docker compose build mobile-dev` บน Dev ผ่าน รีสตาร์ต `anupol-mobile-dev` แล้ว และ `http://45.136.237.141:8080/mobile/` ตอบ `HTTP/1.1 200 OK`
 
 ### 2026-12-30 — ลิงก์ `/mobile` บน Dev ไม่หลุดพอร์ต
 

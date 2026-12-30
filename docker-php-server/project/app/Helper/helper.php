@@ -1402,31 +1402,32 @@ if (!function_exists('getQuotationPrefix')) {
     {
         $buddhistYear = (int) date('Y') + 543;
         $parentId = (int) parentId();
+        $prefix = $buddhistYear . '/';
+
+        // Soft-deleted quotations still hold their number in the unique index, so read the table directly.
+        $highestUsed = function (bool $lock = false) use ($parentId, $prefix): int {
+            $query = DB::table('quotations')
+                ->where('parent_id', $parentId)
+                ->where('quotation_prefix_id', 'like', $prefix . '%');
+            if ($lock) {
+                $query->lockForUpdate();
+            }
+
+            return (int) $query->pluck('quotation_prefix_id')
+                ->map(fn ($value) => preg_match('#^' . preg_quote($prefix, '#') . '(\d+)#', (string) $value, $m) ? (int) $m[1] : 0)
+                ->max();
+        };
 
         if (\Illuminate\Support\Facades\Schema::hasTable('document_sequences')) {
             $seq = app(\App\Services\Marketing\DocumentSequenceService::class)
-                ->nextNumber($parentId, 'quotation', 'QT', (string) $buddhistYear, 5);
+                ->nextNumber($parentId, 'quotation', 'QT', (string) $buddhistYear, 5, $highestUsed());
             if (preg_match('/-(\d+)$/', $seq, $m)) {
-                return $buddhistYear . '/' . str_pad($m[1], 5, '0', STR_PAD_LEFT);
+                return $prefix . str_pad($m[1], 5, '0', STR_PAD_LEFT);
             }
         }
 
-        $prefix = $buddhistYear . '/';
-
-        return DB::transaction(function () use ($parentId, $prefix) {
-            $values = \App\Models\Quotation::where('parent_id', $parentId)
-                ->where('quotation_prefix_id', 'like', $prefix . '%')
-                ->lockForUpdate()
-                ->pluck('quotation_prefix_id');
-
-            $maxSeq = 0;
-            foreach ($values as $value) {
-                if (preg_match('#^'.preg_quote($prefix, '#').'(\d+)$#', (string) $value, $m)) {
-                    $maxSeq = max($maxSeq, (int) $m[1]);
-                }
-            }
-
-            return $prefix . str_pad((string) ($maxSeq + 1), 5, '0', STR_PAD_LEFT);
+        return DB::transaction(function () use ($highestUsed, $prefix) {
+            return $prefix . str_pad((string) ($highestUsed(true) + 1), 5, '0', STR_PAD_LEFT);
         }, 3);
     }
 }

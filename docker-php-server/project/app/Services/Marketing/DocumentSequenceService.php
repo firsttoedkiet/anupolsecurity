@@ -10,19 +10,23 @@ class DocumentSequenceService
     /**
      * Generate the next persistent sequential document number inside a MariaDB transaction.
      * Example output: "QT-2569-0001"
+     *
+     * $usedUpTo is the highest number already on existing documents. The counter
+     * continues after it when it lags behind (documents older than the counter).
      */
     public function nextNumber(
         int $parentId,
         string $docType,
         string $prefix,
         ?string $periodKey = null,
-        int $padLength = 4
+        int $padLength = 4,
+        int $usedUpTo = 0
     ): string {
         $resolvedPeriod = $periodKey !== null && $periodKey !== ''
             ? $periodKey
             : (string) ((int) date('Y') + 543);
 
-        return DB::transaction(function () use ($parentId, $docType, $prefix, $resolvedPeriod, $padLength): string {
+        return DB::transaction(function () use ($parentId, $docType, $prefix, $resolvedPeriod, $padLength, $usedUpTo): string {
             $row = DB::table('document_sequences')
                 ->where('parent_id', $parentId)
                 ->where('doc_type', $docType)
@@ -57,7 +61,7 @@ class DocumentSequenceService
                     ->first();
             }
 
-            $next = ((int) ($row->last_number ?? 0)) + 1;
+            $next = max((int) ($row->last_number ?? 0), $usedUpTo) + 1;
 
             DB::table('document_sequences')
                 ->where('id', $row->id)

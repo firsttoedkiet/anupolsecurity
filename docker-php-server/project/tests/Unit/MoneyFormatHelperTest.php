@@ -40,4 +40,12 @@ class MoneyFormatHelperTest extends TestCase
         $this->assertSame($symbol . '1,000,000.00', priceFormat('1,000,000.00'));
         $this->assertSame('฿1,000,000.00', settingPriceFormat(['CURRENCY_SYMBOL' => '฿'], '1,000,000.00'));
     }
+
+    public function test_baht_text_matches_the_rounded_amount(): void
+    {
+        $this->assertStringEndsWith('บาทหกสิบเอ็ดสตางค์', bahtText(4012501.605, true));
+        $this->assertSame('สองบาทถ้วน', bahtText(1.995, true));
+        $this->assertSame('หนึ่งร้อยบาทถ้วน', bahtText(100, true));
+        $this->assertSame('หนึ่งบาทห้าสิบสตางค์', bahtText('1.50', true));
+    }
 }

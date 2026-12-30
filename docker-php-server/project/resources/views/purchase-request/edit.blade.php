@@ -111,7 +111,7 @@
                                         <td class="item-name">{{ $item->item_name }}</td>
                                         <td><input type="number" name="items[{{ $idx }}][quantity]" class="form-control qty-input" min="1" step="1" value="{{ (int) $item->quantity }}" required style="width:90px"></td>
                                         <td><input type="text" name="items[{{ $idx }}][unit]" class="form-control" value="{{ $item->unit ?? __('ชิ้น') }}" style="width:70px"></td>
-                                        <td><input data-money-input type="number" name="items[{{ $idx }}][unit_price]" class="form-control price-input" min="0" step="0.01" value="{{ $item->unit_price }}" required style="width:100px"></td>
+                                        <td><input data-money-input type="number" name="items[{{ $idx }}][unit_price]" class="form-control price-input" min="0" step="0.01" value="{{ $item->unit_price }}" required style="width:140px"></td>
                                         <td><input type="date" name="items[{{ $idx }}][required_date]" class="form-control" value="{{ $item->required_date?->format('Y-m-d') }}" required style="width:150px"></td>
                                         <td class="row-total">{{ number_format($item->quantity * $item->unit_price, 2) }}</td>
                                         <td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td>
@@ -334,7 +334,7 @@
                 html += '<td class="item-name">-</td>';
                 html += '<td><input type="number" name="items['+rowIdx+'][quantity]" class="form-control qty-input" min="1" step="1" value="1" required style="width:90px"></td>';
                 html += '<td><input type="text" name="items['+rowIdx+'][unit]" class="form-control" value="'+defaultUnit+'" style="width:70px"></td>';
-                html += '<td><input data-money-input type="number" name="items['+rowIdx+'][unit_price]" class="form-control price-input" min="0" step="0.01" value="0" required style="width:100px"></td>';
+                html += '<td><input data-money-input type="number" name="items['+rowIdx+'][unit_price]" class="form-control price-input" min="0" step="0.01" value="0" required style="width:140px"></td>';
                 html += '<td><input type="date" name="items['+rowIdx+'][required_date]" class="form-control" value="{{ date('Y-m-d') }}" required style="width:150px"></td>';
                 html += '<td class="row-total">0.00</td>';
                 html += '<td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td></tr>';

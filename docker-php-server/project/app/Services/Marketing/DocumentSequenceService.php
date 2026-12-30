@@ -79,4 +79,18 @@ class DocumentSequenceService
             );
         }, 3);
     }
+
+    /**
+     * The number nextNumber() would give now, without using it up. For display only.
+     */
+    public function peekNumber(int $parentId, string $docType, string $periodKey, int $usedUpTo = 0): int
+    {
+        $last = (int) DB::table('document_sequences')
+            ->where('parent_id', $parentId)
+            ->where('doc_type', $docType)
+            ->where('period_key', $periodKey)
+            ->value('last_number');
+
+        return max($last, $usedUpTo) + 1;
+    }
 }

@@ -231,6 +231,9 @@ class QuotationController extends Controller
         if ($validator->fails()) {
             return redirect()->back()->with('error', $validator->getMessageBag()->first());
         }
+        if ($rowError = $this->rowWithoutPositionMessage($request)) {
+            return redirect()->back()->withInput()->with('error', $rowError);
+        }
 
         $clientUserId = (int) $request->input('client_id', 0);
         $clientUser = null;
@@ -318,6 +321,24 @@ class QuotationController extends Controller
         }
 
         return redirect()->route('quotation.index')->with('success', __('Quotation successfully created.'));
+    }
+
+    /**
+     * แถวอัตราค่าบริการที่กรอกจำนวนคนหรือราคาแล้วแต่ไม่เลือกตำแหน่ง จะไม่ถูกบันทึก จึงต้องแจ้งก่อน
+     */
+    private function rowWithoutPositionMessage(Request $request): ?string
+    {
+        foreach (array_values((array) $request->position) as $i => $guardTypeId) {
+            $filled = 0;
+            foreach (['day_shift_count', 'night_shift_count', 'price_per_person', 'cost_per_month'] as $field) {
+                $filled += (float) ($request->input($field)[$i] ?? 0);
+            }
+            if ($filled > 0 && ! GuardType::whereKey((int) $guardTypeId)->exists()) {
+                return __('กรุณาเลือกตำแหน่งในอัตราค่าบริการ แถวที่ :row', ['row' => $i + 1]);
+            }
+        }
+
+        return null;
     }
 
     public function show($id)
@@ -460,6 +481,9 @@ class QuotationController extends Controller
 
         if ($validator->fails()) {
             return redirect()->back()->with('error', $validator->getMessageBag()->first());
+        }
+        if ($rowError = $this->rowWithoutPositionMessage($request)) {
+            return redirect()->back()->withInput()->with('error', $rowError);
         }
         if ($request->has('client_id')) {
             $clientUserId = (int) $request->input('client_id', 0);

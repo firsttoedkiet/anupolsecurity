@@ -99,7 +99,7 @@
                                         </td>
                                         <td><input type="text" name="items[{{ $idx }}][unit]" class="form-control" value="{{ $item->unit }}" style="width:80px" required></td>
                                         <td><input type="number" name="items[{{ $idx }}][quantity]" class="form-control qty-input" min="1" step="1" value="{{ (int) $item->quantity }}" required style="width:90px"></td>
-                                        <td><input data-money-input type="number" name="items[{{ $idx }}][unit_price]" class="form-control price-input" min="0" step="0.01" value="{{ $item->unit_price }}" required style="width:100px"></td>
+                                        <td><input data-money-input type="number" name="items[{{ $idx }}][unit_price]" class="form-control price-input" min="0" step="0.01" value="{{ $item->unit_price }}" required style="width:140px"></td>
                                         <td class="row-total text-end wh-num">{{ number_format($item->quantity * $item->unit_price, 2) }}</td>
                                         <td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td>
                                     </tr>
@@ -320,7 +320,7 @@
                 html += '</div></td>';
                 html += '<td><input type="text" name="items['+rowIdx+'][unit]" class="form-control" value="'+defaultUnit+'" style="width:80px" required></td>';
                 html += '<td><input type="number" name="items['+rowIdx+'][quantity]" class="form-control qty-input" min="1" step="1" value="1" required style="width:90px"></td>';
-                html += '<td><input data-money-input type="number" name="items['+rowIdx+'][unit_price]" class="form-control price-input" min="0" step="0.01" value="0" required style="width:100px"></td>';
+                html += '<td><input data-money-input type="number" name="items['+rowIdx+'][unit_price]" class="form-control price-input" min="0" step="0.01" value="0" required style="width:140px"></td>';
                 html += '<td class="row-total text-end wh-num">0.00</td>';
                 html += '<td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td></tr>';
                 var $newRow = $(html);

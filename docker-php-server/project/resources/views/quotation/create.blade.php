@@ -8,6 +8,7 @@
     <li class="breadcrumb-item" aria-current="page">{{ __('สร้างใบเสนอราคา') }}</li>
 @endsection
 @push('script-page')
+@include('quotation.partials.position-check')
 <script>
     $(document).on('click', '.item_remove', function() {
         if ($(this).closest('.card-body').find('.quotation-item').length > 1) {
@@ -130,7 +131,8 @@
                         <div class="quotation-form-left">
                             <div class="mb-4">
                                 <label class="form-label">{{ __('เลขที่ใบเสนอราคา') }}</label>
-                                <input type="text" class="form-control" readonly value="{{ getQuotationPrefix() }}" name="quotation_prefix_id">
+                                <input type="text" class="form-control" readonly value="{{ previewQuotationPrefix() }}" name="quotation_prefix_id">
+                                <small class="text-muted">{{ __('เลขที่จริงจะออกเมื่อบันทึก') }}</small>
                             </div>
                             <div class="mb-4">
                                 <label class="form-label">{{ __('เลือกลูกค้าในระบบ') }}</label>

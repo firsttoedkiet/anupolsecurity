@@ -284,6 +284,7 @@ $(function() {
         if (number === null || isNaN(number)) {
             return '';
         }
+        number = AnupolMoney.parse(AnupolMoney.format(number));
         var baht = Math.floor(number);
         var satang = Math.round((number - baht) * 100);
         var thaiNum = ['', 'หนึ่ง', 'สอง', 'สาม', 'สี่', 'ห้า', 'หก', 'เจ็ด', 'แปด', 'เก้า'];

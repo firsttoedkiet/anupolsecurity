@@ -1397,38 +1397,63 @@ if (!function_exists('quotationPrefix')) {
     }
 }
 
+if (!function_exists('highestQuotationNumber')) {
+    /**
+     * เลขสูงสุดของใบเสนอราคาในปีนั้น (เช่น prefix "2569/") นับใบที่ถูกลบด้วย เพราะยังถือเลขอยู่ในดัชนีห้ามซ้ำ
+     */
+    function highestQuotationNumber(int $parentId, string $prefix, bool $lock = false): int
+    {
+        $query = DB::table('quotations')
+            ->where('parent_id', $parentId)
+            ->where('quotation_prefix_id', 'like', $prefix . '%');
+        if ($lock) {
+            $query->lockForUpdate();
+        }
+
+        return (int) $query->pluck('quotation_prefix_id')
+            ->map(fn ($value) => preg_match('#^' . preg_quote($prefix, '#') . '(\d+)#', (string) $value, $m) ? (int) $m[1] : 0)
+            ->max();
+    }
+}
+
 if (!function_exists('getQuotationPrefix')) {
+    /**
+     * ออกเลขใบเสนอราคาถัดไปและใช้เลขนั้นทันที เรียกตอนบันทึกเท่านั้น หน้าจอให้ใช้ previewQuotationPrefix()
+     */
     function getQuotationPrefix()
     {
         $buddhistYear = (int) date('Y') + 543;
         $parentId = (int) parentId();
         $prefix = $buddhistYear . '/';
 
-        // Soft-deleted quotations still hold their number in the unique index, so read the table directly.
-        $highestUsed = function (bool $lock = false) use ($parentId, $prefix): int {
-            $query = DB::table('quotations')
-                ->where('parent_id', $parentId)
-                ->where('quotation_prefix_id', 'like', $prefix . '%');
-            if ($lock) {
-                $query->lockForUpdate();
-            }
-
-            return (int) $query->pluck('quotation_prefix_id')
-                ->map(fn ($value) => preg_match('#^' . preg_quote($prefix, '#') . '(\d+)#', (string) $value, $m) ? (int) $m[1] : 0)
-                ->max();
-        };
-
         if (\Illuminate\Support\Facades\Schema::hasTable('document_sequences')) {
             $seq = app(\App\Services\Marketing\DocumentSequenceService::class)
-                ->nextNumber($parentId, 'quotation', 'QT', (string) $buddhistYear, 5, $highestUsed());
+                ->nextNumber($parentId, 'quotation', 'QT', (string) $buddhistYear, 5, highestQuotationNumber($parentId, $prefix));
             if (preg_match('/-(\d+)$/', $seq, $m)) {
                 return $prefix . str_pad($m[1], 5, '0', STR_PAD_LEFT);
             }
         }
 
-        return DB::transaction(function () use ($highestUsed, $prefix) {
-            return $prefix . str_pad((string) ($highestUsed(true) + 1), 5, '0', STR_PAD_LEFT);
+        return DB::transaction(function () use ($parentId, $prefix) {
+            return $prefix . str_pad((string) (highestQuotationNumber($parentId, $prefix, true) + 1), 5, '0', STR_PAD_LEFT);
         }, 3);
+    }
+}
+
+if (!function_exists('previewQuotationPrefix')) {
+    /**
+     * เลขที่คาดว่าจะได้เมื่อบันทึก ใช้แสดงบนฟอร์มโดยไม่ใช้เลขนั้น
+     */
+    function previewQuotationPrefix(): string
+    {
+        $buddhistYear = (string) ((int) date('Y') + 543);
+        $parentId = (int) parentId();
+        $highest = highestQuotationNumber($parentId, $buddhistYear . '/');
+        $next = \Illuminate\Support\Facades\Schema::hasTable('document_sequences')
+            ? app(\App\Services\Marketing\DocumentSequenceService::class)->peekNumber($parentId, 'quotation', $buddhistYear, $highest)
+            : $highest + 1;
+
+        return $buddhistYear . '/' . str_pad((string) $next, 5, '0', STR_PAD_LEFT);
     }
 }
 
@@ -3134,7 +3159,8 @@ if (!function_exists('bahtText')) {
         if (!is_numeric($number)) {
             return '';
         }
-        $number = (float) $number;
+        // ปัดเป็น 2 ตำแหน่งก่อน ให้ตัวหนังสือตรงกับตัวเลขที่แสดง
+        $number = round((float) $number, 2);
         $baht = (int) floor($number);
         $satang = (int) round(($number - $baht) * 100);
 

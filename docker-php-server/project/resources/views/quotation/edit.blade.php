@@ -8,6 +8,7 @@
     <li class="breadcrumb-item" aria-current="page">{{ __('แก้ไขใบเสนอราคา') }}</li>
 @endsection
 @push('script-page')
+@include('quotation.partials.position-check')
 <script>
     $(document).on('click', '.item_remove', function() {
         if ($(this).closest('.card-body').find('.quotation-item').length > 1) {

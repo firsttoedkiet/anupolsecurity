@@ -6,14 +6,15 @@
 
 ### 2026-12-30 — ฟอนต์เอกสารและช่องลายเซ็นมาตรฐาน (Feedback #4, #5) ชุด A–B
 
-- **สถานะ** แก้ในเครื่องที่สาขา `development` ยังไม่ commit และยังไม่ขึ้น Dev ไม่มี migration Production ไม่ได้แตะ
+- **สถานะ** ขึ้น Dev แล้วที่ `08d74ecd` และ `6473dd0f` ยังไม่ push ไม่มี migration สำรองไว้ที่ `/root/backups/dev-pre-08d74ecd` และ `dev-pre-6473dd0f` Production ไม่ได้แตะ
 - **ฟอนต์** เอกสารพิมพ์และ PDF ใช้ TH Sarabun New เนื้อหา 16pt ตาราง 14pt หัวเรื่อง 20pt หน้าจอทั่วไปยังเป็น Sarabun ไฟล์ฟอนต์และที่มาอยู่ใน [th-sarabun-new](../../docker-php-server/project/public/fonts/th-sarabun-new/README.md) ยังเทียบไฟล์กับต้นฉบับของผู้เผยแพร่ไม่ได้ โฟลเดอร์ `public/` ถูก ignore ไฟล์ใหม่ในนั้นต้อง `git add -f`
 - **PDF** [ThaiPdfService.php](../../docker-php-server/project/app/Services/ThaiPdfService.php) จัดตำแหน่งวรรณยุกต์ตามฟอนต์ใหม่ และ `fromView()` รับแนวกระดาษได้
 - **ช่องลายเซ็น** ทุกใบในชุดนี้ใช้ [standard-signature-block](../../docker-php-server/project/resources/views/partials/standard-signature-block.blade.php) กับข้อมูลจาก [DocumentSignatureSlot](../../docker-php-server/project/app/Support/DocumentSignatureSlot.php) ลายเซ็นจากโปรไฟล์ใช้เฉพาะเมื่อเจ้าของกดเอง คนอื่นกดแทนจะพิมพ์เป็นชื่อ
 - **การพิมพ์** หน้าที่แก้ใช้ [document-print.js](../../docker-php-server/project/public/js/document-print.js) แทนการสลับ `innerHTML` ใบเสนอราคายังพิมพ์ผ่าน iframe เดิม รายงานภาษีซื้อเปลี่ยนเป็นแนวนอนเพราะตารางล้นกระดาษ
 - **ขอบเขต** แปลงชุด A (การเงิน การตลาด) และชุด B (จัดซื้อ คลัง) ครบ ชุด C–D ประมาณ 84 ไฟล์ยังไม่แปลง ได้เฉพาะหัวกระดาษกลางแบบใหม่ จึงมีสองฟอนต์ในใบเดียวกันชั่วคราว ส่วน PDF สัญญาจ้างพนักงานและ JD เปลี่ยนฟอนต์แล้ว
 - **การตรวจสอบ** `DocumentSignatureSlotTest` 6 ข้อ `ThaiPdfStandardFontTest` 13 ข้อ `tests/Unit` 16 ข้อ `tests/Feature/Warehouse` 225 ข้อ และเทสต์การตลาด เอกสาร และลายเซ็นผ่าน ยกเว้นข้อแจ้งเตือนใน `MarketingWave0FoundationTest` ที่ล้มอยู่ก่อน `view:cache` ผ่าน ใบแจ้งหนี้ ใบเสร็จ และใบเสนอราคา 5 รายการเป็น PDF หน้าเดียว พิมพ์ทุกใบในชุด A–B ผ่าน Chrome จากฐานในเครื่องแล้ว ยกเว้นข้อตกลงอัตราค่าจ้างและรายงานการตลาดที่ตรวจด้วยเทสต์เท่านั้น ใบลดหนี้และบันทึกประเมินผู้ขายใช้ระเบียนเปล่าเพราะไม่มีข้อมูล
-- **ยังไม่ได้ตรวจ** การสั่งพิมพ์ออกเครื่องพิมพ์จริง และหน้าจอบน Dev แอปมือถือไม่มีโค้ดเปลี่ยน
+- **ตรวจบน Dev** เปิดหน้าพิมพ์และ PDF ของการเงิน ใบเสนอราคา สัญญา จัดซื้อ และคลังด้วยบัญชีทดสอบแบบไม่บันทึกข้อมูล ไม่มี error ใหม่ใน log พบใบเสร็จที่ข้อความตัดบรรทัดดันช่องลายเซ็นไปหน้า 2 จึงแก้การคำนวณช่องว่างใน [billing-pdf](../../docker-php-server/project/resources/views/layouts/billing-pdf.blade.php) และเพิ่มเทสต์ ใบที่รายการยาวมากยังขึ้นหน้า 2 ตามปกติ
+- **ยังไม่ได้ตรวจ** การสั่งพิมพ์ออกเครื่องพิมพ์จริง ใบลดหนี้และแบบฟอร์มผู้ขายบน Dev เพราะบัญชีทดสอบที่ใช้เข้าไม่ได้ แอปมือถือไม่มีโค้ดเปลี่ยน
 - **ต้องทำต่อ** แปลงชุด C–D ตามรายการใน `05-standards-ui-and-infra.md` ของแผน Feedback
 
 ### 2026-12-30 — แก้สิ่งที่พบจากการเดินหน้าจอบน Dev

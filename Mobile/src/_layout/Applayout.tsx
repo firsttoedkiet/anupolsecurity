@@ -246,11 +246,7 @@ const AppLayout = ({
       navigate("/driver/login");
       return;
     }
-    if (isClientPortalRole(currentRole)) {
-      navigate("/mobile/guard/login");
-      return;
-    }
-    navigate("/mobile/login");
+    navigate("/mobile/guard/login");
   };
 
   // ฟังก์ชันตรวจสอบว่าเลื่อนถึงด้านล่างสุดหรือยัง

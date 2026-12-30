@@ -402,6 +402,18 @@
         'print' => 'พิมพ์',
         'columns' => 'เลือกคอลัมน์',
     ])->map(fn ($text) => __($text)), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!};
+    // แถว "ไม่มีข้อมูล" ที่รวมช่องทำให้ DataTables ล้มทั้งตาราง เอาออกก่อนแล้วให้ DataTables แสดงข้อความเดิมแทน
+    $('.basic-datatable, .advance-datatable, .advance-datatable-laravel-page').each(function () {
+        var rows = this.tBodies.length ? this.tBodies[0].rows : [];
+        if (rows.length === 1 && rows[0].cells.length === 1 && rows[0].cells[0].colSpan > 1) {
+            this.dataset.emptyMessage = rows[0].cells[0].textContent.trim();
+            rows[0].remove();
+        }
+    });
+    $(document).on('preInit.dt', function (event, settings) {
+        var message = settings.nTable && settings.nTable.dataset.emptyMessage;
+        if (message) settings.oLanguage.sEmptyTable = $('<i>').text(message).html();
+    });
     var custom_color = '{{ asset('assets/css/custom-color.css') }}';
     var style_preset = '{{ asset('assets/css/style-preset.css') }}';
 </script>

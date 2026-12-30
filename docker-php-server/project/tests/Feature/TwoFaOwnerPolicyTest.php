@@ -39,7 +39,7 @@ class TwoFaOwnerPolicyTest extends TestCase
     {
         $this->actingAs($this->owner)->get(route('general-settings.index'))
             ->assertOk()
-            ->assertSee('name="twofa_required_roles[]"' . "\n" . str_repeat(' ', 40) . 'value="owner"', false);
+            ->assertSee('value="owner" id="twofa-role-', false);
     }
 
     public function test_required_owner_is_sent_to_settings_and_can_enroll(): void

@@ -36,6 +36,14 @@ class HrLeaveReviewTest extends TestCase
         }
     }
 
+    /** คำขอจริงเริ่มกระบวนการใหม่ทุกครั้ง ในเทสต์ต้องล้างผู้ใช้ที่ guard sanctum จำไว้จากคำขอก่อนหน้าเอง */
+    public function actingAs($user, $guard = null)
+    {
+        $this->app['auth']->forgetGuards();
+
+        return parent::actingAs($user, $guard);
+    }
+
     private function submit(string $type, array $steps): Leave
     {
         $person = $this->people[$type];

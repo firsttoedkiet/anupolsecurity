@@ -93,7 +93,7 @@ const Start = () => {
       {/* <Button
         variant="contained"
         fullWidth
-        onClick={() => navigate("/login-mobile")}
+        onClick={() => navigate("/mobile/guard/login")}
         sx={{
           bgcolor: "#00a844",
           color: "#fff",
@@ -115,7 +115,7 @@ const Start = () => {
       <Button
         variant="text"
         fullWidth
-        onClick={() => navigate("/login-mobile")}
+        onClick={() => navigate("/mobile/guard/login")}
         sx={{
           color: "#000",
           textTransform: "none",

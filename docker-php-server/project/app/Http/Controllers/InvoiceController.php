@@ -244,10 +244,11 @@ class InvoiceController extends Controller
     public function clientSite(Request $request)
     {
         $client_id = $request->client_id;
+        // ยังไม่เลือกลูกค้า หรือลูกค้าไม่มีข้อมูลหน่วยงาน ให้คืนรายการว่าง
         $ClientLocation = Client::where('user_id', $client_id)->where('parent_id', parentId())->with('location')
             ->first()
-            ->location
-            ->pluck('site_name', 'id');
+            ?->location
+            ?->pluck('site_name', 'id');
         $location_option = '<option value="">' . __('Select Site Name') . '</option>';
         if (!empty($ClientLocation)) {
             foreach ($ClientLocation as $key => $value) {

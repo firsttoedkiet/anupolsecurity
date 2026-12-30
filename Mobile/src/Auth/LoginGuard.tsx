@@ -28,7 +28,12 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { HttpContext, MainContext } from "@/context/Context";
 import { EMPLOYEE_HOME_PATH } from "@/constants/employeePaths";
 import { CLIENT_HOME_PATH } from "@/constants/clientPaths";
-import { isClientPortalRole, normalizePortalRole } from "@/Employee/employeePortalRoles";
+import {
+  isClientPortalRole,
+  isEmployeePortalAllowedRole,
+  isSecurityGuardPortalRole,
+  normalizePortalRole,
+} from "@/Employee/employeePortalRoles";
 import { GUARD_HOME_PATH } from "@/constants/guardPaths";
 
 const COLORS = {
@@ -112,6 +117,18 @@ const LoginGuard = () => {
 
       if (!resData?.token) {
         throw new Error("ไม่สามารถเข้าสู่ระบบได้: ไม่มี token ที่ตอบกลับ");
+      }
+
+      const portalRole = resData.user?.role;
+      if (
+        !isSecurityGuardPortalRole(portalRole) &&
+        !isClientPortalRole(portalRole) &&
+        !isEmployeePortalAllowedRole(portalRole) &&
+        resData.user?.is_patrol_role !== true
+      ) {
+        // เดิมเก็บ token แล้วเด้งกลับมาหน้านี้เงียบ ๆ เพราะบทบาทนี้ไม่มีหน้าในแอป
+        AddAlert("บทบาทของบัญชีนี้ยังไม่มีหน้าใช้งานในแอปมือถือ กรุณาใช้งานผ่านเว็บไซต์", "error");
+        return;
       }
 
       AddAlert(MessageResponse(response));

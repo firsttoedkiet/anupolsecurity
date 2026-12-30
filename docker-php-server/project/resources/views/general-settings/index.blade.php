@@ -537,7 +537,7 @@
                             <div class="col-md-4">
                                 <div class="form-check">
                                     <input type="checkbox" class="form-check-input" name="twofa_required_roles[]"
-                                        value="{{ $roleName }}" id="twofa-role-{{ $loop->index }}" @checked(in_array($roleName, $requiredTwofaRoles, true))>
+                                        value="{{ $roleName }}" id="twofa-role-{{ $loop->index }}" @checked(in_array(mb_strtolower($roleName), array_map('mb_strtolower', $requiredTwofaRoles), true))>
                                     <label class="form-check-label" for="twofa-role-{{ $loop->index }}">{{ $roleName }}</label>
                                 </div>
                             </div>

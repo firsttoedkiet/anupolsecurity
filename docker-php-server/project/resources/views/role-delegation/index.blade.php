@@ -39,7 +39,7 @@
                         @php $selectedDelegator = (int) old('delegator_id', $leave?->guard_id ?? auth()->id()); @endphp
                         <div class="mb-3">
                             <label class="form-label" for="rd-delegator">{{ __('ผู้มอบหมาย') }}</label>
-                            <select name="delegator_id" id="rd-delegator" class="form-select" required>
+                            <select name="delegator_id" id="rd-delegator" class="form-select basic-select" required>
                                 @foreach ($delegators as $person)
                                     <option value="{{ $person->id }}" @selected($selectedDelegator === (int) $person->id)>{{ $person->name }} ({{ $person->type }})</option>
                                 @endforeach
@@ -52,7 +52,7 @@
                         </div>
                         <div class="mb-3">
                             <label class="form-label" for="rd-delegatee">{{ __('ผู้รับมอบ') }}</label>
-                            <select name="delegatee_id" id="rd-delegatee" class="form-select" required>
+                            <select name="delegatee_id" id="rd-delegatee" class="form-select basic-select" required>
                                 <option value="">{{ __('— เลือกผู้ใช้ —') }}</option>
                                 @foreach ($people as $person)
                                     <option value="{{ $person->id }}" @selected((int) old('delegatee_id') === (int) $person->id)>{{ $person->name }} ({{ $person->type }})</option>
@@ -148,7 +148,9 @@
             </p>
         </div>
     </div>
+@endsection
 
+@push('script-page')
     <script>
         (function () {
             var roles = @json($rolesByUser);
@@ -164,8 +166,9 @@
                 document.getElementById('rd-no-role').classList.toggle('d-none', list.length > 0);
                 submit.disabled = list.length === 0;
             }
-            delegator.addEventListener('change', fill);
+            // select2 ส่งเหตุการณ์ผ่าน jQuery เท่านั้น
+            $(delegator).on('change', fill);
             fill();
         })();
     </script>
-@endsection
+@endpush

@@ -51,17 +51,14 @@ class TwoFaPolicy
         }
 
         try {
-            foreach ($roles as $role) {
-                // บทบาทที่รับมอบชั่วคราวต้องผ่านข้อบังคับเดียวกับเจ้าของบทบาท
-                if ($user->hasRole($role, 'web') || $user->delegatedRoleNames()->contains($role)) {
-                    return true;
-                }
-            }
+            // บทบาทที่รับมอบชั่วคราวต้องผ่านข้อบังคับเดียวกับเจ้าของบทบาท
+            // ไม่สนตัวพิมพ์ใหญ่เล็ก ไม่อย่างนั้น "finance" กับ "Finance" จะหลุดข้อบังคับโดยไม่มีใครรู้
+            $held = $user->getRoleNames()->merge($user->delegatedRoleNames())->map(fn ($name) => mb_strtolower(trim((string) $name)));
+
+            return $held->intersect(array_map('mb_strtolower', $roles))->isNotEmpty();
         } catch (\Throwable $e) {
             return false;
         }
-
-        return false;
     }
 
     /**

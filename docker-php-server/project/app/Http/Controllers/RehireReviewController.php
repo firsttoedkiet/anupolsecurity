@@ -13,9 +13,11 @@ class RehireReviewController extends Controller
     {
         abort_unless($request->user()->can('manage job application') && $request->user()->can('create job application'), 403);
         $data = $request->validate(['number'=>'required|digits:13']);
+        // เลขบัตรเข้ารหัสในฐานข้อมูล ค้นด้วย SQL ไม่เจอ ต้องถอดรหัสแล้วเทียบ
         $matches = JobApplication::where('parent_id', parentId())
-            ->whereRaw("REPLACE(REPLACE(id_card_number, '-', ''), ' ', '') = ?", [$data['number']])
-            ->get(['id','status','rehire_review']);
+            ->whereNotNull('id_card_number')
+            ->get(['id','status','rehire_review','id_card_number'])
+            ->filter(fn ($job) => str_replace(['-', ' '], '', (string) $job->id_card_number) === $data['number']);
         // Audit the lookup without storing national identification numbers.
         \Illuminate\Support\Facades\DB::table('hr_lookup_events')->insert([
             'parent_id'=>parentId(), 'actor_id'=>$request->user()->id,

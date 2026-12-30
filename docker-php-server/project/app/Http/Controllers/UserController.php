@@ -439,9 +439,11 @@ class UserController extends Controller
 
         $ids = parentId();
         $authUser = \App\Models\User::find($ids);
-        $subscription = \App\Models\Subscription::find($authUser->subscription);
+        $subscription = \App\Models\Subscription::find($authUser?->subscription);
+        // กฎเดียวกับเมนู: ปิดระบบแพ็กเกจอยู่ถือว่าใช้ได้ทุกบริษัท
+        $included = getSettingsValByIdName(1, 'pricing_feature') == 'off' || $subscription?->enabled_logged_history == 1;
 
-        if ($user->can('manage logged history') && $subscription->enabled_logged_history == 1) {
+        if ($user->can('manage logged history') && $included) {
             $query = LoggedHistory::with('user')->where('parent_id', parentId())->orderByDesc('id');
             $query = $this->applyLoggedHistoryFilters($query, $request);
 

@@ -4,6 +4,19 @@
 
 ## รายการล่าสุด
 
+### 2026-12-31 — แก้บั๊กที่ค้างหลัง Feedback #1–#30
+
+- **ตรวจประวัติผู้สมัคร** `/rehire/check` ค้นเลขบัตรด้วย SQL แต่คอลัมน์ `id_card_number` เข้ารหัสอยู่ จึงไม่เจอประวัติทุจริต ทิ้งงาน หรือบัญชีดำของข้อมูลที่เข้ารหัสแล้วเลย [RehireReviewController](../../docker-php-server/project/app/Http/Controllers/RehireReviewController.php) เปลี่ยนเป็นถอดรหัสแล้วเทียบภายในบริษัท คอลัมน์ที่ cast เป็น `encrypted` ค้นด้วย `where` ไม่ได้ทุกตัว
+- **ผลกระทบย้อนหลัง** ผู้สมัครที่รับเข้าหลังเริ่มเข้ารหัสอาจไม่เคยถูกเตือน ควรให้ HR ตรวจซ้ำ
+- **2FA ตามตำแหน่ง** เทียบชื่อบทบาทแบบไม่สนตัวพิมพ์ใหญ่เล็กใน [TwoFaPolicy](../../docker-php-server/project/app/Support/TwoFaPolicy.php) เดิมตั้ง `finance` แต่บทบาทชื่อ `Finance` จะไม่ถูกบังคับ หลังขึ้นระบบ ผู้ใช้ที่เคยหลุดกฎจะถูกพาไปเปิด 2FA
+- **เข้าสู่ระบบในแอป** ลบ `Auth/Login.tsx` ที่เรียก API ซึ่งไม่มีอยู่ `/mobile/login` ส่งต่อไป `/mobile/guard/login` ซึ่งใช้ร่วมกันทุกบทบาท บทบาทที่ไม่มีหน้าในแอปได้ข้อความแจ้งแทนการเด้งกลับเงียบ ๆ ดู [LoginGuard.tsx](../../Mobile/src/Auth/LoginGuard.tsx)
+- **หน้าที่ตอบ 500** `/client-site` คืนรายการว่างเมื่อไม่พบลูกค้า `/logged/history` ใช้กฎแพ็กเกจเดียวกับเมนู
+- **ตารางว่าง** [admin/footer](../../docker-php-server/project/resources/views/admin/footer.blade.php) เอาแถว "ไม่มีข้อมูล" ที่รวมช่องออกก่อน DataTables เริ่ม แล้วแสดงข้อความเดิมแทน ไม่ต้องแก้ทีละหน้า
+- **มอบหมายบทบาท** ช่องผู้มอบและผู้รับมอบพิมพ์ค้นหาได้
+- **เทสต์** `MarketingWave0FoundationTest` คำนวณบริษัทของเจ้าของไม่ตรงกับ service `TwoFaOwnerPolicyTest` ผูกกับรูปแบบขึ้นบรรทัด และ `HrLeaveReviewTest` ใช้ผู้ใช้ค้างจากคำขอก่อนหน้า แก้ที่เทสต์ทั้งสาม ส่วน `MarketingPipelineAndWebLeadTest` เคยไม่ผ่านแต่รอบนี้ผ่านโดยยังไม่พบสาเหตุแน่ชัด
+- **ฐานทดสอบ HR** สร้างด้วย `php tests/create-test-database.php hr_e2e_local` แล้วรัน migration ใส่ฐานนั้น
+- **ผลตรวจ** [EmptyDataPagesTest](../../docker-php-server/project/tests/Feature/EmptyDataPagesTest.php) 4 ข้อ `HrOperationsTest` 18 `HrLeaveReviewTest` 13 `GuardPayrollEarningsTest` 4 และชุด 2FA การตลาด มอบหมายบทบาท จอเล็ก ผ่านทั้งหมด ตารางว่างเปิดดูในเบราว์เซอร์ 17 หน้าเริ่มทำงานครบ ESLint ของแอปเหลือ 456 จาก 457
+
 ### 2026-12-31 — เว็บหลังบ้านใช้งานบนจอเล็กได้ (Feedback #9)
 
 - **สถานะ** ขึ้น Dev แล้วที่ `24337f4f` สำรองไว้ที่ `/root/backups/dev-pre-24337f4f` ไฟล์ตรงกับ commit ไม่มี migration วัดหน้าที่มีข้อมูลจริงบน Dev ที่ 360px 63 หน้า (การตลาด คลัง การเงิน HR) ไม่มีเนื้อหาล้น

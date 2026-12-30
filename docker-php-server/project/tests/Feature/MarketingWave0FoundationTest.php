@@ -85,8 +85,8 @@ class MarketingWave0FoundationTest extends TestCase
             $this->markTestSkipped('No user available in database.');
         }
 
-        $parentId = method_exists($user, 'parentId') ? (int) $user->parentId() : (int) ($user->parent_id ?: $user->id);
         $service = app(UserNotificationService::class);
+        $parentId = $service->resolveParentId($user);
 
         $notif = $service->sendToUser(
             $parentId,

@@ -322,7 +322,7 @@ class SendMarketingFollowupAlertsCommand extends Command
 
     private function resolveDefaultParentId(): int
     {
-        $ownerId = User::query()->where('type', 'owner')->value('id');
+        $ownerId = User::query()->where('type', 'owner')->orderBy('id')->value('id');
 
         return $ownerId ? (int) $ownerId : 2;
     }

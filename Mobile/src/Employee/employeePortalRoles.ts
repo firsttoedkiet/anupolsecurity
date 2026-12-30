@@ -1,5 +1,5 @@
 /**
- * Role ที่ใช้แอปฝั่งพนักงาน (login-mobile / /mobile/home)
+ * Role ที่ใช้แอปฝั่งพนักงาน (/mobile/guard/login → /mobile/home)
  * ไม่รวม security guard — ให้ใช้หน้าเข้าสู่ระบบยามแทน
  */
 const ALLOWED_EMPLOYEE_MOBILE_ROLES = new Set([

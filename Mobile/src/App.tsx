@@ -4,7 +4,6 @@ import { ThemeProvider, createTheme } from "@mui/material";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { MainContext } from "./context/Context";
 import Home from "./Employee/controller/Home/Home";
-import Login from "./Auth/Login";
 import Register from "./Guard/controller/Register/Register";
 import VerifyOTP from "./Guard/controller/Register/Verify";
 import Reservation from "./Employee/controller/Booking/Reservation";
@@ -247,7 +246,8 @@ function App() {
         <Route path="/track-rental/:orderId" element={<TrackRentalCar />} />
 
         {/* Public Routes */}
-        <Route path="/mobile/login" element={<Login />} />
+        {/* ลิงก์เดิม: ทุกบทบาทใช้หน้าเข้าสู่ระบบเดียวกัน */}
+        <Route path="/mobile/login" element={<Navigate to={`/mobile/guard/login${location.search}`} replace />} />
         <Route path="/mobile/guard/login" element={<LoginGuard />} />
         <Route path="/mobile/guard/register" element={<Register />} />
 

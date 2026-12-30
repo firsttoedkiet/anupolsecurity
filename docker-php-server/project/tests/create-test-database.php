@@ -3,13 +3,17 @@
 /**
  * สร้างฐานข้อมูลสำหรับ PHPUnit ใหม่จากโครงสร้างของฐานข้อมูลในเครื่อง โดยไม่คัดลอกข้อมูลบุคคลหรือเอกสาร
  * วิธีใช้: php tests/create-test-database.php
+ * เทสต์ HR ใช้ฐานแยก: php tests/create-test-database.php hr_e2e_local
  */
 
 require __DIR__ . '/../vendor/autoload.php';
 
 $env = Dotenv\Dotenv::createArrayBacked(__DIR__ . '/..')->load();
 $source = $env['DB_DATABASE'];
-$target = 'anupol_test';
+$target = $argv[1] ?? 'anupol_test';
+if ($target !== 'anupol_test' && !preg_match('/^hr_e2e_[a-z0-9_]+$/', $target)) {
+    exit("หยุดทำงาน: ชื่อฐานต้องเป็น anupol_test หรือขึ้นต้นด้วย hr_e2e_\n");
+}
 
 if (!in_array($env['DB_HOST'], ['127.0.0.1', 'localhost'], true) || $source === $target) {
     exit("หยุดทำงาน: ใช้ได้เฉพาะฐานข้อมูลในเครื่อง และต้นทางต้องไม่ใช่ {$target}\n");

@@ -4,6 +4,16 @@
 
 ## รายการล่าสุด
 
+### 2026-12-30 — ปรับ UX/UI ส่วนเลือกชุดและอุปกรณ์บนมือถือเป็น Compact List + Bottom Sheet (Feedback #26)
+
+- **สถานะ** แก้ในเครื่องที่สาขา `development` ยังไม่ commit และยังไม่ขึ้น Dev (รอบก่อนขึ้น Dev ที่ `2cd64c7c`) ไม่มี migration Production ไม่ได้แตะ
+- **ที่แก้** ปรับ [StockRequisitionForm.tsx](../../Mobile/src/Guard/controller/StockRequisition/StockRequisitionForm.tsx), [UniformCatalogCard.tsx](../../Mobile/src/Guard/controller/StockRequisition/UniformCatalogCard.tsx) และ [ItemThumbnail.tsx](../../Mobile/src/Guard/controller/StockRequisition/ItemThumbnail.tsx) ให้เข้ากับธีมหลักของแอป (`#0a2342` + `#1d7a68` / `#2ca58d`) และแก้ปัญหาตาลายเมื่อมีสินค้าหลายรายการ:
+  - ยุบรายการสินค้าแต่ละชิ้นเป็นแถวกระชับ (~76px เห็นได้ 5–6 รายการต่อหน้าจอ) แสดงรูป 56px ชื่อ ป้ายมือหนึ่ง/มือสอง จำนวนไซซ์ และราคา
+  - สินค้าไซซ์เดียวกด `+ เพิ่ม` แล้วสลับเป็นตัวปรับจำนวน `- 1 +` บนแถวทันที
+  - สินค้าหลายไซซ์กดที่แถวหรือปุ่ม `เลือกไซซ์` เพื่อเปิด Bottom Sheet (`Drawer anchor="bottom"`) เลือกไซซ์และจำนวนทีละรายการโดยไม่เกะกะหน้าหลัก
+  - ปรับตัวกรองเป็น Segmented Control (`ทั้งหมด / มือหนึ่ง / มือสอง`) แบบพื้นยกขาวในรางสีอ่อน (ไม่ติด `border-radius` ปุ่มกลาง) + แถบหมวดหมู่เลื่อนแนวนอน และแถบสรุปยอดพร้อมปุ่ม `ดูรายการที่เลือก` เลื่อนไปยังตะกร้า
+- **การตรวจสอบ** `npm run build` ใน `Mobile` ผ่าน (`built in 15.53s`) ยังไม่ได้ commit และยังไม่ได้ deploy ขึ้น Dev
+
 ### 2026-12-30 — ปรับ UX/UI ส่วนเลือกชุดและอุปกรณ์บนมือถือ (Feedback #26)
 
 - **สถานะ** push และขึ้น Dev แล้วที่ `2cd64c7c` สำรองไฟล์เดิมไว้ที่ `/root/backups/dev-pre-2cd64c7c` และแท็ก image เดิมไว้ที่ `anupolsecurity-dev-mobile-dev:pre-2cd64c7c` ไม่มี migration Production ไม่ได้แตะ

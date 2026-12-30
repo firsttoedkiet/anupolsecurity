@@ -88,6 +88,7 @@ const StockRequisitionForm = () => {
   const [warehouseId, setWarehouseId] = useState<number | "">("");
   const [requisitionDate, setRequisitionDate] = useState(localDateYmd);
   const [cart, setCart] = useState<CartLine[]>([]);
+  const cartSectionRef = useRef<HTMLDivElement | null>(null);
 
   const readFormData = async (contractId?: number) => {
     const params = new URLSearchParams();
@@ -222,6 +223,18 @@ const StockRequisitionForm = () => {
 
   const removeLine = (stockItemId: number) => setCart((lines) => lines.filter((line) => line.stock_item_id !== stockItemId));
 
+  const setCartQty = (stockItemId: number, quantity: number) => {
+    if (quantity <= 0) {
+      removeLine(stockItemId);
+      return;
+    }
+    setCart((lines) =>
+      lines.some((line) => line.stock_item_id === stockItemId)
+        ? lines.map((line) => (line.stock_item_id === stockItemId ? { ...line, quantity } : line))
+        : [...lines, { stock_item_id: stockItemId, quantity, unit: "ชิ้น", remark: "" }]
+    );
+  };
+
   const chargeableAmount = cart.reduce((sum, line) => {
     const entry = byItem.get(line.stock_item_id);
     return entry?.group.is_chargeable ? sum + line.quantity * entry.variant.unit_price : sum;
@@ -313,12 +326,10 @@ const StockRequisitionForm = () => {
     bgcolor: isDark ? "rgba(10,35,66,0.4)" : "white",
     border: "1px solid rgba(44,165,141,0.2)",
   };
-  const swissInk = isDark ? "#F7F7F8" : "#111111";
-  const swissMuted = isDark ? "#9CA3AF" : "#5A606B";
-  const swissHairline = isDark ? "rgba(255,255,255,0.14)" : "#E2E4E9";
-  const swissSurface = isDark ? "#0F1115" : "#FFFFFF";
-  const swissSubtle = isDark ? "#181B21" : "#F7F7F8";
-  const swissAccent = isDark ? "#4D7CFE" : "#002FA7";
+  const catalogBorder = isDark ? "rgba(44,165,141,0.22)" : "rgba(10,35,66,0.09)";
+  const catalogSurface = isDark ? "rgba(10,35,66,0.42)" : "#ffffff";
+  const catalogSoft = isDark ? "rgba(255,255,255,0.06)" : "#f2f6f5";
+  const catalogBrand = isDark ? "#4fd1b5" : "#1d7a68";
 
   if (formDataLoading) {
     return (
@@ -526,65 +537,66 @@ const StockRequisitionForm = () => {
         />
       </Paper>
 
-      <Box
+      <Paper
+        elevation={0}
         sx={{
           width: "100%",
           maxWidth: "100%",
           minWidth: 0,
           boxSizing: "border-box",
+          borderRadius: "18px",
+          overflow: "hidden",
           mb: 2,
-          bgcolor: swissSurface,
-          border: `1px solid ${swissHairline}`,
-          borderTop: `2px solid ${swissInk}`,
+          bgcolor: catalogSurface,
+          border: `1px solid ${catalogBorder}`,
+          boxShadow: isDark ? "none" : "0 4px 20px rgba(10,35,66,0.06)",
         }}
       >
-        {/* Swiss section header with live tabular item count & cart count */}
+        {/* Clean Header */}
         <Box
           sx={{
             px: 2,
             pt: 2,
-            pb: 1.5,
+            pb: 1.25,
             display: "flex",
-            alignItems: "baseline",
+            alignItems: "center",
             justifyContent: "space-between",
             gap: 1,
-            borderBottom: `1px solid ${swissHairline}`,
           }}
         >
-          <Typography sx={{ fontWeight: 700, fontSize: 16, letterSpacing: "-0.01em", color: swissInk }}>
+          <Typography sx={{ fontWeight: 700, fontSize: 15.5, color: labelColor }}>
             {t("เลือกชุดและอุปกรณ์", "Choose Uniform & Gear")}
           </Typography>
           {warehouseId && (
-            <Typography sx={{ fontSize: 12, fontWeight: 600, color: swissMuted, fontVariantNumeric: "tabular-nums" }}>
-              {String(visibleGroups.length).padStart(2, "0")} {t("รายการ", "items")}
-              {cart.length > 0 ? ` · ${t("เลือกแล้ว", "Selected")} ${cart.reduce((s, l) => s + l.quantity, 0)}` : ""}
+            <Typography sx={{ fontSize: 12, fontWeight: 600, color: secondaryColor, fontVariantNumeric: "tabular-nums" }}>
+              {visibleGroups.length} {t("รายการ", "items")}
             </Typography>
           )}
         </Box>
 
         {!warehouseId ? (
-          <Typography sx={{ fontSize: 14, color: swissMuted, px: 2, py: 3 }}>
+          <Typography sx={{ fontSize: 14, color: secondaryColor, px: 2, pb: 2.5 }}>
             {t("เลือกคลังก่อน แล้วรายการของจะแสดงที่นี่", "Choose a warehouse to see its items")}
           </Typography>
         ) : (
           <>
-            {/* Hairline search bar */}
-            <Box sx={{ px: 2, py: 1.5, borderBottom: `1px solid ${swissHairline}`, bgcolor: swissSubtle }}>
+            {/* Search + Theme-Matched Segmented Control + Scrollable Category Pills */}
+            <Box sx={{ px: 1.75, pb: 1.5, borderBottom: `1px solid ${catalogBorder}` }}>
               <TextField
                 fullWidth
                 size="small"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder={t("ค้นหาชื่อหรือรหัสสินค้า", "Search item name or code")}
+                placeholder={t("ค้นหาชื่อหรือรหัสสินค้า...", "Search item name or code...")}
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
-                      <Search sx={{ fontSize: 18, color: swissMuted }} />
+                      <Search sx={{ fontSize: 18, color: secondaryColor }} />
                     </InputAdornment>
                   ),
                   endAdornment: search ? (
                     <InputAdornment position="end">
-                      <IconButton size="small" onClick={() => setSearch("")} aria-label={t("ล้างคำค้นหา", "Clear search")} sx={{ p: 0.25, color: swissMuted }}>
+                      <IconButton size="small" onClick={() => setSearch("")} aria-label={t("ล้างคำค้นหา", "Clear search")} sx={{ p: 0.25, color: secondaryColor }}>
                         <Close sx={{ fontSize: 16 }} />
                       </IconButton>
                     </InputAdornment>
@@ -592,131 +604,176 @@ const StockRequisitionForm = () => {
                 }}
                 inputProps={{ "aria-label": t("ค้นหาชื่อหรือรหัส", "Search name or code") }}
                 sx={{
+                  mb: 1.25,
                   "& .MuiOutlinedInput-root": {
-                    borderRadius: 0,
-                    bgcolor: swissSurface,
+                    borderRadius: "12px",
+                    bgcolor: catalogSoft,
                     fontSize: 14,
-                    "& fieldset": { borderColor: swissHairline },
-                    "&:hover fieldset": { borderColor: swissInk },
-                    "&.Mui-focused fieldset": { borderWidth: "1px", borderColor: swissAccent },
+                    "& fieldset": { borderColor: "transparent" },
+                    "&:hover fieldset": { borderColor: "rgba(44,165,141,0.35)" },
+                    "&.Mui-focused fieldset": { borderWidth: "1.5px", borderColor: "#2ca58d" },
+                    "&.Mui-focused": { bgcolor: isDark ? "rgba(10,35,66,0.6)" : "#ffffff" },
                   },
                 }}
               />
-            </Box>
 
-            {/* Tier 1: Condition hairline segmented tabs */}
-            <Box
-              role="group"
-              aria-label={t("สภาพสินค้า", "Item condition")}
-              sx={{
-                display: "grid",
-                gridTemplateColumns: "repeat(3, 1fr)",
-                borderBottom: `1px solid ${swissHairline}`,
-              }}
-            >
-              {([["", t("ทั้งหมด", "All")], ["new", t("มือหนึ่ง", "New")], ["second_hand", t("มือสอง", "Second-hand")]] as const).map(([value, label], idx) => {
-                const active = condition === value;
-                return (
-                  <Box
-                    key={value}
-                    component="button"
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setCondition(value)}
-                    sx={{
-                      py: 1.15,
-                      px: 1,
-                      border: "none",
-                      borderRight: idx < 2 ? `1px solid ${swissHairline}` : "none",
-                      borderBottom: active ? `2px solid ${swissAccent}` : "2px solid transparent",
-                      bgcolor: active ? swissSurface : swissSubtle,
-                      color: active ? swissAccent : swissMuted,
-                      fontFamily: "inherit",
-                      fontSize: 13,
-                      fontWeight: active ? 700 : 500,
-                      cursor: "pointer",
-                      transition: "color 0.12s ease, background-color 0.12s ease",
-                      "&:hover": { color: active ? swissAccent : swissInk },
-                    }}
-                  >
-                    {label}
-                  </Box>
-                );
-              })}
-            </Box>
-
-            {/* Tier 2: Category inline typographic tabs */}
-            {categories.length > 1 && (
+              {/* Condition Segmented Control (immune to global button border-radius) */}
               <Box
                 role="group"
-                aria-label={t("หมวดหมู่สินค้า", "Category")}
+                aria-label={t("สภาพสินค้า", "Item condition")}
                 sx={{
-                  display: "flex",
-                  gap: 2,
-                  px: 2,
-                  overflowX: "auto",
-                  borderBottom: `1px solid ${swissHairline}`,
-                  scrollbarWidth: "none",
-                  "&::-webkit-scrollbar": { display: "none" },
+                  display: "grid",
+                  gridTemplateColumns: "repeat(3, 1fr)",
+                  gap: "4px",
+                  p: "4px",
+                  borderRadius: "12px",
+                  bgcolor: catalogSoft,
                 }}
               >
-                {["", ...categories].map((name) => {
-                  const active = category === name;
+                {([["", t("ทั้งหมด", "All")], ["new", t("มือหนึ่ง", "New")], ["second_hand", t("มือสอง", "Second-hand")]] as const).map(([value, label]) => {
+                  const active = condition === value;
                   return (
                     <Box
-                      key={name}
+                      key={value}
                       component="button"
                       type="button"
                       aria-pressed={active}
-                      onClick={() => setCategory(name)}
+                      onClick={() => setCondition(value)}
                       sx={{
-                        py: 1,
-                        px: 0,
+                        py: 0.85,
+                        px: 1,
                         border: "none",
-                        borderBottom: active ? `2px solid ${swissInk}` : "2px solid transparent",
-                        bgcolor: "transparent",
-                        color: active ? swissInk : swissMuted,
+                        borderRadius: "9px",
+                        bgcolor: active ? (isDark ? "#1d7a68" : "#ffffff") : "transparent",
+                        color: active ? (isDark ? "#ffffff" : "#1d7a68") : secondaryColor,
+                        boxShadow: active && !isDark ? "0 1px 4px rgba(10,35,66,0.12)" : "none",
                         fontFamily: "inherit",
-                        fontSize: 12.5,
+                        fontSize: 13,
                         fontWeight: active ? 700 : 500,
-                        whiteSpace: "nowrap",
                         cursor: "pointer",
-                        flexShrink: 0,
-                        "&:hover": { color: swissInk },
+                        transition: "all 0.15s ease",
                       }}
                     >
-                      {name || t("ทุกหมวด", "All types")}
+                      {label}
                     </Box>
                   );
                 })}
               </Box>
-            )}
 
-            {/* Ruled catalog rows */}
+              {/* Category Scrollable Pills */}
+              {categories.length > 1 && (
+                <Box
+                  role="group"
+                  aria-label={t("หมวดหมู่สินค้า", "Category")}
+                  sx={{
+                    display: "flex",
+                    gap: 0.75,
+                    mt: 1.25,
+                    overflowX: "auto",
+                    scrollbarWidth: "none",
+                    "&::-webkit-scrollbar": { display: "none" },
+                  }}
+                >
+                  {["", ...categories].map((name) => {
+                    const active = category === name;
+                    return (
+                      <Box
+                        key={name}
+                        component="button"
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setCategory(name)}
+                        sx={{
+                          py: 0.55,
+                          px: 1.4,
+                          border: "1px solid",
+                          borderColor: active ? (isDark ? "#4fd1b5" : "#0a2342") : "transparent",
+                          borderRadius: "999px",
+                          bgcolor: active ? (isDark ? "rgba(79,209,181,0.18)" : "#0a2342") : catalogSoft,
+                          color: active ? (isDark ? "#6ee7cf" : "#ffffff") : secondaryColor,
+                          fontFamily: "inherit",
+                          fontSize: 12,
+                          fontWeight: active ? 700 : 500,
+                          whiteSpace: "nowrap",
+                          cursor: "pointer",
+                          flexShrink: 0,
+                          transition: "all 0.14s ease",
+                        }}
+                      >
+                        {name || t("ทุกหมวด", "All types")}
+                      </Box>
+                    );
+                  })}
+                </Box>
+              )}
+            </Box>
+
+            {/* Compact Scannable Item List */}
             <Box>
-              {visibleGroups.map((group, idx) => (
+              {visibleGroups.map((group) => (
                 <UniformCatalogCard
                   key={group.group_key}
                   group={group}
-                  index={idx}
                   cart={cart}
                   available={availableFor(group)}
                   onAdd={addToCart}
+                  onSetQty={setCartQty}
                   t={t}
                 />
               ))}
               {visibleGroups.length === 0 && (
-                <Typography sx={{ fontSize: 14, py: 4, textAlign: "center", color: swissMuted }}>
+                <Typography sx={{ fontSize: 14, py: 4, textAlign: "center", color: secondaryColor }}>
                   {t("ไม่พบของที่เบิกได้", "No items found")}
                 </Typography>
               )}
             </Box>
+
+            {/* Quick Cart Jump Bar when items are selected */}
+            {cart.length > 0 && (
+              <Box
+                sx={{
+                  px: 2,
+                  py: 1.25,
+                  borderTop: `1px solid ${catalogBorder}`,
+                  bgcolor: isDark ? "rgba(29,122,104,0.22)" : "#e8f5f2",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 1,
+                }}
+              >
+                <Box>
+                  <Typography sx={{ fontSize: 12, fontWeight: 600, color: labelColor, fontVariantNumeric: "tabular-nums" }}>
+                    {t("เลือกแล้ว", "Selected")} {cart.reduce((s, l) => s + l.quantity, 0)} {t("ชิ้น", "pcs")}
+                  </Typography>
+                  <Typography sx={{ fontSize: 14, fontWeight: 700, color: catalogBrand, fontVariantNumeric: "tabular-nums" }}>
+                    {formatTHB(chargeableAmount)}
+                  </Typography>
+                </Box>
+                <Button
+                  size="small"
+                  variant="contained"
+                  disableElevation
+                  onClick={() => cartSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                  sx={{
+                    borderRadius: "10px",
+                    textTransform: "none",
+                    fontWeight: 700,
+                    fontSize: 12.5,
+                    bgcolor: "#1d7a68",
+                    "&:hover": { bgcolor: "#165f51" },
+                  }}
+                >
+                  {t("ดูรายการที่เลือก", "View selected")}
+                </Button>
+              </Box>
+            )}
           </>
         )}
-      </Box>
+      </Paper>
 
       {cart.length > 0 && (
-        <Paper elevation={0} sx={cardSx}>
+        <Paper ref={cartSectionRef} elevation={0} sx={cardSx}>
           <Typography sx={{ fontWeight: 700, fontSize: 15, mb: 1.5, color: labelColor }}>
             {t("รายการที่เลือก", "Selected Items")} ({cart.length})
           </Typography>

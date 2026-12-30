@@ -23,9 +23,9 @@ const ItemThumbnail = ({ url, alt, size, closeLabel, square = false }: Props) =>
         width: size,
         height: size,
         flexShrink: 0,
-        borderRadius: 0,
-        border: "1px solid #E2E4E9",
-        bgcolor: "#F7F7F8",
+        borderRadius: "12px",
+        border: "1px solid rgba(44,165,141,0.18)",
+        bgcolor: "#eef6f4",
         overflow: "hidden",
         display: "flex",
         alignItems: "center",
@@ -37,7 +37,7 @@ const ItemThumbnail = ({ url, alt, size, closeLabel, square = false }: Props) =>
         height: size,
         flexShrink: 0,
         borderRadius: "12px",
-        border: "1px solid rgba(44,165,141,0.25)",
+        border: "1px solid rgba(44,165,141,0.22)",
         bgcolor: "rgba(44,165,141,0.08)",
         overflow: "hidden",
         display: "flex",
@@ -49,7 +49,7 @@ const ItemThumbnail = ({ url, alt, size, closeLabel, square = false }: Props) =>
   if (!src || failed) {
     return (
       <Box sx={frame} aria-hidden>
-        <CheckroomOutlined sx={{ fontSize: Math.round(size * 0.42), color: square ? "#9CA3AF" : "rgba(44,165,141,0.6)" }} />
+        <CheckroomOutlined sx={{ fontSize: Math.round(size * 0.44), color: "rgba(29,122,104,0.55)" }} />
       </Box>
     );
   }

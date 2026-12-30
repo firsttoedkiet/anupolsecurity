@@ -12,7 +12,12 @@
     @php
         $mapQuery = ($survey->latitude && $survey->longitude) ? ($survey->latitude . ',' . $survey->longitude) : ($survey->location ?: $survey->establishment_name);
         $isPatrolSubmitted = in_array($survey->status, ['patrol_completed', 'returned'], true);
-        $needsAccept = in_array($survey->status, ['patrol_assigned', 'patrol_returned'], true);
+        $needsAccept = $survey->needsPatrolAcceptance();
+        $isReturnedWork = $survey->status === 'patrol_returned';
+        $formLocked = $isPatrolSubmitted || $needsAccept;
+        // เคยบันทึกร่างแล้วให้แสดงค่าที่บันทึกจริง ไม่เติมค่าตัวอย่างทับช่องที่ตั้งใจเว้นว่าง
+        $hasDraft = $survey->patrol_draft_saved_at !== null;
+        $equipmentNotesText = app(\App\Services\Marketing\PatrolSurveyPayloadService::class)->manualEquipmentNotes($survey);
         $apptText = $survey->appointment_at
             ? sprintf('%02d/%02d/%d %s น.', $survey->appointment_at->day, $survey->appointment_at->month, $survey->appointment_at->year + 543, $survey->appointment_at->format('H:i'))
             : '-';
@@ -123,15 +128,23 @@
                     @elseif ($needsAccept)
                         <div class="mkt-section-box-muted d-flex flex-wrap justify-content-between align-items-center gap-2">
                             <div class="small">
-                                <strong class="d-block text-dark">{{ __('ขั้นตอนที่ 1: กดรับงานก่อนเริ่มสำรวจพื้นที่') }}</strong>
-                                <span class="text-muted">{{ __('เมื่อกดรับงานแล้วสามารถกรอกรายละเอียดและส่งผลด้านล่างได้ทันที') }}</span>
+                                <strong class="d-block text-dark">{{ $isReturnedWork ? __('ขั้นตอนที่ 1: กดรับงานแก้ไขก่อนแก้ผลสำรวจ') : __('ขั้นตอนที่ 1: กดรับงานก่อนเริ่มสำรวจพื้นที่') }}</strong>
+                                <span class="text-muted">{{ __('ฟอร์มด้านล่างเปิดให้กรอก บันทึกแบบร่าง และส่งผลหลังกดรับงาน') }}</span>
                             </div>
-                            <form method="POST" action="{{ route('marketing.workflow.survey.patrol-accept', $survey->id) }}" data-confirm-title="{{ __('ยืนยันรับงานสำรวจ') }}" data-confirm-desc="{{ __('ระบบจะบันทึกเวลารับงานและเปลี่ยนสถานะเป็นกำลังลงพื้นที่') }}" data-confirm-label="{{ __('ยืนยันรับงาน') }}" data-confirm-class="btn-warning">
+                            <form method="POST" action="{{ route('marketing.workflow.survey.patrol-accept', $survey->id) }}" data-confirm-title="{{ $isReturnedWork ? __('ยืนยันรับงานแก้ไข') : __('ยืนยันรับงานสำรวจ') }}" data-confirm-desc="{{ __('ระบบจะบันทึกเวลารับงานและเปลี่ยนสถานะเป็นกำลังลงพื้นที่') }}" data-confirm-label="{{ __('ยืนยันรับงาน') }}" data-confirm-class="btn-warning">
                                 @csrf
                                 <button type="submit" class="btn btn-warning">
-                                    <i class="ti ti-player-play me-1"></i> {{ __('รับงานและเริ่มลงพื้นที่') }}
+                                    <i class="ti ti-player-play me-1"></i> {{ $isReturnedWork ? __('รับทราบ/รับงานแก้ไข') : __('กดรับงานและเริ่มลงพื้นที่') }}
                                 </button>
                             </form>
+                        </div>
+                    @else
+                        <div class="small text-muted">
+                            <i class="ti ti-user-check me-1 text-success"></i>{{ __('รับงานเมื่อ') }} {{ btDate($survey->patrol_accepted_at, 'd/m/Y H:i') }} {{ __('น.') }}
+                            @if ($hasDraft)
+                                <span class="mx-1">|</span>
+                                <i class="ti ti-device-floppy me-1"></i>{{ __('บันทึกร่างล่าสุด') }}: {{ btDate($survey->patrol_draft_saved_at, 'd/m/Y H:i') }} {{ __('น.') }}
+                            @endif
                         </div>
                     @endif
                 </div>
@@ -140,7 +153,8 @@
             {{-- CMK-08: Complete Field Survey Form (All SiteSurveyInfo Questions + Manpower + Shifts + GPS + Equipment Picker) --}}
             <form method="POST" action="{{ route('marketing.workflow.survey.patrol-submit', $survey->id) }}" id="patrolSurveyForm" data-confirm-title="{{ __('ยืนยันส่งผลสำรวจ') }}" data-confirm-desc="{{ __('เมื่อส่งแล้วจะแก้ไขไม่ได้จนกว่าฝ่ายปฏิบัติการจะส่งกลับให้แก้') }}" data-confirm-label="{{ __('ยืนยันส่งผลสำรวจ') }}" data-confirm-class="btn-success">
                 @csrf
-                <fieldset @disabled($isPatrolSubmitted)>
+                <input type="hidden" name="equipment_form" value="1">
+                <fieldset @disabled($formLocked)>
 
                 {{-- Section 1: Manpower, Shifts & GPS --}}
                 <div class="card mkt-card mb-3">
@@ -153,11 +167,11 @@
                         <div class="row g-3">
                             <div class="col-md-4">
                                 <label class="form-label mkt-label-nowrap">{{ __('จำนวนกำลังพลที่ต้องการ (นาย)') }} <span class="text-danger">*</span></label>
-                                <input type="number" name="guard_headcount" min="1" class="form-control" value="{{ old('guard_headcount', $survey->guard_headcount ?: 4) }}" required>
+                                <input type="number" name="guard_headcount" min="1" class="form-control" value="{{ old('guard_headcount', $survey->guard_headcount ?: ($hasDraft ? '' : 4)) }}" required>
                             </div>
                             <div class="col-md-8">
                                 <label class="form-label">{{ __('รายละเอียดกะการทำงาน') }} <span class="text-danger">*</span></label>
-                                <input type="text" name="shift_info" class="form-control" value="{{ old('shift_info', $survey->shift_info ?: __('กลางวัน 2 นาย / กลางคืน 2 นาย')) }}" required>
+                                <input type="text" name="shift_info" class="form-control" value="{{ old('shift_info', $survey->shift_info ?: ($hasDraft ? '' : __('กลางวัน 2 นาย / กลางคืน 2 นาย'))) }}" required>
                             </div>
                             <div class="col-12">
                                 <label class="form-label">{{ __('จุดพิเศษหน้างาน (เช่น จุดจราจร, ประตูหลัก, จุดเสี่ยง)') }}</label>
@@ -252,7 +266,7 @@
                         </div>
                         <div class="mt-2">
                             <label class="form-label small">{{ __('อุปกรณ์เพิ่มเติม / หมายเหตุด้านอุปกรณ์') }}</label>
-                            <textarea name="equipment_notes" rows="2" class="form-control" placeholder="{{ __('ระบุอุปกรณ์เพิ่มเติมเป็นข้อความ เช่น วิทยุสื่อสาร 4 เครื่อง, เสื้อจราจร 4 ตัว') }}">{{ old('equipment_notes', $survey->equipment_notes) }}</textarea>
+                            <textarea name="equipment_notes" rows="2" class="form-control" placeholder="{{ __('ระบุอุปกรณ์เพิ่มเติมเป็นข้อความ เช่น วิทยุสื่อสาร 4 เครื่อง, เสื้อจราจร 4 ตัว') }}">{{ old('equipment_notes', $equipmentNotesText) }}</textarea>
                         </div>
                     </div>
                 </div>
@@ -392,9 +406,17 @@
                         @if ($isPatrolSubmitted)
                             <span class="mkt-pill mkt-pill-success"><i class="ti ti-circle-check"></i> {{ __('ส่งผลสำรวจแล้ว') }}</span>
                         @else
-                            <button type="submit" class="btn btn-success">
-                                <i class="ti ti-send me-1"></i> {{ __('ส่งผลสำรวจให้ฝ่ายปฏิบัติการตรวจ') }}
-                            </button>
+                            <div class="d-flex flex-wrap align-items-center justify-content-end gap-2">
+                                @if ($needsAccept)
+                                    <span class="small text-muted">{{ __('กรุณากดรับงานก่อนบันทึกหรือส่งผลสำรวจ') }}</span>
+                                @endif
+                                <button type="submit" formaction="{{ route('marketing.workflow.survey.patrol-draft', $survey->id) }}" formnovalidate data-skip-confirm class="btn btn-outline-primary">
+                                    <i class="ti ti-device-floppy me-1"></i> {{ __('บันทึกแบบร่าง') }}
+                                </button>
+                                <button type="submit" class="btn btn-success">
+                                    <i class="ti ti-send me-1"></i> {{ __('ส่งผลสำรวจให้ฝ่ายปฏิบัติการตรวจ') }}
+                                </button>
+                            </div>
                         @endif
                     </div>
                 </div>

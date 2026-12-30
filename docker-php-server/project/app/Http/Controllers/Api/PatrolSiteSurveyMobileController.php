@@ -6,14 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Models\SiteSurveyInfo;
 use App\Models\StockItem;
 use App\Services\Marketing\MarketingWorkflowLogService;
-use Carbon\Carbon;
+use App\Services\Marketing\PatrolSurveyPayloadService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class PatrolSiteSurveyMobileController extends Controller
 {
     public function __construct(
-        private readonly MarketingWorkflowLogService $workflowLog
+        private readonly MarketingWorkflowLogService $workflowLog,
+        private readonly PatrolSurveyPayloadService $patrolSurvey
     ) {
     }
 
@@ -76,8 +77,12 @@ class PatrolSiteSurveyMobileController extends Controller
             'status' => (string) ($sv->status ?: 'draft'),
             'status_label' => $statusLabels[$sv->status] ?? (string) $sv->status,
             'is_submitted' => in_array($sv->status, ['patrol_completed', 'returned'], true),
-            'can_accept' => in_array($sv->status, ['patrol_assigned', 'patrol_returned'], true)
-                && (int) $sv->patrol_user_id === (int) auth()->id(),
+            'can_accept' => $sv->needsPatrolAcceptance() && (int) $sv->patrol_user_id === (int) auth()->id(),
+            'is_accepted' => $sv->patrol_accepted_at !== null && !$sv->needsPatrolAcceptance(),
+            'must_accept_before_edit' => $sv->needsPatrolAcceptance(),
+            'patrol_assigned_at' => btDate($sv->patrol_assigned_at, 'd/m/Y H:i') ?: null,
+            'patrol_accepted_at' => btDate($sv->patrol_accepted_at, 'd/m/Y H:i') ?: null,
+            'patrol_draft_saved_at' => btDate($sv->patrol_draft_saved_at, 'd/m/Y H:i') ?: null,
             'appointment_at' => $sv->appointment_at ? btDate($sv->appointment_at, 'd/m/Y H:i') : null,
             'patrol_submitted_at' => $sv->patrol_submitted_at ? btDate($sv->patrol_submitted_at, 'd/m/Y H:i') : null,
             'patrol_user_name' => $sv->patrolUser?->name ?? null,
@@ -92,25 +97,6 @@ class PatrolSiteSurveyMobileController extends Controller
             'longitude' => $sv->longitude !== null ? (string) $sv->longitude : '',
             'survey_result_notes' => (string) ($sv->survey_result_notes ?? ''),
         ];
-    }
-
-    /** @return list<string> */
-    private function itemNotes($items): array
-    {
-        return array_values(array_map(
-            fn ($item) => trim(($item['name'] ?? '') . ' ' . max(1, (int) ($item['quantity'] ?? 1)) . ' ' . ($item['unit'] ?? 'ชิ้น')),
-            array_filter(is_array($items) ? $items : [], fn ($item) => is_array($item) && !empty($item['name']))
-        ));
-    }
-
-    /** @param list<string> $itemNotes */
-    private function withoutItemNotes(string $notes, array $itemNotes): string
-    {
-        foreach (array_unique($itemNotes) as $itemNote) {
-            $notes = preg_replace('/(^|, )' . preg_quote($itemNote, '/') . '(?=, |$)/u', '', $notes) ?? $notes;
-        }
-
-        return trim($notes, ', ');
     }
 
     public function index(Request $request): JsonResponse
@@ -185,19 +171,15 @@ class PatrolSiteSurveyMobileController extends Controller
         ]);
     }
 
-    public function accept(Request $request, int $id): JsonResponse
+    /** คืนใบสำรวจเมื่อผู้ใช้เป็นสายตรวจเจ้าของงาน ไม่ใช่ก็คืนคำตอบที่ปฏิเสธ */
+    private function surveyForPatrol(Request $request, int $id): SiteSurveyInfo|JsonResponse
     {
         $user = $request->user();
         if (!$this->canAccessSurvey($user)) {
             return response()->json(['success' => false, 'message' => __('Permission denied.')], 403);
         }
 
-        $parentId = $this->resolveParentId($user);
-        $query = SiteSurveyInfo::query()->where('parent_id', $parentId);
-        if (!$this->isAdminOrOp($user)) {
-            $query->where('patrol_user_id', (int) $user->id);
-        }
-        $survey = $query->findOrFail($id);
+        $survey = SiteSurveyInfo::query()->where('parent_id', $this->resolveParentId($user))->findOrFail($id);
         if ((int) $survey->patrol_user_id !== (int) $user->id) {
             return response()->json([
                 'success' => false,
@@ -205,23 +187,21 @@ class PatrolSiteSurveyMobileController extends Controller
             ], 403);
         }
 
-        if (in_array($survey->status, ['patrol_completed', 'returned'], true)) {
-            return response()->json(['success' => false, 'message' => 'ใบสำรวจนี้ส่งผลเรียบร้อยแล้ว'], 422);
+        return $survey;
+    }
+
+    public function accept(Request $request, int $id): JsonResponse
+    {
+        $survey = $this->surveyForPatrol($request, $id);
+        if ($survey instanceof JsonResponse) {
+            return $survey;
         }
-
-        $fromStatus = (string) $survey->status;
-        $survey->status = 'in_progress';
-        $survey->save();
-
-        $this->workflowLog->record(
-            $parentId,
-            'site_survey',
-            (int) $survey->id,
-            'patrol_accept_mobile',
-            $fromStatus,
-            'in_progress',
-            'สายตรวจกดรับงานและเริ่มลงพื้นที่สำรวจ (Mobile App)'
-        );
+        if (!$this->patrolSurvey->accept($survey, $request->user(), true)) {
+            return response()->json([
+                'success' => false,
+                'message' => $this->patrolSurvey->editBlockReason($survey) ?? __('รับงานนี้ไว้แล้ว กรอกผลสำรวจต่อได้เลย'),
+            ], 422);
+        }
 
         return response()->json([
             'success' => true,
@@ -230,97 +210,40 @@ class PatrolSiteSurveyMobileController extends Controller
         ]);
     }
 
+    public function saveDraft(Request $request, int $id): JsonResponse
+    {
+        $survey = $this->surveyForPatrol($request, $id);
+        if ($survey instanceof JsonResponse) {
+            return $survey;
+        }
+        if ($reason = $this->patrolSurvey->editBlockReason($survey)) {
+            return response()->json(['success' => false, 'message' => $reason], 422);
+        }
+
+        $data = $request->validate($this->patrolSurvey->draftRules((int) $survey->parent_id));
+        $this->patrolSurvey->saveDraft($survey, $data, true);
+
+        return response()->json([
+            'success' => true,
+            'message' => __('บันทึกแบบร่างแล้ว กลับมาทำต่อภายหลังได้'),
+            'data' => $this->formatSurvey($survey->fresh(['patrolUser'])),
+        ]);
+    }
+
     public function submit(Request $request, int $id): JsonResponse
     {
-        $user = $request->user();
-        if (!$this->canAccessSurvey($user)) {
-            return response()->json(['success' => false, 'message' => __('Permission denied.')], 403);
+        $survey = $this->surveyForPatrol($request, $id);
+        if ($survey instanceof JsonResponse) {
+            return $survey;
+        }
+        if ($reason = $this->patrolSurvey->editBlockReason($survey)) {
+            return response()->json(['success' => false, 'message' => $reason], 422);
         }
 
-        $parentId = $this->resolveParentId($user);
-        $query = SiteSurveyInfo::query()->where('parent_id', $parentId);
-        if (!$this->isAdminOrOp($user)) {
-            $query->where('patrol_user_id', (int) $user->id);
-        }
-        $survey = $query->findOrFail($id);
-        if ((int) $survey->patrol_user_id !== (int) $user->id) {
-            return response()->json([
-                'success' => false,
-                'message' => __('เฉพาะสายตรวจที่ได้รับมอบหมายงานนี้เท่านั้นที่สามารถรับงานและบันทึกผลสำรวจได้'),
-            ], 403);
-        }
-
-        if (in_array($survey->status, ['patrol_completed', 'returned'], true)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'ใบสำรวจนี้ถูกส่งผลให้ OP ตรวจสอบเรียบร้อยแล้ว ไม่สามารถส่งซ้ำได้',
-            ], 422);
-        }
-
-        $data = $request->validate([
-            'guard_headcount' => 'required|integer|min:1|max:5000',
-            'shift_info' => 'required|string|max:255',
-            'special_points' => 'nullable|string|max:2000',
-            'equipment_notes' => 'nullable|string|max:2000',
-            'equipment_items' => 'nullable|array',
-            'equipment_items.*.stock_item_id' => 'nullable|integer|exists:stock_items,id',
-            'equipment_items.*.quantity' => 'nullable|integer|min:1',
-            'equipment_items.*.unit' => 'nullable|string|max:30',
-            'latitude' => 'nullable|numeric|between:-90,90',
-            'longitude' => 'nullable|numeric|between:-180,180',
-            'survey_result_notes' => 'nullable|string|max:3000',
-        ]);
-
-        $structuredEquip = [];
-        $composedParts = [];
-        foreach ((array) ($data['equipment_items'] ?? []) as $eqRow) {
-            if (empty($eqRow['stock_item_id'])) {
-                continue;
-            }
-            $si = StockItem::find((int) $eqRow['stock_item_id']);
-            if (!$si) {
-                continue;
-            }
-            $q = max(1, (int) ($eqRow['quantity'] ?? 1));
-            $u = trim((string) ($eqRow['unit'] ?? 'ชิ้น')) ?: 'ชิ้น';
-            $structuredEquip[] = [
-                'stock_item_id' => (int) $si->id,
-                'name' => (string) $si->name,
-                'quantity' => $q,
-                'unit' => $u,
-            ];
-            $composedParts[] = $si->name . ' ' . $q . ' ' . $u;
-        }
-
-        // แอปส่งข้อความเดิมกลับมาด้วย จึงตัดส่วนที่ระบบเคยต่อจากรายการอุปกรณ์ออกก่อน ไม่ให้ซ้ำเมื่อส่งใหม่
-        $manualNotes = $this->withoutItemNotes(
-            trim((string) ($data['equipment_notes'] ?? '')),
-            array_merge($composedParts, $this->itemNotes($survey->equipment_items))
-        );
-        $finalEquipNotes = trim(implode(', ', array_filter([
-            implode(', ', $composedParts),
-            $manualNotes,
-        ])));
-
+        $parentId = (int) $survey->parent_id;
+        $data = $request->validate($this->patrolSurvey->submitRules($parentId));
         $fromStatus = (string) $survey->status;
-        $survey->guard_headcount = (int) $data['guard_headcount'];
-        $survey->shift_info = $data['shift_info'];
-        $survey->special_points = $data['special_points'] ?? null;
-        $survey->equipment_items = !empty($structuredEquip) ? $structuredEquip : null;
-        $survey->equipment_notes = $finalEquipNotes !== '' ? $finalEquipNotes : null;
-        $survey->survey_result_notes = $data['survey_result_notes'] ?? null;
-        if (isset($data['latitude']) && $data['latitude'] !== '' && $data['latitude'] !== null) {
-            $survey->latitude = $data['latitude'];
-        }
-        if (isset($data['longitude']) && $data['longitude'] !== '' && $data['longitude'] !== null) {
-            $survey->longitude = $data['longitude'];
-        }
-        $survey->surveyor_name = (string) ($user->name ?? '');
-        app(\App\Services\SiteSurveyInfoSignatureImageService::class)->stampSurveyor($survey, $user);
-        $survey->patrol_submitted_at = Carbon::now();
-        $survey->op_review_status = 'pending';
-        $survey->status = 'patrol_completed';
-        $survey->save();
+        $this->patrolSurvey->markSubmitted($survey, $data, $request->user());
 
         $this->workflowLog->record(
             $parentId,

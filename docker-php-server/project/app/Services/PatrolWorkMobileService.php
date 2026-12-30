@@ -50,7 +50,7 @@ class PatrolWorkMobileService
     }
 
     /**
-     * @return array{eligible: bool, date: string, sites: list<array<string, mixed>>, active_visit: array<string, mixed>|null, strict_main_site: bool}
+     * @return array{eligible: bool, date: string, sites: list<array<string, mixed>>, active_visit: array<string, mixed>|null, strict_main_site: bool, assignments: list<array<string, mixed>>}
      */
     public function buildTodayPayload(User $user): array
     {
@@ -66,6 +66,7 @@ class PatrolWorkMobileService
                 'sites' => [],
                 'active_visit' => null,
                 'strict_main_site' => $strictMainSite,
+                'assignments' => [],
             ];
         }
 
@@ -86,7 +87,47 @@ class PatrolWorkMobileService
             'sites' => $sites->map(fn (ClientLocation $loc) => $this->serializeSiteForMobile($loc))->values()->all(),
             'active_visit' => $activePayload,
             'strict_main_site' => $strictMainSite,
+            'assignments' => $assignments->map(fn (PatrolWorkAssignment $a) => $this->serializeAssignment($a))->values()->all(),
         ];
+    }
+
+    /** @return array<string, mixed> */
+    private function serializeAssignment(PatrolWorkAssignment $assignment): array
+    {
+        return [
+            'id' => (int) $assignment->id,
+            'start_date' => $assignment->start_date?->toDateString(),
+            'end_date' => $assignment->end_date?->toDateString(),
+            'notes' => $assignment->notes,
+            'accepted_at' => btDate($assignment->accepted_at, 'd/m/Y H:i') ?: null,
+            'needs_accept' => $assignment->accepted_at === null,
+        ];
+    }
+
+    /**
+     * Feedback #13: สายตรวจกดรับงานของตนเอง กดซ้ำได้โดยคงเวลาที่รับครั้งแรก
+     *
+     * @return array<string, mixed>
+     *
+     * @throws ValidationException
+     */
+    public function acceptAssignment(User $user, int $assignmentId): array
+    {
+        $assignment = PatrolWorkAssignment::query()
+            ->where('parent_id', $this->resolveParentId($user))
+            ->findOrFail($assignmentId);
+        abort_if((int) $assignment->user_id !== (int) $user->id, 403, __('รับงานได้เฉพาะงานที่มอบหมายให้คุณ'));
+
+        $today = Carbon::now(config('app.timezone', 'Asia/Bangkok'))->toDateString();
+        if ($assignment->end_date !== null && $assignment->end_date->toDateString() < $today) {
+            throw ValidationException::withMessages(['id' => [__('งานนี้สิ้นสุดแล้ว รับงานไม่ได้')]]);
+        }
+
+        // ระบุผู้รับในเงื่อนไขด้วย เผื่อฝ่ายปฏิบัติการเปลี่ยนคนในจังหวะเดียวกัน
+        PatrolWorkAssignment::query()->whereKey($assignment->id)->where('user_id', $user->id)
+            ->whereNull('accepted_at')->update(['accepted_at' => Carbon::now()]);
+
+        return $this->serializeAssignment($assignment->refresh());
     }
 
     /**
@@ -195,6 +236,10 @@ class PatrolWorkMobileService
         $assignments = $this->patrolAssignmentsForToday($user, $parentId, $today);
         if ($assignments->isEmpty()) {
             throw ValidationException::withMessages(['client_location_id' => [__('Site not assigned for patrol today.')]]);
+        }
+
+        if ($assignments->contains(fn (PatrolWorkAssignment $a) => $a->accepted_at === null)) {
+            throw ValidationException::withMessages(['assignment' => [__('กรุณากดรับงานสายตรวจวันนี้ก่อนเช็คอิน')]]);
         }
 
         $loc = ClientLocation::query()->find($clientLocationId);

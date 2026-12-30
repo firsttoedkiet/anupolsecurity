@@ -27,6 +27,8 @@
         document.addEventListener('submit', function (e) {
             var form = e.target;
             if (e.defaultPrevented || !form.dataset.confirmTitle || form.dataset.confirmed === '1') return;
+            // ปุ่มที่ไม่ใช่การส่งจริง เช่น บันทึกแบบร่าง
+            if (e.submitter && e.submitter.hasAttribute('data-skip-confirm')) return;
             e.preventDefault();
             pendingForm = form;
             document.getElementById('confirmSubmitModalLabel').textContent = form.dataset.confirmTitle;

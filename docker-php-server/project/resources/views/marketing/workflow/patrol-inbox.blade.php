@@ -99,7 +99,7 @@
                                                 @endif
                                                 @if ($sv->canOpenPatrolForm(auth()->user()))
                                                     <a href="{{ route('marketing.v24.patrol.survey', $sv->id) }}" class="btn btn-sm {{ $isDone ? 'btn-outline-secondary' : 'btn-primary' }} ms-auto">
-                                                        {{ $isDone ? __('ดูผลที่ส่งแล้ว') : __('บันทึกผลสำรวจ') }}
+                                                        {{ $isDone ? __('ดูผลที่ส่งแล้ว') : ($sv->needsPatrolAcceptance() ? __('เปิดเพื่อรับงาน') : __('บันทึกผลสำรวจ')) }}
                                                     </a>
                                                 @endif
                                             </div>

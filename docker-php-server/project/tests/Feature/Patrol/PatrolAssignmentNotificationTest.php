@@ -3,62 +3,15 @@
 namespace Tests\Feature\Patrol;
 
 use App\Models\PatrolWorkAssignment;
-use App\Models\SiteSurveyInfo;
 use App\Models\User;
 use App\Models\UserNotification;
 use App\Services\Marketing\UserNotificationService;
 use App\Services\PatrolWorkAssignmentService;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Laravel\Sanctum\Sanctum;
-use Spatie\Permission\Models\Role;
-use Tests\TestCase;
 
 /** Feedback #12: สายตรวจได้กระดิ่งเมื่อได้รับงานสำรวจและงานตรวจพื้นที่ */
-class PatrolAssignmentNotificationTest extends TestCase
+class PatrolAssignmentNotificationTest extends PatrolTestCase
 {
-    use DatabaseTransactions;
-
-    private User $owner;
-    private User $first;
-    private User $second;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-        $this->owner = $this->user('owner', 0);
-        $role = new Role();
-        $role->forceFill([
-            'name' => config('patrol.role_name'), 'guard_name' => 'web', 'parent_id' => $this->owner->id,
-        ])->save();
-        $this->first = $this->user('Patrol', $this->owner->id);
-        $this->second = $this->user('Patrol', $this->owner->id);
-        $this->first->roles()->attach($role->id);
-        $this->second->roles()->attach($role->id);
-    }
-
-    private function user(string $type, int $parentId): User
-    {
-        return User::forceCreate([
-            'name' => 'Patrol Bell', 'email' => uniqid('patrol-bell-') . '@example.test', 'password' => '!', 'type' => $type,
-            'lang' => 'thai', 'parent_id' => $parentId, 'is_active' => 1, 'email_verified_at' => now(),
-        ]);
-    }
-
-    private function survey(array $attributes = []): SiteSurveyInfo
-    {
-        return SiteSurveyInfo::create($attributes + [
-            'parent_id' => $this->owner->id, 'survey_no' => uniqid('SV-BELL-'),
-            'establishment_name' => 'Bell Site', 'location' => 'Bangkok', 'status' => 'requested',
-        ]);
-    }
-
-    private function assign(SiteSurveyInfo $survey, User $patrol): void
-    {
-        $this->actingAs($this->owner)
-            ->post(route('marketing.workflow.survey.assign-patrol', $survey->id), ['patrol_user_id' => $patrol->id])
-            ->assertSessionHasNoErrors()->assertRedirect();
-    }
-
     /** @return \Illuminate\Support\Collection<int, UserNotification> */
     private function sent(User $user, string $type)
     {

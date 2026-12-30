@@ -55,6 +55,8 @@ Route::middleware(['auth', 'XSS', 'staff'])->prefix('marketing/workflow')->name(
         ->name('survey.assign-patrol');
     Route::post('survey/{id}/patrol-accept', [MarketingWorkflowController::class, 'patrolAccept'])
         ->name('survey.patrol-accept');
+    Route::post('survey/{id}/patrol-draft', [MarketingWorkflowController::class, 'patrolSaveDraft'])
+        ->name('survey.patrol-draft');
     Route::post('survey/{id}/patrol-submit', [MarketingWorkflowController::class, 'patrolSubmit'])
         ->name('survey.patrol-submit');
     Route::post('survey/{id}/op-review', [MarketingWorkflowController::class, 'opReviewSurvey'])

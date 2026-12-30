@@ -300,6 +300,15 @@ interface PatrolActiveVisit {
   site_radius: number | null;
 }
 
+interface PatrolTodayAssignment {
+  id: number;
+  start_date: string | null;
+  end_date: string | null;
+  notes: string | null;
+  accepted_at: string | null;
+  needs_accept: boolean;
+}
+
 interface PatrolTodayPayload {
   eligible: boolean;
   date: string;
@@ -307,6 +316,7 @@ interface PatrolTodayPayload {
   active_visit: PatrolActiveVisit | null;
   /** true = จำกัดไซต์ตามมอบหมาย + geofence บนเซิร์ฟเวอร์; false = ยืดหยุ่น */
   strict_main_site: boolean;
+  assignments: PatrolTodayAssignment[];
 }
 
 function formatThaiDateYmd(ymd: string): string {
@@ -514,7 +524,7 @@ const HomeGuard = () => {
   const navigate = useNavigate();
   const theme = useTheme();
   const { auth, AddAlert } = useContext(MainContext);
-  const { Get, PostForm, ErrorResponse } = useContext(HttpContext);
+  const { Get, Post, PostForm, ErrorResponse } = useContext(HttpContext);
 
   const [activeModal, setActiveModal] = useState<string | null>(null);
   const [selectedAccidentType, setSelectedAccidentType] = useState<{
@@ -662,8 +672,14 @@ const HomeGuard = () => {
   const patrolStrictMainSite = patrolToday?.strict_main_site !== false;
 
   const hasPatrolFlow = patrolPrimaryAction != null;
+  const patrolPendingAssignments = (patrolToday?.assignments ?? []).filter((a) => a.needs_accept);
   const patrolFingerprintEnabled =
-    isPatrolRoleUser && patrolToday?.eligible === true && hasPatrolFlow && !patrolActionLoading;
+    isPatrolRoleUser &&
+    patrolToday?.eligible === true &&
+    hasPatrolFlow &&
+    !patrolActionLoading &&
+    // ต้องกดรับงานก่อนเช็คอิน แต่ยังเช็คเอาท์งานที่ค้างอยู่ได้
+    (patrolPrimaryAction?.mode === "checkout" || patrolPendingAssignments.length === 0);
   const patrolNoSitesMessage =
     isPatrolRoleUser &&
     patrolToday?.eligible === true &&
@@ -694,6 +710,7 @@ const HomeGuard = () => {
           active_visit: data.active_visit ?? null,
           strict_main_site:
             typeof data.strict_main_site === "boolean" ? data.strict_main_site : true,
+          assignments: Array.isArray(data.assignments) ? data.assignments : [],
         });
       } else {
         setPatrolToday(null);
@@ -1126,6 +1143,21 @@ const HomeGuard = () => {
     const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
     setPatrolUniformPhoto(dataUrl);
     stopPatrolCamera();
+  };
+
+  const handlePatrolAcceptWork = async () => {
+    setPatrolActionLoading(true);
+    try {
+      for (const assignment of patrolPendingAssignments) {
+        await Post(`patrol-work/mobile/assignments/${assignment.id}/accept`, {});
+      }
+      AddAlert("รับงานสายตรวจวันนี้แล้ว", "success");
+    } catch (err: unknown) {
+      AddAlert(ErrorResponse(err), "error");
+    } finally {
+      await fetchPatrolToday();
+      setPatrolActionLoading(false);
+    }
   };
 
   const handlePatrolCheckIn = async () => {
@@ -2301,6 +2333,33 @@ const HomeGuard = () => {
                 </Box>
               )}
             </Box>
+          )}
+
+          {isPatrolRoleUser && patrolPendingAssignments.length > 0 && (
+            <Alert severity="warning" sx={{ mt: 1.5, mx: 0.5, borderRadius: 3, "& .MuiAlert-message": { flex: 1, minWidth: 0 } }}>
+              <Typography variant="body2" fontWeight={700}>
+                มีงานตรวจพื้นที่วันนี้รอรับ {patrolPendingAssignments.length} งาน
+              </Typography>
+              <Typography variant="caption" display="block">
+                กดรับงานก่อนจึงจะเช็คอินได้
+              </Typography>
+              {patrolPendingAssignments.map((a) => (
+                <Typography key={a.id} variant="caption" display="block" sx={{ overflowWrap: "anywhere" }}>
+                  {a.start_date ? formatThaiDateYmd(a.start_date) : "-"}
+                  {a.end_date && a.end_date !== a.start_date ? ` - ${formatThaiDateYmd(a.end_date)}` : ""}
+                  {a.notes ? ` · ${a.notes}` : ""}
+                </Typography>
+              ))}
+              <Button
+                fullWidth
+                variant="contained"
+                disabled={patrolActionLoading}
+                onClick={handlePatrolAcceptWork}
+                sx={{ mt: 1, minHeight: 44, fontWeight: 700, bgcolor: "#b45309", "&:hover": { bgcolor: "#92400e" } }}
+              >
+                {patrolActionLoading ? "กำลังบันทึก..." : "กดรับงานสายตรวจวันนี้"}
+              </Button>
+            </Alert>
           )}
 
           {isPatrolRoleUser && (

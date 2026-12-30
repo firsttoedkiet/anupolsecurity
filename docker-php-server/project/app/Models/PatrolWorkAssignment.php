@@ -13,16 +13,19 @@ class PatrolWorkAssignment extends Model
     protected $fillable = [
         'parent_id',
         'user_id',
+        'assigned_by',
         'applies_to_all_sites',
         'start_date',
         'end_date',
         'notes',
+        'accepted_at',
     ];
 
     protected $casts = [
         'start_date' => 'date',
         'end_date' => 'date',
         'applies_to_all_sites' => 'boolean',
+        'accepted_at' => 'datetime',
     ];
 
     public function assigneeUser(): BelongsTo

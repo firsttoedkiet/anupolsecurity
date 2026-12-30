@@ -15,8 +15,8 @@
             'draft' => [__('ฉบับร่าง'), 'mkt-pill-muted'],
             'requested' => [__('รอฝ่ายปฏิบัติการมอบหมายสายตรวจ'), 'mkt-pill-warning'],
             'scheduled' => [__('นัดหมายเข้าสำรวจแล้ว'), 'mkt-pill-info'],
-            'patrol_assigned' => [__('มอบหมายสายตรวจแล้ว'), 'mkt-pill-primary'],
-            'in_progress' => [__('สายตรวจกำลังลงพื้นที่'), 'mkt-pill-warning'],
+            'patrol_assigned' => [__('รอสายตรวจรับงาน'), 'mkt-pill-warning'],
+            'in_progress' => [__('สายตรวจรับงานแล้ว'), 'mkt-pill-info'],
             'patrol_completed' => [__('สายตรวจส่งผลแล้ว · รอฝ่ายปฏิบัติการตรวจ'), 'mkt-pill-info'],
             'patrol_returned' => [__('ฝ่ายปฏิบัติการส่งกลับสายตรวจแก้ไข'), 'mkt-pill-danger'],
             'returned' => [__('ผ่านการตรวจสอบแล้ว (ส่งฝ่ายการตลาดแล้ว)'), 'mkt-pill-success'],
@@ -204,6 +204,26 @@
                                     {{ __('ส่งผล') }}: {{ btDate($survey->patrol_submitted_at, 'd/m/Y H:i') ?: '-' }}
                                 </div>
                             </div>
+                            @if ($survey->patrol_user_id)
+                                <div class="col-md-6">
+                                    <div class="mkt-kv-label">{{ __('มอบหมายเมื่อ') }}</div>
+                                    <div class="mkt-kv-value">{{ btDate($survey->patrol_assigned_at, 'd/m/Y H:i') ?: '-' }}</div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mkt-kv-label">{{ __('สายตรวจรับงานเมื่อ') }}</div>
+                                    <div class="mkt-kv-value">
+                                        @if ($survey->needsPatrolAcceptance())
+                                            {{ $survey->status === 'patrol_returned' ? __('รอสายตรวจรับงานแก้ไข') : __('รอสายตรวจรับงาน') }}
+                                        @else
+                                            {{ btDate($survey->patrol_accepted_at, 'd/m/Y H:i') ?: '-' }}
+                                            {{-- ใบที่เคยส่งกลับแก้ไข เวลารับงานเป็นของรอบแก้ไข จึงไม่เทียบกับเวลามอบหมาย --}}
+                                            @if ($survey->patrol_assigned_at && $survey->patrol_accepted_at && $survey->op_review_status !== 'rejected')
+                                                <span class="text-muted">({{ __('ตอบรับใน :duration', ['duration' => $survey->patrol_assigned_at->locale('th')->diffForHumans($survey->patrol_accepted_at, ['syntax' => \Carbon\CarbonInterface::DIFF_ABSOLUTE, 'parts' => 2])]) }})</span>
+                                            @endif
+                                        @endif
+                                    </div>
+                                </div>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -273,6 +293,16 @@
                                 </div>
                                 <button type="submit" class="btn btn-primary w-100"><i class="ti ti-user-check me-1"></i> {{ __('มอบหมายสายตรวจ') }}</button>
                             </form>
+                        @endif
+
+                        @if ($survey->status === 'in_progress')
+                            <div class="mkt-section-box-muted mb-2 small">
+                                <div class="fw-bold text-dark"><i class="ti ti-user-check me-1 text-success"></i>{{ __('สายตรวจกำลังลงพื้นที่') }}</div>
+                                @if ($survey->patrol_draft_saved_at)
+                                    <div class="text-muted">{{ __('สายตรวจกำลังบันทึกแบบร่าง (อัปเดตล่าสุด :time)', ['time' => btDate($survey->patrol_draft_saved_at, 'd/m/Y H:i')]) }}</div>
+                                @endif
+                                <div class="text-muted">{{ __('ตรวจผลได้หลังสายตรวจกดส่งผลสำรวจ') }}</div>
+                            </div>
                         @endif
 
                         @if ($canOperate && $survey->status === 'patrol_assigned')

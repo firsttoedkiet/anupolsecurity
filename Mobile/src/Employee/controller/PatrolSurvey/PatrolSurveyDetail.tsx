@@ -23,6 +23,7 @@ import {
   Add,
   DeleteOutline,
   CheckCircleOutline,
+  SaveOutlined,
 } from "@mui/icons-material";
 import { useNavigate, useParams } from "react-router-dom";
 import { HttpContext, MainContext } from "@/context/Context";
@@ -47,11 +48,12 @@ const PatrolSurveyDetail = () => {
   const navigate = useNavigate();
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
-  const { Get, Post } = useContext(HttpContext);
+  const { Get, Post, ErrorResponse } = useContext(HttpContext);
   const { AddAlert, useLang } = useContext(MainContext);
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
   const [accepting, setAccepting] = useState(false);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [survey, setSurvey] = useState<PatrolSurveyItem | null>(null);
@@ -77,8 +79,10 @@ const PatrolSurveyDetail = () => {
         const sv: PatrolSurveyItem = res.data.data;
         setSurvey(sv);
         setStockItems(Array.isArray(res.data.stock_items) ? res.data.stock_items : []);
-        setGuardHeadcount(String(sv.guard_headcount || 4));
-        setShiftInfo(sv.shift_info || "กลางวัน 2 นาย / กลางคืน 2 นาย");
+        // เคยบันทึกร่างแล้วให้แสดงค่าที่บันทึกจริง ไม่เติมค่าตัวอย่างทับช่องที่เว้นว่างไว้
+        const hasDraft = Boolean(sv.patrol_draft_saved_at);
+        setGuardHeadcount(String(sv.guard_headcount || (hasDraft ? "" : 4)));
+        setShiftInfo(sv.shift_info || (hasDraft ? "" : "กลางวัน 2 นาย / กลางคืน 2 นาย"));
         setSpecialPoints(sv.special_points || "");
         setEquipmentNotes(sv.equipment_notes || "");
         setLatitude(sv.latitude || "");
@@ -121,8 +125,8 @@ const PatrolSurveyDetail = () => {
       } else {
         AddAlert(res?.data?.message || "ไม่สามารถรับงานได้", "error");
       }
-    } catch {
-      AddAlert("เกิดข้อผิดพลาดในการรับงาน", "error");
+    } catch (err: unknown) {
+      AddAlert(ErrorResponse(err), "error");
     } finally {
       setAccepting(false);
     }
@@ -149,8 +153,47 @@ const PatrolSurveyDetail = () => {
     );
   };
 
+  const surveyPayload = () => ({
+    shift_info: shiftInfo.trim() || null,
+    special_points: specialPoints.trim() || null,
+    equipment_items: equipRows
+      .filter((r) => r.stock_item_id !== "")
+      .map((r) => ({
+        stock_item_id: Number(r.stock_item_id),
+        quantity: Math.max(1, Number(r.quantity || 1)),
+        unit: r.unit.trim() || "ชิ้น",
+      })),
+    equipment_notes: equipmentNotes.trim() || null,
+    latitude: latitude.trim() !== "" ? Number(latitude) : null,
+    longitude: longitude.trim() !== "" ? Number(longitude) : null,
+    survey_result_notes: resultNotes.trim() || null,
+  });
+
+  const handleSaveDraft = async () => {
+    if (!survey || !survey.is_accepted || survey.is_submitted) return;
+    setSavingDraft(true);
+    try {
+      const res = await Post(`patrol-surveys/${survey.id}/draft`, {
+        ...surveyPayload(),
+        guard_headcount: guardHeadcount.trim() !== "" ? Number(guardHeadcount) : null,
+      });
+      if (res?.data?.success) {
+        AddAlert(res.data.message || "บันทึกแบบร่างแล้ว", "success");
+        setSurvey(res.data.data);
+        // เซิร์ฟเวอร์ต่อชื่ออุปกรณ์ไว้ในข้อความให้แล้ว จึงใช้ค่าที่ส่งกลับมา
+        setEquipmentNotes(res.data.data?.equipment_notes || "");
+      } else {
+        AddAlert(res?.data?.message || "บันทึกแบบร่างไม่สำเร็จ", "error");
+      }
+    } catch (err: unknown) {
+      AddAlert(ErrorResponse(err), "error");
+    } finally {
+      setSavingDraft(false);
+    }
+  };
+
   const handleSubmit = async () => {
-    if (!survey || survey.is_submitted) return;
+    if (!survey || !survey.is_accepted || survey.is_submitted) return;
     const headcountNum = parseInt(guardHeadcount, 10);
     if (!headcountNum || headcountNum < 1) {
       AddAlert("กรุณาระบุจำนวนกำลังพลอย่างน้อย 1 นาย", "warning");
@@ -163,23 +206,9 @@ const PatrolSurveyDetail = () => {
 
     setSubmitting(true);
     try {
-      const cleanedEquip = equipRows
-        .filter((r) => r.stock_item_id !== "")
-        .map((r) => ({
-          stock_item_id: Number(r.stock_item_id),
-          quantity: Math.max(1, Number(r.quantity || 1)),
-          unit: r.unit.trim() || "ชิ้น",
-        }));
-
       const res = await Post(`patrol-surveys/${survey.id}/submit`, {
+        ...surveyPayload(),
         guard_headcount: headcountNum,
-        shift_info: shiftInfo.trim(),
-        special_points: specialPoints.trim() || null,
-        equipment_items: cleanedEquip,
-        equipment_notes: equipmentNotes.trim() || null,
-        latitude: latitude.trim() !== "" ? Number(latitude) : null,
-        longitude: longitude.trim() !== "" ? Number(longitude) : null,
-        survey_result_notes: resultNotes.trim() || null,
       });
 
       if (res?.data?.success) {
@@ -211,7 +240,23 @@ const PatrolSurveyDetail = () => {
     }
   };
 
-  const isLocked = Boolean(survey?.is_submitted);
+  const isSubmitted = Boolean(survey?.is_submitted);
+  // ต้องกดรับงานก่อนจึงแก้ฟอร์มได้ รวมถึงงานที่ OP ส่งกลับ
+  const isLocked = isSubmitted || !survey?.is_accepted;
+  const isReturnedWork = survey?.status === "patrol_returned";
+  const busy = submitting || savingDraft;
+  const acceptHint = useLang(
+    isReturnedWork ? "ขั้นตอนที่ 1: กดรับงานแก้ไขก่อนแก้ผลสำรวจ" : "ขั้นตอนที่ 1: กดรับงานก่อนเริ่มสำรวจพื้นที่",
+    isReturnedWork ? "Step 1: Accept the correction before editing" : "Step 1: Accept the job before surveying"
+  );
+  const acceptLabel = useLang(
+    isReturnedWork ? "รับทราบ/รับงานแก้ไข" : "กดรับงานและเริ่มลงพื้นที่",
+    isReturnedWork ? "Acknowledge & Accept Correction" : "Accept & Start On-Site Survey"
+  );
+  const acceptedAtLabel = useLang("รับงานเมื่อ", "Accepted at");
+  const draftSavedLabel = useLang("บันทึกร่างล่าสุด", "Draft last saved");
+  const draftButtonLabel = useLang("บันทึกแบบร่าง", "Save Draft");
+  const savingLabel = useLang("กำลังบันทึก...", "Saving...");
 
   return (
     <AppLayout
@@ -257,7 +302,7 @@ const PatrolSurveyDetail = () => {
               <Chip
                 label={survey.status_label}
                 size="small"
-                color={isLocked ? "success" : survey.status === "patrol_returned" ? "error" : "info"}
+                color={isSubmitted ? "success" : survey.status === "patrol_returned" ? "error" : "info"}
                 variant="outlined"
                 sx={{
                   height: "auto",
@@ -317,7 +362,7 @@ const PatrolSurveyDetail = () => {
               </Alert>
             )}
 
-            {isLocked ? (
+            {isSubmitted ? (
               <Alert
                 severity="success"
                 icon={<CheckCircleOutline />}
@@ -328,6 +373,10 @@ const PatrolSurveyDetail = () => {
                   : useLang("ส่งผลสำรวจให้ฝ่ายปฏิบัติการ (OP) ตรวจสอบเรียบร้อยแล้ว", "Submitted to Operations (OP) for review")}
               </Alert>
             ) : survey.can_accept ? (
+              <Box sx={{ mt: 1.5 }}>
+              <Typography variant="body2" fontWeight={600} sx={{ mb: 1 }}>
+                {acceptHint}
+              </Typography>
               <Button
                 fullWidth
                 variant="contained"
@@ -335,15 +384,25 @@ const PatrolSurveyDetail = () => {
                 disabled={accepting}
                 onClick={handleAccept}
                 sx={{
-                  mt: 1.5,
                   bgcolor: "#d97706",
                   "&:hover": { bgcolor: "#b45309" },
                   fontWeight: 700,
                 }}
               >
-                {accepting ? useLang("กำลังบันทึก...", "Saving...") : useLang("กดรับงานและเริ่มลงพื้นที่สำรวจ", "Accept & Start On-Site Survey")}
+                {accepting ? savingLabel : acceptLabel}
               </Button>
+              </Box>
             ) : null}
+            {!isSubmitted && survey.is_accepted && survey.patrol_accepted_at && (
+              <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1.5 }}>
+                {acceptedAtLabel} {survey.patrol_accepted_at}
+              </Typography>
+            )}
+            {!isSubmitted && survey.is_accepted && survey.patrol_draft_saved_at && (
+              <Typography variant="caption" color="text.secondary" display="block">
+                {draftSavedLabel}: {survey.patrol_draft_saved_at}
+              </Typography>
+            )}
           </Paper>
 
           {/* Field Survey Form */}
@@ -563,10 +622,24 @@ const PatrolSurveyDetail = () => {
               {!isLocked && (
                 <Button
                   fullWidth
+                  variant="outlined"
+                  size="large"
+                  startIcon={savingDraft ? <CircularProgress size={18} color="inherit" /> : <SaveOutlined />}
+                  disabled={busy}
+                  onClick={handleSaveDraft}
+                  sx={{ color: isDark ? "#5fd0b8" : "#1d7a68", borderColor: "#2ca58d", fontWeight: 700, borderRadius: 2 }}
+                >
+                  {savingDraft ? savingLabel : draftButtonLabel}
+                </Button>
+              )}
+
+              {!isLocked && (
+                <Button
+                  fullWidth
                   variant="contained"
                   size="large"
                   startIcon={submitting ? <CircularProgress size={18} color="inherit" /> : <Send />}
-                  disabled={submitting}
+                  disabled={busy}
                   onClick={handleSubmit}
                   sx={{
                     bgcolor: "#2ca58d",

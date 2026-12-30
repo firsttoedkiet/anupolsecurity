@@ -95,6 +95,7 @@
                                     <th>{{ __('Start Date') }}</th>
                                     <th>{{ __('End Date') }}</th>
                                     <th>{{ __('notes') }}</th>
+                                    <th>{{ __('สถานะรับงาน') }}</th>
                                     @canany(['edit patrol work', 'manage patrol work'])
                                         <th>{{ __('Action') }}</th>
                                     @endcanany
@@ -119,6 +120,16 @@
                                         <td>{{ $row->start_date ? dateFormat($row->start_date) : '—' }}</td>
                                         <td>{{ $row->end_date ? dateFormat($row->end_date) : '—' }}</td>
                                         <td class="text-break" style="max-width: 240px;">{{ \Illuminate\Support\Str::limit($row->notes ?? '', 80) }}</td>
+                                        <td class="text-nowrap">
+                                            @if ($row->accepted_at)
+                                                <span class="badge bg-light-success text-success">{{ __('รับงานแล้ว') }}</span>
+                                                <small class="text-muted d-block">{{ btDate($row->accepted_at, 'd/m/Y H:i') }}</small>
+                                            @elseif ($row->end_date && $row->end_date->lt(today()))
+                                                <span class="text-muted">{{ __('ไม่ได้กดรับงาน') }}</span>
+                                            @else
+                                                <span class="badge bg-light-warning text-warning">{{ __('รอรับงาน') }}</span>
+                                            @endif
+                                        </td>
                                         @canany(['edit patrol work', 'manage patrol work'])
                                             <td>
                                                 <div class="cart-action">
@@ -145,7 +156,7 @@
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="{{ auth()->user()->can('edit patrol work') || auth()->user()->can('manage patrol work') ? 6 : 5 }}" class="text-center text-muted">
+                                        <td colspan="{{ auth()->user()->can('edit patrol work') || auth()->user()->can('manage patrol work') ? 7 : 6 }}" class="text-center text-muted">
                                             {{ __('No records found.') }}
                                         </td>
                                     </tr>

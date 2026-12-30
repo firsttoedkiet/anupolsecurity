@@ -104,6 +104,7 @@ class MarketingV24WorkflowTest extends TestCase
         $this->post(route('marketing.workflow.survey.op-review', $survey->id), ['decision' => 'approve'])->assertSessionHas('error');
         $this->assertSame(SiteSurveyInfo::STATUS_PATROL_RETURNED, $survey->fresh()->status);
         $this->actingAs($patrol);
+        $this->post(route('marketing.workflow.survey.patrol-accept', $survey->id))->assertRedirect();
         $this->post(route('marketing.workflow.survey.patrol-submit', $survey->id), ['guard_headcount' => 6, 'shift_info' => 'กลางวัน 3 / กลางคืน 3'])->assertRedirect();
         $this->actingAs($owner);
 

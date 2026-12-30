@@ -136,7 +136,7 @@
                                 $opCounts = $statusCounts ?? [];
                                 $opAlertKeys = ['requested', 'patrol_completed'];
                             @endphp
-                            @foreach (['all' => __('ทั้งหมด'), 'requested' => __('รอมอบหมาย'), 'patrol_assigned' => __('มอบหมายแล้ว'), 'patrol_completed' => __('รอฝ่ายปฏิบัติการตรวจ'), 'patrol_returned' => __('ส่งกลับสายตรวจ'), 'returned' => __('ส่งฝ่ายการตลาดแล้ว')] as $stKey => $stLbl)
+                            @foreach (['all' => __('ทั้งหมด'), 'requested' => __('รอมอบหมาย'), 'patrol_assigned' => __('รอสายตรวจรับงาน'), 'in_progress' => __('สายตรวจรับงานแล้ว'), 'patrol_completed' => __('รอฝ่ายปฏิบัติการตรวจ'), 'patrol_returned' => __('ส่งกลับสายตรวจ'), 'returned' => __('ส่งฝ่ายการตลาดแล้ว')] as $stKey => $stLbl)
                                 @php
                                     $cnt = $stKey === 'all' ? array_sum($opCounts) : (int) ($opCounts[$stKey] ?? 0);
                                     $isAlert = in_array($stKey, $opAlertKeys, true) && $cnt > 0;
@@ -178,8 +178,8 @@
                                                 $stMap = [
                                                     'requested' => [__('รอมอบหมายสายตรวจ'), 'mkt-pill-warning'],
                                                     'scheduled' => [__('นัดหมายแล้ว'), 'mkt-pill-info'],
-                                                    'patrol_assigned' => [__('มอบหมายสายตรวจแล้ว'), 'mkt-pill-primary'],
-                                                    'in_progress' => [__('สายตรวจกำลังสำรวจ'), 'mkt-pill-warning'],
+                                                    'patrol_assigned' => [__('รอสายตรวจรับงาน'), 'mkt-pill-warning'],
+                                                    'in_progress' => [__('รับงานแล้ว'), 'mkt-pill-info'],
                                                     'patrol_completed' => [__('รอฝ่ายปฏิบัติการตรวจสอบ'), 'mkt-pill-info'],
                                                     'patrol_returned' => [__('ส่งกลับสายตรวจแก้ไข'), 'mkt-pill-danger'],
                                                     'returned' => [__('ส่งผลให้ฝ่ายการตลาดแล้ว'), 'mkt-pill-success'],
@@ -221,7 +221,12 @@
                                                         <i class="ti ti-clock me-1"></i>{{ btDate($sv->appointment_at, 'd/m/Y H:i') ?: __('ยังไม่ระบุวันนัด') }}
                                                     </small>
                                                 </td>
-                                                <td class="text-nowrap"><span class="mkt-pill {{ $sPill }}">{{ $sText }}</span></td>
+                                                <td class="text-nowrap">
+                                                    <span class="mkt-pill {{ $sPill }}">{{ $sText }}</span>
+                                                    @if ($sv->status === 'in_progress' && $sv->patrol_accepted_at)
+                                                        <small class="text-muted d-block mt-1">{{ __('รับเมื่อ :time', ['time' => btDate($sv->patrol_accepted_at, 'd/m/Y H:i')]) }}</small>
+                                                    @endif
+                                                </td>
                                                 <td class="text-end text-nowrap">
                                                     <a href="{{ route('operations.v24.surveys.show', $sv->id) }}"
                                                        title="{{ $actionTitle }}"

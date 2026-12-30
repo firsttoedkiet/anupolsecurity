@@ -35,8 +35,10 @@ class SiteSurveyInfo extends Model
         'requested_by',
         'assigned_to',
         'patrol_user_id',
+        'patrol_assigned_at',
         'patrol_accepted_at',
         'patrol_started_at',
+        'patrol_draft_saved_at',
         'patrol_submitted_at',
         'op_review_status',
         'op_review_note',
@@ -95,13 +97,22 @@ class SiteSurveyInfo extends Model
         'survey_date' => 'date',
         'appointment_at' => 'datetime',
         'surveyed_at' => 'datetime',
+        'patrol_assigned_at' => 'datetime',
         'patrol_accepted_at' => 'datetime',
         'patrol_started_at' => 'datetime',
+        'patrol_draft_saved_at' => 'datetime',
         'patrol_submitted_at' => 'datetime',
         'op_reviewed_at' => 'datetime',
         'equipment_items' => 'array',
         'guard_headcount' => 'integer',
     ];
+
+    /** สายตรวจต้องกดรับงานก่อนกรอกผล รวมถึงงานที่ฝ่ายปฏิบัติการส่งกลับให้แก้ไข */
+    public function needsPatrolAcceptance(): bool
+    {
+        return in_array($this->status, [self::STATUS_PATROL_ASSIGNED, self::STATUS_PATROL_RETURNED], true)
+            || ($this->status === self::STATUS_IN_PROGRESS && $this->patrol_accepted_at === null);
+    }
 
     public function patrolUser()
     {

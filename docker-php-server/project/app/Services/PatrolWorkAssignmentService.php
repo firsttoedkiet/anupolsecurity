@@ -85,6 +85,7 @@ class PatrolWorkAssignmentService
                 $row = $this->createAssignmentWithSites([
                     'parent_id' => $parentId,
                     'user_id' => $userId,
+                    'assigned_by' => auth()->id(),
                     'applies_to_all_sites' => $sites['all_sites'],
                     'start_date' => $segment['start'],
                     'end_date' => $segment['end'],
@@ -178,6 +179,17 @@ class PatrolWorkAssignmentService
         $previousSites = ['all_sites' => $before['all_sites'], 'location_ids' => $before['location_ids']];
         $appliedCount = 0;
 
+        // เปลี่ยนสายตรวจ วัน หรือไซต์ ต้องกดรับงานใหม่ แก้เฉพาะหมายเหตุคงสถานะเดิม
+        $after = [
+            'user_id' => $userId,
+            'all_sites' => $sites['all_sites'],
+            'location_ids' => collect($sites['location_ids'])->sort()->values()->all(),
+            'start' => $segments[0]['start'],
+            'end' => $segments[0]['end'],
+        ];
+        $mustAcceptAgain = count($segments) > 1 || $after !== array_diff_key($before, ['notes' => null]);
+        $acceptance = $mustAcceptAgain ? ['accepted_at' => null, 'assigned_by' => auth()->id()] : [];
+
         DB::transaction(function () use (
             $row,
             $parentId,
@@ -185,6 +197,7 @@ class PatrolWorkAssignmentService
             $sites,
             $notes,
             $segments,
+            $acceptance,
             &$appliedCount
         ): void {
             $updatedExisting = false;
@@ -196,7 +209,7 @@ class PatrolWorkAssignmentService
                     'start_date' => $segment['start'],
                     'end_date' => $segment['end'],
                     'notes' => $notes,
-                ];
+                ] + $acceptance;
 
                 if (! $updatedExisting) {
                     $this->repository->updateRow($row, $attributes);

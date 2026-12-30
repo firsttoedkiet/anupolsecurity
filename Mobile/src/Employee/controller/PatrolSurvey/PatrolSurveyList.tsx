@@ -36,6 +36,11 @@ export interface PatrolSurveyItem {
   status_label: string;
   is_submitted: boolean;
   can_accept: boolean;
+  is_accepted: boolean;
+  must_accept_before_edit: boolean;
+  patrol_assigned_at: string | null;
+  patrol_accepted_at: string | null;
+  patrol_draft_saved_at: string | null;
   appointment_at: string | null;
   patrol_submitted_at: string | null;
   patrol_user_name: string | null;

@@ -20,6 +20,7 @@ use App\Services\Marketing\DocumentRevisionService;
 use App\Services\Marketing\DocumentSequenceService;
 use App\Services\Marketing\ApproverSignatureService;
 use App\Services\Marketing\MarketingWorkflowLogService;
+use App\Services\Marketing\PatrolSurveyPayloadService;
 use App\Services\Marketing\QuotationApprovalService;
 use App\Services\Marketing\SurveyEquipmentRows;
 use App\Services\SecurityEmploymentContractAutoSignedPdfService;
@@ -32,6 +33,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class MarketingWorkflowController extends Controller
@@ -123,7 +125,14 @@ class MarketingWorkflowController extends Controller
         }
 
         $data = $request->validate([
-            'patrol_user_id' => 'required|integer|exists:users,id',
+            'patrol_user_id' => [
+                'required',
+                'integer',
+                // รับเฉพาะผู้ใช้ในบริษัทเดียวกัน
+                Rule::exists('users', 'id')->where(fn ($query) => $query->where(
+                    fn ($scope) => $scope->where('parent_id', $parentId)->orWhere('id', $parentId)
+                )),
+            ],
             'appointment_at' => 'nullable|date',
             'note' => 'nullable|string|max:1000',
         ]);
@@ -136,6 +145,13 @@ class MarketingWorkflowController extends Controller
             $survey->appointment_at = Carbon::parse($data['appointment_at']);
         }
         $survey->status = SiteSurveyInfo::STATUS_PATROL_ASSIGNED;
+        // มอบหมายทุกครั้งต้องกดรับงานใหม่
+        $survey->patrol_assigned_at = Carbon::now();
+        $survey->patrol_accepted_at = null;
+        $survey->patrol_started_at = null;
+        if ($previousPatrolId !== (int) $data['patrol_user_id']) {
+            $survey->patrol_draft_saved_at = null;
+        }
         $survey->op_review_status = 'pending';
         $survey->save();
 
@@ -181,148 +197,66 @@ class MarketingWorkflowController extends Controller
         return redirect()->back()->with('success', __('มอบหมายสายตรวจและส่งแจ้งเตือนเรียบร้อยแล้ว'));
     }
 
-    public function patrolAccept(int $id): RedirectResponse
+    private function findSurveyForAssignedPatrol(int $id): SiteSurveyInfo
     {
-        $parentId = (int) parentId();
-        $survey = SiteSurveyInfo::query()->where('parent_id', $parentId)->findOrFail($id);
-
-        if ((int) ($survey->patrol_user_id ?? 0) <= 0 || (int) Auth::id() !== (int) $survey->patrol_user_id) {
-            abort(403, __('เฉพาะสายตรวจที่ได้รับมอบหมายงานนี้เท่านั้นที่สามารถรับงานและบันทึกผลสำรวจได้'));
-        }
-
-        if (!in_array($survey->status, ['patrol_assigned', 'patrol_returned', 'in_progress'], true)) {
-            return redirect()->back()->with('error', __('ใบสำรวจนี้ส่งให้ฝ่ายปฏิบัติการตรวจสอบแล้ว ส่งซ้ำไม่ได้'));
-        }
-
-        $fromStatus = (string) $survey->status;
-        $survey->patrol_accepted_at = $survey->patrol_accepted_at ?? Carbon::now();
-        $survey->patrol_started_at = Carbon::now();
-        $survey->status = SiteSurveyInfo::STATUS_IN_PROGRESS;
-        $survey->save();
-
-        $this->workflowLog->record(
-            $parentId,
-            'site_survey',
-            (int) $survey->id,
-            'patrol_accept',
-            $fromStatus,
-            $survey->status,
-            __('สายตรวจรับงานและเริ่มลงพื้นที่สำรวจ')
+        $survey = SiteSurveyInfo::query()->where('parent_id', (int) parentId())->findOrFail($id);
+        abort_if(
+            (int) $survey->patrol_user_id <= 0 || (int) Auth::id() !== (int) $survey->patrol_user_id,
+            403,
+            __('เฉพาะสายตรวจที่ได้รับมอบหมายงานนี้เท่านั้นที่สามารถรับงานและบันทึกผลสำรวจได้')
         );
+
+        return $survey;
+    }
+
+    public function patrolAccept(int $id, PatrolSurveyPayloadService $patrolSurvey): RedirectResponse
+    {
+        $survey = $this->findSurveyForAssignedPatrol($id);
+
+        if (!$patrolSurvey->accept($survey, Auth::user())) {
+            return redirect()->back()->with('error', $patrolSurvey->editBlockReason($survey) ?? __('รับงานนี้ไว้แล้ว กรอกผลสำรวจต่อได้เลย'));
+        }
 
         return redirect()->back()->with('success', __('รับงานสำรวจหน้างานเรียบร้อยแล้ว'));
     }
 
-    public function patrolSubmit(Request $request, int $id): RedirectResponse
+    public function patrolSaveDraft(Request $request, int $id, PatrolSurveyPayloadService $patrolSurvey): RedirectResponse
     {
-        $parentId = (int) parentId();
-        $survey = SiteSurveyInfo::query()->where('parent_id', $parentId)->findOrFail($id);
-
-        if ((int) ($survey->patrol_user_id ?? 0) <= 0 || (int) Auth::id() !== (int) $survey->patrol_user_id) {
-            abort(403, __('เฉพาะสายตรวจที่ได้รับมอบหมายงานนี้เท่านั้นที่สามารถรับงานและบันทึกผลสำรวจได้'));
+        $survey = $this->findSurveyForAssignedPatrol($id);
+        if ($reason = $patrolSurvey->editBlockReason($survey)) {
+            return redirect()->back()->withInput()->with('error', $reason);
         }
 
-        if (in_array($survey->status, ['patrol_completed', 'returned'], true)) {
-            return redirect()
-                ->route('marketing.v24.patrol.survey', $survey->id)
-                ->with('info', __('ใบสำรวจนี้ส่งให้ฝ่ายปฏิบัติการตรวจสอบแล้ว ส่งซ้ำไม่ได้'));
+        $patrolSurvey->saveDraft($survey, $this->validatedPatrolForm($request, $patrolSurvey->draftRules((int) $survey->parent_id)));
+
+        return redirect()->back()->with('success', __('บันทึกแบบร่างแล้ว กลับมาทำต่อภายหลังได้'));
+    }
+
+    /**
+     * แบบฟอร์มเว็บส่งรายการอุปกรณ์ครบทุกแถว เมื่อลบจนหมดเบราว์เซอร์จะไม่ส่งช่องนี้มา จึงต้องถือเป็นรายการว่าง
+     *
+     * @param array<string, mixed> $rules
+     * @return array<string, mixed>
+     */
+    private function validatedPatrolForm(Request $request, array $rules): array
+    {
+        if ($request->boolean('equipment_form') && !$request->has('equipment_items')) {
+            $request->merge(['equipment_items' => []]);
         }
 
-        $inspectionFields = [
-            'area_size',
-            'building_percentage_info',
-            'entrance_exit_info',
-            'restricted_areas',
-            'fence_wall_details',
-            'building_count',
-            'energy_source',
-            'resident_employee_count',
-            'security_guard_count',
-            'property_loss_history',
-            'internal_construction_status',
-            'external_connection_details',
-            'local_influence_impact',
-            'establishment_policy',
-            'barrier_use',
-            'lighting',
-            'communication',
-            'alarm_system',
-            'training_focus',
-            'person_vehicle_control',
-            'inspection_measures',
-            'record_keeping',
-            'vulnerable_points',
-        ];
+        return $request->validate($rules);
+    }
 
-        $rules = [
-            'guard_headcount' => 'required|integer|min:1|max:5000',
-            'shift_info' => 'required|string|max:255',
-            'equipment_notes' => 'nullable|string|max:2000',
-            'equipment_items' => 'nullable|array',
-            'equipment_items.*.stock_item_id' => 'nullable|integer|exists:stock_items,id',
-            'equipment_items.*.quantity' => 'nullable|integer|min:1',
-            'equipment_items.*.unit' => 'nullable|string|max:30',
-            'special_points' => 'nullable|string|max:2000',
-            'survey_result_notes' => 'nullable|string|max:3000',
-            'latitude' => 'nullable|numeric|between:-90,90',
-            'longitude' => 'nullable|numeric|between:-180,180',
-        ];
-        foreach ($inspectionFields as $field) {
-            $rules[$field] = 'nullable|string|max:2000';
-        }
-
-        $data = $request->validate($rules);
-
-        $structuredEquip = [];
-        $composedParts = [];
-        foreach ((array) ($data['equipment_items'] ?? []) as $eqRow) {
-            if (empty($eqRow['stock_item_id'])) {
-                continue;
-            }
-            $si = StockItem::find((int) $eqRow['stock_item_id']);
-            if (!$si) {
-                continue;
-            }
-            $q = max(1, (int) ($eqRow['quantity'] ?? 1));
-            $u = trim((string) ($eqRow['unit'] ?? 'ชิ้น')) ?: 'ชิ้น';
-            $structuredEquip[] = [
-                'stock_item_id' => (int) $si->id,
-                'name' => (string) $si->name,
-                'quantity' => $q,
-                'unit' => $u,
-            ];
-            $composedParts[] = $si->name . ' ' . $q . ' ' . $u;
+    public function patrolSubmit(Request $request, int $id, PatrolSurveyPayloadService $patrolSurvey): RedirectResponse
+    {
+        $survey = $this->findSurveyForAssignedPatrol($id);
+        $parentId = (int) $survey->parent_id;
+        if ($reason = $patrolSurvey->editBlockReason($survey)) {
+            return redirect()->back()->withInput()->with('error', $reason);
         }
 
         $fromStatus = (string) $survey->status;
-        $survey->guard_headcount = (int) $data['guard_headcount'];
-        $survey->shift_info = $data['shift_info'];
-        if (!empty($structuredEquip) && Schema::hasColumn('site_survey_infos', 'equipment_items')) {
-            $survey->equipment_items = $structuredEquip;
-        }
-        $survey->equipment_notes = !empty($data['equipment_notes'])
-            ? $data['equipment_notes']
-            : (!empty($composedParts) ? implode(', ', $composedParts) : $survey->equipment_notes);
-        $survey->special_points = $data['special_points'] ?? $survey->special_points;
-        $survey->survey_result_notes = $data['survey_result_notes'] ?? $survey->survey_result_notes;
-        foreach ($inspectionFields as $field) {
-            if (array_key_exists($field, $data)) {
-                $survey->{$field} = $data[$field];
-            }
-        }
-        if (isset($data['latitude'])) {
-            $survey->latitude = $data['latitude'];
-        }
-        if (isset($data['longitude'])) {
-            $survey->longitude = $data['longitude'];
-        }
-        $survey->patrol_submitted_at = Carbon::now();
-        $survey->surveyed_at = Carbon::now();
-        $survey->surveyor_name = $survey->surveyor_name ?: (string) (Auth::user()->name ?? '');
-        app(\App\Services\SiteSurveyInfoSignatureImageService::class)->stampSurveyor($survey, Auth::user());
-        $survey->status = SiteSurveyInfo::STATUS_PATROL_COMPLETED;
-        $survey->op_review_status = 'pending';
-        $survey->save();
+        $patrolSurvey->markSubmitted($survey, $this->validatedPatrolForm($request, $patrolSurvey->submitRules($parentId)), Auth::user());
 
         $this->workflowLog->record(
             $parentId,

@@ -129,6 +129,24 @@ class PatrolWorkMobileController extends Controller
         ]);
     }
 
+    public function acceptAssignment(Request $request, int $id): JsonResponse
+    {
+        try {
+            $assignment = $this->service->acceptAssignment($request->user(), $id);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'status' => 'error',
+                'message' => collect($e->errors())->flatten()->first() ?: __('Something went wrong.'),
+            ], 422);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => __('รับงานตรวจพื้นที่เรียบร้อยแล้ว'),
+            'data' => $assignment,
+        ]);
+    }
+
     public function checkIn(Request $request): JsonResponse
     {
         $request->validate([

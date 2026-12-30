@@ -131,6 +131,7 @@ class MarketingMultiRoleE2ETest extends TestCase
         $this->assertSame(SiteSurveyInfo::STATUS_PATROL_RETURNED, $survey->fresh()->status);
 
         $this->actingAs($patrol);
+        $this->post(route('marketing.workflow.survey.patrol-accept', $survey->id))->assertRedirect();
         $patrolPayload['equipment_notes'] = 'วิทยุสื่อสาร 4 เครื่อง, เสื้อจราจร 4 ตัว, ไฟฉาย 2 กระบอก';
         $this->post(route('marketing.workflow.survey.patrol-submit', $survey->id), $patrolPayload)->assertRedirect();
 

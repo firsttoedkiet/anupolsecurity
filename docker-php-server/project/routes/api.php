@@ -113,6 +113,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/patrol-work/mobile/history', [PatrolWorkMobileController::class, 'history']);
     Route::get('/patrol-work/mobile/history/{date}', [PatrolWorkMobileController::class, 'historyDay'])
         ->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}');
+    Route::post('/patrol-work/mobile/assignments/{id}/accept', [PatrolWorkMobileController::class, 'acceptAssignment'])->whereNumber('id');
     Route::post('/patrol-work/mobile/check-in', [PatrolWorkMobileController::class, 'checkIn']);
     Route::post('/patrol-work/mobile/check-out', [PatrolWorkMobileController::class, 'checkOut']);
 
@@ -126,6 +127,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/patrol-surveys', [\App\Http\Controllers\Api\PatrolSiteSurveyMobileController::class, 'index']);
     Route::get('/patrol-surveys/{id}', [\App\Http\Controllers\Api\PatrolSiteSurveyMobileController::class, 'show'])->whereNumber('id');
     Route::post('/patrol-surveys/{id}/accept', [\App\Http\Controllers\Api\PatrolSiteSurveyMobileController::class, 'accept'])->whereNumber('id');
+    Route::post('/patrol-surveys/{id}/draft', [\App\Http\Controllers\Api\PatrolSiteSurveyMobileController::class, 'saveDraft'])->whereNumber('id');
     Route::post('/patrol-surveys/{id}/submit', [\App\Http\Controllers\Api\PatrolSiteSurveyMobileController::class, 'submit'])->whereNumber('id');
 
     Route::get('/notes', [NoticeBoardController::class, 'index']);

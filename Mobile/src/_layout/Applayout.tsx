@@ -9,7 +9,6 @@ import {
   BottomNavigation,
   BottomNavigationAction,
   Avatar,
-  Badge,
   useTheme,
   Portal,
 } from "@mui/material";
@@ -26,6 +25,7 @@ import logoSetting from "../assets/icon/setting.png";
 
 import { ReactNode, useContext, useState, useEffect, useRef } from "react";
 import { MainContext } from "@/context/Context";
+import NotificationBell from "@/components/NotificationBell";
 import { EMPLOYEE_HOME_PATH } from "@/constants/employeePaths";
 import {
   GUARD_HOME_PATH,
@@ -539,24 +539,7 @@ const AppLayout = ({
               >
                 {darkMode ? <Icons.LightMode fontSize="small" /> : <Icons.DarkMode fontSize="small" />}
               </IconButton>
-              {showBottomNav && (
-                <IconButton
-                  aria-label="การแจ้งเตือน"
-                  sx={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 2,
-                    color: theme.palette.text.primary,
-                    "&:hover": {
-                      bgcolor: theme.palette.mode === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)",
-                    },
-                  }}
-                >
-                  <Badge badgeContent={0} color="error">
-                    <Icons.Notifications fontSize="small" />
-                  </Badge>
-                </IconButton>
-              )}
+              {auth?.status && <NotificationBell />}
               {showHomeButton && !showBottomNav && (
                 <IconButton
                   onClick={handleHomeClick}

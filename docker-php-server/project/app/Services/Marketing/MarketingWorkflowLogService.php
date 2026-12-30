@@ -110,7 +110,8 @@ class MarketingWorkflowLogService
         ?string $actionUrl = null,
         ?string $relatedType = null,
         ?int $relatedId = null,
-        array $alsoNotifiedRoles = []
+        array $alsoNotifiedRoles = [],
+        ?string $severity = null
     ): void {
         if (!Schema::hasTable('user_notifications')) {
             return;
@@ -132,7 +133,8 @@ class MarketingWorkflowLogService
                 $body,
                 $actionUrl,
                 $relatedType,
-                $relatedId
+                $relatedId,
+                $severity
             );
         } catch (\Throwable $e) {
             \Log::warning('Marketing workflow notifyUser failed: ' . $e->getMessage());

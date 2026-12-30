@@ -129,6 +129,7 @@ class MarketingWorkflowController extends Controller
         ]);
 
         $fromStatus = (string) $survey->status;
+        $previousPatrolId = (int) ($survey->patrol_user_id ?? 0);
         $survey->patrol_user_id = (int) $data['patrol_user_id'];
         $survey->assigned_to = (int) $data['patrol_user_id'];
         if (!empty($data['appointment_at'])) {
@@ -157,10 +158,25 @@ class MarketingWorkflowController extends Controller
             'survey_assigned_patrol',
             __('มอบหมายงานสำรวจหน้างาน') . ': ' . ($survey->survey_no ?: ('#' . $survey->id)),
             ($survey->establishment_name ?: '-') . ' | ' . ($survey->location ?: '-'),
-            route('site-survey-info.show', $survey->id),
+            route('marketing.v24.patrol.survey', $survey->id),
             'site_survey_infos',
-            (int) $survey->id
+            (int) $survey->id,
+            severity: 'warn'
         );
+
+        if ($previousPatrolId > 0 && $previousPatrolId !== (int) $data['patrol_user_id']) {
+            // คนเดิมเปิดฟอร์มของงานนี้ไม่ได้แล้ว จึงพาไปหน้ารายการงานแทน
+            $this->workflowLog->notifyUser(
+                $parentId,
+                $previousPatrolId,
+                'survey_reassigned_away',
+                __('งานสำรวจหน้างานถูกมอบหมายให้ผู้อื่นแล้ว') . ': ' . ($survey->survey_no ?: ('#' . $survey->id)),
+                ($survey->establishment_name ?: '-') . ' | ' . ($survey->location ?: '-'),
+                route('marketing.workflow.patrol.inbox'),
+                'site_survey_infos',
+                (int) $survey->id
+            );
+        }
 
         return redirect()->back()->with('success', __('มอบหมายสายตรวจและส่งแจ้งเตือนเรียบร้อยแล้ว'));
     }
@@ -413,9 +429,10 @@ class MarketingWorkflowController extends Controller
                 'survey_op_returned',
                 __('ฝ่ายปฏิบัติการส่งกลับใบสำรวจให้แก้ไข') . ': ' . ($survey->survey_no ?: ('#' . $survey->id)),
                 (string) $data['op_review_note'],
-                route('site-survey-info.show', $survey->id),
+                route('marketing.v24.patrol.survey', $survey->id),
                 'site_survey_infos',
-                (int) $survey->id
+                (int) $survey->id,
+                severity: 'warn'
             );
         } else {
             $this->workflowLog->notifyRoles(

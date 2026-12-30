@@ -9192,5 +9192,11 @@
     "ใส่รหัสเดียวกันทุกไซซ์ เพื่อรวมเป็นการ์ดเดียวในหน้าเบิกบนมือถือ": "Use the same code for every size to show them as one card on mobile",
     "ไฟล์ใบเสร็จ (ถ้ามี)": "Receipt file (optional)",
     "ไม่ผูกสินค้า": "Not linked to stock",
-    "ไม่พบสัญญาหรือใบเสนอราคาที่เลือก": "The selected contract or quotation was not found"
+    "ไม่พบสัญญาหรือใบเสนอราคาที่เลือก": "The selected contract or quotation was not found",
+    "งานสำรวจหน้างานถูกมอบหมายให้ผู้อื่นแล้ว": "Site survey reassigned to someone else",
+    "มอบหมายงานตรวจพื้นที่": "Patrol area assigned",
+    "แก้ไขงานตรวจพื้นที่": "Patrol area assignment updated",
+    "งานตรวจพื้นที่ถูกมอบหมายให้ผู้อื่นแล้ว": "Patrol area reassigned to someone else",
+    "ทุกหน่วยงาน": "All sites",
+    "และอีก :count แห่ง": "and :count more"
 }

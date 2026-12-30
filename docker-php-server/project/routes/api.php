@@ -116,6 +116,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/patrol-work/mobile/check-in', [PatrolWorkMobileController::class, 'checkIn']);
     Route::post('/patrol-work/mobile/check-out', [PatrolWorkMobileController::class, 'checkOut']);
 
+    // กระดิ่งแจ้งเตือน ใช้ข้อมูลและสถานะอ่านชุดเดียวกับเว็บ
+    Route::get('/notifications', [\App\Http\Controllers\Api\UserNotificationMobileController::class, 'index']);
+    Route::get('/notifications/unread-count', [\App\Http\Controllers\Api\UserNotificationMobileController::class, 'unreadCount']);
+    Route::post('/notifications/read-all', [\App\Http\Controllers\Api\UserNotificationMobileController::class, 'markAllRead']);
+    Route::post('/notifications/{id}/read', [\App\Http\Controllers\Api\UserNotificationMobileController::class, 'markRead'])->whereNumber('id');
+
     // Patrol Site Survey (v24 Cross-Department Workflow — Mobile)
     Route::get('/patrol-surveys', [\App\Http\Controllers\Api\PatrolSiteSurveyMobileController::class, 'index']);
     Route::get('/patrol-surveys/{id}', [\App\Http\Controllers\Api\PatrolSiteSurveyMobileController::class, 'show'])->whereNumber('id');

@@ -16,6 +16,8 @@ styleTableActions รองรับปุ่มเปิดจัดการ (
 
 ยอดเงินบนเว็บใช้ `moneyFormat()` หรือ `priceFormat()` ใน [helper.php](../../docker-php-server/project/app/Helper/helper.php) ยอดที่คำนวณด้วย JavaScript ใช้ `AnupolMoney.format()` และช่องกรอกเงินใส่ `data-money-input` ตาม [money-format.js](../../docker-php-server/project/public/js/money-format.js) บนมือถือใช้ `formatMoney()` หรือ `formatTHB()` ใน [formatMoney.ts](../../Mobile/src/utils/formatMoney.ts)
 
+กระดิ่งแจ้งเตือนของเว็บและมือถือใช้ [UserNotificationService](../../docker-php-server/project/app/Services/Marketing/UserNotificationService.php) ชุดเดียวกัน มือถือเรียก `/api/notifications` ผ่าน [NotificationBell](../../Mobile/src/components/NotificationBell.tsx) เมื่อเพิ่มแจ้งเตือนที่ต้องกดแล้วเปิดหน้าในแอป ให้เพิ่มปลายทางใน `mobileRoute()` ของ [UserNotificationMobileController](../../docker-php-server/project/app/Http/Controllers/Api/UserNotificationMobileController.php)
+
 | ส่วน | เริ่มอ่านที่ไหน |
 | --- | --- |
 | หลังบ้านและ API | [Laravel 9](../../docker-php-server/project/composer.json) ใช้ [web routes](../../docker-php-server/project/routes/web.php) กับ [Blade](../../docker-php-server/project/resources/views/) และ [API routes](../../docker-php-server/project/routes/api.php) กับ [API controllers](../../docker-php-server/project/app/Http/Controllers/Api/) โดย [RouteServiceProvider](../../docker-php-server/project/app/Providers/RouteServiceProvider.php) เติม `/api` ให้ API routes |

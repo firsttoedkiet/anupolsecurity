@@ -4,6 +4,17 @@
 
 ## รายการล่าสุด
 
+### 2026-12-31 — กระดิ่งแจ้งงานสายตรวจบนเว็บและมือถือ (Feedback #12)
+
+- **สถานะ** เสร็จในเครื่อง ยังไม่ commit และยังไม่ขึ้น Dev ไม่มี migration ต้องขึ้น API ก่อนหรือพร้อมแอปมือถือที่ build ใหม่ Production ไม่ได้แตะ
+- **งานสำรวจ** มอบหมายงานหรือส่งกลับแก้ไข สายตรวจได้กระดิ่งระดับ `warn` ที่ลิงก์ไปฟอร์มสำรวจ `marketing.v24.patrol.survey` เปลี่ยนตัวสายตรวจแล้วคนเดิมได้ `survey_reassigned_away` ดู [MarketingWorkflowController](../../docker-php-server/project/app/Http/Controllers/Marketing/MarketingWorkflowController.php)
+- **งานตรวจพื้นที่** [PatrolWorkAssignmentService](../../docker-php-server/project/app/Services/PatrolWorkAssignmentService.php) ส่ง `patrol_work_assigned` หนึ่งข้อความต่อคนต่อครั้ง แม้ช่วงวันถูกแบ่งตามวันหยุด กดบันทึกโดยไม่แก้อะไรจะไม่ส่งซ้ำ เปลี่ยนคนแล้วคนเดิมได้ `patrol_work_reassigned_away` ไม่มีลิงก์เว็บเพราะสายตรวจเปิดหน้ามอบหมายไม่ได้ รายละเอียดจึงอยู่ในข้อความ
+- **มือถือ** เพิ่ม API `GET /api/notifications`, `GET /api/notifications/unread-count`, `POST /api/notifications/{id}/read` และ `POST /api/notifications/read-all` ใน [UserNotificationMobileController](../../docker-php-server/project/app/Http/Controllers/Api/UserNotificationMobileController.php) สถานะอ่านใช้ร่วมกับเว็บ [NotificationBell](../../Mobile/src/components/NotificationBell.tsx) แทนกระดิ่งเดิมที่กดไม่ได้ใน [Applayout](../../Mobile/src/_layout/Applayout.tsx) แสดงทุกบทบาทที่ล็อกอิน และดึงตัวเลขตอนเปลี่ยนหน้ากับทุก 60 วินาทีขณะเปิดแอปอยู่
+- **ต่างจากสเปก** ไม่เพิ่ม index เพราะ `user_notifications_parent_user_read_idx` ครอบคลุมแล้ว และคงชื่อชนิด `survey_op_returned` เดิมแทน `survey_patrol_returned`
+- **ข้อจำกัด** แจ้งเตือนชนิดอื่น เช่น ใบเบิกและสต็อก แสดงบนมือถือแต่แตะแล้วแค่ทำเครื่องหมายว่าอ่าน เพิ่มหน้าปลายทางได้ที่ `mobileRoute()` การลบงานตรวจพื้นที่ยังไม่แจ้งสายตรวจ และ `assignPatrol()` ยังไม่ตรวจว่าผู้รับงานอยู่บริษัทเดียวกัน (เป็นอยู่ก่อนงานนี้)
+- **ผลตรวจ** [PatrolAssignmentNotificationTest](../../docker-php-server/project/tests/Feature/Patrol/PatrolAssignmentNotificationTest.php) ผ่าน 5 ข้อ เทสต์กระดิ่ง สายตรวจ ขั้นตอนการตลาด และแจ้งเตือน HR ของใบเบิกที่เกี่ยวข้องผ่าน `npm run build` ผ่าน lint เท่าเดิม 459 รายการ เปิดแอปในเครื่องที่จอ 360x800 ด้วยสายตรวจสมมติ แตะกระดิ่งแล้วไปใบสำรวจและตัวเลขลดลง `HrOperationsTest` ถูกข้ามทั้งชุดในเครื่อง ยังไม่ได้ลองบน Dev โทรศัพท์จริง หรือโหมดมืด
+- **ทำต่อ** #13 เริ่มที่ `accept()` ใน [PatrolSiteSurveyMobileController](../../docker-php-server/project/app/Http/Controllers/Api/PatrolSiteSurveyMobileController.php) ซึ่งยังไม่บันทึก `patrol_accepted_at`
+
 ### 2026-12-30 — ปรับ UX/UI ส่วนเลือกชุดและอุปกรณ์บนมือถือเป็น Compact List + Bottom Sheet (Feedback #26)
 
 - **สถานะ** push และขึ้น Dev แล้วที่ `a70c6582` สำรองไฟล์เดิมไว้ที่ `/root/backups/dev-pre-a70c6582` และแท็ก image เดิมไว้ที่ `anupolsecurity-dev-mobile-dev:pre-a70c6582` ไม่มี migration Production ไม่ได้แตะ

@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\ClientLocation;
 use App\Models\PatrolWorkAssignment;
 use App\Models\User;
 use App\Repositories\PatrolWorkAssignmentRepository;
+use App\Services\Marketing\MarketingWorkflowLogService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -14,7 +16,8 @@ class PatrolWorkAssignmentService
     public function __construct(
         protected PatrolWorkAssignmentRepository $repository,
         protected PatrolWorkService $patrolWorkService,
-        protected SchedulingRangeExcludingDayOffService $schedulingRangeExcludingDayOffService
+        protected SchedulingRangeExcludingDayOffService $schedulingRangeExcludingDayOffService,
+        protected MarketingWorkflowLogService $notifier
     ) {
     }
 
@@ -77,8 +80,9 @@ class PatrolWorkAssignmentService
                 continue;
             }
 
+            $firstRow = null;
             foreach ($segments as $segment) {
-                $this->createAssignmentWithSites([
+                $row = $this->createAssignmentWithSites([
                     'parent_id' => $parentId,
                     'user_id' => $userId,
                     'applies_to_all_sites' => $sites['all_sites'],
@@ -86,8 +90,12 @@ class PatrolWorkAssignmentService
                     'end_date' => $segment['end'],
                     'notes' => $notes,
                 ], $sites);
+                $firstRow ??= $row;
                 $createdCount++;
             }
+
+            // ช่วงที่ถูกแบ่งตามวันหยุดรวมเป็นแจ้งเตือนเดียวต่อคน
+            $this->notifyAssigned($parentId, $userId, __('มอบหมายงานตรวจพื้นที่'), $segments, $sites, $notes, (int) $firstRow->id);
 
             if ($dayOffOverlaps !== []) {
                 $dayOffWarningLines[] = $this->schedulingRangeExcludingDayOffService->formatGuardDayOffWarningLine(
@@ -164,6 +172,10 @@ class PatrolWorkAssignmentService
 
         usort($segments, static fn (array $a, array $b): int => strcmp($a['start'], $b['start']));
 
+        $previousUserId = (int) $row->user_id;
+        $before = $this->assignmentSnapshot($row);
+        $previousSegments = [['start' => $before['start'], 'end' => $before['end']]];
+        $previousSites = ['all_sites' => $before['all_sites'], 'location_ids' => $before['location_ids']];
         $appliedCount = 0;
 
         DB::transaction(function () use (
@@ -202,6 +214,24 @@ class PatrolWorkAssignmentService
             }
         });
 
+        // กดบันทึกโดยไม่ได้แก้อะไรไม่ต้องแจ้งซ้ำ
+        if ($appliedCount > 1 || $this->assignmentSnapshot($row->refresh()) !== $before) {
+            $title = $previousUserId === $userId ? __('แก้ไขงานตรวจพื้นที่') : __('มอบหมายงานตรวจพื้นที่');
+            $this->notifyAssigned($parentId, $userId, $title, $segments, $sites, $notes, (int) $row->id);
+        }
+        if ($previousUserId !== $userId) {
+            $this->notifier->notifyUser(
+                $parentId,
+                $previousUserId,
+                'patrol_work_reassigned_away',
+                __('งานตรวจพื้นที่ถูกมอบหมายให้ผู้อื่นแล้ว'),
+                $this->assignmentSummary($previousSegments, $previousSites, null),
+                null,
+                'patrol_work_assignments',
+                (int) $row->id
+            );
+        }
+
         $message = __('Patrol assignment updated.');
         if ($appliedCount > 1) {
             $message .= ' ('.$appliedCount.')';
@@ -222,6 +252,74 @@ class PatrolWorkAssignmentService
             'message' => $message,
             'warning' => $warning,
         ];
+    }
+
+    /** @return array{user_id: int, all_sites: bool, location_ids: array<int>, start: string, end: string, notes: ?string} */
+    private function assignmentSnapshot(PatrolWorkAssignment $row): array
+    {
+        return [
+            'user_id' => (int) $row->user_id,
+            'all_sites' => (bool) $row->applies_to_all_sites,
+            'location_ids' => $row->sites()->pluck('client_locations.id')->map(fn ($id) => (int) $id)->sort()->values()->all(),
+            'start' => $row->start_date->toDateString(),
+            'end' => $row->end_date->toDateString(),
+            'notes' => $row->notes ?: null,
+        ];
+    }
+
+    /**
+     * แจ้งกระดิ่งสายตรวจ ถ้าส่งไม่สำเร็จจะไม่หยุดการมอบหมาย ไม่มีลิงก์เว็บเพราะสายตรวจเปิดหน้ามอบหมายไม่ได้
+     *
+     * @param  array<int, array{start: string, end: string}>  $segments
+     * @param  array{all_sites: bool, location_ids: array<int>}  $sites
+     */
+    private function notifyAssigned(
+        int $parentId,
+        int $userId,
+        string $title,
+        array $segments,
+        array $sites,
+        ?string $notes,
+        int $assignmentId
+    ): void {
+        $this->notifier->notifyUser(
+            $parentId,
+            $userId,
+            'patrol_work_assigned',
+            $title,
+            $this->assignmentSummary($segments, $sites, $notes),
+            null,
+            'patrol_work_assignments',
+            $assignmentId
+        );
+    }
+
+    /**
+     * @param  array<int, array{start: string, end: string}>  $segments
+     * @param  array{all_sites: bool, location_ids: array<int>}  $sites
+     */
+    private function assignmentSummary(array $segments, array $sites, ?string $notes): string
+    {
+        $dates = array_map(
+            static fn (array $s): string => $s['start'] === $s['end']
+                ? btDate($s['start'])
+                : btDate($s['start']) . ' - ' . btDate($s['end']),
+            $segments
+        );
+
+        if ($sites['all_sites']) {
+            $siteText = __('ทุกหน่วยงาน');
+        } else {
+            $names = ClientLocation::query()->whereIn('id', array_slice($sites['location_ids'], 0, 3))->get()
+                ->map(fn (ClientLocation $location) => $location->mainSiteShortLabel())->all();
+            $siteText = implode(', ', $names) ?: '-';
+            $more = count($sites['location_ids']) - 3;
+            if ($more > 0) {
+                $siteText .= ' ' . __('และอีก :count แห่ง', ['count' => $more]);
+            }
+        }
+
+        return implode(' | ', array_filter([implode(', ', $dates), $siteText, $notes]));
     }
 
     /**

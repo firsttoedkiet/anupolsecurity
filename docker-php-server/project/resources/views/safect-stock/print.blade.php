@@ -21,25 +21,12 @@
 @endphp
 
 @push('script-page')
-<script>
-    $(document).on('click', '.print', function() {
-        var fileName = 'safect-stock-{{ $report->period_year_be }}-{{ $report->period_month }}';
-        var originalTitle = document.title;
-        document.title = fileName;
-        $('.action').addClass('d-none');
-        var printContents = document.getElementById('document-print').innerHTML;
-        var originalContents = document.body.innerHTML;
-        document.body.innerHTML = printContents;
-        window.print();
-        document.body.innerHTML = originalContents;
-        document.title = originalTitle;
-        $('.action').removeClass('d-none');
-    });
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
-<div id="document-print">
+@include('partials.standard-print-styles', ['paperOrientation' => 'landscape'])
+<div id="document-print" class="anupol-doc" data-filename="safect-stock-{{ $report->period_year_be }}-{{ $report->period_month }}">
     <div class="row">
         <div class="col-sm-12">
             <div class="d-print-none card mb-3 action">
@@ -66,16 +53,15 @@
             ])
 
             <style>
-                .safect-paper { font-family: "Sarabun", "TH Sarabun New", sans-serif; color: #000; font-size: 9px; }
-                .safect-title { text-align: center; font-weight: bold; margin-bottom: 8px; font-size: 14px; }
-                .safect-meta { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; font-size: 10px; }
+                .safect-paper {color: #000; font-size: 10pt; }
+                .safect-title { text-align: center; font-weight: bold; margin-bottom: 8px; font-size: 15pt; }
+                .safect-meta { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; font-size: 11pt; }
                 .safect-table { border-collapse: collapse; width: 100%; table-layout: fixed; }
-                .safect-table th, .safect-table td { border: 1px solid #000; padding: 2px 3px; vertical-align: middle; word-wrap: break-word; }
+                .safect-table th, .safect-table td { border: 1px solid #000; padding: 2px; vertical-align: middle; word-wrap: break-word; }
                 .safect-table th { font-weight: bold; text-align: center; background: #f5f5f5; }
-                .safect-item { text-align: left; font-size: 8px; }
+                .safect-item { text-align: left; font-size: 9pt; }
                 .safect-num { text-align: center; }
                 .safect-weekend { color: #c00; }
-                @page { size: A4 landscape; margin: 8mm; }
                 @media print { .no-print { display: none !important; } }
             </style>
 
@@ -90,8 +76,8 @@
                 <table class="safect-table">
                     <thead>
                         <tr>
-                            <th style="width: 9%;">{{ __('รายการ') }}</th>
-                            <th style="width: 3%;">{{ __('ราคา') }}</th>
+                            <th style="width: 8%;">{{ __('รายการ') }}</th>
+                            <th style="width: 4.2%;">{{ __('ราคา') }}</th>
                             <th style="width: 3%;">{{ __('สต็อก') }}</th>
                             @for ($d = 1; $d <= SafectStockReportService::MAX_DAY_COLUMNS; $d++)
                                 @php

@@ -17,25 +17,12 @@
 @endphp
 
 @push('script-page')
-<script>
-    $(document).on('click', '.print', function() {
-        var fileName = '{{ "satisfaction-assessment-" . ($assessment->assessment_date?->format("Y-m-d") ?? "assessment") }}';
-        var originalTitle = document.title;
-        document.title = fileName;
-        $('.action').addClass('d-none');
-        var printContents = document.getElementById('document-print').innerHTML;
-        var originalContents = document.body.innerHTML;
-        document.body.innerHTML = printContents;
-        window.print();
-        document.body.innerHTML = originalContents;
-        document.title = originalTitle;
-        $('.action').removeClass('d-none');
-    });
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
-    <div id="document-print">
+@include('partials.standard-print-styles')
+    <div id="document-print" class="anupol-doc" data-filename="{{ "satisfaction-assessment-" . ($assessment->assessment_date?->format("Y-m-d") ?? "assessment") }}">
         <div class="print-fit">
         <div class="row">
         <div class="col-sm-12">
@@ -72,16 +59,15 @@
 
         <div class="col-sm-12">
             <style>
-                .assessment-print-box { width: 100%; max-width: 900px; background-color: #fff; border: 1px solid #000; color: #000; font-family: "Sarabun", sans-serif; font-size: 13px; line-height: 1.35; margin: 0 auto; }
+                .assessment-print-box { width: 100%; max-width: 900px; background-color: #fff; border: 1px solid #000; color: #000;font-size: 14pt; line-height: 1.1; margin: 0 auto; }
                 .assessment-print-box .form-table { width: 100%; border-collapse: collapse; border-top: 1px solid #000; border-bottom: 1px solid #000; }
-                .assessment-print-box .form-table th, .assessment-print-box .form-table td { border: 1px solid #000; padding: 5px 8px; }
+                .assessment-print-box .form-table th, .assessment-print-box .form-table td { border: 1px solid #000; padding: 2px 8px; }
                 .assessment-print-box .form-table th { font-weight: bold; text-align: center; }
                 .assessment-print-box .no-border-left { border-left: none !important; }
                 .assessment-print-box .no-border-right { border-right: none !important; }
                 .assessment-print-box .no-border-top { border-top: none !important; }
                 .assessment-print-box .no-border-bottom { border-bottom: none !important; }
                 
-                @page { size: A4; margin: 10mm; }
                 @media print {
                     html, body { margin: 0 !important; padding: 0 !important; background: #fff; }
                     .print-fit { width: 100%; transform: none; }
@@ -95,9 +81,9 @@
                         <img src="{{ asset('upload/logo/favicon.png') }}" style="max-height: 115px; width: auto;" alt="Logo">
                     </div>
                     <div class="flex-grow-1" style="padding: 10px 0;">
-                        <h5 class="mb-0 fw-bold text-dark" style="font-size: 1.1rem;">{{ $settings['company_name'] ?? 'บริษัท รักษาความปลอดภัย อนุพล อินเตอร์กรุ๊ป จำกัด' }}</h5>
-                        <h6 class="mb-1 fw-bold text-dark text-uppercase" style="font-size: 0.95rem;">SECURITY ANUPOL INTERGROUP CO., LTD.</h6>
-                        <div style="font-size: 0.8rem; line-height: 1.4; color: #000;">
+                        <h5 class="mb-0 fw-bold text-dark" style="font-size: 18.5pt;">{{ $settings['company_name'] ?? 'บริษัท รักษาความปลอดภัย อนุพล อินเตอร์กรุ๊ป จำกัด' }}</h5>
+                        <h6 class="mb-1 fw-bold text-dark text-uppercase" style="font-size: 16pt;">SECURITY ANUPOL INTERGROUP CO., LTD.</h6>
+                        <div style="font-size: 13.5pt; line-height: 1.1; color: #000;">
                             {{ $settings['company_address'] ?? 'สำนักงานใหญ่ 137/2 หมู่ 15 ถนนกลางเมือง ตำบลเมืองเก่า อำเภอเมือง จังหวัดขอนแก่น 40000' }}<br>
                             โทร. {{ $settings['company_phone'] ?? '043042608' }}<br>
                             Email: {{ $settings['company_email'] ?? 'anupol2550@hotmail.com' }}
@@ -105,13 +91,13 @@
                     </div>
                     <div style="width: 180px; padding: 10px; display: flex; align-items: start; justify-content: flex-end;">
                         <img src="{{ asset('upload/logo/sublogo-header.jpg') }}" style="max-height: 58px; width: auto;" alt="GCL / UKAS Certification">
-                        <span class="ms-2 fw-bold" style="font-size: 0.9rem; padding-top: 10px;">FM-MK01-01</span>
+                        <span class="ms-2 fw-bold" style="font-size: 15pt; padding-top: 10px;">FM-MK01-01</span>
                     </div>
                 </div>
-                <div class="text-center" style="padding: 15px 0 10px 0;">
-                    <h4 class="fw-bold mb-0 text-dark" style="font-size: 1.2rem;">{{ __('Satisfaction Assessment') }}</h4>
+                <div class="text-center" style="padding: 6px 0 4px 0;">
+                    <h4 class="fw-bold mb-0 text-dark" style="font-size: 20pt;">{{ __('Satisfaction Assessment') }}</h4>
                 </div>
-                <div class="d-flex justify-content-between px-3 mb-2" style="font-size: 0.9rem;">
+                <div class="d-flex justify-content-between px-3 mb-2" style="font-size: 15pt;">
                     <div class="d-flex align-items-baseline" style="width: 60%;">
                         <span class="me-2 fw-bold">{{ __('Customer Name') }}</span>
                         <span class="flex-grow-1" style="border: none; border-bottom: 1px dotted #333;">{{ $assessment->customer_name_display }}</span>
@@ -131,7 +117,7 @@
                         </tr>
                         <tr>
                             @foreach ($assessment->form->ratingLevels as $level)
-                                <th style="width: 70px; font-weight: normal; font-size: 0.85rem;">
+                                <th style="width: 70px; font-weight: normal; font-size: 14.5pt;">
                                     @if($level->score == 4) ดีมาก(4)
                                     @elseif($level->score == 3) ดี (3)
                                     @elseif($level->score == 2) พอใช้ (2)
@@ -165,9 +151,9 @@
                                     <span class="me-3 fw-bold">{{ __('Suggestions') }}</span>
                                     <div class="flex-grow-1" style="border-bottom: 1px solid #000; padding-bottom: 2px;">{{ $assessment->suggestions ?? '' }}</div>
                                 </div>
-                                <div style="border-bottom: 1px solid #000; width: 100%; height: 22px;"></div>
-                                <div style="border-bottom: 1px solid #000; width: 100%; height: 22px;"></div>
-                                <div style="border-bottom: 1px solid #000; width: 100%; height: 22px;"></div>
+                                <div style="border-bottom: 1px solid #000; width: 100%; height: 20px;"></div>
+                                <div style="border-bottom: 1px solid #000; width: 100%; height: 20px;"></div>
+                                <div style="border-bottom: 1px solid #000; width: 100%; height: 20px;"></div>
                             </td>
                         </tr>
                     </tbody>
@@ -183,10 +169,10 @@
                         <span class="me-2">{{ __('Details') }}</span>
                         <div class="flex-grow-1" style="border-bottom: 1px dotted #000; padding-bottom: 2px;">{{ $assessment->improvement_details ?? '' }}</div>
                     </div>
-                    <div style="border-bottom: 1px dotted #000; width: 100%; height: 22px;"></div>
-                    <div style="border-bottom: 1px dotted #000; width: 100%; height: 22px;"></div>
+                    <div style="border-bottom: 1px dotted #000; width: 100%; height: 20px;"></div>
+                    <div style="border-bottom: 1px dotted #000; width: 100%; height: 20px;"></div>
                     @php $maxScore = count($assessment->form->items) * (optional($assessment->form->ratingLevels)->max('score') ?: 4); @endphp
-                    <table style="width: 100%; margin-top: 20px; border: none; font-size: 13px;">
+                    <table style="width: 100%; margin-top: 20px; border: none; font-size: 14pt;">
                         <tr>
                             <td style="width: 260px; vertical-align: top; padding-bottom: 8px;">
                                 <span class="fw-bold">{{ __('Calculation Formula') }}</span> {{ __('Satisfaction Rate') }} =
@@ -196,45 +182,42 @@
                             </td>
                         </tr>
                         <tr>
-                            <td style="text-align: center; padding-bottom: 15px;">{{ __('Grading') }}</td>
-                            <td style="padding-bottom: 15px;">ช่วงคะแนน 80-100 = A</td>
-                            <td style="padding-bottom: 15px;">70-79 = B</td>
-                            <td style="padding-bottom: 15px;">60-69 = C</td>
-                            <td style="padding-bottom: 15px;">50 - 59 = D</td>
+                            <td style="text-align: center; padding-bottom: 4px;">{{ __('Grading') }}</td>
+                            <td style="padding-bottom: 4px;">ช่วงคะแนน 80-100 = A</td>
+                            <td style="padding-bottom: 4px;">70-79 = B</td>
+                            <td style="padding-bottom: 4px;">60-69 = C</td>
+                            <td style="padding-bottom: 4px;">50 - 59 = D</td>
                         </tr>
                     </table>
-                    <table style="width: 100%; border: none; font-size: 13px;">
+                    <table style="width: 100%; border: none; font-size: 14pt;">
                         <tr>
-                            <td style="width: 140px; padding-bottom: 10px;"><span class="fw-bold">{{ __('Assessment Summary') }}</span></td>
-                            <td style="width: 110px; padding-bottom: 10px;">{{ __('Satisfaction Rate') }}</td>
-                            <td style="padding-bottom: 10px; width: 280px;">
+                            <td style="width: 140px; padding-bottom: 4px;"><span class="fw-bold">{{ __('Assessment Summary') }}</span></td>
+                            <td style="width: 110px; padding-bottom: 4px;">{{ __('Satisfaction Rate') }}</td>
+                            <td style="padding-bottom: 4px; width: 280px;">
                                 <div style="border-bottom: 1px dotted #000; text-align: center; width: 100%;">
                                     {{ $assessment->satisfaction_rate ? number_format($assessment->satisfaction_rate, 1) . '%' : '' }}
                                 </div>
                             </td>
-                            <td style="padding-bottom: 10px;"></td>
+                            <td style="padding-bottom: 4px;"></td>
                         </tr>
                         <tr>
-                            <td style="padding-bottom: 10px;"></td>
-                            <td style="padding-bottom: 10px;">{{ __('Grade Obtained') }}</td>
-                            <td style="padding-bottom: 10px;">
+                            <td style="padding-bottom: 4px;"></td>
+                            <td style="padding-bottom: 4px;">{{ __('Grade Obtained') }}</td>
+                            <td style="padding-bottom: 4px;">
                                 <div style="border-bottom: 1px dotted #000; text-align: center; width: 100px;">
                                     {{ $assessment->grade ?? '' }}
                                 </div>
                             </td>
-                            <td style="padding-bottom: 10px;"></td>
+                            <td style="padding-bottom: 4px;"></td>
                         </tr>
                     </table>
-                    <div class="d-flex justify-content-center" style="margin-top: 40px; margin-bottom: 20px;">
-                        <div class="text-center" style="width: 40%; margin-right: 10%;">
-                            <div style="border-bottom: 1px dotted #000; height: 15px; width: 60%; margin: 0 auto 5px auto;"></div>
-                            {{ __('Customer Signature') }}
-                        </div>
-                        <div class="text-center" style="width: 40%;">
-                            <div style="border-bottom: 1px dotted #000; height: 15px; width: 60%; margin: 0 auto 5px auto;"></div>
-                            {{ __('Staff Signature (Company Representative)') }}
-                        </div>
-                    </div>
+                    @include('partials.standard-signature-block', [
+    'compact' => true,
+    'slots' => [
+        \App\Support\DocumentSignatureSlot::paper('ลูกค้า'),
+        \App\Support\DocumentSignatureSlot::paper('พนักงาน (ตัวแทนบริษัท)'),
+    ],
+])
                 </div>
             </div>
         </div>

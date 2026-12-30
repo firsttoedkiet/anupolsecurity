@@ -5,18 +5,17 @@
 @if ($wrapInStyleTag)
 <style>
 @endif
-    @page { size: A4 portrait; margin: 10mm; }
     {{ $styleScope }} * { box-sizing: border-box; }
     {{ $styleScope }} .gir-paper {
-        font-size: 11px;
-        line-height: 1.35;
+        font-size: 12pt;
+        line-height: 1.1;
         width: 100%;
         max-width: 100%;
     }
     {{ $styleScope }} .gir-title {
         text-align: center;
         font-weight: 700;
-        font-size: 16px;
+        font-size: 17pt;
         margin: 0 0 8px;
     }
     {{ $styleScope }} .gir-meta {
@@ -25,7 +24,7 @@
         align-items: baseline;
         gap: 4px 10px;
         margin-bottom: 8px;
-        font-size: 11px;
+        font-size: 12pt;
     }
     {{ $styleScope }} .gir-meta-label { white-space: nowrap; font-weight: 600; }
     {{ $styleScope }} .gir-meta-value {
@@ -43,7 +42,7 @@
         table-layout: fixed;
         border-collapse: collapse;
         border: 1px solid #000;
-        font-size: 9px;
+        font-size: 10pt;
         margin: 0;
     }
     {{ $styleScope }} .report-table th,
@@ -53,12 +52,12 @@
         vertical-align: middle;
         word-wrap: break-word;
         overflow-wrap: anywhere;
-        line-height: 1.3;
+        line-height: 1.1;
     }
     {{ $styleScope }} .report-table thead th {
         font-weight: 700;
         text-align: center;
-        font-size: 9px;
+        font-size: 10pt;
         background: #fff;
         vertical-align: middle;
     }
@@ -68,7 +67,7 @@
     }
     {{ $styleScope }} .gir-signature-block {
         margin-bottom: 2px;
-        font-size: 8px;
+        font-size: 9pt;
     }
     {{ $styleScope }} .gir-signature-block img {
         display: block;
@@ -77,7 +76,7 @@
         margin-top: 2px;
         border: 1px solid #000;
     }
-    {{ $styleScope }} .gir-attach { font-size: 8px; color: #000; text-decoration: none; }
+    {{ $styleScope }} .gir-attach { font-size: 9pt; color: #000; text-decoration: none; }
     {{ $styleScope }} .print-header {
         display: flex !important;
         flex-direction: row !important;
@@ -106,13 +105,13 @@
     }
     {{ $styleScope }} .print-header h5 {
         margin: 0 0 2px;
-        font-size: 13px;
+        font-size: 14pt;
         font-weight: 700;
         color: #000;
     }
     {{ $styleScope }} .print-header h6 {
         margin: 0 0 4px;
-        font-size: 11px;
+        font-size: 12pt;
         font-weight: 700;
         color: #000;
         text-transform: uppercase;

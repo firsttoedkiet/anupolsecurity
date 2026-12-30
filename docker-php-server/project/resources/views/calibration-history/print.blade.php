@@ -16,23 +16,14 @@
 @endsection
 
 @push('script-page')
-    <script>
-        $(document).on('click', '.calibration-history-print-btn', function () {
-            $('.calibration-history-action').addClass('d-none');
-            var printContents = document.getElementById('calibration-history-print-root').innerHTML;
-            var originalContents = document.body.innerHTML;
-            document.body.innerHTML = printContents;
-            window.print();
-            document.body.innerHTML = originalContents;
-            $('.calibration-history-action').removeClass('d-none');
-        });
-    </script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
+@include('partials.standard-print-styles', ['paperOrientation' => 'landscape'])
     <div class="row">
         <div class="col-sm-12">
-            <div class="d-print-none card mb-3 calibration-history-action">
+            <div class="d-print-none card mb-3 calibration-history-action d-print-none">
                 <div class="card-body p-3">
                     <ul class="list-inline ms-auto mb-0 d-flex justify-content-end flex-wrap">
                         <li class="list-inline-item align-bottom me-2">
@@ -41,7 +32,7 @@
                             </a>
                         </li>
                         <li class="list-inline-item align-bottom me-2">
-                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary calibration-history-print-btn" title="{{ __('Print') }}">
+                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary calibration-history-print-btn print" title="{{ __('Print') }}">
                                 <i class="ti ti-printer"></i>
                             </a>
                         </li>
@@ -50,21 +41,20 @@
             </div>
         </div>
 
-        <div class="col-sm-12" id="calibration-history-print-root">
+        <div class="anupol-doc col-sm-12" id="document-print">
             @include('partials.print-company-letterhead', [
                 'letterheadRowClass' => 'row align-items-start mb-3 pb-3',
             ])
 
             <style>
                 .calibration-history-doc {
-                    font-family: "Sarabun", sans-serif;
                     color: #000;
-                    font-size: 12px;
+                    font-size: 13pt;
                 }
                 .calibration-history-doc .doc-title {
                     text-align: center;
                     font-weight: 700;
-                    font-size: 1.1rem;
+                    font-size: 18.5pt;
                     margin-bottom: 0.75rem;
                 }
                 .calibration-history-doc .doc-meta {
@@ -103,15 +93,11 @@
                 .calibration-history-doc th {
                     text-align: center;
                     font-weight: 600;
-                    font-size: 11px;
+                    font-size: 12pt;
                 }
                 .calibration-history-doc td {
                     min-height: 1.6rem;
-                    font-size: 11px;
-                }
-                @page {
-                    size: landscape;
-                    margin: 10mm;
+                    font-size: 12pt;
                 }
                 @media print {
                     body {
@@ -119,7 +105,7 @@
                         padding: 8px;
                     }
                     .calibration-history-doc {
-                        font-size: 11px;
+                        font-size: 12pt;
                     }
                 }
             </style>

@@ -13,40 +13,30 @@
 @endsection
 
 @push('script-page')
-    <script>
-        $(document).on('click', '.iap-print-btn', function () {
-            $('.iap-print-action').addClass('d-none');
-            var printContents = document.getElementById('iap-print-root').innerHTML;
-            var originalContents = document.body.innerHTML;
-            document.body.innerHTML = printContents;
-            window.print();
-            document.body.innerHTML = originalContents;
-            $('.iap-print-action').removeClass('d-none');
-        });
-    </script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
+@include('partials.standard-print-styles', ['paperOrientation' => 'landscape'])
     <div class="row">
         <div class="col-sm-12">
-            <div class="d-print-none card mb-3 iap-print-action">
+            <div class="d-print-none card mb-3 iap-print-action d-print-none">
                 <div class="card-body p-3">
                     <ul class="list-inline ms-auto mb-0 d-flex justify-content-end flex-wrap">
                         <li class="list-inline-item me-2">
                             <a href="{{ route('internal-audit-plan.show', $record->id) }}" class="avtar avtar-s btn-link-secondary" title="{{ __('Back') }}"><i class="ti ti-arrow-left"></i></a>
                         </li>
                         <li class="list-inline-item">
-                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary iap-print-btn" title="{{ __('Print') }}"><i class="ti ti-printer"></i></a>
+                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary iap-print-btn print" title="{{ __('Print') }}"><i class="ti ti-printer"></i></a>
                         </li>
                     </ul>
                 </div>
             </div>
 
-            <div id="iap-print-root">
+            <div id="document-print" class="anupol-doc">
                 <style>
                     .iap-doc {
-                        font-family: 'Sarabun', 'TH Sarabun New', sans-serif;
-                        font-size: 11px;
+                        font-size: 12pt;
                         color: #000;
                     }
                     .iap-head-row {
@@ -62,7 +52,7 @@
                         flex: 1 1 auto;
                         text-align: center;
                         font-weight: bold;
-                        font-size: 14px;
+                        font-size: 15pt;
                         padding-top: 4px;
                     }
                     .iap-head-row .iap-sign-wrap {
@@ -74,7 +64,7 @@
                     .iap-sign-box {
                         border: 1px solid #000;
                         padding: 6px;
-                        font-size: 10px;
+                        font-size: 11pt;
                         min-width: 120px;
                         min-height: 72px;
                     }
@@ -97,7 +87,7 @@
                         border: 1px solid #000;
                         padding: 3px 4px;
                         vertical-align: middle;
-                        font-size: 10px;
+                        font-size: 11pt;
                     }
                     table.iap-matrix th {
                         text-align: center;
@@ -110,10 +100,6 @@
                         text-align: left !important;
                     }
                     @media print {
-                        @page {
-                            size: A4 landscape;
-                            margin: 10mm;
-                        }
                         body {
                             background: #fff !important;
                         }
@@ -131,17 +117,14 @@
                             <div class="iap-spacer"></div>
                             <div class="iap-title">{{ __('internal audit plan doc title') }} {{ $record->fiscal_year_be ?: '.........' }}</div>
                             <div class="iap-sign-wrap">
-                                <div class="iap-sign-box">
-                                    <div class="lbl">{{ __('iap_sign_prepared_by') }}</div>
-                                    <div class="line"></div>
-                                    <div class="mt-2">{{ __('iap_sign_date') }} {{ $record->prepared_date_display ?: '…../……../………' }}</div>
-                                </div>
-                                <div class="iap-sign-box">
-                                    <div class="lbl">{{ __('iap_sign_approved_by') }}</div>
-                                    <div class="line"></div>
-                                    <div class="mt-2">{{ __('iap_sign_date') }} {{ $record->approved_date_display ?: '…../……../………' }}</div>
-                                </div>
-                            </div>
+@include('partials.standard-signature-block', [
+    'slots' => [
+        \App\Support\DocumentSignatureSlot::paper(__('iap_sign_prepared_by', [], 'thai'), null, null, $record->prepared_date_display),
+        \App\Support\DocumentSignatureSlot::paper(__('iap_sign_approved_by', [], 'thai'), null, null, $record->approved_date_display),
+    ],
+    'compact' => true,
+])
+</div>
                         </div>
 
                         <table class="iap-matrix">

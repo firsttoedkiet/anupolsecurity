@@ -18,50 +18,41 @@
 @endsection
 
 @push('script-page')
-    <script>
-        $(document).on('click', '.pdp-print-btn', function () {
-            $('.pdp-print-action').addClass('d-none');
-            var printContents = document.getElementById('pdp-print-root').innerHTML;
-            var originalContents = document.body.innerHTML;
-            document.body.innerHTML = printContents;
-            window.print();
-            document.body.innerHTML = originalContents;
-            $('.pdp-print-action').removeClass('d-none');
-        });
-    </script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
+@include('partials.standard-print-styles')
     <div class="row">
         <div class="col-sm-12">
-            <div class="d-print-none card mb-3 pdp-print-action">
+            <div class="d-print-none card mb-3 pdp-print-action d-print-none">
                 <div class="card-body p-3">
                     <ul class="list-inline ms-auto mb-0 d-flex justify-content-end flex-wrap">
                         <li class="list-inline-item me-2">
                             <a href="{{ route('personnel-development-plan.show', $plan->id) }}" class="avtar avtar-s btn-link-secondary" title="{{ __('Back') }}"><i class="ti ti-arrow-left"></i></a>
                         </li>
                         <li class="list-inline-item">
-                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary pdp-print-btn" title="{{ __('Print') }}"><i class="ti ti-printer"></i></a>
+                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary pdp-print-btn print" title="{{ __('Print') }}"><i class="ti ti-printer"></i></a>
                         </li>
                     </ul>
                 </div>
             </div>
 
-            <div id="pdp-print-root" class="col-sm-12">
+            <div id="document-print" class="anupol-doc col-sm-12">
                 <style>
-                    .pdp-doc { font-family: "Sarabun", "TH Sarabun New", "Tahoma", sans-serif; font-size: 10pt; color: #000; }
-                    .pdp-doc .pdp-title { text-align: center; font-weight: 700; font-size: 15pt; margin: 8px 0 10px; }
+                    .pdp-doc {font-size: 14pt; color: #000; }
+                    .pdp-doc .pdp-title { text-align: center; font-weight: 700; font-size: 20pt; margin: 8px 0 10px; }
                     .pdp-doc table { width: 100%; border-collapse: collapse; table-layout: fixed; }
                     .pdp-doc th, .pdp-doc td { border: 1px solid #000; padding: 3px 4px; vertical-align: top; word-wrap: break-word; }
                     .pdp-doc th { background: #f0f0f0; font-weight: 600; }
                     .pdp-doc .pdp-meta { width: 100%; margin-bottom: 8px; border-collapse: collapse; }
                     .pdp-doc .pdp-meta td { border: none; padding: 2px 6px 2px 0; vertical-align: baseline; }
-                    .pdp-doc .pdp-month-sub { font-size: 7.5pt; font-weight: 400; color: #222; }
-                    .pdp-doc .pdp-legend { font-size: 8.5pt; margin: 6px 0 8px; }
+                    .pdp-doc .pdp-month-sub { font-size: 10.5pt; font-weight: 400; color: #222; }
+                    .pdp-doc .pdp-legend { font-size: 12pt; margin: 6px 0 8px; }
                     .pdp-doc .pdp-sig { margin-top: 14px; }
                     .pdp-doc .pdp-sig table { table-layout: auto; }
                     .pdp-doc .pdp-sig td { border: 1px solid #000; padding: 6px 8px; }
-                    @media print { .pdp-doc { font-size: 9pt; } }
+                    @media print { .pdp-doc { font-size: 12.5pt; } }
                 </style>
                 @include('partials.print-company-letterhead-settings', [
                     'letterheadLogoMaxHeight' => '115px',
@@ -115,7 +106,7 @@
                                     <td>{{ $row['arrangement_type'] ?? '' }}</td>
                                     @for ($m = 0; $m < PersonnelDevelopmentPlan::MONTH_COUNT; $m++)
                                         @php $slot = $row['months'][$m] ?? ['plan' => false, 'actual' => '']; @endphp
-                                        <td class="text-center" style="line-height:1.2;">
+                                        <td class="text-center" style="line-height:1.1;">
                                             <div>{{ !empty($slot['plan']) ? '☑' : '☐' }}</div>
                                             <div style="border-top: 1px dotted #666; margin-top: 2px; padding-top: 2px; min-height: 1.1em;">
                                                 {{ $slot['actual'] ?? '' }}

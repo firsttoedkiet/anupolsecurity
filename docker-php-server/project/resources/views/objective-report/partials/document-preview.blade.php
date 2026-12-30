@@ -2,18 +2,18 @@
     $chartDomId = $chartDomId ?? 'obj-report-chart';
 @endphp
 <div class="obj-report-doc">
-    <style>
+    @include('partials.standard-print-styles')
+<style>
         .obj-report-doc {
-            font-family: 'Sarabun', sans-serif;
             color: #111;
-            font-size: 13px;
-            line-height: 1.65;
+            font-size: 14pt;
+            line-height: 1.27;
         }
 
         .obj-report-doc .obj-title {
             text-align: center;
             font-weight: 700;
-            font-size: 18px;
+            font-size: 20pt;
             margin: 8px 0 18px;
         }
 
@@ -47,7 +47,7 @@
             width: 100%;
             border-collapse: collapse;
             table-layout: fixed;
-            font-size: 11px;
+            font-size: 12pt;
         }
 
         .obj-report-doc .obj-print-table th,
@@ -56,6 +56,7 @@
             padding: 4px 3px;
             vertical-align: middle;
             overflow-wrap: anywhere;
+            white-space: normal;
         }
 
         .obj-report-doc .obj-print-table thead th {
@@ -110,9 +111,9 @@
         <table class="table table-bordered obj-print-table mb-0">
             <thead>
                 <tr>
-                    <th style="min-width: 140px;">{{ __('obj_report row_item') }}</th>
+                    <th style="width: 90px;">{{ __('obj_report row_item') }}</th>
                     @for ($m = 1; $m <= 12; $m++)
-                        <th style="width: 52px;">{{ __('obj_report month_short_'.$m) }}</th>
+                        <th style="width: auto;">{{ __('obj_report month_short_'.$m) }}</th>
                     @endfor
                     <th style="width: 56px;">{{ __('obj_report average') }}</th>
                 </tr>

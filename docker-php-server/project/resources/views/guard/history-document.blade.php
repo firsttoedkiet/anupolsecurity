@@ -20,8 +20,9 @@
 @endpush
 
 @section('content')
+@include('partials.standard-print-styles')
     @if ($fromJobApplication)
-        <div class="row" id="document-print">
+        <div class="anupol-doc row" id="document-print">
             <div class="col-sm-12">
                 <div class="d-print-none card mb-3 action">
                     <div class="card-body p-3">
@@ -33,7 +34,7 @@
                                 </a>
                             </li>
                             <li class="list-inline-item align-bottom me-2">
-                                <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary print-history-doc"
+                                <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary print-history-doc print"
                                     data-bs-toggle="tooltip" data-bs-original-title="{{ __('Print') }}">
                                     <i class="ph-duotone ph-printer f-22"></i>
                                 </a>
@@ -67,7 +68,7 @@
                                 </a>
                             </li>
                             <li class="list-inline-item align-bottom me-2">
-                                <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary print-history-doc"
+                                <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary print-history-doc print"
                                     data-bs-toggle="tooltip" data-bs-original-title="{{ __('Print') }}">
                                     <i class="ph-duotone ph-printer f-22"></i>
                                 </a>
@@ -77,7 +78,7 @@
                 </div>
             </div>
 
-            <div class="col-sm-12" id="document-print">
+            <div class="anupol-doc col-sm-12" id="document-print">
                 @php
                     $ghFullName = !empty($g) && $g->display_name ? $g->display_name : $guardUser->name;
                     $ghAddress = '-';
@@ -99,21 +100,20 @@
                 @endphp
                 <style>
                     .guard-history-doc {
-                        font-family: "Sarabun", "Angsana New", sans-serif;
                         color: #000;
-                        line-height: 1.6;
-                        font-size: 15px;
+                        line-height: 1.23;
+                        font-size: 16pt;
                     }
                     .guard-history-doc .gh-doc-title {
                         text-align: center;
                         font-weight: 700;
                         margin: 25px 0 15px;
-                        font-size: 1.3rem;
+                        font-size: 22pt;
                         text-decoration: underline;
                     }
                     .guard-history-doc .gh-section-title {
                         font-weight: 700;
-                        font-size: 1.1rem;
+                        font-size: 18.5pt;
                         margin: 20px 0 12px;
                         padding-bottom: 5px;
                         border-bottom: 2px solid #000;
@@ -183,12 +183,9 @@
                     .guard-history-doc .history-document-signature__name,
                     .guard-history-doc .history-document-signature__title {
                         margin: 0.35rem 0;
-                        line-height: 1.4;
+                        line-height: 1.1;
                     }
                     @media print {
-                        @page {
-                            margin: 0.5in;
-                        }
                         .no-print,
                         .action {
                             display: none !important;
@@ -403,15 +400,5 @@
 @endsection
 
 @push('script-page')
-    <script>
-        $(document).on('click', '.print-history-doc', function() {
-            $('.action').addClass('d-none');
-            var printContents = document.getElementById('document-print').innerHTML;
-            var originalContents = document.body.innerHTML;
-            document.body.innerHTML = printContents;
-            window.print();
-            document.body.innerHTML = originalContents;
-            $('.action').removeClass('d-none');
-        });
-    </script>
+@include('partials.document-print-script')
 @endpush

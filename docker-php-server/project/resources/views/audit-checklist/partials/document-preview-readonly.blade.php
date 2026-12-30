@@ -4,8 +4,9 @@ $d = $checklist->audit_date;
 $dateStr = $d ? $d->format('d-m-') . ($d->year + 543) : '';
 @endphp
 <div class="document-preview audit-checklist-doc" style="max-width: 960px; margin: 0 auto; background: #fff; padding: 24px; box-shadow: 0 0 10px rgba(0,0,0,0.06);">
-    <style>
-        .audit-checklist-doc { font-family: "Sarabun", sans-serif; color: #000; font-size: 14px; }
+    @include('partials.standard-print-styles')
+<style>
+        .audit-checklist-doc {color: #000; font-size: 14px; }
         .audit-checklist-doc .ac-title-main { text-align: center; font-weight: bold; font-size: 22px; margin-bottom: 5px; }
         .audit-checklist-doc .ac-title-sub { text-align: center; font-size: 16px; margin-bottom: 15px; }
         .audit-checklist-doc .ac-table { width: 100%; border-collapse: collapse; border: 1px solid #000; }
@@ -23,12 +24,12 @@ $dateStr = $d ? $d->format('d-m-') . ($d->year + 543) : '';
 
     <table class="ac-table">
         <tr>
-            <td colspan="2" style="vertical-align: top; line-height: 1.8;">
+            <td colspan="2" style="vertical-align: top; line-height: 1.38;">
                 <div>หน่วยงานที่ตรวจติดตาม : {{ $checklist->audited_unit }}</div>
                 <div>หัวข้อการตรวจติดตาม</div>
                 <div style="margin-top: 5px; white-space: pre-wrap;">{!! nl2br(e($checklist->audit_topics)) !!}</div>
             </td>
-            <td colspan="4" style="vertical-align: top; line-height: 1.8;">
+            <td colspan="4" style="vertical-align: top; line-height: 1.38;">
                 <div>หน้าที่ {{ $checklist->page_no ?: '' }}</div>
                 <div>วันที่ {{ $dateStr }}</div>
             </td>
@@ -68,7 +69,7 @@ $dateStr = $d ? $d->format('d-m-') . ($d->year + 543) : '';
                             @endif
                         </td>
                     @endforeach
-                    <td style="vertical-align: top; font-size: 13px;">{!! nl2br(e($resp->remarks ?? '')) !!}</td>
+                    <td style="vertical-align: top; font-size: 14pt;">{!! nl2br(e($resp->remarks ?? '')) !!}</td>
                 </tr>
             @endforeach
         </tbody>

@@ -9,3 +9,9 @@
 .std-sig-text { display: block; padding-top: 10px; line-height: 1; }
 .std-sig-line { display: block; padding-top: 22px; white-space: nowrap; }
 .std-sig-name, .std-sig-position, .std-sig-date { margin: 0; }
+.std-sig-compact { margin-top: 4px; }
+.std-sig-compact .std-sig-cell { padding: 2px 4px 3px; line-height: 1.1; }
+.std-sig-compact .std-sig-area { height: 32px; }
+.std-sig-compact .std-sig-img { max-height: 30px; }
+.std-sig-compact .std-sig-text { padding-top: 6px; }
+.std-sig-compact .std-sig-line { padding-top: 12px; }

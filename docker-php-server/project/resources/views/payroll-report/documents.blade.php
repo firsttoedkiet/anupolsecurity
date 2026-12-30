@@ -26,16 +26,6 @@
     <script src="{{ asset('assets/js/daterangepicker/daterangepicker.min.js') }}"></script>
     @verbatim
     <script>
-        $(document).on('click', '.print-payroll-report', function() {
-            $('.action').addClass('d-none');
-            var printContents = document.getElementById('document-print').innerHTML;
-            var originalContents = document.body.innerHTML;
-            document.body.innerHTML = printContents;
-            window.print();
-            document.body.innerHTML = originalContents;
-            $('.action').removeClass('d-none');
-        });
-
         $(document).on('click', '.export-excel-report', function() {
             var printTableContainer = document.getElementById('document-print-table');
             var clone = printTableContainer.cloneNode(true);
@@ -117,9 +107,11 @@
         });
     </script>
     @endverbatim
+    @include('partials.document-print-script')
 @endpush
 
 @section('content')
+@include('partials.standard-print-styles')
     <div class="row">
         <div class="col-12">
             <div class="d-print-none card mb-3">
@@ -190,7 +182,7 @@
                             {{ __('User payroll short') }} {{ (int) ($reportData['user_payroll_included_count'] ?? 0) }}
                         </p>
                     @endif
-                    <div class="row" id="document-print">
+                    <div class="anupol-doc row" id="document-print">
                         <div class="col-sm-12">
                             <div class="d-print-none card mb-3 action">
                                 <div class="card-body p-3">
@@ -202,7 +194,7 @@
                                             </a>
                                         </li>
                                         <li class="list-inline-item align-bottom me-2">
-                                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary print-payroll-report"
+                                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary print"
                                                 data-bs-toggle="tooltip" data-bs-original-title="{{ __('Print') }}">
                                                 <i class="ph-duotone ph-printer f-22"></i>
                                             </a>
@@ -225,8 +217,16 @@
                                     .card { border: none !important; box-shadow: none !important; }
                                     .card-body { padding: 0 !important; }
                                     body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-                                    @page { size: A4 portrait; margin: 5mm; }
                                 }
+                                #document-print-table table { line-height: 1.15; }
+                                @media print {
+                                    #document-print, #document-print > .col-sm-12 { margin: 0 !important; padding: 0 !important; }
+                                    #document-print-table table { max-width: none !important; }
+                                    #document-print-table col { width: auto !important; }
+                                }
+                                /* ขนาด px ในตารางใช้กับไฟล์ Excel ที่ส่งออก จึงแปลงเป็นขนาดเอกสารเฉพาะหน้าจอและตอนพิมพ์ */
+                                #document-print-table [style*="font-size: 13px"] { font-size: 14pt !important; }
+                                #document-print-table [style*="font-size: 14px"] { font-size: 15pt !important; }
                             </style>
 
                             <div class="card bg-white" style="border: none;">

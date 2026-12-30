@@ -18,39 +18,30 @@
 @endsection
 
 @push('script-page')
-    <script>
-        $(document).on('click', '.csf-print-btn', function () {
-            $('.csf-print-action').addClass('d-none');
-            var printContents = document.getElementById('csf-print-root').innerHTML;
-            var originalContents = document.body.innerHTML;
-            document.body.innerHTML = printContents;
-            window.print();
-            document.body.innerHTML = originalContents;
-            $('.csf-print-action').removeClass('d-none');
-        });
-    </script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
+@include('partials.standard-print-styles')
     <div class="row">
         <div class="col-sm-12">
-            <div class="d-print-none card mb-3 csf-print-action">
+            <div class="d-print-none card mb-3 csf-print-action d-print-none">
                 <div class="card-body p-3">
                     <ul class="list-inline ms-auto mb-0 d-flex justify-content-end flex-wrap">
                         <li class="list-inline-item me-2">
                             <a href="{{ route('customer-satisfaction-form.show', $form->id) }}" class="avtar avtar-s btn-link-secondary" title="{{ __('Back') }}"><i class="ti ti-arrow-left"></i></a>
                         </li>
                         <li class="list-inline-item">
-                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary csf-print-btn" title="{{ __('Print') }}"><i class="ti ti-printer"></i></a>
+                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary csf-print-btn print" title="{{ __('Print') }}"><i class="ti ti-printer"></i></a>
                         </li>
                     </ul>
                 </div>
             </div>
 
-            <div id="csf-print-root" class="col-sm-12">
+            <div id="document-print" class="anupol-doc col-sm-12">
                 <style>
-                    .csf-doc { font-family: 'Sarabun', 'TH Sarabun New', sans-serif; font-size: 16px; color: #000; line-height: 1.5; padding: 20px; }
-                    .csf-doc .form-title { text-align: center; font-weight: bold; font-size: 20px; margin-bottom: 20px; }
+                    .csf-doc {font-size: 17pt; color: #000; line-height: 1.15; padding: 20px; }
+                    .csf-doc .form-title { text-align: center; font-weight: bold; font-size: 20pt; margin-bottom: 20px; }
                     .csf-doc .header-row { display: flex; justify-content: space-between; margin-bottom: 10px; }
                     .csf-doc .header-col { flex: 1; }
                     .csf-doc .header-col.right { text-align: right; }
@@ -66,51 +57,47 @@
                     .csf-doc .signature-box { width: 45%; }
                     .csf-doc .csf-print-block { margin-bottom: 1rem; }
                     .csf-doc .csf-grade-row { text-align: center; display: flex; justify-content: center; flex-wrap: wrap; gap: 30px; }
-                    .csf-doc .csf-suggestions-body { white-space: pre-wrap; line-height: 1.8; margin-top: 10px; min-height: 96px; border-bottom: 1px solid #000; padding-bottom: 5px; }
+                    .csf-doc .csf-suggestions-body { white-space: pre-wrap; line-height: 1.38; margin-top: 10px; min-height: 96px; border-bottom: 1px solid #000; padding-bottom: 5px; }
                     .csf-doc .csf-sign-line { height: 60px; display: flex; align-items: end; justify-content: center; border-bottom: 1px dotted #000; margin: 0 40px; position: relative; }
                     .csf-doc .csf-sign-img { max-height: 80px; position: absolute; bottom: 5px; }
 
-                    @page {
-                        size: A4 portrait;
-                        margin: 8mm;
-                    }
                     @media print {
                         html, body { background: #fff !important; height: auto !important; margin: 0 !important; padding: 0 !important; }
-                        #csf-print-root { width: 100% !important; max-width: none !important; }
-                        #csf-print-root * {
+                        #document-print { width: 100% !important; max-width: none !important; }
+                        #document-print * {
                             -webkit-print-color-adjust: exact;
                             print-color-adjust: exact;
                         }
-                        #csf-print-root .csf-print-letterhead > table {
+                        #document-print .csf-print-letterhead > table {
                             padding-bottom: 6px !important;
                             margin-bottom: 6px !important;
                         }
-                        #csf-print-root .csf-print-letterhead img { max-height: 62px !important; width: auto !important; }
-                        #csf-print-root .csf-print-letterhead h5 {
-                            font-size: 0.98rem !important;
-                            line-height: 1.2 !important;
+                        #document-print .csf-print-letterhead img { max-height: 62px !important; width: auto !important; }
+                        #document-print .csf-print-letterhead h5 {
+                            font-size: 16.5pt !important;
+                            line-height: 1.1 !important;
                             margin: 0 !important;
                         }
-                        #csf-print-root .csf-print-letterhead h6 {
-                            font-size: 0.88rem !important;
-                            line-height: 1.15 !important;
+                        #document-print .csf-print-letterhead h6 {
+                            font-size: 15pt !important;
+                            line-height: 1.1 !important;
                             margin: 0 0 3px !important;
                         }
-                        #csf-print-root .csf-print-letterhead td div[style*="font-size: 10px"] {
-                            font-size: 9pt !important;
-                            line-height: 1.35 !important;
+                        #document-print .csf-print-letterhead td div[style*="font-size: 11pt"] {
+                            font-size: 12.5pt !important;
+                            line-height: 1.1 !important;
                             margin-top: 3px !important;
                         }
 
                         .csf-doc {
                             max-width: none !important;
                             padding: 0 !important;
-                            font-size: 10.5pt !important;
-                            line-height: 1.38 !important;
+                            font-size: 14.5pt !important;
+                            line-height: 1.1 !important;
                         }
                         .csf-doc.mx-auto { margin-left: 0 !important; margin-right: 0 !important; }
                         .csf-doc .form-title {
-                            font-size: 15pt !important;
+                            font-size: 20pt !important;
                             margin: 6px 0 8px !important;
                         }
                         .csf-doc .header-row { margin-bottom: 8px !important; }
@@ -118,35 +105,35 @@
                         .csf-doc table.form-table th,
                         .csf-doc table.form-table td {
                             padding: 4px 6px !important;
-                            font-size: 10pt !important;
-                            line-height: 1.3 !important;
+                            font-size: 14pt !important;
+                            line-height: 1.1 !important;
                         }
-                        .csf-doc .section-title { margin-top: 8px !important; margin-bottom: 3px !important; font-size: 10.5pt !important; }
+                        .csf-doc .section-title { margin-top: 8px !important; margin-bottom: 3px !important; font-size: 14.5pt !important; }
                         .csf-doc .csf-print-block { margin-bottom: 6px !important; }
                         .csf-doc .mt-4 { margin-top: 6px !important; }
                         .csf-doc .mb-3 { margin-bottom: 6px !important; }
-                        .csf-doc .csf-note-inline { font-size: 10pt !important; margin-bottom: 6px !important; }
+                        .csf-doc .csf-note-inline { font-size: 14pt !important; margin-bottom: 6px !important; }
                         .csf-doc .csf-formula-block { padding-left: 10px !important; margin-top: 6px !important; margin-bottom: 4px !important; }
                         .csf-doc .csf-grade-row {
                             gap: 10px 16px !important;
                             margin-top: 6px !important;
                             margin-bottom: 6px !important;
-                            font-size: 10pt !important;
+                            font-size: 14pt !important;
                             justify-content: flex-start !important;
                         }
                         .csf-doc .csf-summary-block { margin-top: 6px !important; margin-bottom: 6px !important; }
-                        .csf-doc .csf-summary-block td { padding-top: 4px !important; padding-bottom: 4px !important; font-size: 10.5pt !important; }
+                        .csf-doc .csf-summary-block td { padding-top: 4px !important; padding-bottom: 4px !important; font-size: 14.5pt !important; }
 
                         .csf-doc .csf-suggestions-body {
                             min-height: auto !important;
                             margin-top: 6px !important;
-                            line-height: 1.4 !important;
+                            line-height: 1.1 !important;
                             padding-bottom: 4px !important;
-                            font-size: 10pt !important;
+                            font-size: 14pt !important;
                         }
                         .csf-doc .csf-improvement-body {
-                            font-size: 10pt !important;
-                            line-height: 1.4 !important;
+                            font-size: 14pt !important;
+                            line-height: 1.1 !important;
                         }
                         .csf-doc .line-fill-full {
                             min-height: 16px !important;
@@ -245,7 +232,7 @@
                         @endif
                     </div>
 
-                    <div class="csf-print-block mb-3 csf-note-inline" style="font-size: 14px;">
+                    <div class="csf-print-block mb-3 csf-note-inline" style="font-size: 15pt;">
                         <strong>หมายเหตุ</strong> กรุณาลงเหตุผลในช่องหมายเหตุ ในกรณีที่ประเมินผลให้ปรับปรุง
                     </div>
 
@@ -254,7 +241,7 @@
                         <div>
                             รายละเอียด 
                             @if ($form->improvement_details)
-                                <span class="csf-improvement-body" style="white-space: pre-wrap; line-height: 1.8;">{{ $form->improvement_details }}</span>
+                                <span class="csf-improvement-body" style="white-space: pre-wrap; line-height: 1.38;">{{ $form->improvement_details }}</span>
                             @else
                                 <div class="csf-blank-dotted">
                                     <span class="line-fill-dotted-full" style="display:inline-block; width:calc(100% - 75px); vertical-align: bottom;"></span>
@@ -299,28 +286,13 @@
                         </table>
                     </div>
 
-                    <div class="signature-row">
-                        <div class="signature-box">
-                            <div class="csf-sign-line">
-                                @if ($form->customer_signature_image)
-                                    <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($form->customer_signature_image) }}" alt="" class="csf-sign-img">
-                                @elseif ($form->customer_signature_name)
-                                    <span style="position: absolute; bottom: 5px;">{{ $form->customer_signature_name }}</span>
-                                @endif
-                            </div>
-                            <div style="margin-top: 5px;">ลงชื่อลูกค้า</div>
-                        </div>
-                        <div class="signature-box">
-                            <div class="csf-sign-line">
-                                @if ($form->staff_signature_image)
-                                    <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($form->staff_signature_image) }}" alt="" class="csf-sign-img">
-                                @elseif ($form->staff_signature_name)
-                                    <span style="position: absolute; bottom: 5px;">{{ $form->staff_signature_name }}</span>
-                                @endif
-                            </div>
-                            <div style="margin-top: 5px;">ลงชื่อพนักงาน(ตัวแทนบริษัท)</div>
-                        </div>
-                    </div>
+                    @include('partials.standard-signature-block', [
+    'slots' => [
+        \App\Support\DocumentSignatureSlot::paper('ลูกค้า', $form->customer_signature_image, $form->customer_signature_name),
+        \App\Support\DocumentSignatureSlot::paper('พนักงาน (ตัวแทนบริษัท)', $form->staff_signature_image, $form->staff_signature_name),
+    ],
+    'compact' => true,
+])
                 </div>
             </div>
         </div>

@@ -29,45 +29,36 @@
 @endsection
 
 @push('script-page')
-    <script>
-        $(document).on('click', '.epf-print-btn', function () {
-            $('.epf-print-action').addClass('d-none');
-            var printContents = document.getElementById('epf-print-root').innerHTML;
-            var originalContents = document.body.innerHTML;
-            document.body.innerHTML = printContents;
-            window.print();
-            document.body.innerHTML = originalContents;
-            $('.epf-print-action').removeClass('d-none');
-        });
-    </script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
+@include('partials.standard-print-styles')
     <div class="row">
         <div class="col-sm-12">
-            <div class="d-print-none card mb-3 epf-print-action">
+            <div class="d-print-none card mb-3 epf-print-action d-print-none">
                 <div class="card-body p-3">
                     <ul class="list-inline ms-auto mb-0 d-flex justify-content-end flex-wrap">
                         <li class="list-inline-item me-2">
                             <a href="{{ route('employee-performance-form.show', $form->id) }}" class="avtar avtar-s btn-link-secondary" title="{{ __('Back') }}"><i class="ti ti-arrow-left"></i></a>
                         </li>
                         <li class="list-inline-item">
-                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary epf-print-btn" title="{{ __('Print') }}"><i class="ti ti-printer"></i></a>
+                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary epf-print-btn print" title="{{ __('Print') }}"><i class="ti ti-printer"></i></a>
                         </li>
                     </ul>
                 </div>
             </div>
 
-            <div id="epf-print-root" class="col-sm-12">
+            <div id="document-print" class="anupol-doc col-sm-12">
                 <style>
-                    .epf-doc { font-family: "Sarabun", "TH Sarabun New", "Tahoma", sans-serif; font-size: 11pt; color: #000; }
-                    .epf-doc .epf-title { text-align: center; font-weight: 700; font-size: 15pt; margin: 8px 0 12px; }
+                    .epf-doc {font-size: 15.5pt; color: #000; }
+                    .epf-doc .epf-title { text-align: center; font-weight: 700; font-size: 20pt; margin: 8px 0 12px; }
                     .epf-doc table { width: 100%; border-collapse: collapse; }
                     .epf-doc th, .epf-doc td { border: 1px solid #000; padding: 4px 6px; vertical-align: top; }
                     .epf-doc th { background: #f0f0f0; }
                     .epf-doc .epf-meta td { border: none; padding: 2px 4px; }
                     .epf-doc .epf-meta { margin-bottom: 10px; }
-                    @media print { .epf-doc { font-size: 10pt; } }
+                    @media print { .epf-doc { font-size: 14pt; } }
                 </style>
                 @include('partials.print-company-letterhead-settings', [
                     'letterheadLogoMaxHeight' => '115px',
@@ -140,23 +131,16 @@
                         <li>{{ __('epf_result_other') }}: {{ $er['other_specify'] ?? '' }}</li>
                     </ul>
 
-                    <p class="fw-bold">{{ __('epf_supervisor_sig') }}</p>
-                    <p class="mb-3">{{ __('Name') }}: {{ $d['supervisor']['name'] ?? '' }} &nbsp; {{ __('Date') }}: {{ $d['supervisor']['date'] ?? '' }}</p>
-
                     @php $ap = $d['approvals'] ?? []; @endphp
-                    <table class="mb-2"><tbody>
-                        <tr><td colspan="2" class="fw-bold">{{ __('epf_approval_branch') }}</td></tr>
-                        <tr><td colspan="2">{{ __('epf_decision_approve') }} / {{ __('epf_decision_not_approve') }}: {{ $ap['branch_manager']['decision'] ?? '' }}</td></tr>
-                        <tr><td>{{ __('ลายมือชื่อ') }}: {{ $ap['branch_manager']['signature'] ?? '' }}</td><td>{{ __('Date') }}: {{ $ap['branch_manager']['date'] ?? '' }}</td></tr>
-                        <tr><td colspan="2" class="fw-bold pt-2">{{ __('epf_approval_hr') }}</td></tr>
-                        <tr><td colspan="2">{{ $ap['hr']['decision'] ?? '' }} @if(!empty($ap['hr']['salary_amount'])) — {{ __('Amount') }}: {{ $ap['hr']['salary_amount'] }} @endif</td></tr>
-                        <tr><td>{{ __('ลายมือชื่อ') }}: {{ $ap['hr']['signature'] ?? '' }}</td><td>{{ __('Date') }}: {{ $ap['hr']['date'] ?? '' }}</td></tr>
-                        <tr><td colspan="2" class="fw-bold pt-2">{{ __('epf_approval_employee') }}</td></tr>
-                        <tr><td>{{ __('ลายมือชื่อ') }}: {{ $ap['employee']['signature'] ?? '' }}</td><td>{{ __('Date') }}: {{ $ap['employee']['date'] ?? '' }}</td></tr>
-                        <tr><td colspan="2" class="fw-bold pt-2">{{ __('epf_approval_md') }}</td></tr>
-                        <tr><td colspan="2">{{ __('epf_decision_approve_permanent_md') }}: {{ $ap['md']['decision'] ?? '' }}</td></tr>
-                        <tr><td>{{ __('ลายมือชื่อ') }}: {{ $ap['md']['signature'] ?? '' }}</td><td>{{ __('Date') }}: {{ $ap['md']['date'] ?? '' }}</td></tr>
-                    </tbody></table>
+@include('partials.standard-signature-block', [
+    'slots' => [
+        \App\Support\DocumentSignatureSlot::paper(__('epf_supervisor_sig', [], 'thai'), null, $d['supervisor']['name'] ?? null, $d['supervisor']['date'] ?? null),
+        \App\Support\DocumentSignatureSlot::paper(__('epf_approval_branch', [], 'thai'), null, $ap['branch_manager']['signature'] ?? null, $ap['branch_manager']['date'] ?? null, $ap['branch_manager']['decision'] ?? null),
+        \App\Support\DocumentSignatureSlot::paper(__('epf_approval_hr', [], 'thai'), null, $ap['hr']['signature'] ?? null, $ap['hr']['date'] ?? null, trim(($ap['hr']['decision'] ?? '') . (!empty($ap['hr']['salary_amount']) ? ' — จำนวนเงิน ' . $ap['hr']['salary_amount'] : ''))),
+        \App\Support\DocumentSignatureSlot::paper(__('epf_approval_employee', [], 'thai'), null, $ap['employee']['signature'] ?? null, $ap['employee']['date'] ?? null),
+        \App\Support\DocumentSignatureSlot::paper(__('epf_approval_md', [], 'thai'), null, $ap['md']['signature'] ?? null, $ap['md']['date'] ?? null, $ap['md']['decision'] ?? null),
+    ],
+])
                 </div>
             </div>
         </div>

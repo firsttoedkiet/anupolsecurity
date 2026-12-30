@@ -22,35 +22,26 @@
 @endsection
 
 @push('script-page')
-    <script>
-        $(document).on('click', '.bci-print-btn', function () {
-            $('.bci-action').addClass('d-none');
-            var html = document.getElementById('bci-print-root').innerHTML;
-            var orig = document.body.innerHTML;
-            document.body.innerHTML = html;
-            window.print();
-            document.body.innerHTML = orig;
-            $('.bci-action').removeClass('d-none');
-        });
-    </script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
+@include('partials.standard-print-styles')
     <div class="row">
-        <div class="col-12 mb-3 bci-action d-print-none">
+        <div class="col-12 mb-3 bci-action d-print-none d-print-none">
             <div class="card">
                 <div class="card-body p-2 d-flex justify-content-end gap-2">
                     <a href="{{ route('customer-information.show', $record->id) }}" class="btn btn-outline-secondary btn-sm"><i class="ti ti-arrow-left"></i></a>
-                    <button type="button" class="btn btn-outline-primary btn-sm bci-print-btn"><i class="ti ti-printer"></i></button>
+                    <button type="button" class="btn btn-outline-primary btn-sm bci-print-btn print"><i class="ti ti-printer"></i></button>
                 </div>
             </div>
         </div>
-        <div class="col-12" id="bci-print-root">
+        <div class="anupol-doc col-12" id="document-print">
             @include('partials.print-company-letterhead', ['letterheadRowClass' => 'row align-items-start mb-3 pb-3'])
 
             <style>
-                .bci-doc { font-family: "Sarabun", sans-serif; color:#000; font-size:14px; line-height: 1.5; }
-                .bci-doc .title { text-align:center; font-weight:700; font-size:18px; margin-bottom:15px; }
+                .bci-doc {color:#000; font-size:15pt; line-height: 1.15; }
+                .bci-doc .title { text-align:center; font-weight:700; font-size:20pt; margin-bottom:15px; }
                 .bci-doc table { width:100%; border-collapse:collapse; margin-bottom:10px;}
                 .bci-doc th,.bci-doc td { border:1px solid #000; padding:4px 6px; vertical-align:middle; text-align:center; }
                 .bci-doc .text-start { text-align:left; }

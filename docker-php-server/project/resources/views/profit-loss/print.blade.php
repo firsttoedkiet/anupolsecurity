@@ -14,25 +14,16 @@
 @endsection
 
 @push('script-page')
-<script>
-    $(document).on('click', '.print', function() {
-        $('.action').addClass('d-none');
-        var printContents = document.getElementById('document-print').innerHTML;
-        var originalContents = document.body.innerHTML;
-        document.body.innerHTML = printContents;
-        window.print();
-        document.body.innerHTML = originalContents;
-        $('.action').removeClass('d-none');
-    });
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
+@include('partials.standard-print-styles')
 @php
     $r = $report ?? [];
     $fmt = fn ($n) => number_format((float) $n, 2);
 @endphp
-    <div class="row" id="document-print">
+    <div class="anupol-doc row" id="document-print">
         <div class="col-sm-12">
             <div class="d-print-none card mb-3 action">
                 <div class="card-body p-3">
@@ -59,11 +50,10 @@
 
             <style>
                 .paper-form {
-                    font-family: "Sarabun", sans-serif;
                     color: #000;
-                    line-height: 1.8;
+                    line-height: 1.38;
                     position: relative;
-                    font-size: 12px;
+                    font-size: 13pt;
                 }
                 .paper-form table thead th { color: #000; }
                 h3.form-title {
@@ -72,7 +62,7 @@
                     font-weight: bold;
                     margin-bottom: 20px;
                 }
-                .meta-center { text-align: center; margin-bottom: 6px; font-size: 11px; color: #000; }
+                .meta-center { text-align: center; margin-bottom: 6px; font-size: 12pt; color: #000; }
                 @media print {
                     .no-print { display: none !important; }
                     .card { border: none !important; box-shadow: none !important; }
@@ -90,7 +80,7 @@
                     <div class="meta-center">{{ __('profit_loss.for_period_end') }} {{ $periodEndThai ?? '' }}</div>
                     <div class="meta-center">{{ __('profit_loss.unit_baht') }}</div>
 
-                    <table class="table table-bordered mt-3" style="font-size: 12px;">
+                    <table class="table table-bordered mt-3" style="font-size: 13pt;">
                         <thead>
                             <tr>
                                 <th>{{ __('profit_loss.excel_col_label') }}</th>

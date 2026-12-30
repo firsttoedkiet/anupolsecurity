@@ -21,7 +21,6 @@
 
 @push('css-page')
     <style>
-        @page { size: A4; margin: 12mm; }
         @media print {
             html, body { margin: 0 !important; padding: 0 !important; }
             #document-print .d-print-none { display: none !important; }
@@ -33,20 +32,11 @@
 @endpush
 
 @push('script-page')
-    <script>
-        $(document).on('click', '.print', function() {
-            $('.action').addClass('d-none');
-            var printContents = document.getElementById('document-print').innerHTML;
-            var originalContents = document.body.innerHTML;
-            document.body.innerHTML = printContents;
-            window.print();
-            document.body.innerHTML = originalContents;
-            $('.action').removeClass('d-none');
-        });
-    </script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
+@include('partials.standard-print-styles')
     @php
         $formatPhone = function ($phone) {
             if (!$phone) {
@@ -66,7 +56,7 @@
         $spouseAddr = \App\Support\StructuredAddressParser::parseForDocument($application->spouse_address ?? null);
         $emergencyAddr = \App\Support\StructuredAddressParser::parseForDocument($application->emergency_contact_address ?? null);
     @endphp
-    <div class="row" id="document-print">
+    <div class="anupol-doc row" id="document-print">
         <div class="col-sm-12">
             <div class="d-print-none card mb-3 action">
                 <div class="card-body p-3">

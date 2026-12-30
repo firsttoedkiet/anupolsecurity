@@ -13,21 +13,12 @@
 @endsection
 
 @push('script-page')
-<script>
-    $(document).on('click', '.print', function() {
-        $('.action').addClass('d-none');
-        var printContents = document.getElementById('document-print').innerHTML;
-        var originalContents = document.body.innerHTML;
-        document.body.innerHTML = printContents;
-        window.print();
-        document.body.innerHTML = originalContents;
-        $('.action').removeClass('d-none');
-    });
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
-    <div class="row" id="document-print">
+@include('partials.standard-print-styles')
+    <div class="anupol-doc row" id="document-print">
         <div class="col-sm-12">
             <div class="d-print-none card mb-3 action">
                 <div class="card-body p-3">
@@ -57,10 +48,6 @@
 
             <style>
                 @media print {
-                    @page {
-                        size: A4 portrait;
-                        margin: 8mm 10mm;
-                    }
                     html, body {
                         width: 100%;
                         height: auto;
@@ -79,7 +66,7 @@
                         max-width: 100% !important;
                     }
                     #document-print .resignation-print-sheet {
-                        min-height: 277mm;
+                        min-height: 0;
                         display: flex;
                         flex-direction: column;
                     }
@@ -113,30 +100,30 @@
                         max-height: 50px !important;
                     }
                     #document-print .quotation-letterhead .letterhead-name-th {
-                        font-size: 1.15rem !important;
-                        line-height: 1.25 !important;
+                        font-size: 19.5pt !important;
+                        line-height: 1.1 !important;
                         margin-bottom: 0.05rem !important;
                     }
                     #document-print .quotation-letterhead .letterhead-name-en {
-                        font-size: 0.92rem !important;
-                        line-height: 1.2 !important;
+                        font-size: 15.5pt !important;
+                        line-height: 1.1 !important;
                         margin-bottom: 0.25rem !important;
                     }
                     #document-print .quotation-letterhead .letterhead-address-th,
                     #document-print .quotation-letterhead .letterhead-contact-line,
                     #document-print .quotation-letterhead .letterhead-address-en {
-                        font-size: 11px !important;
-                        line-height: 1.32 !important;
+                        font-size: 12pt !important;
+                        line-height: 1.1 !important;
                     }
                     #document-print .paper-form {
-                        font-size: 12px !important;
-                        line-height: 1.45 !important;
+                        font-size: 13pt !important;
+                        line-height: 1.12 !important;
                     }
                     #document-print .resignation-doc {
                         padding: 0 10px !important;
                     }
                     #document-print .rd-title {
-                        font-size: 14px !important;
+                        font-size: 15pt !important;
                         margin-bottom: 10px !important;
                     }
                     #document-print .rd-date-line {
@@ -162,18 +149,18 @@
                     #document-print .rd-grid {
                         flex: 1 1 auto;
                         margin-top: 8px !important;
-                        min-height: 108mm;
+                        min-height: 96mm;
                         height: 100%;
                     }
                     #document-print .rd-grid tr {
                         height: 50%;
                     }
                     #document-print .rd-cell {
-                        height: 54mm;
-                        min-height: 54mm;
+                        height: 48mm;
+                        min-height: 48mm;
                         padding: 8px 10px !important;
-                        font-size: 10px !important;
-                        line-height: 1.35 !important;
+                        font-size: 11pt !important;
+                        line-height: 1.1 !important;
                         vertical-align: top !important;
                     }
                     #document-print .rd-cell-title {

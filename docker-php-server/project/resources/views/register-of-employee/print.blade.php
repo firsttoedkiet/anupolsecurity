@@ -13,20 +13,11 @@
 @endsection
 
 @push('script-page')
-<script>
-    $(document).on('click', '.print', function() {
-        $('.action').addClass('d-none');
-        var printContents = document.getElementById('permanent-employee-print').innerHTML;
-        var originalContents = document.body.innerHTML;
-        document.body.innerHTML = printContents;
-        window.print();
-        document.body.innerHTML = originalContents;
-        $('.action').removeClass('d-none');
-    });
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
+@include('partials.standard-print-styles', ['paperOrientation' => 'landscape'])
     @php
         $minRows = 15;
         $pad = max(0, $minRows - $entries->count());
@@ -56,17 +47,17 @@
             </div>
         </div>
 
-        <div class="col-sm-12" id="permanent-employee-print">
+        <div class="anupol-doc col-sm-12" id="document-print">
             @include('partials.print-company-letterhead', [
                 'letterheadRowClass' => 'row align-items-start mb-3 pb-3',
             ])
 
             <style>
-                .perm-emp-print { font-family: "Sarabun", "TH Sarabun New", sans-serif; color: #000; font-size: 12px; }
-                .perm-emp-print h2 { font-size: 16px; font-weight: 700; text-align: center; margin: 0 0 14px; }
-                .perm-emp-print table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+                .perm-emp-print {color: #000; font-size: 13pt; }
+                .perm-emp-print h2 { font-size: 17pt; font-weight: 700; text-align: center; margin: 0 0 14px; }
+                .perm-emp-print table { width: 100%; border-collapse: collapse; table-layout: fixed; line-height: 1.1; }
                 .perm-emp-print th, .perm-emp-print td { border: 1px solid #000; padding: 4px 5px; vertical-align: top; word-wrap: break-word; }
-                .perm-emp-print th { text-align: center; font-weight: 600; font-size: 11px; line-height: 1.25; }
+                .perm-emp-print th { text-align: center; font-weight: 600; font-size: 12pt; line-height: 1.1; }
                 .perm-emp-print .c-no { width: 34px; text-align: center; }
                 .perm-emp-print .c-dt { width: 72px; text-align: center; }
                 .perm-emp-print .c-code { width: 72px; }
@@ -79,9 +70,8 @@
                 .perm-emp-print .c-left { width: 72px; text-align: center; }
                 .perm-emp-print .empty-row td { height: 22px; }
                 @media print {
-                    @page { size: landscape; margin: 10mm; }
                     body { margin: 0; padding: 0; }
-                    .perm-emp-print { font-size: 11px; }
+                    .perm-emp-print { font-size: 12pt; }
                 }
             </style>
 

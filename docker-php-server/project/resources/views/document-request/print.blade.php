@@ -11,11 +11,12 @@
 @endsection
 
 @section('content')
+@include('partials.standard-print-styles')
     @php $encId = encrypt($documentRequest->id); @endphp
-    <div id="dar-document-print">
+    <div id="document-print" class="anupol-doc" data-filename="document-request-{{ $documentRequest->updated_at?->format('Y-m-d') ?? 'document' }}">
         <div class="print-fit-dar">
             <div class="row">
-                <div class="col-12 dar-print-actions d-print-none">
+                <div class="col-12 dar-print-actions d-print-none d-print-none">
                     <div class="card mb-3">
                         <div class="card-body p-3">
                             <ul class="list-inline mb-0 d-flex justify-content-end flex-wrap">
@@ -26,7 +27,7 @@
                                     </a>
                                 </li>
                                 <li class="list-inline-item">
-                                    <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary dar-print-trigger"
+                                    <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary dar-print-trigger print"
                                         title="{{ __('Print') }}">
                                         <i class="ph-duotone ph-printer f-22"></i>
                                     </a>
@@ -42,15 +43,15 @@
             ])
 
             <style>
-                #dar-document-print,
+                #document-print,
                 .print-fit-dar {
                     overflow: visible !important;
                     max-width: 100%;
                     box-sizing: border-box;
                 }
 
-                #dar-document-print>.print-fit-dar>.print-header.row,
-                #dar-document-print .print-header.row {
+                #document-print>.print-fit-dar>.print-header.row,
+                #document-print .print-header.row {
                     margin-left: 0 !important;
                     margin-right: 0 !important;
                 }
@@ -77,23 +78,6 @@
     </div>
 
     @push('script-page')
-        <script>
-            $(document).on('click', '.dar-print-trigger', function () {
-                var fileName = 'document-request-{{ $documentRequest->updated_at?->format('Y-m-d') ?? 'document' }}';
-                var originalTitle = document.title;
-                document.title = fileName;
-                $('.dar-print-actions').addClass('d-none');
-                var printContents = document.getElementById('dar-document-print').innerHTML;
-                var originalContents = document.body.innerHTML;
-                document.body.innerHTML = printContents;
-                window.print();
-                document.body.innerHTML = originalContents;
-                document.title = originalTitle;
-                $('.dar-print-actions').removeClass('d-none');
-                if (typeof feather !== 'undefined') {
-                    feather.replace();
-                }
-            });
-        </script>
-    @endpush
+@include('partials.document-print-script')
+@endpush
 @endsection

@@ -13,25 +13,12 @@
 @endsection
 
 @push('script-page')
-<script>
-    $(document).on('click', '.print', function() {
-        var fileName = 'abnormal-incident-{{ $report->id }}';
-        var originalTitle = document.title;
-        document.title = fileName;
-        $('.action').addClass('d-none');
-        var printContents = document.getElementById('document-print').innerHTML;
-        var originalContents = document.body.innerHTML;
-        document.body.innerHTML = printContents;
-        window.print();
-        document.body.innerHTML = originalContents;
-        document.title = originalTitle;
-        $('.action').removeClass('d-none');
-    });
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
-    <div id="document-print">
+@include('partials.standard-print-styles')
+    <div id="document-print" class="anupol-doc" data-filename="abnormal-incident-{{ $report->id }}">
         <div class="print-fit">
             <div class="row">
                 <div class="col-sm-12">
@@ -59,7 +46,7 @@
                     ])
 
                     <style>
-                        .paper-form { font-family: "Sarabun", sans-serif; color: #000; line-height: 1.6; font-size: 14px; }
+                        .paper-form {color: #000; line-height: 1.23; font-size: 15pt; }
                         .paper-table { width: 100%; border-collapse: collapse; border: 1px solid #000; }
                         .paper-table td { border: 1px solid #000; padding: 6px 10px; vertical-align: top; }
                         .dotted-line { border-bottom: 1px dotted #000; width: 100%; display: block; min-height: 1.6em; }
@@ -71,7 +58,6 @@
                         .flex-row-form { display: flex; align-items: flex-end; width: 100%; }
                         .flex-row-form > div { padding-bottom: 2px; }
                         .flex-grow-dotted { border-bottom: 1px dotted #000; flex-grow: 1; padding-left: 10px; min-height: 1.5em; word-break: break-word; }
-                        @page { size: A4; margin: 12mm; }
                         @media print {
                             .no-print { display: none !important; }
                             html, body { margin: 0 !important; padding: 0 !important; }
@@ -84,7 +70,7 @@
                         <div class="card-body p-2 paper-form">
                             <table class="paper-table">
                                 <tr>
-                                    <td class="text-center font-weight-bold" style="font-size: 18px; padding: 10px;">แบบบันทึกรายงานเหตุการณ์ผิดปกติ</td>
+                                    <td class="text-center font-weight-bold" style="font-size: 20pt; padding: 10px;">แบบบันทึกรายงานเหตุการณ์ผิดปกติ</td>
                                 </tr>
                                 <tr class="empty-row"><td></td></tr>
                                 <tr>
@@ -167,7 +153,7 @@
                                 <tr>
                                     <td style="padding-bottom: 10px;">
                                         <div>รายละเอียดการเกิดเหตุ</div>
-                                        <div style="margin-top: 5px; line-height: 1.8;">
+                                        <div style="margin-top: 5px; line-height: 1.38;">
                                             @if($report->incident_details)
                                                 <div style="white-space: pre-wrap; padding-left: 10px;">{{ $report->incident_details }}</div>
                                             @else
@@ -226,62 +212,15 @@
                                 </tr>
                                 <tr>
                                     <td style="padding-top: 15px; padding-bottom: 15px;">
-                                        @php
-                                            $abnormalSigUrl = function (?string $path) {
-                                                if ($path === null || $path === '') {
-                                                    return null;
-                                                }
-                                                if (!\Illuminate\Support\Facades\Storage::disk('public')->exists($path)) {
-                                                    return null;
-                                                }
-
-                                                return \Illuminate\Support\Facades\Storage::disk('public')->url($path);
-                                            };
-                                        @endphp
                                         <div style="font-weight: bold; margin-bottom: 10px; margin-left: 20px;">จึงเรียนมาเพื่อโปรดทราบ</div>
-                                        <table style="width: 100%; border: none;">
-                                            <tr>
-                                                <td style="border: none; width: 15%;"></td>
-                                                <td style="border: none; width: 85%; padding: 0;">
-                                                    <div class="flex-row-form" style="margin-bottom: 10px; align-items: flex-end; flex-wrap: wrap;">
-                                                        <div style="white-space: nowrap;">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ลงชื่อ&nbsp;</div>
-                                                        @if ($u = $abnormalSigUrl($report->reporter_signature))
-                                                            <span style="display: inline-block; margin: 0 6px;"><img src="{{ $u }}" alt="" style="max-height: 48px; max-width: 220px; vertical-align: bottom;"></span>
-                                                        @else
-                                                            <div class="inline-dotted text-center" style="width: 350px;">&nbsp;</div>
-                                                        @endif
-                                                        <div style="white-space: nowrap;">&nbsp;(รปภ.ผู้รายงาน)</div>
-                                                    </div>
-                                                    <div class="flex-row-form" style="margin-bottom: 10px; align-items: flex-end; flex-wrap: wrap;">
-                                                        <div style="white-space: nowrap;">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ลงชื่อ&nbsp;</div>
-                                                        @if ($u = $abnormalSigUrl($report->supervisor_signature))
-                                                            <span style="display: inline-block; margin: 0 6px;"><img src="{{ $u }}" alt="" style="max-height: 48px; max-width: 220px; vertical-align: bottom;"></span>
-                                                        @else
-                                                            <div class="inline-dotted text-center" style="width: 350px;">&nbsp;</div>
-                                                        @endif
-                                                        <div style="white-space: nowrap;">&nbsp;(หัวหน้าชุด รปภ. รับรองรายงาน)</div>
-                                                    </div>
-                                                    <div class="flex-row-form" style="margin-bottom: 10px; align-items: flex-end; flex-wrap: wrap;">
-                                                        <div style="white-space: nowrap;">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ลงชื่อ&nbsp;</div>
-                                                        @if ($u = $abnormalSigUrl($report->security_admin_signature))
-                                                            <span style="display: inline-block; margin: 0 6px;"><img src="{{ $u }}" alt="" style="max-height: 48px; max-width: 220px; vertical-align: bottom;"></span>
-                                                        @else
-                                                            <div class="inline-dotted text-center" style="width: 350px;">&nbsp;</div>
-                                                        @endif
-                                                        <div style="white-space: nowrap;">&nbsp;(ตรวจสอบโดยผู้ดูแลระบบรักษาความปลอดภัย)</div>
-                                                    </div>
-                                                    <div class="flex-row-form" style="align-items: flex-end; flex-wrap: wrap;">
-                                                        <div style="white-space: nowrap;">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ลงชื่อ&nbsp;</div>
-                                                        @if ($u = $abnormalSigUrl($report->management_signature))
-                                                            <span style="display: inline-block; margin: 0 6px;"><img src="{{ $u }}" alt="" style="max-height: 48px; max-width: 220px; vertical-align: bottom;"></span>
-                                                        @else
-                                                            <div class="inline-dotted text-center" style="width: 350px;">&nbsp;</div>
-                                                        @endif
-                                                        <div style="white-space: nowrap;">&nbsp;(รับทราบ โดยผู้จัดการทั่วไป ฝ่ายบริหาร)</div>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        </table>
+                                        @include('partials.standard-signature-block', [
+    'slots' => [
+        \App\Support\DocumentSignatureSlot::paper('รปภ.ผู้รายงาน', $report->reporter_signature),
+        \App\Support\DocumentSignatureSlot::paper('หัวหน้าชุด รปภ.', $report->supervisor_signature, null, null, 'รับรองรายงาน'),
+        \App\Support\DocumentSignatureSlot::paper('ผู้ดูแลระบบรักษาความปลอดภัย', $report->security_admin_signature, null, null, 'ตรวจสอบ'),
+        \App\Support\DocumentSignatureSlot::paper('ผู้จัดการทั่วไป ฝ่ายบริหาร', $report->management_signature, null, null, 'รับทราบ'),
+    ],
+])
                                     </td>
                                 </tr>
                                 <tr class="empty-row"><td></td></tr>

@@ -1,12 +1,8 @@
 {{-- สไตล์เอกสารทางการไทย A4 — ใบส่งตัว (หนังสือ + บัญชีรายชื่อ + ขออนุญาต) --}}
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
 <style>
     .rf-print-root {
-        font-family: 'TH Sarabun New', 'Sarabun', 'Angsana New', 'Cordia New', Tahoma, sans-serif;
-        font-size: 16px;
-        line-height: 1.45;
+        font-size: 17pt;
+        line-height: 1.12;
         color: #000;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
@@ -64,20 +60,6 @@
         min-width: 50%;
         text-align: center;
     }
-    .rf-sig-space { height: 3.2em; margin: 0.3em 0; }
-    .rf-sig-name { margin: 0.1em 0; }
-    .rf-sig-pos { margin: 0.1em 0; }
-    .rf-sig-co { margin: 0.5em 0 0 0; font-size: 0.95em; white-space: nowrap; }
-
-    /* แก้ปัญหา Letterhead Company Name หักบรรทัด */
-    .rf-print-root h5 {
-        white-space: nowrap;
-        font-size: 1.15rem !important; 
-    }
-    .rf-print-root h6 {
-        white-space: nowrap;
-        font-size: 1rem !important;
-    }
 
     /* บัญชีรายชื่อ */
     .rf-roster-title {
@@ -98,8 +80,8 @@
         border-collapse: collapse;
         table-layout: fixed;
         margin: 0.35em 0 1.75em 0;
-        font-size: 16px;
-        line-height: 1.35;
+        font-size: 17pt;
+        line-height: 1.1;
         border: 1px solid #000;
     }
     .rf-roster-sheet .rf-roster-table th,
@@ -144,7 +126,7 @@
     }
 
     @media print {
-        .pc-sidebar, .pc-header, .pc-container, .page-header, .breadcrumb, .action, .d-print-none,
+        .pc-sidebar, .pc-header, .page-header, .breadcrumb, .action, .d-print-none,
         .loader-bg, footer, .footer, .pct-body, .pct-footer { display: none !important; }
         .pc-content { margin: 0 !important; padding: 0 !important; max-width: none !important; }
         body { background: #fff !important; }
@@ -152,7 +134,6 @@
         .card-body { padding: 0 !important; }
         #document-print { margin: 0 !important; padding: 0 !important; width: 100% !important; }
         .pc-main, .pc-body { margin: 0 !important; padding: 0 !important; }
-        .rf-a4 { padding: 0 !important; max-width: none !important; margin: 0 !important; }
-        @page { size: A4 portrait; margin: 0.8in; }
+        .rf-a4 { min-height: 0 !important; padding: 0 !important; max-width: none !important; margin: 0 !important; }
     }
 </style>

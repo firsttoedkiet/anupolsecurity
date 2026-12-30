@@ -18,42 +18,32 @@
 @endsection
 
 @push('script-page')
-    <script>
-        $(document).on('click', '.ssi-print-btn', function () {
-            $('.ssi-print-action').addClass('d-none');
-            var printContents = document.getElementById('ssi-print-root').innerHTML;
-            var originalContents = document.body.innerHTML;
-            document.body.innerHTML = printContents;
-            window.print();
-            document.body.innerHTML = originalContents;
-            $('.ssi-print-action').removeClass('d-none');
-        });
-    </script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
+@include('partials.standard-print-styles')
     <div class="row">
         <div class="col-sm-12">
-            <div class="d-print-none card mb-3 ssi-print-action">
+            <div class="d-print-none card mb-3 ssi-print-action d-print-none">
                 <div class="card-body p-3">
                     <ul class="list-inline ms-auto mb-0 d-flex justify-content-end flex-wrap">
                         <li class="list-inline-item me-2">
                             <a href="{{ route('site-survey-info.show', $record->id) }}" class="avtar avtar-s btn-link-secondary" title="{{ __('Back') }}"><i class="ti ti-arrow-left"></i></a>
                         </li>
                         <li class="list-inline-item">
-                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary ssi-print-btn" title="{{ __('Print') }}"><i class="ti ti-printer"></i></a>
+                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary ssi-print-btn print" title="{{ __('Print') }}"><i class="ti ti-printer"></i></a>
                         </li>
                     </ul>
                 </div>
             </div>
 
-            <div id="ssi-print-root">
+            <div id="document-print" class="anupol-doc">
                 <style>
                     .ssi-doc-wrapper {
-                        font-family: 'Sarabun', 'TH Sarabun New', sans-serif;
-                        font-size: 13px;
+                        font-size: 14pt;
                         color: #000;
-                        line-height: 1.35;
+                        line-height: 1.1;
                     }
                     .ssi-doc-wrapper .ssi-print-letterhead img {
                         max-height: 72px !important;
@@ -76,21 +66,20 @@
                         margin-bottom: 5px;
                     }
                     @media print {
-                        @page { size: A4 portrait; margin: 8mm; }
                         body { background: #fff !important; }
                         .ssi-doc-wrapper {
                             box-shadow: none !important;
                             padding: 0 !important;
                             margin: 0 !important;
                             max-width: 100% !important;
-                            font-size: 10.5pt !important;
-                            line-height: 1.32 !important;
+                            font-size: 14.5pt !important;
+                            line-height: 1.1 !important;
                         }
                         .ssi-doc-wrapper .ssi-print-letterhead img {
                             max-height: 52px !important;
                         }
                         .ssi-doc-wrapper .ssi-title {
-                            font-size: 13pt !important;
+                            font-size: 18pt !important;
                             margin-bottom: 8px !important;
                         }
                         .ssi-doc-wrapper .ssi-header-box {
@@ -135,10 +124,10 @@
                         <tbody>
                             <tr>
                                 <td style="border: none; padding: 0;">
-                                    <div class="ssi-title" style="text-align: center; font-size: 15px; font-weight: bold; margin-bottom: 12px;">
+                                    <div class="ssi-title" style="text-align: center; font-size: 16pt; font-weight: bold; margin-bottom: 12px;">
                                         {{ __('site survey info title') }}
                                         @if ($record->survey_no)
-                                            <span style="font-weight: normal; font-size: 12px; margin-left: 8px;">({{ $record->survey_no }})</span>
+                                            <span style="font-weight: normal; font-size: 13pt; margin-left: 8px;">({{ $record->survey_no }})</span>
                                         @endif
                                     </div>
 
@@ -202,7 +191,7 @@
                                     <!-- Page Break -->
                                     <div class="page-break-before" style="margin-top: 18px;"></div>
 
-                                    <div style="margin-top: 6px; margin-bottom: 6px; font-weight: bold; font-size: 13px;">
+                                    <div style="margin-top: 6px; margin-bottom: 6px; font-weight: bold; font-size: 14pt;">
                                         {{ __('site survey info section security') }}
                                     </div>
 
@@ -244,7 +233,7 @@
                                             || count($printEquipItems) > 0;
                                     @endphp
                                     @if ($hasOperationalSummary)
-                                        <div style="margin-top: 10px; margin-bottom: 6px; font-weight: bold; font-size: 13px;">
+                                        <div style="margin-top: 10px; margin-bottom: 6px; font-weight: bold; font-size: 14pt;">
                                             {{ __('สรุปกำลังพล กะการทำงาน พิกัด และอุปกรณ์หน้างาน') }}
                                         </div>
                                         <div class="ssi-header-box" style="border: 1px solid #000; padding: 6px 8px; margin-bottom: 10px;">
@@ -267,10 +256,10 @@
                                                 </div>
                                             @endif
                                             @if (count($printEquipItems) > 0)
-                                                <div style="margin-top: 6px; font-weight: bold; font-size: 12px; margin-bottom: 4px;">
+                                                <div style="margin-top: 6px; font-weight: bold; font-size: 13pt; margin-bottom: 4px;">
                                                     {{ __('รายการอุปกรณ์ที่แนะนำสำหรับหน่วยงาน') }}
                                                 </div>
-                                                <table style="width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 4px;">
+                                                <table style="width: 100%; border-collapse: collapse; font-size: 13pt; margin-bottom: 4px;">
                                                     <thead>
                                                         <tr>
                                                             <th style="border: 1px solid #000; padding: 3px 6px; width: 45px; text-align: center;">{{ __('ลำดับ') }}</th>
@@ -310,17 +299,9 @@
                                         @endif
                                     </div>
 
-                                    <div class="d-flex justify-content-center align-items-end ssi-sign-block" style="margin-top: 18px; margin-bottom: 12px;">
-                                        <span class="me-2">{{ __('ssi_print_officer_prefix') }}</span>
-                                        <div class="ssi-sign-line" style="width: 220px; border-bottom: 1px dotted #000; text-align: center; position: relative; min-height: 24px;">
-                                            @if ($record->surveyor_signature_image && Storage::disk('public')->exists($record->surveyor_signature_image))
-                                                <img src="{{ Storage::disk('public')->url($record->surveyor_signature_image) }}" style="max-height: 40px; position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%);">
-                                            @elseif($record->surveyor_name)
-                                                <span style="position: absolute; bottom: 2px; left: 0; right: 0;">{{ $record->surveyor_name }}</span>
-                                            @endif
-                                        </div>
-                                        <span class="ms-2">{{ __('ผู้สำรวจ') }}</span>
-                                    </div>
+                                    @include('partials.standard-signature-block', ['variant' => 'clean', 'compact' => true, 'slots' => [
+    \App\Support\DocumentSignatureSlot::paper(__('ผู้สำรวจ'), $record->surveyor_signature_image, $record->surveyor_name),
+]])
                                 </td>
                             </tr>
                         </tbody>

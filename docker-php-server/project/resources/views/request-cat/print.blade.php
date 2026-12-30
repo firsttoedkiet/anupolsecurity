@@ -13,40 +13,17 @@
 @endsection
 
 @push('script-page')
-<script>
-    $(document).on('click', '.print', function() {
-        var fileName = @json('cvr-' . ($record->document_no ?? $record->id));
-        var originalTitle = document.title;
-        document.title = fileName;
-        $('.action').addClass('d-none');
-        var printContents = document.getElementById('document-print').innerHTML;
-        var originalContents = document.body.innerHTML;
-        document.body.innerHTML = printContents;
-        window.print();
-        document.body.innerHTML = originalContents;
-        document.title = originalTitle;
-        $('.action').removeClass('d-none');
-    });
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
+@include('partials.standard-print-styles')
 @php
-    $cvrSigSrc = function (?string $path) {
-        if ($path === null || $path === '') {
-            return null;
-        }
-        if (! \Illuminate\Support\Facades\Storage::disk('public')->exists($path)) {
-            return null;
-        }
-
-        return \Illuminate\Support\Facades\Storage::disk('public')->url($path);
-    };
     $fmtTime = fn (?string $t) => ($t ?? '') !== '' ? $t : '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;';
     $fmtKmPr = fn ($k) => $k === null || $k === '' ? '............' : number_format((float) $k, 1);
     $tripDateThai = fn ($d) => $d ? \App\Models\CentralVehicleRequest::documentDateThaiLong($d) : '.................................';
 @endphp
-    <div id="document-print">
+    <div id="document-print" class="anupol-doc" data-filename="{{ 'cvr-' . ($record->document_no ?? $record->id) }}">
         <div class="print-fit">
         <div class="row">
             <div class="col-sm-12">
@@ -72,9 +49,9 @@
                     'letterheadRowClass' => 'row align-items-start mb-3 pb-3 print-header',
                 ])
                 <style>
-                    .paper-form { font-family: "Sarabun", "TH Sarabun New", sans-serif; color: #000; line-height: 1.5; font-size: 14px; }
-                    h3.form-title { text-align: center; font-weight: 700; margin: 8px 0 14px; font-size: 18px; }
-                    .paper-table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; }
+                    .paper-form {color: #000; line-height: 1.15; font-size: 15pt; }
+                    h3.form-title { text-align: center; font-weight: 700; margin: 8px 0 14px; font-size: 20pt; }
+                    .paper-table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14pt; }
                     .paper-table th, .paper-table td { border: 1px solid #000; padding: 8px 10px; vertical-align: top; }
                     .paper-table thead th { text-align: center; font-weight: 700; background: #f5f5f5; }
                     .paper-row { display: flex; flex-wrap: wrap; align-items: baseline; margin-bottom: 8px; gap: 6px; }
@@ -82,11 +59,10 @@
                     .paper-val { border-bottom: 1px dotted #000; flex: 1; min-width: 140px; min-height: 22px; word-break: break-word; }
                     .sig-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; margin-top: 12px; }
                     .sig-box { border: 1px solid #000; padding: 10px; min-height: 120px; }
-                    .sig-head { font-weight: 700; text-align: center; margin-bottom: 6px; font-size: 13px; }
+                    .sig-head { font-weight: 700; text-align: center; margin-bottom: 6px; font-size: 14pt; }
                     .sig-img { text-align: center; min-height: 56px; margin: 6px 0; }
                     .sig-img img { max-height: 72px; }
-                    .sig-line { margin-top: 4px; font-size: 12px; border-top: 1px dashed #ccc; padding-top: 4px; }
-                    @page { size: A4; margin: 12mm; }
+                    .sig-line { margin-top: 4px; font-size: 13pt; border-top: 1px dashed #ccc; padding-top: 4px; }
                     @media print {
                         html, body { margin: 0 !important; padding: 0 !important; }
                         .no-print { display: none !important; }
@@ -160,36 +136,14 @@
                         </div>
                         <div style="border:1px solid #000;min-height:48px;padding:8px;white-space:pre-wrap">{{ $record->remarks }}</div>
 
-                        <div class="sig-grid">
-                            <div class="sig-box">
-                                <div class="sig-head">{{ __('cvr_sign_requester') }}</div>
-                                <div class="sig-img">@php $u=$cvrSigSrc($record->signer_requester_signature); @endphp @if($u)<img src="{{ $u }}" alt=""> @endif </div>
-                                <div class="sig-line">{{ __('cvr_sign_name_printed') }} {{ $record->signer_requester_name }}</div>
-                                <div class="sig-line">{{ __('cvr_field_sign_date') }} {{ $record->signer_requester_date ? \App\Models\CentralVehicleRequest::documentDateThaiLong($record->signer_requester_date) : '—' }}</div>
-                            </div>
-                            <div class="sig-box">
-                                <div class="sig-head">{{ __('cvr_sign_driver') }}</div>
-                                <div class="sig-img">@php $u=$cvrSigSrc($record->signer_driver_signature); @endphp @if($u)<img src="{{ $u }}" alt=""> @endif </div>
-                                <div class="sig-line">{{ __('cvr_sign_name_printed') }} {{ $record->signer_driver_name }}</div>
-                                <div class="sig-line">{{ __('cvr_sign_position') }} {{ $record->signer_driver_position }}</div>
-                                <div class="sig-line">{{ __('cvr_field_sign_date') }} {{ $record->signer_driver_date ? \App\Models\CentralVehicleRequest::documentDateThaiLong($record->signer_driver_date) : '—' }}</div>
-                            </div>
-                            <div class="sig-box">
-                                <div class="sig-head">{{ __('cvr_sign_supervisor') }}</div>
-                                <div class="sig-img">@php $u=$cvrSigSrc($record->signer_supervisor_signature); @endphp @if($u)<img src="{{ $u }}" alt=""> @endif </div>
-                                <div class="sig-line">{{ __('cvr_sign_name_printed') }} {{ $record->signer_supervisor_name }}</div>
-                                <div class="sig-line">{{ __('cvr_sign_position') }} {{ $record->signer_supervisor_position }}</div>
-                                <div class="sig-line">{{ __('cvr_field_sign_date') }} {{ $record->signer_supervisor_date ? \App\Models\CentralVehicleRequest::documentDateThaiLong($record->signer_supervisor_date) : '—' }}</div>
-                            </div>
-                            <div class="sig-box">
-                                <div class="sig-head">{{ __('cvr_sign_md') }}</div>
-                                <div class="sig-img">@php $u=$cvrSigSrc($record->signer_md_signature); @endphp @if($u)<img src="{{ $u }}" alt=""> @endif </div>
-                                <div class="sig-line">{{ __('cvr_sign_name_printed') }} {{ $record->signer_md_name }}</div>
-                                <div class="sig-line">{{ __('cvr_sign_position') }} {{ $record->signer_md_position }}</div>
-                                <div class="sig-line">{{ __('cvr_sign_company') }} {{ $record->signer_md_company_line }}</div>
-                                <div class="sig-line">{{ __('cvr_field_sign_date') }} {{ $record->signer_md_date ? \App\Models\CentralVehicleRequest::documentDateThaiLong($record->signer_md_date) : '—' }}</div>
-                            </div>
-                        </div>
+                        @include('partials.standard-signature-block', [
+    'slots' => [
+        \App\Support\DocumentSignatureSlot::paper(__('cvr_sign_requester', [], 'thai'), $record->signer_requester_signature, $record->signer_requester_name, $record->signer_requester_date),
+        \App\Support\DocumentSignatureSlot::paper(__('cvr_sign_driver', [], 'thai'), $record->signer_driver_signature, $record->signer_driver_name, $record->signer_driver_date, $record->signer_driver_position),
+        \App\Support\DocumentSignatureSlot::paper(__('cvr_sign_supervisor', [], 'thai'), $record->signer_supervisor_signature, $record->signer_supervisor_name, $record->signer_supervisor_date, $record->signer_supervisor_position),
+        \App\Support\DocumentSignatureSlot::paper(__('cvr_sign_md', [], 'thai'), $record->signer_md_signature, $record->signer_md_name, $record->signer_md_date, trim(($record->signer_md_position ?? '') . ' ' . ($record->signer_md_company_line ?? ''))),
+    ],
+])
                     </div>
                 </div>
             </div>

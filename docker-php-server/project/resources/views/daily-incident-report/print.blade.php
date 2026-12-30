@@ -13,25 +13,12 @@
 @endsection
 
 @push('script-page')
-<script>
-    $(document).on('click', '.print', function() {
-        var fileName = '{{ "daily-incident-" . ($report->report_date?->format("Y-m-d") ?? "report") }}';
-        var originalTitle = document.title;
-        document.title = fileName;
-        $('.action').addClass('d-none');
-        var printContents = document.getElementById('document-print').innerHTML;
-        var originalContents = document.body.innerHTML;
-        document.body.innerHTML = printContents;
-        window.print();
-        document.body.innerHTML = originalContents;
-        document.title = originalTitle;
-        $('.action').removeClass('d-none');
-    });
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
-    <div id="document-print">
+@include('partials.standard-print-styles')
+    <div id="document-print" class="anupol-doc" data-filename="{{ "daily-incident-" . ($report->report_date?->format("Y-m-d") ?? "report") }}">
         <div class="print-fit">
         <div class="row">
         <div class="col-sm-12">
@@ -59,21 +46,19 @@
             ])
 
             <style>
-                .paper-form { font-family: "Sarabun", sans-serif; color: #000; line-height: 1.4; font-size: 12px; }
-                .paper-label { white-space: nowrap; font-size: 12px; }
+                .paper-form {color: #000; line-height: 1.1; font-size: 13pt; }
+                .paper-label { white-space: nowrap; font-size: 13pt; }
                 .paper-input { border-bottom: 1px dotted #000; padding: 0 4px; flex-grow: 1; }
-                .report-table { font-size: 12px; margin-bottom: 6px !important; border-collapse: collapse; width: 100%; border: 1px solid #000; }
+                .report-table { font-size: 13pt; margin-bottom: 6px !important; border-collapse: collapse; width: 100%; border: 1px solid #000; }
                 .report-table th, .report-table td { vertical-align: top !important; padding: 4px 6px !important; border: 1px solid #000 !important; }
                 .report-table thead th { background: transparent; font-weight: normal; text-align: center; color: #000; }
                 .report-header-td { padding: 3px 6px !important; background: transparent; }
-                @page { size: A4; margin: 12mm; }
                 @media print {
                     .no-print { display: none !important; }
                     html, body { margin: 0 !important; padding: 0 !important; }
                     .print-fit { transform: scale(1.0); transform-origin: top left; width: 100%; }
                     .card { border: none !important; box-shadow: none !important; margin-bottom: 0 !important; }
                     .card-body { padding: 0 !important; }
-                    .print-page { page-break-inside: avoid !important; }
                 }
             </style>
 
@@ -181,78 +166,14 @@
                         @endfor
                     @endif
 
-                    @php
-                        $sigSrc = function (?string $path) {
-                            if ($path === null || $path === '') {
-                                return null;
-                            }
-                            if (!\Illuminate\Support\Facades\Storage::disk('public')->exists($path)) {
-                                return null;
-                            }
-
-                            return \Illuminate\Support\Facades\Storage::disk('public')->url($path);
-                        };
-                    @endphp
-                    <div class="row mt-3">
-                        <div class="col-6">
-                            <div class="mb-3 text-center">
-                                <div class="d-flex justify-content-center align-items-end mb-1 flex-wrap">
-                                    <span class="paper-label">ลงชื่อ</span>
-                                    @if ($src = $sigSrc($report->team_leader_signature))
-                                        <span style="display: inline-block; margin: 0 4px;"><img src="{{ $src }}" alt="" style="max-height: 56px; max-width: 200px; vertical-align: bottom;"></span>
-                                    @else
-                                        <div style="border-bottom: 1px dotted #000; width: 180px; margin: 0 4px;"></div>
-                                    @endif
-                                </div>
-                                <div class="paper-label">( หัวหน้าชุด/ฝ่ายปฏิบัติการ )</div>
-                            </div>
-                            <div class="text-center">
-                                <div class="d-flex justify-content-center align-items-end mb-1 flex-wrap">
-                                    <span class="paper-label">ลงชื่อ</span>
-                                    @if ($src = $sigSrc($report->employer_manager_signature))
-                                        <span style="display: inline-block; margin: 0 4px;"><img src="{{ $src }}" alt="" style="max-height: 56px; max-width: 200px; vertical-align: bottom;"></span>
-                                    @else
-                                        <div style="border-bottom: 1px dotted #000; width: 180px; margin: 0 4px;"></div>
-                                    @endif
-                                </div>
-                                <div class="paper-label">( ผู้จัดการ/ผู้มีอำนาจผู้ว่าจ้าง )</div>
-                            </div>
-                        </div>
-                        <div class="col-6">
-                            <div class="mb-3 text-center">
-                                <div class="d-flex justify-content-center align-items-end mb-1 flex-wrap">
-                                    <span class="paper-label">ลงชื่อ</span>
-                                    @if ($src = $sigSrc($report->duty_sender_signature))
-                                        <span style="display: inline-block; margin: 0 4px;"><img src="{{ $src }}" alt="" style="max-height: 56px; max-width: 180px; vertical-align: bottom;"></span>
-                                    @else
-                                        <div style="border-bottom: 1px dotted #000; width: 150px; margin: 0 4px;"></div>
-                                    @endif
-                                    <span class="paper-label">ผู้ส่งหน้าที่</span>
-                                </div>
-                                <div class="d-flex justify-content-center align-items-end mt-1 flex-wrap">
-                                    <span class="paper-label">(</span>
-                                    <div style="border-bottom: 1px dotted #000; width: 150px; margin: 0 4px;"></div>
-                                    <span class="paper-label">)</span>
-                                </div>
-                            </div>
-                            <div class="text-center">
-                                <div class="d-flex justify-content-center align-items-end mb-1 flex-wrap">
-                                    <span class="paper-label">ลงชื่อ</span>
-                                    @if ($src = $sigSrc($report->duty_receiver_signature))
-                                        <span style="display: inline-block; margin: 0 4px;"><img src="{{ $src }}" alt="" style="max-height: 56px; max-width: 180px; vertical-align: bottom;"></span>
-                                    @else
-                                        <div style="border-bottom: 1px dotted #000; width: 150px; margin: 0 4px;"></div>
-                                    @endif
-                                    <span class="paper-label">ผู้รับหน้าที่</span>
-                                </div>
-                                <div class="d-flex justify-content-center align-items-end mt-1 flex-wrap">
-                                    <span class="paper-label">(</span>
-                                    <div style="border-bottom: 1px dotted #000; width: 150px; margin: 0 4px;"></div>
-                                    <span class="paper-label">)</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                    @include('partials.standard-signature-block', [
+    'slots' => [
+        \App\Support\DocumentSignatureSlot::paper('หัวหน้าชุด/ฝ่ายปฏิบัติการ', $report->team_leader_signature),
+        \App\Support\DocumentSignatureSlot::paper('ผู้จัดการ/ผู้มีอำนาจผู้ว่าจ้าง', $report->employer_manager_signature),
+        \App\Support\DocumentSignatureSlot::paper('ผู้ส่งหน้าที่', $report->duty_sender_signature),
+        \App\Support\DocumentSignatureSlot::paper('ผู้รับหน้าที่', $report->duty_receiver_signature),
+    ],
+])
                 </div>
             </div>
         </div>

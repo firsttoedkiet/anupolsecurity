@@ -42,6 +42,36 @@ class DocumentSignatureSlot
         ];
     }
 
+    /**
+     * ช่องของแบบฟอร์มที่เก็บชื่อผู้ลงนามเป็นข้อความ ไม่ได้ผูกกับผู้ใช้ในระบบ
+     *
+     * ชื่อที่ยังไม่มีรูปลายเซ็นแสดงเฉพาะในวงเล็บ ไม่ใช้แทนลายเซ็น เพราะระบบไม่รู้ว่าลงนามแล้วหรือยัง
+     *
+     * @param mixed $at วันที่ หรือข้อความวันที่ที่ผู้ใช้พิมพ์เอง ซึ่งแสดงตามที่พิมพ์
+     * @return array{label: string, sublabel: ?string, src: ?string, text: ?string, name: ?string, at: mixed, date_text: ?string}
+     */
+    public static function paper(
+        string $label,
+        ?string $storedPublicPath = null,
+        ?string $name = null,
+        mixed $at = null,
+        ?string $sublabel = null,
+        bool $forPdf = false
+    ): array {
+        $at = is_string($at) ? trim($at) : $at;
+        $typedByHand = is_string($at) && $at !== '' && !preg_match('/^(19|20)\d{2}-\d{2}-\d{2}/', $at);
+
+        return [
+            'label' => $label,
+            'sublabel' => trim((string) $sublabel) ?: null,
+            'src' => self::storedImage($storedPublicPath, $forPdf),
+            'text' => null,
+            'name' => trim((string) $name) ?: null,
+            'at' => $typedByHand ? null : ($at ?: null),
+            'date_text' => $typedByHand ? $at : null,
+        ];
+    }
+
     /** dompdf ปิดการโหลดจาก URL จึงต้องฝังรูปในเอกสาร */
     private static function storedImage(?string $path, bool $forPdf): ?string
     {

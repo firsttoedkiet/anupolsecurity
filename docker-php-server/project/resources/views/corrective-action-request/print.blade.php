@@ -18,47 +18,37 @@
 @endsection
 
 @push('script-page')
-    <script>
-        $(document).on('click', '.car-print-btn', function () {
-            $('.car-print-action').addClass('d-none');
-            var printContents = document.getElementById('car-print-root').innerHTML;
-            var originalContents = document.body.innerHTML;
-            document.body.innerHTML = printContents;
-            window.print();
-            document.body.innerHTML = originalContents;
-            $('.car-print-action').removeClass('d-none');
-        });
-    </script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
+@include('partials.standard-print-styles')
     <div class="row">
         <div class="col-sm-12">
-            <div class="d-print-none card mb-3 car-print-action">
+            <div class="d-print-none card mb-3 car-print-action d-print-none">
                 <div class="card-body p-3">
                     <ul class="list-inline ms-auto mb-0 d-flex justify-content-end flex-wrap">
                         <li class="list-inline-item me-2">
                             <a href="{{ route('corrective-action-request.show', $record->id) }}" class="avtar avtar-s btn-link-secondary" title="{{ __('Back') }}"><i class="ti ti-arrow-left"></i></a>
                         </li>
                         <li class="list-inline-item">
-                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary car-print-btn" title="{{ __('Print') }}"><i class="ti ti-printer"></i></a>
+                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary car-print-btn print" title="{{ __('Print') }}"><i class="ti ti-printer"></i></a>
                         </li>
                     </ul>
                 </div>
             </div>
 
-            <div id="car-print-root">
+            <div id="document-print" class="anupol-doc">
                 <style>
                     .car-doc {
-                        font-family: 'Sarabun', 'TH Sarabun New', sans-serif;
-                        font-size: 14px;
+                        font-size: 15pt;
                         color: #000;
-                        line-height: 1.5;
+                        line-height: 1.15;
                     }
                     .car-doc .car-title {
                         text-align: center;
                         font-weight: bold;
-                        font-size: 18px;
+                        font-size: 20pt;
                         margin-bottom: 15px;
                     }
                     .car-box {
@@ -70,7 +60,7 @@
                         vertical-align: middle;
                         text-align: center;
                         line-height: 12px;
-                        font-size: 12px;
+                        font-size: 13pt;
                     }
                     .dotted-line {
                         border-bottom: 1px dotted #000;
@@ -108,7 +98,6 @@
                         padding-top: 8px;
                     }
                     @media print {
-                        @page { size: A4 portrait; margin: 10mm; }
                         body { background: #fff !important; }
                         .car-wrapper { box-shadow: none !important; padding: 0 !important; max-width: 100% !important; }
                     }
@@ -198,10 +187,10 @@
                             <div>ติดตามผลการแก้ไข / ป้องกันปัญหา</div>
                             <div class="dotted-row">{{ $record->follow_up_result }}</div>
                             <div class="dotted-row"></div>
-                            <div class="d-flex align-items-center justify-content-center mt-2 mb-2" style="position: relative;">
+                            <div class="d-flex align-items-center mt-2 mb-2">
                                 <span class="me-4">{!! $box($record->closure_status === 'closed') !!} ปิดเรื่องได้</span>
                                 <span>{!! $box($record->closure_status === 'not_closed') !!} ปิดเรื่องไม่ได้</span>
-                                <span style="position: absolute; right: 0;">กำหนดวันที่แล้วเสร็จครั้งที่ 2 <span class="dotted-line" style="width: 150px; text-align:center;">{{ $fmt($record->target_completion_date_second) }}</span></span>
+                                <span class="ms-auto">กำหนดวันที่แล้วเสร็จครั้งที่ 2 <span class="dotted-line" style="width: 150px; text-align:center;">{{ $fmt($record->target_completion_date_second) }}</span></span>
                             </div>
                         </div>
 

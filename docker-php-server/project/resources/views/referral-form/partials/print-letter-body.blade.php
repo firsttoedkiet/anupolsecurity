@@ -127,26 +127,8 @@
 
     <p class="rf-close">{{ __('จึงเรียนมาเพื่อโปรดทราบ') }}</p>
 
-    <div class="rf-sig-wrap">
-        <p class="rf-regards">{{ __('ขอแสดงความนับถือ') }}</p>
-
-        <div style="margin: 1.5em 0 0.5em 0; text-align: center;">
-            <table style="margin: 0 auto; border: none; width: auto;" cellpadding="0" cellspacing="0">
-                <tr>
-                    <td style="vertical-align: bottom; padding-right: 15px; padding-bottom: 5px;">พ.อ.</td>
-                    <td style="vertical-align: bottom; text-align: center; height: 50px;">
-                        <img src="{{ asset('assets/images/licens.jpg') }}" style="max-height: 50px; max-width: 140px; display: inline-block; mix-blend-mode: multiply;" alt="Signature">
-                    </td>
-                </tr>
-            </table>
-        </div>
-
-        @if (trim((string) ($form->signatory_name ?? '')) !== '')
-            <p class="rf-sig-name">( {{ $form->signatory_name }} )</p>
-        @endif
-        @if (trim((string) ($form->signatory_position ?? '')) !== '')
-            <p class="rf-sig-pos">{{ $form->signatory_position }}</p>
-        @endif
-        <p class="rf-sig-co">{{ __('บริษัท รักษาความปลอดภัย อนุพล อินเตอร์กรุ๊ป จำกัด') }}</p>
-    </div>
+    @include('partials.standard-signature-block', ['variant' => 'clean', 'slots' => [
+    ['src' => is_file(public_path('assets/images/licens.jpg')) ? asset('assets/images/licens.jpg') : null] + \App\Support\DocumentSignatureSlot::paper('ขอแสดงความนับถือ', null, 'พ.อ. ' . (trim((string) $form->signatory_name) ?: '........................................'), null, trim((string) $form->signatory_position)),
+]])
+<p class="rf-sig-co text-center" style="width: 50%; margin-left: 50%;">{{ __('บริษัท รักษาความปลอดภัย อนุพล อินเตอร์กรุ๊ป จำกัด') }}</p>
 </div>

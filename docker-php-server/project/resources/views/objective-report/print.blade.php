@@ -11,12 +11,13 @@
 @endsection
 
 @section('content')
+@include('partials.standard-print-styles')
     @php $encId = encrypt($report->id); @endphp
     @php $chartDomId = 'obj-chart-print'; @endphp
-    <div id="obj-report-document-print">
+    <div id="document-print" class="anupol-doc" data-filename="objective-report-{{ $report->updated_at?->format('Y-m-d') ?? 'document' }}">
         <div class="print-fit-obj">
             <div class="row">
-                <div class="col-12 obj-report-print-actions d-print-none">
+                <div class="col-12 obj-report-print-actions d-print-none d-print-none">
                     <div class="card mb-3">
                         <div class="card-body p-3">
                             <ul class="list-inline mb-0 d-flex justify-content-end flex-wrap">
@@ -27,7 +28,7 @@
                                     </a>
                                 </li>
                                 <li class="list-inline-item">
-                                    <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary obj-report-print-trigger"
+                                    <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary obj-report-print-trigger print"
                                         title="{{ __('Print') }}">
                                         <i class="ph-duotone ph-printer f-22"></i>
                                     </a>
@@ -43,15 +44,15 @@
             ])
 
             <style>
-                #obj-report-document-print,
+                #document-print,
                 .print-fit-obj {
                     overflow: visible !important;
                     max-width: 100%;
                     box-sizing: border-box;
                 }
 
-                #obj-report-document-print>.print-fit-obj>.print-header.row,
-                #obj-report-document-print .print-header.row {
+                #document-print>.print-fit-obj>.print-header.row,
+                #document-print .print-header.row {
                     margin-left: 0 !important;
                     margin-right: 0 !important;
                 }
@@ -78,24 +79,7 @@
     </div>
 
     @push('script-page')
-        <script>
-            $(document).on('click', '.obj-report-print-trigger', function () {
-                var fileName = 'objective-report-{{ $report->updated_at?->format('Y-m-d') ?? 'document' }}';
-                var originalTitle = document.title;
-                document.title = fileName;
-                $('.obj-report-print-actions').addClass('d-none');
-                var printContents = document.getElementById('obj-report-document-print').innerHTML;
-                var originalContents = document.body.innerHTML;
-                document.body.innerHTML = printContents;
-                window.print();
-                document.body.innerHTML = originalContents;
-                document.title = originalTitle;
-                $('.obj-report-print-actions').removeClass('d-none');
-                if (typeof feather !== 'undefined') {
-                    feather.replace();
-                }
-            });
-        </script>
-        @include('objective-report.partials.chart-render', ['report' => $report, 'chartDomId' => $chartDomId])
-    @endpush
+@include('partials.document-print-script')
+@include('objective-report.partials.chart-render', ['report' => $report, 'chartDomId' => $chartDomId])
+@endpush
 @endsection

@@ -16,24 +16,15 @@
 @endsection
 
 @push('script-page')
-    <script>
-        $(document).on('click', '.knowledge-register-print-btn', function () {
-            $('.knowledge-register-action').addClass('d-none');
-            var printContents = document.getElementById('knowledge-register-print-root').innerHTML;
-            var originalContents = document.body.innerHTML;
-            document.body.innerHTML = printContents;
-            window.print();
-            document.body.innerHTML = originalContents;
-            $('.knowledge-register-action').removeClass('d-none');
-        });
-    </script>
+@include('partials.document-print-script')
 @endpush
 
 @php use Illuminate\Support\Facades\Storage; @endphp
 @section('content')
+@include('partials.standard-print-styles', ['paperOrientation' => 'landscape'])
     <div class="row">
         <div class="col-sm-12">
-            <div class="d-print-none card mb-3 knowledge-register-action">
+            <div class="d-print-none card mb-3 knowledge-register-action d-print-none">
                 <div class="card-body p-3">
                     <ul class="list-inline ms-auto mb-0 d-flex justify-content-end flex-wrap">
                         <li class="list-inline-item align-bottom me-2">
@@ -42,7 +33,7 @@
                             </a>
                         </li>
                         <li class="list-inline-item align-bottom me-2">
-                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary knowledge-register-print-btn" title="{{ __('Print') }}">
+                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary knowledge-register-print-btn print" title="{{ __('Print') }}">
                                 <i class="ti ti-printer"></i>
                             </a>
                         </li>
@@ -51,21 +42,20 @@
             </div>
         </div>
 
-        <div class="col-sm-12" id="knowledge-register-print-root">
+        <div class="anupol-doc col-sm-12" id="document-print">
             @include('partials.print-company-letterhead', [
                 'letterheadRowClass' => 'row align-items-start mb-3 pb-3',
             ])
 
             <style>
                 .knowledge-register-doc {
-                    font-family: "Sarabun", sans-serif;
                     color: #000;
-                    font-size: 12px;
+                    font-size: 13pt;
                 }
                 .knowledge-register-doc .doc-title {
                     text-align: center;
                     font-weight: 700;
-                    font-size: 1.1rem;
+                    font-size: 18.5pt;
                     margin-bottom: 0.75rem;
                 }
                 .knowledge-register-doc .doc-meta {
@@ -93,6 +83,7 @@
                     width: 100%;
                     border-collapse: collapse;
                     table-layout: fixed;
+                    line-height: 1.15;
                 }
                 .knowledge-register-doc th,
                 .knowledge-register-doc td {
@@ -104,11 +95,11 @@
                 .knowledge-register-doc th {
                     text-align: center;
                     font-weight: 600;
-                    font-size: 11px;
+                    font-size: 12pt;
                 }
                 .knowledge-register-doc td {
-                    min-height: 1.6rem;
-                    font-size: 11px;
+
+                    font-size: 12pt;
                 }
                 .knowledge-register-doc .signature-block {
                     display: grid;
@@ -116,17 +107,13 @@
                     gap: 1.5rem;
                     margin-top: 1rem;
                 }
-                @page {
-                    size: landscape;
-                    margin: 10mm;
-                }
                 @media print {
                     body {
                         margin: 0;
-                        padding: 8px;
+                        padding: 0;
                     }
                     .knowledge-register-doc {
-                        font-size: 11px;
+                        font-size: 12pt;
                     }
                 }
             </style>
@@ -174,38 +161,13 @@
                     </tbody>
                 </table>
 
-                <div class="signature-block">
-                    <div>
-                        <div class="fw-semibold mb-2">{{ __('knowledge register prepared by') }}</div>
-                        <div class="mb-2">
-                            @if ($knowledgeRegister->prepared_by_signature)
-                                <img src="{{ Storage::url($knowledgeRegister->prepared_by_signature) }}" alt="" style="max-height: 72px; max-width: 100%;">
-                            @else
-                                <div class="doc-meta-line mb-1">
-                                    <span class="lbl">{{ __('ลายมือชื่อ') }}</span>
-                                    <span class="val"></span>
-                                </div>
-                            @endif
-                        </div>
-                        <div>{{ __('Name') }} ({{ $prepared_by_name ?: '………………' }})</div>
-                        <div>{{ __('knowledge register position label') }}: {{ $prepared_by_position }}</div>
-                    </div>
-                    <div>
-                        <div class="fw-semibold mb-2">{{ __('knowledge register approved by') }}</div>
-                        <div class="mb-2">
-                            @if ($knowledgeRegister->approved_by_signature)
-                                <img src="{{ Storage::url($knowledgeRegister->approved_by_signature) }}" alt="" style="max-height: 72px; max-width: 100%;">
-                            @else
-                                <div class="doc-meta-line mb-1">
-                                    <span class="lbl">{{ __('ลายมือชื่อ') }}</span>
-                                    <span class="val"></span>
-                                </div>
-                            @endif
-                        </div>
-                        <div>{{ __('Name') }} ({{ $approved_by_name ?: '………………' }})</div>
-                        <div>{{ __('knowledge register position label') }}: {{ $approved_by_position }}</div>
-                    </div>
-                </div>
+                @include('partials.standard-signature-block', [
+    'compact' => true,
+    'slots' => [
+        \App\Support\DocumentSignatureSlot::paper(__('knowledge register prepared by', [], 'thai'), $knowledgeRegister->prepared_by_signature, $prepared_by_name, null, $prepared_by_position),
+        \App\Support\DocumentSignatureSlot::paper(__('knowledge register approved by', [], 'thai'), $knowledgeRegister->approved_by_signature, $approved_by_name, null, $approved_by_position),
+    ],
+])
             </div>
         </div>
     </div>

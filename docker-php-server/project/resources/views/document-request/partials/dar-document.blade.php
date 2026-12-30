@@ -4,11 +4,12 @@
     // Use at least 10 rows for distribution to match the image style
     $rowCount = max(10, $rows->count());
 @endphp
-<div class="dar-doc">
-    <style>
-        .dar-doc { font-family: 'Sarabun', sans-serif; color: #000; font-size: 15px; line-height: 1.5; }
-        .dar-doc .dar-title { text-align: center; font-weight: bold; font-size: 22px; margin: 0; }
-        .dar-doc .dar-sub { text-align: center; font-weight: bold; font-size: 16px; margin-bottom: 10px; }
+<div class="anupol-doc dar-doc">
+    @include('partials.standard-print-styles')
+<style>
+        .dar-doc {color: #000; font-size: 16pt; line-height: 1.15; }
+        .dar-doc .dar-title { text-align: center; font-weight: bold; font-size: 20pt; margin: 0; }
+        .dar-doc .dar-sub { text-align: center; font-weight: bold; font-size: 17pt; margin-bottom: 10px; }
         .dar-doc table.dar-main-table { width: 100%; border-collapse: collapse; border: 1px solid #000; }
         .dar-doc table.dar-main-table > tbody > tr > td { border: 1px solid #000; padding: 6px; vertical-align: top; }
         .dar-checkbox { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border: 1px solid #000; margin-right: 6px; font-size: 14px; font-weight: bold; vertical-align: middle; }

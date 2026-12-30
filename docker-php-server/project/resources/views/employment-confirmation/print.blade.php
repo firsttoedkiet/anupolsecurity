@@ -11,25 +11,11 @@
 @endsection
 
 @push('script-page')
-<script>
-    $(document).on('click', '.ec-print-trigger', function() {
-        var fileName = 'employment-confirmation-{{ $employmentConfirmation->letter_issued_date?->format("Y-m-d") ?? "document" }}';
-        var originalTitle = document.title;
-        document.title = fileName;
-        $('.ec-print-actions').addClass('d-none');
-        var printContents = document.getElementById('ec-document-print').innerHTML;
-        var originalContents = document.body.innerHTML;
-        document.body.innerHTML = printContents;
-        window.print();
-        document.body.innerHTML = originalContents;
-        document.title = originalTitle;
-        $('.ec-print-actions').removeClass('d-none');
-        if (typeof feather !== 'undefined') { feather.replace(); }
-    });
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
+@include('partials.standard-print-styles')
     @php
         $months = ['', 'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
         $issue = $employmentConfirmation->letter_issued_date;
@@ -42,10 +28,10 @@
         $workBe = $work ? $work->year + 543 : null;
         $workBe = $work ? $work->year + 543 : null;
     @endphp
-    <div id="ec-document-print">
+    <div id="document-print" class="anupol-doc" data-filename="employment-confirmation-{{ $employmentConfirmation->letter_issued_date?->format("Y-m-d") ?? "document" }}">
         <div class="print-fit-ec">
             <div class="row">
-                <div class="col-12 ec-print-actions d-print-none">
+                <div class="col-12 ec-print-actions d-print-none d-print-none">
                     <div class="card mb-3">
                         <div class="card-body p-3">
                             <ul class="list-inline ms-auto mb-0 d-flex justify-content-end flex-wrap">
@@ -55,7 +41,7 @@
                                     </a>
                                 </li>
                                 <li class="list-inline-item">
-                                    <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary ec-print-trigger" title="{{ __('Print') }}">
+                                    <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary ec-print-trigger print" title="{{ __('Print') }}">
                                         <i class="ph-duotone ph-printer f-22"></i>
                                     </a>
                                 </li>
@@ -70,19 +56,18 @@
             ])
 
             <style>
-                .ec-doc-print { font-family: "Sarabun", sans-serif; color: #000; font-size: 15px; line-height: 1.8; }
-                .ec-doc-print h3.ec-title { text-align: center; font-weight: 700; font-size: 20px; margin: 10px 0 20px 0; }
-                .print-row { display: flex; align-items: flex-end; margin-bottom: 8px; width: 100%; }
+                .ec-doc-print {color: #000; font-size: 16pt; line-height: 1.2; }
+                .ec-doc-print h3.ec-title { text-align: center; font-weight: 700; font-size: 20pt; margin: 4px 0 10px 0; }
+                .print-row { display: flex; align-items: flex-end; margin-bottom: 5px; width: 100%; }
                 .print-label { white-space: nowrap; }
                 .print-dot { border-bottom: 1px dotted #000; flex-grow: 1; margin: 0 5px; text-align: center; min-height: 20px; color: #000; }
                 .print-indent { padding-left: 18px; }
                 .ec-sign-grid { display: flex; gap: 32px; flex-wrap: wrap; justify-content: space-between; margin-top: 40px; }
                 .ec-sign-col { flex: 1 1 45%; text-align: center; min-width: 220px; }
-                @page { size: A4; margin: 12mm; }
                 @media print {
                     html, body { margin: 0 !important; padding: 0 !important; }
                     .ec-print-actions { display: none !important; }
-                    .print-fit-ec { transform: scale(1.02); transform-origin: top center; width: 98%; }
+                    .print-fit-ec { width: 100%; }
                 }
             </style>
 
@@ -188,36 +173,17 @@
                     <div class="print-dot">{{ $employmentConfirmation->duties_summary }}</div>
                 </div>
 
-                <div style="margin-top: 20px; line-height: 1.6;">
+                <div style="margin-top: 20px; line-height: 1.23;">
                     หมายเหตุ : ทางบริษัทฯขอความร่วมมือจากท่านผู้ว่าจ้าง กรุณายืนยันการบริการกลับมายังบริษัทฯ ก่อนวันลง งานอย่างน้อย 15 วัน
                 </div>
 
-                <div class="ec-sign-grid">
-                    <div class="ec-sign-col">
-                        <div class="print-row" style="justify-content: center; margin-bottom: 5px;">
-                            <div class="print-label">ลงชื่อ</div>
-                            <div class="print-dot" style="flex-grow: 0; width: 180px;"></div>
-                            <div class="print-label">ผู้รับจ้าง</div>
-                        </div>
-                        <div style="display: inline-flex; align-items: flex-end; justify-content: center;">
-                            <div>(</div>
-                            <div class="print-dot" style="flex-grow: 0; width: 180px; margin: 0 5px;">{{ $employmentConfirmation->contractor_print_name }}</div>
-                            <div>)</div>
-                        </div>
-                    </div>
-                    <div class="ec-sign-col">
-                        <div class="print-row" style="justify-content: center; margin-bottom: 5px;">
-                            <div class="print-label">ลงชื่อ</div>
-                            <div class="print-dot" style="flex-grow: 0; width: 180px;"></div>
-                            <div class="print-label">ผู้ว่าจ้าง</div>
-                        </div>
-                        <div style="display: inline-flex; align-items: flex-end; justify-content: center;">
-                            <div>(</div>
-                            <div class="print-dot" style="flex-grow: 0; width: 180px; margin: 0 5px;">{{ $employmentConfirmation->employer_print_name }}</div>
-                            <div>)</div>
-                        </div>
-                    </div>
-                </div>
+                @include('partials.standard-signature-block', [
+    'slots' => [
+        \App\Support\DocumentSignatureSlot::paper('ผู้รับจ้าง', null, $employmentConfirmation->contractor_print_name),
+        \App\Support\DocumentSignatureSlot::paper('ผู้ว่าจ้าง', null, $employmentConfirmation->employer_print_name),
+    ],
+    'variant' => 'clean',
+])
             </div>
         </div>
     </div>

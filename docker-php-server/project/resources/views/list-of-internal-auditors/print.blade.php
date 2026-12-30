@@ -16,23 +16,14 @@
 @endsection
 
 @push('script-page')
-    <script>
-        $(document).on('click', '.internal-auditor-list-print-btn', function () {
-            $('.internal-auditor-list-action').addClass('d-none');
-            var printContents = document.getElementById('internal-auditor-list-print-root').innerHTML;
-            var originalContents = document.body.innerHTML;
-            document.body.innerHTML = printContents;
-            window.print();
-            document.body.innerHTML = originalContents;
-            $('.internal-auditor-list-action').removeClass('d-none');
-        });
-    </script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
+@include('partials.standard-print-styles')
     <div class="row">
         <div class="col-sm-12">
-            <div class="d-print-none card mb-3 internal-auditor-list-action">
+            <div class="d-print-none card mb-3 internal-auditor-list-action d-print-none">
                 <div class="card-body p-3">
                     <ul class="list-inline ms-auto mb-0 d-flex justify-content-end flex-wrap">
                         <li class="list-inline-item align-bottom me-2">
@@ -41,7 +32,7 @@
                             </a>
                         </li>
                         <li class="list-inline-item align-bottom me-2">
-                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary internal-auditor-list-print-btn" title="{{ __('Print') }}">
+                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary internal-auditor-list-print-btn print" title="{{ __('Print') }}">
                                 <i class="ti ti-printer"></i>
                             </a>
                         </li>
@@ -50,21 +41,20 @@
             </div>
         </div>
 
-        <div class="col-sm-12" id="internal-auditor-list-print-root">
+        <div class="anupol-doc col-sm-12" id="document-print">
             @include('partials.print-company-letterhead', [
                 'letterheadRowClass' => 'row align-items-start mb-3 pb-3',
             ])
 
             <style>
                 .internal-auditor-doc {
-                    font-family: "Sarabun", sans-serif;
                     color: #000;
-                    font-size: 12px;
+                    font-size: 13pt;
                 }
                 .internal-auditor-doc .doc-title {
                     text-align: center;
                     font-weight: 700;
-                    font-size: 1.15rem;
+                    font-size: 19.5pt;
                     margin-bottom: 0.85rem;
                 }
                 .internal-auditor-doc .doc-header-row {
@@ -76,13 +66,13 @@
                 .internal-auditor-doc .doc-header-cell .lbl {
                     display: block;
                     font-weight: 600;
-                    font-size: 11px;
+                    font-size: 12pt;
                     margin-bottom: 0.15rem;
                 }
                 .internal-auditor-doc .doc-header-cell .val {
                     border-bottom: 1px dotted #000;
                     min-height: 1.25em;
-                    font-size: 11px;
+                    font-size: 12pt;
                 }
                 .internal-auditor-doc table {
                     width: 100%;
@@ -99,15 +89,11 @@
                 .internal-auditor-doc th {
                     text-align: center;
                     font-weight: 600;
-                    font-size: 11px;
+                    font-size: 12pt;
                 }
                 .internal-auditor-doc td {
                     min-height: 1.5rem;
-                    font-size: 11px;
-                }
-                @page {
-                    size: portrait;
-                    margin: 12mm;
+                    font-size: 12pt;
                 }
                 @media print {
                     body {
@@ -115,7 +101,7 @@
                         padding: 8px;
                     }
                     .internal-auditor-doc {
-                        font-size: 11px;
+                        font-size: 12pt;
                     }
                 }
             </style>

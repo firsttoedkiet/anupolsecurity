@@ -13,20 +13,11 @@
 @endsection
 
 @push('script-page')
-<script>
-    $(document).on('click', '.print', function() {
-        $('.action').addClass('d-none');
-        var printContents = document.getElementById('document-print').innerHTML;
-        var originalContents = document.body.innerHTML;
-        document.body.innerHTML = printContents;
-        window.print();
-        document.body.innerHTML = originalContents;
-        $('.action').removeClass('d-none');
-    });
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
+@include('partials.standard-print-styles')
     <div class="row">
         <div class="col-sm-12">
             <div class="d-print-none card mb-3 action">
@@ -47,14 +38,14 @@
             </div>
         </div>
 
-        <div class="col-sm-12" id="document-print">
+        <div class="anupol-doc col-sm-12" id="document-print">
             @include('partials.print-company-letterhead', [
                 'letterheadRowClass' => 'row align-items-start mb-3 pb-3',
             ])
 
             <style>
-                .rop-print { font-family: "Sarabun", sans-serif; color: #000; font-size: 13px; }
-                .rop-print h2.doc-title { text-align: center; font-size: 16px; font-weight: 700; margin: 8px 0 16px; }
+                .rop-print {color: #000; font-size: 14pt; }
+                .rop-print h2.doc-title { text-align: center; font-size: 17pt; font-weight: 700; margin: 8px 0 16px; }
                 .rop-print table { width: 100%; border-collapse: collapse; }
                 .rop-print th, .rop-print td { border: 1px solid #000; padding: 6px 8px; vertical-align: top; }
                 .rop-print th { text-align: center; font-weight: 600; }
@@ -62,7 +53,7 @@
                 .rop-print .c-target { width: 56px; text-align: center; }
                 @media print {
                     body { margin: 0; padding: 10px; }
-                    .rop-print { font-size: 12px; }
+                    .rop-print { font-size: 13pt; }
                 }
             </style>
 

@@ -4,36 +4,18 @@
     <meta charset="UTF-8">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <title>{{ __('ใบกำหนดหน้าที่งาน') }}</title>
+    @include('partials.standard-print-styles', ['isPdf' => true])
     <style>
-        body { font-family: "TH Sarabun New", "DejaVu Sans", sans-serif; font-size: 14pt; color: #000; line-height: 0.9; margin: 12px; }
         .row { display: table; width: 100%; table-layout: fixed; }
         .row > [class*="col-"] { display: table-cell; vertical-align: top; padding: 4px; }
         .paper-form ol { padding-left: 18px; margin-bottom: 0.6rem; }
         .paper-form li { margin-bottom: 4px; }
-        .signature-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13pt; margin-top: 12px; page-break-inside: avoid; }
-        .signature-table th, .signature-table td { border: 1px solid #000; padding: 6px; }
-        .signature-table th { border-bottom: 1px solid #000; text-align: center; }
-        .signature-cell-name { min-height: 70px; vertical-align: middle; text-align: center; }
-        .signature-cell { min-height: 28px; vertical-align: bottom; text-align: center; font-size: 13pt; }
-        .signature-inline-img { max-height: 64px; max-width: 100%; }
-        h3.doc-title { text-align: center; font-size: 18pt; margin: 8px 0 4px; text-decoration: underline; }
-        h5.doc-sub { text-align: center; font-size: 14pt; margin: 0 0 12px; }
-        h6.section { font-size: 15pt; font-weight: bold; margin: 10px 0 6px; }
+        h3.doc-title { text-align: center; font-size: 20pt; margin: 8px 0 4px; text-decoration: underline; }
+        h5.doc-sub { text-align: center; font-size: 16pt; margin: 0 0 12px; }
+        h6.section { font-size: 16pt; font-weight: bold; margin: 10px 0 6px; }
     </style>
 </head>
 <body>
-@php
-    $embedSig = static function (?string $rel): ?string {
-        if ($rel === null || $rel === '') {
-            return null;
-        }
-        if (!\Illuminate\Support\Facades\Storage::disk('public')->exists($rel)) {
-            return null;
-        }
-        $bin = \Illuminate\Support\Facades\Storage::disk('public')->get($rel);
-        return 'data:image/png;base64,' . base64_encode($bin);
-    };
-@endphp
 
 @include('partials.print-company-letterhead', [
     'letterheadRowClass' => 'row align-items-start mb-2 pb-2',
@@ -81,42 +63,14 @@
     </ol>
     @endif
 
-    <table class="signature-table">
-        <thead>
-            <tr>
-                <th>{{ __('ผู้จัดทำ') }}</th>
-                <th>{{ __('ผู้ทบทวน') }}</th>
-                <th>{{ __('ผู้อนุมัติ') }}</th>
-                <th>{{ __('รับทราบในตำแหน่ง') }}</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr>
-                @php $sigP = $embedSig($jobDescription->prepared_signature); @endphp
-                @php $sigR = $embedSig($jobDescription->reviewed_signature); @endphp
-                @php $sigA = $embedSig($jobDescription->approved_signature); @endphp
-                @php $sigK = $embedSig($jobDescription->acknowledged_signature); @endphp
-                <td class="signature-cell-name">
-                    @if ($sigP)<img src="{{ $sigP }}" alt="" class="signature-inline-img"/>@else &nbsp; @endif
-                </td>
-                <td class="signature-cell-name">
-                    @if ($sigR)<img src="{{ $sigR }}" alt="" class="signature-inline-img"/>@else &nbsp; @endif
-                </td>
-                <td class="signature-cell-name">
-                    @if ($sigA)<img src="{{ $sigA }}" alt="" class="signature-inline-img"/>@else &nbsp; @endif
-                </td>
-                <td class="signature-cell-name">
-                    @if ($sigK)<img src="{{ $sigK }}" alt="" class="signature-inline-img"/>@else &nbsp; @endif
-                </td>
-            </tr>
-            <tr>
-                <td class="signature-cell">{{ $jobDescription->prepared_by_name ?? '' }}</td>
-                <td class="signature-cell">{{ $jobDescription->reviewed_by_name ?? '' }}</td>
-                <td class="signature-cell">{{ $jobDescription->approved_by_name ?? '' }}</td>
-                <td class="signature-cell">{{ $jobDescription->acknowledged_by_name ?? '' }}</td>
-            </tr>
-        </tbody>
-    </table>
+    @include('partials.standard-signature-block', [
+    'slots' => [
+        \App\Support\DocumentSignatureSlot::paper('ผู้จัดทำ', $jobDescription->prepared_signature, $jobDescription->prepared_by_name, forPdf: true),
+        \App\Support\DocumentSignatureSlot::paper('ผู้ทบทวน', $jobDescription->reviewed_signature, $jobDescription->reviewed_by_name, forPdf: true),
+        \App\Support\DocumentSignatureSlot::paper('ผู้อนุมัติ', $jobDescription->approved_signature, $jobDescription->approved_by_name, forPdf: true),
+        \App\Support\DocumentSignatureSlot::paper('รับทราบในตำแหน่ง', $jobDescription->acknowledged_signature, $jobDescription->acknowledged_by_name, forPdf: true),
+    ],
+])
 </div>
 </body>
 </html>

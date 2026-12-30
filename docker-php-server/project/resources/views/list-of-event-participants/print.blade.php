@@ -16,23 +16,14 @@
 @endsection
 
 @push('script-page')
-    <script>
-        $(document).on('click', '.event-participant-list-print-btn', function () {
-            $('.event-participant-list-action').addClass('d-none');
-            var printContents = document.getElementById('event-participant-list-print-root').innerHTML;
-            var originalContents = document.body.innerHTML;
-            document.body.innerHTML = printContents;
-            window.print();
-            document.body.innerHTML = originalContents;
-            $('.event-participant-list-action').removeClass('d-none');
-        });
-    </script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
+@include('partials.standard-print-styles')
     <div class="row">
         <div class="col-sm-12">
-            <div class="d-print-none card mb-3 event-participant-list-action">
+            <div class="d-print-none card mb-3 event-participant-list-action d-print-none">
                 <div class="card-body p-3">
                     <ul class="list-inline ms-auto mb-0 d-flex justify-content-end flex-wrap">
                         <li class="list-inline-item align-bottom me-2">
@@ -41,7 +32,7 @@
                             </a>
                         </li>
                         <li class="list-inline-item align-bottom me-2">
-                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary event-participant-list-print-btn" title="{{ __('Print') }}">
+                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary event-participant-list-print-btn print" title="{{ __('Print') }}">
                                 <i class="ti ti-printer"></i>
                             </a>
                         </li>
@@ -50,21 +41,20 @@
             </div>
         </div>
 
-        <div class="col-sm-12" id="event-participant-list-print-root">
+        <div class="anupol-doc col-sm-12" id="document-print">
             @include('partials.print-company-letterhead', [
                 'letterheadRowClass' => 'row align-items-start mb-3 pb-3',
             ])
 
             <style>
                 .event-participant-doc {
-                    font-family: "Sarabun", sans-serif;
                     color: #000;
-                    font-size: 12px;
+                    font-size: 13pt;
                 }
                 .event-participant-doc .doc-title {
                     text-align: center;
                     font-weight: 700;
-                    font-size: 1.15rem;
+                    font-size: 19.5pt;
                     margin-bottom: 0.85rem;
                 }
                 .event-participant-doc .doc-meta {
@@ -104,23 +94,19 @@
                 .event-participant-doc th {
                     text-align: center;
                     font-weight: 600;
-                    font-size: 11px;
+                    font-size: 12pt;
                 }
                 .event-participant-doc td {
                     min-height: 1.5rem;
-                    font-size: 11px;
+                    font-size: 12pt;
                 }
                 .event-participant-doc .eval-foot {
                     margin-top: 0.75rem;
-                    font-size: 11px;
+                    font-size: 12pt;
                 }
                 .event-participant-doc .eval-foot .lbl-main {
                     font-weight: 600;
                     margin-bottom: 0.35rem;
-                }
-                @page {
-                    size: portrait;
-                    margin: 12mm;
                 }
                 @media print {
                     body {
@@ -128,7 +114,7 @@
                         padding: 8px;
                     }
                     .event-participant-doc {
-                        font-size: 11px;
+                        font-size: 12pt;
                     }
                 }
             </style>

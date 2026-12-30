@@ -13,25 +13,12 @@
 @endsection
 
 @push('script-page')
-<script>
-    $(document).on('click', '.print', function() {
-        var fileName = '{{ "assessment-" . $assessment->assessment_date->format("Y-m-d") . "-" . ($assessment->appraisee->id ?? "") }}';
-        var originalTitle = document.title;
-        document.title = fileName;
-        $('.action').addClass('d-none');
-        var printContents = document.getElementById('document-print').innerHTML;
-        var originalContents = document.body.innerHTML;
-        document.body.innerHTML = printContents;
-        window.print();
-        document.body.innerHTML = originalContents;
-        document.title = originalTitle;
-        $('.action').removeClass('d-none');
-    });
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
-    <div id="document-print">
+@include('partials.standard-print-styles')
+    <div id="document-print" class="anupol-doc" data-filename="{{ "assessment-" . $assessment->assessment_date->format("Y-m-d") . "-" . ($assessment->appraisee->id ?? "") }}">
         <div class="print-fit">
         <div class="row">
         <div class="col-sm-12">
@@ -61,59 +48,56 @@
             ])
 
             <style>
-                .paper-form { font-family: "Sarabun", sans-serif; color: #000; line-height: 1.35; font-size: 12px; }
+                .paper-form {color: #000; line-height: 1.1; font-size: 13pt; }
                 .paper-row { display: flex; flex-wrap: wrap; align-items: baseline; margin-bottom: 5px; }
-                .paper-label { white-space: nowrap; margin-right: 5px; font-size: 12px; }
+                .paper-label { white-space: nowrap; margin-right: 5px; font-size: 13pt; }
                 .paper-input { border-bottom: 1px dotted #000; padding: 0 5px; flex-grow: 1; min-width: 90px; }
                 .paper-input.fixed-small { flex-grow: 0; width: 110px; }
                 .paper-input.fixed-medium { flex-grow: 0; width: 190px; }
-                h3.form-title { text-align: center; text-decoration: underline; font-weight: bold; margin-bottom: 8px; font-size: 15px; }
-                .eval-table { font-size: 11px; line-height: 1.2; margin-bottom: 8px !important; }
+                h3.form-title { text-align: center; text-decoration: underline; font-weight: bold; margin-bottom: 8px; font-size: 16pt; }
+                .eval-table { font-size: 12pt; line-height: 1.1; margin-bottom: 8px !important; }
                 .eval-table th, .eval-table td { vertical-align: middle !important; padding: 4px 5px !important; }
                 .eval-table thead th { background: #f8f9fa; font-weight: 600; text-align: center; color: #000; }
                 .eval-table .col-no { width: 32px; text-align: center; }
                 .eval-table .col-title { min-width: 150px; }
                 .eval-table .col-rating { width: 42px; text-align: center; }
                 .eval-table .col-remarks { min-width: 95px; }
-                .score-table { font-size: 11px; max-width: 580px; margin-bottom: 8px !important; }
+                .score-table { font-size: 12pt; max-width: 580px; margin-bottom: 8px !important; }
                 .score-table th, .score-table td { padding: 4px 7px !important; }
                 .analysis-section { margin-top: 10px; }
                 .analysis-section .paper-row { margin-bottom: 6px; }
                 
-                @page { size: A4; margin: 12mm; }
                 @media print {
                     .no-print { display: none !important; }
                     html, body { margin: 0 !important; padding: 0 !important; }
-                    .print-fit { transform: scale(1.08); transform-origin: top left; width: 92.59%; }
+                    .print-fit { width: 100%; }
                     .card { border: none !important; box-shadow: none !important; margin-bottom: 0 !important; }
                     .card-body { padding: 0 !important; }
-                    .print-page { page-break-inside: avoid !important; }
-                    #document-print { page-break-inside: avoid !important; }
                     
                     .print-header { margin-bottom: 5px !important; padding-bottom: 5px !important; border-bottom: 1px solid #000 !important; }
                     .print-header > .col-auto:first-child img { max-height: 115px !important; width: auto; }
                     .print-header > .col-auto.text-end img { max-height: 58px !important; width: auto; }
-                    .print-header h5 { font-size: 15px !important; line-height: 1.2 !important; margin-bottom: 0 !important; }
-                    .print-header h6 { font-size: 13px !important; line-height: 1.2 !important; margin-bottom: 0 !important; }
-                    .print-header > .col.ps-0 > div { font-size: 12px !important; line-height: 1.35 !important; }
+                    .print-header h5 { font-size: 16pt !important; line-height: 1.1 !important; margin-bottom: 0 !important; }
+                    .print-header h6 { font-size: 14pt !important; line-height: 1.1 !important; margin-bottom: 0 !important; }
+                    .print-header > .col.ps-0 > div { font-size: 13pt !important; line-height: 1.1 !important; }
 
-                    .paper-form { font-size: 12px !important; line-height: 1.35 !important; }
-                    .paper-label { font-size: 12px !important; }
-                    h3.form-title { font-size: 14px !important; margin-bottom: 6px !important; }
+                    .paper-form { font-size: 13pt !important; line-height: 1.1 !important; }
+                    .paper-label { font-size: 13pt !important; }
+                    h3.form-title { font-size: 15pt !important; margin-bottom: 6px !important; }
                     .paper-row { margin-bottom: 5px !important; }
                     
-                    .eval-table { font-size: 11px !important; margin-bottom: 6px !important; }
+                    .eval-table { font-size: 12pt !important; margin-bottom: 6px !important; }
                     .eval-table th, .eval-table td { padding: 4px 5px !important; }
                     .eval-table .col-no { width: 30px !important; }
                     .eval-table .col-rating { width: 38px !important; }
                     
-                    .score-table { font-size: 11px !important; margin-bottom: 6px !important; }
+                    .score-table { font-size: 12pt !important; margin-bottom: 6px !important; }
                     .score-table th, .score-table td { padding: 4px 6px !important; }
                     
                     .analysis-section { margin-top: 10px !important; }
-                    .analysis-section h6 { font-size: 12px !important; margin-bottom: 5px !important; }
+                    .analysis-section h6 { font-size: 13pt !important; margin-bottom: 5px !important; }
                     .analysis-section .paper-row { margin-bottom: 6px !important; }
-                    .paper-input { font-size: 11px !important; min-height: 22px !important; }
+                    .paper-input { font-size: 12pt !important; min-height: 22px !important; }
                 }
             </style>
 
@@ -181,7 +165,7 @@
                             $matchedLevel = $levels->first(fn($l) => $percent >= $l->score);
                         @endphp
                         <div class="mt-3">
-                            <h6 class="fw-bold mb-2" style="font-size: 13px;">{{ __('Performance Results') }}</h6>
+                            <h6 class="fw-bold mb-2" style="font-size: 14pt;">{{ __('Performance Results') }}</h6>
                             <table class="table table-bordered score-table">
                                 <thead>
                                     <tr>
@@ -206,7 +190,7 @@
                     @endif
 
                     <div class="analysis-section mt-4">
-                        <h6 class="fw-bold mb-2" style="font-size: 13px;">{{ __('Potential Analysis') }}</h6>
+                        <h6 class="fw-bold mb-2" style="font-size: 14pt;">{{ __('Potential Analysis') }}</h6>
                         <div class="paper-row">
                             <span class="paper-label" style="min-width: 210px;">{{ __('Strengths or outstanding achievements') }}</span>
                             <div class="paper-input" style="min-height: 24px;">{{ $assessment->strengths ?: '' }}</div>

@@ -18,46 +18,36 @@
 @endsection
 
 @push('script-page')
-    <script>
-        $(document).on('click', '.fr-print-btn', function () {
-            $('.fr-print-action').addClass('d-none');
-            var printContents = document.getElementById('fr-print-root').innerHTML;
-            var originalContents = document.body.innerHTML;
-            document.body.innerHTML = printContents;
-            window.print();
-            document.body.innerHTML = originalContents;
-            $('.fr-print-action').removeClass('d-none');
-        });
-    </script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
+@include('partials.standard-print-styles')
     <div class="row">
         <div class="col-sm-12">
-            <div class="d-print-none card mb-3 fr-print-action">
+            <div class="d-print-none card mb-3 fr-print-action d-print-none">
                 <div class="card-body p-3">
                     <ul class="list-inline ms-auto mb-0 d-flex justify-content-end flex-wrap">
                         <li class="list-inline-item me-2">
                             <a href="{{ route('feedback-record.show', $record->id) }}" class="avtar avtar-s btn-link-secondary" title="{{ __('Back') }}"><i class="ti ti-arrow-left"></i></a>
                         </li>
                         <li class="list-inline-item">
-                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary fr-print-btn" title="{{ __('Print') }}"><i class="ti ti-printer"></i></a>
+                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary fr-print-btn print" title="{{ __('Print') }}"><i class="ti ti-printer"></i></a>
                         </li>
                     </ul>
                 </div>
             </div>
 
-            <div id="fr-print-root">                <style>
+            <div id="document-print" class="anupol-doc">                <style>
                     .fr-doc {
-                        font-family: 'Sarabun', 'TH Sarabun New', sans-serif;
-                        font-size: 12px;
+                        font-size: 13pt;
                         color: #000;
-                        line-height: 1.45;
+                        line-height: 1.12;
                     }
                     .fr-doc .fr-title {
                         text-align: center;
                         font-weight: bold;
-                        font-size: 18px;
+                        font-size: 20pt;
                         padding: 8px 0;
                     }
                     .fr-box {
@@ -69,7 +59,7 @@
                         vertical-align: middle;
                         text-align: center;
                         line-height: 12px;
-                        font-size: 11px;
+                        font-size: 12pt;
                     }
                     .main-layout-table {
                         width: 100% !important;
@@ -119,7 +109,6 @@
                         background-repeat: repeat;
                     }
                     @media print {
-                        @page { size: A4 portrait; margin: 10mm; }
                         body { background: #fff !important; }
                         .fr-wrapper { box-shadow: none !important; padding: 0 !important; }
                     }

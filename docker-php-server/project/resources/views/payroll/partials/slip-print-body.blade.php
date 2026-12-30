@@ -38,6 +38,7 @@
     @endif
 </div>
 
+@include('payroll.partials.slip-print-styles')
 <div class="slip-page-header mb-4">
     <table role="presentation" class="w-100">
         <tr>
@@ -47,39 +48,6 @@
         </tr>
     </table>
 </div>
-<style>
-    #po-print .payroll-slip-a4,
-    #po-print .payroll-slip-a4 * {
-        font-family: 'Sarabun', 'TH Sarabun New', Tahoma, sans-serif !important;
-        letter-spacing: normal !important;
-    }
-    .slip-page-header table { border-collapse: collapse; width: 100%; table-layout: fixed; }
-    .slip-page-header td { border: none !important; padding: 0; vertical-align: middle; }
-    .slip-page-header .slip-doc-label {
-        width: 32%;
-        font-weight: 700;
-        font-size: 13px !important;
-        line-height: 1.35;
-        white-space: nowrap;
-        padding-right: 10px;
-        overflow: hidden;
-    }
-    .slip-page-header .slip-company-name {
-        width: 36%;
-        text-align: center;
-        font-weight: 700;
-        font-size: 15px !important;
-        line-height: 1.35;
-        word-break: break-word;
-        padding-left: 6px;
-        padding-right: 6px;
-    }
-    .slip-page-header .slip-spacer { width: 32%; }
-    @media print {
-        .slip-page-header .slip-doc-label { font-size: 12px !important; }
-        .slip-page-header .slip-company-name { font-size: 14px !important; }
-    }
-</style>
 
 <div class="row mb-3 slip-header-info fw-bold">
     <div class="col-12 d-flex justify-content-between">
@@ -154,7 +122,7 @@
     </div>
 </div>
 
-<table class="slip-table" style="font-size: 12px;">
+<table class="slip-table" style="font-size: 13pt;">
     <thead>
         <tr>
             <th style="width: 28%;">รายได้<br>(Income)</th>
@@ -195,15 +163,15 @@
             <td class="text-end fw-bold">{{ abs($sumIncome) < 0.00001 ? $slipEmptyAmt : number_format($sumIncome, 2) }}</td>
             <td class="fw-bold">รวมรายการหัก</td>
             <td class="text-end fw-bold">{{ abs($sumDed) < 0.00001 ? $slipEmptyAmt : number_format($sumDed, 2) }}</td>
-            <td colspan="2" rowspan="3" class="align-bottom p-3">
-                <div class="d-flex align-items-end mb-4 pb-1">
-                    <span style="white-space:nowrap;">ลงชื่อผู้รับเงิน/Sing</span>
-                    <div style="flex-grow: 1; border-bottom: 1px dotted #000; margin-left: 5px;"></div>
-                </div>
-                <div class="d-flex align-items-end mb-2">
-                    <span style="white-space:nowrap;">วันที่/Date</span>
-                    <div style="flex-grow: 1; border-bottom: 1px dotted #000; margin-left: 5px;"></div>
-                </div>
+            <td colspan="2" rowspan="3" class="align-bottom p-1">
+                @include('partials.standard-signature-block', [
+    'slots' => [
+        \App\Support\DocumentSignatureSlot::paper('ผู้รับเงิน', null, $slip['user_name'] ?? null),
+    ],
+    'variant' => 'clean',
+    'compact' => true,
+    'fullWidth' => true,
+])
             </td>
         </tr>
         <tr>
@@ -221,6 +189,6 @@
     </tbody>
 </table>
 
-<div class="mt-2 fw-bold" style="font-size: 14px;">
+<div class="mt-2 fw-bold" style="font-size: 15pt;">
     ตรวจสอบค่าแรง เงินเบิก เพื่อความถูกต้อง หากผิดพลาดโทร {{ $settings['company_phone'] ?? '043-042608' }}
 </div>

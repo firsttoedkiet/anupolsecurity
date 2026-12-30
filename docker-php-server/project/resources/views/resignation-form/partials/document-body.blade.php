@@ -4,38 +4,22 @@
     $resignParts = ResignationForm::buddhistDateParts($form->resign_effective_date);
     $hrStartParts = ResignationForm::buddhistDateParts($form->hr_work_start_date);
     $titleTh = $form->titlePrefixThai();
-    $dottedBuddhist = static function ($date): ?string {
-        if ($date === null) {
-            return null;
-        }
-
-        return $date->format('d').'/'.$date->format('m').'/'.(string) ((int) $date->year + 543);
-    };
-    $sigSrc = function (?string $path) {
-        if ($path === null || $path === '') {
-            return null;
-        }
-        if (! \Illuminate\Support\Facades\Storage::disk('public')->exists($path)) {
-            return null;
-        }
-
-        return \Illuminate\Support\Facades\Storage::disk('public')->url($path);
-    };
 @endphp
+@include('partials.standard-print-styles')
 <style>
     .paper-form {
-        font-family: "Sarabun", "TH Sarabun New", sans-serif;
         color: #000;
-        line-height: 1.7;
-        font-size: 13px; 
+        line-height: 1.31;
+        font-size: 14pt; 
     }
+    .resignation-doc.anupol-doc { font-size: 14pt; line-height: 1.2; }
     .resignation-doc { position: relative; padding: 10px 40px; }
     .rd-date-line { margin-bottom: 15px; }
     .rd-title {
         text-align: center;
         font-weight: bold;
         margin-bottom: 15px;
-        font-size: 15px;
+        font-size: 16pt;
     }
     .rd-line { margin-bottom: 5px; }
     .rd-para { margin-top: 0; margin-bottom: 5px; text-align: justify; }
@@ -61,8 +45,8 @@
         border: 1px solid #000;
         vertical-align: top;
         padding: 6px 12px;
-        font-size: 10px;
-        line-height: 1.4;
+        font-size: 11pt;
+        line-height: 1.1;
         position: relative;
     }
     .rd-cell-title { font-weight: bold; margin-bottom: 4px; }
@@ -81,14 +65,14 @@
     }
     @media print {
         .paper-form {
-            font-size: 12px;
-            line-height: 1.45;
+            font-size: 13pt;
+            line-height: 1.12;
         }
         .resignation-doc {
             padding: 0 10px;
         }
         .rd-title {
-            font-size: 14px;
+            font-size: 15pt;
             margin-bottom: 10px;
         }
         .rd-date-line {
@@ -102,14 +86,14 @@
         }
         .rd-grid {
             margin-top: 8px;
-            min-height: 108mm;
+            min-height: 96mm;
         }
         .rd-cell {
-            height: 54mm;
-            min-height: 54mm;
+            height: 48mm;
+            min-height: 48mm;
             padding: 8px 10px;
-            font-size: 10px;
-            line-height: 1.35;
+            font-size: 11pt;
+            line-height: 1.1;
         }
         .sig-img {
             max-height: 32px;
@@ -125,7 +109,7 @@
     ])
 @endif
 
-<div class="resignation-doc doc-layout-root-resignation_form">
+<div class="anupol-doc resignation-doc doc-layout-root-resignation_form">
     <div class="doc-layout-block rd-title" data-block="title">ใบลาออก</div>
 
     <div class="doc-layout-block rd-date-line" data-block="date_line" style="display: flex; justify-content: flex-end; align-items: flex-end;">
@@ -195,63 +179,34 @@
     </div>
     </div>
 
-    <div class="doc-layout-block rd-sig-block" data-block="applicant_sig" style="display: flex; justify-content: flex-end; padding-right: 20px;">
-        <div style="display: inline-block;">
-            <div style="display: flex; align-items: flex-end; justify-content: center; margin-bottom: 8px;">
-                <div style="white-space: nowrap;">ลงชื่อ</div>
-                <div class="rd-fill" style="min-width: 220px; position: relative; margin: 0 5px; min-height: 30px;">
-                    @if ($src = $sigSrc($form->applicant_signature))
-                        <img src="{{ $src }}" class="sig-img" style="position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);" alt="">
-                    @endif
-                </div>
-                <div style="white-space: nowrap;">ผู้ขอลาออก</div>
-            </div>
-            <div style="text-align: center;">
-                (<span class="rd-fill" style="min-width: 220px; padding: 0;">{{ $form->full_name }}</span>)
-            </div>
-        </div>
+    <div class="doc-layout-block rd-sig-block" data-block="applicant_sig">
+@include('partials.standard-signature-block', [
+    'slots' => [
+        \App\Support\DocumentSignatureSlot::paper('ผู้ขอลาออก', $form->applicant_signature, $form->full_name),
+    ],
+    'variant' => 'clean',
+    'compact' => true,
+])
     </div>
 
     <div class="doc-layout-block" data-block="footer_grid">
     <table class="rd-grid" cellpadding="0" cellspacing="0">
         <tr>
-            <td class="rd-cell" style="padding: 10px 12px;">
+            <td class="rd-cell" style="padding: 4px 8px;">
                 <div class="rd-cell-title">ฝ่ายปฏิบัติการ</div>
                 
-                <div style="border-bottom: 1px dotted #000; margin: 15px 0 10px 0;"></div>
-                
-                <div class="text-center">
-                    <div style="display: flex; align-items: flex-end; justify-content: center; margin-bottom: 4px;">
-                        <div>ลงชื่อ</div>
-                        <div class="rd-fill" style="min-width: 200px; position: relative; margin-left: 5px;">
-                            @if ($src = $sigSrc($form->operations_staff_signature))
-                                <img src="{{ $src }}" class="sig-img" style="position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);" alt="">
-                            @endif
-                        </div>
-                    </div>
-                    <div>
-                        (<span class="rd-fill" style="min-width: 140px;">@if ($d = $dottedBuddhist($form->operations_staff_signed_date)){{ $d }}@else &nbsp; @endif</span>)
-                    </div>
-                </div>
-
-                <div style="border-bottom: 1px dotted #000; margin: 15px 0 10px 0;"></div>
-                
-                <div class="text-center">
-                    <div style="display: flex; align-items: flex-end; justify-content: center; margin-bottom: 4px;">
-                        <div>ลงชื่อ</div>
-                        <div class="rd-fill" style="min-width: 200px; position: relative; margin-left: 5px;">
-                            @if ($src = $sigSrc($form->operations_manager_signature))
-                                <img src="{{ $src }}" class="sig-img" style="position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);" alt="">
-                            @endif
-                        </div>
-                    </div>
-                    <div>หน.ศูนย์ประสานงานฯ/ผจก.ฝ่ายปฏิบัติการ</div>
-                    <div>
-                        (<span class="rd-fill" style="min-width: 140px;">@if ($d = $dottedBuddhist($form->operations_manager_signed_date)){{ $d }}@else &nbsp; @endif</span>)
-                    </div>
-                </div>
+                <div style="border-bottom: 1px dotted #000; margin: 14px 0 6px 0;"></div>
+                <div style="border-bottom: 1px dotted #000; margin: 14px 0 6px 0;"></div>
+@include('partials.standard-signature-block', [
+    'slots' => [
+        \App\Support\DocumentSignatureSlot::paper('เจ้าหน้าที่ฝ่ายปฏิบัติการ', $form->operations_staff_signature, null, $form->operations_staff_signed_date),
+        \App\Support\DocumentSignatureSlot::paper('หน.ศูนย์ประสานงานฯ/ผจก.ฝ่ายปฏิบัติการ', $form->operations_manager_signature, null, $form->operations_manager_signed_date),
+    ],
+    'variant' => 'clean',
+    'compact' => true,
+])
             </td>
-            <td class="rd-cell" style="padding: 10px 12px;">
+            <td class="rd-cell" style="padding: 4px 8px;">
                 <div class="rd-cell-title" style="margin-bottom: 4px;">ฝ่ายทรัพยากรมนุษย์</div>
                 <div style="margin-bottom: 4px;">นำเรียน เพื่อกรุณาพิจารณา</div>
                 
@@ -279,24 +234,18 @@
                     <div class="rd-fill" style="flex: 1; margin-left: 5px;">{{ $form->hr_resignation_reason_note }}</div>
                 </div>
                 
-                <div class="text-center" style="margin-top: 25px;">
-                    <div style="display: flex; align-items: flex-end; justify-content: center; margin-bottom: 4px;">
-                        <div>ลงชื่อ</div>
-                        <div class="rd-fill" style="min-width: 200px; position: relative; margin-left: 5px;">
-                            @if ($src = $sigSrc($form->hr_signature))
-                                <img src="{{ $src }}" class="sig-img" style="position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);" alt="">
-                            @endif
-                        </div>
-                    </div>
-                    <div>ผช./ผจก.ฝ่ายทรัพยากรมนุษย์</div>
-                    <div>
-                        (<span class="rd-fill" style="min-width: 140px;">@if ($d = $dottedBuddhist($form->hr_signed_date)){{ $d }}@else &nbsp; @endif</span>)
-                    </div>
-                </div>
+                @include('partials.standard-signature-block', [
+    'slots' => [
+        \App\Support\DocumentSignatureSlot::paper('ผช./ผจก.ฝ่ายทรัพยากรมนุษย์', $form->hr_signature, null, $form->hr_signed_date),
+    ],
+    'variant' => 'clean',
+    'compact' => true,
+    'fullWidth' => true,
+])
             </td>
         </tr>
         <tr>
-            <td class="rd-cell" style="padding: 10px 12px;">
+            <td class="rd-cell" style="padding: 4px 8px;">
                 <div class="rd-cell-title" style="margin-bottom: 4px;">ฝ่ายการเงิน</div>
                 <div style="display: flex; align-items: flex-end; margin-bottom: 4px;">
                     <div>เงินเบิก</div>
@@ -314,51 +263,39 @@
                     <div class="rd-fill" style="width: 100%;">{{ $form->finance_other_note }}</div>
                 </div>
                 
-                <div class="text-center" style="margin-top: 20px;">
-                    <div style="display: flex; align-items: flex-end; justify-content: center; margin-bottom: 4px;">
-                        <div>ลงชื่อ</div>
-                        <div class="rd-fill" style="min-width: 200px; position: relative; margin-left: 5px;">
-                            @if ($src = $sigSrc($form->finance_signature))
-                                <img src="{{ $src }}" class="sig-img" style="position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);" alt="">
-                            @endif
-                        </div>
-                    </div>
-                    <div style="visibility: hidden;">Spacer</div>
-                    <div>
-                        (<span class="rd-fill" style="min-width: 140px;">@if ($d = $dottedBuddhist($form->finance_signed_date)){{ $d }}@else &nbsp; @endif</span>)
-                    </div>
-                </div>
+                @include('partials.standard-signature-block', [
+    'slots' => [
+        \App\Support\DocumentSignatureSlot::paper('ฝ่ายการเงิน', $form->finance_signature, null, $form->finance_signed_date),
+    ],
+    'variant' => 'clean',
+    'compact' => true,
+    'fullWidth' => true,
+])
             </td>
-            <td class="rd-cell" style="padding: 10px 12px;">
+            <td class="rd-cell" style="padding: 4px 8px;">
                 <div class="rd-cell-title" style="margin-bottom: 4px;">กรรมการผู้จัดการ/ผู้รับมอบอำนาจ</div>
                 
                 <div style="padding-left: 20px; margin-bottom: 4px; display: flex; align-items: center;">
-                    <div style="width: 14px; height: 14px; border: 1px solid #000; margin-right: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; padding-bottom: 2px;">
+                    <div style="width: 14px; height: 14px; border: 1px solid #000; margin-right: 8px; display: flex; align-items: center; justify-content: center; font-size: 15pt; padding-bottom: 2px;">
                         {!! $form->md_approval_status === ResignationForm::MD_APPROVED ? '&#10003;' : '&nbsp;' !!}
                     </div>
                     อนุมัติ
                 </div>
                 <div style="padding-left: 20px; margin-bottom: 30px; display: flex; align-items: center;">
-                    <div style="width: 14px; height: 14px; border: 1px solid #000; margin-right: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; padding-bottom: 2px;">
+                    <div style="width: 14px; height: 14px; border: 1px solid #000; margin-right: 8px; display: flex; align-items: center; justify-content: center; font-size: 15pt; padding-bottom: 2px;">
                         {!! $form->md_approval_status === ResignationForm::MD_DISAPPROVED ? '&#10003;' : '&nbsp;' !!}
                     </div>
                     ไม่อนุมัติ
                 </div>
                 
-                <div class="text-center">
-                    <div style="display: flex; align-items: flex-end; justify-content: center; margin-bottom: 4px;">
-                        <div>ลงชื่อ</div>
-                        <div class="rd-fill" style="min-width: 200px; position: relative; margin-left: 5px;">
-                            @if ($src = $sigSrc($form->managing_director_signature))
-                                <img src="{{ $src }}" class="sig-img" style="position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);" alt="">
-                            @endif
-                        </div>
-                    </div>
-                    <div style="visibility: hidden;">Spacer</div>
-                    <div>
-                        (<span class="rd-fill" style="min-width: 140px;">@if ($d = $dottedBuddhist($form->md_signed_date)){{ $d }}@else &nbsp; @endif</span>)
-                    </div>
-                </div>
+                @include('partials.standard-signature-block', [
+    'slots' => [
+        \App\Support\DocumentSignatureSlot::paper('กรรมการผู้จัดการ/ผู้รับมอบอำนาจ', $form->managing_director_signature, null, $form->md_signed_date),
+    ],
+    'variant' => 'clean',
+    'compact' => true,
+    'fullWidth' => true,
+])
             </td>
         </tr>
     </table>

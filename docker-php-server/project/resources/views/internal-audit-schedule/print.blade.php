@@ -19,23 +19,14 @@
 @endsection
 
 @push('script-page')
-    <script>
-        $(document).on('click', '.internal-audit-schedule-print-btn', function () {
-            $('.internal-audit-schedule-action').addClass('d-none');
-            var printContents = document.getElementById('internal-audit-schedule-print-root').innerHTML;
-            var originalContents = document.body.innerHTML;
-            document.body.innerHTML = printContents;
-            window.print();
-            document.body.innerHTML = originalContents;
-            $('.internal-audit-schedule-action').removeClass('d-none');
-        });
-    </script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
+@include('partials.standard-print-styles')
     <div class="row">
         <div class="col-sm-12">
-            <div class="d-print-none card mb-3 internal-audit-schedule-action">
+            <div class="d-print-none card mb-3 internal-audit-schedule-action d-print-none">
                 <div class="card-body p-3">
                     <ul class="list-inline ms-auto mb-0 d-flex justify-content-end flex-wrap">
                         <li class="list-inline-item align-bottom me-2">
@@ -44,7 +35,7 @@
                             </a>
                         </li>
                         <li class="list-inline-item align-bottom me-2">
-                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary internal-audit-schedule-print-btn" title="{{ __('Print') }}">
+                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary internal-audit-schedule-print-btn print" title="{{ __('Print') }}">
                                 <i class="ti ti-printer"></i>
                             </a>
                         </li>
@@ -53,26 +44,25 @@
             </div>
         </div>
 
-        <div class="col-sm-12" id="internal-audit-schedule-print-root">
+        <div class="anupol-doc col-sm-12" id="document-print">
             @include('partials.print-company-letterhead', [
                 'letterheadRowClass' => 'row align-items-start mb-3 pb-3',
             ])
 
             <style>
                 .ias-doc {
-                    font-family: "Sarabun", sans-serif;
                     color: #000;
-                    font-size: 12px;
+                    font-size: 13pt;
                 }
                 .ias-doc .doc-title {
                     text-align: center;
                     font-weight: 700;
-                    font-size: 1.08rem;
+                    font-size: 18pt;
                     margin-bottom: 0.85rem;
                 }
                 .ias-doc .ias-type-row {
                     margin-bottom: 0.85rem;
-                    font-size: 11px;
+                    font-size: 12pt;
                 }
                 .ias-doc .ias-type-row span {
                     margin-inline-end: 1.35rem;
@@ -82,7 +72,7 @@
                     grid-template-columns: 1fr 1fr;
                     gap: 0.5rem 1.25rem;
                     margin-top: 1rem;
-                    font-size: 11px;
+                    font-size: 12pt;
                 }
                 .ias-doc .ias-footer .cell .lbl {
                     display: block;
@@ -104,7 +94,7 @@
                     padding: 4px 5px;
                     vertical-align: top;
                     word-wrap: break-word;
-                    font-size: 10px;
+                    font-size: 11pt;
                 }
                 .ias-doc th {
                     text-align: center;
@@ -116,11 +106,11 @@
                         padding: 8px;
                     }
                     .ias-doc {
-                        font-size: 11px;
+                        font-size: 12pt;
                     }
                     .ias-doc th,
                     .ias-doc td {
-                        font-size: 9px;
+                        font-size: 10pt;
                     }
                 }
             </style>

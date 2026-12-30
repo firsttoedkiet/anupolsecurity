@@ -50,28 +50,7 @@
         </tbody>
     </table>
 
-    <div style="margin: 2em auto 0 auto; text-align: center; width: 100%;">
-        <p class="rf-strong" style="margin-bottom:0.8em;">{{ __('ตรวจถูกต้อง') }}</p>
-        
-        <table style="margin: 0 auto; border: none; width: auto;" cellpadding="0" cellspacing="0">
-            <tr>
-                <td style="vertical-align: bottom; padding-right: 10px; padding-bottom: 5px;">พ.อ.</td>
-                <td style="vertical-align: bottom; text-align: center; height: 50px;">
-                    <img src="{{ asset('assets/images/licens.jpg') }}" style="max-height: 50px; max-width: 140px; display: inline-block; mix-blend-mode: multiply;" alt="Signature">
-                </td>
-            </tr>
-        </table>
-
-        @if (trim((string) ($form->signatory_name ?? '')) !== '')
-            <p class="rf-sig-name" style="margin-top: 0.2em;">( {{ $form->signatory_name }} )</p>
-        @else
-            <p class="rf-sig-name" style="margin-top: 0.2em;">( วิชัย รุ่งเรืองศรี )</p>
-        @endif
-        
-        @if (trim((string) ($form->signatory_position ?? '')) !== '')
-            <p class="rf-sig-pos">{{ $form->signatory_position }}</p>
-        @else
-            <p class="rf-sig-pos">ผู้จัดการฝ่ายทรัพยากรมนุษย์</p>
-        @endif
-    </div>
+    @include('partials.standard-signature-block', ['variant' => 'clean', 'slots' => [
+        ['src' => is_file(public_path('assets/images/licens.jpg')) ? asset('assets/images/licens.jpg') : null] + \App\Support\DocumentSignatureSlot::paper('ตรวจถูกต้อง', null, 'พ.อ. ' . (trim((string) $form->signatory_name) ?: 'วิชัย รุ่งเรืองศรี'), null, trim((string) $form->signatory_position) ?: 'ผู้จัดการฝ่ายทรัพยากรมนุษย์'),
+    ]])
 </div>

@@ -8,7 +8,7 @@
             <div></div>
             <div class="small">{{ __('document registration print page') }} 1 / 1</div>
         </div>
-        <h3 class="text-center fw-bold mb-3" style="font-size: 1.2rem;">{{ __('Document registration') }}</h3>
+        <h3 class="text-center fw-bold mb-3" style="font-size: 20pt;">{{ __('Document registration') }}</h3>
 
         <div class="type-row">
             @foreach ($typeKeys as $key)

@@ -98,4 +98,39 @@ class DocumentSignatureSlotTest extends TestCase
         $this->assertStringNotContainsString('<script>', $html);
         $this->assertStringNotContainsString('<b>x</b>', $html);
     }
+
+    public function test_paper_slot_keeps_the_typed_name_in_parentheses_only(): void
+    {
+        $html = $this->html([DocumentSignatureSlot::paper('พยาน', null, 'สมหญิง ตัวอย่าง', '2026-12-28')]);
+
+        $this->assertStringNotContainsString('class="std-sig-text"', $html);
+        $this->assertStringContainsString('ลงชื่อ...', $html);
+        $this->assertStringContainsString('(สมหญิง ตัวอย่าง)', $html);
+        $this->assertStringContainsString('วันที่ 28/12/2569', $html);
+    }
+
+    public function test_paper_slot_shows_a_hand_typed_date_unchanged(): void
+    {
+        foreach (['01/02/2569', '1 ก.พ. 2569', '2569-02-01'] as $typed) {
+            $this->assertStringContainsString('วันที่ ' . $typed, $this->html([DocumentSignatureSlot::paper('ผู้จัดทำ', at: $typed)]));
+        }
+        $this->assertStringContainsString('วันที่ ...../...../..........', $this->html([DocumentSignatureSlot::paper('ผู้จัดทำ', at: ' ')]));
+    }
+
+    public function test_paper_slot_uses_the_stored_image_and_date_without_a_name(): void
+    {
+        Storage::disk('public')->put('sign/a.png', self::PNG);
+
+        $this->assertStringContainsString('sign/a.png', $this->html([DocumentSignatureSlot::paper('พยาน', 'sign/a.png')]));
+        $this->assertStringContainsString('data:image/png;base64,', $this->html([DocumentSignatureSlot::paper('พยาน', 'sign/a.png', forPdf: true)]));
+        $this->assertStringContainsString('วันที่ 28/12/2569', $this->html([DocumentSignatureSlot::paper('ผู้พิจารณา', at: now()->setDate(2026, 12, 28))]));
+    }
+
+    public function test_compact_and_full_width_options(): void
+    {
+        $html = $this->html([DocumentSignatureSlot::paper('พยาน')], ['compact' => true, 'fullWidth' => true]);
+
+        $this->assertStringContainsString('std-sig-compact', $html);
+        $this->assertStringNotContainsString('width: 50%; margin-left: 50%', $html);
+    }
 }

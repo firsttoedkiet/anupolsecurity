@@ -13,25 +13,12 @@
 @endsection
 
 @push('script-page')
-<script>
-    $(document).on('click', '.print', function() {
-        var fileName = '{{ "accept-the-debt-" . ($record->document_no ?? $record->id) }}';
-        var originalTitle = document.title;
-        document.title = fileName;
-        $('.action').addClass('d-none');
-        var printContents = document.getElementById('document-print').innerHTML;
-        var originalContents = document.body.innerHTML;
-        document.body.innerHTML = printContents;
-        window.print();
-        document.body.innerHTML = originalContents;
-        document.title = originalTitle;
-        $('.action').removeClass('d-none');
-    });
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
-    <div id="document-print">
+@include('partials.standard-print-styles')
+    <div id="document-print" class="anupol-doc" data-filename="{{ "accept-the-debt-" . ($record->document_no ?? $record->id) }}">
         <div class="print-fit">
         <div class="row">
         <div class="col-sm-12">
@@ -57,11 +44,10 @@
             @include('partials.print-company-letterhead')
 
             <style>
-                .paper-form { font-family: "Sarabun", sans-serif; color: #000; line-height: 1.6; font-size: 14px; }
-                .report-table { font-size: 12px; border-collapse: collapse; width: 100%; border: 1px solid #000; }
+                .paper-form {color: #000; line-height: 1.23; font-size: 15pt; }
+                .report-table { font-size: 13pt; border-collapse: collapse; width: 100%; border: 1px solid #000; }
                 .report-table th, .report-table td { vertical-align: middle !important; padding: 6px 8px !important; border: 1px solid #000 !important; }
                 .report-table thead th { color: #000; }
-                @page { size: A4; margin: 15mm; }
                 @media print {
                     .no-print { display: none !important; }
                     html, body { margin: 0 !important; padding: 0 !important; }

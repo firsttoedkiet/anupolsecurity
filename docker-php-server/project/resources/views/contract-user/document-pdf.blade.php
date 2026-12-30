@@ -4,11 +4,12 @@
     <meta charset="UTF-8">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <title>{{ __('หนังสือสัญญาจ้างพนักงาน') }}</title>
+    @include('partials.standard-print-styles', ['isPdf' => true])
     <style>
-        body { font-family: "TH Sarabun New", "DejaVu Sans", sans-serif; font-size: 14pt; color: #000; line-height: 0.9; margin: 10px; }
-        p { margin: 0 0 6px; }
-        h3 { font-size: 18pt; margin: 4px 0 8px; }
-        h6 { font-size: 14pt; margin: 6px 0; }
+        body { font-size: 15pt; line-height: 0.85; }
+        p { margin: 0 0 4px; }
+        h3 { font-size: 20pt; margin: 4px 0 8px; }
+        h6 { font-size: 15pt; margin: 3px 0; }
         .text-center { text-align: center; }
         .text-end { text-align: right; }
         .fw-bold { font-weight: bold; }

@@ -13,25 +13,12 @@
 @endsection
 
 @push('script-page')
-<script>
-    $(document).on('click', '.print', function() {
-        var fileName = 'personnel-request-{{ $personnelRequest->id }}';
-        var originalTitle = document.title;
-        document.title = fileName;
-        $('.action').addClass('d-none');
-        var printContents = document.getElementById('document-print').innerHTML;
-        var originalContents = document.body.innerHTML;
-        document.body.innerHTML = printContents;
-        window.print();
-        document.body.innerHTML = originalContents;
-        document.title = originalTitle;
-        $('.action').removeClass('d-none');
-    });
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
-    <div id="document-print">
+@include('partials.standard-print-styles')
+    <div id="document-print" class="anupol-doc" data-filename="personnel-request-{{ $personnelRequest->id }}">
         <div class="print-fit">
             <div class="row">
                 <div class="col-sm-12">
@@ -60,7 +47,7 @@
 
                     @include('marketing.partials.print-style')
                     <style>
-                        .paper-form { font-family: "Sarabun", "Angsana New", "AngsanaUPC", "DejaVu Sans", sans-serif; color: #000; line-height: 1.5; font-size: 16pt; }
+                        .paper-form {color: #000; line-height: 1.15; font-size: 20pt; }
                         .paper-table { width: 100%; border-collapse: collapse; border: 1px solid #000; }
                         .paper-table td { border: 1px solid #000; padding: 6px 10px; vertical-align: top; }
                         .dotted-line { border-bottom: 1px dotted #000; width: 100%; display: block; min-height: 1.6em; }
@@ -71,7 +58,6 @@
                         .flex-row-form { display: flex; align-items: flex-end; width: 100%; }
                         .flex-row-form > div { padding-bottom: 2px; }
                         .flex-grow-dotted { border-bottom: 1px dotted #000; flex-grow: 1; padding-left: 10px; min-height: 1.5em; word-break: break-word; }
-                        @page { size: A4; margin: 12mm; }
                         @media print {
                             .no-print { display: none !important; }
                             html, body { margin: 0 !important; padding: 0 !important; }

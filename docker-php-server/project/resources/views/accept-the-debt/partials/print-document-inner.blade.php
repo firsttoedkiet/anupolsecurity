@@ -1,23 +1,10 @@
 @php
     $pdfMode = $pdfMode ?? false;
-    $sigSrc = function (?string $path) use ($pdfMode) {
-        if ($path === null || $path === '') {
-            return null;
-        }
-        if (!\Illuminate\Support\Facades\Storage::disk('public')->exists($path)) {
-            return null;
-        }
-        if ($pdfMode) {
-            return 'data:image/png;base64,' . base64_encode(\Illuminate\Support\Facades\Storage::disk('public')->get($path));
-        }
-
-        return \Illuminate\Support\Facades\Storage::disk('public')->url($path);
-    };
 @endphp
 <p class="mb-2"><strong>{{ __('เรื่อง') }}</strong> {{ __('ยินยอมรับสภาพหนี้') }}</p>
 <p class="mb-3"><strong>{{ __('เรียน') }}</strong> {{ __('กรรมการผู้จัดการ บริษัท') }}</p>
 
-<div class="mb-4" style="line-height: 1.8;">
+<div class="mb-4" style="line-height: 1.38;">
     <div class="d-flex align-items-end mb-2">
         <div style="width: 50px;"></div>
         <div>{{ __('กระผม/ดิฉัน') }}&nbsp;</div>
@@ -116,63 +103,12 @@
 
 <p class="mb-4">{{ __('จึงเรียนมาเพื่อทราบและขอความอนุเคราะห์ผ่อนหักเงินค่าแรงดังกล่าว') }}</p>
 
-<div style="max-width: 480px; margin-left: auto;">
-    <p class="mb-4">{{ __('ขอแสดงความนับถือ') }}</p>
-    <table style="border-collapse: collapse; font-size: 14px; width: 100%;">
-        <colgroup>
-            <col style="width: 45px;">
-            <col style="width: 250px;">
-            <col style="width: auto;">
-        </colgroup>
-        <tbody>
-            <tr>
-                <td style="vertical-align: bottom; padding: 0 4px 0 0;">{{ __('ลงชื่อ') }}</td>
-                <td style="vertical-align: bottom; padding: 0 4px; text-align: center;">
-                    @if ($s1 = $sigSrc($record->debtor_signature))
-                        <img src="{{ $s1 }}" alt="" class="atd-sig-img" style="max-height: 64px; max-width: 220px;"/>
-                    @else
-                        ..............................................................
-                    @endif
-                </td>
-                <td style="vertical-align: bottom; white-space: nowrap; padding: 0 0 0 4px;">{{ __('ผู้ให้ความยินยอม') }}</td>
-            </tr>
-            <tr>
-                <td></td>
-                <td style="padding: 4px 4px 20px; text-align: center;">({{ $record->debtor_name ?: '..............................................................' }})</td>
-                <td></td>
-            </tr>
-            <tr>
-                <td style="vertical-align: bottom; padding: 0 4px 0 0;">{{ __('ลงชื่อ') }}</td>
-                <td style="vertical-align: bottom; padding: 0 4px; text-align: center;">
-                    @if ($s2 = $sigSrc($record->witness_writer_signature))
-                        <img src="{{ $s2 }}" alt="" class="atd-sig-img" style="max-height: 64px; max-width: 220px;"/>
-                    @else
-                        ..............................................................
-                    @endif
-                </td>
-                <td style="vertical-align: bottom; white-space: nowrap; padding: 0 0 0 4px;">{{ __('พยาน/ผู้เขียน') }}</td>
-            </tr>
-            <tr>
-                <td></td>
-                <td style="padding: 4px 4px 20px; text-align: center;">(..............................................................)</td>
-                <td></td>
-            </tr>
-            <tr>
-                <td style="vertical-align: bottom; padding: 0 4px 0 0;">{{ __('ลงชื่อ') }}</td>
-                <td style="vertical-align: bottom; padding: 0 4px; text-align: center;">
-                    @if ($s3 = $sigSrc($record->witness_signature))
-                        <img src="{{ $s3 }}" alt="" class="atd-sig-img" style="max-height: 64px; max-width: 220px;"/>
-                    @else
-                        ..............................................................
-                    @endif
-                </td>
-                <td style="vertical-align: bottom; white-space: nowrap; padding: 0 0 0 4px;">{{ __('พยาน') }}</td>
-            </tr>
-            <tr>
-                <td></td>
-                <td style="padding: 4px 4px 0; text-align: center;">(..............................................................)</td>
-                <td></td>
-            </tr>
-        </tbody>
-    </table>
-</div>
+<p class="mb-2 text-end" style="padding-right: 60px;">{{ __('ขอแสดงความนับถือ') }}</p>
+@include('partials.standard-signature-block', [
+    'slots' => [
+        \App\Support\DocumentSignatureSlot::paper(__('ผู้ให้ความยินยอม'), $record->debtor_signature, $record->debtor_name, forPdf: $pdfMode),
+        \App\Support\DocumentSignatureSlot::paper(__('พยาน/ผู้เขียน'), $record->witness_writer_signature, null, forPdf: $pdfMode),
+        \App\Support\DocumentSignatureSlot::paper(__('พยาน'), $record->witness_signature, null, forPdf: $pdfMode),
+    ],
+    'variant' => 'clean',
+])

@@ -13,36 +13,11 @@
 @endsection
 
 @push('script-page')
-<script>
-    $(document).on('click', '.print', function() {
-        var fileName = '{{ "inspection-report-" . ($report->inspection_date?->format("Y-m-d") ?? "doc") }}';
-        var styles = document.getElementById('gir-print-styles').textContent;
-        var content = document.getElementById('gir-print-content').innerHTML;
-        var printWindow = window.open('', '_blank');
-
-        if (!printWindow) {
-            alert('{{ __("Please allow pop-ups to print this document.") }}');
-            return;
-        }
-
-        printWindow.document.open();
-        printWindow.document.write('<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>' + fileName + '</title>');
-        printWindow.document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap">');
-        printWindow.document.write('<style>' + styles + '</style></head><body>');
-        printWindow.document.write(content);
-        printWindow.document.write('</body></html>');
-        printWindow.document.close();
-
-        printWindow.onload = function() {
-            printWindow.focus();
-            printWindow.print();
-            printWindow.close();
-        };
-    });
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
+@include('partials.standard-print-styles')
     <style id="gir-print-styles">
         @include('guard-inspection-report.partials.print-document-styles', [
             'styleScope' => '',
@@ -72,7 +47,7 @@
             </div>
         </div>
 
-        <div class="col-sm-12" id="gir-print-content">
+        <div class="anupol-doc col-sm-12" id="document-print" data-filename="{{ "inspection-report-" . ($report->inspection_date?->format("Y-m-d") ?? "doc") }}">
             <div class="gir-print-sheet" style="padding: 6mm 8mm 8mm; box-sizing: border-box;">
                 @include('partials.print-company-letterhead', [
                     'letterheadRowClass' => 'row align-items-start mb-2 pb-2 print-header',

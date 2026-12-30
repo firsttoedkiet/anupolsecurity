@@ -1,6 +1,6 @@
 <style>
     #document-print .resignation-print-sheet {
-        min-height: 277mm;
+        min-height: 0;
         display: flex;
         flex-direction: column;
     }
@@ -18,17 +18,16 @@
     #document-print .resignation-print-sheet .rd-grid {
         flex: 1 1 auto;
         margin-top: 8px;
-        min-height: 108mm;
+        min-height: 96mm;
     }
     #document-print .resignation-print-sheet .rd-grid tr {
         height: 50%;
     }
     #document-print .resignation-print-sheet .rd-cell {
-        height: 54mm;
-        min-height: 54mm;
+        height: 48mm;
+        min-height: 48mm;
     }
     @media print {
-        @page { size: A4 portrait; margin: 8mm 10mm; }
         html, body {
             margin: 0 !important;
             padding: 0 !important;
@@ -57,26 +56,26 @@
             max-height: 50px !important;
         }
         #document-print .quotation-letterhead .letterhead-name-th {
-            font-size: 1.15rem !important;
+            font-size: 19.5pt !important;
         }
         #document-print .quotation-letterhead .letterhead-name-en {
-            font-size: 0.92rem !important;
+            font-size: 15.5pt !important;
         }
         #document-print .quotation-letterhead .letterhead-address-th,
         #document-print .quotation-letterhead .letterhead-contact-line,
         #document-print .quotation-letterhead .letterhead-address-en {
-            font-size: 11px !important;
+            font-size: 12pt !important;
         }
         #document-print .paper-form {
-            font-size: 12px !important;
-            line-height: 1.45 !important;
+            font-size: 13pt !important;
+            line-height: 1.12 !important;
         }
         #document-print .resignation-doc {
             padding: 0 10px !important;
         }
         #document-print .rd-cell {
             padding: 8px 10px !important;
-            font-size: 10px !important;
+            font-size: 11pt !important;
         }
         #document-print .sig-img {
             max-height: 32px !important;

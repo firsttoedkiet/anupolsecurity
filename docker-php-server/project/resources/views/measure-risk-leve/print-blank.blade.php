@@ -13,21 +13,12 @@
 @endsection
 
 @push('script-page')
-<script>
-    $(document).on('click', '.print', function() {
-        $('.action').addClass('d-none');
-        var printContents = document.getElementById('document-print').innerHTML;
-        var originalContents = document.body.innerHTML;
-        document.body.innerHTML = printContents;
-        window.print();
-        document.body.innerHTML = originalContents;
-        $('.action').removeClass('d-none');
-    });
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
-    <div id="document-print">
+@include('partials.standard-print-styles')
+    <div id="document-print" class="anupol-doc">
         <div class="print-fit">
         <div class="row">
         <div class="col-sm-12">
@@ -53,28 +44,26 @@
             @include('partials.print-company-letterhead')
 
             <style>
-                .paper-form { font-family: "Sarabun", sans-serif; color: #000; line-height: 1.35; font-size: 12px; }
-                .report-table { font-size: 12px; margin-bottom: 5px !important; border-collapse: collapse; width: 100%; border: 1px solid #000; }
-                .report-table th, .report-table td { vertical-align: middle !important; padding: 5px 8px !important; border: 1px solid #000 !important; }
+                .paper-form {color: #000; line-height: 1.1; font-size: 13pt; }
+                .report-table { font-size: 13pt; margin-bottom: 5px !important; border-collapse: collapse; width: 100%; border: 1px solid #000; }
+                .report-table th, .report-table td { vertical-align: middle !important; padding: 1px 8px 2px !important; border: 1px solid #000 !important; }
                 .report-table thead th { background: transparent; font-weight: bold; text-align: center; color: #000; }
-                @page { size: A4; margin: 10mm; }
                 @media print {
                     .no-print { display: none !important; }
                     html, body { margin: 0 !important; padding: 0 !important; }
                     .print-fit { transform: scale(1.0); transform-origin: top left; width: 100%; }
                     .card { border: none !important; box-shadow: none !important; margin-bottom: 0 !important; }
                     .card-body { padding: 0 !important; }
-                    .print-page { page-break-inside: avoid !important; }
                 }
             </style>
 
             <div class="card bg-white print-page">
                 <div class="card-body p-2 paper-form">
                     <div class="text-center mb-3 mt-2">
-                        <h4 class="fw-bold" style="color: #000; font-size: 16px;">{{ __('แบบฟอร์มการวัดระดับความเสี่ยง') }}</h4>
+                        <h4 class="fw-bold" style="color: #000; font-size: 17pt;">{{ __('แบบฟอร์มการวัดระดับความเสี่ยง') }}</h4>
                     </div>
 
-                    <div class="d-flex justify-content-center mb-2" style="font-size: 12px; position: relative;">
+                    <div class="d-flex justify-content-center mb-2" style="font-size: 13pt; position: relative;">
                         <div style="background: #fff; z-index: 2; padding: 0 10px; display: inline-block;">
                             <span class="fw-bold">{{ __('ชื่อหน่วยงาน') }}............................................................</span>
                             <span class="fw-bold ms-3">{{ __('สำรวจวันที่') }}...........................................................</span>
@@ -115,7 +104,7 @@
                         </tbody>
                     </table>
 
-                    <div class="mt-2" style="font-size: 11px;">
+                    <div class="mt-2" style="font-size: 12pt;">
                         <div class="d-flex justify-content-end">
                             <div class="text-center me-3" style="padding-right: 40px;">
                                 <div class="mb-1">{{ __('ประเมิน 20 ข้อ คะแนนเต็มข้อละ 10 คะแนน คะแนนที่ได้=') }} <span style="display:inline-block; width: 30px;"></span></div>

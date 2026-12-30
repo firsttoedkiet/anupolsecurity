@@ -6,11 +6,10 @@ $historyDocumentEndAtEducation = $historyDocumentEndAtEducation ?? false;
             <!-- Paper Form Layout -->
             <style>
                 .paper-form {
-                    font-family: "Sarabun", sans-serif;
                     color: #000;
-                    line-height: 1.8;
+                    line-height: 1.38;
                     position: relative;
-                    font-size: 12px;
+                    font-size: 13pt;
                 }
                 .paper-form table thead th { color: #000; }
 
@@ -60,7 +59,7 @@ $historyDocumentEndAtEducation = $historyDocumentEndAtEducation ?? false;
                     align-items: center;
                     justify-content: center;
                     text-align: center;
-                    font-size: 0.7rem;
+                    font-size: 12pt;
                     background-color: #fff;
                     z-index: 10;
                 }
@@ -118,7 +117,7 @@ $historyDocumentEndAtEducation = $historyDocumentEndAtEducation ?? false;
                 .paper-form .history-document-signature__name,
                 .paper-form .history-document-signature__title {
                     margin: 0.3rem 0;
-                    line-height: 1.45;
+                    line-height: 1.12;
                 }
 
                 @media print {
@@ -699,7 +698,7 @@ $historyDocumentEndAtEducation = $historyDocumentEndAtEducation ?? false;
 
                     <!-- Certification & Signatures -->
                     <div class="mt-4">
-                        <p class="mb-2" style="text-indent: 40px; text-align: justify; font-size: 0.85rem;">
+                        <p class="mb-2" style="text-indent: 40px; text-align: justify; font-size: 14.5pt;">
                             ข้าพเจ้าขอรับรองว่าข้อความข้างต้นทั้งหมดนี้เป็นความจริงทุกประการ หากปรากฏว่าข้อความตอนหนึ่งตอนใด
                             หรือทั้งหมดนี้ไม่ได้เป็นความจริงแล้ว ข้าพเจ้ายินยอมให้ บริษัท ฯ บอกเลิกจ้างโดยทันที
                             โดยข้าพเจ้ายอมปฏิบัติ ตามกฎระเบียบของบริษัท ฯ และข้าพเจ้าจะไม่เรียกร้องสิทธิใด ๆ ทั้งสิ้น
@@ -708,72 +707,13 @@ $historyDocumentEndAtEducation = $historyDocumentEndAtEducation ?? false;
                         </p>
                     </div>
 
-                    <div class="row mt-5">
-                        <div class="col-6 text-center">
-                            <div class="mb-2 d-flex align-items-end justify-content-center flex-wrap" style="gap: 4px;">
-                                <span>ลงชื่อ</span>
-                                <span class="position-relative" style="flex: 1 1 120px; min-width: 100px; min-height: 36px; border-bottom: 1px dotted #000;">
-                                    @if ($application->sign_recruiter && \Illuminate\Support\Facades\Storage::disk('public')->exists($application->sign_recruiter))
-                                        <img src="{{ asset('storage/' . ltrim($application->sign_recruiter, '/')) }}" alt="" class="position-absolute" style="left: 50%; bottom: 0; transform: translateX(-50%); max-height: 48px; max-width: 95%; object-fit: contain;">
-                                    @endif
-                                </span>
-                                <span>ผู้รับสมัคร</span>
-                            </div>
-                            <div>
-                                @if ($application->status == 'accepted' && $application->approvedBy)
-                                    ( {{ $application->approvedBy->name ?? '' }} )
-                                @else
-                                    (.................................................)
-                                @endif
-                            </div>
-                        </div>
-
-                        <div class="col-6 text-center">
-                            <div class="mb-2 d-flex align-items-end justify-content-center flex-wrap" style="gap: 4px;">
-                                <span>ลงชื่อ</span>
-                                <span class="position-relative" style="flex: 1 1 120px; min-width: 100px; min-height: 36px; border-bottom: 1px dotted #000;">
-                                    @if ($application->sign_applicant && \Illuminate\Support\Facades\Storage::disk('public')->exists($application->sign_applicant))
-                                        <img src="{{ asset('storage/' . ltrim($application->sign_applicant, '/')) }}" alt="" class="position-absolute" style="left: 50%; bottom: 0; transform: translateX(-50%); max-height: 48px; max-width: 95%; object-fit: contain;">
-                                    @endif
-                                </span>
-                                <span>(ผู้สมัคร)</span>
-                            </div>
-                            <div>
-                                ( {{ $application->first_name ?? '' }} {{ $application->last_name ?? '' }} )
-                            </div>
-                            <div class="mt-2">
-                                ( ตัวบรรจง )
-                            </div>
-                            <div class="mt-2">
-                                @php
-                                    $day = '..........';
-                                    $month = '....................';
-                                    $year = '..........';
-                                    if ($application->application_date) {
-                                        $date = \Carbon\Carbon::parse($application->application_date);
-                                        $day = $date->format('d');
-                                        $year = $date->format('Y') + 543;
-                                        $months = [
-                                            '01' => 'มกราคม',
-                                            '02' => 'กุมภาพันธ์',
-                                            '03' => 'มีนาคม',
-                                            '04' => 'เมษายน',
-                                            '05' => 'พฤษภาคม',
-                                            '06' => 'มิถุนายน',
-                                            '07' => 'กรกฎาคม',
-                                            '08' => 'สิงหาคม',
-                                            '09' => 'กันยายน',
-                                            '10' => 'ตุลาคม',
-                                            '11' => 'พฤศจิกายน',
-                                            '12' => 'ธันวาคม',
-                                        ];
-                                        $month = $months[$date->format('m')] ?? $date->format('F');
-                                    }
-                                @endphp
-                                วันที่ {{ $day }} เดือน {{ $month }} พ.ศ. {{ $year }}
-                            </div>
-                        </div>
-                    </div>
+                    @include('partials.standard-signature-block', [
+    'slots' => [
+        \App\Support\DocumentSignatureSlot::paper('ผู้รับสมัคร', $application->sign_recruiter, $application->status == 'accepted' ? $application->approvedBy?->name : null),
+        \App\Support\DocumentSignatureSlot::paper('ผู้สมัคร', $application->sign_applicant, trim(($application->first_name ?? '') . ' ' . ($application->last_name ?? '')), $application->application_date),
+    ],
+    'variant' => 'clean',
+])
                     @endif
 
                 </div>

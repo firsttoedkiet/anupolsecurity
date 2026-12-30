@@ -1,14 +1,5 @@
+@include('partials.standard-print-styles')
 @php
-    $prSigUrl = function (?string $path) {
-        if ($path === null || $path === '') {
-            return null;
-        }
-        if (! \Illuminate\Support\Facades\Storage::disk('public')->exists($path)) {
-            return null;
-        }
-
-        return \Illuminate\Support\Facades\Storage::disk('public')->url($path);
-    };
     $qtyDisp = function ($v) {
         return $v !== null ? (string) $v : '';
     };
@@ -28,10 +19,10 @@
 
 <div class="paper-form" style="background-color: #fff; overflow-x: auto;">
     <div style="width: 100%;">
-        <table class="paper-table" style="width: 100%; border-collapse: collapse; border: 1px solid #000; font-family: 'Sarabun', sans-serif; font-size: 14px; line-height: 1.3;">
+        <table class="anupol-doc paper-table" style="width: 100%; border-collapse: collapse; border: 1px solid #000; font-size: 15pt; line-height: 1.1;">
             <tbody>
                 <tr>
-                    <td colspan="2" class="text-center font-weight-bold" style="font-size: 16px; padding: 4px; border: 1px solid #000; text-align: center; font-weight: bold;">ใบแจ้งขออัตรากำลังคน</td>
+                    <td colspan="2" class="text-center font-weight-bold" style="font-size: 17pt; padding: 4px; border: 1px solid #000; text-align: center; font-weight: bold;">ใบแจ้งขออัตรากำลังคน</td>
                 </tr>
                 <tr>
                     <td colspan="2" style="padding: 4px 8px; border: 1px solid #000;">
@@ -174,22 +165,14 @@
                             <div style="padding-top: 10px; padding-left: 60px;">
                                 จึงเรียนมาเพื่อโปรดพิจารณาอนุมัติ
                             </div>
-                            <div style="text-align: center; padding-right: 40px; padding-top: 10px;">
-                                <div style="display: flex; align-items: flex-end; justify-content: center;">
-                                    <div style="margin-right: 10px;">ลงชื่อ</div>
-                                    <div style="width: 180px; text-align: center;">
-                                        @if ($u = $prSigUrl($personnelRequest->requester_signature))
-                                            <img src="{{ $u }}" alt="" style="max-height: 40px; max-width: 160px; vertical-align: bottom;">
-                                        @else
-                                            <br><br>
-                                        @endif
-                                    </div>
-                                    <div style="margin-left: 10px;">ผู้ยื่นคำขอ</div>
-                                </div>
-                                <div style="margin-top: 5px;">
-                                    ( {{ $personnelRequest->requester_first_name }} {{ $personnelRequest->requester_last_name }} )
-                                </div>
-                            </div>
+                            @include('partials.standard-signature-block', [
+    'slots' => [
+        \App\Support\DocumentSignatureSlot::paper('ผู้ยื่นคำขอ', $personnelRequest->requester_signature, trim($personnelRequest->requester_first_name . ' ' . $personnelRequest->requester_last_name)),
+    ],
+    'variant' => 'clean',
+    'compact' => true,
+    'fullWidth' => true,
+])
                         </div>
                     </td>
                 </tr>
@@ -198,33 +181,27 @@
                         <div style="text-align: center; margin-bottom: 5px;">ความคิดเห็น</div>
                         <div style="padding: 0 10px; min-height: 30px; white-space: pre-wrap;">{{ $personnelRequest->hr_comment }}</div>
                         
-                        <div style="margin-top: 10px; text-align: center;">
-                            <div style="display: flex; align-items: flex-end; justify-content: center;">
-                                <div style="margin-right: 10px;">ลงชื่อ</div>
-                                <div style="width: 220px; border-bottom: 1px solid #000; text-align: center; height: 40px;">
-                                    @if ($u = $prSigUrl($personnelRequest->hr_signature))
-                                        <img src="{{ $u }}" alt="" style="max-height: 40px; max-width: 200px; vertical-align: bottom;">
-                                    @endif
-                                </div>
-                            </div>
-                            <div style="margin-top: 5px;">ฝ่ายทรัพยากรมนุษย์</div>
-                        </div>
+                        @include('partials.standard-signature-block', [
+    'slots' => [
+        \App\Support\DocumentSignatureSlot::paper('ฝ่ายทรัพยากรมนุษย์', $personnelRequest->hr_signature),
+    ],
+    'variant' => 'clean',
+    'compact' => true,
+    'fullWidth' => true,
+])
                     </td>
                     <td style="width: 50%; padding: 4px 8px; border: 1px solid #000; vertical-align: top; height: 110px;">
                         <div style="text-align: center; margin-bottom: 5px;">ความคิดเห็น</div>
                         <div style="padding: 0 10px; min-height: 30px; white-space: pre-wrap;">{{ $personnelRequest->director_comment }}</div>
                         
-                        <div style="margin-top: 10px; text-align: center;">
-                            <div style="display: flex; align-items: flex-end; justify-content: center;">
-                                <div style="margin-right: 10px;">ลงชื่อ</div>
-                                <div style="width: 220px; border-bottom: 1px solid #000; text-align: center; height: 40px;">
-                                    @if ($u = $prSigUrl($personnelRequest->director_signature))
-                                        <img src="{{ $u }}" alt="" style="max-height: 40px; max-width: 200px; vertical-align: bottom;">
-                                    @endif
-                                </div>
-                            </div>
-                            <div style="margin-top: 5px;">กรรมการผู้จัดการ</div>
-                        </div>
+                        @include('partials.standard-signature-block', [
+    'slots' => [
+        \App\Support\DocumentSignatureSlot::paper('กรรมการผู้จัดการ', $personnelRequest->director_signature),
+    ],
+    'variant' => 'clean',
+    'compact' => true,
+    'fullWidth' => true,
+])
                     </td>
                 </tr>
             </tbody>

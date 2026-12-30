@@ -13,21 +13,12 @@
 @endsection
 
 @push('script-page')
-<script>
-    $(document).on('click', '.print', function() {
-        $('.action').addClass('d-none');
-        var printContents = document.getElementById('document-print').innerHTML;
-        var originalContents = document.body.innerHTML;
-        document.body.innerHTML = printContents;
-        window.print();
-        document.body.innerHTML = originalContents;
-        $('.action').removeClass('d-none');
-    });
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
-    <div class="row" id="document-print">
+@include('partials.standard-print-styles')
+    <div class="anupol-doc row" id="document-print">
         <div class="col-sm-12">
             <div class="d-print-none card mb-3 action">
                 <div class="card-body p-3">
@@ -54,11 +45,10 @@
 
             <style>
                 .paper-form {
-                    font-family: "Sarabun", sans-serif;
                     color: #000;
-                    line-height: 1.8;
+                    line-height: 1.38;
                     position: relative;
-                    font-size: 12px;
+                    font-size: 13pt;
                 }
                 .paper-form table thead th { color: #000; }
                 h3.form-title {
@@ -72,7 +62,7 @@
                 }
                 .info-grid { width: 100%; border-collapse: collapse; margin-bottom: 15px; }
                 .info-grid td { border: 1px solid #000; padding: 8px 10px; }
-                .footer-note { margin-top: 15px; font-size: 11px; color: #dc2626; font-weight: bold; }
+                .footer-note { margin-top: 15px; font-size: 12pt; color: #dc2626; font-weight: bold; }
                 .odometer-thumb { max-width: 60px; max-height: 45px; object-fit: cover; }
                 @media print {
                     .no-print { display: none !important; }
@@ -101,7 +91,7 @@
                         </tr>
                     </table>
 
-                    <table class="table table-bordered mt-3" style="font-size: 11px;">
+                    <table class="table table-bordered mt-3" style="font-size: 12pt;">
                         <thead>
                             <tr>
                                 <th style="width: 40px;">{{ __('ลำดับ') }}</th>

@@ -39,11 +39,11 @@
                 @php $tl = ManagementPlanService::ensureTimelineStructure($task->timeline ?? null); @endphp
                 <tr>
                     <td rowspan="2" style="border: 1px solid #000; padding: 4px; vertical-align: middle;">{{ $loop->iteration }}</td>
-                    <td rowspan="2" class="mp-left mp-left-h" style="font-size:11px; border: 1px solid #000; padding: 4px; text-align: left !important; vertical-align: middle;">{!! nl2br(e($task->action_methods ?? '')) !!}</td>
+                    <td rowspan="2" class="mp-left mp-left-h" style="font-size: var(--mp-task-size, 11px); border: 1px solid #000; padding: 4px; text-align: left !important; vertical-align: middle;">{!! nl2br(e($task->action_methods ?? '')) !!}</td>
                     <td rowspan="2" class="text-center" style="border: 1px solid #000; padding: 4px; vertical-align: middle;">{{ $task->responsible_person }}</td>
                     <td rowspan="2" class="text-center" style="border: 1px solid #000; padding: 4px; vertical-align: middle;">{{ $task->budget }}</td>
 
-                    <td style="border: 1px solid #000; padding: 4px; font-size: 10px;">{{ __('mp_timeline_plan') }}</td>
+                    <td style="border: 1px solid #000; padding: 4px; font-size: var(--mp-label-size, 10px);">{{ __('mp_timeline_plan') }}</td>
                     @foreach (ManagementPlanService::MONTH_KEYS as $m)
                         @foreach ([0, 1] as $h)
                             @php $isPlan = $tl[$m]['p'][$h] ?? false; @endphp
@@ -52,7 +52,7 @@
                     @endforeach
                 </tr>
                 <tr>
-                    <td style="border: 1px solid #000; padding: 4px; font-size: 10px;">{{ __('mp_timeline_actual') }}</td>
+                    <td style="border: 1px solid #000; padding: 4px; font-size: var(--mp-label-size, 10px);">{{ __('mp_timeline_actual') }}</td>
                     @foreach (ManagementPlanService::MONTH_KEYS as $m)
                         @foreach ([0, 1] as $h)
                             <td style="border: 1px solid #000; font-weight: bold; padding: 4px;">{{ $markExec($tl[$m]['e'][$h]) }}</td>

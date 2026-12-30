@@ -11,6 +11,7 @@
 @endsection
 
 @section('content')
+    <link rel="stylesheet" href="{{ asset('css/anupol-document-standard.css') }}?v={{ @filemtime(public_path('css/anupol-document-standard.css')) }}">
     <style>
         .qr-grid {
             display: grid;
@@ -83,7 +84,7 @@
             <div class="qr-sticker wh-qr-sticker">
                 {!! $label['svg'] !!}
                 <div class="fw-bold small">{{ $label['code'] }}</div>
-                <div class="small text-truncate">{{ $label['item']->name }}</div>
+                <div class="anupol-doc small text-truncate" style="font-size: 14pt; line-height: 1.1;">{{ $label['item']->name }}</div>
                 @if ($label['item']->size)
                     <div class="text-muted" style="font-size: 11px;">{{ __('ขนาด') }}: {{ $label['item']->size }}</div>
                 @endif

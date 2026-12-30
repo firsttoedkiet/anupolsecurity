@@ -13,24 +13,12 @@
 @endsection
 
 @push('script-page')
-<script>
-    $(document).on('click', '.print', function() {
-        var originalTitle = document.title;
-        document.title = '{{ __('ใบตรวจอุปกรณ์ประจำสำนักงาน') }}';
-        $('.action').addClass('d-none');
-        var printContents = document.getElementById('document-print').innerHTML;
-        var originalContents = document.body.innerHTML;
-        document.body.innerHTML = printContents;
-        window.print();
-        document.body.innerHTML = originalContents;
-        document.title = originalTitle;
-        $('.action').removeClass('d-none');
-    });
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
-    <div class="row" id="document-print">
+@include('partials.standard-print-styles')
+    <div class="anupol-doc row" id="document-print" data-filename="{{ __('ใบตรวจอุปกรณ์ประจำสำนักงาน') }}">
         <div class="col-sm-12">
             <div class="d-print-none card mb-3 action">
                 <div class="card-body p-3">
@@ -56,7 +44,7 @@
             @include('partials.print-company-letterhead', ['letterheadRowClass' => 'row align-items-start mb-3 pb-3'])
 
             <style>
-                .paper-form { font-family: "Sarabun", sans-serif; color: #000; line-height: 1.8; font-size: 12px; }
+                .paper-form {color: #000; line-height: 1.38; font-size: 13pt; }
                 .paper-row { display: flex; align-items: baseline; flex-wrap: wrap; }
                 .paper-label { white-space: nowrap; margin-right: 5px; }
                 .table-black-border { border-collapse: collapse; width: 100%; }
@@ -81,7 +69,7 @@
                     <h3 class="form-title" style="text-align: center; text-decoration: underline; font-weight: bold; margin-bottom: 20px;">{{ __('ใบตรวจอุปกรณ์ประจำสำนักงาน') }}</h3>
 
                     @php $inspectedAt = $ins->inspected_at; @endphp
-                    <table class="table table-borderless mb-3 info-table" style="font-size: 12px;">
+                    <table class="table table-borderless mb-3 info-table" style="font-size: 13pt;">
                         <tr>
                             <td style="width: 33%; padding: 2px 8px 2px 0;">
                                 <strong>{{ __('ประจำเดือน') }}</strong> {{ $inspectedAt->locale('th')->translatedFormat('F') }} <strong>{{ __('พ.ศ.') }}</strong> {{ $inspectedAt->copy()->addYears(543)->format('Y') }}
@@ -95,7 +83,7 @@
                         </tr>
                     </table>
 
-                    <table class="table table-black-border" style="font-size: 12px; margin-bottom: 0;">
+                    <table class="table table-black-border" style="font-size: 13pt; margin-bottom: 0;">
                         <thead>
                             <tr>
                                 <th rowspan="2" style="width: 40px; text-align: center; vertical-align: middle;">{{ __('ลำดับ') }}</th>
@@ -136,48 +124,12 @@
                         </tbody>
                     </table>
 
-                    @php
-                        $sigSrc = function (?string $path) {
-                            if ($path === null || $path === '') {
-                                return null;
-                            }
-                            if (!\Illuminate\Support\Facades\Storage::disk('public')->exists($path)) {
-                                return null;
-                            }
-
-                            return \Illuminate\Support\Facades\Storage::disk('public')->url($path);
-                        };
-                    @endphp
-                    <table class="sig-table table table-borderless">
-                        <tr>
-                            <td>
-                                <div class="paper-row mb-1" style="justify-content: center; flex-wrap: wrap;">
-                                    <span class="paper-label">{{ __('ลงชื่อ') }}</span>
-                                    @if ($src = $sigSrc($ins->inspector_signature))
-                                        <span style="display: inline-block; margin: 0 4px;"><img src="{{ $src }}" alt="" style="max-height: 56px; max-width: 200px; vertical-align: bottom;"></span>
-                                    @else
-                                        <span class="sig-line">{{ ($ins->status ?? 'draft') === 'completed' ? $ins->inspector?->name : '' }}</span>
-                                    @endif
-                                    <span>({{ $ins->inspector?->name ?? '-' }})</span>
-                                </div>
-                                <div class="small" style="text-align: center; color: #000;">{{ __('ผู้ตรวจสอบ') }}</div>
-                                <div class="small mt-1" style="text-align: center;">{{ __('วันที่') }} {{ btDate($inspectedAt, 'd/m/Y') }}</div>
-                            </td>
-                            <td>
-                                <div class="paper-row mb-1" style="justify-content: center; flex-wrap: wrap;">
-                                    <span class="paper-label">{{ __('ลงชื่อ') }}</span>
-                                    @if ($src = $sigSrc($ins->purchaser_signature))
-                                        <span style="display: inline-block; margin: 0 4px;"><img src="{{ $src }}" alt="" style="max-height: 56px; max-width: 200px; vertical-align: bottom;"></span>
-                                    @else
-                                        <span class="sig-line">{{ ($ins->status ?? 'draft') === 'completed' ? $ins->purchaser?->name : '' }}</span>
-                                    @endif
-                                    <span>({{ $ins->purchaser?->name ?? '-' }})</span>
-                                </div>
-                                <div class="small" style="text-align: center; color: #000;">{{ __('ฝ่ายจัดซื้อ') }}</div>
-                                <div class="small mt-1" style="text-align: center;">{{ __('วันที่') }} ...../...../......</div>
-                            </td>
-                        </tr>
-                    </table>
+                    @include('partials.standard-signature-block', [
+    'slots' => [
+        \App\Support\DocumentSignatureSlot::make(__('ผู้ตรวจสอบ'), $ins->inspector_signature, ($ins->status ?? 'draft') === 'completed' ? $ins->inspector : null, $inspectedAt, fallbackName: $ins->inspector?->name),
+        \App\Support\DocumentSignatureSlot::make(__('ฝ่ายจัดซื้อ'), $ins->purchaser_signature, ($ins->status ?? 'draft') === 'completed' ? $ins->purchaser : null, null, fallbackName: $ins->purchaser?->name),
+    ],
+])
                 </div>
             </div>
         </div>

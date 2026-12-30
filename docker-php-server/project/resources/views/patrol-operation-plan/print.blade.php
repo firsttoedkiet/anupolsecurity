@@ -13,25 +13,12 @@
 @endsection
 
 @push('script-page')
-<script>
-    $(document).on('click', '.print', function() {
-        var fileName = 'patrol-operation-plan-{{ $plan->period_year_be }}-{{ $plan->period_month }}';
-        var originalTitle = document.title;
-        document.title = fileName;
-        $('.action').addClass('d-none');
-        var printContents = document.getElementById('document-print').innerHTML;
-        var originalContents = document.body.innerHTML;
-        document.body.innerHTML = printContents;
-        window.print();
-        document.body.innerHTML = originalContents;
-        document.title = originalTitle;
-        $('.action').removeClass('d-none');
-    });
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
-<div id="document-print">
+@include('partials.standard-print-styles', ['paperOrientation' => 'landscape'])
+<div id="document-print" class="anupol-doc" data-filename="patrol-operation-plan-{{ $plan->period_year_be }}-{{ $plan->period_month }}">
     <div class="row">
         <div class="col-sm-12">
             <div class="d-print-none card mb-3 action">
@@ -58,22 +45,21 @@
             ])
 
             <style>
-                .pop-paper { font-family: "Sarabun", "TH Sarabun New", sans-serif; color: #000; font-size: 12px; }
-                .pop-title { text-align: center; font-weight: bold; margin-bottom: 12px; font-size: 18px; }
+                .pop-paper {color: #000; font-size: 13pt; }
+                .pop-title { text-align: center; font-weight: bold; margin-bottom: 12px; font-size: 20pt; }
                 .pop-table { border-collapse: collapse; width: 100%; table-layout: fixed; }
                 .pop-table th, .pop-table td { border: 1px solid #000; padding: 4px 5px; vertical-align: middle; word-wrap: break-word; }
                 .pop-table th { font-weight: bold; text-align: center; background: #f5f5f5; }
-                .pop-unit { text-align: left; font-size: 11px; width: 12%; line-height: 1.35; }
-                .pop-cell { text-align: center; font-size: 11px; line-height: 1.25; }
+                .pop-unit { text-align: left; font-size: 12pt; width: 12%; line-height: 1.1; }
+                .pop-cell { text-align: center; font-size: 12pt; line-height: 1.1; }
                 .pop-cell-day { padding: 0 !important; min-height: 16px; }
                 .pop-cell-filled { background: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
                 .pop-cell-empty { background: #fff; }
                 .pop-weekend { color: #c00; }
-                .pop-sign { margin-top: 24px; display: flex; justify-content: space-between; gap: 24px; font-size: 12px; line-height: 1.45; }
+                .pop-sign { margin-top: 24px; display: flex; justify-content: space-between; gap: 24px; font-size: 13pt; line-height: 1.12; }
                 .pop-sign-block { flex: 1; text-align: center; }
                 .pop-sign-line { border-top: 1px solid #000; margin: 40px 16px 6px; }
                 .pop-sign-img { max-height: 48px; margin: 0 auto 4px; display: block; }
-                @page { size: A4 landscape; margin: 7mm; }
                 @media print { .no-print { display: none !important; } }
             </style>
 
@@ -108,40 +94,13 @@
                     </tbody>
                 </table>
 
-                <div class="pop-sign">
-                    <div class="pop-sign-block">
-                        <div>{{ __('patrol operation plan signature') }}</div>
-                        @if ($plan->prepared_signature)
-                            <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($plan->prepared_signature) }}" alt="" class="pop-sign-img">
-                        @endif
-                        <div class="pop-sign-line"></div>
-                        <div>( {{ $plan->prepared_by_name ?: '................................' }} )</div>
-                        <div>{{ __('patrol operation plan preparer role') }}</div>
-                        <div>{{ __('patrol operation plan date') }}
-                            @if ($plan->prepared_at)
-                                {{ $plan->prepared_at->format('d/m/') }}{{ $plan->prepared_at->year + 543 }}
-                            @else
-                                ....../....../........
-                            @endif
-                        </div>
-                    </div>
-                    <div class="pop-sign-block">
-                        <div>{{ __('patrol operation plan signature') }}</div>
-                        @if ($plan->approved_signature)
-                            <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($plan->approved_signature) }}" alt="" class="pop-sign-img">
-                        @endif
-                        <div class="pop-sign-line"></div>
-                        <div>( {{ $plan->approved_by_name ?: '................................' }} )</div>
-                        <div>{{ __('patrol operation plan approver role') }}</div>
-                        <div>{{ __('patrol operation plan date') }}
-                            @if ($plan->approved_at)
-                                {{ $plan->approved_at->format('d/m/') }}{{ $plan->approved_at->year + 543 }}
-                            @else
-                                ....../....../........
-                            @endif
-                        </div>
-                    </div>
-                </div>
+                @include('partials.standard-signature-block', [
+    'compact' => true,
+    'slots' => [
+        \App\Support\DocumentSignatureSlot::paper(__('patrol operation plan preparer role', [], 'thai'), $plan->prepared_signature, $plan->prepared_by_name, $plan->prepared_at),
+        \App\Support\DocumentSignatureSlot::paper(__('patrol operation plan approver role', [], 'thai'), $plan->approved_signature, $plan->approved_by_name, $plan->approved_at),
+    ],
+])
             </div>
         </div>
     </div>

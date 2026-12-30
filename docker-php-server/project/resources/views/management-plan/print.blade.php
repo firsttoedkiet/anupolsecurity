@@ -13,39 +13,30 @@
 @endsection
 
 @push('script-page')
-    <script>
-        $(document).on('click', '.mp-print-btn', function () {
-            $('.mp-print-action').addClass('d-none');
-            var printContents = document.getElementById('mp-print-root').innerHTML;
-            var originalContents = document.body.innerHTML;
-            document.body.innerHTML = printContents;
-            window.print();
-            document.body.innerHTML = originalContents;
-            $('.mp-print-action').removeClass('d-none');
-        });
-    </script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
+@include('partials.standard-print-styles', ['paperOrientation' => 'landscape'])
     <div class="row">
         <div class="col-sm-12">
-            <div class="d-print-none card mb-3 mp-print-action">
+            <div class="d-print-none card mb-3 mp-print-action d-print-none">
                 <div class="card-body p-3">
                     <ul class="list-inline ms-auto mb-0 d-flex justify-content-end flex-wrap">
                         <li class="list-inline-item me-2">
                             <a href="{{ route('management-plan.show', $record->id) }}" class="avtar avtar-s btn-link-secondary" title="{{ __('Back') }}"><i class="ti ti-arrow-left"></i></a>
                         </li>
                         <li class="list-inline-item">
-                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary mp-print-btn" title="{{ __('Print') }}"><i class="ti ti-printer"></i></a>
+                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary mp-print-btn print" title="{{ __('Print') }}"><i class="ti ti-printer"></i></a>
                         </li>
                     </ul>
                 </div>
             </div>
 
-            <div id="mp-print-root">
+            <div id="document-print" class="anupol-doc">
                 <style>
-                    .mp-doc { font-family: 'Sarabun', 'TH Sarabun New', sans-serif; font-size: 13px; color: #000; }
-                    .mp-title { text-align: center; font-weight: bold; font-size: 16px; margin: 6px 0 10px 0; }
+                    .mp-doc {font-size: 14pt; color: #000; }
+                    .mp-title { text-align: center; font-weight: bold; font-size: 17pt; margin: 6px 0 10px 0; }
                     .mp-box-empty {
                         display: inline-block;
                         width: 20px;
@@ -66,12 +57,11 @@
                     table.mp-matrix { border-collapse: collapse; width: 100%; margin-top: 8px; border: 1px solid #000; }
                     table.mp-matrix th, table.mp-matrix td { border: 1px solid #000; padding: 2px 4px; vertical-align: middle; }
                     table.mp-matrix th.mp-left-h, table.mp-matrix td.mp-left-h { text-align: left !important; }
-                    .mp-plan-cell { background: #ffff00 !important; text-align: center; font-size: 10px; }
-                    .mp-exec-cell { background: #fff !important; text-align: center; font-size: 10px; font-weight: bold; }
+                    .mp-plan-cell { background: #ffff00 !important; text-align: center; font-size: 11pt; }
+                    .mp-exec-cell { background: #fff !important; text-align: center; font-size: 11pt; font-weight: bold; }
                     .mp-exec-plain { background: #fff !important; border: 1px solid #000 !important; }
                     .mp-left { text-align: left !important; }
                     @media print {
-                        @page { size: A4 landscape; margin: 10mm; }
                         body { background: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
                     }
                 </style>
@@ -85,7 +75,7 @@
                     <div class="mp-doc">
                         <div class="mp-title">{{ __('mp_print_title') }}</div>
 
-                        <div class="d-flex justify-content-between align-items-center mb-2" style="font-size: 13px;">
+                        <div class="d-flex justify-content-between align-items-center mb-2" style="font-size: 14pt;">
                             <span>
                                 {!! $record->cat_quality_policy ? '<span class="mp-box-filled"></span>' : '<span class="mp-box-empty"></span>' !!} {{ __('mp_cat_quality_policy') }}
                             </span>

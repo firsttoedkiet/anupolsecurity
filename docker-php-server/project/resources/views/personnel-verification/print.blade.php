@@ -24,7 +24,6 @@
     $dobDay = $dob ? (string) (int) $dob->format('j') : '';
     $dobMonth = $dob ? ($thMonths[(int) $dob->format('n')] ?? '') : '';
     $dobBe = $dob ? (string) ((int) $dob->format('Y') + 543) : '';
-    $sigUrl = $record->applicant_signature_image ? Storage::disk('public')->url($record->applicant_signature_image) : null;
 @endphp
 
 @section('page-title')
@@ -41,42 +40,32 @@
 @endsection
 
 @push('script-page')
-    <script>
-        $(document).on('click', '.pv-print-btn', function () {
-            $('.pv-print-action').addClass('d-none');
-            var printContents = document.getElementById('pv-print-root').innerHTML;
-            var originalContents = document.body.innerHTML;
-            document.body.innerHTML = printContents;
-            window.print();
-            document.body.innerHTML = originalContents;
-            $('.pv-print-action').removeClass('d-none');
-        });
-    </script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
+@include('partials.standard-print-styles')
     <div class="row">
         <div class="col-sm-12">
-            <div class="d-print-none card mb-3 pv-print-action">
+            <div class="d-print-none card mb-3 pv-print-action d-print-none">
                 <div class="card-body p-3">
                     <ul class="list-inline ms-auto mb-0 d-flex justify-content-end flex-wrap">
                         <li class="list-inline-item me-2">
                             <a href="{{ route('personnel-verification.show', $record->id) }}" class="avtar avtar-s btn-link-secondary" title="{{ __('Back') }}"><i class="ti ti-arrow-left"></i></a>
                         </li>
                         <li class="list-inline-item">
-                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary pv-print-btn" title="{{ __('Print') }}"><i class="ti ti-printer"></i></a>
+                            <a href="javascript:void(0);" class="avtar avtar-s btn-link-secondary pv-print-btn print" title="{{ __('Print') }}"><i class="ti ti-printer"></i></a>
                         </li>
                     </ul>
                 </div>
             </div>
 
-            <div id="pv-print-root">
+            <div id="document-print" class="anupol-doc">
                 <style>
                     .pv-doc-wrapper {
-                        font-family: 'Sarabun', 'TH Sarabun New', sans-serif;
-                        font-size: 16px;
+                        font-size: 16pt;
                         color: #000;
-                        line-height: 1.6;
+                        line-height: 1.15;
                     }
                     .pv-doc-wrapper .dotted-ans {
                         border-bottom: 1px dotted #000;
@@ -91,10 +80,6 @@
                         margin-bottom: 0;
                     }
                     @media print {
-                        @page {
-                            size: A4 portrait;
-                            margin: 10mm;
-                        }
                         body {
                             background: #fff !important;
                         }
@@ -215,31 +200,19 @@
                                         ข้าพเจ้ารับรองว่า การให้ข้อมูลเพื่อขอตรวจสอบประวัติอาชญากรรมนั้น เป็นจริงทุกประการ
                                     </div>
 
-                                    <div style="margin-bottom: 32px; padding-left: 60px;">
+                                    <div style="margin-bottom: 12px; padding-left: 60px;">
                                         จึงเรียนมาเพื่อโปรดทราบ
                                     </div>
 
-                                    <table style="width: 100%; border: none;">
-                                        <tr>
-                                            <td style="width: 45%; border: none;"></td>
-                                            <td style="width: 55%; text-align: center; border: none; padding: 0;">
-                                                <div style="margin-bottom: 16px;">ขอแสดงความนับถือ</div>
-                                                <div style="margin-bottom: 8px;">
-                                                    ลงชื่อ 
-                                                    <span class="dotted-ans" style="width: 220px; display: inline-block; position: relative;">
-                                                        @if ($sigUrl)
-                                                            <img src="{{ $sigUrl }}" alt="" style="max-height: 48px; width: auto; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);">
-                                                        @endif
-                                                    </span>
-                                                </div>
-                                                <div>
-                                                    ( <span class="dotted-ans" style="width: 200px; display: inline-block; text-align: center; border-bottom: none;">{{ $record->printed_name }}</span> )
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    </table>
+                                    <div class="text-center" style="width: 50%; margin-left: 50%;">ขอแสดงความนับถือ</div>
+@include('partials.standard-signature-block', [
+    'slots' => [
+        \App\Support\DocumentSignatureSlot::paper('ผู้ขอตรวจสอบประวัติ', $record->applicant_signature_image, $record->printed_name),
+    ],
+    'variant' => 'clean',
+])
 
-                                    <div style="margin-top: 32px; padding-left: 60px;">
+                                    <div style="margin-top: 12px; padding-left: 60px;">
                                         หมายเหตุ : การขอตรวจสอบประวัติอาชญากรรม หากให้ข้อมูลไม่ถูกต้องหรือไม่ครบถ้วน อาจเป็นความผิดตามประมวลกฎหมายอาญา มาตรา ๑๓๗ ฐานแจ้งความอันเป็นเท็จแก่เจ้าพนักงาน
                                     </div>
                                 </td>

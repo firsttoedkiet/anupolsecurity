@@ -124,7 +124,7 @@ class WarehouseSignatureFallbackTest extends TestCase
         $this->post(route('asset-inspection.complete', encrypt($ins->id)))->assertSessionHas('success');
         $this->assertSame('completed', $ins->fresh()->status);
         $this->assertNull($ins->fresh()->inspector_signature);
-        $this->get(route('asset-inspection.print', encrypt($ins->id)))->assertOk()->assertSee('<span class="sig-line">' . $purchaser->name . '</span>', false);
+        $this->get(route('asset-inspection.print', encrypt($ins->id)))->assertOk()->assertSee('<span class="std-sig-text">' . $purchaser->name . '</span>', false);
     }
 
     public function test_buyback_and_delivery_note_slots(): void

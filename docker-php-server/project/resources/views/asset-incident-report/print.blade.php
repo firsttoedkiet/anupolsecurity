@@ -13,25 +13,12 @@
 @endsection
 
 @push('script-page')
-<script>
-    $(document).on('click', '.print', function() {
-        var fileName = '{{ "asset-incident-report-" . ($report->report_date?->format("Y-m-d") ?? "doc") }}';
-        var originalTitle = document.title;
-        document.title = fileName;
-        $('.action').addClass('d-none');
-        var printContents = document.getElementById('document-print').innerHTML;
-        var originalContents = document.body.innerHTML;
-        document.body.innerHTML = printContents;
-        window.print();
-        document.body.innerHTML = originalContents;
-        document.title = originalTitle;
-        $('.action').removeClass('d-none');
-    });
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
-    <div id="document-print">
+@include('partials.standard-print-styles')
+    <div id="document-print" class="anupol-doc" data-filename="{{ "asset-incident-report-" . ($report->report_date?->format("Y-m-d") ?? "doc") }}">
         <div class="print-fit">
         <div class="row">
         <div class="col-sm-12">
@@ -62,16 +49,13 @@
                 $bm = $rd ? \Carbon\Carbon::parse($rd)->locale('th')->translatedFormat('F') : '';
                 $by = $rd ? (string) (\Carbon\Carbon::parse($rd)->year + 543) : '';
                 $related = $report->normalizedRelatedPersons();
-                $sigUrl = $report->reporter_signature_path
-                    ? \Illuminate\Support\Facades\Storage::disk('public')->url($report->reporter_signature_path)
-                    : null;
             @endphp
 
             @include('partials.print-company-letterhead', ['letterheadRowClass' => 'row align-items-start mb-3 pb-3'])
 
             <style>
                 /* เนื้อหาใน card — ไม่รวมหัวกระดาษบริษัท (อยู่นอก .paper-form) */
-                .paper-form { font-family: "Sarabun", sans-serif; color: #000; line-height: 1.55; font-size: 11px; }
+                .paper-form {color: #000; line-height: 1.19; font-size: 12pt; }
                 .paper-row { display: flex; flex-wrap: wrap; align-items: baseline; margin-bottom: 4px; }
                 .paper-label { white-space: nowrap; margin-right: 5px; }
                 .paper-input { 
@@ -85,7 +69,7 @@
                     line-height: 19px;
                 }
                 .paper-input.fixed-sm { flex-grow: 0; text-align: center; }
-                h3.form-title { text-align: center; font-weight: bold; margin-bottom: 14px; margin-top: 8px; font-size: 13px; }
+                h3.form-title { text-align: center; font-weight: bold; margin-bottom: 14px; margin-top: 8px; font-size: 14pt; }
                 .p-check { font-size: 12px; margin-right: 3px; font-weight: normal; vertical-align: text-bottom; }
                 
                 .dotted-lines {
@@ -110,14 +94,12 @@
                     padding-left: 5px;
                     word-break: break-word;
                 }
-                @page { size: A4; margin: 15mm; }
                 @media print {
                     .no-print { display: none !important; }
                     html, body { margin: 0 !important; padding: 0 !important; background: #fff; }
                     .print-fit { transform: scale(1.0); width: 100%; }
                     .card { border: none !important; box-shadow: none !important; margin-bottom: 0 !important; }
                     .card-body { padding: 0 !important; }
-                    .print-page { page-break-inside: avoid !important; }
                 }
             </style>
 
@@ -277,31 +259,13 @@
                         </div>
                     </div>
 
-                    <div class="row mt-4 pt-2 pb-5">
-                        <div class="col-5"></div>
-                        <div class="col-7 text-center">
-                            <p class="mb-2">{{ __('ขอแสดงความนับถือ') }}</p>
-                            <div class="d-flex align-items-end justify-content-center mt-5 mb-2">
-                                <span class="paper-label mb-0">{{ __('ลงชื่อ') }}</span>
-                                <div style="width: 250px; position: relative;" class="mx-2">
-                                    @if ($sigUrl)
-                                        <img src="{{ $sigUrl }}" alt="" style="max-height: 50px; position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); z-index: 1;">
-                                    @endif
-                                    <div style="border-bottom: 1px dotted #000; width: 100%; position: relative; z-index: 0;"></div>
-                                </div>
-                                <span class="paper-label mb-0">{{ __('ผู้บันทึกรายงาน') }}</span>
-                            </div>
-                            <div class="d-flex align-items-end justify-content-center mt-3">
-                                <span class="paper-label mb-0">(</span>
-                                <div style="width: 250px; text-align: center;" class="mx-2">
-                                    <div style="border-bottom: 1px dotted #000; width: 100%; height: 26px; line-height: 20px;">
-                                        {{ $report->reporterNameDisplay() }}
-                                    </div>
-                                </div>
-                                <span class="paper-label mb-0">)</span>
-                            </div>
-                        </div>
-                    </div>
+                    <div class="text-center mt-2" style="width: 50%; margin-left: 50%;">ขอแสดงความนับถือ</div>
+@include('partials.standard-signature-block', [
+    'slots' => [
+        \App\Support\DocumentSignatureSlot::paper('ผู้บันทึกรายงาน', $report->reporter_signature_path, $report->reporterNameDisplay()),
+    ],
+    'variant' => 'clean',
+])
                 </div>
             </div>
         </div>

@@ -13,24 +13,11 @@
 @endsection
 
 @push('script-page')
-<script>
-    $(document).on('click', '.print', function() {
-        var fileName = @json('unit-asset-' . $register->id);
-        var originalTitle = document.title;
-        document.title = fileName;
-        $('.action').addClass('d-none');
-        var printContents = document.getElementById('uar-print').innerHTML;
-        var originalContents = document.body.innerHTML;
-        document.body.innerHTML = printContents;
-        window.print();
-        document.body.innerHTML = originalContents;
-        document.title = originalTitle;
-        $('.action').removeClass('d-none');
-    });
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
+@include('partials.standard-print-styles')
     @php
         use Illuminate\Support\Facades\Storage;
         $uarPrintImages = is_array($register->images) ? $register->images : [];
@@ -39,7 +26,7 @@
         $month = $d ? $d->format('m') : '';
         $beYear = $d ? (string) ((int) $d->format('Y') + 543) : '';
     @endphp
-    <div id="uar-print">
+    <div id="document-print" class="anupol-doc" data-filename="{{ 'unit-asset-' . $register->id }}">
         <div class="row">
             <div class="col-12 mb-2 action d-print-none">
                 <div class="card">
@@ -60,21 +47,20 @@
                     'letterheadRowClass' => 'row align-items-start mb-2 pb-2 print-header',
                 ])
                 <style>
-                    .uar-paper { font-family: "Sarabun", "TH Sarabun New", sans-serif; color: #000; font-size: 12px; line-height: 1.35; }
-                    .uar-paper .doc-title { text-align: center; font-weight: 700; font-size: 18px; margin: 12px 0 16px; }
-                    .uar-meta { margin-bottom: 12px; font-size: 13px; text-align:left;max-width: 100%; }
+                    .uar-paper {color: #000; font-size: 13pt; line-height: 1.1; }
+                    .uar-paper .doc-title { text-align: center; font-weight: 700; font-size: 20pt; margin: 12px 0 16px; }
+                    .uar-meta { margin-bottom: 12px; font-size: 14pt; text-align:left;max-width: 100%; }
                     .uar-meta-row { margin-bottom: 6px; display: flex; flex-wrap: wrap; gap: 6px 24px; align-items: baseline; }
                     .uar-meta-row .lbl { white-space: nowrap; font-weight: 600; }
                     .uar-dots { border-bottom: 1px dotted #000; min-height: 1.2em; flex: 1 1 120px; }
                     .uar-tbl { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 8px; }
                     .uar-tbl th, .uar-tbl td { border: 1px solid #000; padding: 4px 5px; vertical-align: middle; word-break: break-word; }
-                    .uar-tbl thead th { text-align: center; font-weight: 700; font-size: 11px; }
+                    .uar-tbl thead th { text-align: center; font-weight: 700; font-size: 12pt; }
                     .uar-tbl .txt-c { text-align: center; }
                     .uar-photos { margin-top: 14px; page-break-inside: avoid; }
-                    .uar-photos-title { font-weight: 700; font-size: 12px; margin-bottom: 8px; }
+                    .uar-photos-title { font-weight: 700; font-size: 13pt; margin-bottom: 8px; }
                     .uar-photos-grid { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
                     .uar-photos-grid img { max-height: 100px; max-width: 140px; object-fit: contain; border: 1px solid #000; }
-                    @page { size: A4; margin: 10mm; }
                     @media print {
                         html, body { margin: 0 !important; padding: 0 !important; }
                         .action { display: none !important; }

@@ -1,32 +1,30 @@
 @php
     $pdfMode = $pdfMode ?? false;
-    $contractSigSrc = function (?string $path) use ($pdfMode) {
-        if ($path === null || $path === '') {
-            return null;
-        }
-        if (!\Illuminate\Support\Facades\Storage::disk('public')->exists($path)) {
-            return null;
-        }
-        if ($pdfMode) {
-            return 'data:image/png;base64,' . base64_encode(\Illuminate\Support\Facades\Storage::disk('public')->get($path));
-        }
-
-        return \Illuminate\Support\Facades\Storage::disk('public')->url($path);
-    };
 @endphp
+@unless ($pdfMode)
+@include('partials.standard-print-styles')
+<style>
+    /* สัญญาบังคับขึ้นหน้าใหม่เป็นช่วงข้อ ขนาด 15pt ทำให้จำนวนหน้าไม่เพิ่มจากแบบเดิม */
+    .paper-form.anupol-doc { font-size: 15pt; line-height: 1.15; }
+    .paper-form.anupol-doc h3 { font-size: 20pt; }
+    .paper-form.anupol-doc h6 { font-size: 15pt; }
+    .paper-form.anupol-doc p.mb-4 { margin-bottom: 0.5rem !important; }
+    .paper-form.anupol-doc p.mb-3 { margin-bottom: 0.35rem !important; }
+</style>
+@endunless
 @include('partials.print-company-letterhead', [
     'letterheadRowClass' => 'row align-items-start mb-3 pb-3',
     'letterheadPdfMode' => $pdfMode,
 ])
 
 <div class="card bg-white">
-    <div class="card-body p-4 paper-form"
-        @unless ($pdfMode) style="font-family: 'Sarabun', sans-serif; font-size: 14px; line-height: 1.8;" @endunless>
+    <div class="card-body p-4 paper-form anupol-doc"
+        >
         @php $duration = $contractUser->duration; @endphp
         <h3 class="text-center fw-bold mb-3" style="text-decoration: underline;">หนังสือสัญญาจ้างพนักงาน</h3>
-        <p class="text-end mb-2"@unless ($pdfMode) style="font-size: 13px;" @endunless>เขียนที่ บริษัท รักษาความปลอดภัย อนุพล อินเตอร์กรุ๊ป
+        <p class="text-end mb-2">เขียนที่ บริษัท รักษาความปลอดภัย อนุพล อินเตอร์กรุ๊ป
             จำกัด</p>
-        <p class="text-end mb-4"@unless ($pdfMode) style="font-size: 13px;" @endunless>วันที่
+        <p class="text-end mb-4">วันที่
             {{ $contractUser->start_date ? $contractUser->start_date->format('d') : '..............' }} เดือน
             {{ $contractUser->start_date ? $contractUser->start_date->locale('th')->translatedFormat('F') : '................' }}
             พ.ศ.
@@ -171,52 +169,16 @@
                 $employeeSigPath = $employeeSignaturePath
                     ?? app(\App\Services\ContractUserEmployeeSignatureResolverService::class)
                         ->resolveEmployeeSignaturePath($contractUser);
-                $sigE = $contractSigSrc($employeeSigPath);
-                $sigEr = $contractSigSrc($contractUser->employer_signature);
-                $sigW1 = $contractSigSrc($contractUser->witness1_signature);
-                $sigW2 = $contractSigSrc($contractUser->witness2_signature);
             @endphp
-            <div class="row mt-5">
-                <div class="col-6 text-center">
-                    @if ($sigE)
-                        <div class="mb-1"><img src="{{ $sigE }}" alt="" style="max-height: 80px; max-width: 100%;"></div>
-                    @else
-                        <p class="mb-1">ลายมือชื่อ........................................................</p>
-                    @endif
-                    <p class="mb-1">({{ optional($contractUser->user)->name ?? '........................................................' }})</p>
-                    <p class="fw-bold">พนักงาน / ลูกจ้าง</p>
-                </div>
-                <div class="col-6 text-center">
-                    @if ($sigEr)
-                        <div class="mb-1"><img src="{{ $sigEr }}" alt="" style="max-height: 80px; max-width: 100%;"></div>
-                    @else
-                        <p class="mb-1">ลายมือชื่อ........................................................</p>
-                    @endif
-                    <p class="mb-1">({{ $contractUser->employer_signer_name ?? '........................................................' }})</p>
-                    <p class="fw-bold">นายจ้าง / ตัวแทนจ้าง</p>
-                </div>
-            </div>
-
-            <div class="row mt-5 mb-4">
-                <div class="col-6 text-center">
-                    @if ($sigW1)
-                        <div class="mb-1"><img src="{{ $sigW1 }}" alt="" style="max-height: 80px; max-width: 100%;"></div>
-                    @else
-                        <p class="mb-1">ลายมือชื่อ........................................................</p>
-                    @endif
-                    <p class="mb-1">({{ $contractUser->witness1_name ?? '........................................................' }})</p>
-                    <p class="fw-bold">พยาน</p>
-                </div>
-                <div class="col-6 text-center">
-                    @if ($sigW2)
-                        <div class="mb-1"><img src="{{ $sigW2 }}" alt="" style="max-height: 80px; max-width: 100%;"></div>
-                    @else
-                        <p class="mb-1">ลายมือชื่อ........................................................</p>
-                    @endif
-                    <p class="mb-1">({{ $contractUser->witness2_name ?? '........................................................' }})</p>
-                    <p class="fw-bold">พยาน</p>
-                </div>
-            </div>
+@include('partials.standard-signature-block', [
+    'slots' => [
+        \App\Support\DocumentSignatureSlot::paper('พนักงาน / ลูกจ้าง', $employeeSigPath, $contractUser->user?->name, forPdf: $pdfMode),
+        \App\Support\DocumentSignatureSlot::paper('นายจ้าง / ตัวแทนจ้าง', $contractUser->employer_signature, $contractUser->employer_signer_name, forPdf: $pdfMode),
+        \App\Support\DocumentSignatureSlot::paper('พยาน', $contractUser->witness1_signature, $contractUser->witness1_name, forPdf: $pdfMode),
+        \App\Support\DocumentSignatureSlot::paper('พยาน', $contractUser->witness2_signature, $contractUser->witness2_name, forPdf: $pdfMode),
+    ],
+    'variant' => 'clean',
+])
 
             @if ($contractSetting->contract)
                 <div class="mt-3">{!! $contractSetting->contract !!}</div>

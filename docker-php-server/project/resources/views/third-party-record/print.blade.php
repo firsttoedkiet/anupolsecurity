@@ -13,25 +13,12 @@
 @endsection
 
 @push('script-page')
-<script>
-    $(document).on('click', '.print', function() {
-        var fileName = '{{ "third-party-record-" . ($record->record_date?->format("Y-m-d") ?? "record") }}';
-        var originalTitle = document.title;
-        document.title = fileName;
-        $('.action').addClass('d-none');
-        var printContents = document.getElementById('document-print').innerHTML;
-        var originalContents = document.body.innerHTML;
-        document.body.innerHTML = printContents;
-        window.print();
-        document.body.innerHTML = originalContents;
-        document.title = originalTitle;
-        $('.action').removeClass('d-none');
-    });
-</script>
+@include('partials.document-print-script')
 @endpush
 
 @section('content')
-    <div id="document-print">
+@include('partials.standard-print-styles', ['paperOrientation' => 'landscape'])
+    <div id="document-print" class="anupol-doc" data-filename="{{ "third-party-record-" . ($record->record_date?->format("Y-m-d") ?? "record") }}">
         <div class="print-fit">
         <div class="row">
         <div class="col-sm-12">
@@ -72,18 +59,16 @@
             @include('partials.print-company-letterhead')
 
             <style>
-                .paper-form { font-family: "Sarabun", sans-serif; color: #000; line-height: 1.4; font-size: 12px; }
-                .report-table { font-size: 11px; margin-bottom: 6px !important; border-collapse: collapse; width: 100%; border: 1px solid #000; }
+                .paper-form {color: #000; line-height: 1.1; font-size: 13pt; }
+                .report-table { font-size: 12pt; margin-bottom: 6px !important; border-collapse: collapse; width: 100%; border: 1px solid #000; }
                 .report-table th, .report-table td { vertical-align: middle !important; padding: 4px 6px !important; border: 1px solid #000 !important; }
                 .report-table thead th { background: transparent; font-weight: normal; text-align: center; color: #000; }
-                @page { size: A4 landscape; margin: 10mm; }
                 @media print {
                     .no-print { display: none !important; }
                     html, body { margin: 0 !important; padding: 0 !important; }
                     .print-fit { transform: scale(1.0); transform-origin: top left; width: 100%; }
                     .card { border: none !important; box-shadow: none !important; margin-bottom: 0 !important; }
                     .card-body { padding: 0 !important; }
-                    .print-page { page-break-inside: avoid !important; }
                 }
             </style>
 

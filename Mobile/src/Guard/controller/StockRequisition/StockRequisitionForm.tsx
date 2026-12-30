@@ -12,14 +12,13 @@ import {
   Select,
   MenuItem,
   Alert,
-  Chip,
   FormControlLabel,
   InputAdornment,
   Radio,
   RadioGroup,
   useTheme,
 } from "@mui/material";
-import { Add, Delete, HistoryOutlined, Remove, Search } from "@mui/icons-material";
+import { Add, Close, Delete, HistoryOutlined, Remove, Search } from "@mui/icons-material";
 import { useNavigate, useParams } from "react-router-dom";
 import { HttpContext, MainContext } from "@/context/Context";
 import AppLayout from "@/_layout/Applayout";
@@ -314,13 +313,12 @@ const StockRequisitionForm = () => {
     bgcolor: isDark ? "rgba(10,35,66,0.4)" : "white",
     border: "1px solid rgba(44,165,141,0.2)",
   };
-  const filterChipSx = (active: boolean) => ({
-    height: 34,
-    fontWeight: 600,
-    bgcolor: active ? "#1d7a68" : "rgba(44,165,141,0.12)",
-    color: active ? "white" : labelColor,
-    "&:hover, &.MuiChip-clickable:hover": { bgcolor: active ? "#1d7a68" : "rgba(44,165,141,0.2)" },
-  });
+  const swissInk = isDark ? "#F7F7F8" : "#111111";
+  const swissMuted = isDark ? "#9CA3AF" : "#5A606B";
+  const swissHairline = isDark ? "rgba(255,255,255,0.14)" : "#E2E4E9";
+  const swissSurface = isDark ? "#0F1115" : "#FFFFFF";
+  const swissSubtle = isDark ? "#181B21" : "#F7F7F8";
+  const swissAccent = isDark ? "#4D7CFE" : "#002FA7";
 
   if (formDataLoading) {
     return (
@@ -528,58 +526,194 @@ const StockRequisitionForm = () => {
         />
       </Paper>
 
-      <Paper
-        elevation={0}
+      <Box
         sx={{
           width: "100%",
           maxWidth: "100%",
           minWidth: 0,
           boxSizing: "border-box",
-          borderRadius: "16px",
-          p: 2.5,
           mb: 2,
-          bgcolor: isDark ? "rgba(10,35,66,0.4)" : "white",
-          border: "1px solid",
-          borderColor: "rgba(44,165,141,0.2)",
-          boxShadow: isDark ? "none" : "0 4px 20px rgba(10,35,66,0.08)",
+          bgcolor: swissSurface,
+          border: `1px solid ${swissHairline}`,
+          borderTop: `2px solid ${swissInk}`,
         }}
       >
-        <Typography sx={{ fontWeight: 700, fontSize: 15, mb: 1.5, color: labelColor }}>{t("เลือกชุดและอุปกรณ์", "Choose Uniform & Gear")}</Typography>
+        {/* Swiss section header with live tabular item count & cart count */}
+        <Box
+          sx={{
+            px: 2,
+            pt: 2,
+            pb: 1.5,
+            display: "flex",
+            alignItems: "baseline",
+            justifyContent: "space-between",
+            gap: 1,
+            borderBottom: `1px solid ${swissHairline}`,
+          }}
+        >
+          <Typography sx={{ fontWeight: 700, fontSize: 16, letterSpacing: "-0.01em", color: swissInk }}>
+            {t("เลือกชุดและอุปกรณ์", "Choose Uniform & Gear")}
+          </Typography>
+          {warehouseId && (
+            <Typography sx={{ fontSize: 12, fontWeight: 600, color: swissMuted, fontVariantNumeric: "tabular-nums" }}>
+              {String(visibleGroups.length).padStart(2, "0")} {t("รายการ", "items")}
+              {cart.length > 0 ? ` · ${t("เลือกแล้ว", "Selected")} ${cart.reduce((s, l) => s + l.quantity, 0)}` : ""}
+            </Typography>
+          )}
+        </Box>
+
         {!warehouseId ? (
-          <Typography sx={{ fontSize: 14, color: secondaryColor }}>{t("เลือกคลังก่อน แล้วรายการของจะแสดงที่นี่", "Choose a warehouse to see its items")}</Typography>
+          <Typography sx={{ fontSize: 14, color: swissMuted, px: 2, py: 3 }}>
+            {t("เลือกคลังก่อน แล้วรายการของจะแสดงที่นี่", "Choose a warehouse to see its items")}
+          </Typography>
         ) : (
           <>
-            <TextField
-              fullWidth
-              size="small"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t("ค้นหาชื่อหรือรหัส", "Search name or code")}
-              InputProps={{ startAdornment: <InputAdornment position="start"><Search fontSize="small" /></InputAdornment> }}
-              inputProps={{ "aria-label": t("ค้นหาชื่อหรือรหัส", "Search name or code") }}
-              sx={{ mb: 1, ...inputSx }}
-            />
-            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, mb: 1 }}>
-              {([["", t("ทั้งหมด", "All")], ["new", t("มือหนึ่ง", "New")], ["second_hand", t("มือสอง", "Second-hand")]] as const).map(([value, label]) => (
-                <Chip key={value} label={label} clickable aria-pressed={condition === value} onClick={() => setCondition(value)} sx={filterChipSx(condition === value)} />
-              ))}
+            {/* Hairline search bar */}
+            <Box sx={{ px: 2, py: 1.5, borderBottom: `1px solid ${swissHairline}`, bgcolor: swissSubtle }}>
+              <TextField
+                fullWidth
+                size="small"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t("ค้นหาชื่อหรือรหัสสินค้า", "Search item name or code")}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Search sx={{ fontSize: 18, color: swissMuted }} />
+                    </InputAdornment>
+                  ),
+                  endAdornment: search ? (
+                    <InputAdornment position="end">
+                      <IconButton size="small" onClick={() => setSearch("")} aria-label={t("ล้างคำค้นหา", "Clear search")} sx={{ p: 0.25, color: swissMuted }}>
+                        <Close sx={{ fontSize: 16 }} />
+                      </IconButton>
+                    </InputAdornment>
+                  ) : null,
+                }}
+                inputProps={{ "aria-label": t("ค้นหาชื่อหรือรหัส", "Search name or code") }}
+                sx={{
+                  "& .MuiOutlinedInput-root": {
+                    borderRadius: 0,
+                    bgcolor: swissSurface,
+                    fontSize: 14,
+                    "& fieldset": { borderColor: swissHairline },
+                    "&:hover fieldset": { borderColor: swissInk },
+                    "&.Mui-focused fieldset": { borderWidth: "1px", borderColor: swissAccent },
+                  },
+                }}
+              />
             </Box>
+
+            {/* Tier 1: Condition hairline segmented tabs */}
+            <Box
+              role="group"
+              aria-label={t("สภาพสินค้า", "Item condition")}
+              sx={{
+                display: "grid",
+                gridTemplateColumns: "repeat(3, 1fr)",
+                borderBottom: `1px solid ${swissHairline}`,
+              }}
+            >
+              {([["", t("ทั้งหมด", "All")], ["new", t("มือหนึ่ง", "New")], ["second_hand", t("มือสอง", "Second-hand")]] as const).map(([value, label], idx) => {
+                const active = condition === value;
+                return (
+                  <Box
+                    key={value}
+                    component="button"
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setCondition(value)}
+                    sx={{
+                      py: 1.15,
+                      px: 1,
+                      border: "none",
+                      borderRight: idx < 2 ? `1px solid ${swissHairline}` : "none",
+                      borderBottom: active ? `2px solid ${swissAccent}` : "2px solid transparent",
+                      bgcolor: active ? swissSurface : swissSubtle,
+                      color: active ? swissAccent : swissMuted,
+                      fontFamily: "inherit",
+                      fontSize: 13,
+                      fontWeight: active ? 700 : 500,
+                      cursor: "pointer",
+                      transition: "color 0.12s ease, background-color 0.12s ease",
+                      "&:hover": { color: active ? swissAccent : swissInk },
+                    }}
+                  >
+                    {label}
+                  </Box>
+                );
+              })}
+            </Box>
+
+            {/* Tier 2: Category inline typographic tabs */}
             {categories.length > 1 && (
-              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, mb: 1.5 }}>
-                {["", ...categories].map((name) => (
-                  <Chip key={name} label={name || t("ทุกหมวด", "All types")} clickable aria-pressed={category === name} onClick={() => setCategory(name)} sx={filterChipSx(category === name)} />
-                ))}
+              <Box
+                role="group"
+                aria-label={t("หมวดหมู่สินค้า", "Category")}
+                sx={{
+                  display: "flex",
+                  gap: 2,
+                  px: 2,
+                  overflowX: "auto",
+                  borderBottom: `1px solid ${swissHairline}`,
+                  scrollbarWidth: "none",
+                  "&::-webkit-scrollbar": { display: "none" },
+                }}
+              >
+                {["", ...categories].map((name) => {
+                  const active = category === name;
+                  return (
+                    <Box
+                      key={name}
+                      component="button"
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setCategory(name)}
+                      sx={{
+                        py: 1,
+                        px: 0,
+                        border: "none",
+                        borderBottom: active ? `2px solid ${swissInk}` : "2px solid transparent",
+                        bgcolor: "transparent",
+                        color: active ? swissInk : swissMuted,
+                        fontFamily: "inherit",
+                        fontSize: 12.5,
+                        fontWeight: active ? 700 : 500,
+                        whiteSpace: "nowrap",
+                        cursor: "pointer",
+                        flexShrink: 0,
+                        "&:hover": { color: swissInk },
+                      }}
+                    >
+                      {name || t("ทุกหมวด", "All types")}
+                    </Box>
+                  );
+                })}
               </Box>
             )}
-            {visibleGroups.map((group) => (
-              <UniformCatalogCard key={group.group_key} group={group} cart={cart} available={availableFor(group)} onAdd={addToCart} t={t} />
-            ))}
-            {visibleGroups.length === 0 && (
-              <Typography sx={{ fontSize: 14, py: 2, textAlign: "center", color: secondaryColor }}>{t("ไม่พบของที่เบิกได้", "No items found")}</Typography>
-            )}
+
+            {/* Ruled catalog rows */}
+            <Box>
+              {visibleGroups.map((group, idx) => (
+                <UniformCatalogCard
+                  key={group.group_key}
+                  group={group}
+                  index={idx}
+                  cart={cart}
+                  available={availableFor(group)}
+                  onAdd={addToCart}
+                  t={t}
+                />
+              ))}
+              {visibleGroups.length === 0 && (
+                <Typography sx={{ fontSize: 14, py: 4, textAlign: "center", color: swissMuted }}>
+                  {t("ไม่พบของที่เบิกได้", "No items found")}
+                </Typography>
+              )}
+            </Box>
           </>
         )}
-      </Paper>
+      </Box>
 
       {cart.length > 0 && (
         <Paper elevation={0} sx={cardSx}>

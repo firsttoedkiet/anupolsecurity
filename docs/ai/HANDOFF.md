@@ -4,6 +4,20 @@
 
 ## รายการล่าสุด
 
+### 2026-12-30 — ปรับ UX/UI ส่วนเลือกชุดและอุปกรณ์บนมือถือ (Feedback #26)
+
+- **สถานะ** แก้ในเครื่องที่สาขา `development` ยังไม่ commit และยังไม่ขึ้น Dev ไม่มี migration Production ไม่ได้แตะ
+- **ที่แก้** ปรับส่วน "เลือกชุดและอุปกรณ์" ใน [StockRequisitionForm.tsx](../../Mobile/src/Guard/controller/StockRequisition/StockRequisitionForm.tsx), [UniformCatalogCard.tsx](../../Mobile/src/Guard/controller/StockRequisition/UniformCatalogCard.tsx) และ [ItemThumbnail.tsx](../../Mobile/src/Guard/controller/StockRequisition/ItemThumbnail.tsx) ลดการ์ดซ้อนการ์ดและปุ่มทรงแคปซูลซ้ำซ้อน เปลี่ยนเป็นรายการคั่นด้วยเส้น 1px แถบกรองสภาพแบบ Segmented Tab แถบหมวดหมู่แบบเลื่อนแนวนอน ตารางเลือกไซซ์แบบกริด 5 คอลัมน์พร้อมยอดในตะกร้า และซ่อนแถวปุ่มขนาดใหญ่จนกว่าจะเลือกไซซ์ (สินค้าไซซ์เดียวแสดงไซซ์ในบรรทัดข้อมูลและกดเพิ่มได้ทันที)
+- **การตรวจสอบ** `npm run build` ใน `Mobile` ผ่าน (`built in 14.61s`) ยังไม่ได้เปิดดูบน Dev และยังไม่ได้ rebuild image ฝั่งมือถือ
+
+### 2026-12-30 — ลิงก์ `/mobile` บน Dev ไม่หลุดพอร์ต
+
+- **สถานะ** แก้บน Dev แล้ว ไม่มีโค้ดในแอปเปลี่ยน
+- **สาเหตุ** nginx ของ Dev เปลี่ยนทาง `/mobile` ไป `/mobile/` ด้วย URL เต็มตามพอร์ตใน container พอร์ต 8080 จึงหาย และผู้ใช้หลุดไปเว็บอื่นบนเครื่องเดียวกัน
+- **ที่แก้** เพิ่ม `absolute_redirect off;` ใน `location = /mobile` ของ `docker-nginx/nginx.conf` บนเครื่อง Dev ไฟล์นี้ต่างจากไฟล์ชื่อเดียวกันใน repo จึงห้ามคัดลอกทับ ไฟล์เดิมอยู่ที่ `/root/backups/dev-nginx-mobile-redirect-20261230`
+- **ผลตรวจ** `/mobile` เปลี่ยนทางไป `/mobile/` บนพอร์ต 8080 และเปิดแอปได้ บัญชีทดสอบล็อกอินผ่านหน้าจอได้ 9 จาก 11 บัญชี
+- **ต้องรู้** บทบาท Marketing Manager และ Document Viewer ไม่อยู่ใน [รายชื่อบทบาทของแอป](../../Mobile/src/Employee/employeePortalRoles.ts) ล็อกอินแล้วเด้งกลับโดยไม่มีข้อความ เว็บที่ไม่ใช่ Dev ยังไม่ได้ตรวจหรือแก้
+
 ### 2026-12-30 — ใบเบิกแยกประเภท อุปกรณ์ตามสัญญา การ์ดเลือกไซซ์ เพดานหักเงิน และแจ้ง HR (Feedback #24–#28)
 
 - **สถานะ** ส่วนเว็บ API และหน้ามือถือ `/mobile` ขึ้น Dev แล้วที่ `ab0a2e31` สำรองไว้ที่ `/root/backups/dev-pre-ab0a2e31` ไฟล์ตรงกับ commit ทั้ง 79 ไฟล์ และ log ไม่มี error ใหม่ หน้ามือถือ build ใหม่ด้วย `docker compose build mobile-dev` แล้ว `docker compose up -d --no-deps mobile-dev` ไม่ต้องคัดลอก assets เพราะ nginx ของ Dev ส่ง `/mobile/` ไปที่ container โดยตรงแล้ว ย้อนกลับได้จาก image `anupolsecurity-dev-mobile-dev:pre-ab0a2e31` เปิดหน้าเบิกบน Dev ด้วยบัญชีสายตรวจทดสอบแล้ว การ์ดและไซซ์แสดงถูกต้อง ยังไม่ได้ส่งใบจริง บน Dev เพิ่มเฉพาะสิทธิ์ใหม่สองตัว ไม่ได้รัน seeder ทั้งไฟล์ และยังไม่ได้ปรับยอดเก่า 19 รอบรับเข้าเพดาน มี migration ห้าไฟล์ `2026_12_31_100100` ถึง `2026_12_31_100500` ต้องรันก่อนใช้โค้ดใหม่ แล้วรัน `WarehousePermissionSeeder` แอปมือถือต้อง build และขึ้นพร้อมกัน เพราะหน้าเบิกใช้ข้อมูลชุดใหม่จาก `stock-requisition/form-data`

@@ -153,6 +153,10 @@
                             <div class="wh-kv-value">{{ $stockCount->warehouse?->name ?? '-' }}</div>
                         </div>
                         <div class="wh-kv-item">
+                            <div class="wh-kv-label">{{ __('รอบการตรวจนับ') }}</div>
+                            <div class="wh-kv-value">{{ $stockCount->cycle_label ?? $stockCount->cycleTypeLabel() }}</div>
+                        </div>
+                        <div class="wh-kv-item">
                             <div class="wh-kv-label">{{ __('วันที่นับ') }}</div>
                             <div class="wh-kv-value wh-num">{{ btDate($stockCount->count_date, 'd/m/Y') ?? '-' }}</div>
                         </div>
@@ -169,6 +173,10 @@
                         <div class="wh-kv-item">
                             <div class="wh-kv-label">{{ __('ผู้ตรวจนับ') }}</div>
                             <div class="wh-kv-value">{{ $stockCount->counter?->name ?? '-' }}</div>
+                        </div>
+                        <div class="wh-kv-item">
+                            <div class="wh-kv-label">{{ __('ผู้ร่วมตรวจนับ') }}</div>
+                            <div class="wh-kv-value">{{ $stockCount->coCounters->pluck('name')->implode(', ') ?: '-' }}</div>
                         </div>
                         <div class="wh-kv-item">
                             <div class="wh-kv-label">{{ __('ผู้ยืนยันระดับ 2') }}</div>
@@ -225,8 +233,7 @@
                     @endif
 
                     @php
-                        // ก่อนส่งผลนับต้องไม่บอกว่ารายการใดมีผลต่าง เพราะเป็นการนับแบบไม่เห็นยอดระบบ
-                        $showCountResult = in_array($stockCount->status, ['counted', 'verified_pending_approval', 'on_hold', 'verified'], true);
+                        $showCountResult = $stockCount->showsCountResult();
                         $unexplainedCount = $varianceItems->filter(fn ($it) => empty($it->adjustment_reason))->count();
                         $countFilters = ['all' => [__('ทั้งหมด'), $stockCount->items->count()]];
                         if ($showCountResult) {
@@ -504,6 +511,9 @@
                     @endif
                 </div>
             </div>
+        </div>
+        <div class="col-12">
+            @include('stock-count._history')
         </div>
     </div>
 

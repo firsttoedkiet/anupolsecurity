@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasRunningNumber;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 
 class StockCount extends Model
@@ -14,6 +15,8 @@ class StockCount extends Model
     protected $fillable = [
         'parent_id',
         'count_no',
+        'cycle_type',
+        'cycle_label',
         'accounting_ref',
         'accounting_recorded_by',
         'accounting_recorded_at',
@@ -74,6 +77,62 @@ class StockCount extends Model
         'rejected' => 'ไม่อนุมัติ (ให้นับใหม่)',
         'cancelled' => 'ยกเลิก',
     ];
+
+    public static $cycleTypes = [
+        'monthly' => 'ประจำเดือน',
+        'quarterly' => 'รายไตรมาส',
+        'annual' => 'ประจำปี',
+        'spot_check' => 'สุ่มตรวจ',
+        'ad_hoc' => 'ตรวจนับพิเศษ',
+    ];
+
+    /** ชื่อรอบที่ใช้เมื่อผู้ใช้ไม่ได้ตั้งเอง */
+    public static function defaultCycleLabel(string $cycleType, Carbon $date): string
+    {
+        return match ($cycleType) {
+            'quarterly' => 'ไตรมาส ' . $date->quarter . '/' . btDate($date, 'Y'),
+            'annual' => 'ประจำปี ' . btDate($date, 'Y'),
+            'spot_check' => 'สุ่มตรวจ ' . btDate($date),
+            'ad_hoc' => 'ตรวจนับพิเศษ ' . btDate($date),
+            default => 'ประจำเดือน ' . btDate($date, 'm/Y'),
+        };
+    }
+
+    public function cycleTypeLabel(): string
+    {
+        return __(self::$cycleTypes[$this->cycle_type] ?? '-');
+    }
+
+    public function coCounters()
+    {
+        return $this->belongsToMany(User::class, 'stock_count_co_counters')->withTimestamps()->orderBy('users.name');
+    }
+
+    public function histories()
+    {
+        return $this->hasMany(StockCountHistory::class)->orderByDesc('occurred_at')->orderByDesc('id');
+    }
+
+    /** ก่อนส่งผลนับต้องไม่บอกยอดระบบหรือผลต่าง เพราะเป็นการนับแบบไม่เห็นยอดระบบ */
+    public function showsCountResult(): bool
+    {
+        return in_array($this->status, ['counted', 'verified_pending_approval', 'on_hold', 'verified'], true);
+    }
+
+    /** ผลนับรายสินค้า ณ ตอนนี้ สำหรับเก็บในประวัติ */
+    public function itemsSnapshot(): array
+    {
+        return $this->items->map(fn (StockCountItem $item) => [
+            'stock_item_id' => (int) $item->stock_item_id,
+            'equipment_code' => $item->stockItem?->equipment_code,
+            'item_name' => $item->stockItem?->documentName(),
+            'system_qty' => (int) $item->system_qty,
+            'counted_qty' => $item->counted_qty === null ? null : (int) $item->counted_qty,
+            'diff_qty' => (int) $item->diff_qty,
+            'item_condition' => $item->item_condition,
+            'adjustment_reason' => $item->adjustment_reason,
+        ])->values()->all();
+    }
 
     public function warehouse()
     {

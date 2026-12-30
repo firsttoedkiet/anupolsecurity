@@ -117,7 +117,7 @@ class WarehouseWave1Test extends TestCase
         $vendorController = file_get_contents(app_path('Http/Controllers/VendorController.php'));
         $this->assertStringContainsString('public function itemPrice(', $vendorController);
         $this->assertStringContainsString('public function comparePrices(', $vendorController);
-        $this->assertStringContainsString("where('purchase_orders.status', 'submitted')", $vendorController);
+        $this->assertStringContainsString("whereIn('status', ['submitted', 'closed'])", file_get_contents(app_path('Services/Warehouse/VendorPriceComparisonService.php')));
 
         $stockControl = file_get_contents(app_path('Http/Controllers/StockControlController.php'));
         $this->assertStringContainsString('exportExcel', $stockControl);

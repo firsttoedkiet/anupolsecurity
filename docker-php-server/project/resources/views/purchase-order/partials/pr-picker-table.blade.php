@@ -39,7 +39,7 @@
                         <td>
                             <div class="d-flex flex-wrap gap-1">
                                 @include('purchase-order.partials.pr-preview-button', ['previewPr' => $pr])
-                                <a href="{{ route('purchase-order.create', ['from_pr' => encrypt($pr->id)]) }}" class="btn btn-sm btn-secondary text-nowrap">
+                                <a href="{{ route('purchase-order.create', array_filter(['from_pr' => encrypt($pr->id), 'vendor_id' => (int) request('vendor_id')])) }}" class="btn btn-sm btn-secondary text-nowrap">
                                     <i class="ti ti-file-plus align-text-bottom"></i>
                                     {{ __('สร้าง PO') }}
                                 </a>

@@ -440,6 +440,7 @@ Route::group(
         Route::get('uniform-return/request', [\App\Http\Controllers\UniformReturnController::class, 'requestForm'])->name('uniform-return.request');
         Route::post('uniform-return/request', [\App\Http\Controllers\UniformReturnController::class, 'submitRequest'])->name('uniform-return.request-submit');
         Route::resource('uniform-return', \App\Http\Controllers\UniformReturnController::class)->only(['index', 'create', 'store', 'show']);
+        Route::get('stock-count/export-history', [\App\Http\Controllers\StockCountController::class, 'exportHistory'])->name('stock-count.export-history');
         Route::get('stock-count/{id}/count', [\App\Http\Controllers\StockCountController::class, 'countForm'])->name('stock-count.count-form');
         Route::post('stock-count/{id}/count', [\App\Http\Controllers\StockCountController::class, 'count'])->name('stock-count.count');
         Route::post('stock-count/{id}/verify', [\App\Http\Controllers\StockCountController::class, 'verify'])->name('stock-count.verify');
@@ -489,6 +490,10 @@ Route::group(
         Route::post('asset-transfer/{id}/resolve-exception', [\App\Http\Controllers\WarehouseE2eController::class, 'resolveAssetTransferException'])->name('asset-transfer.resolve-exception');
         Route::resource('stock-count', \App\Http\Controllers\StockCountController::class)->only(['index', 'create', 'store', 'show']);
         Route::get('vendors/{vendor}/item-price/{stockItem}', [\App\Http\Controllers\VendorController::class, 'itemPrice'])->name('vendor.item-price');
+        Route::get('vendor/price-comparison', [\App\Http\Controllers\VendorController::class, 'priceComparisonPage'])->name('vendor.price-comparison');
+        Route::get('vendor/price-comparison/{stockItem}/data', [\App\Http\Controllers\VendorController::class, 'priceComparisonData'])->name('vendor.price-comparison.data');
+        Route::post('vendor/item-prices', [\App\Http\Controllers\VendorController::class, 'storeItemPrice'])->name('vendor.item-price.store');
+        Route::delete('vendor/item-prices/{vendorItemPrice}', [\App\Http\Controllers\VendorController::class, 'destroyItemPrice'])->name('vendor.item-price.destroy');
         Route::resource('vendor', \App\Http\Controllers\VendorController::class);
         Route::post('stock/quick-store', [StockController::class, 'quickStore'])->name('stock.quick-store');
         Route::resource('stock', StockController::class);
@@ -548,6 +553,7 @@ Route::group(
         Route::get('goods-receipt/create-from-po', [\App\Http\Controllers\GoodsReceiptController::class, 'createFromPo'])->name('goods-receipt.create-from-po');
         Route::post('goods-receipt/{id}/confirm', [\App\Http\Controllers\GoodsReceiptController::class, 'confirm'])->name('goods-receipt.confirm');
         Route::post('goods-receipt/{id}/3way-match', [\App\Http\Controllers\WarehouseE2eController::class, 'verifyThreeWayMatch'])->name('goods-receipt.3way-match');
+        Route::post('goods-receipt/{id}/3way-send-to-vendor', [\App\Http\Controllers\WarehouseE2eController::class, 'sendThreeWayInvoiceToVendor'])->name('goods-receipt.3way-send-to-vendor');
         Route::post('goods-receipt/{id}/3way-resubmit', [\App\Http\Controllers\WarehouseE2eController::class, 'resubmitThreeWayInvoice'])->name('goods-receipt.3way-resubmit');
         Route::post('goods-receipt/{id}/record-ap', [\App\Http\Controllers\WarehouseE2eController::class, 'recordAp'])->name('goods-receipt.record-ap');
         Route::post('goods-receipt/{id}/confirm-payment', [\App\Http\Controllers\WarehouseE2eController::class, 'confirmPayment'])->name('goods-receipt.confirm-payment');

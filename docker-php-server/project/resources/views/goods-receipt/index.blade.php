@@ -21,6 +21,12 @@
                         <div class="col-12 col-lg-auto">
                             <div class="wh-toolbar">
                                 {{ Form::open(['method' => 'GET', 'url' => route('goods-receipt.index'), 'class' => 'wh-filter-form']) }}
+                                @if (request('filter') === 'billing_issues')
+                                    <input type="hidden" name="filter" value="billing_issues">
+                                @endif
+                                <div class="wh-select-wrap" style="--wh-select-w: 230px;">
+                                    {{ Form::select('vendor_return_status', ['' => __('สถานะใบวางบิลทั้งหมด')] + array_map('__', \App\Models\GoodsReceipt::$vendorReturnStatuses), request('vendor_return_status'), ['class' => 'form-control form-select form-select-sm basic-select', 'aria-label' => __('สถานะใบวางบิล')]) }}
+                                </div>
                                 <div class="wh-select-wrap" style="--wh-select-w: 190px;">
                                     {{ Form::select('status', ['' => __('ทั้งหมด')] + \App\Models\GoodsReceipt::$statuses, request('status'), ['class' => 'form-control form-select form-select-sm basic-select']) }}
                                 </div>
@@ -43,6 +49,11 @@
                     </div>
                 </div>
                 <div class="card-body pt-0">
+                    @php $onBillingTab = request('filter') === 'billing_issues'; @endphp
+                    <ul class="nav nav-tabs mb-3">
+                        <li class="nav-item"><a class="nav-link {{ $onBillingTab ? '' : 'active' }}" href="{{ route('goods-receipt.index') }}">{{ __('ใบรับของทั้งหมด') }}</a></li>
+                        <li class="nav-item"><a class="nav-link {{ $onBillingTab ? 'active' : '' }}" href="{{ route('goods-receipt.index', ['filter' => 'billing_issues']) }}">{{ __('ใบวางบิลมีปัญหา / ส่งกลับผู้ขาย') }} ({{ $billingIssueCount }})</a></li>
+                    </ul>
                     <div class="table-responsive">
                         <table class="table table-hover">
                             <thead>
@@ -53,6 +64,7 @@
                                     <th>{{ __('ผู้รับ') }}</th>
                                     <th>{{ __('จำนวนรายการ') }}</th>
                                     <th>{{ __('สถานะ') }}</th>
+                                    <th>{{ __('สถานะใบวางบิล') }}</th>
                                     <th>{{ __('Action') }}</th>
                                 </tr>
                             </thead>
@@ -70,6 +82,7 @@
                                             @endphp
                                             <span class="badge bg-{{ $grBadge }}">{{ __(\App\Models\GoodsReceipt::$statuses[$gr->status] ?? $gr->status) }}</span>
                                         </td>
+                                        <td>@include('goods-receipt.partials.vendor-return-badge')</td>
                                         <td>
                                             <a href="{{ route('goods-receipt.show', encrypt($gr->id)) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('View') }}"><i data-feather="eye"></i></a>
                                             @if ($gr->status === 'draft' && Gate::check('edit goods receipt'))
@@ -82,7 +95,7 @@
                                         </td>
                                     </tr>
                                 @empty
-                                    <tr><td colspan="7" class="text-center py-4">{{ __('ไม่พบข้อมูล') }}</td></tr>
+                                    <tr><td colspan="8" class="text-center py-4">{{ __('ไม่พบข้อมูล') }}</td></tr>
                                 @endforelse
                             </tbody>
                         </table>

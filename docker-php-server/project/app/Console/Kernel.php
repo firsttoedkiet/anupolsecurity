@@ -23,6 +23,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('warehouse:check-low-stock')->dailyAt('07:30');
         $schedule->command('warehouse:check-emergency-po')->dailyAt('08:00');
         $schedule->command('warehouse:remind-stock-count')->dailyAt('08:00');
+        $schedule->command('warehouse:check-overdue-vendor-invoices')->dailyAt('08:00');
     }
 
     /**

@@ -37,9 +37,19 @@ class GoodsReceiptController extends Controller
             if ($request->filled('status')) {
                 $query->where('status', $request->status);
             }
+            foreach (['three_way_match_status' => GoodsReceipt::$threeWayMatchStatuses, 'vendor_return_status' => GoodsReceipt::$vendorReturnStatuses] as $column => $options) {
+                if (isset($options[(string) $request->input($column)])) {
+                    $query->where($column, $request->input($column));
+                }
+            }
+            $billingIssues = fn ($q) => $q->where(fn ($issue) => $issue->where('three_way_match_status', 'on_hold')->orWhere('vendor_return_status', 'vendor_revised'));
+            $billingIssueCount = $billingIssues(GoodsReceipt::where('parent_id', parentId()))->count();
+            if ($request->input('filter') === 'billing_issues') {
+                $billingIssues($query);
+            }
             $goodsReceipts = $query->orderBy('created_at', 'desc')->paginate(20);
 
-            return view('goods-receipt.index', compact('goodsReceipts'));
+            return view('goods-receipt.index', compact('goodsReceipts', 'billingIssueCount'));
         }
 
         return redirect()->back()->with('error', __('Permission Denied.'));
@@ -197,7 +207,7 @@ class GoodsReceiptController extends Controller
             }
         }
         $gr->save();
-        $gr->replaceVendorInvoice($request->file('vendor_invoice_attachment'));
+        $gr->replaceVendorInvoice($request->file('vendor_invoice_attachment'), preserveOld: false);
 
         $hasOrderedQtyCol = Schema::hasColumn('goods_receipt_items', 'ordered_qty');
         $hasBackorderQtyCol = Schema::hasColumn('goods_receipt_items', 'backorder_qty');
@@ -268,7 +278,7 @@ class GoodsReceiptController extends Controller
     {
         if ($this->canViewGoodsReceipt(\Auth::user())) {
             $id = is_numeric($id) ? (int) $id : (int) decrypt($id);
-            $gr = GoodsReceipt::with(['items.purchaseOrderItem', 'purchaseOrder.items', 'warehouse', 'receivedByUser', 'verifier', 'parentReceipt'])
+            $gr = GoodsReceipt::with(['items.purchaseOrderItem', 'purchaseOrder.items', 'warehouse', 'receivedByUser', 'verifier', 'parentReceipt', 'invoiceRevisions.actor', 'sentToVendorBy'])
                 ->where('parent_id', parentId())
                 ->findOrFail($id);
 
@@ -417,7 +427,7 @@ class GoodsReceiptController extends Controller
             }
         }
         $gr->save();
-        $gr->replaceVendorInvoice($request->file('vendor_invoice_attachment'));
+        $gr->replaceVendorInvoice($request->file('vendor_invoice_attachment'), preserveOld: false);
 
         $hasOrderedQtyCol = Schema::hasColumn('goods_receipt_items', 'ordered_qty');
         $hasBackorderQtyCol = Schema::hasColumn('goods_receipt_items', 'backorder_qty');

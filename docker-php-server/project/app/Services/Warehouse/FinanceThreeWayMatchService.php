@@ -3,6 +3,7 @@
 namespace App\Services\Warehouse;
 
 use App\Models\GoodsReceipt;
+use App\Models\GoodsReceiptInvoiceRevision;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -108,11 +109,11 @@ class FinanceThreeWayMatchService
     /**
      * Perform 3-Way Match verification (PO vs GR Accepted Amount vs Vendor Invoice).
      *
-     * @param  array{invoice_no: string, invoice_amount: float|int|string, action?: string, hold_reason?: ?string, finance_notes?: ?string}  $data
+     * @param  array{invoice_no: string, invoice_amount: float|int|string, action?: string, hold_reason?: ?string, discrepancy_type?: ?string, missing_documents?: ?array, finance_notes?: ?string}  $data
      */
-    public function verifyMatch(GoodsReceipt $gr, array $data, int $userId): GoodsReceipt
+    public function verifyMatch(GoodsReceipt $gr, array $data, int $userId, ?UploadedFile $invoiceFile = null): GoodsReceipt
     {
-        return DB::transaction(function () use ($gr, $data, $userId) {
+        return DB::transaction(function () use ($gr, $data, $userId, $invoiceFile) {
             $lockedGr = GoodsReceipt::with(['items.purchaseOrderItem', 'purchaseOrder'])
                 ->lockForUpdate()
                 ->findOrFail($gr->id);
@@ -158,8 +159,16 @@ class FinanceThreeWayMatchService
                         'accepted' => number_format($acceptedAmount, 2),
                     ]);
                 }
+                // กดยืนยันแต่ยอดไม่ตรง ระบบพักจ่ายให้ จึงถือเป็นสาเหตุยอดเงินเมื่อไม่ได้เลือกไว้
+                $type = ($data['discrepancy_type'] ?? null) ?: ($isMismatch ? 'wrong_amount' : 'other');
                 $lockedGr->three_way_match_status = 'on_hold';
                 $lockedGr->hold_reason = $reason;
+                $lockedGr->invoice_discrepancy_type = $type;
+                $lockedGr->missing_documents = $type === 'incomplete_documents' ? array_values($data['missing_documents'] ?? []) : null;
+                $lockedGr->vendor_return_status = 'pending_purchasing';
+                $lockedGr->sent_to_vendor_at = null;
+                $lockedGr->sent_to_vendor_by = null;
+                $lockedGr->vendor_response_due_at = null;
                 $lockedGr->items_checked_by = null;
                 $lockedGr->items_checked_at = null;
             } else {
@@ -168,14 +177,20 @@ class FinanceThreeWayMatchService
                     throw new InvalidArgumentException(__('กรุณาตรวจรายการและจำนวน แล้วติ๊กยืนยันก่อน'));
                 }
                 $lockedGr->three_way_match_status = 'matched';
+                $lockedGr->vendor_return_status = 'resolved';
+                $lockedGr->invoice_discrepancy_type = null;
+                $lockedGr->missing_documents = null;
                 $lockedGr->hold_reason = null;
                 $lockedGr->items_checked_by = $userId;
                 $lockedGr->items_checked_at = now();
             }
 
             $lockedGr->save();
+            $lockedGr->replaceVendorInvoice($invoiceFile);
+            $held = $lockedGr->three_way_match_status === 'on_hold';
+            $this->logRevision($lockedGr, $held ? 'rejected_by_finance' : 'matched', $held ? $lockedGr->hold_reason : ($data['finance_notes'] ?? null), $userId);
 
-            if ($lockedGr->three_way_match_status === 'on_hold') {
+            if ($held) {
                 $this->notify($lockedGr, ['create purchase order'], 'เอกสารไม่ตรง พักจ่าย', 'พักจ่ายเงิน เหตุผล: ' . $lockedGr->hold_reason . ' กรุณาประสานผู้ขายแก้ใบแจ้งหนี้');
             }
 
@@ -208,9 +223,9 @@ class FinanceThreeWayMatchService
      *
      * @param  array{invoice_no: string, invoice_amount: float|int|string, finance_notes?: ?string}  $data
      */
-    public function resubmitInvoice(GoodsReceipt $gr, array $data, int $userId): GoodsReceipt
+    public function resubmitInvoice(GoodsReceipt $gr, array $data, int $userId, ?UploadedFile $invoiceFile = null): GoodsReceipt
     {
-        return DB::transaction(function () use ($gr, $data) {
+        return DB::transaction(function () use ($gr, $data, $userId, $invoiceFile) {
             $lockedGr = GoodsReceipt::lockForUpdate()->findOrFail($gr->id);
 
             if ($lockedGr->three_way_match_status !== 'on_hold') {
@@ -229,6 +244,8 @@ class FinanceThreeWayMatchService
             $lockedGr->invoice_no = $invoiceNo;
             $lockedGr->invoice_amount = round((float) $data['invoice_amount'], 2);
             $lockedGr->three_way_match_status = 'pending';
+            $lockedGr->vendor_return_status = 'vendor_revised';
+            $lockedGr->invoice_revision_count = (int) $lockedGr->invoice_revision_count + 1;
             $lockedGr->hold_reason = null;
             $lockedGr->items_checked_by = null;
             $lockedGr->items_checked_at = null;
@@ -236,10 +253,59 @@ class FinanceThreeWayMatchService
                 $lockedGr->finance_notes = $data['finance_notes'];
             }
             $lockedGr->save();
+            $lockedGr->replaceVendorInvoice($invoiceFile);
+            $this->logRevision($lockedGr, 'resubmitted', $data['finance_notes'] ?? null, $userId);
             $this->notify($lockedGr, ['verify 3way match'], 'ใบแจ้งหนี้แก้ไขแล้วรอตรวจ', 'ส่งใบแจ้งหนี้ ' . $invoiceNo . ' ฉบับแก้ไขแล้ว กรุณาตรวจเอกสารอีกครั้ง');
 
             return $lockedGr->fresh(['purchaseOrder', 'items.purchaseOrderItem', 'verifier']);
         });
+    }
+
+    /**
+     * จัดซื้อบันทึกว่าส่งใบวางบิลกลับให้ผู้ขายแก้แล้ว บันทึกซ้ำได้เมื่อเลื่อนวันนัด
+     *
+     * @param  array{contact_note: string, vendor_response_due_at?: ?string}  $data
+     */
+    public function markSentToVendor(GoodsReceipt $gr, array $data, int $userId): GoodsReceipt
+    {
+        return DB::transaction(function () use ($gr, $data, $userId) {
+            $lockedGr = GoodsReceipt::lockForUpdate()->findOrFail($gr->id);
+            if ($lockedGr->three_way_match_status !== 'on_hold') {
+                throw new InvalidArgumentException(__('ส่งกลับผู้ขายได้เฉพาะใบที่พักการจ่ายอยู่'));
+            }
+
+            $lockedGr->vendor_return_status = 'sent_to_vendor';
+            // เลื่อนวันนัดในรอบเดิม ให้นับวันรอจากวันที่ส่งครั้งแรก
+            $lockedGr->sent_to_vendor_at ??= now();
+            $lockedGr->sent_to_vendor_by = $userId;
+            $lockedGr->vendor_response_due_at = $data['vendor_response_due_at'] ?? null;
+            $lockedGr->save();
+            $this->logRevision($lockedGr, 'sent_to_vendor', $data['contact_note'], $userId);
+            $due = $lockedGr->vendor_response_due_at ? ' นัดรับฉบับแก้ไข ' . btDate($lockedGr->vendor_response_due_at) : '';
+            $this->notify($lockedGr, ['verify 3way match'], 'ส่งใบวางบิลกลับผู้ขายแล้ว', 'จัดซื้อส่งใบแจ้งหนี้ ' . $lockedGr->invoice_no . ' กลับให้ผู้ขายแก้ไขแล้ว' . $due);
+
+            return $lockedGr;
+        });
+    }
+
+    private function logRevision(GoodsReceipt $gr, string $action, ?string $reason, int $userId): void
+    {
+        $rejected = $action === 'rejected_by_finance';
+        GoodsReceiptInvoiceRevision::create([
+            'parent_id' => $gr->parent_id,
+            'goods_receipt_id' => $gr->id,
+            'revision_no' => (int) $gr->invoice_revision_count + 1,
+            'action' => $action,
+            'discrepancy_type' => $rejected ? $gr->invoice_discrepancy_type : null,
+            'missing_documents' => $rejected ? $gr->missing_documents : null,
+            'invoice_no' => $gr->invoice_no,
+            'invoice_amount' => $gr->invoice_amount,
+            'attachment_path' => $gr->vendor_invoice_attachment,
+            'reason' => $reason,
+            'vendor_response_due_at' => $action === 'sent_to_vendor' ? $gr->vendor_response_due_at : null,
+            'acted_by' => $userId,
+            'acted_at' => now(),
+        ]);
     }
 
     /** @param list<string> $permissions */

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\StockCount;
+use App\Models\StockCountHistory;
 use App\Models\StockCountItem;
 use App\Models\StockItem;
 use App\Models\StockRequisition;
@@ -59,10 +60,13 @@ class StockCountService
     /**
      * Create a new StockCount snapshot for all items in the warehouse.
      */
-    public function createCount(int $warehouseId, ?string $countDate, ?int $warehouseKeeperId, int $parentId, int $createdBy, bool $freezeStockMovements = false, array $stockItemIds = [], ?Carbon $cutoffAt = null): StockCount
+    public function createCount(int $warehouseId, ?string $countDate, ?int $warehouseKeeperId, int $parentId, int $createdBy, bool $freezeStockMovements = false, array $stockItemIds = [], ?Carbon $cutoffAt = null, ?string $cycleType = 'monthly', ?string $cycleLabel = null, array $coCounterIds = []): StockCount
     {
-        return DB::transaction(function () use ($warehouseId, $countDate, $warehouseKeeperId, $parentId, $createdBy, $freezeStockMovements, $stockItemIds, $cutoffAt) {
+        return DB::transaction(function () use ($warehouseId, $countDate, $warehouseKeeperId, $parentId, $createdBy, $freezeStockMovements, $stockItemIds, $cutoffAt, $cycleType, $cycleLabel, $coCounterIds) {
+            $cycleType = $cycleType ?: 'monthly';
             $attrs = [
+                'cycle_type' => $cycleType,
+                'cycle_label' => trim((string) $cycleLabel) ?: StockCount::defaultCycleLabel($cycleType, $countDate ? Carbon::parse($countDate) : now()),
                 'parent_id' => $parentId,
                 'count_no' => StockCount::generateCountNo($parentId),
                 'warehouse_id' => $warehouseId,
@@ -76,6 +80,8 @@ class StockCountService
                 $attrs['freeze_stock_movements'] = $freezeStockMovements;
             }
             $count = StockCount::create($attrs);
+            $this->syncCoCounters($count, $coCounterIds);
+            $this->logHistory($count, 'created', $createdBy);
 
             $items = StockItem::where('parent_id', $parentId)
                 ->where('warehouse_id', $warehouseId)
@@ -102,6 +108,49 @@ class StockCountService
 
             return $count->fresh('items.stockItem');
         }, 3);
+    }
+
+    /**
+     * ผู้ร่วมตรวจนับมีได้หลายคนและไม่บังคับ แต่ต้องไม่ใช่ผู้ดูแลคลังหรือผู้ตรวจนับ
+     *
+     * @throws InvalidArgumentException
+     */
+    protected function syncCoCounters(StockCount $count, array $userIds): void
+    {
+        $userIds = array_values(array_unique(array_filter(array_map('intval', $userIds))));
+        if ($count->warehouse_keeper_id && in_array((int) $count->warehouse_keeper_id, $userIds, true)) {
+            throw new InvalidArgumentException(__('ผู้ดูแลคลังไม่สามารถเป็นผู้ร่วมตรวจนับได้'));
+        }
+        if ($count->counted_by && in_array((int) $count->counted_by, $userIds, true)) {
+            throw new InvalidArgumentException(__('ผู้ตรวจนับไม่สามารถเป็นผู้ร่วมตรวจนับของใบเดียวกันได้'));
+        }
+        $inCompany = User::whereIn('id', $userIds)
+            ->where(fn ($q) => $q->where('parent_id', $count->parent_id)->orWhere('id', $count->parent_id))
+            ->count();
+        if ($inCompany !== count($userIds)) {
+            throw new InvalidArgumentException(__('ผู้ร่วมตรวจนับต้องเป็นผู้ใช้ในบริษัทเดียวกัน'));
+        }
+
+        $count->coCounters()->sync($userIds);
+        $count->unsetRelation('coCounters');
+    }
+
+    /** เรียกก่อนเพิ่ม recount_count เพื่อให้เหตุการณ์ส่งกลับอยู่ในรอบที่ถูกส่งกลับ */
+    protected function logHistory(StockCount $count, string $action, int $actorId, ?string $notes = null, bool $withItemsSnapshot = false): void
+    {
+        $coCounters = $count->coCounters()->pluck('users.name', 'users.id');
+        StockCountHistory::create([
+            'parent_id' => $count->parent_id,
+            'stock_count_id' => $count->id,
+            'round_no' => (int) $count->recount_count + 1,
+            'action' => $action,
+            'actor_id' => $actorId,
+            'co_counter_ids' => $coCounters->keys()->all(),
+            'co_counter_names' => $coCounters->values()->all(),
+            'occurred_at' => now(),
+            'notes' => $notes,
+            'items_snapshot' => $withItemsSnapshot ? $count->load('items.stockItem')->itemsSnapshot() : null,
+        ]);
     }
 
     /**
@@ -137,11 +186,12 @@ class StockCountService
      * Does NOT modify stock_items.quantity until level-2 verify().
      *
      * @param array<int, array<string, mixed>> $items keyed by stock_count_item_id or list containing id/stock_count_item_id
+     * @param array<int, int>|null $coCounterIds null = ใช้ผู้ร่วมตรวจนับที่ระบุไว้ตอนสร้างใบ
      * @throws InvalidArgumentException
      */
-    public function recordCount(StockCount $count, array $items, int $userId): StockCount
+    public function recordCount(StockCount $count, array $items, int $userId, ?array $coCounterIds = null): StockCount
     {
-        return DB::transaction(function () use ($count, $items, $userId) {
+        return DB::transaction(function () use ($count, $items, $userId, $coCounterIds) {
             $locked = StockCount::with('items')->lockForUpdate()->findOrFail($count->id);
 
             if (!in_array($locked->status, ['draft', 'recount', 'rejected'], true)) {
@@ -194,6 +244,8 @@ class StockCountService
             }
 
             $locked->counted_by = $userId;
+            // ถ้าไม่ได้ส่งรายชื่อมา คนที่เคยเป็นผู้ร่วมแล้วมานับเองถือเป็นผู้ตรวจนับ
+            $this->syncCoCounters($locked, $coCounterIds ?? array_diff($locked->coCounters()->pluck('users.id')->all(), [$userId]));
             $locked->counted_at = now();
             $locked->verified_by = null;
             $locked->verified_at = null;
@@ -213,6 +265,7 @@ class StockCountService
                 $locked->verified_by = null;
                 $locked->verified_at = now();
                 $locked->save();
+                $this->logHistory($locked, 'counted', $userId, null, true);
 
                 if ($locked->created_by) {
                     app(WarehouseNotifier::class)->send(
@@ -230,6 +283,7 @@ class StockCountService
 
             $locked->status = 'counted';
             $locked->save();
+            $this->logHistory($locked, 'counted', $userId, null, true);
             if ($locked->needsVarianceExplanation()) {
                 $this->notifyPermission($locked, 'count stock', 'ใบตรวจนับมีผลต่าง', 'กรุณาตรวจใบเบิกที่เกี่ยวข้อง แล้วแจ้งสาเหตุและจำนวนที่ขอปรับ');
             } else {
@@ -272,6 +326,7 @@ class StockCountService
             }
 
             $locked->update(['variance_explained_by' => $userId, 'variance_explained_at' => now()]);
+            $this->logHistory($locked, 'variance_explained', $userId, null, true);
             $this->notifyPermission($locked, 'verify stock count', 'ใบตรวจนับรอตรวจผล', 'คลังแจ้งสาเหตุและจำนวนที่ขอปรับแล้ว กรุณาตรวจผลนับ');
 
             return $locked;
@@ -322,6 +377,7 @@ class StockCountService
             $locked->status = 'cancelled';
             $locked->reject_reason = $trimmed . ' (' . (User::find($userId)?->name ?? $userId) . ' ' . now()->format('d/m/Y H:i') . ')';
             $locked->save();
+            $this->logHistory($locked, 'cancelled', $userId, $trimmed);
             $this->notifyInvolved($locked, $userId, 'ยกเลิกใบตรวจนับ', 'ถูกยกเลิก รับ–จ่ายของได้ตามปกติ เหตุผล: ' . $trimmed);
 
             return $locked;
@@ -347,8 +403,10 @@ class StockCountService
                 throw new InvalidArgumentException(__('สามารถปฏิเสธได้เฉพาะใบตรวจนับที่นับแล้วเท่านั้น'));
             }
 
+            $this->logHistory($locked, 'rejected', $userId, $trimmed, true);
             $locked->status = 'rejected';
             $locked->reject_reason = $trimmed;
+            $locked->recount_count = (int) $locked->recount_count + 1;
             $locked->verified_by = $userId;
             $locked->verified_at = now();
             $locked->save();
@@ -387,6 +445,7 @@ class StockCountService
             $locked->verified_at = now();
             $locked->status = $hasVariance ? 'verified_pending_approval' : 'verified';
             $locked->save();
+            $this->logHistory($locked, 'verified_step2', $verifierId);
             if ($hasVariance) {
                 $this->notifyPermission($locked, 'approve stock count', 'ใบตรวจนับรออนุมัติปรับยอด', 'มีส่วนต่าง กรุณาพิจารณาอนุมัติปรับยอด');
             }
@@ -460,6 +519,7 @@ class StockCountService
             $locked->approved_at = now();
             $locked->status = 'verified';
             $locked->save();
+            $this->logHistory($locked, 'approved', $approverId, null, true);
             if ($locked->needsAccounting()) {
                 $this->notifyPermission($locked, 'verify 3way match', 'ส่วนต่างตรวจนับรอบันทึกบัญชี', 'ปรับยอดแล้ว กรุณาบันทึกบัญชีมูลค่าส่วนต่าง');
             }
@@ -481,6 +541,7 @@ class StockCountService
                 'accounting_recorded_by' => $userId,
                 'accounting_recorded_at' => now(),
             ]);
+            $this->logHistory($locked, 'accounting_recorded', $userId, trim($reference));
 
             return $locked;
         }, 3);
@@ -504,6 +565,7 @@ class StockCountService
 
             // rejected = ผู้อนุมัติไม่อนุมัติปรับยอด, recount = หัวหน้าคลังให้นับใหม่ ทั้งสองทางกลับไปนับ
             $disapproved = $locked->status === 'verified_pending_approval';
+            $this->logHistory($locked, $disapproved ? 'rejected' : 'recount_requested', $userId, $trimmed, true);
             $locked->status = $disapproved ? 'rejected' : 'recount';
             $locked->reject_reason = $trimmed;
             $locked->recount_count = ((int) ($locked->recount_count ?? 0)) + 1;
@@ -539,6 +601,7 @@ class StockCountService
             $locked->held_by = $userId;
             $locked->held_at = now();
             $locked->save();
+            $this->logHistory($locked, 'held', $userId, $trimmed);
             $this->notifyInvolved($locked, $userId, 'พักใบตรวจนับ', 'ถูกพักรอตรวจสอบ เหตุผล: ' . $trimmed);
 
             return $locked->fresh('items.stockItem');
@@ -598,6 +661,7 @@ class StockCountService
                 throw new InvalidArgumentException(__('ใบนี้ส่งกลับไปแก้งานเบิก–จ่าย เมื่อแก้แล้วต้องนับใหม่'));
             }
 
+            $this->logHistory($locked, 'resumed', $userId, $trimmedNote ?: null, $targetStatus === 'recount');
             if ($targetStatus === 'verified_pending_approval') {
                 if ($locked->counted_by !== null && (int) $locked->counted_by === $userId) {
                     throw new InvalidArgumentException(__('ผู้ตรวจนับไม่สามารถปลดพักเพื่อส่งอนุมัติปรับยอดของตนเองได้'));

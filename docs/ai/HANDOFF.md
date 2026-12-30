@@ -4,9 +4,23 @@
 
 ## รายการล่าสุด
 
+### 2026-12-30 — ประวัติตรวจนับ เทียบราคาผู้ขาย และตีกลับใบวางบิล (Feedback #23, #3, #6)
+
+- **สถานะ** เสร็จในเครื่อง ยังไม่ commit และยังไม่ขึ้น Dev เป็นสามข้อสุดท้ายของ Wave 2 มี migration สองไฟล์ [ใบวางบิล](../../docker-php-server/project/database/migrations/2026_12_31_060000_add_vendor_billing_rejection_workflow_tables.php) และ [ตรวจนับ](../../docker-php-server/project/database/migrations/2026_12_31_230000_add_stock_count_history_and_co_counters.php) รันบนฐานในเครื่องและฐานทดสอบแล้ว ต้องรันก่อนวางไฟล์โค้ด แต่ migration ตรวจนับเรียกใช้โมเดล `StockCount` และ `StockCountHistory` จึงต้องวางสองไฟล์นี้ก่อนรัน
+- **#23 ตรวจนับ** ใบตรวจนับมีรอบการตรวจนับ ผู้ร่วมตรวจนับ (ไม่บังคับ) และ [ประวัติทุกรอบ](../../docker-php-server/project/app/Models/StockCountHistory.php) พร้อมผลนับ ณ ตอนนั้น ระหว่างเปิดให้นับใหม่จะซ่อนผลรอบก่อน เพื่อไม่ให้ผู้นับเห็นคำตอบเดิม หน้ารายการกรองและส่งออก Excel ได้ `reject()` นับเป็นการนับใหม่หนึ่งรอบด้วย ใบเดิมมีประวัติย้อนหลังแค่ผลนับล่าสุด
+- **#3 เทียบราคา** หน้า `vendor/price-comparison` ใช้ [VendorPriceComparisonService](../../docker-php-server/project/app/Services/Warehouse/VendorPriceComparisonService.php) รวมราคาที่บันทึกกับราคาใน PO ที่ `submitted` หรือ `closed` โดยไม่นับใบเดียวกันซ้ำ ราคาเป็นต่อหน่วยก่อน VAT ผู้ขายที่ปิดใช้งานแสดงแต่ไม่ถูกแนะนำว่าถูกที่สุด กราฟแสดงไม่เกิน 8 ราย ที่เหลือดูในตาราง หน้าต่างเทียบราคาในใบสั่งซื้อใช้บริการเดียวกัน จึงเห็น PO ที่ปิดแล้วซึ่งเดิมหายไป
+- **#3 สิทธิ์** ดูได้เมื่อมี `view stock cost price` หรือ `create purchase order` คีย์และลบราคาใบเสนอราคาต้องมีสิทธิ์จัดการผู้ขายหรือสร้าง PO ด้วย ราคาที่มาจาก PO ลบไม่ได้
+- **#6 ใบวางบิล** `goods_receipts.vendor_return_status` เดินคู่กับ `three_way_match_status` คือ `pending_purchasing` → `sent_to_vendor` → `vendor_revised` → `resolved` การเงินต้องเลือกประเภทความผิดพลาดและรายละเอียดเมื่อตีกลับ จัดซื้อบันทึกการส่งกลับผู้ขายและวันนัดได้ (`3way-send-to-vendor`) ถ้ากดยืนยันแต่ยอดไม่ตรง ระบบพักจ่ายพร้อมสาเหตุยอดเงินให้เอง
+- **#6 หลักฐาน** ทุกขั้นบันทึกใน [GoodsReceiptInvoiceRevision](../../docker-php-server/project/app/Models/GoodsReceiptInvoiceRevision.php) ไฟล์ใบแจ้งหนี้เดิมไม่ถูกลบอีก ยกเว้นตอนแก้ใบรับของที่ยังเป็นแบบร่าง ใบที่พักจ่ายอยู่ก่อน migration ได้ประวัติหนึ่งแถว
+- **#6 เตือน** `warehouse:check-overdue-vendor-invoices` ทุกวัน 08:00 เตือนจัดซื้อเมื่อเกินวันนัด และหยุดเองเมื่อรับฉบับแก้ไข ผ่านการตรวจ หรือยกเลิกใบ
+- **ผลตรวจ** [StockCountHistoryTest](../../docker-php-server/project/tests/Feature/Warehouse/StockCountHistoryTest.php) 8 ข้อ [VendorPriceComparisonTest](../../docker-php-server/project/tests/Feature/Warehouse/VendorPriceComparisonTest.php) 5 ข้อ [VendorBillingRejectionWorkflowTest](../../docker-php-server/project/tests/Feature/Warehouse/VendorBillingRejectionWorkflowTest.php) 4 ข้อ `tests/Feature/Warehouse` รวม 274 ข้อ และ `tests/Unit` 21 ข้อผ่าน กดใช้จริงในเบราว์เซอร์ด้วยบัญชีเจ้าของบนสำเนาฐานที่ลบแล้ว
+- **ปรับเทสต์เดิมสองจุด** ให้ตรงกฎใหม่ คือไฟล์ใบแจ้งหนี้เดิมต้องยังอยู่หลังการเงินตีกลับ และการตรวจข้อความเงื่อนไขสถานะ PO ย้ายตามโค้ดไปที่บริการเทียบราคา
+- **ยังไม่ได้ตรวจ** การสั่งนับใหม่และการแนบไฟล์ใบแจ้งหนี้ตรวจด้วยเทสต์ ยังไม่ได้กดในเบราว์เซอร์ และยังไม่ได้ลองด้วยบัญชีการเงินกับจัดซื้อแยกกัน
+- **ข้อจำกัด** ไฟล์หลักฐานของการตรวจนับรอบก่อนยังถูกแทนด้วยไฟล์รอบใหม่ และผู้ร่วมตรวจนับยังเป็นผู้ยืนยันผลได้ สเปคไม่ได้กำหนดทั้งสองเรื่อง
+
 ### 2026-12-30 — แจ้งเตือนใกล้ถึงจุดสั่งซื้อและสินค้าหมดคลัง (Feedback #2, #29)
 
-- **สถานะ** เสร็จในเครื่อง ยังไม่ commit และยังไม่ขึ้น Dev มี [migration](../../docker-php-server/project/database/migrations/2026_12_31_020000_add_pre_reorder_alert_columns.php) หนึ่งไฟล์ รันบนฐานในเครื่องและฐานทดสอบแล้ว ทำสองข้อพร้อมกันเพราะใช้บริการและจุดดักเดียวกัน
+- **สถานะ** ขึ้น Dev แล้วที่ `5f9b3d16` สำรองไว้ที่ `/root/backups/dev-pre-5f9b3d16` มี [migration](../../docker-php-server/project/database/migrations/2026_12_31_020000_add_pre_reorder_alert_columns.php) หนึ่งไฟล์ รันบนฐานในเครื่อง ฐานทดสอบ และ Dev แล้ว ยังไม่ได้เปิดหน้าบน Dev ด้วยบัญชีทดสอบ ทำสองข้อพร้อมกันเพราะใช้บริการและจุดดักเดียวกัน
 - **ระดับแจ้งเตือน** `stock_low_alerts.alert_level` เป็น `out_of_stock`, `low_stock` หรือ `pre_reorder` ตั้งจุดเตือนล่วงหน้ารายสินค้าที่ `stock_items.pre_reorder_qty` หรือใช้ตัวคูณทั้งบริษัทในหน้าตั้งค่าคลัง (1.10–5.00 เว้นว่างคือปิด ค่าเริ่มต้นปิด)
 - **เตือนเมื่อไร** [StockAlertService](../../docker-php-server/project/app/Services/Warehouse/StockAlertService.php) ทำงานหลังบันทึกยอดสำเร็จทุกครั้งที่ผ่าน `StockMovementService` ส่งกระดิ่งเมื่อเริ่มเตือนหรือรุนแรงขึ้นเท่านั้น เติมจนพ้นทุกระดับจะปิดเอง การรับของเข้าไม่เปิดแจ้งเตือนใหม่ ถ้าการแจ้งเตือนผิดพลาด ยอดสต็อกไม่ได้รับผล
 - **สินค้าหมด** แจ้งทันทีทุกสาเหตุแม้ไม่ได้ตั้งจุดสั่งซื้อ ถึงผู้ดูแลคลัง จัดซื้อ หัวหน้าคลัง เจ้าของ และคนที่กดเอง ถ้ามีใบขอซื้อค้างอยู่จะไม่เตือนระดับอื่นซ้ำ แต่ยังแจ้งเมื่อหมด
@@ -15,7 +29,7 @@
 - **สินค้ามือสอง** แจ้งเตือนได้ แต่เปิดใบขอซื้อไม่ได้ เพราะเข้าคลังจากการรับคืนเท่านั้น
 - **หน้าจอ** ภาพรวมคลังกรองตามระดับ และเลือกหลายระดับรวมเป็นใบขอซื้อใบเดียว ฟอร์มและรายการอุปกรณ์มีช่องเตือนล่วงหน้า
 - **ผลตรวจ** [PreReorderAlertTest](../../docker-php-server/project/tests/Feature/Warehouse/PreReorderAlertTest.php) 8 ข้อ และ [OutOfStockInstantAlertTest](../../docker-php-server/project/tests/Feature/Warehouse/OutOfStockInstantAlertTest.php) 5 ข้อ `tests/Feature/Warehouse` รวม 257 ข้อ และ `tests/Unit` 21 ข้อผ่าน กดใช้จริงบนสำเนาฐานที่ลบแล้ว ตั้งแต่ตั้งจุดเตือน จ่ายออกจนหมด ถึงเปิดใบขอซื้อรวม ช่องตัวคูณในหน้าตั้งค่าตรวจด้วยเทสต์ ยังไม่ได้เปิดดูในเบราว์เซอร์
-- **ต้องรู้ก่อนขึ้น Dev** การสแกนครั้งแรกจะเปิดแจ้งเตือนให้สินค้าที่ยอดเป็น 0 อยู่แล้วทั้งหมด ในเครื่องมี 68 รายการ ให้นับบน Dev ก่อน และต้องรัน migration ก่อนวางไฟล์โค้ด
+- **ต้องรู้** การสแกนครั้งแรกจะเปิดแจ้งเตือนให้สินค้าที่ยอดเป็น 0 อยู่แล้วทั้งหมด บน Dev มี 4 รายการ ในเครื่องมี 68 รายการ
 
 ### 2026-12-30 — เพิ่มสินค้าและหมวดหมู่สินค้า (Feedback #1)
 

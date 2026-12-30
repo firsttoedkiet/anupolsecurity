@@ -910,7 +910,7 @@
                                 'purchase-request.index', 'purchase-request.create', 'purchase-request.edit', 'purchase-request.show',
                                 'purchase-order.index', 'purchase-order.create', 'purchase-order.edit', 'purchase-order.show',
                                 'goods-receipt.index', 'goods-receipt.create', 'goods-receipt.create-from-po', 'goods-receipt.edit', 'goods-receipt.show',
-                                'vendor.index', 'vendor.create', 'vendor.edit', 'vendor.show',
+                                'vendor.index', 'vendor.create', 'vendor.edit', 'vendor.show', 'vendor.price-comparison',
                                 'stock-reports.aging',
                                 'stock-requisition.new-site-check',
                                 'uniform-return.index', 'uniform-return.create', 'uniform-return.request', 'uniform-return.show',
@@ -983,6 +983,11 @@
                                     <li
                                         class="pc-item {{ in_array($routeName, ['vendor.index', 'vendor.create', 'vendor.edit', 'vendor.show']) ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('vendor.index') }}">{{ __('ข้อมูลผู้ขาย') }}</a>
+                                    </li>
+                                @endif
+                                @if (Gate::check('view stock cost price') || Gate::check('create purchase order'))
+                                    <li class="pc-item {{ $routeName === 'vendor.price-comparison' ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('vendor.price-comparison') }}">{{ __('เปรียบเทียบราคาผู้ขาย') }}</a>
                                     </li>
                                 @endif
                                 @if (Gate::check('manage stock'))

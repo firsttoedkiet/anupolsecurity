@@ -318,6 +318,9 @@
                                 @else
                                     <span class="badge bg-secondary">{{ __('รอตรวจเอกสาร') }}</span>
                                 @endif
+                                @if (in_array($gr->vendor_return_status, ['pending_purchasing', 'sent_to_vendor', 'vendor_revised'], true))
+                                    <div>@include('goods-receipt.partials.vendor-return-badge')</div>
+                                @endif
                             </div>
                         </div>
 
@@ -449,6 +452,25 @@
                                                 </div>
                                             </div>
                                             <div class="col-12 d-none" id="gr-hold-reason-wrap">
+                                                <div class="mb-3">
+                                                    <label for="gr_discrepancy_type" class="form-label">{{ __('ประเภทความผิดพลาด') }} <span class="text-danger">*</span></label>
+                                                    <select class="form-select" id="gr_discrepancy_type" name="discrepancy_type">
+                                                        <option value="">{{ __('Select') }}</option>
+                                                        @foreach (\App\Models\GoodsReceiptInvoiceRevision::$discrepancyTypes as $typeKey => $typeName)
+                                                            <option value="{{ $typeKey }}" @selected(old('discrepancy_type') === $typeKey)>{{ __($typeName) }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                </div>
+                                                <fieldset class="mb-3 d-none" id="gr-missing-documents">
+                                                    <legend class="form-label fs-6">{{ __('เอกสารที่ขาด') }} <span class="text-danger">*</span></legend>
+                                                    @foreach (\App\Models\GoodsReceiptInvoiceRevision::$missingDocOptions as $docKey => $docName)
+                                                        @continue($docKey === 'tax_invoice' && !$gr->purchaseOrder?->is_vat_applicable)
+                                                        <div class="form-check form-check-inline">
+                                                            <input class="form-check-input" type="checkbox" id="gr_missing_{{ $docKey }}" name="missing_documents[]" value="{{ $docKey }}" @checked(in_array($docKey, (array) old('missing_documents', []), true))>
+                                                            <label class="form-check-label" for="gr_missing_{{ $docKey }}">{{ __($docName) }}</label>
+                                                        </div>
+                                                    @endforeach
+                                                </fieldset>
                                                 <label for="gr_hold_reason" class="form-label">{{ __('เหตุผลการพักการจ่าย (แจ้งจัดซื้อตรวจสอบ)') }} <span class="text-danger">*</span></label>
                                                 <textarea class="form-control" id="gr_hold_reason" name="hold_reason" rows="2" placeholder="{{ __('ระบุความคลาดเคลื่อน เช่น ยอดใบแจ้งหนี้ไม่ตรงกับยอดตรวจรับ') }}">{{ old('hold_reason', $gr->hold_reason) }}</textarea>
                                             </div>
@@ -476,9 +498,32 @@
                                     <div class="fw-bold mb-1">
                                         <i class="ti ti-alert-triangle me-1"></i>{{ __('เอกสารอยู่ระหว่างพักการจ่าย') }}
                                     </div>
+                                    @if ($discrepancy = \App\Models\GoodsReceiptInvoiceRevision::discrepancyLabel($gr->invoice_discrepancy_type, $gr->missing_documents))
+                                        <div><strong>{{ __('ประเภทความผิดพลาด') }}:</strong> {{ $discrepancy }}</div>
+                                    @endif
                                     <div><strong>{{ __('เหตุผลจากฝ่ายการเงิน') }}:</strong> {{ $gr->hold_reason ?? '-' }}</div>
+                                    @if ($gr->vendor_return_status === 'sent_to_vendor')
+                                        <div><strong>{{ __('ผู้ส่งกลับผู้ขาย') }}:</strong> {{ $gr->sentToVendorBy?->name ?? '-' }} {{ btDate($gr->sent_to_vendor_at) }}</div>
+                                    @endif
                                 </div>
                                 @if ($canResubmitInvoice)
+                                <div class="wh-3way-form-box mb-3">
+                                    <h6 class="fw-bold mb-3">{{ $gr->vendor_return_status === 'sent_to_vendor' ? __('ติดตามผู้ขาย / เลื่อนวันนัด') : __('ส่งใบวางบิลกลับให้ผู้ขายแก้ไข') }}</h6>
+                                    <form method="POST" action="{{ route('goods-receipt.3way-send-to-vendor', $gr->id) }}">
+                                        @csrf
+                                        <div class="row g-3">
+                                            <div class="col-md-8">
+                                                <label for="vendor_contact_note" class="form-label">{{ __('ช่องทางที่ส่ง / หมายเหตุ') }} <span class="text-danger">*</span></label>
+                                                <input type="text" class="form-control" id="vendor_contact_note" name="contact_note" maxlength="2000" value="{{ old('contact_note') }}" required placeholder="{{ __('เช่น ส่งอีเมล LINE หรือคืนเอกสารตัวจริง') }}">
+                                            </div>
+                                            <div class="col-md-4">
+                                                <label for="vendor_response_due_at" class="form-label">{{ __('วันนัดรับเอกสารแก้ไข') }}</label>
+                                                <input type="date" class="form-control" id="vendor_response_due_at" name="vendor_response_due_at" min="{{ date('Y-m-d') }}" value="{{ old('vendor_response_due_at', $gr->vendorResponseOverdue() ? '' : $gr->vendor_response_due_at?->format('Y-m-d')) }}">
+                                            </div>
+                                        </div>
+                                        <button type="submit" class="btn btn-outline-primary btn-sm mt-3">{{ __('บันทึกส่งกลับให้ผู้ขายแก้ไขแล้ว') }}</button>
+                                    </form>
+                                </div>
                                 <div class="wh-3way-form-box">
                                     <h6 class="fw-bold mb-3">{{ __('ส่งใบแจ้งหนี้ฉบับแก้ไข (ฝ่ายจัดซื้อ)') }}</h6>
                                     <form method="POST" action="{{ route('goods-receipt.3way-resubmit', $gr->id) }}" enctype="multipart/form-data">
@@ -634,6 +679,9 @@
                             @endif
                         </div>
                     </div>
+                    @if ($gr->invoiceRevisions->isNotEmpty())
+                        @include('goods-receipt.partials.invoice-history')
+                    @endif
                     @endif
                 </div>
             </div>
@@ -678,6 +726,10 @@
             var holdWrap = document.getElementById('gr-hold-reason-wrap');
             var holdInput = document.getElementById('gr_hold_reason');
             var confirmBtn = document.getElementById('btn-3way-confirm');
+            var typeSelect = document.getElementById('gr_discrepancy_type');
+            function showMissing() {
+                document.getElementById('gr-missing-documents').classList.toggle('d-none', typeSelect.value !== 'incomplete_documents');
+            }
 
             if (toggleHoldBtn && holdWrap && submitHoldBtn) {
                 toggleHoldBtn.addEventListener('click', function () {
@@ -686,13 +738,20 @@
                     toggleHoldBtn.classList.add('d-none');
                     if (holdInput) {
                         holdInput.setAttribute('required', 'required');
-                        holdInput.focus();
+                        typeSelect.setAttribute('required', 'required');
+                        typeSelect.focus();
                     }
                 });
+                typeSelect.addEventListener('change', showMissing);
+                showMissing();
             }
+            @if (old('discrepancy_type'))
+                if (toggleHoldBtn) toggleHoldBtn.click();
+            @endif
             if (confirmBtn && holdInput) {
                 confirmBtn.addEventListener('click', function () {
                     holdInput.removeAttribute('required');
+                    typeSelect.removeAttribute('required');
                 });
             }
         });

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\StockCountHistoryExport;
 use App\Models\StockCount;
 use App\Models\StockItem;
 use App\Models\StockMovement;
@@ -10,11 +11,13 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\StockCountService;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
+use Maatwebsite\Excel\Facades\Excel;
 
 class StockCountController extends Controller
 {
@@ -58,19 +61,73 @@ class StockCountController extends Controller
         return redirect()->route('stock-count.show', $count->id)->with('success', __('บันทึกเลขอ้างอิงบัญชีแล้ว'));
     }
 
-    public function index()
+    public function index(Request $request)
     {
         if (!$this->canManage()) {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
-        $counts = StockCount::with(['warehouse', 'warehouseKeeper', 'counter', 'verifier', 'items'])
-            ->where('parent_id', parentId())
-            ->orderByDesc('count_date')
-            ->orderByDesc('id')
-            ->paginate(20);
+        $counts = $this->filteredCounts($request)
+            ->with(['warehouse', 'warehouseKeeper', 'counter', 'verifier', 'items', 'coCounters'])
+            ->paginate(20)
+            ->withQueryString();
+        $warehouses = Warehouse::where('parent_id', parentId())->orderBy('name')->pluck('name', 'id');
+        $users = $this->companyUsers();
 
-        return view('stock-count.index', compact('counts'));
+        return view('stock-count.index', compact('counts', 'warehouses', 'users'));
+    }
+
+    public function exportHistory(Request $request)
+    {
+        if (!$this->canManage()) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $counts = $this->filteredCounts($request)
+            ->with(['warehouse', 'verifier', 'approver', 'items', 'coCounters', 'histories.actor'])
+            ->withCount('items')
+            ->get();
+
+        return Excel::download(new StockCountHistoryExport($counts), 'stock_count_history_' . now()->format('Ymd_His') . '.xlsx');
+    }
+
+    /** ตัวกรองเดียวกันทั้งหน้ารายการและไฟล์ส่งออก */
+    private function filteredCounts(Request $request): Builder
+    {
+        $filters = $request->validate([
+            'warehouse_id' => 'nullable|integer',
+            'cycle_type' => 'nullable|in:' . implode(',', array_keys(StockCount::$cycleTypes)),
+            'date_from' => 'nullable|date',
+            'date_to' => 'nullable|date',
+            'user_id' => 'nullable|integer',
+            'status' => 'nullable|in:' . implode(',', array_keys(StockCount::$statuses)),
+            'has_variance' => 'nullable|boolean',
+        ]);
+        $userId = (int) ($filters['user_id'] ?? 0);
+
+        return StockCount::where('parent_id', parentId())
+            ->when($filters['warehouse_id'] ?? null, fn ($q, $id) => $q->where('warehouse_id', $id))
+            ->when($filters['cycle_type'] ?? null, fn ($q, $type) => $q->where('cycle_type', $type))
+            ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
+            ->when($filters['date_from'] ?? null, fn ($q, $date) => $q->whereDate('count_date', '>=', $date))
+            ->when($filters['date_to'] ?? null, fn ($q, $date) => $q->whereDate('count_date', '<=', $date))
+            // รวมคนที่นับหรือร่วมนับในรอบก่อนหน้าที่ถูกนับซ้ำแล้ว
+            ->when($userId, fn ($q) => $q->where(fn ($q) => $q->where('counted_by', $userId)
+                ->orWhereHas('coCounters', fn ($c) => $c->where('users.id', $userId))
+                ->orWhereHas('histories', fn ($h) => $h->where('action', 'counted')
+                    ->where(fn ($h) => $h->where('actor_id', $userId)->orWhereJsonContains('co_counter_ids', $userId)))))
+            ->when($filters['has_variance'] ?? null, fn ($q) => $q->whereHas('items', fn ($i) => $i->whereNotNull('counted_qty')->where('diff_qty', '!=', 0)))
+            ->orderByDesc('count_date')
+            ->orderByDesc('id');
+    }
+
+    /** @return array<int, string> */
+    private function companyUsers(): array
+    {
+        return User::where(fn ($q) => $q->where('parent_id', parentId())->orWhere('id', parentId()))
+            ->orderBy('name')
+            ->pluck('name', 'id')
+            ->toArray();
     }
 
     public function create()
@@ -81,11 +138,7 @@ class StockCountController extends Controller
 
         $parentId = parentId();
         $warehouses = Warehouse::forDropdown();
-        $users = User::where('parent_id', $parentId)
-            ->orWhere('id', $parentId)
-            ->orderBy('name')
-            ->pluck('name', 'id')
-            ->toArray();
+        $users = $this->companyUsers();
 
         $stockItems = StockItem::where('parent_id', $parentId)
             ->whereNotNull('warehouse_id')
@@ -111,6 +164,10 @@ class StockCountController extends Controller
             'warehouse_keeper_id' => 'nullable|exists:users,id',
             'stock_item_ids' => 'nullable|array',
             'stock_item_ids.*' => 'integer',
+            'cycle_type' => 'nullable|in:' . implode(',', array_keys(StockCount::$cycleTypes)),
+            'cycle_label' => 'nullable|string|max:100',
+            'co_counter_ids' => 'nullable|array',
+            'co_counter_ids.*' => 'integer|exists:users,id',
         ]);
 
         $selectedIds = array_map('intval', $validated['stock_item_ids'] ?? []);
@@ -139,7 +196,10 @@ class StockCountController extends Controller
             (int) Auth::id(),
             true, // Flow 04: ระงับรับ–จ่ายจนปิดใบนับ เพื่อให้ผลนับเทียบกับยอด ณ เวลาตัดยอด
             $selectedIds,
-            $cutoffAt
+            $cutoffAt,
+            $validated['cycle_type'] ?? null,
+            $validated['cycle_label'] ?? null,
+            $validated['co_counter_ids'] ?? []
         );
 
         try {
@@ -175,7 +235,7 @@ class StockCountController extends Controller
             abort(404);
         }
 
-        $stockCount->load(['warehouse', 'warehouseKeeper', 'counter', 'verifier', 'approver', 'holder', 'accountant', 'faultyRequisition', 'varianceExplainer', 'items.stockItem']);
+        $stockCount->load(['warehouse', 'warehouseKeeper', 'counter', 'verifier', 'approver', 'holder', 'accountant', 'faultyRequisition', 'varianceExplainer', 'items.stockItem', 'coCounters', 'histories.actor']);
 
         $varianceItems = $stockCount->items->filter(
             fn ($it) => $it->counted_qty !== null && (int) $it->diff_qty !== 0
@@ -214,7 +274,7 @@ class StockCountController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
 
-        $stockCount = StockCount::with(['warehouse', 'items.stockItem'])
+        $stockCount = StockCount::with(['warehouse', 'items.stockItem', 'coCounters'])
             ->where('parent_id', parentId())
             ->findOrFail($id);
 
@@ -222,7 +282,9 @@ class StockCountController extends Controller
             return redirect()->route('stock-count.show', $stockCount->id)->with('error', __('ใบตรวจนับนี้ไม่อยู่ในสถานะให้นับสินค้า'));
         }
 
-        return view('stock-count.count', compact('stockCount'));
+        $coCounterOptions = array_diff_key($this->companyUsers(), array_flip(array_filter([(int) Auth::id(), $stockCount->warehouse_keeper_id])));
+
+        return view('stock-count.count', compact('stockCount', 'coCounterOptions'));
     }
 
     public function count(Request $request, $id)
@@ -239,11 +301,18 @@ class StockCountController extends Controller
             'items.*.item_condition' => 'nullable|in:new,second_hand,repair',
             'items.*.adjustment_reason' => 'nullable|string|max:1000',
             'items.*.lot_no' => 'nullable|string|max:255',
+            'co_counter_ids' => 'nullable|array',
+            'co_counter_ids.*' => 'integer|exists:users,id',
             'evidence_file' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
         ]);
 
         try {
-            $updatedCount = $this->stockCountService->recordCount($stockCount, $validated['items'], (int) Auth::id());
+            $updatedCount = $this->stockCountService->recordCount(
+                $stockCount,
+                $validated['items'],
+                (int) Auth::id(),
+                $request->has('co_counter_ids') ? ($validated['co_counter_ids'] ?? []) : null
+            );
 
             if ($request->hasFile('evidence_file') && Schema::hasColumn('stock_counts', 'evidence_path')) {
                 $path = $request->file('evidence_file')->store('stock-counts', 'public');

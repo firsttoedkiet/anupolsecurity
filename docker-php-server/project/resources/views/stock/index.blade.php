@@ -129,6 +129,13 @@
                                             <td>
                                                 <div class="cart-action wh-actions">
                                                     {!! Form::open(['method' => 'DELETE', 'route' => ['stock.destroy', encrypt($item->id)], 'class' => 'js-void-form']) !!}
+                                                    @if (($canViewCost ?? false) && !$item->isSecondHand())
+                                                        <a class="avtar avtar-xs btn-link-secondary text-secondary" data-bs-toggle="tooltip"
+                                                            data-bs-original-title="{{ __('เปรียบเทียบราคาผู้ขาย') }}" aria-label="{{ __('เปรียบเทียบราคาผู้ขาย') }}"
+                                                            href="{{ route('vendor.price-comparison', ['stock_item_id' => $item->id]) }}">
+                                                            <i data-feather="trending-up"></i>
+                                                        </a>
+                                                    @endif
                                                     @if (Gate::check('edit stock'))
                                                         <a class="avtar avtar-xs btn-link-secondary text-secondary customModal"
                                                             data-bs-toggle="tooltip" data-bs-original-title="{{ __('Edit') }}"

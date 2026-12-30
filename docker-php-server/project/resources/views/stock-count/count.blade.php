@@ -68,6 +68,9 @@
                             </table>
                         </div>
                         <div class="mt-3">
+                            @include('stock-count._co-counters', ['users' => $coCounterOptions, 'selected' => $stockCount->coCounters->modelKeys()])
+                        </div>
+                        <div class="mt-3">
                             <label for="evidence_file" class="form-label fw-semibold">
                                 <i class="ti ti-paperclip me-1"></i>{{ __('แนบเอกสาร/รูปถ่ายหลักฐานการตรวจนับ (ถ้ามี)') }}
                             </label>

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AssetTransfer;
 use App\Models\GoodsReceipt;
+use App\Models\GoodsReceiptInvoiceRevision;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseRequest;
 use App\Models\StockCount;
@@ -1070,9 +1071,16 @@ class WarehouseE2eController extends Controller
             'invoice_amount' => 'required|numeric|min:0',
             'action' => 'required|in:match,hold',
             'items_checked' => 'nullable|boolean',
-            'hold_reason' => 'nullable|string|max:2000',
+            'hold_reason' => 'required_if:action,hold|nullable|string|max:2000',
+            'discrepancy_type' => ['required_if:action,hold', 'nullable', Rule::in(array_keys(GoodsReceiptInvoiceRevision::$discrepancyTypes))],
+            'missing_documents' => [Rule::requiredIf($request->input('action') === 'hold' && $request->input('discrepancy_type') === 'incomplete_documents'), 'nullable', 'array'],
+            'missing_documents.*' => [Rule::in(array_keys(GoodsReceiptInvoiceRevision::$missingDocOptions))],
             'finance_notes' => 'nullable|string|max:2000',
             'vendor_invoice_attachment' => GoodsReceipt::VENDOR_INVOICE_RULE,
+        ], [
+            'hold_reason.required_if' => __('กรุณาระบุรายละเอียดสาเหตุ'),
+            'discrepancy_type.required_if' => __('กรุณาเลือกประเภทความผิดพลาด'),
+            'missing_documents.required' => __('กรุณาเลือกเอกสารที่ขาด'),
         ]);
         if ($validator->fails()) {
             return redirect()->back()->with('error', $validator->getMessageBag()->first())->withInput();
@@ -1087,9 +1095,10 @@ class WarehouseE2eController extends Controller
                 'action',
                 'items_checked',
                 'hold_reason',
+                'discrepancy_type',
+                'missing_documents',
                 'finance_notes',
-            ]), (int) Auth::id());
-            $updated->replaceVendorInvoice($request->file('vendor_invoice_attachment'));
+            ]), (int) Auth::id(), $request->file('vendor_invoice_attachment'));
 
             $message = $updated->three_way_match_status === 'matched'
                 ? __('ยืนยันว่าเอกสารตรงกันเรียบร้อย')
@@ -1101,6 +1110,36 @@ class WarehouseE2eController extends Controller
             $duplicates = $this->threeWayMatchService->duplicateInvoiceReceipts($updated);
 
             return $duplicates === [] ? $redirect : $redirect->with('warning', __('เลขใบแจ้งหนี้นี้ใช้กับใบรับของ :receipts ของผู้ขายเดียวกันแล้ว กรุณาตรวจสอบก่อนจ่ายเงิน', ['receipts' => implode(', ', $duplicates)]));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage())->withInput();
+        }
+    }
+
+    public function sendThreeWayInvoiceToVendor(Request $request, $id)
+    {
+        if (!$this->canResubmitInvoice(Auth::user())) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $validator = \Validator::make($request->all(), [
+            'contact_note' => 'required|string|max:2000',
+            'vendor_response_due_at' => 'nullable|date|after_or_equal:today',
+        ], [
+            'contact_note.required' => __('กรุณาระบุช่องทางที่ส่งหรือหมายเหตุ'),
+            'vendor_response_due_at.after_or_equal' => __('วันนัดรับเอกสารต้องเป็นวันนี้หรือหลังจากนี้'),
+        ]);
+        if ($validator->fails()) {
+            return redirect()->back()->with('error', $validator->getMessageBag()->first())->withInput();
+        }
+
+        $gr = GoodsReceipt::where('parent_id', parentId())->findOrFail($this->resolveId($id));
+
+        try {
+            $this->threeWayMatchService->markSentToVendor($gr, $validator->validated(), (int) Auth::id());
+
+            return redirect()
+                ->route('goods-receipt.show', encrypt($gr->id))
+                ->with('success', __('บันทึกการส่งกลับผู้ขายแล้ว'));
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage())->withInput();
         }
@@ -1129,8 +1168,7 @@ class WarehouseE2eController extends Controller
                 'invoice_no',
                 'invoice_amount',
                 'finance_notes',
-            ]), (int) Auth::id());
-            $updated->replaceVendorInvoice($request->file('vendor_invoice_attachment'));
+            ]), (int) Auth::id(), $request->file('vendor_invoice_attachment'));
 
             return redirect()
                 ->route('goods-receipt.show', encrypt($updated->id))

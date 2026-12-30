@@ -51,6 +51,22 @@
                                 ])
                             </div>
                             <div class="col-12">
+                                @include('stock-count._co-counters', ['users' => $users])
+                            </div>
+                            <div class="col-md-6">
+                                <label for="cycle_type" class="form-label">{{ __('รอบการตรวจนับ') }}</label>
+                                <select name="cycle_type" id="cycle_type" class="form-select">
+                                    @foreach (\App\Models\StockCount::$cycleTypes as $cycleKey => $cycleName)
+                                        <option value="{{ $cycleKey }}" @selected(old('cycle_type', 'monthly') === $cycleKey)>{{ __($cycleName) }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="cycle_label" class="form-label">{{ __('ชื่อรอบ') }}</label>
+                                <input type="text" id="cycle_label" name="cycle_label" class="form-control" maxlength="100" value="{{ old('cycle_label') }}">
+                                <small class="text-muted">{{ __('เว้นว่างเพื่อใช้ชื่อที่ระบบตั้งให้') }}</small>
+                            </div>
+                            <div class="col-12">
                                 <span class="form-label d-block">{{ __('สินค้าที่จะนับ') }}</span>
                                 @php $countScope = old('count_scope', old('stock_item_ids') ? 'selected' : 'all'); @endphp
                                 <div class="form-check">
@@ -127,6 +143,22 @@
             $('#stock_item_message').text(!warehouse ? messages.noWarehouse : (!$mine.length ? messages.noItem : (!$shown.length ? messages.noMatch : '')));
             $('#stock_item_summary').text(summary.replace(':selected', $mine.find('input:checked').length).replace(':total', $mine.length));
         }
+
+        // แสดงชื่อรอบที่ระบบจะตั้งให้ ให้ตรงกับ StockCount::defaultCycleLabel()
+        function suggestCycle() {
+            var parts = String($('#count_date').val()).split('-'), year = Number(parts[0]) + 543;
+            if (parts.length !== 3) return;
+            var day = parts[2] + '/' + parts[1] + '/' + year;
+            $('#cycle_label').attr('placeholder', {
+                monthly: 'ประจำเดือน ' + parts[1] + '/' + year,
+                quarterly: 'ไตรมาส ' + Math.ceil(Number(parts[1]) / 3) + '/' + year,
+                annual: 'ประจำปี ' + year,
+                spot_check: 'สุ่มตรวจ ' + day,
+                ad_hoc: 'ตรวจนับพิเศษ ' + day
+            }[$('#cycle_type').val()]);
+        }
+        $('#cycle_type, #count_date').on('change', suggestCycle);
+        suggestCycle();
 
         $warehouse.on('change', function () {
             $rows.find('input').prop('checked', false);

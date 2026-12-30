@@ -41,6 +41,13 @@ class GoodsReceipt extends Model
         'items_checked_by',
         'items_checked_at',
         'finance_notes',
+        'invoice_discrepancy_type',
+        'missing_documents',
+        'vendor_return_status',
+        'sent_to_vendor_at',
+        'sent_to_vendor_by',
+        'vendor_response_due_at',
+        'invoice_revision_count',
         'vendor_replacement_status',
         'vendor_replacement_notes',
         'vendor_reshipped_at',
@@ -63,6 +70,10 @@ class GoodsReceipt extends Model
         'items_checked_at' => 'datetime',
         'vendor_reshipped_at' => 'datetime',
         'parent_gr_id' => 'integer',
+        'missing_documents' => 'array',
+        'sent_to_vendor_at' => 'datetime',
+        'vendor_response_due_at' => 'date',
+        'invoice_revision_count' => 'integer',
     ];
 
     public static $statuses = [
@@ -76,14 +87,27 @@ class GoodsReceipt extends Model
         'matched' => 'ตรวจสอบตรงกันแล้ว',
     ];
 
+    /** ขั้นตอนตีกลับใบวางบิล ใช้คู่กับ three_way_match_status */
+    public static $vendorReturnStatuses = [
+        'none' => 'ปกติ',
+        'pending_purchasing' => 'รอจัดซื้อส่งกลับผู้ขาย',
+        'sent_to_vendor' => 'ส่งกลับผู้ขายแล้ว รอเอกสารแก้',
+        'vendor_revised' => 'ได้ฉบับแก้ไขแล้ว รอการเงินตรวจซ้ำ',
+        'resolved' => 'ผ่านการตรวจแล้ว',
+    ];
+
     public static $paymentStatuses = [
         'unpaid' => 'ยังไม่ชำระ',
         'ap_recorded' => 'ตั้งเจ้าหนี้แล้ว',
         'paid' => 'ชำระเงินแล้ว',
     ];
 
-    /** เก็บไฟล์ใบแจ้งหนี้ใหม่แทนไฟล์เดิม ไม่ทำอะไรถ้าไม่ได้แนบไฟล์มา */
-    public function replaceVendorInvoice(?UploadedFile $file): void
+    /**
+     * ใช้ไฟล์ใบแจ้งหนี้ใหม่แทนไฟล์เดิม ไม่ทำอะไรถ้าไม่ได้แนบไฟล์มา
+     *
+     * @param bool $preserveOld เก็บไฟล์เดิมไว้เป็นหลักฐาน ปิดเฉพาะตอนแก้ใบรับของที่ยังไม่ส่งให้การเงิน
+     */
+    public function replaceVendorInvoice(?UploadedFile $file, bool $preserveOld = true): void
     {
         if (!$file) {
             return;
@@ -91,7 +115,7 @@ class GoodsReceipt extends Model
         $old = $this->vendor_invoice_attachment;
         $this->vendor_invoice_attachment = $file->store('warehouse/vendor_invoices', 'public');
         $this->save();
-        if ($old) {
+        if ($old && !$preserveOld) {
             Storage::disk('public')->delete($old);
         }
     }
@@ -101,6 +125,29 @@ class GoodsReceipt extends Model
         return $this->vendor_invoice_attachment && Storage::disk('public')->exists($this->vendor_invoice_attachment)
             ? asset('storage/' . ltrim($this->vendor_invoice_attachment, '/'))
             : null;
+    }
+
+    public function invoiceRevisions()
+    {
+        return $this->hasMany(GoodsReceiptInvoiceRevision::class)->orderByDesc('acted_at')->orderByDesc('id');
+    }
+
+    public function sentToVendorBy()
+    {
+        return $this->belongsTo(User::class, 'sent_to_vendor_by');
+    }
+
+    /** จำนวนวันที่รอเอกสารแก้ไขจากผู้ขาย */
+    public function vendorWaitingDays(): ?int
+    {
+        return $this->vendor_return_status === 'sent_to_vendor' && $this->sent_to_vendor_at
+            ? $this->sent_to_vendor_at->copy()->startOfDay()->diffInDays(today())
+            : null;
+    }
+
+    public function vendorResponseOverdue(): bool
+    {
+        return $this->vendor_return_status === 'sent_to_vendor' && $this->vendor_response_due_at !== null && $this->vendor_response_due_at->lt(today());
     }
 
     public function items()

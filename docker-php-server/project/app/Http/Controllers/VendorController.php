@@ -3,18 +3,25 @@
 namespace App\Http\Controllers;
 
 use App\Models\PurchaseOrder;
-use App\Models\PurchaseOrderItem;
+use App\Models\StockCategory;
 use App\Models\StockItem;
 use App\Models\Vendor;
 use App\Models\VendorItemPrice;
-use Carbon\Carbon;
+use App\Services\Warehouse\VendorPriceComparisonService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 class VendorController extends Controller
 {
+    public function __construct(private readonly VendorPriceComparisonService $priceComparison)
+    {
+    }
+
     protected function canManage(): bool
     {
         $user = Auth::user();
@@ -140,7 +147,12 @@ class VendorController extends Controller
                 ->get()
             : collect();
 
-        return view('vendor.show', compact('vendor', 'itemPrices', 'purchaseOrders', 'canViewCost'));
+        $canManagePrices = $this->canManagePrices() && $vendor->is_active;
+        $priceItems = $canManagePrices
+            ? StockItem::where('parent_id', parentId())->condition('new')->orderBy('name')->get()->keyBy('id')->map(fn (StockItem $item) => $item->equipment_code . ' ' . $item->documentName())
+            : collect();
+
+        return view('vendor.show', compact('vendor', 'itemPrices', 'purchaseOrders', 'canViewCost', 'canManagePrices', 'priceItems'));
     }
 
     public function edit(Vendor $vendor)
@@ -240,8 +252,101 @@ class VendorController extends Controller
         ]);
     }
 
+    protected function canManagePrices(): bool
+    {
+        return $this->canViewPrices() && Auth::user()->canAny(['create vendor selection', 'edit vendor selection', 'create purchase order']);
+    }
+
+    public function priceComparisonPage(Request $request)
+    {
+        if (!$this->canViewPrices()) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $filters = $request->validate(['stock_item_id' => 'nullable|integer', 'category_id' => 'nullable|integer']);
+        $parentId = (int) parentId();
+        $stockItem = empty($filters['stock_item_id']) ? null : StockItem::where('parent_id', $parentId)->findOrFail($filters['stock_item_id']);
+        $range = $this->priceRange($request);
+        // ของมือสองไม่ได้ซื้อจากผู้ขาย จึงให้เลือกเฉพาะมือหนึ่ง
+        $newItems = StockItem::where('parent_id', $parentId)->condition('new')->orderBy('name')->get();
+        $label = fn (StockItem $item) => $item->equipment_code . ' ' . $item->documentName();
+
+        return view('vendor.price-comparison', [
+            'categories' => StockCategory::forCompany($parentId)->whereIn('id', $newItems->pluck('category_id'))->orderBy('name')->pluck('name', 'id'),
+            'stockItems' => $newItems->when($filters['category_id'] ?? null, fn ($items, $id) => $items->where('category_id', $id))->keyBy('id')->map($label),
+            'stockItem' => $stockItem,
+            'range' => $range,
+            'summary' => $stockItem ? $this->priceComparison->getComparisonSummary($parentId, $stockItem, $range) : null,
+            'series' => $stockItem ? $this->priceComparison->getPriceTrendSeries($parentId, $stockItem, $range) : [],
+            'observations' => $stockItem ? $this->priceComparison->observations($parentId, $stockItem, $range) : collect(),
+            'canManagePrices' => $this->canManagePrices(),
+            'canViewVendors' => $this->canManage(),
+            'priceVendors' => Vendor::forDropdown($parentId),
+            'priceItems' => $newItems->keyBy('id')->map($label),
+        ]);
+    }
+
+    public function priceComparisonData(Request $request, StockItem $stockItem): JsonResponse
+    {
+        if (!$this->canViewPrices()) {
+            return response()->json(['message' => 'Permission Denied.'], 403);
+        }
+        $parentId = (int) parentId();
+        abort_if((int) $stockItem->parent_id !== $parentId, 404);
+        $range = $this->priceRange($request);
+
+        return response()->json([
+            'stock_item_id' => $stockItem->id,
+            'range' => $range,
+            'summary' => $this->priceComparison->getComparisonSummary($parentId, $stockItem, $range),
+            'series' => $this->priceComparison->getPriceTrendSeries($parentId, $stockItem, $range),
+        ]);
+    }
+
+    public function storeItemPrice(Request $request)
+    {
+        if (!$this->canManagePrices()) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        $inCompany = fn (string $table) => Rule::exists($table, 'id')->where('parent_id', parentId());
+        $validator = Validator::make($request->all(), [
+            'vendor_id' => ['required', $inCompany('vendors')],
+            'stock_item_id' => ['required', $inCompany('stock_items')],
+            'unit_price' => 'required|numeric|min:0.01|max:9999999999.99',
+            'effective_date' => 'required|date|before_or_equal:today',
+            'note' => 'nullable|string|max:500',
+        ]);
+        if ($validator->fails()) {
+            return redirect()->back()->with('error', $validator->errors()->first())->withInput();
+        }
+
+        VendorItemPrice::create($validator->validated() + ['parent_id' => parentId()]);
+
+        return redirect()->back()->with('success', __('บันทึกราคาผู้ขายแล้ว'));
+    }
+
+    public function destroyItemPrice(VendorItemPrice $vendorItemPrice)
+    {
+        if (!$this->canManagePrices()) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+        abort_if((int) $vendorItemPrice->parent_id !== (int) parentId(), 404);
+        abort_if($vendorItemPrice->purchase_order_id !== null, 422, __('ราคาที่มาจากใบสั่งซื้อลบไม่ได้'));
+
+        $vendorItemPrice->delete();
+
+        return redirect()->back()->with('success', __('ลบราคาแล้ว'));
+    }
+
+    private function priceRange(Request $request): string
+    {
+        $range = (string) $request->input('range');
+
+        return isset(VendorPriceComparisonService::RANGES[$range]) ? $range : '1y';
+    }
+
     /**
-     * WH-11: JSON endpoint aggregating vendor_item_prices + submitted PO historical prices.
+     * WH-11: ราคาทุกผู้ขายของสินค้าหนึ่งรายการ สำหรับหน้าต่างเทียบราคาในใบสั่งซื้อ
      */
     public function comparePrices(StockItem $stockItem): JsonResponse
     {
@@ -254,134 +359,15 @@ class VendorController extends Controller
             return response()->json(['message' => 'Not Found.'], 404);
         }
 
-        $grouped = [];
-
-        // 1. Price records from vendor_item_prices
-        $vendorPrices = VendorItemPrice::query()
-            ->with('vendor:id,code,name,parent_id')
-            ->where('parent_id', $parentId)
-            ->where('stock_item_id', $stockItem->id)
-            ->orderByDesc('effective_date')
-            ->orderByDesc('id')
-            ->get();
-
-        foreach ($vendorPrices as $vp) {
-            if (!$vp->vendor) {
-                continue;
-            }
-            $key = 'vendor:' . $vp->vendor_id;
-            $price = (float) $vp->unit_price;
-            $date = $vp->effective_date?->format('Y-m-d');
-
-            if (!isset($grouped[$key])) {
-                $grouped[$key] = [
-                    'vendor_id' => $vp->vendor_id,
-                    'vendor_code' => $vp->vendor->code,
-                    'vendor_name' => $vp->vendor->name,
-                    'lowest_price' => $price,
-                    'latest_price' => $price,
-                    'latest_price_date' => $date,
-                    'last_order_date' => null,
-                    'price_record_count' => 0,
-                    'order_count' => 0,
-                ];
-            }
-
-            $grouped[$key]['price_record_count']++;
-            if ($price < $grouped[$key]['lowest_price']) {
-                $grouped[$key]['lowest_price'] = $price;
-            }
-            if ($date !== null && ($grouped[$key]['latest_price_date'] === null || $date > $grouped[$key]['latest_price_date'])) {
-                $grouped[$key]['latest_price'] = $price;
-                $grouped[$key]['latest_price_date'] = $date;
-            }
-        }
-
-        // 2. Historical prices from submitted purchase_order_items
-        $hasVendorIdCol = Schema::hasColumn('purchase_orders', 'vendor_id');
-        $selectColumns = [
-            'purchase_order_items.unit_price',
-            'purchase_order_items.quantity',
-            'purchase_orders.id as po_id',
-            'purchase_orders.to as po_to',
-            'purchase_orders.order_date',
-            'purchase_orders.created_at as po_created_at',
-        ];
-        if ($hasVendorIdCol) {
-            $selectColumns[] = 'purchase_orders.vendor_id as po_vendor_id';
-        }
-
-        $poItems = PurchaseOrderItem::query()
-            ->join('purchase_orders', 'purchase_orders.id', '=', 'purchase_order_items.purchase_order_id')
-            ->where('purchase_orders.parent_id', $parentId)
-            ->where('purchase_orders.status', 'submitted')
-            ->where('purchase_order_items.stock_item_id', $stockItem->id)
-            ->orderByDesc('purchase_orders.order_date')
-            ->orderByDesc('purchase_orders.id')
-            ->select($selectColumns)
-            ->get();
-
-        $vendorMap = [];
-        if ($hasVendorIdCol) {
-            $vendorIds = $poItems->pluck('po_vendor_id')->filter()->unique()->values()->all();
-            if ($vendorIds !== []) {
-                $vendorMap = Vendor::where('parent_id', $parentId)
-                    ->whereIn('id', $vendorIds)
-                    ->get()
-                    ->keyBy('id')
-                    ->all();
-            }
-        }
-
-        foreach ($poItems as $item) {
-            $poVendorId = $hasVendorIdCol ? ($item->po_vendor_id ? (int) $item->po_vendor_id : null) : null;
-            $toText = trim((string) ($item->po_to ?? ''));
-            if ($poVendorId !== null && isset($vendorMap[$poVendorId])) {
-                $key = 'vendor:' . $poVendorId;
-                $vendorName = $vendorMap[$poVendorId]->name;
-                $vendorCode = $vendorMap[$poVendorId]->code;
-            } else {
-                $normalizedName = $toText !== '' ? $toText : 'ไม่ระบุผู้ขาย';
-                $key = 'text:' . mb_strtolower($normalizedName);
-                $vendorName = $normalizedName;
-                $vendorCode = null;
-                $poVendorId = null;
-            }
-
-            $price = (float) $item->unit_price;
-            $orderDate = $item->order_date
-                ? Carbon::parse($item->order_date)->format('Y-m-d')
-                : ($item->po_created_at ? Carbon::parse($item->po_created_at)->format('Y-m-d') : null);
-
-            if (!isset($grouped[$key])) {
-                $grouped[$key] = [
-                    'vendor_id' => $poVendorId,
-                    'vendor_code' => $vendorCode,
-                    'vendor_name' => $vendorName,
-                    'lowest_price' => $price,
-                    'latest_price' => $price,
-                    'latest_price_date' => $orderDate,
-                    'last_order_date' => $orderDate,
-                    'price_record_count' => 0,
-                    'order_count' => 0,
-                ];
-            }
-
-            $grouped[$key]['order_count']++;
-            if ($price < $grouped[$key]['lowest_price']) {
-                $grouped[$key]['lowest_price'] = $price;
-            }
-            if ($orderDate !== null && ($grouped[$key]['last_order_date'] === null || $orderDate > $grouped[$key]['last_order_date'])) {
-                $grouped[$key]['last_order_date'] = $orderDate;
-            }
-            if ($orderDate !== null && ($grouped[$key]['latest_price_date'] === null || $orderDate > $grouped[$key]['latest_price_date'])) {
-                $grouped[$key]['latest_price'] = $price;
-                $grouped[$key]['latest_price_date'] = $orderDate;
-            }
-        }
-
-        $vendors = array_values($grouped);
-        usort($vendors, static fn (array $a, array $b): int => $a['lowest_price'] <=> $b['lowest_price']);
+        // เรียงและสรุปตามราคาต่ำสุดเหมือนเดิม เพราะหน้าต่างเทียบราคาในใบสั่งซื้อใช้ลำดับนี้
+        $vendors = collect($this->priceComparison->getComparisonSummary($parentId, $stockItem, 'all')['vendors'])
+            ->sortBy('lowest_price')
+            ->map(fn (array $row) => Arr::only($row, [
+                'vendor_id', 'vendor_code', 'vendor_name', 'lowest_price', 'latest_price',
+                'latest_price_date', 'last_order_date', 'price_record_count', 'order_count',
+            ]))
+            ->values()
+            ->all();
 
         return response()->json([
             'stock_item_id' => $stockItem->id,

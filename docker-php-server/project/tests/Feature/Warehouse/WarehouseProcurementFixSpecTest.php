@@ -383,10 +383,11 @@ class WarehouseProcurementFixSpecTest extends TestCase
         $this->actingAs($finance)->get(route('goods-receipt.show', encrypt($gr->id)))->assertOk()
             ->assertSee('ดูไฟล์ใบแจ้งหนี้')->assertSee($second, false)->assertSee('value="INV-WPF-2"', false);
 
-        $this->post(route('goods-receipt.3way-match', $gr->id), ['invoice_no' => 'INV-WPF-2', 'invoice_amount' => 1, 'action' => 'hold', 'hold_reason' => 'ยอดไม่ตรง', 'vendor_invoice_attachment' => $pdf('c.pdf')])->assertSessionHas('success');
+        $this->post(route('goods-receipt.3way-match', $gr->id), ['invoice_no' => 'INV-WPF-2', 'invoice_amount' => 1, 'action' => 'hold', 'discrepancy_type' => 'wrong_amount', 'hold_reason' => 'ยอดไม่ตรง', 'vendor_invoice_attachment' => $pdf('c.pdf')])->assertSessionHas('success');
         $third = $gr->fresh()->vendor_invoice_attachment;
         $this->assertNotSame($second, $third);
-        Storage::disk('public')->assertMissing($second);
+        // ส่งให้การเงินแล้ว ไฟล์เดิมต้องอยู่เป็นหลักฐาน (Feedback #6)
+        Storage::disk('public')->assertExists($second);
 
         $this->actingAs($buyer)->post(route('goods-receipt.3way-resubmit', $gr->id), ['invoice_no' => 'INV-WPF-3', 'invoice_amount' => 1000, 'vendor_invoice_attachment' => $pdf('d.pdf')])->assertSessionHas('success');
         $fourth = $gr->fresh()->vendor_invoice_attachment;

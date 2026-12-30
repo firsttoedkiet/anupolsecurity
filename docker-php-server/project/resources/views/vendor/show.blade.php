@@ -64,8 +64,11 @@
 
         <div class="col-12 col-lg-6">
             <div class="card h-100">
-                <div class="card-header">
+                <div class="card-header d-flex justify-content-between align-items-center gap-2">
                     <h5 class="mb-0">{{ __('ประวัติราคาสินค้า') }}</h5>
+                    @if ($canManagePrices)
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#vendorItemPriceModal">{{ __('เพิ่มราคาสินค้า') }}</button>
+                    @endif
                 </div>
                 <div class="card-body pt-0">
                     <div class="table-responsive">
@@ -83,7 +86,13 @@
                             <tbody>
                                 @forelse ($itemPrices as $price)
                                     <tr>
-                                        <td>{{ $price->stockItem?->name ?? '-' }}</td>
+                                        <td>
+                                            @if ($canViewCost && $price->stockItem)
+                                                <a href="{{ route('vendor.price-comparison', ['stock_item_id' => $price->stock_item_id]) }}">{{ $price->stockItem->name }}</a>
+                                            @else
+                                                {{ $price->stockItem?->name ?? '-' }}
+                                            @endif
+                                        </td>
                                         @if ($canViewCost)
                                             <td class="text-end wh-num">{{ number_format((float) $price->unit_price, 2) }}</td>
                                         @endif
@@ -148,4 +157,7 @@
             </div>
         </div>
     </div>
+    @if ($canManagePrices)
+        @include('vendor._item-price-form', ['priceVendors' => [$vendor->id => $vendor->name], 'priceVendorId' => $vendor->id])
+    @endif
 @endsection

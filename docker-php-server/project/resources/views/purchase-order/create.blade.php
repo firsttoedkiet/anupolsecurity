@@ -34,7 +34,7 @@
                         </div>
                         <div class="form-group col-md-6">
                             {{ Form::label('vendor_id', __('ผู้ขาย (Vendor)'), ['class' => 'form-label']) }}
-                            {{ Form::select('vendor_id', ['' => __('-- เลือกผู้ขาย --')] + ($vendors ?? []), old('vendor_id'), ['class' => 'form-control form-select basic-select', 'id' => 'po_vendor_id']) }}
+                            {{ Form::select('vendor_id', ['' => __('-- เลือกผู้ขาย --')] + ($vendors ?? []), old('vendor_id', request('vendor_id')), ['class' => 'form-control form-select basic-select', 'id' => 'po_vendor_id']) }}
                         </div>
                         <div class="form-group col-md-6">
                             {{ Form::label('order_date', __('วันที่'), ['class' => 'form-label']) }}

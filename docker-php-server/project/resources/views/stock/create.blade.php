@@ -8,6 +8,7 @@
         <div class="form-group col-md-6">
             {{ Form::label('category_id', __('หมวดหมู่'), ['class' => 'form-label']) }}
             {{ Form::select('category_id', $categories ?? [], null, ['class' => 'form-control form-select stock-category basic-select', 'placeholder' => __('Select')]) }}
+            @include('stock.partials.quick-category')
         </div>
         <div class="form-group col-md-6">
             {{ Form::label('type', __('ประเภท'), ['class' => 'form-label']) }}
@@ -29,6 +30,7 @@
         <div class="form-group col-md-6">
             {{ Form::label('quantity', __('จำนวน'), ['class' => 'form-label']) }}
             {{ Form::number('quantity', 0, ['class' => 'form-control', 'min' => 0]) }}
+            <div class="form-text">{{ __('ระบบบันทึกเป็นรายการรับเข้ายอดตั้งต้นให้') }}</div>
         </div>
         @if ($canViewCost ?? false)
             <div class="form-group col-md-6">

@@ -5,7 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\StockCategory;
 use App\Models\StockItem;
 use App\Models\Warehouse;
+use App\Services\StockMovementService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class StockController extends Controller
 {
@@ -16,14 +19,24 @@ class StockController extends Controller
             if ($request->filled('warehouse_id')) {
                 $query->where('warehouse_id', $request->warehouse_id);
             }
+            if ($request->filled('category_id')) {
+                $query->where('category_id', $request->category_id);
+            }
+            if ($request->filled('search')) {
+                $like = '%' . addcslashes(trim((string) $request->search), '%_\\') . '%';
+                $query->where(fn ($q) => $q->where('equipment_code', 'like', $like)
+                    ->orWhere('name', 'like', $like)
+                    ->orWhere('brand_model', 'like', $like));
+            }
             $conditionTotals = StockItem::conditionTotals(clone $query);
             if (array_key_exists((string) $request->item_condition, StockItem::$conditions)) {
                 $query->condition($request->item_condition);
             }
             $stockItems = $query->orderBy('warehouse_id')->orderBy('category_id')->orderBy('name')->orderBy('size')->paginate(datatableListPerPage())->withQueryString();
             $warehouses = Warehouse::forDropdown();
+            $categories = StockCategory::forDropdown();
             $canViewCost = \Auth::user()->can('view stock cost price');
-            return view('stock.index', compact('stockItems', 'warehouses', 'canViewCost', 'conditionTotals'));
+            return view('stock.index', compact('stockItems', 'categories', 'warehouses', 'canViewCost', 'conditionTotals'));
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
@@ -52,10 +65,10 @@ class StockController extends Controller
         if (\Auth::user()->can('create stock')) {
             $canViewCost = \Auth::user()->can('view stock cost price');
             $validator = \Validator::make($request->all(), [
-                'name' => 'required',
-                'category_id' => 'required|exists:stock_categories,id',
+                'name' => 'required|string|max:255',
+                'category_id' => ['required', $this->categoryRule()],
                 'type' => 'required|in:reusable,consumable',
-                'warehouse_id' => 'nullable|exists:warehouses,id',
+                'warehouse_id' => ['nullable', $this->warehouseRule()],
                 'quantity' => 'required|integer|min:0',
                 'unit_price' => $canViewCost ? 'required|numeric|min:0' : 'nullable|numeric|min:0',
                 'selling_price' => 'nullable|numeric|min:0',
@@ -77,7 +90,7 @@ class StockController extends Controller
             $item->size = $category && $category->show_size ? $request->size : null;
             $item->warehouse_id = $request->warehouse_id;
             $item->item_condition = $this->conditionForWarehouse($request->warehouse_id, $request->input('item_condition'));
-            $item->quantity = $request->quantity;
+            $item->quantity = 0;
             $item->unit_price = $canViewCost ? $request->unit_price : 0;
             $item->selling_price = $request->input('selling_price', 0) ?? 0;
             $item->guard_deduct_price = $request->input('guard_deduct_price', 0) ?? 0;
@@ -85,13 +98,30 @@ class StockController extends Controller
             $item->description = $request->description;
             $item->brand_model = $request->brand_model;
             $item->parent_id = $pid;
+            if ($duplicate = $item->findDuplicate()) {
+                return redirect()->back()->with('error', $this->duplicateMessage($duplicate));
+            }
             if ($request->hasFile('image')) {
                 $extension = $request->file('image')->getClientOriginalExtension();
                 $name = \Str::uuid() . '.' . $extension;
                 $request->file('image')->storeAs('upload/stock', $name, 'public');
                 $item->image = $name;
             }
-            $item->save();
+            // ยอดตั้งต้นต้องมีประวัติรับเข้า เพื่อให้การเคลื่อนไหวรวมกันได้เท่ายอดคงเหลือ
+            DB::transaction(function () use ($item, $request, $pid) {
+                $item->save();
+                if ((int) $request->quantity > 0) {
+                    app(StockMovementService::class)->receive(
+                        $item->id,
+                        (int) $request->quantity,
+                        __('ยอดตั้งต้นเมื่อเพิ่มสินค้า'),
+                        (int) $pid,
+                        (int) \Auth::id(),
+                        null,
+                        'INIT-' . $item->equipment_code
+                    );
+                }
+            });
             return redirect()->route('stock.index')->with('success', __('Stock item successfully created.'));
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));
@@ -128,10 +158,10 @@ class StockController extends Controller
         if (\Auth::user()->can('edit stock')) {
             $canViewCost = \Auth::user()->can('view stock cost price');
             $validator = \Validator::make($request->all(), [
-                'name' => 'required',
-                'category_id' => 'required|exists:stock_categories,id',
+                'name' => 'required|string|max:255',
+                'category_id' => ['required', $this->categoryRule()],
                 'type' => 'required|in:reusable,consumable',
-                'warehouse_id' => 'nullable|exists:warehouses,id',
+                'warehouse_id' => ['nullable', $this->warehouseRule()],
                 'unit_price' => $canViewCost ? 'required|numeric|min:0' : 'nullable|numeric|min:0',
                 'selling_price' => 'nullable|numeric|min:0',
                 'guard_deduct_price' => 'nullable|numeric|min:0',
@@ -165,6 +195,9 @@ class StockController extends Controller
             }
             $item->item_condition = $condition;
             $item->warehouse_id = $request->warehouse_id;
+            if ($item->isDirty(['name', 'category_id', 'size', 'warehouse_id', 'item_condition']) && ($duplicate = $item->findDuplicate())) {
+                return redirect()->back()->with('error', $this->duplicateMessage($duplicate));
+            }
             if ($canViewCost) {
                 $item->unit_price = $request->unit_price;
             }
@@ -192,15 +225,15 @@ class StockController extends Controller
 
     public function quickStore(Request $request)
     {
-        if (!\Auth::user()->can('create stock') && !\Auth::user()->can('create purchase request')) {
+        if (!\Auth::user()->can('create stock')) {
             return response()->json(['success' => false, 'message' => __('Permission Denied.')], 403);
         }
         $canViewCost = \Auth::user()->can('view stock cost price');
         $validator = \Validator::make($request->all(), [
             'name' => 'required|string|max:255',
-            'category_id' => 'required|exists:stock_categories,id',
+            'category_id' => ['required', $this->categoryRule()],
             'type' => 'required|in:reusable,consumable',
-            'warehouse_id' => 'nullable|exists:warehouses,id',
+            'warehouse_id' => ['nullable', $this->warehouseRule()],
             'unit_price' => $canViewCost ? 'required|numeric|min:0' : 'nullable|numeric|min:0',
             'selling_price' => 'nullable|numeric|min:0',
             'guard_deduct_price' => 'nullable|numeric|min:0',
@@ -230,6 +263,9 @@ class StockController extends Controller
         $item->brand_model = $request->brand_model;
         $item->description = $request->description;
         $item->parent_id = $pid;
+        if ($duplicate = $item->findDuplicate()) {
+            return response()->json(['success' => false, 'message' => $this->duplicateMessage($duplicate, true)], 422);
+        }
         if ($request->hasFile('image')) {
             $extension = $request->file('image')->getClientOriginalExtension();
             $name = \Str::uuid() . '.' . $extension;
@@ -252,6 +288,23 @@ class StockController extends Controller
             'success' => true,
             'item' => $itemPayload,
         ]);
+    }
+
+    private function categoryRule()
+    {
+        return Rule::exists('stock_categories', 'id')->whereIn('parent_id', [0, parentId()]);
+    }
+
+    private function warehouseRule()
+    {
+        return Rule::exists('warehouses', 'id')->where('parent_id', parentId());
+    }
+
+    private function duplicateMessage(StockItem $duplicate, bool $fromPurchase = false): string
+    {
+        return $fromPurchase
+            ? __('มีสินค้านี้อยู่แล้ว (:code) กรุณาเลือกจากรายการสินค้า', ['code' => $duplicate->equipment_code])
+            : __('มีสินค้านี้อยู่แล้ว (:code) ถ้าต้องการเพิ่มจำนวน กรุณาใช้การรับเข้าสินค้า', ['code' => $duplicate->equipment_code]);
     }
 
     /** คลังมือหนึ่งและมือสองกำหนดสภาพสินค้าให้เอง คลังรวมหรือยังไม่เลือกคลังใช้ค่าที่กรอก */

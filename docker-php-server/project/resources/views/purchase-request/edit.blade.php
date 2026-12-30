@@ -178,6 +178,7 @@
                                         <option value="{{ $cid }}">{{ $cname }}</option>
                                     @endforeach
                                 </select>
+                                @include('stock.partials.quick-category')
                             </div>
                             <div class="col-md-6 mb-2">
                                 <label class="form-label">{{ __('ประเภท') }} <span class="text-danger">*</span></label>
@@ -294,7 +295,7 @@
                     headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
                     success: function(res){
                         var it = res.item || res;
-                        var s = { id: it.id, name: it.name, code: it.code || it.equipment_code, unit_price: parseFloat(it.unit_price) };
+                        var s = { id: it.id, name: it.name, code: it.code || it.equipment_code, unit_price: parseFloat(it.unit_price) || 0 };
                         stockItems.push(s);
                         $('.item-select').each(function(){
                             var $sel = $(this);

@@ -28,10 +28,25 @@ class StockCategory extends Model
         return $this->hasMany(StockItem::class, 'category_id');
     }
 
+    /** หมวดหมู่กลางของระบบและของบริษัทนี้ */
+    public function scopeForCompany($query, int $parentId)
+    {
+        return $query->whereIn('parent_id', [0, $parentId]);
+    }
+
+    /** เทียบในโค้ดแทน SQL เพราะ collation ของฐานข้อมูลอาจมองข้ามวรรณยุกต์ไทย */
+    public static function nameTaken(string $name, int $parentId, ?int $exceptId = null): bool
+    {
+        return static::forCompany($parentId)
+            ->when($exceptId, fn ($q) => $q->whereKeyNot($exceptId))
+            ->pluck('name')
+            ->contains(fn ($existing) => mb_strtolower(trim((string) $existing)) === mb_strtolower(trim($name)));
+    }
+
     public static function forDropdown(?int $parentId = null)
     {
         $pid = $parentId ?? (function_exists('parentId') ? parentId() : 0);
-        $query = static::where('parent_id', 0)->orWhere('parent_id', $pid)->orderBy('sort_order')->orderBy('name');
+        $query = static::forCompany((int) $pid)->orderBy('sort_order')->orderBy('name');
 
         return $query->get()->pluck('name', 'id')->toArray();
     }

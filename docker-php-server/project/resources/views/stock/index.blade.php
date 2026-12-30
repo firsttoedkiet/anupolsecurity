@@ -22,13 +22,9 @@
                         </div>
                         <div class="col-12 col-lg-auto">
                             <div class="wh-toolbar">
-                                {{ Form::open(['method' => 'GET', 'url' => route('stock.index'), 'class' => 'wh-filter-form']) }}
-                                <div class="wh-select-wrap" style="--wh-select-w: 210px;">
-                                    {{ Form::select('warehouse_id', $warehouses ?? [], request('warehouse_id'), ['class' => 'form-control form-select form-select-sm basic-select', 'placeholder' => __('ทั้งหมด')]) }}
-                                </div>
-                                {{ Form::hidden('item_condition', request('item_condition')) }}
-                                <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap">{{ __('Filter') }}</button>
-                                {{ Form::close() }}
+                                @can('manage stock category')
+                                    <a class="btn btn-sm btn-outline-secondary text-nowrap" href="{{ route('stock-category.index') }}">{{ __('จัดการหมวดหมู่') }}</a>
+                                @endcan
                                 @if (Gate::check('create stock'))
                                     <a class="btn btn-sm btn-secondary customModal text-nowrap" href="#" data-size="lg"
                                         data-url="{{ route('stock.create') }}" data-title="{{ __('เพิ่มข้อมูลอุปกรณ์') }}">
@@ -40,13 +36,32 @@
                         </div>
                     </div>
                 </div>
-                <div class="card-body pt-0">
+                <div class="card-body pt-3">
+                    <form method="GET" action="{{ route('stock.index') }}" class="list-filter row g-2 align-items-end mb-3">
+                        <input type="hidden" name="item_condition" value="{{ request('item_condition') }}">
+                        <div class="col-12 col-md-6 col-xl-4">
+                            <label class="form-label" for="stock-filter-search">{{ __('ค้นหา') }}</label>
+                            <input type="search" id="stock-filter-search" name="search" class="form-control" value="{{ request('search') }}" placeholder="{{ __('รหัส ชื่อ หรือยี่ห้อ') }}">
+                        </div>
+                        <div class="col-12 col-md-6 col-xl-3">
+                            <label class="form-label" for="stock-filter-warehouse">{{ __('คลัง') }}</label>
+                            {{ Form::select('warehouse_id', $warehouses ?? [], request('warehouse_id'), ['id' => 'stock-filter-warehouse', 'class' => 'form-control form-select basic-select', 'placeholder' => __('ทั้งหมด')]) }}
+                        </div>
+                        <div class="col-12 col-md-6 col-xl-3">
+                            <label class="form-label" for="stock-filter-category">{{ __('หมวดหมู่') }}</label>
+                            {{ Form::select('category_id', $categories ?? [], request('category_id'), ['id' => 'stock-filter-category', 'class' => 'form-control form-select basic-select', 'placeholder' => __('ทั้งหมด')]) }}
+                        </div>
+                        <div class="col-auto">
+                            <button type="submit" class="btn btn-secondary">{{ __('Filter') }}</button>
+                            <a href="{{ route('stock.index') }}" class="btn btn-light">{{ __('ล้าง') }}</a>
+                        </div>
+                    </form>
                     @include('stock.partials.condition-summary')
                     <ul class="nav nav-tabs mb-3">
                         @foreach (['' => 'ทั้งหมด', 'new' => 'คลังมือหนึ่ง', 'second_hand' => 'คลังมือสอง'] as $tabKey => $tabLabel)
                             <li class="nav-item">
                                 <a class="nav-link {{ (string) request('item_condition') === $tabKey ? 'active' : '' }}"
-                                    href="{{ route('stock.index', array_filter(['warehouse_id' => request('warehouse_id'), 'item_condition' => $tabKey])) }}">{{ __($tabLabel) }}</a>
+                                    href="{{ route('stock.index', array_filter(['item_condition' => $tabKey] + request()->only(['search', 'warehouse_id', 'category_id']))) }}">{{ __($tabLabel) }}</a>
                             </li>
                         @endforeach
                     </ul>

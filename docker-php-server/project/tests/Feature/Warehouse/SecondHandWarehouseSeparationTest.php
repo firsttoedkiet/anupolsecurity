@@ -163,7 +163,7 @@ class SecondHandWarehouseSeparationTest extends TestCase
         foreach (['stock-movement.show', 'stock-movement.edit'] as $route) {
             $this->get(route($route, $sale->id))->assertOk()->assertSee('ผู้ซื้อ');
         }
-        $this->get(route('stock-movement.create'))->assertOk()->assertSee('downgrade_to_second_hand')->assertDontSee('value="adjustment"', false);
+        $this->get(route('stock-movement.create'))->assertOk()->assertSee('downgrade_to_second_hand')->assertSee('id="note"', false)->assertDontSee('value="adjustment"', false);
         $this->get(route('stock-movement.index', ['stock_condition' => 'new']))->assertOk()->assertDontSee($used->name);
         $this->get(route('stock-movement.index', ['stock_condition' => 'second_hand']))->assertOk()->assertSee($used->name);
         $this->get(route('stock-control.index', ['stock_item_id' => $used->id]))->assertOk()->assertSee('ขายออก');

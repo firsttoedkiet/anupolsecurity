@@ -12,6 +12,7 @@
         <div class="form-group col-md-6">
             {{ Form::label('category_id', __('หมวดหมู่'), ['class' => 'form-label']) }}
             {{ Form::select('category_id', $categories ?? [], null, ['class' => 'form-control form-select stock-category basic-select']) }}
+            @include('stock.partials.quick-category')
         </div>
         <div class="form-group col-md-6">
             {{ Form::label('type', __('ประเภท'), ['class' => 'form-label']) }}

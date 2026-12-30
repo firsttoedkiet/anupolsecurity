@@ -8801,5 +8801,15 @@
     "ถ้าเลือกคลังมือหนึ่งหรือมือสอง ระบบกำหนดให้ตามคลัง": "Set automatically from the selected warehouse",
     "คลังมือสองหลักสำหรับรับคืนชุด": "Main second-hand warehouse for uniform returns",
     "ถ้าไม่เลือก ระบบใช้คลังมือสองแรกที่เปิดใช้งาน ถ้ายังไม่มีคลังมือสองเลย ชุดที่รับคืนจะเข้าคลังเดิมของสินค้า": "If not selected, the first active second-hand warehouse is used. With no second-hand warehouse, returns go to the item's original warehouse",
-    "ยังไม่มีคลังสินค้ามือสอง ชุดที่รับคืนจะเข้าคลังเดิมของสินค้า กรุณาเพิ่มคลังมือสองเพื่อแยกยอด": "No second-hand warehouse yet. Returned uniforms go to the item's original warehouse. Add one to separate balances"
+    "ยังไม่มีคลังสินค้ามือสอง ชุดที่รับคืนจะเข้าคลังเดิมของสินค้า กรุณาเพิ่มคลังมือสองเพื่อแยกยอด": "No second-hand warehouse yet. Returned uniforms go to the item's original warehouse. Add one to separate balances",
+    "ชื่อหมวดหมู่นี้มีอยู่แล้ว": "This category name already exists",
+    "ยอดตั้งต้นเมื่อเพิ่มสินค้า": "Opening balance when item was added",
+    "มีสินค้านี้อยู่แล้ว (:code) กรุณาเลือกจากรายการสินค้า": "This item already exists (:code). Please pick it from the item list",
+    "มีสินค้านี้อยู่แล้ว (:code) ถ้าต้องการเพิ่มจำนวน กรุณาใช้การรับเข้าสินค้า": "This item already exists (:code). To add quantity, use a stock receipt",
+    "ชื่อหมวดหมู่ใหม่": "New category name",
+    "มีขนาดให้เลือก": "Has sizes",
+    "บันทึกหมวดหมู่": "Save category",
+    "ระบบบันทึกเป็นรายการรับเข้ายอดตั้งต้นให้": "Recorded automatically as an opening stock receipt",
+    "จัดการหมวดหมู่": "Manage categories",
+    "รหัส ชื่อ หรือยี่ห้อ": "Code, name or brand"
 }

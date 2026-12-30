@@ -32,7 +32,13 @@ class WarehousePermissionSeeder extends Seeder
             'allow negative stock',
         ];
 
-        foreach ($permissions as $permissionName) {
+        // Feedback #1 (Q1): เฉพาะเจ้าของ หัวหน้าคลัง และจัดซื้อ เพิ่มสินค้าและหมวดหมู่ได้
+        $stockMasterPermissions = [
+            'manage stock', 'create stock',
+            'manage stock category', 'create stock category', 'edit stock category', 'delete stock category',
+        ];
+
+        foreach (array_merge($permissions, $stockMasterPermissions) as $permissionName) {
             Permission::firstOrCreate([
                 'name' => $permissionName,
                 'guard_name' => 'web',
@@ -71,6 +77,10 @@ class WarehousePermissionSeeder extends Seeder
             'manage stock',
             'create stock',
             'edit stock',
+            'manage stock category',
+            'create stock category',
+            'edit stock category',
+            'delete stock category',
             'manage stock movement',
             'create stock movement',
             'manage stock requisition',
@@ -99,6 +109,7 @@ class WarehousePermissionSeeder extends Seeder
             'Purchasing' => [
                 'manage purchase request', 'create purchase request', 'edit purchase request',
                 'manage purchase order', 'create purchase order', 'edit purchase order', 'manage goods receipt',
+                'manage stock', 'create stock', 'manage stock category', 'create stock category',
             ],
             'Operations' => ['manage stock requisition', 'create stock requisition', 'manage unit asset register', 'edit unit asset register'],
             'CEO' => [

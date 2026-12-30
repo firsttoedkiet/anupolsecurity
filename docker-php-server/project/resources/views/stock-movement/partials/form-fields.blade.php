@@ -56,6 +56,6 @@
     </div>
     <div class="form-group col-md-12">
         <label for="note" class="form-label" id="movement-note-label" data-default="{{ __('หมายเหตุ') }}" data-dispose="{{ __('เหตุผลการตัดจำหน่าย') }}">{{ __('หมายเหตุ') }}</label>
-        {{ Form::textarea('note', old('note', optional($movementModel)->note), ['class' => 'form-control', 'rows' => 2]) }}
+        {{ Form::textarea('note', old('note', optional($movementModel)->note), ['id' => 'note', 'class' => 'form-control', 'rows' => 2]) }}
     </div>
 </div>

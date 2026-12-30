@@ -121,9 +121,24 @@ class StockItem extends Model
         return $this->hasMany(VendorItemPrice::class);
     }
 
+    /** สินค้าเดียวกันที่มีอยู่แล้วในคลัง หมวดหมู่ ขนาด และสภาพเดียวกัน */
+    public function findDuplicate(): ?self
+    {
+        $key = fn ($value) => mb_strtolower(trim((string) $value));
+
+        return static::where('parent_id', $this->parent_id)
+            ->where('warehouse_id', $this->warehouse_id)
+            ->where('category_id', $this->category_id)
+            ->where('item_condition', $this->item_condition)
+            ->when($this->exists, fn ($q) => $q->whereKeyNot($this->getKey()))
+            ->get()
+            ->first(fn ($item) => $key($item->name) === $key($this->name) && $key($item->size) === $key($this->size));
+    }
+
     public static function generateEquipmentCode(int $parentId): string
     {
-        $maxSeq = static::query()
+        // นับสินค้าที่ยกเลิกแล้วด้วย เพราะรหัสยังถูกจองอยู่ในฐานข้อมูล
+        $maxSeq = static::withTrashed()
             ->where('parent_id', $parentId)
             ->where('equipment_code', 'like', 'EQ-%')
             ->pluck('equipment_code')

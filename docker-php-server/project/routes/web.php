@@ -492,6 +492,7 @@ Route::group(
         Route::resource('vendor', \App\Http\Controllers\VendorController::class);
         Route::post('stock/quick-store', [StockController::class, 'quickStore'])->name('stock.quick-store');
         Route::resource('stock', StockController::class);
+        Route::post('stock-category/quick-store', [\App\Http\Controllers\StockCategoryController::class, 'quickStore'])->name('stock-category.quick-store');
         Route::resource('stock-category', \App\Http\Controllers\StockCategoryController::class);
         Route::get('warehouse/dashboard', [\App\Http\Controllers\WarehouseDashboardController::class, 'index'])->name('warehouse.dashboard');
         Route::post('warehouse/dashboard/check-low-stock', [\App\Http\Controllers\WarehouseDashboardController::class, 'checkLowStock'])->name('warehouse.dashboard.check-low-stock');

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\StockCategory;
 use App\Models\StockItem;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class StockCategoryController extends Controller
@@ -12,8 +13,7 @@ class StockCategoryController extends Controller
     {
         if (\Auth::user()->can('manage stock category')) {
             $pid = parentId();
-            $categories = StockCategory::where('parent_id', 0)
-                ->orWhere('parent_id', $pid)
+            $categories = StockCategory::forCompany((int) $pid)
                 ->orderBy('sort_order')
                 ->orderBy('name')
                 ->paginate(datatableListPerPage())
@@ -37,14 +37,17 @@ class StockCategoryController extends Controller
     {
         if (\Auth::user()->can('create stock category')) {
             $validator = \Validator::make($request->all(), [
-                'name' => 'required',
+                'name' => 'required|string|max:255',
             ]);
             if ($validator->fails()) {
                 $messages = $validator->getMessageBag();
                 return redirect()->back()->with('error', $messages->first());
             }
+            if (StockCategory::nameTaken($request->name, (int) parentId())) {
+                return redirect()->back()->with('error', __('ชื่อหมวดหมู่นี้มีอยู่แล้ว'));
+            }
             $cat = new StockCategory();
-            $cat->name = $request->name;
+            $cat->name = trim($request->name);
             $cat->name_en = $request->name_en;
             $cat->description = $request->description;
             $cat->sort_order = $request->sort_order ?? 0;
@@ -57,6 +60,30 @@ class StockCategoryController extends Controller
         }
     }
 
+    /** เพิ่มหมวดหมู่จากในฟอร์มสินค้าหรือใบขอซื้อโดยไม่ต้องออกจากหน้า */
+    public function quickStore(Request $request): JsonResponse
+    {
+        if (!\Auth::user()->can('create stock category') && !\Auth::user()->can('create stock')) {
+            return response()->json(['success' => false, 'message' => __('Permission Denied.')], 403);
+        }
+        $validator = \Validator::make($request->all(), ['name' => 'required|string|max:255']);
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => $validator->getMessageBag()->first()], 422);
+        }
+        $pid = (int) parentId();
+        if (StockCategory::nameTaken($request->name, $pid)) {
+            return response()->json(['success' => false, 'message' => __('ชื่อหมวดหมู่นี้มีอยู่แล้ว')], 422);
+        }
+        $category = StockCategory::create([
+            'name' => trim($request->name),
+            'sort_order' => 0,
+            'show_size' => $request->boolean('show_size'),
+            'parent_id' => $pid,
+        ]);
+
+        return response()->json(['success' => true, 'category' => $category->only(['id', 'name', 'show_size'])]);
+    }
+
     public function show(StockCategory $stockCategory)
     {
         //
@@ -66,7 +93,7 @@ class StockCategoryController extends Controller
     {
         if (\Auth::user()->can('edit stock category')) {
             $id = decrypt($id);
-            $category = StockCategory::findOrFail($id);
+            $category = StockCategory::forCompany((int) parentId())->findOrFail($id);
             return view('stock_category.edit', compact('category'));
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));
@@ -77,7 +104,7 @@ class StockCategoryController extends Controller
     {
         if (\Auth::user()->can('edit stock category')) {
             $validator = \Validator::make($request->all(), [
-                'name' => 'required',
+                'name' => 'required|string|max:255',
             ]);
             if ($validator->fails()) {
                 $messages = $validator->getMessageBag();
@@ -89,7 +116,11 @@ class StockCategoryController extends Controller
             if (!$canEdit) {
                 return redirect()->back()->with('error', __('Permission Denied.'));
             }
-            $cat->name = $request->name;
+            // ชื่อซ้ำที่มีมาก่อนยังแก้ช่องอื่นได้ ตรวจเมื่อเปลี่ยนชื่อเท่านั้น
+            if (trim($request->name) !== trim((string) $cat->name) && StockCategory::nameTaken($request->name, (int) parentId(), (int) $cat->id)) {
+                return redirect()->back()->with('error', __('ชื่อหมวดหมู่นี้มีอยู่แล้ว'));
+            }
+            $cat->name = trim($request->name);
             $cat->name_en = $request->name_en;
             $cat->description = $request->description;
             $cat->sort_order = $request->sort_order ?? 0;

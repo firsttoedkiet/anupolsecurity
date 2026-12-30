@@ -5,12 +5,15 @@ namespace App\Http\Controllers;
 use App\Models\GeneralSetting;
 use App\Models\LineBudget;
 use App\Models\LineMessageLog;
+use App\Services\ExecutiveLineAlertService;
 use App\Services\LineBudgetService;
 use App\Support\LineAlertLevels;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
@@ -18,7 +21,7 @@ use Illuminate\View\View;
  */
 class LineBudgetController extends Controller
 {
-    public function index(Request $request, LineBudgetService $budget): View
+    public function index(Request $request, LineBudgetService $budget, ExecutiveLineAlertService $executiveAlerts): View
     {
         $this->authorizeBudgetManager();
 
@@ -30,11 +33,10 @@ class LineBudgetController extends Controller
         $row = LineBudget::query()->where('parent_id', $parentId)->first();
         $warnPercent = $budget->warnPercent($parentId);
 
-        $blockedRecent = LineMessageLog::query()
-            ->where('parent_id', $parentId)
-            ->where('blocked', true)
+        $recentLogs = LineMessageLog::query()
+            ->where('parent_id', $parentId ?: null)
             ->latest('id')
-            ->limit(10)
+            ->limit(20)
             ->get();
 
         return view('line-budget.index', [
@@ -45,13 +47,70 @@ class LineBudgetController extends Controller
             'percent' => $percent,
             'warnPercent' => $warnPercent,
             'stats' => $budget->monthlyStats($parentId, 3),
-            'blockedRecent' => $blockedRecent,
+            'recentLogs' => $recentLogs,
             'isGlobal' => $parentId === 0,
             // TOR SYS-15: ตั้งระดับขั้นต่ำของการแจ้งเตือนต่อประเภทงาน
             'alertCategories' => LineAlertLevels::CATEGORIES,
             'alertLevelLabels' => LineAlertLevels::levelLabels(),
             'alertMinimums' => LineAlertLevels::minimums($parentId),
+            'lineReady' => $executiveAlerts->lineReady(),
+            'executiveConfig' => $executiveAlerts->config($parentId),
+            'executives' => $parentId === 0 ? collect() : $executiveAlerts->executives($parentId),
         ]);
+    }
+
+    /** #30: เปิดหรือปิดรายเหตุการณ์ และเลือกผู้บริหารที่รับ LINE */
+    public function updateExecutive(Request $request, LineBudgetService $budget, ExecutiveLineAlertService $executiveAlerts): RedirectResponse
+    {
+        $this->authorizeBudgetManager();
+        $data = $request->validate([
+            'events' => 'nullable|array',
+            'events.*' => ['string', Rule::in(array_keys(ExecutiveLineAlertService::EVENTS))],
+            'recipients' => 'nullable|array',
+            'recipients.*' => 'integer',
+        ]);
+
+        $parentId = $budget->resolveParentId();
+        $executiveIds = $executiveAlerts->executives($parentId)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $chosen = array_values(array_intersect($executiveIds, array_map('intval', $data['recipients'] ?? [])));
+        // เลือกครบทุกคนให้เก็บเป็น "ทุกคน" ผู้บริหารที่เพิ่มภายหลังจะได้รับด้วย
+        $executiveAlerts->saveConfig($parentId, $data['events'] ?? [], count($chosen) === count($executiveIds) ? null : $chosen);
+
+        return redirect()->route('line-budget.index')->with('success', __('บันทึกการแจ้งเตือนผู้บริหารเรียบร้อย'));
+    }
+
+    /** #30: โหมดประหยัด 300 ข้อความต่อเดือน ส่ง LINE เฉพาะเรื่องผู้บริหารและเหตุฉุกเฉิน */
+    public function savingMode(LineBudgetService $budget): RedirectResponse
+    {
+        $this->authorizeBudgetManager();
+        $parentId = $budget->resolveParentId();
+
+        DB::transaction(function () use ($parentId): void {
+            LineBudget::query()->updateOrCreate(['parent_id' => $parentId], [
+                'monthly_limit' => 300, 'warn_percent' => 80, 'is_active' => true, 'updated_by' => (int) Auth::id(),
+            ]);
+            $row = GeneralSetting::query()->firstOrNew(['parent_id' => $parentId]);
+            $row->line_alert_levels = json_encode(LineAlertLevels::savingPreset());
+            $row->save();
+        });
+
+        return redirect()->route('line-budget.index')->with('success', __('เปิดโหมดประหยัด 300 ข้อความ/เดือนแล้ว ข้อความทั่วไปจะแจ้งที่กระดิ่งในระบบเท่านั้น'));
+    }
+
+    public function sendTest(LineBudgetService $budget, ExecutiveLineAlertService $executiveAlerts): RedirectResponse
+    {
+        $this->authorizeBudgetManager();
+        if (blank(Auth::user()->line_user_id)) {
+            return redirect()->route('line-budget.index')->with('error', __('บัญชีของคุณยังไม่ได้เชื่อมต่อ LINE กรุณาเชื่อมต่อที่หน้าโปรไฟล์ก่อน'));
+        }
+
+        if (! $executiveAlerts->lineReady()) {
+            return redirect()->route('line-budget.index')->with('error', __('ระบบนี้ยังไม่ได้ตั้งค่าโทเคน LINE OA จึงยังส่งข้อความไม่ได้'));
+        }
+
+        return $executiveAlerts->sendTest(Auth::user(), $budget->resolveParentId())
+            ? redirect()->route('line-budget.index')->with('success', __('ส่งข้อความทดสอบแล้ว กรุณาตรวจใน LINE ของคุณ'))
+            : redirect()->route('line-budget.index')->with('error', __('ส่งข้อความทดสอบไม่สำเร็จ ดูสาเหตุในประวัติการส่งล่าสุด หรือตรวจการตั้งค่า LINE ของระบบ'));
     }
 
     /** TOR SYS-15: บันทึกระดับขั้นต่ำของการแจ้งเตือน LINE ต่อประเภทงาน */

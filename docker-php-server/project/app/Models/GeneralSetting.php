@@ -40,6 +40,7 @@ class GeneralSetting extends Model
         'holiday_work_positions',
         'min_profit_percent',
         'line_alert_levels',
+        'executive_line_alert_config',
         'account_types',
         'payment_methods',
         'work_days',

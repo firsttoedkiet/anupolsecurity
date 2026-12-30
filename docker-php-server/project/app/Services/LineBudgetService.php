@@ -20,8 +20,12 @@ use Illuminate\Support\Facades\Schema;
  */
 class LineBudgetService
 {
-    public function resolveParentId(): int
+    /** @param int|null $explicitParentId ระบุบริษัทเอง สำหรับงานตามเวลาที่ไม่มีผู้ใช้ล็อกอิน */
+    public function resolveParentId(?int $explicitParentId = null): int
     {
+        if ($explicitParentId !== null) {
+            return $explicitParentId;
+        }
         if (! Auth::check()) {
             return 0;
         }
@@ -67,6 +71,7 @@ class LineBudgetService
         return (int) LineMessageLog::query()
             ->where('parent_id', $parentId)
             ->where('blocked', false)
+            ->where('status', '!=', LineMessageLog::STATUS_FAILED)
             ->where('created_at', '>=', now()->startOfMonth())
             ->sum('recipients');
     }
@@ -86,23 +91,27 @@ class LineBudgetService
 
     /**
      * บันทึกผล + ตรวจเส้นเตือน 80%/100% (dedupe ประเภทละ 1 ครั้งต่อเดือน)
+     *
+     * @param array{category?: ?string, related_type?: ?string, related_id?: ?int, dedupe_key?: ?string, status?: string, error_message?: ?string} $context
      */
-    public function record(int $parentId, string $channel, ?string $source, int $recipients, bool $blocked): void
+    public function record(int $parentId, string $channel, ?string $source, int $recipients, bool $blocked, array $context = []): void
     {
         if (! Schema::hasTable('line_message_logs')) {
             return;
         }
 
         try {
+            $status = $context['status'] ?? ($blocked ? LineMessageLog::STATUS_BLOCKED_BUDGET : LineMessageLog::STATUS_SENT);
             LineMessageLog::create([
                 'parent_id' => $parentId ?: null,
                 'channel' => $channel,
                 'source' => $source,
                 'recipients' => $recipients,
                 'blocked' => $blocked,
-            ]);
+                'status' => $status,
+            ] + $context);
 
-            if (! $blocked) {
+            if ($status === LineMessageLog::STATUS_SENT) {
                 $this->checkThresholds($parentId);
             }
         } catch (\Throwable $e) {
@@ -193,6 +202,7 @@ class LineBudgetService
                 ? LineMessageLog::query()
                     ->where('parent_id', $parentId)
                     ->where('blocked', false)
+                    ->where('status', '!=', LineMessageLog::STATUS_FAILED)
                     ->whereBetween('created_at', [$start, $end])
                     ->sum('recipients')
                 : 0);

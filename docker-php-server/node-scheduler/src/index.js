@@ -14,6 +14,7 @@ let isReminderRunning = false;
 let isLateAbsentNotifyRunning = false;
 let isDatabaseBackupRunning = false;
 let isMarketingAlertsRunning = false;
+let isExecutiveDigestRunning = false;
 
 async function callInternal(endpoint, body = {}, timeout = DEFAULT_TIMEOUT_MS) {
   const url = `${INTERNAL_BASE_URL}/${endpoint}`;
@@ -170,9 +171,27 @@ cron.schedule(
   { scheduled: true, timezone: "Asia/Bangkok" }
 );
 
+cron.schedule(
+  "0 9 * * *",
+  async () => {
+    if (isExecutiveDigestRunning) return;
+    isExecutiveDigestRunning = true;
+    try {
+      const data = await callInternal("executive-line-digest");
+      console.log("Executive LINE digest completed:", data);
+    } catch (e) {
+      // already logged
+    } finally {
+      isExecutiveDigestRunning = false;
+    }
+  },
+  { scheduled: true, timezone: "Asia/Bangkok" }
+);
+
 console.log("Node Scheduler started");
 console.log("Timezone: Asia/Bangkok");
 console.log("API Base URL:", INTERNAL_BASE_URL);
 console.log("Debug:", DEBUG ? "ON" : "OFF");
 console.log("Scheduled: database-backup daily at 02:00 (Asia/Bangkok)");
 console.log("Scheduled: marketing-followup-alerts daily at 08:00 (Asia/Bangkok)");
+console.log("Scheduled: executive-line-digest daily at 09:00 (Asia/Bangkok)");

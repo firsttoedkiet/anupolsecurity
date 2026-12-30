@@ -574,16 +574,7 @@ class MarketingV24PagesController extends Controller
         );
 
         if ($submitExec) {
-            $this->workflowLog->notifyRoles(
-                $parentId,
-                ['CEO', 'owner'],
-                'quotation_pending_executive',
-                __('ใบเสนอราคารอผู้บริหารอนุมัติ') . ': ' . $quotation->quotation_prefix_id,
-                $quotation->customer_name . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $quotation->grand_total, 2)]),
-                route('marketing.v24.quotation.show', $quotation->id),
-                'quotations',
-                (int) $quotation->id
-            );
+            app(\App\Services\Marketing\QuotationApprovalService::class)->notifyExecutives($quotation);
         }
 
         return redirect()

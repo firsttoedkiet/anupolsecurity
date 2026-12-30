@@ -1079,16 +1079,7 @@ class ApprovalService
                     'pending_executive',
                     $reason !== '' ? $reason : __('หัวหน้าฝ่ายการตลาดตรวจสอบสัญญาแล้ว ถูกต้อง — ส่งต่อผู้บริหารอนุมัติ')
                 );
-                $workflowLog->notifyRoles(
-                    $parentId,
-                    ['CEO', 'owner'],
-                    'contract_pending_executive',
-                    __('สัญญาจ้างรอผู้บริหารอนุมัติ').': '.$record->contract_no,
-                    ($record->employer_company_name ?: '-').' | '.__('ยอดรวม :amount บาท', ['amount' => number_format((float) $record->total_amount, 2)]),
-                    route('marketing.v24.contract.show', $record->id),
-                    'security_employment_contracts',
-                    (int) $record->id
-                );
+                app(\App\Services\Marketing\ContractApprovalNotifier::class)->notifyExecutives($record);
 
                 return;
             }

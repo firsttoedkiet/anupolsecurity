@@ -84,39 +84,96 @@
                 </div>
             </div>
 
-            @if ($blockedRecent->isNotEmpty())
-                <div class="card">
-                    <div class="card-header"><h5 class="mb-0">{{ __('รายการที่ถูกหยุดส่งล่าสุด') }}</h5></div>
-                    <div class="card-body p-0 table-responsive">
-                        <table class="table mb-0">
-                            <thead>
-                                <tr>
-                                    <th>{{ __('เวลา') }}</th>
-                                    <th>{{ __('ช่อง') }}</th>
-                                    <th>{{ __('แหล่งที่ส่ง') }}</th>
-                                    <th class="text-end">{{ __('ผู้รับ') }}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach ($blockedRecent as $log)
-                                    <tr>
-                                        <td class="small">{{ btDate($log->created_at, 'd/m/Y H:i') }}</td>
-                                        <td>{{ $log->channel === 'main_oa' ? 'Main OA' : 'Guard Bot' }}</td>
-                                        <td>{{ $log->source ?? '—' }}</td>
-                                        <td class="text-end">{{ $log->recipients }}</td>
-                                    </tr>
+            @if (!$isGlobal)
+                <div class="card mb-3">
+                    <div class="card-header"><h5 class="mb-0">{{ __('แจ้งเตือนผู้บริหารผ่าน LINE') }}</h5></div>
+                    <div class="card-body">
+                        <p class="text-muted small">{{ __('ส่งเฉพาะเรื่องที่ผู้บริหารต้องตัดสินใจ กระดิ่งในระบบยังแจ้งทุกครั้งแม้ LINE ถูกปิดหรือโควตาเต็ม') }}</p>
+                        @unless ($lineReady)
+                            <div class="alert alert-warning py-2">{{ __('ระบบนี้ยังไม่ได้ตั้งค่าโทเคน LINE OA จึงยังส่งข้อความไม่ได้') }}</div>
+                        @endunless
+                        <form method="POST" action="{{ route('line-budget.executive') }}">
+                            @csrf
+                            <fieldset class="mb-3">
+                                <legend class="form-label fs-6">{{ __('เรื่องที่แจ้ง') }}</legend>
+                                @foreach ($executiveConfig['events'] as $event => $enabled)
+                                    <div class="form-check mb-1">
+                                        <input class="form-check-input" type="checkbox" name="events[]" value="{{ $event }}" id="event-{{ $event }}" @checked($enabled)>
+                                        <label class="form-check-label" for="event-{{ $event }}">{{ __($alertCategories[$event]['label']) }}</label>
+                                    </div>
                                 @endforeach
-                            </tbody>
-                        </table>
+                            </fieldset>
+                            <fieldset class="mb-3">
+                                <legend class="form-label fs-6">{{ __('ผู้บริหารที่รับแจ้งเตือน') }}</legend>
+                                @forelse ($executives as $executive)
+                                    <div class="form-check mb-1">
+                                        <input class="form-check-input" type="checkbox" name="recipients[]" value="{{ $executive->id }}" id="recipient-{{ $executive->id }}"
+                                            @checked($executiveConfig['recipient_user_ids'] === null || in_array((int) $executive->id, $executiveConfig['recipient_user_ids'], true))>
+                                        <label class="form-check-label" for="recipient-{{ $executive->id }}">
+                                            {{ $executive->name }}
+                                            <span class="badge {{ $executive->line_user_id ? 'bg-success' : 'bg-warning' }}">{{ $executive->line_user_id ? __('เชื่อมต่อ LINE แล้ว') : __('ยังไม่เชื่อมต่อ LINE') }}</span>
+                                        </label>
+                                    </div>
+                                @empty
+                                    <p class="text-muted mb-0">{{ __('ยังไม่มีบัญชีผู้บริหารในบริษัทนี้') }}</p>
+                                @endforelse
+                                <div class="form-text">{{ __('ผู้รับ 1 คนนับเป็น 1 ข้อความ เลือกครบทุกคนจะรวมผู้บริหารที่เพิ่มภายหลังด้วย') }}</div>
+                            </fieldset>
+                            <button type="submit" class="btn btn-primary">{{ __('บันทึก') }}</button>
+                        </form>
+                        <form method="POST" action="{{ route('line-budget.test') }}" class="mt-3">
+                            @csrf
+                            <button type="submit" class="btn btn-outline-secondary btn-sm">{{ __('ส่งข้อความทดสอบถึงฉัน') }}</button>
+                            <span class="form-text">{{ __('ใช้โควตา 1 ข้อความ') }}</span>
+                        </form>
                     </div>
                 </div>
             @endif
+
+            <div class="card">
+                <div class="card-header"><h5 class="mb-0">{{ __('ประวัติการส่งล่าสุด') }}</h5></div>
+                <div class="card-body p-0 table-responsive">
+                    <table class="table mb-0">
+                        <thead>
+                            <tr>
+                                <th>{{ __('เวลา') }}</th>
+                                <th>{{ __('เรื่อง') }}</th>
+                                <th>{{ __('ช่อง') }}</th>
+                                <th class="text-end">{{ __('ผู้รับ') }}</th>
+                                <th>{{ __('ผล') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($recentLogs as $log)
+                                @php
+                                    [$statusLabel, $statusClass] = [
+                                        'sent' => [__('ส่งแล้ว'), 'bg-success'],
+                                        'blocked_budget' => [__('หยุดส่ง โควตาเต็ม'), 'bg-danger'],
+                                        'blocked_level' => [__('หยุดส่ง ต่ำกว่าระดับที่ตั้งไว้'), 'bg-secondary'],
+                                        'failed' => [__('ส่งไม่สำเร็จ'), 'bg-danger'],
+                                    ][$log->status] ?? [$log->status, 'bg-secondary'];
+                                @endphp
+                                <tr>
+                                    <td class="small text-nowrap">{{ btDate($log->created_at, 'd/m/Y H:i') }}</td>
+                                    <td>{{ isset($alertCategories[$log->category]) ? __($alertCategories[$log->category]['label']) : ($log->source ?? '—') }}</td>
+                                    <td class="text-nowrap">{{ $log->channel === 'main_oa' ? 'Main OA' : 'Guard Bot' }}</td>
+                                    <td class="text-end">{{ $log->recipients }}</td>
+                                    <td><span class="badge {{ $statusClass }}">{{ $statusLabel }}</span></td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="5" class="text-center text-muted py-3">{{ __('ยังไม่มีการส่ง LINE') }}</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
 
         <div class="col-lg-5">
             <div class="card">
                 <div class="card-header"><h5 class="mb-0">{{ __('ตั้งค่าเพดาน') }}</h5></div>
                 <div class="card-body">
+                    <div class="alert alert-warning py-2 small">{{ __('โควตานี้ใช้ร่วมกับข้อความอื่นในบัญชี LINE OA เดียวกัน กรุณาตรวจยอดคงเหลือจริงใน LINE OA Manager ด้วย ระบบไม่อัปเกรดแพ็กเกจให้อัตโนมัติ') }}</div>
                     <form method="POST" action="{{ route('line-budget.update') }}">
                         @csrf
                         @if ($isGlobal)
@@ -141,6 +198,19 @@
                     </form>
                 </div>
             </div>
+
+            @if (!$isGlobal)
+                <div class="card mt-3">
+                    <div class="card-header"><h5 class="mb-0">{{ __('โหมดประหยัด 300 ข้อความ/เดือน') }}</h5></div>
+                    <div class="card-body">
+                        <p class="small">{{ __('ตั้งโควตาเป็น 300 ข้อความ และส่ง LINE เฉพาะเรื่องผู้บริหารกับเหตุฉุกเฉิน หมวดอื่นแจ้งที่กระดิ่งในระบบ ค่าระดับขั้นต่ำที่ตั้งไว้เดิมจะถูกแทนที่') }}</p>
+                        <form method="POST" action="{{ route('line-budget.saving-mode') }}">
+                            @csrf
+                            <button type="submit" class="btn btn-outline-primary">{{ __('ใช้โหมดประหยัด') }}</button>
+                        </form>
+                    </div>
+                </div>
+            @endif
 
             <div class="card mt-3">
                 <div class="card-header"><h5 class="mb-0">{{ __('ระดับขั้นต่ำของการแจ้งเตือนต่อประเภทงาน') }}</h5></div>
@@ -178,7 +248,7 @@
                             </tbody>
                         </table>
                         <div class="p-3">
-                            <p class="text-muted small">{{ __('ตัวอย่าง: ตั้ง "มาสาย/ขาดงาน" เป็นสูง = ระบบจะหยุดส่งข้อความระดับปานกลางของหมวดนี้ และบันทึกไว้ในรายการที่ถูกหยุดส่งล่าสุด') }}</p>
+                            <p class="text-muted small">{{ __('ตัวอย่าง: ตั้ง "มาสาย/ขาดงาน" เป็นสูง = ระบบจะหยุดส่งข้อความระดับปานกลางของหมวดนี้ และบันทึกไว้ในประวัติการส่งล่าสุด') }}</p>
                             <button type="submit" class="btn btn-primary">{{ __('บันทึก') }}</button>
                         </div>
                     </form>

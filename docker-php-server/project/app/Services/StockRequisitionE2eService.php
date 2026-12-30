@@ -213,6 +213,7 @@ class StockRequisitionE2eService
                         ? sprintf('ใบเบิก %s ยอด %s บาท รอผู้บริหารอนุมัติ', $locked->requisition_no, number_format($totalAmount, 2)) . ($locked->is_out_of_contract ? ' เบิกเกินสัญญา: ' . $locked->over_contract_reason : '')
                         : sprintf('ใบเบิก %s ยอด %s บาท เกินวงเงิน %s บาท รอผู้บริหารอนุมัติ', $locked->requisition_no, number_format($totalAmount, 2), number_format($threshold, 2))
                 );
+                app(ExecutiveLineAlertService::class)->notifyRequisition($locked, $totalAmount, $threshold);
             } else {
                 $this->notifyReadyToDisburse($locked);
             }
@@ -1531,11 +1532,11 @@ class StockRequisitionE2eService
             StockRequisitionAccess::TIER_HEAD => ['approve stock requisition'],
             default => ['disburse stock requisition', 'manage stock'],
         };
-        $this->notifyPermissions($requisition, $permissions, $title, $message, fn (User $user) => $this->access->approvalTier($user) === $tier);
+        $this->notifyPermissions($requisition, $permissions, $title, $message, fn (User $user) => $this->access->approvalTier($user) === $tier, $tier === StockRequisitionAccess::TIER_EXECUTIVE ? 'critical' : 'info');
     }
 
     /** @param list<string> $permissions */
-    protected function notifyPermissions(StockRequisition $requisition, array $permissions, string $title, string $message, ?callable $only = null): void
+    protected function notifyPermissions(StockRequisition $requisition, array $permissions, string $title, string $message, ?callable $only = null, string $severity = 'info'): void
     {
         app(WarehouseNotifier::class)->sendToPermissions(
             (int) $requisition->parent_id,
@@ -1545,7 +1546,9 @@ class StockRequisitionE2eService
             route('stock-requisition.show', encrypt($requisition->id)),
             'stock_requisition',
             (int) $requisition->id,
-            $only
+            $only,
+            [],
+            $severity
         );
     }
 

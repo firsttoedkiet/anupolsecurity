@@ -5,6 +5,7 @@ namespace App\Services\Warehouse;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseRequest;
 use App\Models\User;
+use App\Services\ExecutiveLineAlertService;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -12,7 +13,7 @@ use Illuminate\Support\Facades\Auth;
  */
 class ProcurementNotifier
 {
-    public function __construct(private readonly WarehouseNotifier $notifier)
+    public function __construct(private readonly WarehouseNotifier $notifier, private readonly ExecutiveLineAlertService $lineAlert)
     {
     }
 
@@ -54,7 +55,8 @@ class ProcurementNotifier
 
     public function orderHeadApproved(PurchaseOrder $po): void
     {
-        $this->toPermission($po, 'executive approve purchase order', 'ใบสั่งซื้อรอผู้บริหารอนุมัติ', 'หัวหน้าคลังอนุมัติแล้ว รอผู้บริหารพิจารณา');
+        $this->toPermission($po, 'executive approve purchase order', 'ใบสั่งซื้อรอผู้บริหารอนุมัติ', 'หัวหน้าคลังอนุมัติแล้ว รอผู้บริหารพิจารณา', null, 'critical');
+        $this->lineAlert->notifyPurchaseOrder($po);
     }
 
     public function orderApproved(PurchaseOrder $po): void
@@ -109,7 +111,8 @@ class ProcurementNotifier
             $amount,
             $statusLabel
         );
-        $this->toPermission($po, 'approve emergency purchase order', 'ใบสั่งซื้อฉุกเฉินรอผู้บริหารอนุมัติ', $text);
+        $this->toPermission($po, 'approve emergency purchase order', 'ใบสั่งซื้อฉุกเฉินรอผู้บริหารอนุมัติ', $text, null, 'critical');
+        $this->lineAlert->notifyPurchaseOrder($po);
     }
 
     /** ข้อ 8: แจ้งเตือนผู้บริหารเมื่อใบสั่งซื้อฉุกเฉินเกินกำหนดอนุมัติ */
@@ -132,10 +135,10 @@ class ProcurementNotifier
         $this->toPermission($po, 'approve emergency purchase order', 'ใบสั่งซื้อฉุกเฉินเกินกำหนดอนุมัติ', $text);
     }
 
-    private function toPermission(PurchaseRequest|PurchaseOrder $doc, string $permission, string $title, string $text, ?callable $only = null): void
+    private function toPermission(PurchaseRequest|PurchaseOrder $doc, string $permission, string $title, string $text, ?callable $only = null, string $severity = 'info'): void
     {
         [$number, $url, $type] = $this->describe($doc);
-        $this->notifier->sendToPermissions((int) $doc->parent_id, [$permission], $title . ': ' . $number, $number . ' ' . $text, $url, $type, (int) $doc->id, $only);
+        $this->notifier->sendToPermissions((int) $doc->parent_id, [$permission], $title . ': ' . $number, $number . ' ' . $text, $url, $type, (int) $doc->id, $only, [], $severity);
     }
 
     /** @param array<int, int|string|null> $userIds */

@@ -1131,16 +1131,7 @@ class MarketingWorkflowController extends Controller
                 __('หัวหน้าฝ่ายการตลาดจัดทำและตรวจสอบเอง — ส่งต่อผู้บริหารอนุมัติ') . ' (' . __('ฉบับที่ :rev', ['rev' => ($contract->revision_no ?: 1)]) . ')'
             );
 
-            $this->workflowLog->notifyRoles(
-                $parentId,
-                ['CEO', 'owner'],
-                'contract_pending_executive',
-                __('สัญญาจ้างรอผู้บริหารอนุมัติ') . ': ' . $contract->contract_no,
-                ($contract->employer_company_name ?: '-') . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $contract->total_amount, 2)]),
-                route('marketing.v24.contract.show', $contract->id),
-                'security_employment_contracts',
-                (int) $contract->id
-            );
+            app(\App\Services\Marketing\ContractApprovalNotifier::class)->notifyExecutives($contract);
 
             return redirect()->back()->with('success', $this->approvedMessage(__('ยืนยันตรวจสอบและส่งสัญญาให้ผู้บริหารพิจารณาอนุมัติเรียบร้อยแล้ว'), $signatureWarning));
         }
@@ -1212,16 +1203,7 @@ class MarketingWorkflowController extends Controller
                 ($data['mk_manager_note'] ?? null) ?: __('หัวหน้าฝ่ายการตลาดตรวจสอบสัญญาแล้ว ถูกต้อง — ส่งต่อผู้บริหารอนุมัติ')
             );
 
-            $this->workflowLog->notifyRoles(
-                $parentId,
-                ['CEO', 'owner'],
-                'contract_pending_executive',
-                __('สัญญาจ้างรอผู้บริหารอนุมัติ') . ': ' . $contract->contract_no,
-                ($contract->employer_company_name ?: '-') . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $contract->total_amount, 2)]),
-                route('marketing.v24.contract.show', $contract->id),
-                'security_employment_contracts',
-                (int) $contract->id
-            );
+            app(\App\Services\Marketing\ContractApprovalNotifier::class)->notifyExecutives($contract);
 
             return redirect()->back()->with('success', $this->approvedMessage(__('ตรวจสอบสัญญาถูกต้องและส่งต่อผู้บริหารพิจารณาอนุมัติแล้ว'), $signatureWarning));
         }
@@ -1287,16 +1269,7 @@ class MarketingWorkflowController extends Controller
             __('ส่งสัญญาให้ผู้บริหารพิจารณาอนุมัติ') . ' (' . __('ฉบับที่ :rev', ['rev' => ($contract->revision_no ?: 1)]) . ')'
         );
 
-        $this->workflowLog->notifyRoles(
-            $parentId,
-            ['CEO', 'owner'],
-            'contract_pending_executive',
-            __('สัญญาจ้างรอผู้บริหารอนุมัติ') . ': ' . $contract->contract_no,
-            ($contract->employer_company_name ?: '-') . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $contract->total_amount, 2)]),
-            route('security-employment-contract.show', encrypt($contract->id)),
-            'security_employment_contracts',
-            (int) $contract->id
-        );
+        app(\App\Services\Marketing\ContractApprovalNotifier::class)->notifyExecutives($contract);
 
         return redirect()->back()->with('success', __('ส่งสัญญาให้ผู้บริหารพิจารณาอนุมัติเรียบร้อยแล้ว'));
     }

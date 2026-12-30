@@ -74,6 +74,10 @@ $mainOaLineNoticePermissionMap = is_array($mainOaPermMapFromEnv) && $mainOaPermM
 
 return [
 
+    /** โทเคน Messaging API ต้องอ่านผ่าน config เพราะ env() คืนค่าว่างเมื่อเปิด config:cache */
+    'channel_access_token' => env('LINE_CHANNEL_ACCESS_TOKEN'),
+    'channel_access_token_security_guard' => env('LINE_CHANNEL_ACCESS_TOKEN_SECURITY_GUARD'),
+
     /** ประเภท users.type (หลัง normalize) ให้ใช้ LINE_CHANNEL_ACCESS_TOKEN_SECURITY_GUARD */
     'management_notice_via_security_guard_bot_types' => array_values(array_filter(array_unique(array_map(
         static fn ($t): string => is_string($t) ? trim(mb_strtolower(str_replace('_', ' ', trim($t)))) : '',

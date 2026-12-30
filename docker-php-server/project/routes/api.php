@@ -286,4 +286,5 @@ Route::prefix('internal')->middleware('internal.token')->group(function () {
     Route::match(['get', 'post'], '/late-absent-notify', [InternalController::class, 'lateAbsentNotify']);
     Route::match(['get', 'post'], '/database-backup', [InternalController::class, 'databaseBackup']);
     Route::match(['get', 'post'], '/marketing-followup-alerts', [InternalController::class, 'marketingFollowupAlerts']);
+    Route::match(['get', 'post'], '/executive-line-digest', [InternalController::class, 'executiveLineDigest']);
 });

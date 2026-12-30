@@ -4,15 +4,16 @@ namespace App\Services\Marketing;
 
 use App\Models\Quotation;
 use App\Models\User;
+use App\Services\ExecutiveLineAlertService;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Log;
 
 /** กฎวงเงินอนุมัติใบเสนอราคา ใช้ร่วมกันทั้งหน้าการตลาดและกล่องรออนุมัติ */
 class QuotationApprovalService
 {
     public function __construct(
         private MarketingWorkflowLogService $workflowLog,
-        private ApproverSignatureService $signatures
+        private ApproverSignatureService $signatures,
+        private ExecutiveLineAlertService $lineAlert
     ) {
     }
 
@@ -91,17 +92,9 @@ class QuotationApprovalService
             ($quotation->customer_name ?: '-') . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $quotation->grand_total, 2)]),
             route('marketing.v24.quotation.show', $quotation->id),
             'quotations',
-            (int) $quotation->id
+            (int) $quotation->id,
+            'critical'
         );
-
-        // ข้อ #30 จะเพิ่มบริการแจ้ง LINE ภายหลัง ถ้ายังไม่มีหรือส่งไม่สำเร็จต้องไม่ขวางการอนุมัติ
-        $lineAlert = 'App\\Services\\ExecutiveLineAlertService';
-        if (class_exists($lineAlert)) {
-            try {
-                app($lineAlert)->notifyQuotationExceedingThreshold($quotation);
-            } catch (\Throwable $e) {
-                Log::warning('Executive LINE alert failed', ['quotation_id' => $quotation->id, 'message' => $e->getMessage()]);
-            }
-        }
+        $this->lineAlert->notifyQuotationExceedingThreshold($quotation);
     }
 }

@@ -145,4 +145,12 @@ class InternalController extends Controller
 
         return response()->json(['ok' => true, 'output' => $output]);
     }
+
+    /** สรุปเอกสารค้างอนุมัติให้ผู้บริหารทาง LINE (#30) — เรียกจาก node-scheduler ทุก 09:00 น. */
+    public function executiveLineDigest(): JsonResponse
+    {
+        $exitCode = Artisan::call('line:executive-digest');
+
+        return response()->json(['ok' => $exitCode === 0, 'output' => trim(Artisan::output())], $exitCode === 0 ? 200 : 500);
+    }
 }

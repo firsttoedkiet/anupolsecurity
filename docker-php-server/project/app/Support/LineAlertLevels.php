@@ -27,7 +27,26 @@ class LineAlertLevels
         'day_off' => ['label' => 'วันหยุด/เปลี่ยนวันหยุด', 'severity' => self::LOW],
         'job_application' => ['label' => 'ใบสมัครงานใหม่', 'severity' => self::LOW],
         'scheduling_reminder' => ['label' => 'เตือนตารางงาน', 'severity' => self::LOW],
+        'executive_quotation' => ['label' => 'ใบเสนอราคาเกินวงเงินรอผู้บริหารอนุมัติ', 'severity' => self::HIGH],
+        'executive_urgent_sign' => ['label' => 'เอกสาร/สัญญาเร่งด่วนรอผู้บริหารลงนาม', 'severity' => self::HIGH],
+        'executive_procurement' => ['label' => 'ใบสั่งซื้อ/ใบเบิกเกินวงเงินรอผู้บริหารอนุมัติ', 'severity' => self::HIGH],
+        'executive_digest' => ['label' => 'สรุปเอกสารค้างอนุมัติผู้บริหารประจำวัน', 'severity' => self::MEDIUM],
     ];
+
+    /**
+     * โหมดประหยัด: ส่งเฉพาะเรื่องผู้บริหารและเหตุฉุกเฉิน หมวดอื่นรับเฉพาะระดับสูงซึ่งเท่ากับหยุดส่ง LINE
+     *
+     * @return array<string, int>
+     */
+    public static function savingPreset(): array
+    {
+        $out = [];
+        foreach (array_keys(self::CATEGORIES) as $key) {
+            $out[$key] = $key === 'incident' || str_starts_with($key, 'executive_') ? self::LOW : self::HIGH;
+        }
+
+        return $out;
+    }
 
     /** ระดับเริ่มต้นของหมวดที่ไม่รู้จัก — ถือว่าสำคัญปานกลาง */
     public const DEFAULT_SEVERITY = self::MEDIUM;

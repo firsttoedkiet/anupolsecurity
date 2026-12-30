@@ -74,7 +74,8 @@ class MarketingWorkflowLogService
         ?string $body = null,
         ?string $actionUrl = null,
         ?string $relatedType = null,
-        ?int $relatedId = null
+        ?int $relatedId = null,
+        ?string $severity = null
     ): void {
         if (!Schema::hasTable('user_notifications')) {
             return;
@@ -90,7 +91,8 @@ class MarketingWorkflowLogService
                     $body,
                     $actionUrl,
                     $relatedType,
-                    $relatedId
+                    $relatedId,
+                    $severity
                 );
             } catch (\Throwable $e) {
                 \Log::warning('Marketing workflow notifyRoles failed: ' . $e->getMessage());

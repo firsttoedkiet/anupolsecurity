@@ -273,6 +273,9 @@ Route::group(
         Route::get('line-budget', [LineBudgetController::class, 'index'])->name('line-budget.index');
         Route::post('line-budget', [LineBudgetController::class, 'update'])->name('line-budget.update');
         Route::post('line-budget/alert-levels', [LineBudgetController::class, 'updateAlertLevels'])->name('line-budget.alert-levels');
+        Route::post('line-budget/executive', [LineBudgetController::class, 'updateExecutive'])->name('line-budget.executive');
+        Route::post('line-budget/saving-mode', [LineBudgetController::class, 'savingMode'])->name('line-budget.saving-mode');
+        Route::post('line-budget/test', [LineBudgetController::class, 'sendTest'])->middleware('throttle:3,1')->name('line-budget.test');
 
         //-------------------------------Background export (TOR SYS-06)-------------------------------------
         Route::post('dashboard/widgets', [HomeController::class, 'saveWidgets'])->name('dashboard.widgets.save');

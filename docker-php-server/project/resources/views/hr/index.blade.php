@@ -43,7 +43,8 @@
 @if($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
 @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
 @if($inbox->isNotEmpty())
-<section><h5>ใบลารอคุณตรวจสอบ</h5>
+<section><h5>ใบลารอคุณตรวจสอบ {{ number_format($inboxTotal) }} ใบ</h5>
+@if($inboxTotal > $inbox->count())<div class="text-muted">แสดง {{ $inbox->count() }} ใบล่าสุด ใบถัดไปจะขึ้นมาเมื่อตรวจแล้ว</div>@endif
 @foreach($inbox as $leave)
 <form class="fields" method="post" action="{{ route('leave.decide',$leave->id) }}">@csrf
 <div>#{{ $leave->id }} {{ $leave->guards?->name }} · {{ $leave->leave_type }}<br>{{ $leave->start_date }} ถึง {{ $leave->end_date }}<br>{{ $leave->reason }}</div>

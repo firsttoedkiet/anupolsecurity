@@ -430,6 +430,7 @@ Route::group(
         Route::post('leave-limits', [\App\Http\Controllers\LeaveRoutingController::class, 'limits'])->name('leave.limits');
         Route::get('leave-routing', [\App\Http\Controllers\LeaveRoutingController::class, 'index'])->name('leave.routing');
         Route::post('leave-routing', [\App\Http\Controllers\LeaveRoutingController::class, 'store'])->name('leave.routing.store');
+        Route::post('leave-routing/bulk', [\App\Http\Controllers\LeaveRoutingController::class, 'storeMany'])->name('leave.routing.bulk');
         Route::post('leave/{id}/decision', [\App\Http\Controllers\LeaveRoutingController::class, 'decide'])->name('leave.decide');
         Route::resource('leave', LeaveController::class);
         Route::get('leaves/guard-details/{guardId}', [LeaveController::class, 'getGuardDetails'])->name('leave.guard-details');

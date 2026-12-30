@@ -53,6 +53,9 @@ class HrOperationsController extends Controller
                 $i = count(json_decode($leave->review_log ?? '[]',true));
                 return (array_values($chain)[$i] ?? null) === auth()->id();
             });
+        // เมื่อตั้งสายให้ทั้งบริษัท คนเดียวอาจมีใบลารอหลายร้อยใบ
+        $inboxTotal = $inbox->count();
+        $inbox = $inbox->sortByDesc('id')->take(50);
         $records = $this->visible()->with('employee:id,name')->latest('id')->get();
         $alerts = $records->filter->alert;
         $people = $manager ? User::where('parent_id',parentId())->whereNotIn('type',['client','tenant','super admin'])
@@ -85,7 +88,7 @@ class HrOperationsController extends Controller
                 fclose($out);
             }, "hr-$from-$to.csv", ['Content-Type'=>'text/csv; charset=UTF-8','Cache-Control'=>'private, no-store']);
         }
-        return view('hr.index',compact('inbox','from','to','manager','owner','records','alerts','people','rates','leaves','hires','exits','cost','fill','turnover'));
+        return view('hr.index',compact('inbox','inboxTotal','from','to','manager','owner','records','alerts','people','rates','leaves','hires','exits','cost','fill','turnover'));
     }
 
     public function store(Request $request)

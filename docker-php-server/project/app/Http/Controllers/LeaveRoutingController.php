@@ -30,7 +30,46 @@ class LeaveRoutingController extends Controller
         $reviewers = $employees->concat([$request->user()])->unique('id')->filter(fn ($u) => $flow->eligibleReviewer($u));
         $stages = $employee ? $flow->stages($employee) : [];
         $assigned = json_decode($employee->leave_reviewers ?? '[]', true);
-        return view('leave.routing', compact('employees', 'employee', 'reviewers', 'stages', 'assigned'));
+        $isGuard = fn ($u) => in_array($u->type, LeaveReviewService::GUARD_TYPES, true);
+        $unset = $employees->filter(fn ($u) => empty(json_decode($u->leave_reviewers ?? '[]', true)));
+        $groups = [
+            'guard' => ['label' => 'รปภ.', 'total' => $employees->filter($isGuard)->count(), 'unset' => $unset->filter($isGuard)->count()],
+            'office' => ['label' => 'พนักงานออฟฟิศและตำแหน่งอื่น', 'total' => $employees->reject($isGuard)->count(), 'unset' => $unset->reject($isGuard)->count()],
+        ];
+        $clients = User::where('parent_id', parentId())->where('type', 'client')->orderBy('name')->pluck('name', 'id');
+
+        return view('leave.routing', compact('employees', 'employee', 'reviewers', 'stages', 'assigned', 'groups', 'clients'));
+    }
+
+    public function storeMany(Request $request, LeaveReviewService $flow)
+    {
+        abort_unless($request->user()->type === 'owner', 403);
+        $data = $request->validate([
+            'group' => 'required|in:guard,office', 'client' => 'nullable|integer', 'overwrite' => 'sometimes|boolean',
+            'reviewers' => 'required|array|size:3', 'reviewers.*' => 'required|integer|distinct',
+        ]);
+
+        $query = User::where('parent_id', parentId())->where('is_active', 1)
+            ->whereNotIn('type', \App\Services\LeaveApplicantService::APPLICANT_TYPES_EXCLUDED);
+        $data['group'] === 'guard'
+            ? $query->whereIn('type', LeaveReviewService::GUARD_TYPES)
+            : $query->whereNotIn('type', LeaveReviewService::GUARD_TYPES);
+        if (!empty($data['client']) && $data['group'] === 'guard') {
+            // รปภ. ที่มีตารางงานกับลูกค้ารายนี้ในช่วง 30 วันที่ผ่านมาหรือหลังจากนี้
+            $query->whereIn('id', \App\Models\Scheduling::where('parent_id', parentId())->where('client', $data['client'])
+                ->where('end_date', '>=', today()->subDays(30)->toDateString())->select('guard_id'));
+        }
+        if (!$request->boolean('overwrite')) {
+            $query->where(fn ($q) => $q->whereNull('leave_reviewers')->orWhereJsonLength('leave_reviewers', 0));
+        }
+        $result = $flow->assignMany($query, $data['group'], $data['reviewers'], parentId());
+
+        $message = 'ตั้งสายอนุมัติแล้ว '.number_format($result['updated']).' คน';
+        if ($result['skipped'] > 0) {
+            $message .= ' ข้าม '.$result['skipped'].' คนที่เป็นผู้อนุมัติในสายนี้เอง ให้ตั้งรายคนด้านล่าง';
+        }
+
+        return back()->with('success', $message);
     }
 
     public function store(Request $request, LeaveReviewService $flow)

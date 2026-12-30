@@ -9,11 +9,16 @@ use Illuminate\Validation\ValidationException;
 
 class LeaveReviewService
 {
+    public const GUARD_TYPES = ['security guard', 'security_guard', 'guard'];
+
+    public const GROUP_STAGES = [
+        'guard' => ['หัวหน้าชุด / สายตรวจ', 'OP', 'HR'],
+        'office' => ['หัวหน้าแผนก', 'HR', 'ผู้บริหาร'],
+    ];
+
     public function stages(User $employee): array
     {
-        return in_array($employee->type, ['security guard', 'security_guard', 'guard'], true)
-            ? ['หัวหน้าชุด / สายตรวจ', 'OP', 'HR']
-            : ['หัวหน้าแผนก', 'HR', 'ผู้บริหาร'];
+        return self::GROUP_STAGES[in_array($employee->type, self::GUARD_TYPES, true) ? 'guard' : 'office'];
     }
 
     public function eligibleReviewer(User $user): bool
@@ -25,22 +30,43 @@ class LeaveReviewService
 
     public function assign(User $employee, array $ids, int $tenant): void
     {
+        $employee->leave_reviewers = json_encode($this->chainFor($this->stages($employee), $ids, $tenant, (int) $employee->id));
+        $employee->save();
+    }
+
+    /**
+     * ตั้งสายเดียวกันให้หลายคน คนที่เป็นผู้อนุมัติในสายนั้นเองจะถูกข้าม ให้ไปตั้งรายคน
+     *
+     * @param \Illuminate\Database\Eloquent\Builder<User> $employees
+     * @return array{updated: int, skipped: int}
+     */
+    public function assignMany(\Illuminate\Database\Eloquent\Builder $employees, string $group, array $ids, int $tenant): array
+    {
+        $chain = $this->chainFor(self::GROUP_STAGES[$group], $ids, $tenant);
+        $skipped = (clone $employees)->whereIn('id', array_values($chain))->count();
+        $updated = $employees->whereNotIn('id', array_values($chain))->update(['leave_reviewers' => json_encode($chain)]);
+
+        return compact('updated', 'skipped');
+    }
+
+    /** @return array<string, int> ขั้นอนุมัติ => id ผู้อนุมัติ */
+    private function chainFor(array $stages, array $ids, int $tenant, ?int $applicantId = null): array
+    {
         $ids = array_values(array_map('intval', $ids));
         $reviewers = User::whereIn('id', $ids)->where('is_active', 1)
             ->where(fn ($q) => $q->where('parent_id', $tenant)->orWhere('id', $tenant))->get();
-        if ($reviewers->count() !== 3 || in_array((int) $employee->id, $ids, true)
+        if ($reviewers->count() !== 3 || in_array($applicantId, $ids, true)
             || $reviewers->contains(fn ($u) => !$this->eligibleReviewer($u))) {
             throw ValidationException::withMessages(['reviewers' => 'เลือกผู้อนุมัติที่มีสิทธิ์ 3 คน ไม่ซ้ำกันและไม่ใช่ผู้ลา']);
         }
         $reviewers = $reviewers->keyBy('id');
-        $stages = $this->stages($employee);
         foreach ($stages as $i => $stage) {
             if (!$this->matchesStage($reviewers[$ids[$i]], $stage)) {
                 throw ValidationException::withMessages(['reviewers' => 'บทบาทผู้อนุมัติไม่ตรงกับขั้น '.$stage]);
             }
         }
-        $employee->leave_reviewers = json_encode(array_combine($stages, $ids));
-        $employee->save();
+
+        return array_combine($stages, $ids);
     }
 
     public function matchesStage(User $user, string $stage): bool

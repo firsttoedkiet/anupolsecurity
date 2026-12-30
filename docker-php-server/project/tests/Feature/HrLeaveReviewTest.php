@@ -127,6 +127,37 @@ class HrLeaveReviewTest extends TestCase
         $this->putJson($url)->assertStatus(409);
     }
 
+    public function test_chain_can_be_set_for_a_whole_group_at_once(): void
+    {
+        $p = $this->people;
+        $ids = fn (...$types) => array_map(fn ($t) => $p[$t]->id, $types);
+        $guard = ['group' => 'guard', 'reviewers' => $ids('patrol', 'operations', 'hr')];
+
+        $this->actingAs($p['hr'])->post('/leave-routing/bulk', $guard)->assertForbidden();
+        $this->actingAs($p['owner'])->post('/leave-routing/bulk', ['reviewers' => $ids('hr', 'operations', 'patrol')] + $guard)
+            ->assertSessionHasErrors('reviewers');
+        $this->assertNull($p['security guard']->refresh()->leave_reviewers);
+
+        $this->get('/leave-routing')->assertOk()->assertSee('ยังไม่ได้ตั้งสาย 1 คน');
+        $this->post('/leave-routing/bulk', $guard)->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->assertSame($guard['reviewers'], array_values(json_decode($p['security guard']->refresh()->leave_reviewers, true)));
+        $this->assertNull($p['employee']->refresh()->leave_reviewers);
+
+        // ผู้อนุมัติในสายไม่ถูกตั้งให้อนุมัติใบลาของตัวเอง และค่าที่ตั้งไว้แล้วไม่ถูกทับถ้าไม่ได้เลือก
+        $office = ['group' => 'office', 'reviewers' => $ids('manager', 'hr', 'ceo')];
+        $this->post('/leave-routing/bulk', $office)->assertSessionHas('success', fn ($m) => str_contains($m, 'ข้าม 3 คน'));
+        $this->assertNotNull($p['employee']->refresh()->leave_reviewers);
+        $this->assertNull($p['hr']->refresh()->leave_reviewers);
+
+        $changed = ['reviewers' => $ids('team leader', 'operations', 'hr')] + $guard;
+        $this->post('/leave-routing/bulk', $changed);
+        $this->assertStringContainsString((string) $p['patrol']->id, $p['security guard']->refresh()->leave_reviewers);
+        $this->post('/leave-routing/bulk', $changed + ['client' => 999999999, 'overwrite' => 1]);
+        $this->assertStringContainsString((string) $p['patrol']->id, $p['security guard']->refresh()->leave_reviewers);
+        $this->post('/leave-routing/bulk', $changed + ['overwrite' => 1]);
+        $this->assertSame($changed['reviewers'], array_values(json_decode($p['security guard']->refresh()->leave_reviewers, true)));
+    }
+
     public function test_office_chain(): void
     {
         $steps = ['manager','hr','ceo'];

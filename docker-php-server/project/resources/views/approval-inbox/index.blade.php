@@ -30,7 +30,9 @@
                         <small class="text-muted">{{ __('อนุมัติ/ปฏิเสธได้เฉพาะรายการที่สิทธิ์ตาม Approval Matrix หรือได้รับมอบหมาย') }}</small>
                     </div>
                     <div class="d-flex gap-2">
+                        @if (in_array(Auth::user()->type ?? '', ['super admin', 'owner'], true) || Gate::check('manage approval matrix'))
                         <a href="{{ route('approval-matrix.index') }}" class="btn btn-sm btn-outline-secondary">{{ __('Matrix วงเงิน') }}</a>
+                        @endif
                         <a href="{{ route('approval-delegate.index') }}" class="btn btn-sm btn-outline-secondary">{{ __('มอบหมายชั่วคราว') }}</a>
                     </div>
                 </div>

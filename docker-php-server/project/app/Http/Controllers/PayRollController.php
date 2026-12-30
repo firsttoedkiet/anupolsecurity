@@ -106,6 +106,11 @@ class PayRollController extends Controller
 
         $filters = $this->payRollService->normalizeGuardIndexFilters($validated);
         $forcedGuardId = \Auth::user()->type === 'security guard' ? (int) \Auth::id() : null;
+        // คำนวณเงินเดือนใหม่ทีละใบ ถ้าส่งออกทั้งประวัติจะใช้เวลาเกินที่เซิร์ฟเวอร์ให้
+        if (! $forcedGuardId && empty($filters['date_from']) && empty($filters['guard_id'])) {
+            return redirect()->back()->with('error', __('กรุณาเลือกเดือนเงินเดือนหรือพนักงาน แล้วกดค้นหาก่อนส่งออก Excel'));
+        }
+        @set_time_limit(180);
         $payRolls = $this->payRollService->guardPayrollsForIndexExport(parentId(), $forcedGuardId, $filters);
 
         $payload = $this->guardPayrollIndexExportService->buildExportPayload($payRolls);

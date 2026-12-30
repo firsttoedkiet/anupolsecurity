@@ -147,9 +147,9 @@
     </script>
 
     {{-- ************************* paystack payment script ************************* --}}
-    <script src="{{ asset('assets/js/plugins/jquery.form.min.js') }}"></script>
-    <script src="https://js.paystack.co/v1/inline.js"></script>
     @if (isset($invoicePaymentSettings['paystack_payment']) && $invoicePaymentSettings['paystack_payment'] == 'on')
+        <script src="{{ asset('assets/js/plugins/jquery.form.min.js') }}"></script>
+        <script src="https://js.paystack.co/v1/inline.js"></script>
         <script>
             $(document).ready(function() {
                 $(document).on("click", "#paystackPaymentBtn", function(e) {

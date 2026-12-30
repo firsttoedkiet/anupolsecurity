@@ -10,7 +10,8 @@ function manifestHrefForPath(pathname: string): string {
 }
 
 export function syncWebAppManifest(pathname: string): void {
-  const href = manifestHrefForPath(pathname);
+  // แอปอาจอยู่ใต้โฟลเดอร์ย่อย เช่น /mobile/ บน Dev
+  const href = import.meta.env.BASE_URL.replace(/\/$/, "") + manifestHrefForPath(pathname);
   let link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
   if (!link) {
     link = document.createElement("link");

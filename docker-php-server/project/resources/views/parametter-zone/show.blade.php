@@ -58,7 +58,7 @@
                 </div>
                 <div class="card-body pt-0">
                     <div class="dt-responsive table-responsive">
-                        <table id="parameter-zone-clients-table" class="table table-hover advance-datatable-laravel-page">
+                        <table id="parameter-zone-clients-table" class="table table-hover">
                             <thead>
                                 <tr>
                                     <th>{{ __('Client') }}</th>

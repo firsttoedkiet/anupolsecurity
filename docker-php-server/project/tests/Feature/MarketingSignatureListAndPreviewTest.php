@@ -344,7 +344,10 @@ class MarketingSignatureListAndPreviewTest extends TestCase
 
     public function test_client_accounts_cannot_use_internal_marketing_routes(): void
     {
-        $client = User::where('type', 'client')->where('parent_id', $this->mk->parent_id)->firstOrFail();
+        $client = User::forceCreate([
+            'name' => 'Client Guard', 'email' => 'client-' . uniqid() . '@example.test', 'password' => bcrypt('x'),
+            'type' => 'client', 'parent_id' => $this->mk->parent_id, 'is_active' => 1, 'email_verified_at' => now(),
+        ]);
         $quotation = $this->quotation();
         $contract = $this->contract(['quotation_id' => $quotation->id]);
 

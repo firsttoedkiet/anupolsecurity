@@ -2,7 +2,9 @@
 
 namespace App\Exceptions;
 
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
 class Handler extends ExceptionHandler
@@ -46,5 +48,8 @@ class Handler extends ExceptionHandler
         $this->reportable(function (Throwable $e) {
             //
         });
+
+        // ลิงก์เอกสารใช้รหัสที่เข้ารหัสไว้ ถ้าพิมพ์เลขเองหรือคัดลอกลิงก์มาไม่ครบ ให้เป็นหน้าไม่พบข้อมูลแทนหน้า error
+        $this->map(DecryptException::class, fn (DecryptException $e) => new NotFoundHttpException('', $e));
     }
 }

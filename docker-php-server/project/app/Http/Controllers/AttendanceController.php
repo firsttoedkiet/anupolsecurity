@@ -758,6 +758,12 @@ class AttendanceController extends Controller
             'guard_id' => isset($validated['guard_id']) ? (int) $validated['guard_id'] : null,
         ], fn ($v) => $v !== null && $v !== '');
 
+        // ข้อมูลเวลาเข้างานเดือนละหลายหมื่นแถว ถ้าไม่กำหนดช่วงจะเกินหน่วยความจำของเซิร์ฟเวอร์
+        if (empty($filters['date_from']) && empty($filters['guard_id']) && auth()->user()->type !== 'security guard') {
+            return redirect()->back()->with('error', __('กรุณาเลือกวันที่เริ่มต้น แล้วกดค้นหาก่อนส่งออก Excel'));
+        }
+        @set_time_limit(180);
+
         $rows = $attendanceExportService->buildExportRows(parentId(), $filters, auth()->user());
         $filename = 'attendances_'.now(config('app.timezone'))->format('Ymd_His').'.xlsx';
 

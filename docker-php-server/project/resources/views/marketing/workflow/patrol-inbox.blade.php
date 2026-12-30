@@ -5,7 +5,9 @@
 @section('breadcrumb')
     <ul class="breadcrumb mb-0">
         <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">{{ __('Dashboard') }}</a></li>
+        @if (in_array(Auth::user()->type ?? '', ['super admin', 'owner'], true) || Gate::any(['manage marketing dashboard', 'view billing status', 'manage quotation', 'manage security employment contract']))
         <li class="breadcrumb-item"><a href="{{ route('marketing.dashboard') }}">{{ __('ระบบการตลาด') }}</a></li>
+        @endif
         <li class="breadcrumb-item active">{{ __('งานสำรวจสายตรวจ') }}</li>
     </ul>
 @endsection

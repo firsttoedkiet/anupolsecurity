@@ -138,7 +138,9 @@ return [
     | The default option is set to False if none is present.
     | Boolean value
     |
+    | ต้องปิดไว้ เพราะ /update/database รัน migration และ seed ได้โดยไม่ต้องเข้าสู่ระบบ
+    |
     */
-    'updaterEnabled' => 'true',
+    'updaterEnabled' => 'false',
 
 ];

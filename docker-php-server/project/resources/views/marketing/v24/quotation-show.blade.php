@@ -5,7 +5,9 @@
 @section('breadcrumb')
     <ul class="breadcrumb mb-0">
         <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">{{ __('Dashboard') }}</a></li>
+        @if (in_array(Auth::user()->type ?? '', ['super admin', 'owner'], true) || Gate::check('manage marketing workspace'))
         <li class="breadcrumb-item"><a href="{{ route('marketing.v24.workspace') }}">{{ __('พื้นที่งานระหว่างแผนก') }}</a></li>
+        @endif
         <li class="breadcrumb-item active">{{ $quotation->quotation_prefix_id }}</li>
     </ul>
 @endsection
@@ -25,7 +27,7 @@
             && $uType !== 'marketing'
             && !(method_exists($u, 'hasAnyRole') && $u->hasAnyRole(['Marketing', 'Test - Marketing (MK)']));
         $isReturnedStatus = in_array($appStatus, ['mk_manager_rejected', 'executive_rejected', 'rejected', 'revision_requested'], true);
-        $canEditQuotation = !$linkedContract
+        $canEditQuotation = Gate::check('edit quotation') && !$linkedContract
             && !$isCeoOnly
             && in_array($appStatus, ['draft', 'mk_manager_rejected', 'executive_rejected', 'rejected', 'revision_requested'], true);
 
@@ -110,12 +112,14 @@
                             <small class="text-muted">{{ $quotation->customer_name ?: '-' }} | {{ __('วันที่') }} {{ $quotation->quotation_date ?: '-' }}</small>
                         </div>
                         <div class="d-flex gap-2 align-items-center flex-wrap">
+                            @can('show quotation')
                             <a href="{{ route('quotation.document', encrypt($quotation->id)) }}" target="_blank" class="btn btn-sm btn-outline-secondary">
                                 <i class="ti ti-printer me-1"></i> {{ __('พิมพ์') }}
                             </a>
                             <a href="{{ route('quotation.pdf', encrypt($quotation->id)) }}" target="_blank" class="btn btn-sm btn-outline-danger">
                                 <i class="ti ti-file-type-pdf me-1"></i> {{ __('PDF') }}
                             </a>
+                            @endcan
                             @if ($canEditRemarks)
                                 <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#qtRemarksModal">
                                     <i class="ti ti-notes me-1"></i> {{ __('แก้ไขหมายเหตุ') }}

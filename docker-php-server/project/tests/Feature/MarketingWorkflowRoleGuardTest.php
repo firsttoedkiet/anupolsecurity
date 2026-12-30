@@ -250,8 +250,10 @@ class MarketingWorkflowRoleGuardTest extends TestCase
     {
         $mine = $this->survey(['patrol_user_id' => $this->users['patrol']->id, 'status' => 'patrol_assigned']);
         $other = $this->survey();
+        // บทบาท Patrol ของบริษัทอาจได้สิทธิ์จัดการใบสำรวจทั้งหมด ทดสอบเฉพาะคนที่ไม่มีสิทธิ์นั้น
+        $this->users['patrol']->roles->each->revokePermissionTo('manage site survey info');
 
-        $this->actingAs($this->users['patrol'])->get(route('site-survey-info.print', $mine->id))->assertOk()->assertSee('Guard Co.');
+        $this->actingAs($this->users['patrol']->fresh())->get(route('site-survey-info.print', $mine->id))->assertOk()->assertSee('Guard Co.');
         $this->get(route('site-survey-info.print', $other->id))->assertRedirect()->assertSessionHas('error');
     }
 

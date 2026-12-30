@@ -7,7 +7,6 @@
     <li class="breadcrumb-item" aria-current="page"> {{ __('Email Notification Template') }}</li>
 @endsection
 @push('script-page')
-    <script src="{{ asset('assets/js/plugins/ckeditor/classic/ckeditor.js') }}"></script>
     <script>
         if ($('#classic-editor').length > 0) {
             ClassicEditor.create(document.querySelector('#classic-editor')).catch((error) => {

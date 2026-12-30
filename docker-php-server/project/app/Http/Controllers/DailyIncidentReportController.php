@@ -150,7 +150,7 @@ class DailyIncidentReportController extends Controller
             ->orderBy('name')
             ->get(['id', 'name']);
 
-        $guardInfo = $this->fetchGuardDetails($report->guard_id);
+        $guardInfo = $report->guard_id ? $this->fetchGuardDetails((int) $report->guard_id) : ['unit_name' => '', 'position' => ''];
 
         return view('daily-incident-report.edit', compact('report', 'guards', 'guardInfo'));
     }

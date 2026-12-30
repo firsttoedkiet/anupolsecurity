@@ -73,6 +73,12 @@ class SocialSecurityController extends Controller
         $month = $request->filled('month') ? (int) $request->month : null;
         $guardId = $request->filled('guard_id') ? (int) $request->guard_id : null;
 
+        // คำนวณเงินเดือนใหม่ทีละใบ ถ้าไม่เลือกปีจะคิดทั้งประวัติจนหมดเวลา
+        if (! $year && ! $guardId) {
+            return redirect()->back()->with('error', __('กรุณาเลือกปี แล้วกดค้นหาก่อนส่งออก'));
+        }
+        @set_time_limit(180);
+
         $months = [
             1  => 'มกราคม',
             2  => 'กุมภาพันธ์',

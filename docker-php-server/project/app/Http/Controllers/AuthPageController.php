@@ -11,7 +11,8 @@ class AuthPageController extends Controller
 
     public function index()
     {
-        $authPage = AuthPage::where('parent_id', parentId())->first();
+        // บริษัทที่ยังไม่เคยตั้งค่าไม่มีแถวนี้ สร้างให้ก่อนเหมือนตอนบันทึก
+        $authPage = AuthPage::firstOrCreate(['parent_id' => parentId()]);
 
         $titles = $authPage && !empty($authPage->title) ? json_decode($authPage->title, true) : [];
         $descriptions = $authPage && !empty($authPage->description) ? json_decode($authPage->description, true) : [];
@@ -57,8 +58,8 @@ class AuthPageController extends Controller
 
         $authPage = AuthPage::firstOrCreate(['parent_id' => parentId()]);
 
-        $authPage->title = $request->title ?? [];
-        $authPage->description = $request->description ?? [];
+        $authPage->title = json_encode($request->title ?? [], JSON_UNESCAPED_UNICODE);
+        $authPage->description = json_encode($request->description ?? [], JSON_UNESCAPED_UNICODE);
         $authPage->section = $request->section === '1';
 
 

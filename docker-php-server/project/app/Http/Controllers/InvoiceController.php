@@ -179,7 +179,8 @@ class InvoiceController extends Controller
             }
             $Invoice->client = $Invoice->client_id;
             $User = User::where('parent_id', '=', parentId())->whereIn('type', ['client'])->orderBy('id', 'desc')->get()->pluck('name', 'id')->prepend('', __('Select client'));
-            $ClientLocation = Client::where('user_id', $Invoice->client_id)->where('parent_id', parentId())->with('location')->first()->location->pluck('site_name', 'id');
+            // ลูกค้าของใบแจ้งหนี้เก่าอาจถูกลบไปแล้ว ให้ยังเปิดแก้ไขได้
+            $ClientLocation = Client::where('user_id', $Invoice->client_id)->where('parent_id', parentId())->with('location')->first()?->location?->pluck('site_name', 'id') ?? collect();
 
             return view('invoice.edit', compact('Invoice', 'User', 'ClientLocation'));
         } else {

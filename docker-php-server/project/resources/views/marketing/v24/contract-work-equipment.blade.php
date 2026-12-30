@@ -4,7 +4,9 @@
 @endsection
 @section('breadcrumb')
     <ul class="breadcrumb mb-0">
+        @if (in_array(Auth::user()->type ?? '', ['super admin', 'owner'], true) || Gate::check('manage marketing workspace'))
         <li class="breadcrumb-item"><a href="{{ route('marketing.v24.workspace') }}">{{ __('พื้นที่งานระหว่างแผนก') }}</a></li>
+        @endif
         <li class="breadcrumb-item"><a href="{{ route('marketing.v24.contract.show', $contract->id) }}">{{ $contract->contract_no }}</a></li>
         <li class="breadcrumb-item active">{{ __('ใบเบิกอุปกรณ์') }}</li>
     </ul>

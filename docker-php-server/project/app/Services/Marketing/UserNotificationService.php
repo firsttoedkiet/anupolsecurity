@@ -176,8 +176,24 @@ class UserNotificationService
 
     private function queryFor(User $user): Builder
     {
-        return UserNotification::query()
-            ->forUserOrRoles($this->resolveParentId($user), (int) $user->id, $this->resolveRoleNames($user));
+        $roleNames = $this->resolveRoleNames($user);
+        $query = UserNotification::query()
+            ->forUserOrRoles($this->resolveParentId($user), (int) $user->id, $roleNames);
+
+        // แจ้งหลายบทบาทจะบันทึกบทบาทละแถว คนที่ถือสองบทบาท (รวมที่รับมอบชั่วคราว) ให้เห็นเรื่องเดียวกันครั้งเดียว
+        if (count($roleNames) > 1) {
+            $query->where(fn ($q) => $q->whereNotNull('user_notifications.user_id')->orWhereNotExists(fn ($twin) => $twin
+                ->selectRaw('1')->from('user_notifications as twin')
+                ->whereColumn('twin.parent_id', 'user_notifications.parent_id')
+                ->whereNull('twin.user_id')
+                ->whereIn('twin.role_name', $roleNames)
+                ->whereColumn('twin.type', 'user_notifications.type')
+                ->whereColumn('twin.title', 'user_notifications.title')
+                ->whereColumn('twin.id', '<', 'user_notifications.id')
+                ->whereRaw('twin.created_at >= user_notifications.created_at - INTERVAL 10 SECOND')));
+        }
+
+        return $query;
     }
 
     private function isReady(): bool

@@ -1,6 +1,6 @@
 // ContextProvider.tsx - เพิ่ม debug
 import { Alert, Fade, Stack } from "@mui/material";
-import React, { useContext, useEffect, useState } from "react";
+import React, { useCallback, useContext, useEffect, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -110,6 +110,23 @@ function ContextProvider({ children }: { children: React.ReactNode }) {
 
   const [privacy, setPrivacy] = useState({ version: "0.0", message: "" });
 
+  // ต้องคงตัวเดิมทุกครั้งที่ render เพราะหลายหน้าใส่ไว้ใน dependency ของฟังก์ชันโหลดข้อมูล
+  // ถ้าสร้างใหม่ การแจ้ง error หนึ่งครั้งจะทำให้หน้านั้นโหลดซ้ำไม่จบ
+  const AddAlert = useCallback(
+    (msg: string, variant: string = "success", durationMs?: number) => {
+      const index = uuidv4();
+      setAlert((prev) => [
+        ...prev,
+        { index, func: AlertPopup({ msg, variant, index, durationMs }) },
+      ]);
+    },
+    [],
+  );
+  const useLang = useCallback(
+    (a: string, b?: string) => (lang == "th" || !b ? a : b),
+    [lang],
+  );
+
   const contextValue: ContextValueType = {
     ThemePrimary,
     setThemePrimary,
@@ -126,27 +143,31 @@ function ContextProvider({ children }: { children: React.ReactNode }) {
     setComponent,
     dataRoute,
     setRoute,
-    AddAlert: (msg: string, variant: string = "success", durationMs?: number) => {
-      const index = uuidv4();
-      setAlert((prev) => [
-        ...prev,
-        { index, func: AlertPopup({ msg, variant, index, durationMs }) },
-      ]);
-    },
+    AddAlert,
     lang,
     setLanguage: (text: string) => {
       setLang(text);
       localStorage.setItem("lang", text);
     },
-    useLang: (a: string, b?: string) => {
-      if (lang == "th") return a;
-      else if (!b) return a;
-      return b;
-    },
+    useLang,
     privacy,
     setPrivacy,
     authLoading,
     setAuthLoading,
+  };
+
+  // เน็ตสะดุด เซิร์ฟเวอร์ล่ม หรือถูกจำกัดจำนวนคำขอ ไม่ได้แปลว่าหมดสิทธิ์ จึงลองใหม่ก่อน
+  const isSessionRejected = (err: any) => [401, 403].includes(err?.response?.status);
+  const loadCurrentUser = async () => {
+    for (const waitMs of [1500, 4000]) {
+      try {
+        return await Get("me");
+      } catch (err) {
+        if (isSessionRejected(err)) throw err;
+        await new Promise((resolve) => setTimeout(resolve, waitMs));
+      }
+    }
+    return Get("me");
   };
 
   const getCurrentUser = async () => {
@@ -165,7 +186,7 @@ function ContextProvider({ children }: { children: React.ReactNode }) {
     }
 
     try {
-      const response = await Get("me");
+      const response = await loadCurrentUser();
       const data = response?.data;
       const rawUser = data?.user ?? data;
 
@@ -200,8 +221,11 @@ function ContextProvider({ children }: { children: React.ReactNode }) {
         error: ErrorResponse(err),
         fullError: err,
       });
-      localStorage.removeItem("accessToken");
-      localStorage.removeItem("userRole");
+      // เก็บ token ไว้เมื่อไม่ได้ถูกปฏิเสธสิทธิ์ เปิดแอปใหม่ตอนเน็ตกลับมาจะใช้งานต่อได้
+      if (isSessionRejected(err)) {
+        localStorage.removeItem("accessToken");
+        localStorage.removeItem("userRole");
+      }
       setAuth({
         status: false,
         role: undefined,

@@ -139,7 +139,7 @@ class FormReferenceValidationTest extends TestCase
 
         $this->actingAs($this->owner)->get(route('invoice.show', encrypt($foreignInvoice->id)))
             ->assertRedirect(route('invoice.index'));
-        $this->assertStringContainsString('Invoice not found.', (string) session('error'));
+        $this->assertStringContainsString(__('Invoice not found.'), (string) session('error'));
 
         $this->actingAs($this->owner)->get(route('invoice.edit', encrypt($foreignInvoice->id)))
             ->assertRedirect(route('invoice.index'));

@@ -1125,6 +1125,9 @@ Route::delete('auth/line/disconnect', [App\Http\Controllers\SocialAuthController
 
 Route::impersonate();
 
+// ตัวอัปเดตของ laravel-installer เปิดเส้นทางนี้ไว้โดยไม่ผ่านการตรวจใด ๆ และเขียนไฟล์ storage/installed จึงทับด้วย 404
+Route::get('update/final', fn () => abort(404));
+
 Route::fallback(function (Request $request) {
     // ถ้าเป็น API request ให้ส่ง 404
     if (

@@ -1359,7 +1359,7 @@ class StockRequisitionE2eService
         foreach ($this->officeUsers((int) $requisition->parent_id, fn (User $user) => $this->access->isHrStaff($user)) as $user) {
             // เจ้าหน้าที่คลังได้แจ้งเตือนรอตรวจของใบเดียวกันไปแล้ว
             if ((int) $user->id === (int) \Illuminate\Support\Facades\Auth::id()
-                || (!$isDiscrepancy && $this->access->approvalTier($user) === StockRequisitionAccess::TIER_STAFF)) {
+                || (!$isDiscrepancy && $this->access->hasTier($user, StockRequisitionAccess::TIER_STAFF))) {
                 continue;
             }
             app(WarehouseNotifier::class)->send((int) $user->id, $title, $message, $url, 'stock_requisition', (int) $requisition->id, $isDiscrepancy ? 'warn' : 'info');
@@ -1532,7 +1532,7 @@ class StockRequisitionE2eService
             StockRequisitionAccess::TIER_HEAD => ['approve stock requisition'],
             default => ['disburse stock requisition', 'manage stock'],
         };
-        $this->notifyPermissions($requisition, $permissions, $title, $message, fn (User $user) => $this->access->approvalTier($user) === $tier, $tier === StockRequisitionAccess::TIER_EXECUTIVE ? 'critical' : 'info');
+        $this->notifyPermissions($requisition, $permissions, $title, $message, fn (User $user) => $this->access->hasTier($user, $tier), $tier === StockRequisitionAccess::TIER_EXECUTIVE ? 'critical' : 'info');
     }
 
     /** @param list<string> $permissions */

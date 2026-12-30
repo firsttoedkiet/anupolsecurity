@@ -809,6 +809,14 @@
                             </a>
                         </li>
                     @endif
+                    @if (\Auth::user()->type !== 'client' && \Auth::user()->type !== 'super admin')
+                        <li class="pc-item {{ $routeName === 'role-delegation.index' ? 'active' : '' }}">
+                            <a href="{{ route('role-delegation.index') }}" class="pc-link">
+                                <span class="pc-micon"><i class="ti ti-users"></i></span>
+                                <span class="pc-mtext">{{ __('มอบหมายบทบาทชั่วคราว') }}</span>
+                            </a>
+                        </li>
+                    @endif
                     @php
                         $approvalActive = in_array($routeName, ['approval-inbox.index', 'approval-matrix.index', 'approval-delegate.index']);
                     @endphp
@@ -824,7 +832,7 @@
                                     <a class="pc-link" href="{{ route('approval-inbox.index') }}">{{ __('รายการรออนุมัติ') }}</a>
                                 </li>
                                 <li class="pc-item {{ $routeName === 'approval-delegate.index' ? 'active' : '' }}">
-                                    <a class="pc-link" href="{{ route('approval-delegate.index') }}">{{ __('มอบหมายชั่วคราว') }}</a>
+                                    <a class="pc-link" href="{{ route('approval-delegate.index') }}">{{ __('มอบหมายสิทธิ์อนุมัติ') }}</a>
                                 </li>
                                 @if ($approvalUser->type === 'super admin' || $approvalUser->type === 'owner' || Gate::check('manage approval matrix'))
                                     <li class="pc-item {{ $routeName === 'approval-matrix.index' ? 'active' : '' }}">

@@ -30,15 +30,7 @@
         $uType = strtolower(trim((string) ($u->type ?? '')));
         $isAdmin = in_array($uType, ['super admin', 'owner'], true)
             || (method_exists($u, 'hasAnyRole') && $u->hasAnyRole(['super admin', 'owner']));
-        $isMarketingRole = in_array($uType, ['marketing', 'marketing manager', 'หัวหน้าฝ่ายการตลาด'], true)
-            || str_contains($uType, 'marketing')
-            || (method_exists($u, 'hasAnyRole') && $u->hasAnyRole(['Marketing', 'Test - Marketing (MK)', 'Marketing Manager', 'Test - Marketing Manager']));
-        $isCeoOnly = !$isAdmin && !$isMarketingRole && (
-            $uType === 'ceo'
-            || str_contains($uType, 'ceo')
-            || (method_exists($u, 'hasAnyRole') && $u->hasAnyRole(['CEO', 'Test - CEO']))
-            || \App\Services\Marketing\MarketingWorkflowLogService::isExecutive($u)
-        );
+        $isCeoOnly = \App\Services\Marketing\MarketingWorkflowLogService::isExecutiveOnly($u);
         $isContractPendingApproval = $contract->isPendingApproval();
         $isApprovalLocked = $contract->isApprovalLocked();
         $canEditContract = !$isCeoOnly

@@ -35,7 +35,7 @@ class SpotCheckController extends Controller
     {
         $user = $request->user();
 
-        if (!in_array($user->type, ['owner', 'manager'])) {
+        if (!$user->actsAsType(['owner', 'manager'])) {
             return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
         }
 
@@ -188,7 +188,7 @@ class SpotCheckController extends Controller
     {
         $user = $request->user();
 
-        if (! in_array($user->type, ['owner', 'manager'])) {
+        if (! $user->actsAsType(['owner', 'manager'])) {
             return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
         }
 

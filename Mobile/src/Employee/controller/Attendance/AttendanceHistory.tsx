@@ -1,3 +1,4 @@
+import { actsAsOwnerOrManager } from "@/utils/roleDelegation";
 import { useState, useEffect, useContext } from "react";
 import {
   Box,
@@ -89,7 +90,7 @@ const AttendanceHistory = () => {
   };
 
   const fetchClients = async () => {
-    if (auth?.role !== "owner" && auth?.role !== "manager") return;
+    if (!actsAsOwnerOrManager(auth)) return;
     try {
       const res = await Get("attendance/manager/clients");
       if (res.data.success) setClients(res.data.data || []);
@@ -224,7 +225,7 @@ const AttendanceHistory = () => {
                   </Typography>
                 </Box>
               </Box>
-              {(auth?.role === "owner" || auth?.role === "manager") && (
+              {actsAsOwnerOrManager(auth) && (
                 <Box sx={{ display: "flex", gap: 0.5 }}>
                   <IconButton
                     onClick={() => setShowFilter(!showFilter)}
@@ -282,7 +283,7 @@ const AttendanceHistory = () => {
               }}
             />
 
-            {(auth?.role === "owner" || auth?.role === "manager") && (
+            {actsAsOwnerOrManager(auth) && (
               <Collapse in={showFilter}>
                 <Paper
                   elevation={0}
@@ -378,7 +379,7 @@ const AttendanceHistory = () => {
             )}
 
             <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mt: 2, position: "relative" }}>
-              {(auth?.role === "owner" || auth?.role === "manager") && (
+              {actsAsOwnerOrManager(auth) && (
                 <Chip
                   label="ติดตามลงเวลา"
                   onClick={() => navigate("/attendance-tracking")}

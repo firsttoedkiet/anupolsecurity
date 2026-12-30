@@ -52,7 +52,8 @@ class TwoFaPolicy
 
         try {
             foreach ($roles as $role) {
-                if ($user->hasRole($role, 'web')) {
+                // บทบาทที่รับมอบชั่วคราวต้องผ่านข้อบังคับเดียวกับเจ้าของบทบาท
+                if ($user->hasRole($role, 'web') || $user->delegatedRoleNames()->contains($role)) {
                     return true;
                 }
             }

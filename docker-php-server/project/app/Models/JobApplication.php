@@ -33,7 +33,7 @@ class JobApplication extends Model
         $type = User::normalizedUserTypeForJobApplicationApproval($user->type);
         return match ($this->nextScreeningStage()) {
             'หัวหน้าชุด' => in_array($type, ['teamleader','team_leader','หัวหน้าชุด'], true),
-            'HR' => in_array($type, ['hr','hr(golf)','hr(tip)','it(hr)'], true),
+            'HR' => in_array($type, ['hr','hr(golf)','hr(tip)','it(hr)'], true) || $user->actsAsType(['hr', 'it(hr)']),
             'Owner' => $type === 'owner',
             default => $user->canApproveJobApplication(),
         };

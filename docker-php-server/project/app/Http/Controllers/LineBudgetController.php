@@ -74,7 +74,7 @@ class LineBudgetController extends Controller
         $executiveIds = $executiveAlerts->executives($parentId)->pluck('id')->map(fn ($id) => (int) $id)->all();
         $chosen = array_values(array_intersect($executiveIds, array_map('intval', $data['recipients'] ?? [])));
         // เลือกครบทุกคนให้เก็บเป็น "ทุกคน" ผู้บริหารที่เพิ่มภายหลังจะได้รับด้วย
-        $executiveAlerts->saveConfig($parentId, $data['events'] ?? [], count($chosen) === count($executiveIds) ? null : $chosen);
+        $executiveAlerts->saveConfig($parentId, $data['events'] ?? [], count($chosen) === count($executiveIds) ? null : $chosen, $request->boolean('include_delegates'));
 
         return redirect()->route('line-budget.index')->with('success', __('บันทึกการแจ้งเตือนผู้บริหารเรียบร้อย'));
     }

@@ -35,7 +35,8 @@ class DashboardController extends Controller
         }
         $type = strtolower(trim((string) ($user->type ?? '')));
         return ($type === 'patrol' || $user->hasRole('Patrol') || $user->hasRole('Test - Patrol'))
-            && !in_array($type, ['super admin', 'owner', 'manager', 'operations'], true)
+            && $type !== 'super admin'
+            && !$user->actsAsType(['owner', 'manager', 'operations'])
             && !$user->can('manage user')
             && !$user->can('manage op site survey');
     }
@@ -97,7 +98,8 @@ class DashboardController extends Controller
         $patrolSurveySummary = null;
         try {
             $canSurvey = $isPatrolOnly
-                || in_array($type, ['operations', 'manager', 'owner', 'super admin'], true)
+                || $type === 'super admin'
+                || $user->actsAsType(['operations', 'manager', 'owner'])
                 || $user->can('manage patrol site survey')
                 || $user->can('manage op site survey')
                 || $user->can('manage patrol work');

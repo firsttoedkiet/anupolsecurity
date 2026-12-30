@@ -394,7 +394,7 @@ class LeaveController extends Controller
     public function availableReplacementGuards(Request $request, ReplacementGuardAvailabilityService $availabilityService)
     {
         $user = $request->user();
-        if (!in_array($user->type, ['owner', 'manager'])) {
+        if (!$user->actsAsType(['owner', 'manager'])) {
             return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
         }
         $pid = $user->type === 'owner' ? $user->id : ($user->parent_id ?? $user->id);
@@ -454,7 +454,7 @@ class LeaveController extends Controller
     public function replaceForLeave(Request $request, ReplacementGuardAvailabilityService $availabilityService)
     {
         $user = $request->user();
-        if (!in_array($user->type, ['owner', 'manager'])) {
+        if (!$user->actsAsType(['owner', 'manager'])) {
             return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
         }
         $pid = $user->type === 'owner' ? $user->id : ($user->parent_id ?? $user->id);

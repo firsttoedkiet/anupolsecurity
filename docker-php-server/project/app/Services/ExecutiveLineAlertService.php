@@ -6,6 +6,7 @@ use App\Models\GeneralSetting;
 use App\Models\LineMessageLog;
 use App\Models\PurchaseOrder;
 use App\Models\Quotation;
+use App\Models\RoleDelegation;
 use App\Models\SecurityEmploymentContract;
 use App\Models\StockRequisition;
 use App\Models\User;
@@ -139,13 +140,22 @@ class ExecutiveLineAlertService
     {
         $chosen = $this->config($parentId)['recipient_user_ids'];
 
-        return $this->executives($parentId)
-            ->when($chosen !== null, fn ($users) => $users->whereIn('id', $chosen))
+        $executives = $this->executives($parentId)->when($chosen !== null, fn ($users) => $users->whereIn('id', $chosen));
+        if ($this->config($parentId)['include_delegates']) {
+            // ผู้รับมอบบทบาทผู้บริหารชั่วคราว (#22) ได้รับแทนระหว่างที่ผู้บริหารไม่อยู่
+            $executives = $executives->merge(RoleDelegation::query()->currentlyActive()
+                ->where('parent_id', $parentId)->whereIn('delegator_id', $executives->modelKeys())
+                ->whereHas('role', fn ($q) => $q->whereIn('name', ['owner', 'CEO']))
+                ->with('delegatee')->get()->pluck('delegatee')->filter(fn ($user) => $user && (int) $user->is_active === 1));
+        }
+
+        return $executives
+            ->unique('id')
             ->filter(fn (User $user) => filled($user->line_user_id))
             ->values();
     }
 
-    /** @return array{events: array<string, bool>, recipient_user_ids: ?list<int>} recipient_user_ids เป็น null คือผู้บริหารทุกคน */
+    /** @return array{events: array<string, bool>, include_delegates: bool, recipient_user_ids: ?list<int>} recipient_user_ids เป็น null คือผู้บริหารทุกคน */
     public function config(int $parentId): array
     {
         $raw = Schema::hasColumn('general_settings', 'executive_line_alert_config')
@@ -160,6 +170,7 @@ class ExecutiveLineAlertService
 
         return [
             'events' => $events,
+            'include_delegates' => (bool) ($stored['include_delegates'] ?? true),
             'recipient_user_ids' => is_array($stored['recipient_user_ids'] ?? null) ? array_map('intval', $stored['recipient_user_ids']) : null,
         ];
     }
@@ -168,11 +179,12 @@ class ExecutiveLineAlertService
      * @param list<string> $events เหตุการณ์ที่เปิด
      * @param ?list<int> $recipientIds null คือผู้บริหารทุกคน
      */
-    public function saveConfig(int $parentId, array $events, ?array $recipientIds): void
+    public function saveConfig(int $parentId, array $events, ?array $recipientIds, bool $includeDelegates = true): void
     {
         $row = GeneralSetting::query()->firstOrNew(['parent_id' => $parentId]);
         $row->executive_line_alert_config = json_encode([
             'events' => array_map(fn ($event) => in_array($event, $events, true), array_combine(array_keys(self::EVENTS), array_keys(self::EVENTS))),
+            'include_delegates' => $includeDelegates,
             'recipient_user_ids' => $recipientIds,
         ]);
         $row->save();

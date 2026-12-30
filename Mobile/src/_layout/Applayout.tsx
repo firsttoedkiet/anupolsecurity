@@ -26,6 +26,7 @@ import logoSetting from "../assets/icon/setting.png";
 import { ReactNode, useContext, useState, useEffect, useRef } from "react";
 import { MainContext } from "@/context/Context";
 import NotificationBell from "@/components/NotificationBell";
+import ActiveDelegationChip from "@/components/ActiveDelegationChip";
 import { EMPLOYEE_HOME_PATH } from "@/constants/employeePaths";
 import {
   GUARD_HOME_PATH,
@@ -601,6 +602,8 @@ const AppLayout = ({
           )}
         </Box>
       )}
+
+      {showHeader && <ActiveDelegationChip />}
 
       {/* Content */}
       <Box

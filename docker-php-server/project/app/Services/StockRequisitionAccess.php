@@ -6,6 +6,7 @@ use App\Models\StockRequisition;
 use App\Models\User;
 use App\Services\Marketing\MarketingWorkflowLogService;
 use App\Support\AccountType;
+use App\Support\RoleCapacity;
 
 /**
  * ใครเบิกของบนเว็บได้ และเห็นหรือแก้ใบไหนได้
@@ -19,19 +20,29 @@ class StockRequisitionAccess
     public const TIER_HEAD = 'head';
     public const TIER_EXECUTIVE = 'executive';
 
-    /** ผู้ใช้หนึ่งคนอยู่ได้ขั้นเดียว โดยนับขั้นสูงสุดที่มีสิทธิ์ เพื่อไม่ให้ทำแทนขั้นอื่น */
-    public function approvalTier(User $user): ?string
-    {
-        if ($user->can('executive approve stock requisition')) {
-            return self::TIER_EXECUTIVE;
-        }
-        if ($user->can('approve stock requisition')) {
-            return self::TIER_HEAD;
-        }
+    private const FIELD_ROLES = ['security guard', 'security_guard', 'patrol'];
 
-        return $user->canAny(['disburse stock requisition', 'manage stock']) && !$this->isPurchasing($user)
-            ? self::TIER_STAFF
-            : null;
+    /**
+     * ขั้นที่ผู้ใช้ตัดสินได้ หนึ่งบทบาทอยู่ได้ขั้นเดียวโดยนับขั้นสูงสุด เพื่อไม่ให้ทำแทนขั้นอื่น
+     * ผู้รับมอบบทบาทจึงมีได้มากกว่าหนึ่งขั้น แต่ใบเดียวกันยังลงนามได้ครั้งเดียว (ดู canDecide)
+     *
+     * @return list<string>
+     */
+    public function approvalTiers(User $user): array
+    {
+        $tiers = array_map(fn (RoleCapacity $as): ?string => match (true) {
+            $as->can('executive approve stock requisition') => self::TIER_EXECUTIVE,
+            $as->can('approve stock requisition') => self::TIER_HEAD,
+            $as->can('disburse stock requisition', 'manage stock') && !$this->isPurchasing($as) => self::TIER_STAFF,
+            default => null,
+        }, $this->capacities($user));
+
+        return array_values(array_unique(array_filter($tiers)));
+    }
+
+    public function hasTier(User $user, string $tier): bool
+    {
+        return in_array($tier, $this->approvalTiers($user), true);
     }
 
     /** ใบนี้อยู่ในขั้นที่ผู้ใช้คนนี้ตัดสินได้ และไม่ใช่ใบของตัวเอง */
@@ -40,7 +51,7 @@ class StockRequisitionAccess
         $stage = $requisition->approvalStage();
 
         return $stage !== null
-            && $this->approvalTier($user) === $stage
+            && $this->hasTier($user, $stage)
             && !$this->isOwn($user, $requisition)
             && !in_array((int) $user->id, [(int) $requisition->warehouse_checked_by, (int) $requisition->head_approved_by], true);
     }
@@ -49,7 +60,7 @@ class StockRequisitionAccess
     public function canDisburse(User $user): bool
     {
         return $user->canAny(['disburse stock requisition', 'manage stock'])
-            && in_array($this->approvalTier($user), [self::TIER_STAFF, self::TIER_HEAD], true);
+            && array_intersect($this->approvalTiers($user), [self::TIER_STAFF, self::TIER_HEAD]) !== [];
     }
 
     /** Flow 01: ผู้ขอเบิกเท่านั้นที่แนบหลักฐาน ยืนยันรับ หรือแจ้งของไม่ครบได้ บทบาทอื่นทำแทนไม่ได้ */
@@ -72,29 +83,18 @@ class StockRequisitionAccess
     /** Feedback #24: ใบเบิกอุปกรณ์หน้างานเป็นงานของฝ่ายปฏิบัติการ รปภ. และสายตรวจเบิกได้เฉพาะของประจำตัว */
     public function canCreateSiteRequisition(User $user): bool
     {
-        return !$this->isFieldStaff($user)
-            && !$this->hasFieldRole($user)
-            && (MarketingWorkflowLogService::isOperationsStaff($user)
-                || $user->can('create site stock requisition'));
+        return $this->any($user, fn (RoleCapacity $as) => !$this->isField($as)
+            && ($as->isAny(['operations', 'manager', 'owner', 'super admin']) || $as->can('create site stock requisition')));
     }
 
     /** Feedback #28: HR เห็นใบเบิกทุกใบของบริษัทแบบอ่านอย่างเดียว */
     public function isHrStaff(User $user): bool
     {
-        if ($this->isFieldStaff($user) || $this->hasFieldRole($user)) {
-            return false;
-        }
         // ไม่ใช้สิทธิ์ manage job application เพราะ CEO ปฏิบัติการ และวิทยากรมีสิทธิ์นี้ด้วย จะเห็นใบเบิกและได้แจ้งเตือนทุกใบ
-        if ($user->canAny(['view hr stock requisition', 'manage hr operations'])) {
-            return true;
-        }
-
-        return $user->getRoleNames()->push((string) $user->type)->contains(function ($name) {
-            $name = AccountType::normalize($name);
-
-            return in_array($name, ['hr', 'hr manager', 'human resource', 'ฝ่ายบุคคล'], true)
-                || preg_match('/\bhr\b|ฝ่ายบุคคล/iu', $name) === 1;
-        });
+        return $this->any($user, fn (RoleCapacity $as) => !$this->isField($as)
+            && ($as->can('view hr stock requisition', 'manage hr operations')
+                || $as->isAny(['hr', 'hr manager', 'human resource', 'ฝ่ายบุคคล'])
+                || $as->matches('/\bhr\b|ฝ่ายบุคคล/iu', true)));
     }
 
     public function canHrReview(User $user): bool
@@ -114,20 +114,20 @@ class StockRequisitionAccess
      */
     public function canVerifyPayroll(User $user): bool
     {
-        return !$this->isFieldStaff($user)
-            && !$this->hasFieldRole($user)
-            && (in_array($user->type, ['owner', 'super admin'], true) || $user->can('verify 3way match'));
+        return $this->any($user, fn (RoleCapacity $as) => !$this->isField($as)
+            && ($as->isAny(['owner', 'super admin']) || $as->can('verify 3way match')));
     }
 
     public function seesOnlyOwn(User $user): bool
     {
-        return $this->isFieldStaff($user) || (!$user->can('manage stock requisition') && !$this->canVerifyPayroll($user) && !$this->isHrStaff($user));
+        return !$this->any($user, fn (RoleCapacity $as) => !$this->isFieldType($as) && $as->can('manage stock requisition'))
+            && !$this->canVerifyPayroll($user) && !$this->isHrStaff($user);
     }
 
     /** เลือกผู้เบิกเป็นคนอื่น และกำหนดได้ว่าใบนั้นหักเงินเดือนหรือไม่ */
     public function actsForOthers(User $user): bool
     {
-        return !$this->isFieldStaff($user) && $user->canAny(['create stock requisition', 'edit stock requisition']);
+        return $this->any($user, fn (RoleCapacity $as) => !$this->isFieldType($as) && $as->can('create stock requisition', 'edit stock requisition'));
     }
 
     public function canView(User $user, StockRequisition $requisition): bool
@@ -169,12 +169,9 @@ class StockRequisitionAccess
     }
 
     /** ฝ่ายจัดซื้อถือสิทธิ์สต็อกเพื่อเปิดใบขอซื้อ แต่ไม่ใช่เจ้าหน้าที่คลัง */
-    private function isPurchasing(User $user): bool
+    private function isPurchasing(RoleCapacity $as): bool
     {
-        $roles = $user->getRoleNames()->push((string) $user->type);
-
-        return $roles->contains(fn ($name) => preg_match('/purchas|จัดซื้อ/iu', (string) $name) === 1)
-            && !$roles->contains(fn ($name) => preg_match('/warehouse|คลัง/iu', (string) $name) === 1);
+        return $as->matches('/purchas|จัดซื้อ/iu') && !$as->matches('/warehouse|คลัง/iu');
     }
 
     private function isOwn(User $user, StockRequisition $requisition): bool
@@ -183,14 +180,33 @@ class StockRequisitionAccess
     }
 
     /** รปภ. และสายตรวจเบิกและเห็นได้เฉพาะของตัวเอง แม้บทบาทจะมีสิทธิ์จัดการใบเบิก */
-    private function isFieldStaff(User $user): bool
+    private function isField(RoleCapacity $as): bool
     {
-        return in_array(AccountType::normalize($user->type), ['security guard', 'security_guard', 'patrol'], true);
+        return $as->isAny(self::FIELD_ROLES);
     }
 
-    private function hasFieldRole(User $user): bool
+    /** เฉพาะประเภทบัญชี ไม่นับบทบาทเสริมในระบบสิทธิ์ */
+    private function isFieldType(RoleCapacity $as): bool
     {
-        return $user->getRoleNames()->contains(fn ($name) => in_array(AccountType::normalize($name), ['security guard', 'security_guard', 'patrol'], true));
+        return in_array(AccountType::normalize($as->type()), self::FIELD_ROLES, true);
+    }
+
+    /** @return list<RoleCapacity> */
+    private function capacities(User $user): array
+    {
+        return app(RoleDelegationService::class)->capacities($user);
+    }
+
+    /** ผ่านกฎได้ด้วยฐานะใดฐานะหนึ่ง: บทบาทของตัวเองหรือบทบาทที่รับมอบ @param callable(RoleCapacity): bool $rule */
+    private function any(User $user, callable $rule): bool
+    {
+        foreach ($this->capacities($user) as $capacity) {
+            if ($rule($capacity)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function isStaff(User $user): bool

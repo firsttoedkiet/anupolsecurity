@@ -1,3 +1,4 @@
+import { actsAsOwnerOrManager } from "@/utils/roleDelegation";
 import {
   Box,
   Typography,
@@ -331,6 +332,7 @@ const Home = () => {
   const labelColor = isDark ? "white" : "#0a2342";
   const secondaryColor = isDark ? "rgba(255,255,255,0.75)" : "rgba(10,35,66,0.75)";
   const { auth, AddAlert }: any = useContext(MainContext);
+  const isOwnerOrManager = actsAsOwnerOrManager(auth);
   const { Get, PostForm, ErrorResponse } = useContext(HttpContext);
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [expenseChart, setExpenseChart] = useState<ExpenseChart | null>(null);
@@ -487,7 +489,7 @@ const Home = () => {
   }, [auth?.status, auth?.user, Get]);
 
   useEffect(() => {
-    if (!auth?.status || (auth?.role !== "owner" && auth?.role !== "manager")) return;
+    if (!auth?.status || !isOwnerOrManager) return;
     const fetchCheckInAccess = async () => {
       try {
         const [locRes, totalsRes] = await Promise.all([
@@ -504,7 +506,7 @@ const Home = () => {
       }
     };
     fetchCheckInAccess();
-  }, [auth?.status, auth?.role, Get]);
+  }, [auth?.status, isOwnerOrManager, Get]);
 
   const fetchAssignmentToday = useCallback(async () => {
     if (!auth?.status) return;
@@ -959,7 +961,6 @@ const Home = () => {
   const hasAnyPermission = (perms: string[]) =>
     perms.length === 0 || perms.some((p) => userPermissions.includes(p));
 
-  const isOwnerOrManager = auth?.role === "owner" || auth?.role === "manager";
 
   const quickActionConfig: {
     label: string;

@@ -547,7 +547,7 @@ class WithdrawMoneyController extends Controller
     public function managerList(Request $request)
     {
         $user = $request->user();
-        $isOwnerOrManager = in_array($user->type ?? '', ['owner', 'manager']);
+        $isOwnerOrManager = $user->actsAsType(['owner', 'manager']);
 
         if (!$isOwnerOrManager) {
             return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
@@ -601,7 +601,7 @@ class WithdrawMoneyController extends Controller
     public function managerShow(Request $request, $id)
     {
         $user = $request->user();
-        $isOwnerOrManager = in_array($user->type ?? '', ['owner', 'manager']);
+        $isOwnerOrManager = $user->actsAsType(['owner', 'manager']);
 
         if (!$isOwnerOrManager) {
             return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
@@ -630,7 +630,7 @@ class WithdrawMoneyController extends Controller
     public function managerUpdateStatus(Request $request, $id)
     {
         $user = $request->user();
-        $isOwnerOrManager = in_array($user->type ?? '', ['owner', 'manager']);
+        $isOwnerOrManager = $user->actsAsType(['owner', 'manager']);
 
         if (!$isOwnerOrManager) {
             return response()->json(['success' => false, 'message' => 'Access denied.'], 403);

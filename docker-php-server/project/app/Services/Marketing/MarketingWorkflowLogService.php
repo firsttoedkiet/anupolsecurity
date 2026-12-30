@@ -4,6 +4,7 @@ namespace App\Services\Marketing;
 
 use App\Models\MarketingWorkflowLog;
 use App\Models\User;
+use App\Services\RoleDelegationService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Schema;
 
@@ -32,6 +33,19 @@ class MarketingWorkflowLogService
         $actor = $actor ?? auth()->user();
         $actorName = $actor ? trim((string) ($actor->name ?? $actor->email ?? 'System')) : 'System';
         $actorRole = $actor ? (string) ($actor->type ?? '') : 'system';
+
+        // บันทึกว่าทำแทนใคร เมื่อขั้นนี้ผ่านได้เพราะบทบาทที่รับมอบ
+        $required = match (true) {
+            str_starts_with($action, 'executive_') => [self::class, 'isExecutive'],
+            str_starts_with($action, 'mk_manager_'), $action === 'submit_executive' => [self::class, 'isMarketingManager'],
+            default => null,
+        };
+        $delegation = $actor instanceof User && $required !== null
+            ? app(RoleDelegationService::class)->grantedBy($actor, fn () => $required($actor))
+            : null;
+        if ($delegation) {
+            $note = trim((string) $note . ' (' . __('รับมอบสิทธิ์แทน :name — บทบาท :role', ['name' => $delegation->delegator->name, 'role' => $delegation->role->name]) . ')');
+        }
 
         return MarketingWorkflowLog::create([
             'parent_id' => $parentId,
@@ -157,7 +171,7 @@ class MarketingWorkflowLogService
             return true;
         }
 
-        if (method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['super admin', 'owner', 'CEO', 'Test - CEO'])) {
+        if ($user->hasAnyRole(['super admin', 'owner', 'CEO', 'Test - CEO']) || $user->actsAsType(['owner', 'ceo'])) {
             return true;
         }
 
@@ -182,7 +196,7 @@ class MarketingWorkflowLogService
             return true;
         }
 
-        if (method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['super admin', 'owner', 'Marketing Manager', 'Test - Marketing Manager'])) {
+        if ($user->hasAnyRole(['super admin', 'owner', 'Marketing Manager', 'Test - Marketing Manager']) || $user->actsAsType(['owner', 'marketing manager'])) {
             return true;
         }
 
@@ -204,7 +218,36 @@ class MarketingWorkflowLogService
 
         return str_contains(strtolower(trim((string) ($user->type ?? ''))), 'marketing')
             || $user->hasAnyRole(['Marketing', 'Test - Marketing (MK)'])
+            || $user->actsAsType(['marketing'])
             || self::isMarketingManager($user);
+    }
+
+    /**
+     * ผู้บริหารที่อนุมัติได้แต่แก้เอกสารไม่ได้ ข้อห้ามนี้มาจากบทบาทถาวรเท่านั้น
+     * คนที่รับมอบบทบาท CEO ชั่วคราวจึงยังแก้เอกสารตามบทบาทเดิมได้ และ CEO ที่รับมอบฝ่ายการตลาดก็แก้ได้
+     */
+    public static function isExecutiveOnly(?User $user): bool
+    {
+        if (!$user || in_array(strtolower(trim((string) $user->type)), ['super admin', 'owner'], true) || $user->hasAnyRole(['super admin', 'owner'])) {
+            return false;
+        }
+        if (str_contains(strtolower((string) $user->type), 'marketing') || $user->hasEffectiveRole(['marketing', 'marketing manager', 'หัวหน้าฝ่ายการตลาด'])) {
+            return false;
+        }
+
+        return str_contains(strtolower((string) $user->type), 'ceo')
+            || app(RoleDelegationService::class)->permanently(fn () => self::isExecutive($user));
+    }
+
+    /**
+     * ผู้รับมอบบทบาทห้ามตัดสินเอกสารที่ตัวเองจัดทำหรือตรวจไว้ในบทบาทเดิม
+     *
+     * @param callable(): bool $check บทบาทที่ต้องใช้ในขั้นนี้
+     */
+    public static function delegatedConflict(User $user, \Illuminate\Database\Eloquent\Model $document, callable $check): bool
+    {
+        return in_array((int) $user->id, [(int) $document->getAttribute('created_by'), (int) $document->getAttribute('mk_manager_reviewed_by')], true)
+            && app(RoleDelegationService::class)->grantedBy($user, $check) !== null;
     }
 
     /** ทำงานฝ่ายการตลาดอย่างเดียว ไม่รวมเจ้าของ ผู้บริหาร และฝ่ายปฏิบัติการ */
@@ -223,6 +266,7 @@ class MarketingWorkflowLogService
         }
 
         return in_array(strtolower(trim((string) ($user->type ?? ''))), ['operations', 'manager', 'owner', 'super admin'], true)
+            || $user->actsAsType(['operations', 'manager', 'owner'])
             || $user->hasAnyRole(['Operations', 'Test - Operations (OP)', 'manager', 'owner', 'super admin']);
     }
 }

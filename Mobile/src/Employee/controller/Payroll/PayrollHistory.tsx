@@ -1,3 +1,4 @@
+import { actsAsOwnerOrManager } from "@/utils/roleDelegation";
 import { useState, useEffect, useContext } from "react";
 import {
   Box,
@@ -31,7 +32,7 @@ const PayrollHistory = () => {
   const theme = useTheme();
   const { Get } = useContext(HttpContext);
   const { AddAlert, auth } = useContext(MainContext);
-  const canCreate = auth?.role === "owner" || auth?.role === "manager";
+  const canCreate = actsAsOwnerOrManager(auth);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");

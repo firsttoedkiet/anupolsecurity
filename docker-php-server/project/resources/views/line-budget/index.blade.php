@@ -117,6 +117,10 @@
                                 @empty
                                     <p class="text-muted mb-0">{{ __('ยังไม่มีบัญชีผู้บริหารในบริษัทนี้') }}</p>
                                 @endforelse
+                                <div class="form-check mt-2">
+                                    <input class="form-check-input" type="checkbox" name="include_delegates" value="1" id="include-delegates" @checked($executiveConfig['include_delegates'])>
+                                    <label class="form-check-label" for="include-delegates">{{ __('ส่งถึงผู้รับมอบบทบาทผู้บริหารชั่วคราวด้วย') }}</label>
+                                </div>
                                 <div class="form-text">{{ __('ผู้รับ 1 คนนับเป็น 1 ข้อความ เลือกครบทุกคนจะรวมผู้บริหารที่เพิ่มภายหลังด้วย') }}</div>
                             </fieldset>
                             <button type="submit" class="btn btn-primary">{{ __('บันทึก') }}</button>

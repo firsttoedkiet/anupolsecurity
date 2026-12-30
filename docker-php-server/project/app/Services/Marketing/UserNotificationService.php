@@ -208,7 +208,8 @@ class UserNotificationService
     {
         $names = [];
         if (method_exists($user, 'getRoleNames')) {
-            $names = $user->getRoleNames()->toArray();
+            // ผู้รับมอบบทบาทเห็นแจ้งเตือนของบทบาทนั้นระหว่างที่ยังมีผล
+            $names = $user->getRoleNames()->merge($user->delegatedRoleNames())->toArray();
         }
         if (!empty($user->type) && !in_array($user->type, $names, true)) {
             $names[] = (string) $user->type;

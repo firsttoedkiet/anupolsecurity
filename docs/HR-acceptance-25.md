@@ -10,6 +10,14 @@ php vendor/bin/phpunit --do-not-cache-result --filter 'HrOperationsTest|HrLeaveR
 
 ตรวจผลว่าไม่มี skipped tests คำหลัง test_ ในแต่ละข้อใช้ค้นหาชื่อเมธอดใน tests/Feature/HrOperationsTest.php, tests/Feature/HrLeaveReviewTest.php หรือ tests/Unit/GuardPayrollEarningsTest.php
 
+## บทบาทที่รับมอบชั่วคราว (Feedback #22)
+
+ผู้รับมอบบทบาท HR, Manager หรือ Owner ทำงาน HR ของบทบาทนั้นได้ภายในช่วงเวลา ทั้งหน้า HR การรับสมัคร ใบลา เวลาทำงาน และเงินเดือนบนมือถือ เมื่อหมดเวลาสิทธิ์หายทันที วิธีคำนวณเงินเดือนไม่เปลี่ยน
+
+- **ตรวจอัตโนมัติ** กฎการมอบหมายอยู่ใน `tests/Feature/RoleDelegationTest.php`
+- [ ] **รอทดสอบเพิ่มเติม** ใบลาที่อนุมัติแล้วมีปุ่ม "มอบหมายบทบาทแทนช่วงลา" และเติมผู้มอบกับช่วงวันให้ถูกต้อง
+- [ ] **รอทดสอบเพิ่มเติม** ผู้รับมอบบทบาท HR พิจารณาใบลาและใบสมัครได้ และทำไม่ได้หลังหมดเวลา
+
 ## เปิดอัตราและรับสมัคร
 
 ### TC-01 • HR-01/12 • OP → HR → ผู้อนุมัติตามผัง

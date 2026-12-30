@@ -82,7 +82,7 @@ class HomeController extends Controller
                     return view('dashboard.notowner', compact('result', 'eventData', 'canClokin'));
                 }
 
-                $dashboardMode = $this->resolveDashboardMode($user);
+                $dashboardMode = app(\App\Services\RoleDelegationService::class)->inDisplayContext($user, fn () => $this->resolveDashboardMode($user));
                 $showCompanyOverview = in_array($dashboardMode, ['owner', 'ceo'], true);
                 $showDashboardExpense = in_array($dashboardMode, ['owner', 'ceo'], true);
                 $showScheduleCalendar = in_array($dashboardMode, ['owner', 'operations'], true)
@@ -216,7 +216,8 @@ class HomeController extends Controller
         }
 
         $isPatrolOnly = ($uType === 'patrol' || $user->hasRole('Patrol') || $user->hasRole('Test - Patrol'))
-            && !in_array($uType, ['super admin', 'owner', 'manager', 'operations'], true)
+            && $uType !== 'super admin'
+            && !$user->actsAsType(['owner', 'manager', 'operations'])
             && !$user->can('manage user')
             && !$user->can('manage op site survey');
         if ($isPatrolOnly) {

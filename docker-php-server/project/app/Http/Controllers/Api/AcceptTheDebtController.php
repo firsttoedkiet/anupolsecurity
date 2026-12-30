@@ -134,7 +134,7 @@ class AcceptTheDebtController extends Controller
     public function managerList(Request $request)
     {
         $user = $request->user();
-        if (! in_array($user->type, ['owner', 'manager'])) {
+        if (! $user->actsAsType(['owner', 'manager'])) {
             return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
         }
 
@@ -191,7 +191,7 @@ class AcceptTheDebtController extends Controller
     public function managerShow(Request $request, $id)
     {
         $user = $request->user();
-        if (! in_array($user->type, ['owner', 'manager'])) {
+        if (! $user->actsAsType(['owner', 'manager'])) {
             return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
         }
 
@@ -254,7 +254,7 @@ class AcceptTheDebtController extends Controller
     public function managerFormData(Request $request)
     {
         $user = $request->user();
-        if (! in_array($user->type, ['owner', 'manager'])) {
+        if (! $user->actsAsType(['owner', 'manager'])) {
             return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
         }
 
@@ -283,7 +283,7 @@ class AcceptTheDebtController extends Controller
     public function managerGuardDetails(Request $request, $guardId)
     {
         $user = $request->user();
-        if (! in_array($user->type, ['owner', 'manager'])) {
+        if (! $user->actsAsType(['owner', 'manager'])) {
             return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
         }
 
@@ -351,7 +351,7 @@ class AcceptTheDebtController extends Controller
     public function managerStore(Request $request)
     {
         $user = $request->user();
-        if (! in_array($user->type, ['owner', 'manager'])) {
+        if (! $user->actsAsType(['owner', 'manager'])) {
             return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
         }
 
@@ -422,7 +422,7 @@ class AcceptTheDebtController extends Controller
     public function managerUpdate(Request $request, $id)
     {
         $user = $request->user();
-        if (! in_array($user->type, ['owner', 'manager'])) {
+        if (! $user->actsAsType(['owner', 'manager'])) {
             return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
         }
 
@@ -500,7 +500,7 @@ class AcceptTheDebtController extends Controller
     public function managerDestroy(Request $request, $id)
     {
         $user = $request->user();
-        if (! in_array($user->type, ['owner', 'manager'])) {
+        if (! $user->actsAsType(['owner', 'manager'])) {
             return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
         }
 

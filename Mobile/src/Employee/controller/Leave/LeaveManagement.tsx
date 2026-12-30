@@ -1,3 +1,4 @@
+import { actsAsOwnerOrManager } from "@/utils/roleDelegation";
 import {
   Box,
   Typography,
@@ -288,7 +289,7 @@ const LeaveManagement = () => {
     if (phone) window.location.href = `tel:${phone}`;
   };
 
-  const isOwnerOrManager = auth?.role === "owner" || auth?.role === "manager";
+  const isOwnerOrManager = actsAsOwnerOrManager(auth);
 
   return (
     <>

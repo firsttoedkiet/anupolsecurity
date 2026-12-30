@@ -22,6 +22,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register()
     {
+        // จำผลไว้ต่อหนึ่งคำขอ ต้องเป็นตัวเดียวกันทุกจุดเพื่อสลับการตรวจแบบบทบาทถาวรได้
+        $this->app->scoped(\App\Services\RoleDelegationService::class);
         $this->app->singleton(TrainingPushNotificationSender::class, NullTrainingPushNotificationSender::class);
         $this->app->singleton(DocumentRepositoryInterface::class, LocalDocumentRepository::class);
     }

@@ -148,7 +148,7 @@ class AuthController extends Controller
             $userData = $user->toArray();
             $userData['role'] = $userData['type'] ?? null;
             unset($userData['type']);
-            $userData['permissions'] = $user->getAllPermissions()->pluck('name')->values()->toArray();
+            $userData = $this->withEffectivePermissions($userData, $user);
             $userData['is_patrol_role'] = $this->userHasPatrolRole($user);
 
             return response()->json([
@@ -263,13 +263,30 @@ class AuthController extends Controller
         })->values()->all()));
 
         $payload = $user->toArray();
-        $payload['permissions'] = $user->getAllPermissions()->pluck('name')->values()->toArray();
+        $payload = $this->withEffectivePermissions($payload, $user);
         $payload['is_patrol_role'] = $this->userHasPatrolRole($user);
 
         return response()->json([
             'status' => 'success',
             'user' => $payload
         ], 200);
+    }
+
+    /**
+     * สิทธิ์ที่ใช้ได้จริงตอนนี้ รวมบทบาทที่รับมอบชั่วคราว ช่อง permissions ให้ค่าเดียวกันเพื่อให้แอปรุ่นเก่าเห็นเมนูครบ
+     */
+    private function withEffectivePermissions(array $payload, User $user): array
+    {
+        $payload['permissions'] = $payload['effective_permissions'] = $user->allEffectivePermissions()->all();
+        $payload['active_delegations'] = $user->activeRoleDelegations()->map(fn ($d) => [
+            'id' => (int) $d->id,
+            'delegator_name' => $d->delegator->name,
+            'role_name' => $d->role->name,
+            'starts_at' => $d->starts_at->toIso8601String(),
+            'ends_at' => $d->ends_at->toIso8601String(),
+        ])->all();
+
+        return $payload;
     }
 
     /**

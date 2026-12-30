@@ -1,3 +1,4 @@
+import { actsAsOwnerOrManager } from "@/utils/roleDelegation";
 import { useState, useEffect, useContext, useCallback } from "react";
 import {
   Box,
@@ -48,6 +49,7 @@ const SpotCheckTracking = () => {
   const theme = useTheme();
   const { Get } = useContext(HttpContext);
   const { AddAlert, auth } = useContext(MainContext);
+  const isOwnerOrManager = actsAsOwnerOrManager(auth);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -63,7 +65,7 @@ const SpotCheckTracking = () => {
   } | null>(null);
 
   const fetchList = useCallback(async (page = 1) => {
-    if (auth?.role !== "owner" && auth?.role !== "manager") return;
+    if (!isOwnerOrManager) return;
     setLoading(true);
     try {
       const params: string[] = [];
@@ -87,7 +89,7 @@ const SpotCheckTracking = () => {
     } finally {
       setLoading(false);
     }
-  }, [Get, AddAlert, auth?.role, dateFrom, dateTo]);
+  }, [Get, AddAlert, isOwnerOrManager, dateFrom, dateTo]);
 
   useEffect(() => {
     fetchList(1);
@@ -116,7 +118,7 @@ const SpotCheckTracking = () => {
       })
     : data;
 
-  if (auth?.role !== "owner" && auth?.role !== "manager") {
+  if (!isOwnerOrManager) {
     return (
       <AppLayout title="ตรวจจุด" showBackButton onBackClick={() => navigate(-1)} containerSx={{ backgroundColor: isDark ? "#10221e" : "#f6f8f8" }}>
         <Box sx={{ p: 3, textAlign: "center" }}>

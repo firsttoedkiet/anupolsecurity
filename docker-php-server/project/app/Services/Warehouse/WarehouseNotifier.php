@@ -4,6 +4,7 @@ namespace App\Services\Warehouse;
 
 use App\Models\User;
 use App\Services\Marketing\UserNotificationService;
+use App\Services\RoleDelegationService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 
@@ -73,10 +74,11 @@ class WarehouseNotifier
         bool $excludeActor = true
     ): int {
         $named = fn ($q) => $q->whereIn('name', $permissions);
+        $delegatees = app(RoleDelegationService::class)->delegateeIds($parentId, $permissions, $orRoles);
         $recipients = User::query()
             ->where(fn ($q) => $q->where('parent_id', $parentId)->orWhere('id', $parentId))
             ->when($excludeActor, fn ($q) => $q->where('id', '!=', (int) Auth::id()))
-            ->where(fn ($q) => $q->whereHas('permissions', $named)->orWhereHas('roles.permissions', $named)
+            ->where(fn ($q) => $q->whereHas('permissions', $named)->orWhereHas('roles.permissions', $named)->orWhereIn('id', $delegatees)
                 ->when($orRoles !== [], fn ($q) => $q->orWhereIn('type', $orRoles)->orWhereHas('roles', fn ($r) => $r->whereIn('name', $orRoles))))
             ->get();
 

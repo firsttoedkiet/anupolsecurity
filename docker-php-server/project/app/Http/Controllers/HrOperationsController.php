@@ -18,7 +18,7 @@ class HrOperationsController extends Controller
 {
     private function manager(): bool
     {
-        return in_array(strtolower(auth()->user()->type), ['owner','hr','hr manager','hr(golf)','hr(tip)','it(hr)'],true);
+        return auth()->user()->actsAsType(['owner','hr','hr manager','hr(golf)','hr(tip)','it(hr)']);
     }
 
     private function visible()
@@ -29,7 +29,7 @@ class HrOperationsController extends Controller
                 $q->whereIn('kind',['holiday','handbook'])
                     ->orWhere(fn ($sub) => $sub->where('employee_id',auth()->id())
                         ->whereIn('kind',['card','training','probation','consent','handoff','license']));
-                if (in_array(strtolower(auth()->user()->type),['operations','team leader','หัวหน้าชุด'],true)) {
+                if (auth()->user()->actsAsType(['operations','team leader','หัวหน้าชุด'])) {
                     $q->orWhere('kind','license');
                 }
             });

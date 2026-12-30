@@ -1,3 +1,4 @@
+import { actsAsOwnerOrManager } from "@/utils/roleDelegation";
 import { useState, useEffect, useContext } from "react";
 import {
   Box,
@@ -74,7 +75,7 @@ const AttendanceTracking = () => {
   const [pageLate, setPageLate] = useState(1);
   const [pageAbsent, setPageAbsent] = useState(1);
 
-  const isOwnerOrManager = auth?.role === "owner" || auth?.role === "manager";
+  const isOwnerOrManager = actsAsOwnerOrManager(auth);
 
   const fetchTracking = async () => {
     if (!isOwnerOrManager) return;

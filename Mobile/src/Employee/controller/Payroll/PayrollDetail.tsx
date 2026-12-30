@@ -1,3 +1,4 @@
+import { actsAsOwnerOrManager } from "@/utils/roleDelegation";
 import { useState, useEffect, useContext } from "react";
 import {
   Box,
@@ -39,7 +40,7 @@ const PayrollDetail = () => {
   const theme = useTheme();
   const { Get, Put } = useContext(HttpContext);
   const { AddAlert, auth } = useContext(MainContext);
-  const canChangeStatus = auth?.role === "owner" || auth?.role === "manager";
+  const canChangeStatus = actsAsOwnerOrManager(auth);
 
   const [loading, setLoading] = useState(true);
   const [detail, setDetail] = useState<any>(null);

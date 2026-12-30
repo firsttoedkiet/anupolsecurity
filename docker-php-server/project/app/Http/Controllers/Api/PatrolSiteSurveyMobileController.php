@@ -36,7 +36,7 @@ class PatrolSiteSurveyMobileController extends Controller
             return false;
         }
         $type = strtolower(trim((string) ($user->type ?? '')));
-        if (in_array($type, ['patrol', 'operations', 'manager', 'owner', 'super admin'], true)) {
+        if (in_array($type, ['super admin'], true) || $user->actsAsType(['patrol', 'operations', 'manager', 'owner'])) {
             return true;
         }
 
@@ -49,7 +49,8 @@ class PatrolSiteSurveyMobileController extends Controller
     {
         $type = strtolower(trim((string) ($user->type ?? '')));
 
-        return in_array($type, ['operations', 'manager', 'owner', 'super admin'], true)
+        return $type === 'super admin'
+            || ($user && $user->actsAsType(['operations', 'manager', 'owner']))
             || ($user && $user->can('manage op site survey'));
     }
 

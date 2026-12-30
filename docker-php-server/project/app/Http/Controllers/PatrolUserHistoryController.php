@@ -28,7 +28,7 @@ class PatrolUserHistoryController extends Controller
             return false;
         }
         $type = strtolower(trim((string) ($user->type ?? '')));
-        if (in_array($type, ['super admin', 'owner', 'manager', 'operations'], true)) {
+        if ($type === 'super admin' || $user->actsAsType(['owner', 'manager', 'operations'])) {
             return false;
         }
         if ($user->can('manage user') || $user->can('manage op site survey')) {

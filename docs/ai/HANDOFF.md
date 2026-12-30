@@ -4,6 +4,20 @@
 
 ## รายการล่าสุด
 
+### 2026-12-31 — มอบหมายบทบาทชั่วคราว (Feedback #22)
+
+- **ใช้งาน** หน้า `role-delegation.index` มอบบทบาทถาวรของตัวเองให้คนในบริษัทเดียวกันตามช่วงเวลา ผู้รับใช้ได้ทั้งบทบาทเดิมและบทบาทที่รับมอบ เจ้าของหรือผู้มีสิทธิ์ `manage role delegation` สร้างแล้วมีผลทันที คนอื่นต้องรอผู้มีสิทธิ์ `approve role delegation` อนุมัติ migration ให้สิทธิ์ทั้งสองกับ owner และ super admin เท่านั้น บทบาทอื่นให้เจ้าของเพิ่มเอง
+- **หมดเวลาทันที** สิทธิ์คำนวณสดทุกคำขอใน [RoleDelegationService](../../docker-php-server/project/app/Services/RoleDelegationService.php) และไม่เขียนลง `model_has_roles` คำสั่ง `delegations:sync-status` ทุก 5 นาทีมีไว้ปรับสถานะและส่งกระดิ่งเท่านั้น ผู้มอบถูกปิดบัญชีหรือเสียบทบาทไปแล้ว ผู้รับมอบก็ใช้ต่อไม่ได้
+- **กันเพิ่มสิทธิ์** มอบต่อเป็นลูกโซ่ไม่ได้ สิทธิ์จัดการผู้ใช้ บทบาท และการมอบหมายไม่ส่งต่อ (`NOT_DELEGABLE`) บทบาทเจ้าของมอบได้โดยเจ้าของเท่านั้น ผู้มีสิทธิ์จัดการที่มอบให้ตัวเองต้องให้คนอื่นอนุมัติ รับมอบพร้อมกันได้ไม่เกิน 2 รายการ
+- **ผู้จัดทำอนุมัติเองไม่ได้** ผู้รับมอบบทบาทตัดสินใบเสนอราคาหรือสัญญาที่ตัวเองจัดทำหรือตรวจไว้ไม่ได้ ใบเบิกใบเดียวกันลงนามได้ขั้นเดียว ประวัติการตลาดเขียน "รับมอบสิทธิ์แทน …" และ `approval_decisions.on_behalf_of` เก็บผู้มอบ
+- **วิธีตรวจสิทธิ์ในโค้ดใหม่** สิทธิ์แบบชื่อใช้ `can()` ตามเดิมเพราะรวมใน `Gate::before` แล้ว การตรวจชื่อบทบาทให้ใช้ `$user->actsAsType([...])` หรือ `hasEffectiveRole()` แทนการเทียบ `users.type` ส่วนการหารหัสบริษัทและหน้าของเจ้าของเท่านั้นยังใช้ `type` จริง กฎใบเบิกที่ใช้ทั้งชื่อบทบาทและสิทธิ์ตรวจทีละบทบาทผ่าน [RoleCapacity](../../docker-php-server/project/app/Support/RoleCapacity.php) และ `approvalTier()` เดิมเปลี่ยนเป็น `approvalTiers()` กับ `hasTier()`
+- **แจ้งเตือน** ผู้รับมอบได้กระดิ่งของบทบาทที่รับมอบ LINE ผู้บริหาร (#30) ส่งถึงผู้รับมอบด้วย ปิดได้ที่หน้าโควตา LINE
+- **มือถือ** `/api/login` และ `/api/me` ส่ง `active_delegations`, `effective_permissions` และ `permissions` ที่รวมแล้ว แอปแสดงแถบใต้หัว ดู [roleDelegation.ts](../../Mobile/src/utils/roleDelegation.ts) ทางเข้าแอปยังแยกตามบทบาทจริง
+- **ต่างจากสเปก** ไม่สร้าง `ApprovalDelegate` คู่กัน เพราะจะให้สิทธิ์เกินบทบาทที่มอบและมอบต่อได้ ใช้ partial ในหัวเว็บแทน middleware และไม่รับ header `X-Active-Delegation-Id` เพราะการสลับมุมมองมีผลแค่ป้ายกับหน้าแรก งานสายตรวจที่มอบให้รายบุคคลไม่โอนตามบทบาท
+- **ผลตรวจ** [RoleDelegationTest](../../docker-php-server/project/tests/Feature/RoleDelegationTest.php) ผ่าน 12 ข้อ เทสต์คลัง การตลาด อนุมัติ และสายตรวจเดิมผ่าน แก้ข้อมูลทดสอบ `DashboardAndRequisitionFollowUpTest` ที่ค้างจาก #13 มือถือ build ผ่าน lint 457 เท่าเดิม ดูหน้าเว็บและแอปจริงที่ 390px แล้ว
+- **ไม่ผ่านมาก่อนงานนี้** `TwoFaRequiredRoleTest` 2 ข้อ `TwoFaOwnerPolicyTest` 1 ข้อ และ `MarketingPipelineAndWebLeadTest` 1 ข้อ ผลเหมือนกันเมื่อรันกับ `345568a6` ส่วน `MarketingWave0FoundationTest` 1 ข้อเป็นรายการที่ทราบอยู่เดิม `HrLeaveReviewTest` และ `HrOperationsTest` ถูกข้ามเพราะต้องใช้ฐาน `hr_e2e_`
+- **ก่อนขึ้นระบบอื่น** รัน migration `2026_12_31_110000` แล้วเริ่ม node-scheduler ใหม่ให้เรียก `POST /api/internal/sync-role-delegations`
+
 ### 2026-12-31 — แจ้งผู้บริหารทาง LINE เฉพาะเรื่องที่ต้องตัดสินใจ (Feedback #30)
 
 - **สถานะ** ขึ้น Dev แล้วที่ `07ce8629` สำรองไว้ที่ `/root/backups/dev-pre-07ce8629` ไฟล์ตรงกับ commit และรัน migration `2026_12_31_120000` แล้ว โทเคน LINE บน Dev ว่างตามที่ผู้ใช้กำหนด จึงยังไม่เคยส่ง LINE จริง Dev ไม่ได้รัน node-scheduler สรุปประจำวันจึงไม่ทำงานเองบน Dev ทดสอบด้วย HTTP จำลองทั้งหมด

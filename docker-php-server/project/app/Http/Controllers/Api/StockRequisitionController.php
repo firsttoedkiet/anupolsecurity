@@ -701,8 +701,8 @@ class StockRequisitionController extends Controller
     public function managerApprove(Request $request, $id)
     {
         $user = $request->user();
-        $tier = app(StockRequisitionAccess::class)->approvalTier($user);
-        if ($tier === null) {
+        $tiers = app(StockRequisitionAccess::class)->approvalTiers($user);
+        if ($tiers === []) {
             return response()->json(['success' => false, 'message' => __('Access denied.')], 403);
         }
 
@@ -730,7 +730,7 @@ class StockRequisitionController extends Controller
             return response()->json(['success' => false, 'message' => __('สถานะไม่ถูกต้อง')], 400);
         }
         // แต่ละคนอนุมัติได้เฉพาะขั้นของตัวเอง
-        if ($tier !== $stage) {
+        if (!in_array($stage, $tiers, true)) {
             return response()->json(['success' => false, 'message' => __('คุณไม่มีสิทธิ์อนุมัติใบเบิกในขั้นนี้')], 403);
         }
 

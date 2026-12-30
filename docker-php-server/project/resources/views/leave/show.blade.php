@@ -18,6 +18,10 @@
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <h5 class="mb-0">{{ __('รายละเอียดใบลา') }} #{{ $leave->id }}</h5>
+                    @if (in_array(strtolower((string) $leave->status), ['approve', 'approved'], true) && $leave->end_date && \Carbon\Carbon::parse($leave->end_date)->endOfDay()->isFuture()
+                        && ((int) $leave->guard_id === (int) auth()->id() || app(\App\Services\RoleDelegationService::class)->canManage(auth()->user())))
+                        <a href="{{ route('role-delegation.index', ['leave_id' => $leave->id]) }}" class="btn btn-outline-secondary btn-sm ms-auto">{{ __('มอบหมายบทบาทแทนช่วงลา') }}</a>
+                    @endif
                     @can('manage leave')
                         <a href="{{ route('leave.print', encrypt($leave->id)) }}" target="_blank" class="btn btn-outline-primary btn-sm">
                             <i class="ti ti-printer me-1"></i>{{ __('พิมพ์ใบลา') }}

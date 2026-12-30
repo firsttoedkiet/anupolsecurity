@@ -43,7 +43,7 @@ class SidebarMenuComposer
 
         if ($menuUser && $menuUserType !== 'super admin') {
             $isPatrolOnlyMenu = ($menuUserType === 'patrol' || $menuUser->hasRole('Patrol') || $menuUser->hasRole('Test - Patrol'))
-                && !in_array($menuUserType, ['super admin', 'owner', 'manager', 'operations'], true)
+                && !$menuUser->actsAsType(['owner', 'manager', 'operations'])
                 && !Gate::check('manage user')
                 && !Gate::check('manage op site survey');
 

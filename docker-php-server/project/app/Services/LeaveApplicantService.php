@@ -48,7 +48,7 @@ class LeaveApplicantService
             return false;
         }
 
-        if (in_array($user->type ?? '', ['owner', 'manager'], true)) {
+        if ($user->actsAsType(['owner', 'manager'])) {
             return false;
         }
 

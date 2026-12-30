@@ -202,12 +202,14 @@ class WarehouseDashboardService
             return;
         }
         $access = app(StockRequisitionAccess::class);
-        match ($access->approvalTier($user)) {
-            StockRequisitionAccess::TIER_STAFF => $query->orWhere(fn ($q) => $q->whereIn('status', ['pending', 'submitted'])->whereNull('warehouse_checked_at')),
-            StockRequisitionAccess::TIER_HEAD => $query->orWhere(fn ($q) => $q->whereIn('status', ['pending', 'submitted'])->whereNotNull('warehouse_checked_at')),
-            StockRequisitionAccess::TIER_EXECUTIVE => $query->orWhere('status', 'pending_executive_approval'),
-            default => null,
-        };
+        foreach ($access->approvalTiers($user) as $tier) {
+            match ($tier) {
+                StockRequisitionAccess::TIER_STAFF => $query->orWhere(fn ($q) => $q->whereIn('status', ['pending', 'submitted'])->whereNull('warehouse_checked_at')),
+                StockRequisitionAccess::TIER_HEAD => $query->orWhere(fn ($q) => $q->whereIn('status', ['pending', 'submitted'])->whereNotNull('warehouse_checked_at')),
+                StockRequisitionAccess::TIER_EXECUTIVE => $query->orWhere('status', 'pending_executive_approval'),
+                default => null,
+            };
+        }
         if ($access->canDisburse($user)) {
             $query->orWhere('status', 'approved')
                 ->orWhereIn('discrepancy_status', ['open', 'reported'])

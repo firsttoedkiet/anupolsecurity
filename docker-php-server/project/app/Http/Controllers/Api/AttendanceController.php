@@ -527,7 +527,7 @@ class AttendanceController extends Controller
     public function managerList(Request $request)
     {
         $user = $request->user();
-        if (!in_array($user->type, ['owner', 'manager'])) {
+        if (!$user->actsAsType(['owner', 'manager'])) {
             return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
         }
 
@@ -617,7 +617,7 @@ class AttendanceController extends Controller
     public function managerClients(Request $request)
     {
         $user = $request->user();
-        if (!in_array($user->type, ['owner', 'manager'])) {
+        if (!$user->actsAsType(['owner', 'manager'])) {
             return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
         }
         $pid = $user->type === 'owner' ? $user->id : ($user->parent_id ?? $user->id);
@@ -637,7 +637,7 @@ class AttendanceController extends Controller
     public function managerShow(Request $request, $id)
     {
         $user = $request->user();
-        if (!in_array($user->type, ['owner', 'manager'])) {
+        if (!$user->actsAsType(['owner', 'manager'])) {
             return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
         }
 
@@ -721,7 +721,7 @@ class AttendanceController extends Controller
     public function managerTracking(Request $request)
     {
         $user = $request->user();
-        if (!in_array($user->type, ['owner', 'manager'])) {
+        if (!$user->actsAsType(['owner', 'manager'])) {
             return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
         }
 
@@ -919,7 +919,7 @@ class AttendanceController extends Controller
     public function managerAvailableReplacementGuards(Request $request, ReplacementGuardAvailabilityService $availabilityService)
     {
         $user = $request->user();
-        if (!in_array($user->type, ['owner', 'manager'])) {
+        if (!$user->actsAsType(['owner', 'manager'])) {
             return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
         }
         $pid = $user->type === 'owner' ? $user->id : ($user->parent_id ?? $user->id);
@@ -970,7 +970,7 @@ class AttendanceController extends Controller
     public function managerReplaceAbsentGuard(Request $request, ReplacementGuardAvailabilityService $availabilityService)
     {
         $user = $request->user();
-        if (!in_array($user->type, ['owner', 'manager'])) {
+        if (!$user->actsAsType(['owner', 'manager'])) {
             return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
         }
         $pid = $user->type === 'owner' ? $user->id : ($user->parent_id ?? $user->id);

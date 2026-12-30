@@ -100,7 +100,7 @@ class ReferencePreviewController extends Controller
     private function contract(User $user, int $id): array
     {
         $contract = SecurityEmploymentContract::where('parent_id', parentId())->with('items')->findOrFail($id);
-        $executiveOnly = MarketingWorkflowLogService::isExecutive($user) && !in_array($user->type, ['owner', 'super admin'], true);
+        $executiveOnly = MarketingWorkflowLogService::isExecutiveOnly($user);
         $editable = !$executiveOnly && !$contract->isPendingApproval() && !$contract->isApprovalLocked();
         $approval = [
             'pending_mk_manager' => [__('รอหัวหน้าการตลาดตรวจ'), 'mkt-pill-info'],

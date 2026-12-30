@@ -1,3 +1,4 @@
+import { actsAsOwnerOrManager } from "@/utils/roleDelegation";
 import { useState, useEffect, useContext } from "react";
 import {
   Box,
@@ -129,6 +130,7 @@ const SpotCheckDetail = () => {
   const theme = useTheme();
   const { Get } = useContext(HttpContext);
   const { AddAlert, auth } = useContext(MainContext);
+  const isOwnerOrManager = actsAsOwnerOrManager(auth);
 
   const guardId = searchParams.get("guard_id") ?? "";
   const clientLocationId = searchParams.get("client_location_id") ?? "";
@@ -161,7 +163,7 @@ const SpotCheckDetail = () => {
   };
 
   useEffect(() => {
-    if (auth?.role !== "owner" && auth?.role !== "manager") {
+    if (!isOwnerOrManager) {
       setLoading(false);
       return;
     }
@@ -244,7 +246,7 @@ const SpotCheckDetail = () => {
     return () => {
       cancelled = true;
     };
-  }, [guardId, clientLocationId, date, auth?.role, legacyMode, siteDayMode, Get, AddAlert]);
+  }, [guardId, clientLocationId, date, isOwnerOrManager, legacyMode, siteDayMode, Get, AddAlert]);
 
   const loadMoreTimeline = async () => {
     if (!siteDayMode || !timelineMeta || timelineMeta.current >= timelineMeta.last || loadingMore) return;
@@ -271,7 +273,7 @@ const SpotCheckDetail = () => {
     }
   };
 
-  if (auth?.role !== "owner" && auth?.role !== "manager") {
+  if (!isOwnerOrManager) {
     return (
       <AppLayout title="รายละเอียดตรวจจุด" showBackButton onBackClick={() => navigate(-1)} containerSx={{ backgroundColor: isDark ? "#0f172a" : "#f8fafc" }}>
         <Box sx={{ p: 4, textAlign: "center" }}>

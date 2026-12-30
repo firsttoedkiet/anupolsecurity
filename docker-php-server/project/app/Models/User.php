@@ -69,6 +69,10 @@ class User extends Authenticatable
      */
     public function canApproveJobApplication(): bool
     {
+        if ($this->delegatedRoleNames()->isNotEmpty() && $this->actsAsType(['owner', 'manager', 'hr', 'ceo', 'it(hr)'])) {
+            return true;
+        }
+
         $normalized = self::normalizedUserTypeForJobApplicationApproval($this->type);
 
         $allowed = [
@@ -479,5 +483,65 @@ class User extends Authenticatable
         }
 
         return $query->where($this->qualifyColumn('parent_id'), parentId());
+    }
+
+    // ==================== บทบาทที่รับมอบชั่วคราว (Feedback #22) ====================
+
+    /** @return \Illuminate\Support\Collection<int, RoleDelegation> */
+    public function activeRoleDelegations(): \Illuminate\Support\Collection
+    {
+        return app(\App\Services\RoleDelegationService::class)->activeForUser($this);
+    }
+
+    /** @return \Illuminate\Support\Collection<int, string> */
+    public function delegatedRoleNames(): \Illuminate\Support\Collection
+    {
+        return $this->activeRoleDelegations()->map(fn (RoleDelegation $d) => (string) $d->role->name)->unique()->values();
+    }
+
+    /** ชื่อบทบาทในระบบสิทธิ์ ประเภทบัญชี และบทบาทที่รับมอบอยู่ */
+    public function effectiveRoleNames(): \Illuminate\Support\Collection
+    {
+        return $this->getRoleNames()->push((string) $this->type)->merge($this->delegatedRoleNames())->filter()->unique()->values();
+    }
+
+    /** @param string|list<string> $roles */
+    public function hasEffectiveRole(string|array $roles): bool
+    {
+        return $this->matchesRoleName($this->effectiveRoleNames(), (array) $roles);
+    }
+
+    /**
+     * แทนการเทียบ users.type โดยตรง: ประเภทบัญชีของตัวเอง หรือบทบาทที่รับมอบอยู่
+     * ใช้กับการอนุญาตเท่านั้น ห้ามใช้หารหัสบริษัท
+     *
+     * @param list<string> $types ตัวพิมพ์เล็ก
+     */
+    public function actsAsType(array $types): bool
+    {
+        return in_array(strtolower(trim((string) $this->type)), $types, true)
+            || $this->matchesRoleName($this->delegatedRoleNames(), $types);
+    }
+
+    public function hasEffectivePermission(string $permission): bool
+    {
+        return $this->can($permission);
+    }
+
+    /** @return \Illuminate\Support\Collection<int, string> */
+    public function allEffectivePermissions(): \Illuminate\Support\Collection
+    {
+        return $this->getAllPermissions()->pluck('name')
+            ->merge(app(\App\Services\RoleDelegationService::class)->delegatedPermissionsForUser($this))
+            ->unique()->values();
+    }
+
+    /** @param list<string> $wanted */
+    private function matchesRoleName(\Illuminate\Support\Collection $names, array $wanted): bool
+    {
+        $wanted = array_map(fn ($name) => strtolower(trim($name)), $wanted);
+
+        return $names->contains(fn ($name) => in_array(strtolower(trim($name)), $wanted, true)
+            || in_array(\App\Support\AccountType::normalize($name), $wanted, true));
     }
 }

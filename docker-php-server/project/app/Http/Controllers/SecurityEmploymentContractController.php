@@ -756,28 +756,7 @@ class SecurityEmploymentContractController extends Controller
 
     private function isExecutiveOnly(?\App\Models\User $user): bool
     {
-        if (!$user) {
-            return false;
-        }
-
-        $type = strtolower(trim((string) ($user->type ?? '')));
-        $isAdmin = in_array($type, ['super admin', 'owner'], true)
-            || (method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['super admin', 'owner']));
-        if ($isAdmin) {
-            return false;
-        }
-
-        $isMarketingRole = in_array($type, ['marketing', 'marketing manager', 'หัวหน้าฝ่ายการตลาด'], true)
-            || str_contains($type, 'marketing')
-            || (method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['Marketing', 'Test - Marketing (MK)', 'Marketing Manager', 'Test - Marketing Manager']));
-        if ($isMarketingRole) {
-            return false;
-        }
-
-        return $type === 'ceo'
-            || str_contains($type, 'ceo')
-            || (method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['CEO', 'Test - CEO']))
-            || \App\Services\Marketing\MarketingWorkflowLogService::isExecutive($user);
+        return \App\Services\Marketing\MarketingWorkflowLogService::isExecutiveOnly($user);
     }
 
     /** Feedback #25: อุปกรณ์ตามสัญญา บันทึกเมื่อฟอร์มส่งส่วนนี้มาเท่านั้น */

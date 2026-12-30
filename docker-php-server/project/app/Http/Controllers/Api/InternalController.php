@@ -153,4 +153,12 @@ class InternalController extends Controller
 
         return response()->json(['ok' => $exitCode === 0, 'output' => trim(Artisan::output())], $exitCode === 0 ? 200 : 500);
     }
+
+    /** ปรับสถานะและแจ้งเตือนบทบาทที่มอบชั่วคราว (#22) — เรียกจาก node-scheduler ทุก 5 นาที */
+    public function syncRoleDelegations(): JsonResponse
+    {
+        $exitCode = Artisan::call('delegations:sync-status');
+
+        return response()->json(['ok' => $exitCode === 0, 'output' => trim(Artisan::output())], $exitCode === 0 ? 200 : 500);
+    }
 }

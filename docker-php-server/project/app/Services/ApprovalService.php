@@ -256,13 +256,25 @@ class ApprovalService
             'action' => $action,
             'amount' => $amount,
             'decided_by' => $hint['decided_by'] ?? ($hint['user'] ?? null) ?? Auth::id(),
-            'on_behalf_of' => $hint['on_behalf_of'] ?? null,
+            'on_behalf_of' => $hint['on_behalf_of'] ?? static::delegatorBehindDecision($model, $config),
             'reason' => $reason,
             'source' => $hint['source'] ?? 'module',
             'ip_address' => app()->runningInConsole() ? null : request()->ip(),
         ]);
 
         self::$decisionRecordedInTransition = true;
+    }
+
+    /** อนุมัติจากหน้าเอกสารโดยตรงด้วยบทบาทที่รับมอบ ให้บันทึกผู้มอบไว้ด้วย โดยตรวจกับสถานะก่อนอนุมัติ */
+    private static function delegatorBehindDecision(Model $model, array $config): ?int
+    {
+        $user = Auth::user();
+        if (! $user instanceof User || $user->activeRoleDelegations()->isEmpty()) {
+            return null;
+        }
+        $before = $model->newInstance([], true)->setRawAttributes($model->getRawOriginal(), true);
+
+        return static::eligibility($user, $config, $before, (int) $model->getAttribute('parent_id'))['on_behalf_of'];
     }
 
     public static function amountOf(array $config, Model $record): ?float
@@ -375,10 +387,12 @@ class ApprovalService
 
         if ($module === 'quotation' && $record instanceof Quotation) {
             if ($record->approval_status === 'pending_mk_manager') {
-                return MarketingWorkflowLogService::isMarketingManager($user);
+                return MarketingWorkflowLogService::isMarketingManager($user)
+                    && !MarketingWorkflowLogService::delegatedConflict($user, $record, static fn (): bool => MarketingWorkflowLogService::isMarketingManager($user));
             }
             if ($record->approval_status === 'pending_executive') {
-                return MarketingWorkflowLogService::isExecutive($user);
+                return MarketingWorkflowLogService::isExecutive($user)
+                    && !MarketingWorkflowLogService::delegatedConflict($user, $record, static fn (): bool => MarketingWorkflowLogService::isExecutive($user));
             }
 
             return false;
@@ -386,10 +400,12 @@ class ApprovalService
 
         if ($module === 'employment-contract' && $record instanceof SecurityEmploymentContract) {
             if ($record->executive_approval_status === 'pending_mk_manager') {
-                return MarketingWorkflowLogService::isMarketingManager($user);
+                return MarketingWorkflowLogService::isMarketingManager($user)
+                    && !MarketingWorkflowLogService::delegatedConflict($user, $record, static fn (): bool => MarketingWorkflowLogService::isMarketingManager($user));
             }
             if ($record->executive_approval_status === 'pending_executive') {
-                return MarketingWorkflowLogService::isExecutive($user);
+                return MarketingWorkflowLogService::isExecutive($user)
+                    && !MarketingWorkflowLogService::delegatedConflict($user, $record, static fn (): bool => MarketingWorkflowLogService::isExecutive($user));
             }
 
             return false;
@@ -413,19 +429,23 @@ class ApprovalService
      */
     private static function resolveEligibility(User $user, array $config, ?Model $record, ?float $amount, int $parentId): array
     {
+        $delegations = app(RoleDelegationService::class);
         $hasAuthority = static fn (User $candidate): bool => $record !== null
             ? static::hasStageAuthority($candidate, $config, $record, $amount, $parentId)
             : static::hasBaseAuthority($candidate, $config, $amount, $parentId);
 
         if ($hasAuthority($user)) {
-            return ['can' => true, 'on_behalf_of' => null];
+            $roleDelegation = $delegations->grantedBy($user, static fn (): bool => $hasAuthority($user));
+
+            return ['can' => true, 'on_behalf_of' => $roleDelegation ? (int) $roleDelegation->delegator_id : null];
         }
 
         // delegation: ผู้รับมอบต้องได้รับสิทธิ์จากผู้ซึ่งมีสิทธิ์จริงในโมดูล/วงเงินนี้
         $delegates = ApprovalDelegate::activeFor((int) $user->id, $parentId, $config['module']);
         foreach ($delegates as $delegate) {
             $fromUser = User::find($delegate->from_user_id);
-            if ($fromUser !== null && $hasAuthority($fromUser)) {
+            // ใช้สิทธิ์ถาวรของผู้มอบเท่านั้น สิทธิ์ที่ผู้มอบรับมาชั่วคราวส่งต่อไม่ได้
+            if ($fromUser !== null && $delegations->permanently(static fn (): bool => $hasAuthority($fromUser))) {
                 return ['can' => true, 'on_behalf_of' => (int) $delegate->from_user_id];
             }
         }

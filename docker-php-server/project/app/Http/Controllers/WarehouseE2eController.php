@@ -47,7 +47,7 @@ class WarehouseE2eController extends Controller
     /** ลำดับอนุมัติใบเบิก: เจ้าหน้าที่คลัง → หัวหน้าคลัง → ผู้บริหาร แต่ละคนทำได้เฉพาะขั้นของตัวเอง */
     private function requisitionForTier(string $tier, $id): StockRequisition
     {
-        abort_unless($this->access->approvalTier(Auth::user()) === $tier, 403, __('คุณไม่มีสิทธิ์อนุมัติใบเบิกในขั้นนี้'));
+        abort_unless($this->access->hasTier(Auth::user(), $tier), 403, __('คุณไม่มีสิทธิ์อนุมัติใบเบิกในขั้นนี้'));
 
         return StockRequisition::where('parent_id', parentId())->findOrFail($this->resolveId($id));
     }
@@ -144,7 +144,7 @@ class WarehouseE2eController extends Controller
         if ($stage === null) {
             return redirect()->back()->with('error', __('สามารถปฏิเสธได้เฉพาะใบเบิกที่ยังไม่ได้อนุมัติหรือจ่ายสินค้า'));
         }
-        abort_unless($this->access->approvalTier(Auth::user()) === $stage, 403, __('คุณไม่มีสิทธิ์อนุมัติใบเบิกในขั้นนี้'));
+        abort_unless($this->access->hasTier(Auth::user(), $stage), 403, __('คุณไม่มีสิทธิ์อนุมัติใบเบิกในขั้นนี้'));
         $validated = $request->validate(['rejection_reason' => 'required|string|max:2000']);
 
         if ((int) $req->created_by === (int) Auth::id() || (int) $req->requester_id === (int) Auth::id()) {

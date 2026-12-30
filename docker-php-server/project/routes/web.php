@@ -36,6 +36,7 @@ use App\Http\Controllers\ApprovalDelegateController;
 use App\Http\Controllers\ApprovalInboxController;
 use App\Http\Controllers\ApprovalMatrixController;
 use App\Http\Controllers\LineBudgetController;
+use App\Http\Controllers\RoleDelegationController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\InvoiceNewController;
@@ -268,6 +269,16 @@ Route::group(
         Route::get('approval-delegate', [ApprovalDelegateController::class, 'index'])->name('approval-delegate.index');
         Route::post('approval-delegate', [ApprovalDelegateController::class, 'store'])->name('approval-delegate.store');
         Route::delete('approval-delegate/{id}', [ApprovalDelegateController::class, 'destroy'])->name('approval-delegate.destroy');
+
+        // Feedback #22: มอบหมายบทบาทชั่วคราว
+        Route::middleware('staff')->prefix('role-delegation')->name('role-delegation.')->group(function () {
+            Route::get('/', [RoleDelegationController::class, 'index'])->name('index');
+            Route::post('/', [RoleDelegationController::class, 'store'])->name('store');
+            Route::post('switch-context', [RoleDelegationController::class, 'switchContext'])->name('switch-context');
+            Route::post('{id}/approve', [RoleDelegationController::class, 'approve'])->whereNumber('id')->name('approve');
+            Route::post('{id}/reject', [RoleDelegationController::class, 'reject'])->whereNumber('id')->name('reject');
+            Route::post('{id}/revoke', [RoleDelegationController::class, 'revoke'])->whereNumber('id')->name('revoke');
+        });
 
         //-------------------------------LINE Budget (TOR SYS-15)-------------------------------------------
         Route::get('line-budget', [LineBudgetController::class, 'index'])->name('line-budget.index');

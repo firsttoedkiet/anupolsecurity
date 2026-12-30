@@ -89,7 +89,7 @@ class MarketingWorkflowController extends Controller
         $user = Auth::user();
         $parentId = (int) parentId();
         $roleType = strtolower(trim((string) ($user->type ?? '')));
-        $isPatrolOnly = $roleType === 'patrol';
+        $isPatrolOnly = $roleType === 'patrol' && !$user->actsAsType(['operations', 'manager', 'owner']);
 
         $query = SiteSurveyInfo::query()
             ->where('parent_id', $parentId)
@@ -403,7 +403,7 @@ class MarketingWorkflowController extends Controller
         $isReturnedFromRejection = in_array($fromStatus, ['mk_manager_rejected', 'executive_rejected', 'rejected'], true);
 
         // Support case where Marketing Officer & Marketing Manager are the same person (only on fresh draft, NEVER skip H-MK after rejection)
-        if (!$isReturnedFromRejection && $request->boolean('direct_to_executive') && MarketingWorkflowLogService::isMarketingManager(Auth::user())) {
+        if (!$isReturnedFromRejection && $request->boolean('direct_to_executive') && app(\App\Services\RoleDelegationService::class)->permanently(fn () => MarketingWorkflowLogService::isMarketingManager(Auth::user()))) {
             $quotation->mk_manager_note = __('หัวหน้าฝ่ายการตลาดจัดทำและตรวจสอบเอง');
 
             return redirect()->back()->with('success', $this->completeMkManagerApproval(
@@ -449,6 +449,9 @@ class MarketingWorkflowController extends Controller
 
         $parentId = (int) parentId();
         $quotation = Quotation::query()->where('parent_id', $parentId)->findOrFail($id);
+        if (MarketingWorkflowLogService::delegatedConflict(Auth::user(), $quotation, fn () => MarketingWorkflowLogService::isMarketingManager(Auth::user()))) {
+            return redirect()->back()->with('error', __('ผู้รับมอบสิทธิ์ชั่วคราวตัดสินเอกสารที่ตนเองจัดทำหรือตรวจไว้ไม่ได้'));
+        }
 
         if ((string) $quotation->approval_status !== 'pending_mk_manager') {
             return redirect()->back()->with('error', __('เอกสารนี้ไม่ได้อยู่ในขั้นรอหัวหน้าฝ่ายการตลาดตรวจสอบ'));
@@ -510,6 +513,9 @@ class MarketingWorkflowController extends Controller
     {
         $parentId = (int) parentId();
         $quotation = Quotation::query()->where('parent_id', $parentId)->findOrFail($id);
+        if (MarketingWorkflowLogService::delegatedConflict(Auth::user(), $quotation, fn () => MarketingWorkflowLogService::isMarketingManager(Auth::user()))) {
+            return redirect()->back()->with('error', __('ผู้รับมอบสิทธิ์ชั่วคราวตัดสินเอกสารที่ตนเองจัดทำหรือตรวจไว้ไม่ได้'));
+        }
 
         $fromStatus = (string) ($quotation->approval_status ?? 'draft');
         if ($fromStatus !== 'pending_mk_manager') {
@@ -549,6 +555,9 @@ class MarketingWorkflowController extends Controller
 
         $parentId = (int) parentId();
         $quotation = Quotation::query()->where('parent_id', $parentId)->findOrFail($id);
+        if (MarketingWorkflowLogService::delegatedConflict(Auth::user(), $quotation, fn () => MarketingWorkflowLogService::isExecutive(Auth::user()))) {
+            return redirect()->back()->with('error', __('ผู้รับมอบสิทธิ์ชั่วคราวตัดสินเอกสารที่ตนเองจัดทำหรือตรวจไว้ไม่ได้'));
+        }
 
         if ((string) $quotation->approval_status !== 'pending_executive') {
             return redirect()->back()->with('error', __('เอกสารนี้ไม่ได้อยู่ในขั้นรอผู้บริหารอนุมัติ'));
@@ -1112,7 +1121,7 @@ class MarketingWorkflowController extends Controller
         }
 
         // Support case where Marketing Officer & Marketing Manager are the same person (only on fresh draft, NEVER skip H-MK after rejection)
-        if (!$isReturnedFromRejection && $request->boolean('direct_to_executive') && MarketingWorkflowLogService::isMarketingManager(Auth::user())) {
+        if (!$isReturnedFromRejection && $request->boolean('direct_to_executive') && app(\App\Services\RoleDelegationService::class)->permanently(fn () => MarketingWorkflowLogService::isMarketingManager(Auth::user()))) {
             $contract->mk_manager_note = __('หัวหน้าฝ่ายการตลาดจัดทำและตรวจสอบเอง');
             $contract->mk_manager_reviewed_by = (int) Auth::id();
             $contract->mk_manager_reviewed_at = Carbon::now();
@@ -1172,6 +1181,9 @@ class MarketingWorkflowController extends Controller
 
         $parentId = (int) parentId();
         $contract = SecurityEmploymentContract::query()->where('parent_id', $parentId)->findOrFail($id);
+        if (MarketingWorkflowLogService::delegatedConflict(Auth::user(), $contract, fn () => MarketingWorkflowLogService::isMarketingManager(Auth::user()))) {
+            return redirect()->back()->with('error', __('ผู้รับมอบสิทธิ์ชั่วคราวตัดสินเอกสารที่ตนเองจัดทำหรือตรวจไว้ไม่ได้'));
+        }
 
         if ((string) $contract->executive_approval_status !== 'pending_mk_manager') {
             return redirect()->back()->with('error', __('เอกสารนี้ไม่ได้อยู่ในขั้นรอหัวหน้าฝ่ายการตลาดตรวจสอบ'));
@@ -1242,6 +1254,9 @@ class MarketingWorkflowController extends Controller
     {
         $parentId = (int) parentId();
         $contract = SecurityEmploymentContract::query()->where('parent_id', $parentId)->findOrFail($id);
+        if (MarketingWorkflowLogService::delegatedConflict(Auth::user(), $contract, fn () => MarketingWorkflowLogService::isMarketingManager(Auth::user()))) {
+            return redirect()->back()->with('error', __('ผู้รับมอบสิทธิ์ชั่วคราวตัดสินเอกสารที่ตนเองจัดทำหรือตรวจไว้ไม่ได้'));
+        }
 
         $fromStatus = (string) ($contract->executive_approval_status ?? 'draft');
         if ($fromStatus !== 'pending_mk_manager') {
@@ -1282,6 +1297,9 @@ class MarketingWorkflowController extends Controller
 
         $parentId = (int) parentId();
         $contract = SecurityEmploymentContract::query()->where('parent_id', $parentId)->findOrFail($id);
+        if (MarketingWorkflowLogService::delegatedConflict(Auth::user(), $contract, fn () => MarketingWorkflowLogService::isExecutive(Auth::user()))) {
+            return redirect()->back()->with('error', __('ผู้รับมอบสิทธิ์ชั่วคราวตัดสินเอกสารที่ตนเองจัดทำหรือตรวจไว้ไม่ได้'));
+        }
 
         if ((string) $contract->executive_approval_status !== 'pending_executive') {
             return redirect()->back()->with('error', __('เอกสารนี้ไม่ได้อยู่ในขั้นรอผู้บริหารอนุมัติ'));

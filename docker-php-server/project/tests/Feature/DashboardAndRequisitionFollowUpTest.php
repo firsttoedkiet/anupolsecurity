@@ -68,7 +68,7 @@ class DashboardAndRequisitionFollowUpTest extends TestCase
         $radio = $this->stockItem('วิทยุสื่อสาร', 'คลัง ก');
         $survey = SiteSurveyInfo::create([
             'parent_id' => $this->owner->id, 'survey_no' => uniqid('SV'), 'establishment_name' => 'โรงงาน', 'location' => 'ขอนแก่น',
-            'status' => 'in_progress', 'patrol_user_id' => $patrol->id,
+            'status' => 'in_progress', 'patrol_user_id' => $patrol->id, 'patrol_accepted_at' => now(),
         ]);
         Sanctum::actingAs($patrol);
         $submit = function (int $quantity, ?string $note) use ($survey, $radio) {

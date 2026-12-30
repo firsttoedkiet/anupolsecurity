@@ -61,6 +61,7 @@
         @endif
         <div class="ms-auto">
             <ul class="list-unstyled">
+                @include('partials.role-delegation-badge')
 
                 @if (\Auth::user()->type == 'owner')
                 <li class="pc-h-item" data-bs-toggle="tooltip" data-bs-original-title="{{ __('User Manual') }}" data-bs-placement="bottom">

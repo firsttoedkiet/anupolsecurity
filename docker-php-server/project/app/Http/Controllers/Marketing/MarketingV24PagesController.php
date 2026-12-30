@@ -66,8 +66,9 @@ class MarketingV24PagesController extends Controller
         $authUser = auth()->user();
         $uType = strtolower(trim((string) ($authUser->type ?? '')));
         $isOwnerOrAdmin = in_array($uType, ['super admin', 'owner'], true);
-        $isExecRole = ! $isOwnerOrAdmin && \App\Services\Marketing\MarketingWorkflowLogService::isExecutive($authUser);
-        $isMkMgrRole = ! $isOwnerOrAdmin && ! $isExecRole && \App\Services\Marketing\MarketingWorkflowLogService::isMarketingManager($authUser);
+        $displayAs = app(\App\Services\RoleDelegationService::class);
+        $isExecRole = ! $isOwnerOrAdmin && $displayAs->inDisplayContext($authUser, fn () => MarketingWorkflowLogService::isExecutive($authUser));
+        $isMkMgrRole = ! $isOwnerOrAdmin && ! $isExecRole && $displayAs->inDisplayContext($authUser, fn () => MarketingWorkflowLogService::isMarketingManager($authUser));
 
         if ($docType === 'all' || $docType === 'survey') {
             foreach ($surveys as $sv) {

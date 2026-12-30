@@ -138,11 +138,12 @@ class FinanceDocumentSignatureService
 
         $permission = self::DOCUMENTS[$document::class]['permission'];
         $type = AccountType::normalize($user->type);
+        $isRole = static fn (string $name): bool => $type === $name || $user->actsAsType([$name]);
         if ($role === self::AUTHORIZED_ROLE) {
-            return $type === 'ceo' && $user->canAny(['show ' . $permission, 'edit ' . $permission]);
+            return $isRole('ceo') && $user->canAny(['show ' . $permission, 'edit ' . $permission]);
         }
 
-        return $user->can('edit ' . $permission) || ($type === 'finance' && $user->can('show ' . $permission));
+        return $user->can('edit ' . $permission) || ($isRole('finance') && $user->can('show ' . $permission));
     }
 
     private function fail(string $message): never

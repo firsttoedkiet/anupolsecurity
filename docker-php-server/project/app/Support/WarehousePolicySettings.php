@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\GeneralSetting;
+use App\Models\Warehouse;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -78,6 +79,27 @@ class WarehousePolicySettings
             ['parent_id' => $parentId],
             ['warehouse_count_reminder_last_month' => $yearMonth]
         );
+    }
+
+    /**
+     * คลังมือสองหลักสำหรับรับคืนชุด ถ้ายังไม่ตั้งหรือคลังที่ตั้งไว้ใช้ไม่ได้แล้ว ใช้คลังมือสองแรกที่เปิดใช้งาน
+     */
+    public static function defaultSecondHandWarehouseId(?int $parentId = null): ?int
+    {
+        $pid = $parentId ?? HolidayCatalog::currentParentId();
+        if (!Schema::hasColumn('warehouses', 'stock_condition')) {
+            return null;
+        }
+        $warehouses = Warehouse::where('parent_id', $pid)->where('is_active', true)->condition('second_hand');
+        $chosen = Schema::hasColumn('general_settings', 'warehouse_default_second_hand_id')
+            ? GeneralSetting::where('parent_id', $pid)->value('warehouse_default_second_hand_id')
+            : null;
+        if ($chosen && (clone $warehouses)->whereKey($chosen)->exists()) {
+            return (int) $chosen;
+        }
+        $first = $warehouses->orderBy('id')->value('id');
+
+        return $first ? (int) $first : null;
     }
 
     public static function normalizeEmergencyDays(mixed $value): int

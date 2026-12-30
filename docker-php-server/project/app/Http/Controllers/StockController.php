@@ -16,10 +16,14 @@ class StockController extends Controller
             if ($request->filled('warehouse_id')) {
                 $query->where('warehouse_id', $request->warehouse_id);
             }
+            $conditionTotals = StockItem::conditionTotals(clone $query);
+            if (array_key_exists((string) $request->item_condition, StockItem::$conditions)) {
+                $query->condition($request->item_condition);
+            }
             $stockItems = $query->orderBy('warehouse_id')->orderBy('category_id')->orderBy('name')->orderBy('size')->paginate(datatableListPerPage())->withQueryString();
             $warehouses = Warehouse::forDropdown();
             $canViewCost = \Auth::user()->can('view stock cost price');
-            return view('stock.index', compact('stockItems', 'warehouses', 'canViewCost'));
+            return view('stock.index', compact('stockItems', 'warehouses', 'canViewCost', 'conditionTotals'));
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
@@ -34,9 +38,10 @@ class StockController extends Controller
                 ->pluck('show_size', 'id')
                 ->toArray();
             $warehouses = Warehouse::forDropdown();
+            $warehouseConditions = Warehouse::where('parent_id', parentId())->pluck('stock_condition', 'id');
             $canViewCost = \Auth::user()->can('view stock cost price');
 
-            return view('stock.create', compact('categories', 'categoryShowSize', 'warehouses', 'canViewCost'));
+            return view('stock.create', compact('categories', 'categoryShowSize', 'warehouses', 'warehouseConditions', 'canViewCost'));
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
@@ -56,6 +61,7 @@ class StockController extends Controller
                 'selling_price' => 'nullable|numeric|min:0',
                 'guard_deduct_price' => 'nullable|numeric|min:0',
                 'min_stock' => 'nullable|integer|min:0',
+                'item_condition' => 'nullable|in:new,second_hand',
             ]);
             if ($validator->fails()) {
                 $messages = $validator->getMessageBag();
@@ -70,6 +76,7 @@ class StockController extends Controller
             $item->type = $request->type;
             $item->size = $category && $category->show_size ? $request->size : null;
             $item->warehouse_id = $request->warehouse_id;
+            $item->item_condition = $this->conditionForWarehouse($request->warehouse_id, $request->input('item_condition'));
             $item->quantity = $request->quantity;
             $item->unit_price = $canViewCost ? $request->unit_price : 0;
             $item->selling_price = $request->input('selling_price', 0) ?? 0;
@@ -107,9 +114,10 @@ class StockController extends Controller
                 ->pluck('show_size', 'id')
                 ->toArray();
             $warehouses = Warehouse::forDropdown();
+            $warehouseConditions = Warehouse::where('parent_id', parentId())->pluck('stock_condition', 'id');
             $canViewCost = \Auth::user()->can('view stock cost price');
 
-            return view('stock.edit', compact('stockItem', 'categories', 'categoryShowSize', 'warehouses', 'canViewCost'));
+            return view('stock.edit', compact('stockItem', 'categories', 'categoryShowSize', 'warehouses', 'warehouseConditions', 'canViewCost'));
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
@@ -128,6 +136,7 @@ class StockController extends Controller
                 'selling_price' => 'nullable|numeric|min:0',
                 'guard_deduct_price' => 'nullable|numeric|min:0',
                 'min_stock' => 'nullable|integer|min:0',
+                'item_condition' => 'nullable|in:new,second_hand',
             ]);
             if ($validator->fails()) {
                 $messages = $validator->getMessageBag();
@@ -144,6 +153,17 @@ class StockController extends Controller
             if ($item->warehouse_id && (int) $item->quantity > 0 && (int) $request->warehouse_id !== (int) $item->warehouse_id) {
                 return redirect()->back()->with('error', __('สินค้ายังมีของคงเหลือ กรุณาย้ายคลังด้วยการโอนสต็อก'));
             }
+            $condition = $this->conditionForWarehouse($request->warehouse_id, $request->input('item_condition') ?: $item->conditionKey());
+            if ($condition !== $item->conditionKey() && ((int) $item->quantity > 0 || $item->hasSecondHandCode())) {
+                // สินค้าที่ปนอยู่ในคลังเดิมก่อนแยกคลัง แก้ข้อมูลอื่นได้โดยสภาพไม่เปลี่ยน
+                $inFixedWarehouse = (int) $request->warehouse_id === (int) $item->warehouse_id
+                    && in_array($item->warehouse?->stock_condition, ['new', 'second_hand'], true);
+                if (!$inFixedWarehouse) {
+                    return redirect()->back()->with('error', __('เปลี่ยนสภาพสินค้านี้จากหน้าแก้ไขไม่ได้ กรุณาใช้การโอนปรับสภาพเป็นมือสอง'));
+                }
+                $condition = $item->conditionKey();
+            }
+            $item->item_condition = $condition;
             $item->warehouse_id = $request->warehouse_id;
             if ($canViewCost) {
                 $item->unit_price = $request->unit_price;
@@ -201,6 +221,7 @@ class StockController extends Controller
         $item->type = $request->type;
         $item->size = $category && $category->show_size ? ($request->size ?? null) : null;
         $item->warehouse_id = $request->warehouse_id;
+        $item->item_condition = $this->conditionForWarehouse($request->warehouse_id, null);
         $item->quantity = 0;
         $item->unit_price = $canViewCost ? $request->unit_price : 0;
         $item->selling_price = $request->input('selling_price', 0) ?? 0;
@@ -231,6 +252,14 @@ class StockController extends Controller
             'success' => true,
             'item' => $itemPayload,
         ]);
+    }
+
+    /** คลังมือหนึ่งและมือสองกำหนดสภาพสินค้าให้เอง คลังรวมหรือยังไม่เลือกคลังใช้ค่าที่กรอก */
+    private function conditionForWarehouse($warehouseId, ?string $requested): string
+    {
+        $condition = $warehouseId ? Warehouse::where('parent_id', parentId())->whereKey($warehouseId)->value('stock_condition') : null;
+
+        return in_array($condition, ['new', 'second_hand'], true) ? $condition : ($requested ?: 'new');
     }
 
     public function destroy($id)

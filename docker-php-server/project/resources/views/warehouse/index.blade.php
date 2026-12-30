@@ -35,6 +35,9 @@
                     </div>
                 </div>
                 <div class="card-body pt-0">
+                    @unless (\App\Support\WarehousePolicySettings::defaultSecondHandWarehouseId(parentId()))
+                        <div class="alert alert-warning">{{ __('ยังไม่มีคลังสินค้ามือสอง ชุดที่รับคืนจะเข้าคลังเดิมของสินค้า กรุณาเพิ่มคลังมือสองเพื่อแยกยอด') }}</div>
+                    @endunless
                     <div class="dt-responsive table-responsive">
                         <table class="table table-hover advance-datatable-laravel-page">
                             <thead>
@@ -42,6 +45,7 @@
                                     <th>{{ __('ชื่อคลัง') }}</th>
                                     <th>{{ __('รหัสคลัง') }}</th>
                                     <th>{{ __('ประเภทคลัง') }}</th>
+                                    <th>{{ __('สภาพสินค้า') }}</th>
                                     <th>{{ __('ที่อยู่') }}</th>
                                     <th>{{ __('สถานะ') }}</th>
                                     @if (Gate::check('edit warehouse') || Gate::check('delete warehouse'))
@@ -55,6 +59,7 @@
                                         <td>{{ $wh->name }}</td>
                                         <td>{{ $wh->code }}</td>
                                         <td>{{ __(\App\Models\Warehouse::$types[$wh->type] ?? $wh->type) }}</td>
+                                        <td><span class="badge {{ ['new' => 'bg-primary', 'second_hand' => 'bg-warning text-dark'][$wh->stock_condition] ?? 'bg-secondary' }}">{{ __(\App\Models\Warehouse::$stockConditions[$wh->stock_condition] ?? $wh->stock_condition) }}</span></td>
                                         <td>{{ $wh->address ? \Str::limit($wh->address, 50) : '-' }}</td>
                                         <td>
                                             @if ($wh->is_active)

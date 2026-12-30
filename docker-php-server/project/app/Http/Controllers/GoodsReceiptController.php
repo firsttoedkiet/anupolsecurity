@@ -60,7 +60,7 @@ class GoodsReceiptController extends Controller
                     return redirect()->route('goods-receipt.create-from-po')->with('error', __('ไม่พบใบสั่งซื้อ'));
                 }
             }
-            $warehouses = Warehouse::forDropdown();
+            $warehouses = Warehouse::forDropdown(null, 'new');
             $users = User::where('parent_id', parentId())->orWhere('id', parentId())->orderBy('name')->get()->pluck('name', 'id')->prepend(__('-- เลือก --'), '')->toArray();
             $receivedByPoItem = $po ? GoodsReceiptItem::getReceivedByPoItem($po->id) : [];
             $parentGrId = $request->filled('parent_gr_id') ? (int) $request->input('parent_gr_id') : null;
@@ -317,7 +317,7 @@ class GoodsReceiptController extends Controller
             if ($gr->status !== 'draft') {
                 return redirect()->route('goods-receipt.show', encrypt($gr->id))->with('error', __('ไม่สามารถแก้ไขได้'));
             }
-            $warehouses = Warehouse::forDropdown();
+            $warehouses = Warehouse::forDropdown(null, 'new');
             $users = User::where('parent_id', parentId())->orWhere('id', parentId())->orderBy('name')->get()->pluck('name', 'id')->prepend(__('-- เลือก --'), '')->toArray();
 
             return view('goods-receipt.edit', compact('gr', 'warehouses', 'users'));

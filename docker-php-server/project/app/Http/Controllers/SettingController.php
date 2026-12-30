@@ -1056,7 +1056,13 @@ class SettingController extends Controller
         abort_unless(\Auth::user()->can('manage general settings'), 403, __('Permission Denied.'));
 
         $key = 'warehouse_requisition_executive_threshold';
-        $validator = \Validator::make($request->all(), [$key => 'nullable|numeric|min:0|max:999999999']);
+        $validator = \Validator::make($request->all(), [
+            $key => 'nullable|numeric|min:0|max:999999999',
+            'warehouse_default_second_hand_id' => [
+                'nullable',
+                \Illuminate\Validation\Rule::exists('warehouses', 'id')->where('parent_id', parentId())->where('stock_condition', 'second_hand'),
+            ],
+        ]);
         if ($validator->fails()) {
             return redirect()->back()->with('error', $validator->messages()->first())->with('tab', 'warehouse_settings')->withInput();
         }
@@ -1066,6 +1072,13 @@ class SettingController extends Controller
         ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)',
             [(string) ($request->input($key) ?? \App\Services\StockRequisitionE2eService::DEFAULT_EXECUTIVE_THRESHOLD), $key, parentId()]
         );
+
+        if ($request->has('warehouse_default_second_hand_id')) {
+            \App\Models\GeneralSetting::updateOrCreate(
+                ['parent_id' => parentId()],
+                ['warehouse_default_second_hand_id' => $request->input('warehouse_default_second_hand_id') ?: null]
+            );
+        }
 
         return redirect()->back()
             ->with('success', __('บันทึกการตั้งค่าคลังแล้ว'))

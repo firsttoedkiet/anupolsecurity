@@ -208,7 +208,7 @@
                                 <tr>
                                     <td>{{ $idx + 1 }}</td>
                                     <td>{{ $i->stockItem?->equipment_code }}</td>
-                                    <td>{{ $i->stockItem?->name }} @if($i->stockItem?->size)({{ $i->stockItem->size }})@endif</td>
+                                    <td>{{ $i->stockItem?->documentName() }}</td>
                                     <td class="text-center">{{ number_format($i->quantity) }}</td>
                                     <td>{{ $i->unit ?? __('ชิ้น') }}</td>
                                     <td class="text-end">{{ priceFormat($i->unit_price) }}</td>

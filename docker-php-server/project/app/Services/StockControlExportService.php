@@ -343,7 +343,7 @@ class StockControlExportService
                 continue;
             }
 
-            if ($m->type === 'issue' && (int) $m->stock_item_id === $id) {
+            if (in_array($m->type, StockMovement::OUTBOUND_TYPES, true) && (int) $m->stock_item_id === $id) {
                 $day = (int) $m->created_at->timezone($tz)->format('j');
                 $issueByDay[$day] = ($issueByDay[$day] ?? 0) + $m->quantity;
                 $monthNet -= $m->quantity;

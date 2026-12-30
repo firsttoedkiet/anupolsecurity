@@ -51,6 +51,7 @@ class GeneralSetting extends Model
         'warehouse_emergency_po_approval_days',
         'warehouse_count_reminder_day',
         'warehouse_count_reminder_last_month',
+        'warehouse_default_second_hand_id',
     ];
 
     protected $casts = [

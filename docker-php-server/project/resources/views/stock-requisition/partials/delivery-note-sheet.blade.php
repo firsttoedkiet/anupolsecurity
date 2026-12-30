@@ -52,7 +52,7 @@
                     <tr>
                         <td class="sr-text-center">{{ $loop->iteration }}</td>
                         <td>{{ $item->stockItem?->equipment_code }}</td>
-                        <td>{{ $item->stockItem?->name }} @if ($item->stockItem?->size)({{ $item->stockItem->size }})@endif</td>
+                        <td>{{ $item->stockItem?->documentName() }}</td>
                         <td class="sr-text-center">{{ number_format($item->quantity) }}</td>
                         {{-- ก่อนจ่ายเว้นว่างให้คลังกรอกตามที่จัดได้จริง --}}
                         <td class="sr-text-center">{{ $isIssued ? number_format($req->issuedQtyFor($item)) : '' }}</td>

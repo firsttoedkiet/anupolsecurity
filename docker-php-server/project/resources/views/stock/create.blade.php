@@ -21,6 +21,7 @@
             {{ Form::label('warehouse_id', __('คลัง'), ['class' => 'form-label']) }}
             {{ Form::select('warehouse_id', $warehouses ?? [], null, ['class' => 'form-control form-select basic-select', 'placeholder' => __('Select')]) }}
         </div>
+        @include('stock.partials.condition-field', ['selected' => 'new'])
         <div class="form-group col-md-6">
             {{ Form::label('brand_model', __('ยี่ห้อ / รุ่น'), ['class' => 'form-label']) }}
             {{ Form::text('brand_model', null, ['class' => 'form-control', 'placeholder' => __('Enter brand/model')]) }}

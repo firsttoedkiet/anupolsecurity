@@ -44,6 +44,63 @@ class StockItem extends Model
         'consumable' => 'ใช้แล้วหมด',
     ];
 
+    public static $conditions = [
+        'new' => 'มือหนึ่ง',
+        'second_hand' => 'มือสอง',
+    ];
+
+    public function scopeCondition($query, string $condition)
+    {
+        return $query->where('item_condition', $condition);
+    }
+
+    public function isSecondHand(): bool
+    {
+        return in_array(strtolower((string) $this->item_condition), ['second_hand', 'secondhand', 'used'], true)
+            || $this->hasSecondHandCode();
+    }
+
+    public function hasSecondHandCode(): bool
+    {
+        return str_ends_with(strtoupper((string) $this->equipment_code), '-2ND');
+    }
+
+    public function conditionKey(): string
+    {
+        return $this->isSecondHand() ? 'second_hand' : 'new';
+    }
+
+    public function conditionLabel(): string
+    {
+        return __(self::$conditions[$this->conditionKey()]);
+    }
+
+    /**
+     * ยอดคงเหลือและมูลค่าทุนแยกมือหนึ่งกับมือสอง
+     *
+     * @return array<string, array{quantity: int, value: float}>
+     */
+    public static function conditionTotals($query): array
+    {
+        $rows = $query->toBase()
+            ->selectRaw('item_condition, SUM(quantity) as qty, SUM(quantity * unit_price) as value')
+            ->groupBy('item_condition')
+            ->get()
+            ->keyBy('item_condition');
+
+        return collect(self::$conditions)
+            ->map(fn ($label, $key) => ['quantity' => (int) ($rows[$key]->qty ?? 0), 'value' => (float) ($rows[$key]->value ?? 0)])
+            ->all();
+    }
+
+    /** ชื่อสำหรับเอกสาร ระบุของมือสองเสมอเพื่อไม่ให้เบิกปนโดยไม่รู้ตัว */
+    public function documentName(): string
+    {
+        $name = $this->name . ($this->size ? ' (' . $this->size . ')' : '');
+
+        return $this->isSecondHand() && !str_contains((string) $this->name, 'มือสอง') ? $name . ' [มือสอง]' : $name;
+    }
+
     public function category()
     {
         return $this->belongsTo(StockCategory::class, 'category_id');

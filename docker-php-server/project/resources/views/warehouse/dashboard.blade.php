@@ -127,6 +127,10 @@
         </div>
     </div>
 
+    @if ($conditionTotals)
+        @include('stock.partials.condition-summary')
+    @endif
+
     {{-- 2-Column Operational Workspace --}}
     <div class="row g-3 align-items-stretch">
         {{-- Left Column: Flow 00 Role-Based Work Queue --}}

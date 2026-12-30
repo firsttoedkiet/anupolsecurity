@@ -1139,6 +1139,11 @@
                                             {{ Form::number('warehouse_requisition_executive_threshold', \App\Services\StockRequisitionE2eService::executiveThreshold(), ['data-money-input' => '', 'class' => 'form-control', 'min' => 0, 'max' => 999999999, 'step' => '0.01']) }}
                                             <small class="text-muted d-block mt-1">{{ __('ใบเบิกที่ยอดเกินจำนวนนี้ต้องให้ผู้บริหารอนุมัติต่อจากหัวหน้าคลัง ใส่ 0 เพื่อส่งผู้บริหารทุกใบ') }}</small>
                                         </div>
+                                        <div class="form-group mt-3">
+                                            {{ Form::label('warehouse_default_second_hand_id', __('คลังมือสองหลักสำหรับรับคืนชุด'), ['class' => 'form-label fw-semibold']) }}
+                                            {{ Form::select('warehouse_default_second_hand_id', ['' => __('Select')] + \App\Models\Warehouse::where('parent_id', parentId())->where('is_active', true)->condition('second_hand')->orderBy('name')->pluck('name', 'id')->all(), \App\Support\WarehousePolicySettings::defaultSecondHandWarehouseId(parentId()), ['class' => 'form-control form-select']) }}
+                                            <small class="text-muted d-block mt-1">{{ __('ถ้าไม่เลือก ระบบใช้คลังมือสองแรกที่เปิดใช้งาน ถ้ายังไม่มีคลังมือสองเลย ชุดที่รับคืนจะเข้าคลังเดิมของสินค้า') }}</small>
+                                        </div>
                                         <div class="text-end mt-3">
                                             {{ Form::submit(__('Save'), ['class' => 'btn btn-secondary btn-rounded']) }}
                                         </div>

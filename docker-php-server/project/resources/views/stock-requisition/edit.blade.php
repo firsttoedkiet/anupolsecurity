@@ -129,7 +129,7 @@
                                         <select name="items[{{ $idx }}][stock_item_id]" class="form-control form-select item-select basic-select" required>
                                             <option value="">{{ __('Select') }}</option>
                                             @foreach ($stockItems as $si)
-                                                <option value="{{ $si->id }}" data-warehouse="{{ $si->warehouse_id }}" data-name="{{ $si->name }}" data-code="{{ $si->equipment_code }}" data-selling-price="{{ $si->effectiveGuardDeductPrice() }}" @if($canManageStock ?? false) data-quantity="{{ $si->quantity }}" @endif @if ($ritem->stock_item_id == $si->id) data-saved="1" selected @endif>{{ $si->equipment_code }} - {{ $si->name }}@if($si->size) ({{ $si->size }})@endif</option>
+                                                <option value="{{ $si->id }}" data-warehouse="{{ $si->warehouse_id }}" data-name="{{ $si->name }}" data-code="{{ $si->equipment_code }}" data-selling-price="{{ $si->effectiveGuardDeductPrice() }}" @if($canManageStock ?? false) data-quantity="{{ $si->quantity }}" @endif @if ($ritem->stock_item_id == $si->id) data-saved="1" selected @endif>{{ $si->equipment_code }} - {{ $si->name }}@if($si->size) ({{ $si->size }})@endif [{{ $si->conditionLabel() }}]</option>
                                             @endforeach
                                         </select>
                                     </td>
@@ -288,7 +288,7 @@
             $('#add-item-row').on('click', function(){
                 var selPh = @json(__('Select'));
                 var html='<tr class="item-row"><td class="row-num">'+(rowIdx+1)+'</td><td><select name="items['+rowIdx+'][stock_item_id]" class="form-control form-select item-select basic-select" required><option value="">'+selPh+'</option>';
-                stockItems.forEach(function(s){ html+='<option value="'+s.id+'" data-warehouse="'+s.warehouse_id+'" data-name="'+s.name+'" data-code="'+s.code+'" data-selling-price="'+(s.selling_price||0)+'"'+(canManageStock ? ' data-quantity="'+(s.quantity||0)+'"' : '')+'>'+s.code+' - '+s.name+'</option>'; });
+                stockItems.forEach(function(s){ html+='<option value="'+s.id+'" data-warehouse="'+s.warehouse_id+'" data-name="'+s.name+'" data-code="'+s.code+'" data-selling-price="'+(s.selling_price||0)+'"'+(canManageStock ? ' data-quantity="'+(s.quantity||0)+'"' : '')+'>'+s.code+' - '+s.name+' ['+s.item_condition_label+']</option>'; });
                 html+='</select></td><td class="item-name">-</td>'+(canManageStock ? '<td class="text-center stock-qty">-</td>' : '')+'<td><input type="number" name="items['+rowIdx+'][quantity]" class="form-control qty-input" style="min-width:80px" min="1" value="1" required></td><td><input type="text" name="items['+rowIdx+'][unit]" class="form-control" value="'+defaultUnit+'" style="width:70px"></td><td class="selling-price">0</td><td class="row-total">0</td>';
                 if (!selfOnly) {
                     var masterChecked = $('#is-payroll-deductible').length ? $('#is-payroll-deductible').is(':checked') : true;

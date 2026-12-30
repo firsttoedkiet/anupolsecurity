@@ -34,6 +34,10 @@ class StockMovementRepository
             });
         }
 
+        if (array_key_exists((string) $request->stock_condition, StockItem::$conditions)) {
+            $query->whereHas('stockItem', fn ($q) => $q->condition($request->stock_condition));
+        }
+
         return $query->orderBy('created_at', 'desc')->paginate($perPage);
     }
 

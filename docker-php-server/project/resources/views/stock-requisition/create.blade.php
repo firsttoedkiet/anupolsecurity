@@ -63,6 +63,15 @@
                             {{ Form::select('warehouse_id', ['' => __('Select')] + $warehouses, null, ['class' => 'form-control form-select basic-select', 'required' => true, 'id' => 'warehouse-id']) }}
                         </div>
                         <div class="form-group col-md-6">
+                            <label for="condition-filter" class="form-label">{{ __('สภาพสินค้า') }}</label>
+                            <select id="condition-filter" class="form-control form-select">
+                                <option value="">{{ __('ทั้งหมด') }}</option>
+                                @foreach (\App\Models\StockItem::$conditions as $conditionKey => $conditionLabel)
+                                    <option value="{{ $conditionKey }}">{{ __($conditionLabel) }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="form-group col-md-6">
                             {{ Form::label('requisition_date', __('วันเบิก'), ['class' => 'form-label']) }}
                             {{ Form::date('requisition_date', old('requisition_date', now()->format('Y-m-d')), ['class' => 'form-control', 'required' => true]) }}
                         </div>
@@ -129,10 +138,8 @@
                                             <option value="">{{ __('Select') }}</option>
                                             @foreach ($stockItems as $si)
                                                 @php
-                                                    $siSecondHand = in_array(strtolower((string) ($si->item_condition ?? '')), ['second_hand', 'secondhand', 'used'], true)
-                                                        || str_ends_with(strtoupper((string) ($si->equipment_code ?? '')), '-2ND');
-                                                    $siCond = $siSecondHand ? 'second_hand' : 'new';
-                                                    $siCondLabel = $siSecondHand ? __('ชุดมือสอง') : __('ใหม่');
+                                                    $siCond = $si->conditionKey();
+                                                    $siCondLabel = $si->conditionLabel();
                                                 @endphp
                                                 <option value="{{ $si->id }}" data-warehouse="{{ $si->warehouse_id }}" data-name="{{ $si->name }}" data-code="{{ $si->equipment_code }}" data-condition="{{ $siCond }}" data-condition-label="{{ $siCondLabel }}" data-selling-price="{{ $si->effectiveGuardDeductPrice() }}" @if($canManageStock ?? false) data-quantity="{{ $si->quantity }}" @endif>{{ $si->equipment_code }} - {{ $si->name }}@if($si->size) ({{ $si->size }})@endif [{{ $siCondLabel }}]</option>
                                             @endforeach
@@ -271,6 +278,7 @@
             }
             function applyWarehouseFilterToItemSelects() {
                 var wh = $('#warehouse-id').val();
+                var wantedCondition = $('#condition-filter').val();
                 $('.item-select').each(function () {
                     var $sel = $(this);
                     if ($sel.hasClass('select2-hidden-accessible')) {
@@ -282,7 +290,9 @@
                         if ($o.val() === '') {
                             return;
                         }
-                        var show = !wh || $o.data('warehouse') == wh;
+                        // รายการที่เลือกไว้แล้วไม่หายไปเมื่อเปลี่ยนตัวกรองสภาพ
+                        var show = (!wh || $o.data('warehouse') == wh)
+                            && (!wantedCondition || $o.data('condition') === wantedCondition || $o.val() === cur);
                         $o.prop('disabled', !show);
                     });
                     if (cur) {
@@ -299,7 +309,7 @@
             }
             $(document).on('change', '.item-select', function(){ updateRow($(this).closest('tr')); });
             $(document).on('input', '.qty-input', function(){ updateRow($(this).closest('tr')); });
-            $('#warehouse-id').on('change', applyWarehouseFilterToItemSelects);
+            $('#warehouse-id, #condition-filter').on('change', applyWarehouseFilterToItemSelects);
             applyWarehouseFilterToItemSelects();
 
             var rowIdx = 1;
@@ -309,7 +319,7 @@
                 var html = '<tr class="item-row"><td class="row-num">' + (rowIdx+1) + '</td>';
                 html += '<td><select name="items['+rowIdx+'][stock_item_id]" class="form-control form-select item-select basic-select" required><option value="">' + selPh + '</option>';
                 stockItems.forEach(function(s){
-                    var condLabel = s.item_condition_label || (s.item_condition === 'second_hand' ? @json(__('ชุดมือสอง')) : @json(__('ใหม่')));
+                    var condLabel = s.item_condition_label;
                     html += '<option value="'+s.id+'" data-warehouse="'+s.warehouse_id+'" data-name="'+s.name+'" data-code="'+s.code+'" data-condition="'+(s.item_condition||'new')+'" data-condition-label="'+condLabel+'" data-selling-price="'+(s.selling_price||0)+'"'+(canManageStock ? ' data-quantity="'+(s.quantity||0)+'"' : '')+'>'+s.code+' - '+s.name+' ['+condLabel+']</option>';
                 });
                 html += '</select></td><td class="item-name">-</td>' + (canManageStock ? '<td class="text-center stock-qty">-</td>' : '');

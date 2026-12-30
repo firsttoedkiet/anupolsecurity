@@ -145,6 +145,9 @@ class StockBarcodeController extends Controller
         $tenantPid = (int) $item->parent_id;
 
         try {
+            if ($action === 'receive') {
+                $service->assertReceivableByHand($item->id, $tenantPid);
+            }
             $movement = $action === 'receive'
                 ? $service->receive($item->id, $qty, $note, $tenantPid, $user->id, null, 'MOBILE-SCAN ' . $code)
                 : $service->issue($item->id, $qty, $note, $tenantPid, $user->id, null, 'MOBILE-SCAN ' . $code);

@@ -14,6 +14,10 @@
             {{ Form::select('type', array_map('__', \App\Models\Warehouse::$types), null, ['class' => 'form-control form-select']) }}
         </div>
         <div class="form-group col-md-12">
+            {{ Form::label('stock_condition', __('สภาพสินค้าในคลัง'), ['class' => 'form-label']) }}
+            {{ Form::select('stock_condition', array_map('__', $warehouse->stock_condition === 'mixed' ? \App\Models\Warehouse::$stockConditions : array_diff_key(\App\Models\Warehouse::$stockConditions, ['mixed' => true])), null, ['class' => 'form-control form-select']) }}
+        </div>
+        <div class="form-group col-md-12">
             {{ Form::label('address', __('ที่อยู่'), ['class' => 'form-label']) }}
             {{ Form::textarea('address', null, ['class' => 'form-control', 'rows' => 3, 'placeholder' => __('Enter address')]) }}
         </div>

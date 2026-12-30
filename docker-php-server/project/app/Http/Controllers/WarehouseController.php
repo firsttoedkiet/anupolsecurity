@@ -35,6 +35,7 @@ class WarehouseController extends Controller
             $validator = \Validator::make($request->all(), [
                 'name' => 'required',
                 'type' => 'required|in:center,client_site',
+                'stock_condition' => 'nullable|in:new,second_hand,mixed',
             ]);
             if ($validator->fails()) {
                 $messages = $validator->getMessageBag();
@@ -45,6 +46,7 @@ class WarehouseController extends Controller
             $warehouse->name = $request->name;
             $warehouse->code = $request->code ?: Warehouse::generateCode($pid);
             $warehouse->type = $request->type;
+            $warehouse->stock_condition = $request->input('stock_condition') ?: 'new';
             $warehouse->address = $request->address;
             $warehouse->is_active = $request->boolean('is_active', true);
             $warehouse->parent_id = $pid;
@@ -77,6 +79,7 @@ class WarehouseController extends Controller
             $validator = \Validator::make($request->all(), [
                 'name' => 'required',
                 'type' => 'required|in:center,client_site',
+                'stock_condition' => 'nullable|in:new,second_hand,mixed',
             ]);
             if ($validator->fails()) {
                 $messages = $validator->getMessageBag();
@@ -84,6 +87,19 @@ class WarehouseController extends Controller
             }
             $id = decrypt($id);
             $warehouse = Warehouse::where('parent_id', parentId())->findOrFail($id);
+            $condition = $request->input('stock_condition') ?: $warehouse->stock_condition;
+            $misplaced = $condition === 'mixed' ? null : $warehouse->stockItems()
+                ->where('quantity', '>', 0)
+                ->where('item_condition', '!=', $condition)
+                ->first();
+            if ($misplaced) {
+                return redirect()->back()->with('error', __('เปลี่ยนเป็น:condition ไม่ได้ ยังมีสินค้า:item (:name) คงเหลืออยู่', [
+                    'condition' => __(Warehouse::$stockConditions[$condition]),
+                    'item' => $misplaced->conditionLabel(),
+                    'name' => $misplaced->name,
+                ]));
+            }
+            $warehouse->stock_condition = $condition;
             $warehouse->name = $request->name;
             $warehouse->code = $request->code ?: $warehouse->code;
             $warehouse->type = $request->type;

@@ -41,6 +41,8 @@
 
             function updateQuantityHint() {
                 var sel = stockItemEl.options[stockItemEl.selectedIndex];
+                // ปรับสภาพได้เฉพาะสินค้ามือหนึ่ง
+                document.getElementById('downgrade-group').style.display = sel && sel.dataset.condition === 'second_hand' ? 'none' : '';
                 if (sel && sel.value) {
                     var qty = parseInt(sel.dataset.quantity, 10) || 0;
                     var type = typeSelect.value;
@@ -64,7 +66,7 @@
                     var whId = opt.dataset.warehouseId || '';
 
                     var show = true;
-                    if (type === 'issue' || type === 'transfer') {
+                    if (type !== 'receive') {
                         show = quantity > 0;
                     }
                     if (filterWh && show) {
@@ -88,11 +90,16 @@
             function toggleFields() {
                 var type = typeSelect.value;
                 toWarehouseGroup.style.display = type === 'transfer' ? 'block' : 'none';
-                warehouseFilterGroup.style.display = (type === 'issue' || type === 'transfer') ? 'block' : 'none';
+                warehouseFilterGroup.style.display = type !== 'receive' ? 'block' : 'none';
                 var tw = document.querySelector('[name="to_warehouse_id"]');
                 if (tw) {
                     tw.required = type === 'transfer';
                 }
+                document.getElementById('sale-price-group').style.display = type === 'sell' ? 'block' : 'none';
+                document.getElementById('counterparty-group').style.display = (type === 'sell' || type === 'dispose') ? 'block' : 'none';
+                var noteLabel = document.getElementById('movement-note-label');
+                noteLabel.textContent = type === 'dispose' ? noteLabel.dataset.dispose : noteLabel.dataset.default;
+                document.getElementById('note').required = type === 'dispose';
                 filterItems();
             }
 

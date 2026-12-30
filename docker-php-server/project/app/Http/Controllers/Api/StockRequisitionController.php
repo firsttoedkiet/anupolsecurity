@@ -62,6 +62,7 @@ class StockRequisitionController extends Controller
             ->map(fn ($w) => [
             'id' => $w->id,
             'name' => $w->name,
+            'stock_condition' => $w->stock_condition,
         ]);
 
         $canManageStock = $user->can('manage stock');
@@ -71,15 +72,13 @@ class StockRequisitionController extends Controller
             ->orderBy('name')
             ->get()
             ->map(function ($i) use ($canManageStock) {
-                $isSecondHand = in_array(strtolower((string) ($i->item_condition ?? '')), ['second_hand', 'secondhand', 'used'], true)
-                    || str_ends_with(strtoupper((string) ($i->equipment_code ?? '')), '-2ND');
                 $row = [
                     'id' => $i->id,
                     'warehouse_id' => $i->warehouse_id,
                     'equipment_code' => $i->equipment_code,
                     'name' => $i->name . ($i->size ? ' (' . $i->size . ')' : ''),
-                    'item_condition' => $isSecondHand ? 'second_hand' : 'new',
-                    'item_condition_label' => $isSecondHand ? __('ชุดมือสอง') : __('ใหม่'),
+                    'item_condition' => $i->conditionKey(),
+                    'item_condition_label' => $i->conditionLabel(),
                     'unit_price' => $i->effectiveGuardDeductPrice(),
                     'selling_price' => $i->effectiveGuardDeductPrice(),
                 ];

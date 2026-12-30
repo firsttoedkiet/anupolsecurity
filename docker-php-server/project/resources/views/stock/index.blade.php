@@ -26,6 +26,7 @@
                                 <div class="wh-select-wrap" style="--wh-select-w: 210px;">
                                     {{ Form::select('warehouse_id', $warehouses ?? [], request('warehouse_id'), ['class' => 'form-control form-select form-select-sm basic-select', 'placeholder' => __('ทั้งหมด')]) }}
                                 </div>
+                                {{ Form::hidden('item_condition', request('item_condition')) }}
                                 <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap">{{ __('Filter') }}</button>
                                 {{ Form::close() }}
                                 @if (Gate::check('create stock'))
@@ -40,6 +41,15 @@
                     </div>
                 </div>
                 <div class="card-body pt-0">
+                    @include('stock.partials.condition-summary')
+                    <ul class="nav nav-tabs mb-3">
+                        @foreach (['' => 'ทั้งหมด', 'new' => 'คลังมือหนึ่ง', 'second_hand' => 'คลังมือสอง'] as $tabKey => $tabLabel)
+                            <li class="nav-item">
+                                <a class="nav-link {{ (string) request('item_condition') === $tabKey ? 'active' : '' }}"
+                                    href="{{ route('stock.index', array_filter(['warehouse_id' => request('warehouse_id'), 'item_condition' => $tabKey])) }}">{{ __($tabLabel) }}</a>
+                            </li>
+                        @endforeach
+                    </ul>
                     <div class="dt-responsive table-responsive">
                         <table class="table table-hover advance-datatable-laravel-page">
                             <thead>
@@ -48,6 +58,7 @@
                                     <th>{{ __('รหัส') }}</th>
                                     <th>{{ __('ชื่อ') }}</th>
                                     <th>{{ __('คลัง') }}</th>
+                                    <th>{{ __('สภาพสินค้า') }}</th>
                                     <th>{{ __('หมวดหมู่') }}</th>
                                     <th>{{ __('ประเภท') }}</th>
                                     <th>{{ __('ขนาด') }}</th>
@@ -81,6 +92,7 @@
                                         <td>{{ $item->equipment_code }}</td>
                                         <td>{{ $item->name }}</td>
                                         <td>{{ $item->warehouse?->name ?? '-' }}</td>
+                                        <td><span class="badge {{ $item->isSecondHand() ? 'bg-warning text-dark' : 'bg-primary' }}">{{ $item->conditionLabel() }}</span></td>
                                         <td>{{ $item->category?->name ?? '-' }}</td>
                                         <td>{{ __(\App\Models\StockItem::$types[$item->type] ?? $item->type) }}</td>
                                         <td>{{ $item->size ?? '-' }}</td>
@@ -132,3 +144,19 @@
         </div>
     </div>
 @endsection
+
+@push('script-page')
+    <script>
+        // ฟอร์มสินค้าเปิดใน modal จึงผูกที่ document
+        function syncItemCondition() {
+            var $condition = $('.js-item-condition');
+            if (!$condition.length) { return; }
+            var fixed = ($condition.data('warehouse-conditions') || {})[$condition.closest('form').find('[name="warehouse_id"]').val()];
+            var locked = fixed === 'new' || fixed === 'second_hand';
+            if (locked) { $condition.val(fixed); }
+            $condition.css('pointer-events', locked ? 'none' : '').toggleClass('bg-light', locked).attr('tabindex', locked ? -1 : null);
+        }
+        $(document).on('change', '[name="warehouse_id"]', syncItemCondition);
+        $(document).on('shown.bs.modal', syncItemCondition);
+    </script>
+@endpush

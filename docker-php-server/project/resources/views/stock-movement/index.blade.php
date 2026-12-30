@@ -70,6 +70,15 @@
                                             @endforeach
                                         </select>
                                     </div>
+                                    <div class="col-12 col-sm-6 col-xl-3">
+                                        <label for="stock-movement-filter-condition" class="form-label mb-1">{{ __('สภาพสินค้า') }}</label>
+                                        <select name="stock_condition" id="stock-movement-filter-condition" class="form-select w-100">
+                                            <option value="">{{ __('ทั้งหมด') }}</option>
+                                            @foreach (\App\Models\StockItem::$conditions as $conditionKey => $conditionLabel)
+                                                <option value="{{ $conditionKey }}" @selected(request('stock_condition') === $conditionKey)>{{ __($conditionLabel) }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
                                     <div class="col-12 col-xl-auto">
                                         <div class="d-grid gap-2 d-sm-flex flex-sm-row flex-sm-wrap">
                                             <button type="submit" class="btn btn-primary">
@@ -105,18 +114,12 @@
                                     <tr>
                                         <td>{{ btDate($m->created_at, 'd/m/Y H:i') }}</td>
                                         <td>
-                                            @if ($m->type === 'receive')
-                                                <span class="badge bg-success">{{ __(\App\Models\StockMovement::$types[$m->type] ?? $m->type) }}</span>
-                                            @elseif ($m->type === 'issue')
-                                                <span class="badge bg-warning">{{ __(\App\Models\StockMovement::$types[$m->type] ?? $m->type) }}</span>
-                                            @else
-                                                <span class="badge bg-info">{{ __(\App\Models\StockMovement::$types[$m->type] ?? $m->type) }}</span>
-                                            @endif
+                                            <span class="badge {{ $m->badgeClass() }}">{{ __(\App\Models\StockMovement::$types[$m->type] ?? $m->type) }}</span>
                                         </td>
-                                        <td>{{ $m->stockItem?->equipment_code }} — {{ $m->stockItem?->name }}@if ($m->stockItem?->size) ({{ $m->stockItem->size }}) @endif</td>
+                                        <td>{{ $m->stockItem?->equipment_code }} — {{ $m->stockItem?->documentName() }}</td>
                                         <td>{{ $m->originLabel() }}</td>
                                         <td>{{ $m->destinationLabel() }}</td>
-                                        <td>{{ number_format($m->quantity) }}</td>
+                                        <td>{{ number_format($m->quantity) }}@if ($m->type === 'sell')<div class="small text-muted">{{ priceFormat(formatDecimalDisplay($m->total_sale_amount)) }}</div>@endif</td>
                                         <td>
                                             @php $ref = $m->reference ?? $m->note; @endphp
                                             @if ($m->goods_receipt_id)

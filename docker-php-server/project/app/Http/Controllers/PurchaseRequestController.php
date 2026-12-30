@@ -68,7 +68,7 @@ class PurchaseRequestController extends Controller
             $categories = StockCategory::forDropdown();
             $categoryShowSize = StockCategory::whereIn('id', array_keys($categories))
                 ->get()->pluck('show_size', 'id')->toArray();
-            $warehouses = Warehouse::forDropdown();
+            $warehouses = Warehouse::forDropdown(null, 'new');
             $canCreateStock = \Auth::user()->can('create stock');
             return view('purchase-request.create', compact('users', 'stockItems', 'stockItemsJson', 'categories', 'categoryShowSize', 'warehouses', 'canCreateStock'));
         }
@@ -182,7 +182,7 @@ class PurchaseRequestController extends Controller
             $categories = StockCategory::forDropdown();
             $categoryShowSize = StockCategory::whereIn('id', array_keys($categories))
                 ->get()->pluck('show_size', 'id')->toArray();
-            $warehouses = Warehouse::forDropdown();
+            $warehouses = Warehouse::forDropdown(null, 'new');
             $canCreateStock = \Auth::user()->can('create stock');
             return view('purchase-request.edit', compact('pr', 'users', 'stockItems', 'stockItemsJson', 'categories', 'categoryShowSize', 'warehouses', 'canCreateStock'));
         }

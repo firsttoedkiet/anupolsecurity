@@ -177,6 +177,8 @@ class WarehouseDashboardService
             'flow04_queues' => $flow04Queues,
             'low_stock_alerts' => $lowStockAlerts,
             'role_flags' => $roleFlags,
+            'conditionTotals' => $canAny(['manage stock']) ? StockItem::conditionTotals(StockItem::where('parent_id', $parentId)) : null,
+            'canViewCost' => $canAny(['view stock cost price']),
         ];
     }
 

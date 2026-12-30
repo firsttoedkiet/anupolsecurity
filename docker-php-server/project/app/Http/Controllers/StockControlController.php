@@ -148,12 +148,12 @@ class StockControlController extends Controller
                 'out_qty' => 0,
                 'delta' => $qty,
             ];
-        } elseif ($m->type === 'issue') {
+        } elseif (in_array($m->type, StockMovement::OUTBOUND_TYPES, true)) {
             $entries[] = [
                 'movement' => $m,
                 'stock_item_id' => (int) $m->stock_item_id,
                 'item' => $m->stockItem,
-                'type' => 'issue',
+                'type' => $m->type,
                 'in_qty' => 0,
                 'out_qty' => $qty,
                 'delta' => -$qty,

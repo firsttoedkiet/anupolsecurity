@@ -21,18 +21,45 @@ class StockMovement extends Model
         'created_by',
         'stock_requisition_id',
         'goods_receipt_id',
+        'unit_sale_price',
+        'total_sale_amount',
+        'counterparty_name',
     ];
 
     protected $casts = [
         'quantity' => 'integer',
+        'unit_sale_price' => 'decimal:2',
+        'total_sale_amount' => 'decimal:2',
     ];
 
     public static $types = [
         'receive' => 'รับเข้า',
         'issue' => 'จ่ายออก',
         'transfer' => 'โอนระหว่างคลัง',
+        'sell' => 'ขายออก',
+        'dispose' => 'ตัดจำหน่าย',
         'adjustment' => 'ปรับยอดตรวจนับ',
     ];
+
+    /** ประเภทที่ทำให้ยอดของสินค้าต้นทางลดลงโดยไม่ไปคลังอื่น */
+    public const OUTBOUND_TYPES = ['issue', 'sell', 'dispose'];
+
+    /** ประเภทที่บันทึกด้วยมือได้ (ปรับยอดมาจากใบตรวจนับเท่านั้น) */
+    public static function manualTypes(): array
+    {
+        return array_diff_key(self::$types, ['adjustment' => true]);
+    }
+
+    public function badgeClass(): string
+    {
+        return match ($this->type) {
+            'receive' => 'bg-success',
+            'issue' => 'bg-warning',
+            'sell' => 'bg-primary',
+            'dispose' => 'bg-danger',
+            default => 'bg-info',
+        };
+    }
 
     public function stockItem()
     {
@@ -130,6 +157,12 @@ class StockMovement extends Model
             }
 
             return __('เบิกใช้งาน/จ่ายออก');
+        }
+
+        if ($this->type === 'sell' || $this->type === 'dispose') {
+            $name = trim((string) $this->counterparty_name);
+
+            return $name !== '' ? $name : ($this->type === 'sell' ? __('ผู้ซื้อทั่วไป') : __('ตัดจำหน่าย'));
         }
 
         return $this->toWarehouse?->name ?? '—';

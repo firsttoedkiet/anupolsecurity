@@ -7,6 +7,7 @@ use App\Models\StockMovement;
 use App\Models\UniformReturn;
 use App\Models\UniformReturnPayoutCorrection;
 use App\Services\Warehouse\WarehouseNotifier;
+use App\Support\WarehousePolicySettings;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -99,49 +100,12 @@ class UniformReturnService
         }, 3);
     }
 
+    /** รับเข้าคลังมือสองของบริษัท ถ้ายังไม่มีคลังมือสองเลยใช้คลังเดิมของสินค้า */
     protected function findOrCreateSecondHandItem(StockItem $source, float $resalePrice, int $parentId): StockItem
     {
-        $baseCode = trim((string) $source->equipment_code);
-        $secondHandCode = str_ends_with(strtoupper($baseCode), '-2ND')
-            ? $baseCode
-            : ($baseCode !== '' ? $baseCode . '-2ND' : 'EQ-' . $source->id . '-2ND');
+        $warehouseId = WarehousePolicySettings::defaultSecondHandWarehouseId($parentId) ?? $source->warehouse_id;
 
-        $existing = StockItem::where('parent_id', $parentId)
-            ->where('equipment_code', $secondHandCode)
-            ->when($source->warehouse_id, fn ($q) => $q->where('warehouse_id', $source->warehouse_id))
-            ->lockForUpdate()
-            ->first();
-
-        if ($existing) {
-            return $existing;
-        }
-
-        $attributes = [
-            'equipment_code' => $secondHandCode,
-            'category_id' => $source->category_id,
-            'name' => $source->name . ' (มือสอง)',
-            'type' => $source->type,
-            'size' => $source->size,
-            'quantity' => 0,
-            'unit_price' => $resalePrice,
-            'selling_price' => $resalePrice,
-            'description' => $source->description,
-            'brand_model' => $source->brand_model,
-            'parent_id' => $parentId,
-            'warehouse_id' => $source->warehouse_id,
-        ];
-
-        if (Schema::hasColumn('stock_items', 'guard_deduct_price')) {
-            $attributes['guard_deduct_price'] = $resalePrice;
-        }
-        if (Schema::hasColumn('stock_items', 'item_condition')) {
-            $attributes['item_condition'] = 'second_hand';
-        }
-        if (Schema::hasColumn('stock_items', 'min_stock')) {
-            $attributes['min_stock'] = 0;
-        }
-
-        return StockItem::create($attributes);
+        return $this->stockMovementService->findOrCreateSecondHandItem($source, $resalePrice, $resalePrice, $warehouseId ? (int) $warehouseId : null, $parentId);
     }
 
     public function settle(UniformReturn $return): UniformReturn

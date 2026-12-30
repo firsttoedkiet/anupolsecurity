@@ -42,17 +42,11 @@
 
                         <dt class="col-sm-3">{{ __('ประเภท') }}</dt>
                         <dd class="col-sm-9">
-                            @if ($movement->type === 'receive')
-                                <span class="badge bg-success">{{ __(\App\Models\StockMovement::$types[$movement->type] ?? $movement->type) }}</span>
-                            @elseif ($movement->type === 'issue')
-                                <span class="badge bg-warning">{{ __(\App\Models\StockMovement::$types[$movement->type] ?? $movement->type) }}</span>
-                            @else
-                                <span class="badge bg-info">{{ __(\App\Models\StockMovement::$types[$movement->type] ?? $movement->type) }}</span>
-                            @endif
+                            <span class="badge {{ $movement->badgeClass() }}">{{ __(\App\Models\StockMovement::$types[$movement->type] ?? $movement->type) }}</span>
                         </dd>
 
                         <dt class="col-sm-3">{{ __('อุปกรณ์') }}</dt>
-                        <dd class="col-sm-9">{{ $movement->stockItem?->equipment_code }} — {{ $movement->stockItem?->name }}@if ($movement->stockItem?->size) ({{ $movement->stockItem->size }}) @endif</dd>
+                        <dd class="col-sm-9">{{ $movement->stockItem?->equipment_code }} — {{ $movement->stockItem?->documentName() }}</dd>
 
                         <dt class="col-sm-3">{{ __('ต้นทาง') }}</dt>
                         <dd class="col-sm-9">{{ $movement->originLabel() }}</dd>
@@ -62,6 +56,14 @@
 
                         <dt class="col-sm-3">{{ __('จำนวน') }}</dt>
                         <dd class="col-sm-9">{{ number_format($movement->quantity) }}</dd>
+
+                        @if ($movement->type === 'sell')
+                            <dt class="col-sm-3">{{ __('ราคาขายต่อหน่วย') }}</dt>
+                            <dd class="col-sm-9">{{ priceFormat(formatDecimalDisplay($movement->unit_sale_price)) }}</dd>
+
+                            <dt class="col-sm-3">{{ __('ยอดขายรวม') }}</dt>
+                            <dd class="col-sm-9">{{ priceFormat(formatDecimalDisplay($movement->total_sale_amount)) }}</dd>
+                        @endif
 
                         <dt class="col-sm-3">{{ __('หมายเหตุ / อ้างอิง') }}</dt>
                         <dd class="col-sm-9">{{ $movement->note ?: ($movement->reference ?: '—') }}</dd>

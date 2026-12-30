@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\StockCount;
 use App\Models\StockItem;
 use App\Models\StockMovement;
+use App\Models\Warehouse;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -164,18 +165,19 @@ class StockMovementService
         ?string $note = null,
         ?int $parentId = null,
         ?int $createdBy = null,
-        ?CarbonInterface $occurredAt = null
+        ?CarbonInterface $occurredAt = null,
+        bool $downgradeToSecondHand = false
     ): StockMovement {
         $this->validateQuantity($quantity);
 
-        return DB::transaction(function () use ($stockItemId, $toWarehouseId, $quantity, $note, $parentId, $createdBy, $occurredAt) {
+        return DB::transaction(function () use ($stockItemId, $toWarehouseId, $quantity, $note, $parentId, $createdBy, $occurredAt, $downgradeToSecondHand) {
             $sourceMeta = $this->resolveStockItem($stockItemId, $parentId, false);
             if ($sourceMeta->warehouse_id == $toWarehouseId) {
                 throw new InvalidArgumentException(__('คลังปลายทางต้องต่างจากคลังต้นทาง'));
             }
 
             $pid = $parentId ?? $sourceMeta->parent_id;
-            $toItemMeta = $this->findOrCreateStockItemInWarehouse($sourceMeta, $toWarehouseId, $pid);
+            $toItemMeta = $this->findOrCreateStockItemInWarehouse($sourceMeta, $toWarehouseId, $pid, $downgradeToSecondHand);
 
             $ids = [(int) $sourceMeta->id, (int) $toItemMeta->id];
             sort($ids);
@@ -213,6 +215,108 @@ class StockMovementService
                 $occurredAt
             );
         }, 3);
+    }
+
+    /**
+     * ขายออก - ลดยอดและเก็บราคาขายกับผู้ซื้อไว้ในคลัง (ไม่ลงบัญชีให้อัตโนมัติ)
+     *
+     * @throws InvalidArgumentException
+     */
+    public function sell(
+        int $stockItemId,
+        int $quantity,
+        float $unitSalePrice,
+        ?string $buyerName = null,
+        ?string $note = null,
+        ?int $parentId = null,
+        ?int $createdBy = null,
+        ?CarbonInterface $occurredAt = null
+    ): StockMovement {
+        return $this->removeFromStock('sell', $stockItemId, $quantity, $note, $parentId, $createdBy, $occurredAt, [
+            'unit_sale_price' => $unitSalePrice,
+            'counterparty_name' => $buyerName,
+        ]);
+    }
+
+    /**
+     * ตัดจำหน่าย - ลดยอดสินค้าที่เสียหายหรือเลิกใช้ ต้องมีเหตุผลเสมอ
+     *
+     * @throws InvalidArgumentException
+     */
+    public function dispose(
+        int $stockItemId,
+        int $quantity,
+        string $reason,
+        ?string $receiverName = null,
+        ?int $parentId = null,
+        ?int $createdBy = null,
+        ?CarbonInterface $occurredAt = null
+    ): StockMovement {
+        return $this->removeFromStock('dispose', $stockItemId, $quantity, $reason, $parentId, $createdBy, $occurredAt, [
+            'counterparty_name' => $receiverName,
+        ]);
+    }
+
+    /** @param array<string, mixed> $sale */
+    private function removeFromStock(string $type, int $stockItemId, int $quantity, ?string $note, ?int $parentId, ?int $createdBy, ?CarbonInterface $occurredAt, array $sale): StockMovement
+    {
+        $this->validateQuantity($quantity);
+        $sale = $this->saleAttributes($type, $quantity, $note, $sale);
+
+        return DB::transaction(function () use ($type, $stockItemId, $quantity, $note, $parentId, $createdBy, $occurredAt, $sale) {
+            $item = $this->resolveStockItem($stockItemId, $parentId, true);
+            $pid = (int) ($parentId ?? $item->parent_id);
+            $this->assertItemsNotFrozen([(int) $item->id], $pid);
+            $this->validateStockAvailable($item, $quantity);
+
+            $item->quantity -= $quantity;
+            $item->save();
+
+            return $this->createMovement($type, $item->id, $quantity, null, null, $note, $pid, $createdBy, null, null, null, $occurredAt, sale: $sale);
+        }, 3);
+    }
+
+    /**
+     * ตรวจและจัดข้อมูลการขาย/ตัดจำหน่าย ประเภทอื่นคืนค่าว่างเพื่อล้างของเดิมเมื่อแก้รายการ
+     *
+     * @param  array<string, mixed>  $sale
+     * @return array{unit_sale_price: ?float, total_sale_amount: ?float, counterparty_name: ?string}
+     */
+    protected function saleAttributes(string $type, int $quantity, ?string $note, array $sale): array
+    {
+        $price = null;
+        if ($type === 'sell') {
+            if (!is_numeric($sale['unit_sale_price'] ?? null) || (float) $sale['unit_sale_price'] < 0) {
+                throw new InvalidArgumentException(__('กรุณาระบุราคาขายต่อหน่วย'));
+            }
+            $price = round((float) $sale['unit_sale_price'], 2);
+        }
+        if ($type === 'dispose' && trim((string) $note) === '') {
+            throw new InvalidArgumentException(__('กรุณาระบุเหตุผลการตัดจำหน่าย'));
+        }
+        $name = in_array($type, ['sell', 'dispose'], true) ? trim((string) ($sale['counterparty_name'] ?? '')) : '';
+
+        return [
+            'unit_sale_price' => $price,
+            'total_sale_amount' => $price === null ? null : round($price * $quantity, 2),
+            'counterparty_name' => $name === '' ? null : $name,
+        ];
+    }
+
+    /**
+     * รับเข้าด้วยมือหรือสแกน: สภาพสินค้าต้องตรงกับคลังที่สินค้าอยู่
+     *
+     * @throws InvalidArgumentException
+     */
+    public function assertReceivableByHand(int $stockItemId, ?int $parentId = null): void
+    {
+        $item = $this->resolveStockItem($stockItemId, $parentId);
+        if ($item->warehouse && !$item->warehouse->accepts($item->conditionKey())) {
+            throw new InvalidArgumentException(__('รับเข้าไม่ได้ สินค้า:condition ไม่ตรงกับ:warehouse', [
+                'condition' => $item->conditionLabel(),
+                'warehouse' => __(Warehouse::$stockConditions[$item->warehouse->stock_condition]) . ' (' . $item->warehouse->name . ')',
+            ]));
+        }
     }
 
     /**
@@ -349,14 +453,29 @@ class StockMovementService
         return $this->columnExistsCache[$column];
     }
 
-    protected function findOrCreateStockItemInWarehouse(StockItem $sourceItem, int $warehouseId, int $parentId): StockItem
+    protected function findOrCreateStockItemInWarehouse(StockItem $sourceItem, int $warehouseId, int $parentId, bool $downgradeToSecondHand = false): StockItem
     {
+        $warehouse = Warehouse::where('parent_id', $parentId)->findOrFail($warehouseId);
+        $sourceCondition = $sourceItem->conditionKey();
+        $targetCondition = $downgradeToSecondHand ? 'second_hand' : $sourceCondition;
+        if (!$warehouse->accepts($targetCondition)) {
+            throw new InvalidArgumentException($targetCondition === 'second_hand'
+                ? __('โอนสินค้ามือสองเข้าคลังมือหนึ่งไม่ได้')
+                : __('โอนสินค้ามือหนึ่งเข้าคลังมือสองไม่ได้ ถ้าต้องการเปลี่ยนเป็นของมือสอง ให้เลือก "โอนปรับสภาพเป็นมือสอง"'));
+        }
+        if ($sourceCondition === 'new' && $targetCondition === 'second_hand') {
+            $resale = round($sourceItem->effectiveGuardDeductPrice() * (float) config('warehouse.second_hand_price_rate', 0.5), 2);
+
+            return $this->findOrCreateSecondHandItem($sourceItem, $resale, (float) $sourceItem->unit_price, $warehouseId, $parentId);
+        }
+
         $toItem = StockItem::where('parent_id', $parentId)
             ->where('warehouse_id', $warehouseId)
             ->where('category_id', $sourceItem->category_id)
             ->where('name', $sourceItem->name)
             ->where('size', $sourceItem->size)
             ->where('type', $sourceItem->type)
+            ->where('item_condition', $targetCondition)
             ->first();
 
         if (!$toItem) {
@@ -368,6 +487,9 @@ class StockMovementService
             $toItem->size = $sourceItem->size;
             $toItem->quantity = 0;
             $toItem->unit_price = $sourceItem->unit_price;
+            $toItem->selling_price = $sourceItem->selling_price;
+            $toItem->guard_deduct_price = $sourceItem->guard_deduct_price;
+            $toItem->item_condition = $targetCondition;
             $toItem->description = $sourceItem->description;
             $toItem->brand_model = $sourceItem->brand_model;
             $toItem->warehouse_id = $warehouseId;
@@ -376,6 +498,46 @@ class StockMovementService
         }
 
         return $toItem;
+    }
+
+    /**
+     * สินค้ามือสองของสินค้านี้ในคลังที่ระบุ รหัสลงท้าย -2ND ใช้ร่วมกันทั้งรับคืนชุดและโอนปรับสภาพ
+     */
+    public function findOrCreateSecondHandItem(StockItem $source, float $resalePrice, float $unitCost, ?int $warehouseId, int $parentId): StockItem
+    {
+        $base = preg_replace('/-2ND$/i', '', trim((string) $source->equipment_code)) ?: 'EQ-' . $source->id;
+        $code = $base . '-2ND';
+        // รหัสสินค้าห้ามซ้ำทั้งบริษัท ถ้ารหัสหลักอยู่คลังอื่นแล้วให้ใส่เลขคลังกำกับ
+        $codeInWarehouse = $base . '-W' . $warehouseId . '-2ND';
+
+        $existing = StockItem::where('parent_id', $parentId)
+            ->whereIn('equipment_code', [$code, $codeInWarehouse])
+            ->when($warehouseId, fn ($q) => $q->where('warehouse_id', $warehouseId))
+            ->lockForUpdate()
+            ->first();
+        if ($existing) {
+            return $existing;
+        }
+
+        $codeTaken = StockItem::withTrashed()->where('parent_id', $parentId)->where('equipment_code', $code)->exists();
+
+        return StockItem::create([
+            'equipment_code' => $codeTaken ? $codeInWarehouse : $code,
+            'category_id' => $source->category_id,
+            'name' => str_contains((string) $source->name, 'มือสอง') ? $source->name : $source->name . ' (มือสอง)',
+            'type' => $source->type,
+            'size' => $source->size,
+            'quantity' => 0,
+            'unit_price' => $unitCost,
+            'selling_price' => $resalePrice,
+            'guard_deduct_price' => $resalePrice,
+            'item_condition' => 'second_hand',
+            'min_stock' => 0,
+            'description' => $source->description,
+            'brand_model' => $source->brand_model,
+            'parent_id' => $parentId,
+            'warehouse_id' => $warehouseId,
+        ]);
     }
 
     protected function createMovement(
@@ -394,9 +556,11 @@ class StockMovementService
         ?string $referenceType = null,
         ?int $referenceId = null,
         ?int $allowNegativeApprovedBy = null,
-        ?string $allowNegativeReason = null
+        ?string $allowNegativeReason = null,
+        array $sale = []
     ): StockMovement {
         $movement = new StockMovement();
+        $movement->fill($sale);
         $movement->type = $type;
         $movement->stock_item_id = $stockItemId;
         $movement->quantity = $quantity;
@@ -473,11 +637,15 @@ class StockMovementService
         int $quantity,
         ?int $toWarehouseId,
         ?string $note,
-        ?CarbonInterface $occurredAt
+        ?CarbonInterface $occurredAt,
+        array $sale = [],
+        bool $downgradeToSecondHand = false
     ): void {
         $this->validateQuantity($quantity);
 
-        DB::transaction(function () use ($movementId, $parentId, $type, $stockItemId, $quantity, $toWarehouseId, $note, $occurredAt) {
+        $sale = $this->saleAttributes($type, $quantity, $note, $sale);
+
+        DB::transaction(function () use ($movementId, $parentId, $type, $stockItemId, $quantity, $toWarehouseId, $note, $occurredAt, $sale, $downgradeToSecondHand) {
             $locked = StockMovement::query()
                 ->where('parent_id', $parentId)
                 ->lockForUpdate()
@@ -491,6 +659,10 @@ class StockMovementService
             $this->reverseManualMovementEffects($locked);
 
             $newSource = $this->resolveStockItem($stockItemId, $parentId);
+            if ($type === 'receive') {
+                $this->assertReceivableByHand($newSource->id, $parentId);
+            }
+            $locked->fill($sale);
             $locked->type = $type;
             $locked->stock_item_id = $newSource->id;
             $locked->quantity = $quantity;
@@ -505,7 +677,7 @@ class StockMovementService
                 if ((int) $newSource->warehouse_id === (int) $toWarehouseId) {
                     throw new InvalidArgumentException(__('คลังปลายทางต้องต่างจากคลังต้นทาง'));
                 }
-                $toItem = $this->findOrCreateStockItemInWarehouse($newSource, $toWarehouseId, $parentId);
+                $toItem = $this->findOrCreateStockItemInWarehouse($newSource, $toWarehouseId, $parentId, $downgradeToSecondHand);
                 $this->assertItemsNotFrozen([$toItem->id], $parentId);
                 $locked->to_warehouse_id = $toWarehouseId;
                 $locked->to_stock_item_id = $toItem->id;
@@ -528,7 +700,7 @@ class StockMovementService
     {
         match ($m->type) {
             'receive' => $this->reverseReceiveMovement($m),
-            'issue' => $this->reverseIssueMovement($m),
+            'issue', 'sell', 'dispose' => $this->reverseIssueMovement($m),
             'transfer' => $this->reverseTransferMovement($m),
             default => throw new InvalidArgumentException(__('ประเภทการเคลื่อนไหวไม่ถูกต้อง')),
         };
@@ -578,7 +750,7 @@ class StockMovementService
     {
         match ($m->type) {
             'receive' => $this->forwardReceiveMovement($m),
-            'issue' => $this->forwardIssueMovement($m),
+            'issue', 'sell', 'dispose' => $this->forwardIssueMovement($m),
             'transfer' => $this->forwardTransferMovement($m),
             default => throw new InvalidArgumentException(__('ประเภทการเคลื่อนไหวไม่ถูกต้อง')),
         };

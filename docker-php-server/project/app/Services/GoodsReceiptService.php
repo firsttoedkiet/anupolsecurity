@@ -8,6 +8,7 @@ use App\Models\PurchaseOrder;
 use App\Models\StockItem;
 use App\Models\StockRequisition;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Services\Marketing\ApproverSignatureService;
 use App\Services\Warehouse\ProcurementNotifier;
 use App\Services\Warehouse\WarehouseNotifier;
@@ -73,6 +74,8 @@ class GoodsReceiptService
             if (!$lockedGr->receiver_signature && (int) $lockedGr->received_by === $userId) {
                 $lockedGr->receiver_signature = app(ApproverSignatureService::class)->copyToDocument(User::find($userId), 'warehouse/signatures');
             }
+
+            $this->assertNotSecondHandWarehouse($lockedGr);
 
             $sortedItems = $lockedGr->items->sortBy('stock_item_id')->values();
             foreach ($sortedItems as $gri) {
@@ -159,6 +162,21 @@ class GoodsReceiptService
         $this->notifyConfirmed($confirmedGr);
 
         return $confirmedGr;
+    }
+
+    /** ของจากผู้ขายเป็นของใหม่ จึงรับเข้าคลังมือสองไม่ได้ */
+    private function assertNotSecondHandWarehouse(GoodsReceipt $gr): void
+    {
+        $itemIds = $gr->items->where('received_quantity', '>', 0)->pluck('stock_item_id')->filter();
+        $warehouse = Warehouse::where('parent_id', $gr->parent_id)
+            ->condition('second_hand')
+            ->where(fn ($q) => $q
+                ->whereKey($gr->warehouse_id)
+                ->orWhereIn('id', StockItem::whereIn('id', $itemIds)->select('warehouse_id')))
+            ->first();
+        if ($warehouse) {
+            throw new InvalidArgumentException(__('รับของจากผู้ขายเข้าคลังมือสองไม่ได้ (:warehouse) กรุณาเลือกคลังมือหนึ่ง', ['warehouse' => $warehouse->name]));
+        }
     }
 
     /** WPF-02: แจ้งหัวหน้าคลังและผู้บริหารทุกครั้งที่ยืนยันรับของ ทั้งใบที่มีและไม่มีใบสั่งซื้อ */

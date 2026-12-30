@@ -211,6 +211,16 @@
                     <div class="mkt-doc-section">
                         <div class="mkt-doc-heading"><i class="ti ti-receipt-2"></i> {{ __('สรุปอัตราค่าบริการตามสัญญา') }}</div>
                         <div class="border rounded p-3 bg-light bg-opacity-50">
+                            @if ((float) $contract->discount_amount > 0)
+                                <div class="d-flex justify-content-between small mb-1">
+                                    <span class="text-muted">{{ __('ค่าบริการก่อนส่วนลด') }}</span>
+                                    <span>{{ number_format((float) $contract->subtotal_before_discount, 2) }} {{ __('บาท') }}</span>
+                                </div>
+                                <div class="d-flex justify-content-between small mb-1 text-success">
+                                    <span>{{ __('ส่วนลดจากผู้บริหาร') }}</span>
+                                    <span>-{{ number_format((float) $contract->discount_amount, 2) }} {{ __('บาท') }}</span>
+                                </div>
+                            @endif
                             <div class="d-flex justify-content-between small mb-1">
                                 <span class="text-muted">{{ __('ค่าบริการก่อนภาษีมูลค่าเพิ่ม') }}</span>
                                 <span>{{ number_format((float) $contract->subtotal_amount, 2) }} {{ __('บาท') }}</span>
@@ -226,10 +236,21 @@
                         </div>
                     </div>
                     @endif
+                    @if ($contract->billingTermsText() !== '' || $contract->event_start_date || $contract->operational_notes)
+                        <div class="mkt-doc-section">
+                            <div class="row g-3">
+                                <div class="col-md-6"><div class="mkt-kv-label">{{ __('การวางบิล') }}</div><div class="mkt-kv-value">{{ $contract->billingTermsText() ?: '-' }}</div></div>
+                                <div class="col-md-6"><div class="mkt-kv-label">{{ __('ช่วงจัดงาน') }}</div><div class="mkt-kv-value">{{ $contract->event_start_date ? btDate($contract->event_start_date, 'd/m/Y') . ($contract->event_end_date ? ' – ' . btDate($contract->event_end_date, 'd/m/Y') : '') : '-' }}</div></div>
+                                @if ($contract->operational_notes)
+                                    <div class="col-12"><div class="mkt-kv-label">{{ __('หมายเหตุการปฏิบัติงาน (ภายใน)') }}</div><div class="mkt-kv-value" style="white-space: pre-wrap;">{{ $contract->operational_notes }}</div></div>
+                                @endif
+                            </div>
+                        </div>
+                    @endif
                 </div>
             </div>
 
-            {{-- Post-Signing 2-Way Handoff Cards (Finance & Warehouse) --}}
+            {{-- การส่งมอบหลังลงนาม: การเงิน กำลังพล อุปกรณ์ ส่งด้วยปุ่มเดียว --}}
             @php
                 $isSigned = $signStatus === 'signed';
                 $billingSent = !empty($billingHandoffDone);
@@ -247,8 +268,26 @@
                     </span>
                 </div>
                 <div class="card-body">
+                    @if ($isSigned && $canMarketing && !$allHandoffDispatched)
+                        <form method="POST" action="{{ route('marketing.workflow.contract.handoff-all', $contract->id) }}" class="mb-3"
+                              data-confirm-title="{{ __('ยืนยันส่งเอกสารให้ทุกฝ่าย') }}"
+                              data-confirm-desc="{{ __('ระบบจะแจ้งฝ่ายการเงินให้วางบิล แจ้งฝ่ายปฏิบัติการให้จัดกำลังพล และสร้างร่างใบเบิกเมื่อมีรายการอุปกรณ์ รายการที่ส่งแล้วจะไม่ส่งซ้ำ') }}"
+                              data-confirm-label="{{ __('ยืนยันส่งเอกสาร') }}" data-confirm-class="btn-success">
+                            @csrf
+                            <button type="submit" class="btn btn-success w-100 py-2">
+                                <i class="ti ti-send me-1"></i> {{ __('ส่งเอกสารให้ฝ่ายการเงินและฝ่ายปฏิบัติการ') }}
+                            </button>
+                        </form>
+                    @elseif ($isSigned && $allHandoffDispatched)
+                        <div class="alert alert-success small py-2">
+                            <i class="ti ti-circle-check me-1"></i> {{ __('ส่งเอกสารให้ทุกฝ่ายแล้ว') }}
+                            @if ($handoffDispatchedLog)
+                                · {{ btDate($handoffDispatchedLog->created_at, 'd/m/Y H:i') }} {{ $handoffDispatchedLog->actor?->name }}
+                            @endif
+                        </div>
+                    @endif
                     <div class="row g-3">
-                        <div class="col-md-6">
+                        <div class="{{ $isOpOrAdmin ? 'col-md-6' : 'col-md-4' }}">
                             <div class="mkt-handoff-card {{ !$isSigned ? 'is-locked' : ($billingSent ? 'is-done' : '') }}">
                                 <span class="mkt-pill mkt-pill-primary align-self-start mb-2">{{ __('การตลาด → ฝ่ายการเงิน') }}</span>
                                 <h6 class="fw-bold mb-1">{{ __('ส่งข้อมูลสัญญาทำใบวางบิล') }}</h6>
@@ -282,22 +321,39 @@
                                                 <i class="ti ti-file-invoice me-1"></i> {{ __('ออกใบวางบิลสัญญานี้') }}
                                             </a>
                                         @endcan
-                                    @elseif (!$canMarketing)
-                                        <span class="mkt-pill mkt-pill-muted justify-content-center py-2 mt-auto w-100">{{ __('รอฝ่ายการตลาดส่งข้อมูล') }}</span>
                                     @else
-                                        <form method="POST" action="{{ route('marketing.workflow.contract.handoff-billing', $contract->id) }}" class="mt-auto" data-confirm-title="{{ __('ยืนยันส่งข้อมูลให้ฝ่ายการเงิน') }}" data-confirm-desc="{{ __('ระบบจะแจ้งฝ่ายการเงินให้จัดทำใบวางบิลของสัญญานี้') }}" data-confirm-label="{{ __('ยืนยันส่งข้อมูล') }}" data-confirm-class="btn-primary">
-                                            @csrf
-                                            <button type="submit" class="btn btn-sm btn-primary w-100">
-                                                <i class="ti ti-send me-1"></i> {{ __('ส่งข้อมูลสัญญาให้ฝ่ายการเงิน') }}
-                                            </button>
-                                        </form>
+                                        <span class="mkt-pill mkt-pill-muted justify-content-center py-2 mt-auto w-100">{{ __('รอฝ่ายการตลาดส่งข้อมูล') }}</span>
                                     @endif
                                 @else
                                     <button type="button" class="btn btn-sm btn-light border text-muted mt-auto w-100" disabled>{{ __('รอลูกค้าลงนาม') }}</button>
                                 @endif
                             </div>
                         </div>
-                        <div class="col-md-6">
+                        @unless ($isOpOrAdmin)
+                            <div class="col-md-4">
+                                <div class="mkt-handoff-card {{ !$isSigned ? 'is-locked' : ($manpowerHandoffDone ? 'is-done' : '') }}">
+                                    <span class="mkt-pill mkt-pill-info align-self-start mb-2">{{ __('การตลาด → ฝ่ายปฏิบัติการ') }}</span>
+                                    <h6 class="fw-bold mb-1">{{ __('กำลังพลเปิดหน่วยงาน') }} ({{ $contract->requiredHeadcount($linkedSurvey) ?: '-' }} {{ __('นาย') }})</h6>
+                                    <p class="small text-muted mb-3">
+                                        @if ($linkedPr)
+                                            {{ __('ฝ่ายปฏิบัติการออกใบขอกำลังพลแล้ว') }}
+                                        @elseif (!empty($manpowerInternalReady))
+                                            {{ __('ฝ่ายปฏิบัติการยืนยันใช้กำลังพลที่มีอยู่แล้ว') }}
+                                        @elseif ($manpowerHandoffDone)
+                                            {{ __('แจ้งฝ่ายปฏิบัติการแล้ว รอจัดกำลังพล') }}
+                                        @elseif (!$isSigned)
+                                            {{ __('เปิดใช้งานเมื่อลูกค้าลงนามสัญญาเรียบร้อย') }}
+                                        @else
+                                            {{ __('แจ้งจำนวนคน กะ และวันเริ่มงานให้ฝ่ายปฏิบัติการจัดกำลังพล') }}
+                                        @endif
+                                    </p>
+                                    <span class="mkt-pill {{ !$isSigned || !$manpowerHandoffDone ? 'mkt-pill-muted' : ($linkedPr || !empty($manpowerInternalReady) ? 'mkt-pill-success' : 'mkt-pill-warning') }} justify-content-center py-2 mt-auto w-100">
+                                        {{ !$isSigned ? __('รอลูกค้าลงนาม') : (!$manpowerHandoffDone ? __('ยังไม่ส่ง') : ($linkedPr || !empty($manpowerInternalReady) ? __('จัดกำลังพลแล้ว') : __('ส่งแล้ว'))) }}
+                                    </span>
+                                </div>
+                            </div>
+                        @endunless
+                        <div class="{{ $isOpOrAdmin ? 'col-md-6' : 'col-md-4' }}">
                             @php $equDraft = $linkedEqu && $linkedEqu->isContractDraft(); @endphp
                             <div class="mkt-handoff-card {{ !$isSigned ? 'is-locked' : ($linkedEqu && !$equDraft ? 'is-done' : '') }}">
                                 <span class="mkt-pill mkt-pill-warning align-self-start mb-2">{{ __('การตลาด → ฝ่ายปฏิบัติการ → แผนกการคลัง') }}</span>
@@ -310,17 +366,9 @@
                                     @elseif (!$isSigned)
                                         {{ __('เปิดใช้งานเมื่อลูกค้าลงนามสัญญาเรียบร้อย') }}
                                     @else
-                                        {{ __('ดึงรายการอุปกรณ์จากใบสำรวจมาสร้างร่างใบเบิก ให้ฝ่ายปฏิบัติการตรวจและส่งคลัง') }}
+                                        {{ $equipmentRowCount > 0 ? __('มีอุปกรณ์ :count รายการ จะสร้างร่างใบเบิกให้ฝ่ายปฏิบัติการตรวจและส่งคลัง', ['count' => $equipmentRowCount]) : __('ใบเสนอราคาและใบสำรวจไม่มีรายการอุปกรณ์ที่เบิกได้ จึงไม่มีใบเบิก') }}
                                     @endif
                                 </p>
-                                @if ($isSigned && !$linkedEqu && $canMarketing)
-                                    <form method="POST" action="{{ route('marketing.workflow.contract.handoff-equipment-draft', $contract->id) }}" class="mt-auto" data-confirm-title="{{ __('ยืนยันส่งข้อมูลให้ฝ่ายปฏิบัติการ') }}" data-confirm-desc="{{ __('ระบบจะสร้างร่างใบเบิกจากรายการในใบสำรวจ และแจ้งฝ่ายปฏิบัติการให้ตรวจ') }}" data-confirm-label="{{ __('ยืนยันส่งข้อมูล') }}" data-confirm-class="btn-primary">
-                                        @csrf
-                                        <button type="submit" class="btn btn-sm btn-primary w-100">
-                                            <i class="ti ti-send me-1"></i> {{ __('ส่งข้อมูลเปิดใบเบิกอุปกรณ์ให้ฝ่ายปฏิบัติการ') }}
-                                        </button>
-                                    </form>
-                                @endif
                                 @if ($isSigned && $isOpOrAdmin)
                                     @if ($equDraft)
                                         <a href="{{ route('operations.v24.contract.work.equipment', $contract->id) }}" class="btn btn-sm btn-warning mt-auto w-100">
@@ -336,7 +384,7 @@
                                             </a>
                                         </div>
                                     @else
-                                        <a href="{{ route('operations.v24.contract.work.equipment', $contract->id) }}" class="btn btn-sm btn-warning {{ $canMarketing ? 'mt-1' : 'mt-auto' }} w-100">
+                                        <a href="{{ route('operations.v24.contract.work.equipment', $contract->id) }}" class="btn btn-sm btn-warning mt-auto w-100">
                                             <i class="ti ti-package me-1"></i> {{ __('สร้างใบเบิกอุปกรณ์') }}
                                         </a>
                                     @endif
@@ -344,8 +392,8 @@
                                     <span class="mkt-pill {{ $equDraft ? 'mkt-pill-warning' : 'mkt-pill-success' }} justify-content-center py-2 mt-auto w-100">
                                         {{ $equDraft ? __('ส่งข้อมูลแล้ว รอฝ่ายปฏิบัติการตรวจ') : __('ส่งใบเบิกแล้ว') . ' (' . $linkedEqu->requisition_no . ')' }}
                                     </span>
-                                @elseif ($isSigned && !$canMarketing)
-                                    <span class="mkt-pill mkt-pill-muted justify-content-center py-2 mt-auto w-100">{{ __('รอฝ่ายการตลาดส่งข้อมูล') }}</span>
+                                @elseif ($isSigned)
+                                    <span class="mkt-pill mkt-pill-muted justify-content-center py-2 mt-auto w-100">{{ $equipmentRowCount > 0 ? __('ยังไม่ส่ง') : __('ไม่มีอุปกรณ์') }}</span>
                                 @elseif (!$isSigned)
                                     <button type="button" class="btn btn-sm btn-light border text-muted mt-auto w-100" disabled>{{ __('รอลูกค้าลงนาม') }}</button>
                                 @endif
@@ -364,6 +412,9 @@
                                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
                                     <div>
                                         <span class="mkt-pill mkt-pill-info mb-1">{{ __('เฉพาะฝ่ายปฏิบัติการ · การจัดเตรียมกำลังพล') }}</span>
+                                        @if ($isSigned && !$linkedPr && !$manpowerReady && $manpowerHandoffDone)
+                                            <span class="mkt-pill mkt-pill-warning mb-1">{{ __('การตลาดส่งเรื่องมาแล้ว') }}</span>
+                                        @endif
                                         <h6 class="fw-bold mb-1">{{ __('จัดเตรียมกำลังพล รปภ. เปิดหน่วยงาน') }} ({{ $guardNeed ?: '-' }} {{ __('นาย') }})</h6>
                                         <div class="small text-muted">
                                             @if ($linkedPr)

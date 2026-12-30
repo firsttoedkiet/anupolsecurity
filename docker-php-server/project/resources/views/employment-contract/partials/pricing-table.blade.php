@@ -13,6 +13,20 @@
                 <td class="text-start" style="padding-bottom: 5px; width: 100px;">{{ __('บาท/เดือน', [], 'thai') }}</td>
             </tr>
             @endforeach
+            @if ((float) $c->discount_amount > 0)
+            <tr>
+                <td style="padding-bottom: 5px; white-space: nowrap;">{{ __('ค่าบริการก่อนส่วนลด', [], 'thai') }}</td>
+                <td></td>
+                <td class="text-end" style="padding-bottom: 5px; padding-right: 20px;">{{ number_format((float) $c->subtotal_before_discount, 2) }}</td>
+                <td class="text-start" style="padding-bottom: 5px;">{{ __('บาท/เดือน', [], 'thai') }}</td>
+            </tr>
+            <tr>
+                <td style="padding-bottom: 5px; white-space: nowrap;">{{ __('ส่วนลด', [], 'thai') }}</td>
+                <td></td>
+                <td class="text-end" style="padding-bottom: 5px; padding-right: 20px;">-{{ number_format((float) $c->discount_amount, 2) }}</td>
+                <td class="text-start" style="padding-bottom: 5px;">{{ __('บาท/เดือน', [], 'thai') }}</td>
+            </tr>
+            @endif
             <tr>
                 <td style="padding-bottom: 5px; white-space: nowrap;">{{ __('รวมค่าบริการรักษาความปลอดภัย', [], 'thai') }}</td>
                 <td style="padding-bottom: 5px; white-space: nowrap; padding-left: 30px;">{{ __('ค่าบริการ', [], 'thai') }}</td>

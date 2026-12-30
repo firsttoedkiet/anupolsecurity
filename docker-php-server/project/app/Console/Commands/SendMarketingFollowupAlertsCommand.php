@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Quotation;
 use App\Models\SecurityEmploymentContract;
 use App\Models\User;
 use App\Models\UserNotification;
@@ -16,7 +17,7 @@ class SendMarketingFollowupAlertsCommand extends Command
 {
     protected $signature = 'marketing:send-followup-alerts';
 
-    protected $description = 'Send in-app alerts for stale deals, due follow-ups, client visits, and expiring contracts (MK-07)';
+    protected $description = 'Send in-app alerts for stale deals, due follow-ups, client visits, expiring contracts, and yearly events (MK-07, #20)';
 
     public function handle(UserNotificationService $notificationService): int
     {
@@ -37,6 +38,7 @@ class SendMarketingFollowupAlertsCommand extends Command
             'follow_ups' => 0,
             'visits' => 0,
             'expiring_contracts' => 0,
+            'annual_event_reminders' => 0,
         ];
 
         if (Schema::hasTable('website_quote_requests')) {
@@ -173,15 +175,73 @@ class SendMarketingFollowupAlertsCommand extends Command
             }
         }
 
+        // 5. ก่อนครบรอบช่วงจัดงานปีถัดไป ทั้งลูกค้าที่เคยสำเร็จและไม่สำเร็จ
+        if (Schema::hasColumn('quotations', 'event_start_date')) {
+            $counts['annual_event_reminders'] = $this->sendAnnualEventReminders($notificationService, $defaultParentId, $today);
+        }
+
         $this->info(sprintf(
-            'Sent alerts — stale_deals: %d, follow_ups: %d, visits: %d, expiring_contracts: %d',
+            'Sent alerts — stale_deals: %d, follow_ups: %d, visits: %d, expiring_contracts: %d, annual_event_reminders: %d',
             $counts['stale_deals'],
             $counts['follow_ups'],
             $counts['visits'],
-            $counts['expiring_contracts']
+            $counts['expiring_contracts'],
+            $counts['annual_event_reminders']
         ));
 
         return self::SUCCESS;
+    }
+
+    private function sendAnnualEventReminders(UserNotificationService $notificationService, int $defaultParentId, Carbon $today): int
+    {
+        $sent = 0;
+        Quotation::query()
+            ->whereNotNull('event_start_date')
+            ->whereDate('event_start_date', '<', $today->toDateString())
+            ->with(['latestContract', 'sourceLead'])
+            ->chunkById(200, function ($quotations) use ($notificationService, $defaultParentId, $today, &$sent): void {
+                foreach ($quotations as $quotation) {
+                    $parentId = (int) ($quotation->parent_id ?: $defaultParentId);
+                    $next = $quotation->nextEventAnniversary($today);
+                    $windowStart = $next->subDays(marketingEventReminderDays($parentId));
+                    if ($today->lt($windowStart) || $this->alreadySentThisYear((int) $quotation->id, $windowStart)) {
+                        continue;
+                    }
+
+                    $daysLeft = (int) $today->diffInDays($next);
+                    $title = 'แจ้งเตือนติดตามลูกค้าก่อนช่วงจัดงาน: ' . ($quotation->customer_name ?: $quotation->quotation_prefix_id);
+                    $body = 'ช่วงจัดงานเดิม ' . $quotation->eventPeriodText()
+                        . ' (ผลปีก่อน: ' . Quotation::outcomeLabels()[$quotation->outcome()] . ') | '
+                        . ($daysLeft > 0 ? "ครบกำหนดอีก {$daysLeft} วัน" : 'ครบกำหนดวันนี้');
+                    $message = [
+                        'marketing_annual_event_reminder', $title, $body,
+                        route('marketing.v24.quotation.show', $quotation->id), 'quotations', (int) $quotation->id,
+                    ];
+
+                    $creator = $quotation->created_by ? User::query()->where('is_active', 1)->find($quotation->created_by) : null;
+                    if ($creator) {
+                        $notificationService->sendToUser($parentId, (int) $creator->id, ...$message);
+                    } else {
+                        foreach (['Marketing', 'Marketing Manager'] as $role) {
+                            $notificationService->sendToRole($parentId, $role, ...$message);
+                        }
+                    }
+                    $sent++;
+                }
+            });
+
+        return $sent;
+    }
+
+    /** หนึ่งรอบงานเตือนครั้งเดียว นับจากวันเริ่มช่วงเตือน จึงไม่ซ้ำเมื่อช่วงเตือนคร่อมปีใหม่ */
+    private function alreadySentThisYear(int $quotationId, \Carbon\CarbonInterface $windowStart): bool
+    {
+        return UserNotification::query()
+            ->where('type', 'marketing_annual_event_reminder')
+            ->where('related_type', 'quotations')
+            ->where('related_id', $quotationId)
+            ->where('created_at', '>=', $windowStart)
+            ->exists();
     }
 
     private function dispatchLeadAlert(

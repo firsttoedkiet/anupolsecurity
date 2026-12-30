@@ -292,7 +292,7 @@ class MarketingWorkflowRoleGuardTest extends TestCase
     {
         $labels = file_get_contents(resource_path('views/marketing/partials/workflow-timeline.blade.php'));
         $source = '';
-        foreach (['Http/Controllers/Marketing/MarketingWorkflowController.php', 'Http/Controllers/Marketing/MarketingV24PagesController.php', 'Http/Controllers/Api/PatrolSiteSurveyMobileController.php', 'Http/Controllers/PersonnelRequestController.php', 'Services/SiteSurveyInfoService.php'] as $file) {
+        foreach (['Http/Controllers/Marketing/MarketingWorkflowController.php', 'Http/Controllers/Marketing/MarketingV24PagesController.php', 'Http/Controllers/Api/PatrolSiteSurveyMobileController.php', 'Http/Controllers/PersonnelRequestController.php', 'Services/SiteSurveyInfoService.php', 'Services/Marketing/QuotationApprovalService.php'] as $file) {
             $source .= str_replace("\r\n", "\n", file_get_contents(app_path($file)));
         }
         preg_match_all("/'(?:quotation|contract|site_survey)',\s*\(int\) [^,]+,\s*([^\n]+),\n/", $source, $matches);
@@ -325,7 +325,7 @@ class MarketingWorkflowRoleGuardTest extends TestCase
     {
         $quotation = $this->quotation(['approval_status' => 'approved', 'customer_status' => 'accepted']);
         $contract = $this->contract(['quotation_id' => $quotation->id]);
-        $data = ['decision' => 'rejected', 'customer_rejection_reason' => 'ราคา'];
+        $data = ['decision' => 'rejected', 'customer_rejection_reason' => 'ราคาสูงเกินไป'];
 
         $this->assertStatusRejected('mk', $quotation, 'marketing.workflow.quotation.customer-response', $data);
 
@@ -359,7 +359,7 @@ class MarketingWorkflowRoleGuardTest extends TestCase
             [$this->quotation(['approval_status' => 'approved']), 'marketing.v24.quotation.show', 'marketing.workflow.quotation.customer-response', self::MARKETING],
             [$this->contract(), 'marketing.v24.contract.show', 'marketing.workflow.contract.submit-mk-manager', self::MARKETING],
             [$this->contract(['executive_approval_status' => 'approved']), 'marketing.v24.contract.show', 'marketing.workflow.contract.customer-sign', self::MARKETING],
-            [$this->signedContract(), 'marketing.v24.contract.show', 'marketing.workflow.contract.handoff-billing', self::MARKETING],
+            [$this->signedContract(), 'marketing.v24.contract.show', 'marketing.workflow.contract.handoff-all', self::MARKETING],
             [$this->signedContract(), 'marketing.v24.contract.show', 'marketing.workflow.contract.manpower-internal-ready', self::OPERATIONS],
         ];
         foreach ($cases as [$model, $page, $command, $allowed]) {
@@ -378,7 +378,7 @@ class MarketingWorkflowRoleGuardTest extends TestCase
             ['op', 'operations.v24.surveys.show', $this->survey(['status' => 'patrol_assigned', 'patrol_user_id' => $patrol]), 'marketing.workflow.survey.assign-patrol'],
             ['patrol', 'marketing.v24.patrol.survey', $this->survey(['status' => 'patrol_assigned', 'patrol_user_id' => $patrol]), 'marketing.workflow.survey.patrol-accept'],
             ['patrol', 'marketing.v24.patrol.survey', $this->survey(['status' => 'in_progress', 'patrol_user_id' => $patrol]), 'marketing.workflow.survey.patrol-submit'],
-            ['mk', 'marketing.v24.contract.show', $this->signedContract(), 'marketing.workflow.contract.handoff-billing'],
+            ['mk', 'marketing.v24.contract.show', $this->signedContract(), 'marketing.workflow.contract.handoff-all'],
             ['op', 'marketing.v24.contract.show', $this->signedContract(), 'marketing.workflow.contract.manpower-internal-ready'],
             ['op', 'operations.v24.contract.work.equipment', $this->signedContract(), 'marketing.workflow.contract.handoff-equipment'],
         ];
@@ -391,7 +391,7 @@ class MarketingWorkflowRoleGuardTest extends TestCase
 
     public function test_resurvey_is_linked_back_to_the_same_quotation(): void
     {
-        $client = Client::where('parent_id', $this->users['mk']->parent_id)->whereNotNull('user_id')->firstOrFail();
+        $client = Client::firstOrCreate(['parent_id' => $this->users['mk']->parent_id, 'user_id' => $this->users['mk']->id], ['client_id' => 900001]);
         $quotation = $this->quotation(['approval_status' => 'approved', 'client_id' => $client->user_id]);
         $first = $this->survey(['status' => 'returned', 'client_id' => $client->id, 'quotation_id' => $quotation->id]);
         $quotation->update(['site_survey_info_id' => $first->id]);

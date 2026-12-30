@@ -5,8 +5,12 @@ namespace App\Services\Marketing;
 use App\Models\ContractAddendum;
 use App\Models\WageRateAgreement;
 use Illuminate\Database\Eloquent\Model;
+use App\Models\Quotation;
+use App\Services\ThaiPdfService;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 
 class DocumentRevisionService
 {
@@ -143,6 +147,61 @@ class DocumentRevisionService
                 'document' => $model,
             ];
         });
+    }
+
+    /**
+     * เก็บใบเสนอราคาฉบับที่อนุมัติแล้วไว้เป็นหลักฐาน ก่อนมีการแก้หมายเหตุหรือให้ส่วนลด
+     *
+     * เก็บทั้งข้อมูลและไฟล์ PDF เพราะการล้างการอนุมัติจะลบไฟล์ลายเซ็นของฉบับเดิมด้วย
+     */
+    public function snapshotQuotation(Quotation $quotation, int $userId, string $reason): int
+    {
+        $quotation->loadMissing(['items', 'equipmentItems']);
+        $nextRevisionNo = 1 + (int) $this->quotationSnapshotQuery($quotation)->max('revision_no');
+        $pdf = app(ThaiPdfService::class)
+            ->fromView('quotation.document-pdf', ['quotation' => $quotation, 'settings' => settings(), 'isPdf' => true])
+            ->output();
+        $path = 'document-revisions/quotation-' . $quotation->id . '-' . $nextRevisionNo . '-' . bin2hex(random_bytes(6)) . '.pdf';
+        Storage::disk('local')->put($path, $pdf);
+
+        return (int) DB::table('document_revisions')->insertGetId([
+            'parent_id' => (int) $quotation->parent_id,
+            'document_type' => 'quotation',
+            'document_id' => (int) $quotation->id,
+            'revision_no' => $nextRevisionNo,
+            'action' => 'revise',
+            'original_document_id' => (int) $quotation->id,
+            'reason' => $reason,
+            'snapshot' => json_encode([
+                'quotation' => $quotation->getAttributes(),
+                'items' => $quotation->items->map->getAttributes()->all(),
+                'equipment_items' => $quotation->equipmentItems->map->getAttributes()->all(),
+                'grand_total' => $quotation->grand_total,
+            ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            'snapshot_pdf_path' => $path,
+            'acted_by' => $userId,
+            'acted_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    /** @return Collection<int, object> ฉบับเดิมของใบเสนอราคา ล่าสุดก่อน */
+    public function quotationSnapshots(Quotation $quotation): Collection
+    {
+        return $this->quotationSnapshotQuery($quotation)
+            ->leftJoin('users', 'users.id', '=', 'document_revisions.acted_by')
+            ->orderByDesc('document_revisions.id')
+            ->get(['document_revisions.id', 'document_revisions.revision_no', 'reason', 'snapshot', 'snapshot_pdf_path', 'acted_at', 'users.name as actor_name'])
+            ->each(fn ($row) => $row->snapshot = json_decode((string) $row->snapshot, true) ?: []);
+    }
+
+    private function quotationSnapshotQuery(Quotation $quotation): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('document_revisions')
+            ->where('document_revisions.parent_id', (int) $quotation->parent_id)
+            ->where('document_type', 'quotation')
+            ->where('document_id', (int) $quotation->id);
     }
 
     public function restorableFromVoidManage(Model $model): bool

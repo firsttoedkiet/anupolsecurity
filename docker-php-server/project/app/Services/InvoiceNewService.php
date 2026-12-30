@@ -954,6 +954,15 @@ class InvoiceNewService
                 ],
             ],
         ];
+        // รายการข้างบนเป็นราคาก่อนหักส่วนลดที่ผู้บริหารให้ไว้ในสัญญา
+        if ($contract->items->isNotEmpty() && (float) $contract->discount_amount > 0) {
+            $data['groups'][] = [
+                'description' => (string) __('ส่วนลดตามสัญญา'),
+                'notes' => null,
+                'is_deduction' => true,
+                'children' => [['description' => (string) __('ส่วนลดค่าบริการ'), 'quantity' => 1.0, 'unit_price' => (float) $contract->discount_amount, 'notes' => null]],
+            ];
+        }
 
         $this->validateStore($data, $parentId);
 

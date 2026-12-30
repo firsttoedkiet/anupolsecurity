@@ -149,6 +149,13 @@ class ClientAutoProvisionService
         if ($end && (!$client->contract_end_date || Carbon::parse($client->contract_end_date)->lt($end))) {
             $client->contract_end_date = $end->toDateString();
         }
+        // เงื่อนไขวางบิลล่าสุดที่ตกลงในสัญญาแทนค่าเดิมของลูกค้า
+        foreach (['billing_cycle', 'billing_day', 'billing_condition'] as $column) {
+            $value = $contract->{$column} ?: $quotation?->{$column};
+            if ($value) {
+                $client->{$column} = $value;
+            }
+        }
         $client->contract_status = 'Runing';
         $client->save();
     }

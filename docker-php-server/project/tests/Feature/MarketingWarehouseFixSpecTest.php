@@ -164,7 +164,7 @@ class MarketingWarehouseFixSpecTest extends TestCase
         $this->actingAs($mk)->post($draftUrl)->assertSessionHas('error');
         $this->assertSame(0, StockRequisition::where('security_employment_contract_id', $contract->id)->count());
         $this->sign($mk, $contract);
-        $this->get(route('marketing.v24.contract.show', $contract->id))->assertOk()->assertSee('ส่งข้อมูลเปิดใบเบิกอุปกรณ์ให้ฝ่ายปฏิบัติการ');
+        $this->get(route('marketing.v24.contract.show', $contract->id))->assertOk()->assertSee(route('marketing.workflow.contract.handoff-all', $contract->id));
         $this->actingAs($op)->post($draftUrl)->assertForbidden();
 
         $this->actingAs($mk)->post($draftUrl)->assertSessionHas('success');

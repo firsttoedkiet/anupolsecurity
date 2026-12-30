@@ -954,38 +954,16 @@ class ApprovalService
 
         if ($fromStatus === 'pending_mk_manager') {
             $record->mk_manager_note = $reason !== '' ? $reason : null;
-            $record->mk_manager_reviewed_by = $userId;
-            $record->mk_manager_reviewed_at = Carbon::now();
 
             if ($approved) {
-                $record->approval_status = 'pending_executive';
-                $record->save();
-                if ($user) {
-                    $signatures->stamp($record, 'proposer', $user);
-                }
-                $workflowLog->record(
-                    $parentId,
-                    'quotation',
-                    (int) $record->id,
-                    'mk_manager_approve',
-                    $fromStatus,
-                    'pending_executive',
-                    $reason !== '' ? $reason : __('หัวหน้าฝ่ายการตลาดตรวจสอบแล้ว ถูกต้อง — ส่งต่อผู้บริหารอนุมัติ')
-                );
-                $workflowLog->notifyRoles(
-                    $parentId,
-                    ['CEO', 'owner'],
-                    'quotation_pending_executive',
-                    __('ใบเสนอราคารอผู้บริหารอนุมัติ').': '.$record->quotation_prefix_id,
-                    ($record->customer_name ?: '-').' | '.__('ยอดรวม :amount บาท', ['amount' => number_format((float) $record->grand_total, 2)]),
-                    route('marketing.v24.quotation.show', $record->id),
-                    'quotations',
-                    (int) $record->id
-                );
+                app(\App\Services\Marketing\QuotationApprovalService::class)
+                    ->completeMkManagerApproval($record, User::findOrFail($userId), $fromStatus, $reason !== '' ? $reason : null);
 
                 return;
             }
 
+            $record->mk_manager_reviewed_by = $userId;
+            $record->mk_manager_reviewed_at = Carbon::now();
             $signatures->clearApprovals($record);
             $record->approval_status = 'mk_manager_rejected';
             $record->revision_no = ((int) ($record->revision_no ?: 1)) + 1;

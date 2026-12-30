@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Marketing;
 
 use App\Http\Controllers\Controller;
 use App\Models\Client;
+use App\Models\MarketingWorkflowLog;
 use App\Models\PersonnelRequest;
 use App\Models\Quotation;
 use App\Models\SecurityEmploymentContract;
@@ -13,10 +14,13 @@ use App\Models\StockRequisition;
 use App\Models\StockRequisitionItem;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Models\WebsiteQuoteRequest;
 use App\Services\Marketing\ClientAutoProvisionService;
+use App\Services\Marketing\DocumentRevisionService;
 use App\Services\Marketing\DocumentSequenceService;
 use App\Services\Marketing\ApproverSignatureService;
 use App\Services\Marketing\MarketingWorkflowLogService;
+use App\Services\Marketing\QuotationApprovalService;
 use App\Services\Marketing\SurveyEquipmentRows;
 use App\Services\SecurityEmploymentContractAutoSignedPdfService;
 use App\Services\StockRequisitionE2eService;
@@ -27,6 +31,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class MarketingWorkflowController extends Controller
@@ -36,7 +41,8 @@ class MarketingWorkflowController extends Controller
         protected ApproverSignatureService $signatures,
         protected SecurityEmploymentContractAutoSignedPdfService $contractPdf,
         protected ClientAutoProvisionService $clientProvision,
-        protected StockRequisitionE2eService $requisitionFlow
+        protected StockRequisitionE2eService $requisitionFlow,
+        protected QuotationApprovalService $quotationApproval
     ) {}
 
     /** สร้าง PDF สัญญาใหม่ให้ตรงกับลายเซ็นล่าสุด ถ้าสร้างไม่ได้ต้องไม่ขวางการอนุมัติ */
@@ -448,34 +454,12 @@ class MarketingWorkflowController extends Controller
         // Support case where Marketing Officer & Marketing Manager are the same person (only on fresh draft, NEVER skip H-MK after rejection)
         if (!$isReturnedFromRejection && $request->boolean('direct_to_executive') && MarketingWorkflowLogService::isMarketingManager(Auth::user())) {
             $quotation->mk_manager_note = __('หัวหน้าฝ่ายการตลาดจัดทำและตรวจสอบเอง');
-            $quotation->mk_manager_reviewed_by = (int) Auth::id();
-            $quotation->mk_manager_reviewed_at = Carbon::now();
-            $quotation->approval_status = 'pending_executive';
-            $quotation->save();
-            $signatureWarning = $this->signatures->stamp($quotation, 'proposer', Auth::user());
 
-            $this->workflowLog->record(
-                $parentId,
-                'quotation',
-                (int) $quotation->id,
-                'mk_manager_approve',
+            return redirect()->back()->with('success', $this->completeMkManagerApproval(
+                $quotation,
                 $fromStatus,
-                'pending_executive',
-                __('หัวหน้าฝ่ายการตลาดจัดทำและตรวจสอบเอง — ส่งต่อผู้บริหารอนุมัติ') . ' (' . __('ฉบับที่ :rev', ['rev' => ($quotation->revision_no ?: 1)]) . ')'
-            );
-
-            $this->workflowLog->notifyRoles(
-                $parentId,
-                ['CEO', 'owner'],
-                'quotation_pending_executive',
-                __('ใบเสนอราคารอผู้บริหารอนุมัติ') . ': ' . $quotation->quotation_prefix_id,
-                ($quotation->customer_name ?: '-') . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $quotation->grand_total, 2)]),
-                route('marketing.v24.quotation.show', $quotation->id),
-                'quotations',
-                (int) $quotation->id
-            );
-
-            return redirect()->back()->with('success', $this->approvedMessage(__('ยืนยันตรวจสอบและส่งใบเสนอราคาให้ผู้บริหารพิจารณาอนุมัติเรียบร้อยแล้ว'), $signatureWarning));
+                __('หัวหน้าฝ่ายการตลาดจัดทำและตรวจสอบเอง') . ' (' . __('ฉบับที่ :rev', ['rev' => ($quotation->revision_no ?: 1)]) . ')'
+            ));
         }
 
         $note = trim((string) $request->input('note', ''));
@@ -526,38 +510,13 @@ class MarketingWorkflowController extends Controller
 
         $fromStatus = (string) ($quotation->approval_status ?? 'pending_mk_manager');
         $quotation->mk_manager_note = $data['mk_manager_note'] ?? null;
-        $quotation->mk_manager_reviewed_by = (int) Auth::id();
-        $quotation->mk_manager_reviewed_at = Carbon::now();
 
         if ($data['decision'] === 'approve') {
-            $quotation->approval_status = 'pending_executive';
-            $quotation->save();
-            $signatureWarning = $this->signatures->stamp($quotation, 'proposer', Auth::user());
-
-            $this->workflowLog->record(
-                $parentId,
-                'quotation',
-                (int) $quotation->id,
-                'mk_manager_approve',
-                $fromStatus,
-                'pending_executive',
-                ($data['mk_manager_note'] ?? null) ?: __('หัวหน้าฝ่ายการตลาดตรวจสอบแล้ว ถูกต้อง — ส่งต่อผู้บริหารอนุมัติ')
-            );
-
-            $this->workflowLog->notifyRoles(
-                $parentId,
-                ['CEO', 'owner'],
-                'quotation_pending_executive',
-                __('ใบเสนอราคารอผู้บริหารอนุมัติ') . ': ' . $quotation->quotation_prefix_id,
-                ($quotation->customer_name ?: '-') . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $quotation->grand_total, 2)]),
-                route('marketing.v24.quotation.show', $quotation->id),
-                'quotations',
-                (int) $quotation->id
-            );
-
-            return redirect()->back()->with('success', $this->approvedMessage(__('ตรวจสอบใบเสนอราคาถูกต้องและส่งต่อผู้บริหารพิจารณาอนุมัติแล้ว'), $signatureWarning));
+            return redirect()->back()->with('success', $this->completeMkManagerApproval($quotation, $fromStatus, $data['mk_manager_note'] ?? null));
         }
 
+        $quotation->mk_manager_reviewed_by = (int) Auth::id();
+        $quotation->mk_manager_reviewed_at = Carbon::now();
         $this->signatures->clearApprovals($quotation);
         $quotation->approval_status = 'mk_manager_rejected';
         $quotation->revision_no = ((int) ($quotation->revision_no ?: 1)) + 1;
@@ -585,6 +544,15 @@ class MarketingWorkflowController extends Controller
         );
 
         return redirect()->back()->with('success', __('ส่งกลับใบเสนอราคาพร้อมหมายเหตุให้เจ้าหน้าที่การตลาดแก้ไขแล้ว'));
+    }
+
+    private function completeMkManagerApproval(Quotation $quotation, string $fromStatus, ?string $note): string
+    {
+        $signatureWarning = $this->quotationApproval->completeMkManagerApproval($quotation, Auth::user(), $fromStatus, $note);
+
+        return $this->approvedMessage($quotation->approval_status === 'approved'
+            ? __('อนุมัติใบเสนอราคาแล้ว ยอดไม่เกินวงเงิน จึงไม่ต้องส่งผู้บริหาร')
+            : __('ตรวจสอบใบเสนอราคาถูกต้องและส่งต่อผู้บริหารพิจารณาอนุมัติแล้ว'), $signatureWarning);
     }
 
     public function submitQuotationToExecutive(int $id): RedirectResponse
@@ -617,16 +585,7 @@ class MarketingWorkflowController extends Controller
             __('ส่งใบเสนอราคาให้ผู้บริหารอนุมัติ') . ' (' . __('ฉบับที่ :rev', ['rev' => ($quotation->revision_no ?: 1)]) . ')'
         );
 
-        $this->workflowLog->notifyRoles(
-            $parentId,
-            ['CEO', 'owner'],
-            'quotation_pending_executive',
-            __('ใบเสนอราคารอผู้บริหารอนุมัติ') . ': ' . $quotation->quotation_prefix_id,
-            ($quotation->customer_name ?: '-') . ' | ' . __('ยอดรวม :amount บาท', ['amount' => number_format((float) $quotation->grand_total, 2)]),
-            route('quotation.show', encrypt($quotation->id)),
-            'quotations',
-            (int) $quotation->id
-        );
+        $this->quotationApproval->notifyExecutives($quotation);
 
         return redirect()->back()->with('success', __('ส่งใบเสนอราคาให้ผู้บริหารพิจารณาอนุมัติแล้ว'));
     }
@@ -712,6 +671,218 @@ class MarketingWorkflowController extends Controller
         return redirect()->back()->with('success', __('ส่งกลับใบเสนอราคาพร้อมหมายเหตุให้ฝ่ายการตลาดและแจ้งหัวหน้าฝ่ายการตลาดแล้ว'));
     }
 
+    /**
+     * ข้อ #17: แก้หมายเหตุเฉพาะลูกค้ารายนี้
+     *
+     * ก่อนอนุมัติฝ่ายการตลาดแก้ได้ หลังอนุมัติแก้ได้เฉพาะหัวหน้าฝ่ายการตลาดหรือผู้บริหาร และต้องเก็บฉบับเดิมไว้
+     */
+    public function updateQuotationRemarks(Request $request, int $id): RedirectResponse
+    {
+        $parentId = (int) parentId();
+        $quotation = Quotation::query()->where('parent_id', $parentId)->findOrFail($id);
+        $user = Auth::user();
+        $fromStatus = (string) ($quotation->approval_status ?: 'draft');
+        $isApproved = $fromStatus === 'approved';
+
+        if ($isApproved) {
+            abort_unless(
+                MarketingWorkflowLogService::isMarketingManager($user) || MarketingWorkflowLogService::isExecutive($user),
+                403,
+                __('ใบเสนอราคาอนุมัติแล้ว แก้หมายเหตุได้เฉพาะหัวหน้าฝ่ายการตลาดหรือผู้บริหาร')
+            );
+        } else {
+            $this->authorizeMarketing();
+            if (in_array($fromStatus, ['pending_mk_manager', 'pending_executive'], true)) {
+                return redirect()->back()->with('error', __('ไม่สามารถแก้ไขหมายเหตุได้ขณะอยู่ระหว่างรอตรวจสอบหรือรออนุมัติ'));
+            }
+        }
+
+        $data = $request->validate([
+            'notes' => 'nullable|string|max:3000',
+            'footer_note_1' => 'nullable|string|max:2000',
+            'footer_note_2' => 'nullable|string|max:2000',
+            'footer_note_3' => 'nullable|string|max:2000',
+            'footer_note_4' => 'nullable|string|max:2000',
+            'edit_reason' => ($isApproved ? 'required' : 'nullable') . '|string|max:1000',
+            'affects_material_terms' => 'nullable|boolean',
+        ], ['edit_reason.required' => __('กรุณาระบุเหตุผลการแก้ไข')]);
+        $isMaterial = $isApproved && $request->boolean('affects_material_terms');
+
+        if ($isMaterial && $contract = $this->findActiveContractForQuotation($parentId, (int) $quotation->id)) {
+            return redirect()->back()->with('error', __('ใบเสนอราคานี้มีสัญญาแล้ว (:no) ไม่สามารถส่งอนุมัติใหม่ได้', ['no' => $contract->contract_no]));
+        }
+
+        $reason = trim((string) ($data['edit_reason'] ?? ''));
+        $message = DB::transaction(function () use ($quotation, $data, $isApproved, $isMaterial, $reason, $fromStatus, $parentId, $user) {
+            if ($isApproved) {
+                app(DocumentRevisionService::class)->snapshotQuotation($quotation, (int) $user->id, $reason);
+            }
+
+            foreach (['notes', 'footer_note_1', 'footer_note_2', 'footer_note_3', 'footer_note_4'] as $field) {
+                if (array_key_exists($field, $data)) {
+                    $value = trim((string) $data[$field]);
+                    // ข้อความว่างในหมายเหตุท้ายเอกสาร = ไม่แสดงข้อนั้น
+                    $quotation->{$field} = $field === 'notes' && $value === '' ? null : $value;
+                }
+            }
+
+            if (!$isMaterial) {
+                $quotation->save();
+                $this->workflowLog->record($parentId, 'quotation', (int) $quotation->id, 'update_remarks', $fromStatus, $fromStatus, $reason !== '' ? $reason : __('แก้ไขหมายเหตุในใบเสนอราคา'));
+
+                return __('บันทึกหมายเหตุเรียบร้อยแล้ว');
+            }
+
+            $toStatus = $quotation->requiresExecutiveApproval() ? 'pending_executive' : 'pending_mk_manager';
+            $quotation->revision_no = ((int) ($quotation->revision_no ?: 1)) + 1;
+            $quotation->approval_status = $toStatus;
+            // ลูกค้าตอบรับเงื่อนไขเดิมไว้ จึงต้องยืนยันใหม่กับฉบับแก้ไข
+            $quotation->customer_status = 'pending';
+            if (MarketingWorkflowLogService::isMarketingManager($user)) {
+                $quotation->mk_manager_reviewed_by = (int) $user->id;
+                $quotation->mk_manager_reviewed_at = Carbon::now();
+            }
+            $quotation->executive_reviewed_by = null;
+            $quotation->executive_reviewed_at = null;
+            $quotation->executive_note = null;
+            $this->signatures->clearApprovals($quotation);
+            $this->workflowLog->record($parentId, 'quotation', (int) $quotation->id, 'remarks_material_change_reapproval', $fromStatus, $toStatus, $reason);
+
+            return $toStatus === 'pending_executive'
+                ? __('บันทึกหมายเหตุแล้ว และส่งผู้บริหารอนุมัติใหม่')
+                : __('บันทึกหมายเหตุแล้ว และส่งหัวหน้าฝ่ายการตลาดอนุมัติใหม่');
+        });
+
+        if ($quotation->approval_status === 'pending_executive') {
+            $this->quotationApproval->notifyExecutives($quotation);
+        } elseif ($quotation->approval_status === 'pending_mk_manager') {
+            $this->workflowLog->notifyRoles(
+                $parentId, ['Marketing Manager', 'owner'], 'quotation_pending_mk_manager',
+                __('ใบเสนอราคารอหัวหน้าฝ่ายการตลาดตรวจสอบ') . ': ' . $quotation->quotation_prefix_id,
+                ($quotation->customer_name ?: '-') . ' | ' . $reason,
+                route('marketing.v24.quotation.show', $quotation->id), 'quotations', (int) $quotation->id
+            );
+        }
+
+        return redirect()->back()->with('success', $message);
+    }
+
+    /** เปิดไฟล์ฉบับที่อนุมัติเดิม ซึ่งเก็บไว้ก่อนมีการแก้หมายเหตุหรือส่วนลด */
+    public function quotationRevisionPdf(int $id, int $revision): \Symfony\Component\HttpFoundation\Response
+    {
+        $user = Auth::user();
+        abort_unless(MarketingWorkflowLogService::isMarketingStaff($user) || MarketingWorkflowLogService::isExecutive($user), 403);
+        $quotation = Quotation::query()->withTrashed()->where('parent_id', (int) parentId())->findOrFail($id);
+        $row = app(DocumentRevisionService::class)->quotationSnapshots($quotation)->firstWhere('id', $revision);
+        abort_unless($row && $row->snapshot_pdf_path && Storage::disk('local')->exists($row->snapshot_pdf_path), 404);
+
+        return response(Storage::disk('local')->get($row->snapshot_pdf_path), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="quotation-' . $quotation->id . '-snapshot-' . $row->revision_no . '.pdf"',
+        ]);
+    }
+
+    /**
+     * ข้อ #19: ผู้บริหารให้ แก้ หรือยกเลิกส่วนลดหลังใบเสนอราคาอนุมัติแล้ว
+     */
+    public function applyExecutiveDiscount(Request $request, int $id): RedirectResponse
+    {
+        abort_unless(MarketingWorkflowLogService::isExecutive(Auth::user()), 403, __('เฉพาะผู้บริหารเท่านั้นที่ให้ส่วนลดได้'));
+
+        $parentId = (int) parentId();
+        $quotation = Quotation::query()->where('parent_id', $parentId)->with('items')->findOrFail($id);
+        if ((string) $quotation->approval_status !== 'approved') {
+            return redirect()->back()->with('error', __('ให้ส่วนลดได้เฉพาะใบเสนอราคาที่อนุมัติแล้ว'));
+        }
+
+        $base = round((float) $quotation->total_amount, 2);
+        $data = $request->validate([
+            'discount_type' => 'required|in:none,percent,fixed',
+            'discount_value' => [
+                'exclude_if:discount_type,none', 'required', 'numeric', 'gt:0',
+                'max:' . ($request->input('discount_type') === 'percent' ? 100 : $base),
+            ],
+            'discount_reason' => 'required|string|max:1000',
+        ], [
+            'discount_value.required' => __('กรุณาระบุส่วนลด'),
+            'discount_value.gt' => __('ส่วนลดต้องมากกว่า 0'),
+            'discount_value.max' => $request->input('discount_type') === 'percent'
+                ? __('ส่วนลดต้องไม่เกิน 100%')
+                : __('ส่วนลดต้องไม่เกินยอดเดิม :amount บาท', ['amount' => number_format($base, 2)]),
+            'discount_reason.required' => __('กรุณาระบุเหตุผลการให้ส่วนลด'),
+        ]);
+        if ($data['discount_type'] === 'none' && $quotation->resolved_discount_amount <= 0) {
+            return redirect()->back()->with('info', __('ใบเสนอราคานี้ไม่มีส่วนลดอยู่แล้ว'));
+        }
+
+        $contract = DB::transaction(function () use ($quotation, $data, $parentId, $base) {
+            Quotation::whereKey($quotation->id)->lockForUpdate()->first();
+            $before = number_format((float) $quotation->grand_total, 2);
+            app(DocumentRevisionService::class)->snapshotQuotation($quotation, (int) Auth::id(), $data['discount_reason']);
+
+            $isNone = $data['discount_type'] === 'none';
+            $quotation->discount_type = $data['discount_type'];
+            $quotation->discount_value = $isNone ? 0 : round((float) $data['discount_value'], 2);
+            $quotation->discount_apply_mode = 'before_vat';
+            $quotation->discount_reason = $data['discount_reason'];
+            $quotation->discount_applied_by = (int) Auth::id();
+            $quotation->discount_applied_at = Carbon::now();
+            $quotation->vat_rate = $isNone ? null : (float) config('vat.rate', 0.07);
+            $quotation->discount_amount = $quotation->resolved_discount_amount;
+            $quotation->save();
+
+            $summary = __('ยอดเดิม :base ส่วนลด :discount ยอดหลังหักส่วนลด :net ยอดรวมสุทธิ :before → :after บาท', [
+                'base' => number_format($base, 2),
+                'discount' => number_format((float) $quotation->discount_amount, 2),
+                'net' => number_format($quotation->net_subtotal, 2),
+                'before' => $before,
+                'after' => number_format($quotation->grand_total, 2),
+            ]) . ' | ' . $data['discount_reason'];
+            $this->workflowLog->record($parentId, 'quotation', (int) $quotation->id, 'executive_discount_applied', 'approved', 'approved', $summary);
+
+            $contract = $this->findActiveContractForQuotation($parentId, (int) $quotation->id, true);
+            if ($contract && $this->contractFollowsQuotationPricing($contract)) {
+                $contract->applyQuotationPricing($quotation);
+                $contract->save();
+                $this->workflowLog->record($parentId, 'contract', (int) $contract->id, 'executive_discount_applied', 'draft', 'draft', $summary);
+            }
+
+            return $contract;
+        });
+
+        $amounts = __('ยอดรวมสุทธิ :amount บาท', ['amount' => number_format($quotation->grand_total, 2)]);
+        $this->workflowLog->notifyRoles(
+            $parentId, ['Marketing'], 'quotation_executive_discount',
+            __('ผู้บริหารปรับส่วนลดใบเสนอราคา') . ': ' . $quotation->quotation_prefix_id,
+            ($quotation->customer_name ?: '-') . ' | ' . $amounts . ' | ' . $data['discount_reason'],
+            route('marketing.v24.quotation.show', $quotation->id), 'quotations', (int) $quotation->id
+        );
+
+        $redirect = redirect()->back()->with('success', __('บันทึกส่วนลดแล้ว') . ' ' . $amounts);
+        if (!$contract || $this->contractFollowsQuotationPricing($contract)) {
+            return $redirect;
+        }
+
+        // สัญญาที่ส่งอนุมัติหรือลงนามแล้วต้องคงตัวเลขเดิม ให้การตลาดและการเงินทำเอกสารปรับยอดเอง
+        $warning = __('ใบเสนอราคานี้มีสัญญาที่ส่งอนุมัติหรือลงนามแล้ว (:no) ยอดในสัญญายังคงเดิม กรุณาจัดทำบันทึกแนบท้ายสัญญาหรือใบลดหนี้หากต้องการปรับยอดวางบิล', ['no' => $contract->contract_no]);
+        $this->workflowLog->notifyRoles(
+            $parentId, ['Marketing', 'Finance'], 'quotation_discount_contract_unchanged',
+            __('ส่วนลดใหม่ยังไม่มีผลกับสัญญา') . ': ' . $contract->contract_no,
+            $warning, route('marketing.v24.contract.show', $contract->id), 'security_employment_contracts', (int) $contract->id
+        );
+
+        return $redirect->with('warning', $warning);
+    }
+
+    /** สัญญาที่ยังเป็นร่างและยังไม่อยู่ในขั้นอนุมัติ ปรับยอดตามใบเสนอราคาได้ */
+    private function contractFollowsQuotationPricing(SecurityEmploymentContract $contract): bool
+    {
+        return $contract->status === SecurityEmploymentContract::STATUS_DRAFT
+            && $contract->customer_sign_status !== 'signed'
+            && !$contract->isPendingApproval()
+            && !$contract->isApprovalLocked();
+    }
+
     public function quotationCustomerResponse(Request $request, int $id): RedirectResponse
     {
         $this->authorizeMarketing();
@@ -721,9 +892,12 @@ class MarketingWorkflowController extends Controller
 
         $data = $request->validate([
             'decision' => 'required|in:accepted,rejected,revise',
-            'customer_rejection_reason' => 'required_if:decision,rejected|nullable|string|max:2000',
+            'customer_rejection_reason' => 'required_if:decision,rejected|nullable|string|min:5|max:2000',
             'note' => 'nullable|string|max:2000',
             'needs_resurvey' => 'nullable|boolean',
+        ], [
+            'customer_rejection_reason.required_if' => __('กรุณาระบุเหตุผลที่ลูกค้าไม่ยอมรับ'),
+            'customer_rejection_reason.min' => __('เหตุผลต้องยาวอย่างน้อย 5 ตัวอักษร'),
         ]);
 
         $fromStatus = (string) ($quotation->customer_status ?? 'pending');
@@ -744,6 +918,12 @@ class MarketingWorkflowController extends Controller
             $quotation->approval_status = 'draft';
             $quotation->customer_status = 'pending';
             $quotation->needs_resurvey = false;
+            // ส่วนลดเป็นของฉบับที่ผู้บริหารอนุมัติ ฉบับแก้ไขที่เปลี่ยนราคาได้ต้องให้ผู้บริหารพิจารณาใหม่
+            $clearedDiscount = $quotation->resolved_discount_amount;
+            $quotation->forceFill([
+                'discount_type' => 'none', 'discount_value' => 0, 'discount_amount' => 0, 'discount_reason' => null,
+                'discount_applied_by' => null, 'discount_applied_at' => null, 'vat_rate' => null,
+            ]);
             $quotation->save();
 
             $reviseNote = trim((string) ($data['note'] ?? ''));
@@ -755,6 +935,7 @@ class MarketingWorkflowController extends Controller
                 $fromStatus,
                 'draft',
                 __('ฝ่ายการตลาดเปิดฉบับแก้ไขใบเสนอราคา (ครั้งที่ :rev) หลังลูกค้าไม่ยอมรับข้อเสนอ', ['rev' => $quotation->revision_no])
+                    . ($clearedDiscount > 0 ? ' | ' . __('ยกเลิกส่วนลดเดิม :amount บาท ต้องให้ผู้บริหารพิจารณาใหม่', ['amount' => number_format($clearedDiscount, 2)]) : '')
                     . ($reviseNote !== '' ? ' | ' . $reviseNote : '')
             );
 
@@ -788,6 +969,10 @@ class MarketingWorkflowController extends Controller
         $quotation->customer_rejection_reason = $data['customer_rejection_reason'];
         $quotation->needs_resurvey = $needsResurvey;
         $quotation->save();
+        // เก็บเหตุผลไว้ที่ลูกค้าเป้าหมายด้วย แต่ยังไม่ปิดดีล เพราะการตลาดเปิดฉบับแก้ไขต่อได้
+        WebsiteQuoteRequest::query()
+            ->where('converted_quotation_id', $quotation->id)
+            ->update(['lost_reason' => $data['customer_rejection_reason']]);
 
         $this->workflowLog->record(
             $parentId,
@@ -868,13 +1053,9 @@ class MarketingWorkflowController extends Controller
             $contractNo = $this->generateUniqueContractNo($parentId);
 
             $totalGuards = max(1, (int) $quotation->items->sum('total_count'));
-            $subtotal = (float) $quotation->items->sum('price_per_month');
-            $vatRate = $quotation->vat_included ? 7.00 : 0.00;
-            $vatAmount = round($subtotal * ($vatRate / 100), 2);
-            $totalAmount = round($subtotal + $vatAmount, 2);
             $settings = function_exists('settings') ? settings() : [];
 
-            $created = SecurityEmploymentContract::create([
+            $created = new SecurityEmploymentContract([
                 'parent_id' => $parentId,
                 'client_id' => $clientRecord ? (int) $clientRecord->id : null,
                 'quotation_id' => (int) $quotation->id,
@@ -893,18 +1074,24 @@ class MarketingWorkflowController extends Controller
                 'head_count' => 0,
                 'head_team_monthly_fee' => 0,
                 'guard_count' => min(255, $totalGuards),
-                'guard_team_monthly_fee' => $subtotal,
-                'subtotal_amount' => $subtotal,
-                'vat_rate' => $vatRate,
-                'vat_amount' => $vatAmount,
-                'total_amount' => $totalAmount,
+                'guard_team_monthly_fee' => (float) $quotation->total_amount,
                 'liability_cap_amount' => 50000.00,
                 'status' => SecurityEmploymentContract::STATUS_DRAFT,
                 'executive_approval_status' => 'draft',
                 'customer_sign_status' => 'pending',
                 'revision_no' => 1,
                 'created_by' => (int) Auth::id(),
+                'billing_cycle' => $quotation->billing_cycle,
+                'billing_day' => $quotation->billing_day,
+                'billing_condition' => $quotation->billing_condition,
+                'operational_notes' => $quotation->operational_notes,
+                'event_start_date' => $quotation->event_start_date,
+                'event_end_date' => $quotation->event_end_date,
+                // พิมพ์บนใบวางบิลที่ลูกค้าเห็น จึงใส่เฉพาะเงื่อนไขวางบิล ไม่รวมหมายเหตุภายใน
+                'invoice_note' => $quotation->billing_condition,
             ]);
+            $created->applyQuotationPricing($quotation);
+            $created->save();
 
             foreach ($quotation->items as $idx => $qItem) {
                 \App\Models\SecurityEmploymentContractItem::create([
@@ -1401,6 +1588,120 @@ class MarketingWorkflowController extends Controller
     // PHASE 4: POST-SIGNING 3-WAY HANDOFF (BILLING / HR / WAREHOUSE)
     // =========================================================================
 
+    /**
+     * ข้อ #21: ปุ่มเดียวส่งงานหลังลงนามให้ฝ่ายการเงินและฝ่ายปฏิบัติการครบทุกเรื่อง กดซ้ำได้โดยไม่ส่งซ้ำ
+     */
+    public function handoffPostSigningAll(int $id): RedirectResponse
+    {
+        $this->authorizeMarketing();
+        $parentId = (int) parentId();
+        $contract = SecurityEmploymentContract::query()->where('parent_id', $parentId)->with(['items', 'client', 'quotation.siteSurvey'])->findOrFail($id);
+
+        if ($notSigned = $this->rejectUnlessSigned($contract)) {
+            return $notSigned;
+        }
+
+        $sent = DB::transaction(function () use ($contract, $parentId) {
+            SecurityEmploymentContract::whereKey($contract->id)->lockForUpdate()->first();
+            $sent = array_filter([
+                $this->dispatchBillingHandoff($contract) ? __('ฝ่ายการเงิน (วางบิล)') : null,
+                $this->dispatchManpowerHandoffToOp($contract) ? __('ฝ่ายปฏิบัติการ (กำลังพล)') : null,
+                ($equipment = $this->dispatchEquipmentDraftToOp($contract)) && $equipment[1]
+                    ? __('ฝ่ายปฏิบัติการ (ร่างใบเบิกอุปกรณ์ :no)', ['no' => $equipment[0]->requisition_no])
+                    : null,
+            ]);
+            if ($sent !== []) {
+                $this->workflowLog->record(
+                    $parentId,
+                    'contract',
+                    (int) $contract->id,
+                    'handoff_all_dispatched',
+                    'signed',
+                    'handoff_dispatched',
+                    __('ส่งงานให้') . ' ' . implode(', ', $sent)
+                );
+            }
+
+            return $sent;
+        });
+
+        $redirect = redirect()->route('marketing.v24.contract.show', $contract->id);
+
+        return $sent === []
+            ? $redirect->with('info', __('สัญญานี้ส่งเอกสารให้ทุกฝ่ายครบแล้ว'))
+            : $redirect->with('success', __('ส่งเอกสารเรียบร้อยแล้ว') . ': ' . implode(', ', $sent));
+    }
+
+    private function contractHandoffLogged(SecurityEmploymentContract $contract, string $action): bool
+    {
+        return MarketingWorkflowLog::query()
+            ->where('parent_id', $contract->parent_id)
+            ->where('subject_type', 'contract')
+            ->where('subject_id', $contract->id)
+            ->where('action', $action)
+            ->exists();
+    }
+
+    /** คืน false เมื่อเคยส่งแล้ว */
+    private function dispatchBillingHandoff(SecurityEmploymentContract $contract): bool
+    {
+        if ($this->contractHandoffLogged($contract, 'handoff_billing')) {
+            return false;
+        }
+
+        $this->workflowLog->record(
+            (int) $contract->parent_id, 'contract', (int) $contract->id, 'handoff_billing',
+            $contract->customer_sign_status, 'billing_sent', __('ฝ่ายการตลาดส่งเอกสารการวางบิลให้เจ้าหน้าที่การเงิน')
+        );
+        $terms = $contract->billingTermsText();
+        $this->workflowLog->notifyRoles(
+            (int) $contract->parent_id,
+            ['Finance'],
+            'marketing_billing_handoff',
+            __('รับเอกสารการวางบิลจากแผนกการตลาด') . ': ' . $contract->contract_no,
+            ($contract->employer_company_name ?: '-') . ' | ' . __('ยอดตามสัญญา :amount บาท', ['amount' => number_format((float) $contract->total_amount, 2)])
+                . ($terms !== '' ? ' | ' . $terms : ''),
+            route('invoice-new.batch-create', ['contract' => $contract->id]),
+            'security_employment_contracts',
+            (int) $contract->id
+        );
+
+        return true;
+    }
+
+    /** แจ้งฝ่ายปฏิบัติการให้จัดกำลังพล โดยไม่สร้างร่างใบขอกำลังพลค้างไว้ */
+    private function dispatchManpowerHandoffToOp(SecurityEmploymentContract $contract): bool
+    {
+        if ($this->contractHandoffLogged($contract, 'handoff_op_manpower')) {
+            return false;
+        }
+
+        $survey = $this->resolveLinkedSurvey($contract);
+        $count = $contract->requiredHeadcount($survey);
+        $breakdown = $contract->headcountBreakdown();
+        $detail = __('กำลังพล :count นาย', ['count' => $count])
+            . ($breakdown !== '' ? ' (' . $breakdown . ')' : '')
+            . (($shift = $contract->requiredShiftInfo($survey)) ? ' | ' . $shift : '')
+            . ' | ' . __('เริ่มงาน :date', ['date' => $contract->contract_start_date ? btDate($contract->contract_start_date, 'd/m/Y') : '-']);
+
+        $this->workflowLog->record(
+            (int) $contract->parent_id, 'contract', (int) $contract->id, 'handoff_op_manpower',
+            'signed', 'manpower_sent_op', __('ฝ่ายการตลาดส่งเรื่องขอกำลังพลให้ฝ่ายปฏิบัติการ') . ' | ' . $detail
+        );
+        $this->workflowLog->notifyRoles(
+            (int) $contract->parent_id,
+            ['Operations', 'manager'],
+            'mk_manpower_handoff_op',
+            __('รับเรื่องขอกำลังพลเปิดหน่วยงานใหม่') . ': ' . $contract->contract_no,
+            ($contract->employer_company_name ?: '-') . ' | ' . $detail,
+            route('operations.v24.contract.work.manpower', $contract->id),
+            'security_employment_contracts',
+            (int) $contract->id
+        );
+
+        return true;
+    }
+
     public function handoffBillingToFinance(int $id): RedirectResponse
     {
         $this->authorizeMarketing();
@@ -1411,39 +1712,11 @@ class MarketingWorkflowController extends Controller
             return $notSigned;
         }
 
-        $alreadySent = \App\Models\MarketingWorkflowLog::query()
-            ->where('parent_id', $parentId)
-            ->where('subject_type', 'contract')
-            ->where('subject_id', $contract->id)
-            ->where('action', 'handoff_billing')
-            ->exists();
+        $redirect = redirect()->route('marketing.v24.contract.show', $contract->id);
 
-        if ($alreadySent) {
-            return redirect()->route('marketing.v24.contract.show', $contract->id)->with('info', __('เอกสารการวางบิลของสัญญานี้ถูกส่งแจ้งเตือนฝ่ายการเงินแล้ว'));
-        }
-
-        $this->workflowLog->record(
-            $parentId,
-            'contract',
-            (int) $contract->id,
-            'handoff_billing',
-            $contract->customer_sign_status,
-            'billing_sent',
-            __('ฝ่ายการตลาดส่งเอกสารการวางบิลให้เจ้าหน้าที่การเงิน')
-        );
-
-        $this->workflowLog->notifyRoles(
-            $parentId,
-            ['Finance'],
-            'marketing_billing_handoff',
-            __('รับเอกสารการวางบิลจากแผนกการตลาด') . ': ' . $contract->contract_no,
-            ($contract->employer_company_name ?: '-') . ' | ' . __('ยอดตามสัญญา :amount บาท', ['amount' => number_format((float) $contract->total_amount, 2)]),
-            route('invoice-new.batch-create', ['contract' => $contract->id]),
-            'security_employment_contracts',
-            (int) $contract->id
-        );
-
-        return redirect()->route('marketing.v24.contract.show', $contract->id)->with('success', __('ส่งเอกสารการวางบิลและแจ้งเตือนเจ้าหน้าที่การเงินเรียบร้อยแล้ว'));
+        return $this->dispatchBillingHandoff($contract)
+            ? $redirect->with('success', __('ส่งเอกสารการวางบิลและแจ้งเตือนเจ้าหน้าที่การเงินเรียบร้อยแล้ว'))
+            : $redirect->with('info', __('เอกสารการวางบิลของสัญญานี้ถูกส่งแจ้งเตือนฝ่ายการเงินแล้ว'));
     }
 
     public function confirmInternalManpower(Request $request, int $id): RedirectResponse
@@ -1567,8 +1840,26 @@ class MarketingWorkflowController extends Controller
             return $notSigned;
         }
 
+        // ปุ่มเดิมสร้างร่างว่างได้ เพราะผู้กดตั้งใจให้ฝ่ายปฏิบัติการเลือกของเอง
+        [$req, $created] = $this->dispatchEquipmentDraftToOp($contract, true);
+
+        $redirect = redirect()->route('marketing.v24.contract.show', $contract->id);
+
+        return $created
+            ? $redirect->with('success', __('สร้างร่างใบเบิกอุปกรณ์ :no และแจ้งฝ่ายปฏิบัติการแล้ว', ['no' => $req->requisition_no]))
+            : $redirect->with('info', __('สัญญานี้มีใบเบิกอุปกรณ์แล้ว (:no)', ['no' => $req->requisition_no]));
+    }
+
+    /**
+     * สร้างร่างใบเบิกอุปกรณ์หน้างานให้ฝ่ายปฏิบัติการ ใช้รายการในใบเสนอราคาก่อน ถ้าไม่มีใช้ใบสำรวจ
+     *
+     * @return array{0: StockRequisition, 1: bool}|null null เมื่อสัญญาไม่มีรายการอุปกรณ์และไม่ยอมให้สร้างร่างว่าง
+     */
+    private function dispatchEquipmentDraftToOp(SecurityEmploymentContract $contract, bool $allowEmpty = false): ?array
+    {
+        $parentId = (int) $contract->parent_id;
         $survey = $this->resolveLinkedSurvey($contract);
-        [$req, $created] = DB::transaction(function () use ($parentId, $contract, $survey) {
+        $result = DB::transaction(function () use ($parentId, $contract, $survey, $allowEmpty) {
             SecurityEmploymentContract::whereKey($contract->id)->lockForUpdate()->first();
             $existing = StockRequisition::where('parent_id', $parentId)->where('security_employment_contract_id', $contract->id)->first();
             if ($existing) {
@@ -1576,8 +1867,11 @@ class MarketingWorkflowController extends Controller
             }
 
             $stockItems = StockItem::where('parent_id', $parentId)->whereNotNull('warehouse_id')->orderBy('name')->get();
-            $rows = collect(app(SurveyEquipmentRows::class)->for($survey, $stockItems))
-                ->filter(fn ($row) => $stockItems->contains('id', $row['stock_item_id']));
+            $allRows = app(SurveyEquipmentRows::class)->forContract($contract->quotation, $survey, $stockItems);
+            if ($allRows === [] && !$allowEmpty) {
+                return null;
+            }
+            $rows = collect($allRows)->filter(fn ($row) => $stockItems->contains('id', $row['stock_item_id']));
 
             $req = StockRequisition::create([
                 'requisition_no' => StockRequisition::generateRequisitionNo($parentId),
@@ -1609,11 +1903,11 @@ class MarketingWorkflowController extends Controller
             return [$req, true];
         });
 
-        if (!$created) {
-            return redirect()->route('marketing.v24.contract.show', $contract->id)
-                ->with('info', __('สัญญานี้มีใบเบิกอุปกรณ์แล้ว (:no)', ['no' => $req->requisition_no]));
+        if ($result === null || !$result[1]) {
+            return $result;
         }
 
+        $req = $result[0];
         $this->workflowLog->record(
             $parentId,
             'contract',
@@ -1634,8 +1928,7 @@ class MarketingWorkflowController extends Controller
             (int) $req->id
         );
 
-        return redirect()->route('marketing.v24.contract.show', $contract->id)
-            ->with('success', __('สร้างร่างใบเบิกอุปกรณ์ :no และแจ้งฝ่ายปฏิบัติการแล้ว', ['no' => $req->requisition_no]));
+        return $result;
     }
 
     public function handoffEquipmentToWarehouse(Request $request, int $id): RedirectResponse

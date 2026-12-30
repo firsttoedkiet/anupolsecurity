@@ -33,6 +33,13 @@
         .quotation-summary-grand-row td { border-top: 2px solid #000 !important; }
         .quotation-summary-words-row td { text-align: center; font-weight: bold; }
         .quotation-cell-money, .quotation-cell-num { white-space: nowrap; }
+        .quotation-equipment-table th, .quotation-equipment-table td { font-size: 12pt; line-height: 0.75; }
+        .quotation-equipment-table thead { display: table-header-group; }
+        .quotation-equipment-table tr { page-break-inside: avoid; }
+        .quotation-equipment-table .quotation-eq-no { width: 6%; }
+        .quotation-equipment-table .quotation-eq-qty, .quotation-equipment-table .quotation-eq-unit { width: 8%; }
+        .quotation-equipment-table .quotation-eq-type, .quotation-equipment-table .quotation-eq-money, .quotation-equipment-table .quotation-eq-remark { width: 13%; }
+        .std-sig-table { page-break-inside: avoid; }
         .contact-block { border: none; background: transparent; padding: 0; margin: 0; font-size: 12pt; line-height: 0.8; }
         .std-sig-table { font-size: 13pt; margin-top: 4px; }
         .std-sig-table .std-sig-cell { padding: 0 4px 3px; }
@@ -49,11 +56,14 @@
         'letterheadPdfMode' => true,
     ])
 
+    @include('quotation.partials.complete-stamp', ['quotation' => $quotation, 'settings' => $settings])
     <div class="doc-title">{{ __('Quotation') }}</div>
 
     @include('quotation.partials.customer-info-block', ['quotation' => $quotation])
 
     @include('quotation.partials.pricing-table', ['quotation' => $quotation])
+
+    @include('quotation.partials.equipment-table', ['quotation' => $quotation, 'showInternalCost' => false, 'showPrices' => $quotation->show_equipment_price_on_pdf ?? true])
 
     <div class="contact-block">
         @if(!empty($quotation->notes))

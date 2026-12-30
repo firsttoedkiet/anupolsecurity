@@ -12,6 +12,8 @@ Route::middleware(['auth', 'XSS', 'staff'])
             ->name('contract-billing.export-pdf');
         Route::get('contract-billing/export-excel', [MarketingReportController::class, 'exportContractBillingExcel'])
             ->name('contract-billing.export-excel');
+        Route::get('annual-summary/export-excel', [MarketingReportController::class, 'exportAnnualSummaryExcel'])
+            ->name('annual-summary.export-excel');
         Route::get('expiring-contracts/export-pdf', [MarketingReportController::class, 'exportExpiringPdf'])
             ->name('expiring-contracts.export-pdf');
         Route::get('expiring-contracts/export-excel', [MarketingReportController::class, 'exportExpiringExcel'])

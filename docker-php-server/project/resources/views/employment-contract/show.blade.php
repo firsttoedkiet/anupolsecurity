@@ -150,6 +150,16 @@
                                 @endforeach
                             </tbody>
                             <tfoot class="table-light">
+                                @if ((float) $contract->discount_amount > 0)
+                                <tr>
+                                    <td colspan="5" class="text-end">{{ __('ค่าบริการก่อนส่วนลด') }}</td>
+                                    <td class="text-end">{{ number_format((float) $contract->subtotal_before_discount, 2) }}</td>
+                                </tr>
+                                <tr>
+                                    <td colspan="5" class="text-end">{{ __('ส่วนลด') }}</td>
+                                    <td class="text-end">-{{ number_format((float) $contract->discount_amount, 2) }}</td>
+                                </tr>
+                                @endif
                                 <tr>
                                     <td colspan="5" class="text-end">{{ __('รวมค่าบริการ (ก่อน VAT)') }}</td>
                                     <td class="text-end">{{ number_format($contract->subtotal_amount, 2) }}</td>

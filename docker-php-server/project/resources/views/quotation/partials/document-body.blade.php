@@ -16,6 +16,7 @@
 
 <div class="quotation-doc doc-layout-root-quotation">
     <div class="doc-layout-block" data-block="title">
+        @include('quotation.partials.complete-stamp', ['quotation' => $quotation, 'settings' => $settings])
         <h5 class="text-center fw-bold doc-title mb-2">{{ __('Quotation') }}</h5>
     </div>
 
@@ -25,6 +26,7 @@
 
     <div class="doc-layout-block" data-block="pricing_table">
         @include('quotation.partials.pricing-table', ['quotation' => $quotation])
+        @include('quotation.partials.equipment-table', ['quotation' => $quotation, 'showInternalCost' => false, 'showPrices' => $quotation->show_equipment_price_on_pdf ?? true])
     </div>
 
     <div class="doc-layout-block" data-block="closing">

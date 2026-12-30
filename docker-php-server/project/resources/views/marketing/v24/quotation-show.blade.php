@@ -56,6 +56,14 @@
             $appStatus === 'pending_mk_manager' => 2,
             default => 1,
         };
+        $needsExecutive = $quotation->requiresExecutiveApproval();
+        $approvalLimit = $quotation->approvalThresholdAmount();
+        $withinLimit = $quotation->approvedWithinThreshold() || (!$needsExecutive && in_array($appStatus, ['draft', 'pending_mk_manager'], true));
+        if ($quotation->approvedWithinThreshold()) {
+            $appLbl = __('อนุมัติแล้ว (อยู่ในวงเงิน)');
+        }
+        $canEditRemarks = $appStatus === 'approved' ? ($isMkMgr || $isExec) : ($canMarketing && !in_array($appStatus, ['pending_mk_manager', 'pending_executive'], true));
+        $showPrices = $u->canViewDocumentPrices();
         $qtRejected = $isReturnedStatus || $custStatus === 'rejected';
     @endphp
 
@@ -80,7 +88,7 @@
                                 {{ $sIdx }}
                             @endif
                         </span>
-                        <span>{{ $sLbl }}</span>
+                        <span>{{ $sLbl }}@if ($sIdx === 3 && $withinLimit)<br><small class="text-muted">{{ __('ข้ามขั้น (อยู่ในวงเงิน)') }}</small>@endif</span>
                     </div>
                 @endforeach
             </div>
@@ -116,6 +124,11 @@
                             <a href="{{ route('quotation.pdf', encrypt($quotation->id)) }}" target="_blank" class="btn btn-sm btn-outline-danger">
                                 <i class="ti ti-file-type-pdf me-1"></i> {{ __('PDF') }}
                             </a>
+                            @if ($canEditRemarks)
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#qtRemarksModal">
+                                    <i class="ti ti-notes me-1"></i> {{ __('แก้ไขหมายเหตุ') }}
+                                </button>
+                            @endif
                             @if ($canEditQuotation)
                                 <a href="{{ route('quotation.edit', encrypt($quotation->id)) }}" class="btn btn-sm btn-outline-primary">
                                     <i class="ti ti-edit me-1"></i> {{ __('แก้ไขเอกสาร') }}
@@ -125,6 +138,13 @@
                     </div>
                 </div>
                 <div class="card-body">
+                    @if ($showPrices && $approvalLimit > 0 && in_array($appStatus, ['draft', 'pending_mk_manager', 'pending_executive'], true))
+                        <div class="alert alert-{{ $needsExecutive ? 'warning' : 'success' }} py-2 mb-3 small">
+                            {{ $needsExecutive
+                                ? __('ยอดรวม ฿:total เกินวงเงิน ฿:limit ต้องให้ผู้บริหารอนุมัติ', ['total' => number_format((float) $quotation->grand_total, 2), 'limit' => number_format($approvalLimit, 2)])
+                                : __('ยอดรวม ฿:total ไม่เกินวงเงิน ฿:limit หัวหน้าฝ่ายการตลาดอนุมัติจบได้', ['total' => number_format((float) $quotation->grand_total, 2), 'limit' => number_format($approvalLimit, 2)]) }}
+                        </div>
+                    @endif
                     @if ($quotation->mk_manager_note)
                         <div class="alert alert-{{ $appStatus === 'mk_manager_rejected' ? 'danger' : 'info' }} py-2 mb-3 small">
                             <strong>{{ __('หมายเหตุหัวหน้าฝ่ายการตลาด') }}:</strong> {{ $quotation->mk_manager_note }}
@@ -182,7 +202,6 @@
                         </div>
                     </div>
 
-                    @php $showPrices = auth()->user()->canViewDocumentPrices(); @endphp
                     <div class="mkt-doc-section">
                         <div class="mkt-doc-heading"><i class="ti ti-list-details"></i> {{ $showPrices ? __('รายการอัตราค่าบริการ') : __('ตำแหน่งและจำนวนกำลังพล') }}</div>
                         <div class="table-responsive">
@@ -219,9 +238,19 @@
                                         <td colspan="5" class="text-end text-muted">{{ __('รวมก่อนภาษีมูลค่าเพิ่ม') }}</td>
                                         <td class="text-end">{{ number_format((float) $quotation->total_amount, 2) }}</td>
                                     </tr>
+                                    @if ($quotation->resolved_discount_amount > 0)
+                                        <tr class="text-success">
+                                            <td colspan="5" class="text-end">{{ __('ส่วนลดจากผู้บริหาร') }}{{ $quotation->discount_type === 'percent' ? ' ' . rtrim(rtrim(number_format((float) $quotation->discount_value, 2), '0'), '.') . '%' : '' }}</td>
+                                            <td class="text-end">-{{ number_format($quotation->resolved_discount_amount, 2) }}</td>
+                                        </tr>
+                                        <tr>
+                                            <td colspan="5" class="text-end text-muted">{{ __('ยอดหลังหักส่วนลด') }}</td>
+                                            <td class="text-end">{{ number_format($quotation->net_subtotal, 2) }}</td>
+                                        </tr>
+                                    @endif
                                     @if ($quotation->vat_included)
                                         <tr>
-                                            <td colspan="5" class="text-end text-muted">{{ __('ภาษีมูลค่าเพิ่ม 7%') }}</td>
+                                            <td colspan="5" class="text-end text-muted">{{ __('ภาษีมูลค่าเพิ่ม') }} {{ $quotation->vat_percent_label }}</td>
                                             <td class="text-end">{{ number_format((float) $quotation->vat_amount, 2) }}</td>
                                         </tr>
                                     @endif
@@ -233,7 +262,55 @@
                                 @endif
                             </table>
                         </div>
+                        @if ($showPrices && $quotation->resolved_discount_amount > 0)
+                            <p class="small text-muted mt-2 mb-0">
+                                {{ __('ส่วนลดโดย') }} {{ $quotation->discountApprover?->name ?: '-' }}
+                                {{ $quotation->discount_applied_at ? btDate($quotation->discount_applied_at, 'd/m/Y H:i') : '' }} · {{ $quotation->discount_reason }}
+                            </p>
+                        @endif
                     </div>
+
+                    @if ($quotation->resolved_equipment_items->isNotEmpty())
+                        <div class="mkt-doc-section">
+                            <div class="mkt-doc-heading"><i class="ti ti-package"></i> {{ __('ตารางรายการอุปกรณ์ที่เกี่ยวข้อง') }}</div>
+                            <div class="table-responsive">
+                                @include('quotation.partials.equipment-table', [
+                                    'quotation' => $quotation,
+                                    'showPrices' => $showPrices,
+                                    'showInternalCost' => $showPrices, 'showBanner' => false,
+                                    'tableClass' => 'table table-bordered align-middle mb-0 mkt-table-compact',
+                                ])
+                            </div>
+                            <p class="small text-muted mt-2 mb-0">{{ __('มูลค่าอุปกรณ์แสดงแยกตาราง ไม่รวมในยอดค่าบริการรายเดือน') }}{{ ($quotation->show_equipment_price_on_pdf ?? true) ? '' : ' · ' . __('ใบนี้ตั้งค่าซ่อนราคาอุปกรณ์บน PDF') }}</p>
+                        </div>
+                    @endif
+
+                    @if ($showPrices && ($quotation->total_cost > 0 || $quotation->equipment_total_cost > 0))
+                        <div class="mkt-doc-section">
+                            <div class="mkt-doc-heading"><i class="ti ti-calculator"></i> {{ __('ต้นทุนภายในสำหรับผู้อนุมัติ') }}</div>
+                            <div class="row g-3">
+                                <div class="col-md-4"><div class="mkt-kv-label">{{ __('ต้นทุนกำลังพลต่อเดือน') }}</div><div class="mkt-kv-value">{{ number_format((float) $quotation->total_cost, 2) }}</div></div>
+                                <div class="col-md-4"><div class="mkt-kv-label">{{ __('ต้นทุนอุปกรณ์รวม (ครั้งเดียว)') }}</div><div class="mkt-kv-value">{{ number_format($quotation->equipment_total_cost, 2) }}</div></div>
+                                <div class="col-md-4"><div class="mkt-kv-label">{{ __('กำไรค่าบริการ') }}</div><div class="mkt-kv-value">{{ $quotation->profit_percent !== null ? number_format((float) $quotation->profit_percent, 2) . ' %' : __('ยังไม่ได้กรอกต้นทุนกำลังพล') }}</div></div>
+                            </div>
+                        </div>
+                    @endif
+
+                    @php $billingText = \App\Support\BillingCycleCatalog::summary($quotation->billing_cycle, $quotation->billing_day, $quotation->billing_condition); @endphp
+                    @if ($billingText !== '' || $quotation->event_start_date || $quotation->operational_notes)
+                        <div class="mkt-doc-section">
+                            <div class="row g-3">
+                                <div class="col-md-6"><div class="mkt-kv-label">{{ __('การวางบิล') }}</div><div class="mkt-kv-value">{{ $billingText ?: '-' }}</div></div>
+                                <div class="col-md-6"><div class="mkt-kv-label">{{ __('ช่วงจัดงาน') }}</div><div class="mkt-kv-value">
+                                    {{ $quotation->event_start_date ? btDate($quotation->event_start_date, 'd/m/Y') . ($quotation->event_end_date ? ' – ' . btDate($quotation->event_end_date, 'd/m/Y') : '') : '-' }}
+                                    @if ($quotation->is_annual_event) <span class="mkt-pill mkt-pill-info">{{ __('งานประจำปี') }}</span> @endif
+                                </div></div>
+                                @if ($quotation->operational_notes)
+                                    <div class="col-12"><div class="mkt-kv-label">{{ __('หมายเหตุการปฏิบัติงาน (ภายใน)') }}</div><div class="mkt-kv-value" style="white-space: pre-wrap;">{{ $quotation->operational_notes }}</div></div>
+                                @endif
+                            </div>
+                        </div>
+                    @endif
                 </div>
             </div>
         </div>
@@ -298,18 +375,18 @@
                                     {{ __('เอกสารถูกส่งกลับให้เจ้าหน้าที่การตลาดแก้ไข รอเจ้าหน้าที่การตลาดแก้ไขและส่งกลับมาตรวจสอบใหม่') }}
                                 </div>
                             @elseif (!$isReturnedStatus && $isMkMgr)
-                                <p class="small text-muted mb-1">{{ __('บัญชีของคุณมีสิทธิ์หัวหน้าฝ่ายการตลาด สามารถยืนยันตรวจสอบและส่งต่อผู้บริหารอนุมัติได้ทันที') }}</p>
+                                <p class="small text-muted mb-1">{{ $needsExecutive ? __('บัญชีของคุณมีสิทธิ์หัวหน้าฝ่ายการตลาด สามารถยืนยันตรวจสอบและส่งต่อผู้บริหารอนุมัติได้ทันที') : __('บัญชีของคุณมีสิทธิ์หัวหน้าฝ่ายการตลาด และยอดนี้อยู่ในวงเงิน อนุมัติจบได้ทันที') }}</p>
                                 <button type="button"
                                     class="btn btn-primary w-100"
                                     data-bs-toggle="modal"
                                     data-bs-target="#qtWorkflowActionModal"
                                     data-action="{{ route('marketing.workflow.quotation.submit-mk-manager', $quotation->id) }}"
-                                    data-title="{{ __('ยืนยันตรวจสอบและส่งผู้บริหารอนุมัติ') }}"
-                                    data-desc="{{ __('ระบบจะบันทึกผลการตรวจสอบของหัวหน้าฝ่ายการตลาดและส่งต่อใบเสนอราคาให้ผู้บริหารพิจารณาอนุมัติทันที') }}"
+                                    data-title="{{ $needsExecutive ? __('ยืนยันตรวจสอบและส่งผู้บริหารอนุมัติ') : __('ยืนยันอนุมัติใบเสนอราคา') }}"
+                                    data-desc="{{ $needsExecutive ? __('ระบบจะบันทึกผลการตรวจสอบของหัวหน้าฝ่ายการตลาดและส่งต่อใบเสนอราคาให้ผู้บริหารพิจารณาอนุมัติทันที') : __('ยอดไม่เกินวงเงิน ใบเสนอราคาจะอนุมัติทันทีโดยไม่ต้องส่งผู้บริหาร') }}"
                                     data-direct-exec="1"
-                                    data-confirm-label="{{ __('ยืนยันส่งผู้บริหารอนุมัติ') }}"
+                                    data-confirm-label="{{ $needsExecutive ? __('ยืนยันส่งผู้บริหารอนุมัติ') : __('ยืนยันอนุมัติ') }}"
                                     data-confirm-class="btn-primary">
-                                    <i class="ti ti-circle-check me-1"></i> {{ __('ยืนยันตรวจสอบและส่งผู้บริหารอนุมัติทันที') }}
+                                    <i class="ti ti-circle-check me-1"></i> {{ $needsExecutive ? __('ยืนยันตรวจสอบและส่งผู้บริหารอนุมัติทันที') : __('อนุมัติใบเสนอราคา (ภายในวงเงิน)') }}
                                 </button>
                             @else
                                 <p class="small text-muted mb-1">{{ __('ตรวจสอบรายละเอียดและอัตราค่าบริการเรียบร้อยแล้ว กดส่งให้หัวหน้าฝ่ายการตลาดตรวจสอบก่อนส่งผู้บริหาร') }}</p>
@@ -345,15 +422,15 @@
                                     data-bs-toggle="modal"
                                     data-bs-target="#qtWorkflowActionModal"
                                     data-action="{{ route('marketing.workflow.quotation.mk-manager-review', $quotation->id) }}"
-                                    data-title="{{ __('ยืนยันอนุมัติและส่งต่อผู้บริหาร') }}"
-                                    data-desc="{{ __('ยืนยันว่าใบเสนอราคาถูกต้องครบถ้วนและส่งต่อให้ผู้บริหารพิจารณาอนุมัติ') }}"
+                                    data-title="{{ $needsExecutive ? __('ยืนยันอนุมัติและส่งต่อผู้บริหาร') : __('ยืนยันอนุมัติใบเสนอราคา') }}"
+                                    data-desc="{{ $needsExecutive ? __('ยืนยันว่าใบเสนอราคาถูกต้องครบถ้วนและส่งต่อให้ผู้บริหารพิจารณาอนุมัติ') : __('ยอดไม่เกินวงเงิน ใบเสนอราคาจะอนุมัติทันทีโดยไม่ต้องส่งผู้บริหาร') }}"
                                     data-decision="approve"
                                     data-note-field="mk_manager_note"
                                     data-note-required="0"
                                     data-note-placeholder="{{ __('หมายเหตุเพิ่มเติม (ไม่บังคับ)') }}"
-                                    data-confirm-label="{{ __('อนุมัติและส่งต่อผู้บริหาร') }}"
+                                    data-confirm-label="{{ $needsExecutive ? __('อนุมัติและส่งต่อผู้บริหาร') : __('ยืนยันอนุมัติ') }}"
                                     data-confirm-class="btn-success">
-                                    <i class="ti ti-circle-check me-1"></i> {{ __('อนุมัติ — ส่งต่อผู้บริหารอนุมัติ') }}
+                                    <i class="ti ti-circle-check me-1"></i> {{ $needsExecutive ? __('อนุมัติ — ส่งต่อผู้บริหารอนุมัติ') : __('อนุมัติใบเสนอราคา (ภายในวงเงิน)') }}
                                 </button>
                                 <button type="button"
                                     class="btn btn-outline-danger w-100"
@@ -417,6 +494,12 @@
                                     {{ __('อยู่ระหว่างรอผู้บริหารพิจารณาอนุมัติ') }}
                                 </div>
                             @endif
+                        @endif
+
+                        @if ($appStatus === 'approved' && $isExec)
+                            <button type="button" class="btn btn-outline-primary w-100" data-bs-toggle="modal" data-bs-target="#qtDiscountModal">
+                                <i class="ti ti-discount-2 me-1"></i> {{ $quotation->resolved_discount_amount > 0 ? __('แก้ไขส่วนลด') : __('ให้ส่วนลด') }}
+                            </button>
                         @endif
 
                         {{-- State 3: Approved -> Record Customer Response & Create Contract (MK ONLY, NEVER CEO) --}}
@@ -491,11 +574,37 @@
                     </div>
                 </div>
 
+                @if ($revisionSnapshots->isNotEmpty())
+                    <div class="card mkt-card mb-3">
+                        <div class="card-header bg-light"><h6 class="mb-0 fw-bold">{{ __('ประวัติเอกสารฉบับที่อนุมัติเดิม') }}</h6></div>
+                        <ul class="list-group list-group-flush small">
+                            @foreach ($revisionSnapshots as $snapshot)
+                                <li class="list-group-item">
+                                    <div class="d-flex justify-content-between gap-2">
+                                        <span>{{ btDate($snapshot->acted_at, 'd/m/Y H:i') }} · {{ $snapshot->actor_name ?: '-' }}</span>
+                                        @if ($snapshot->snapshot_pdf_path && $showPrices)
+                                            <a href="{{ route('marketing.workflow.quotation.revision-pdf', [$quotation->id, $snapshot->id]) }}" target="_blank">{{ __('เปิดฉบับเดิม') }}</a>
+                                        @endif
+                                    </div>
+                                    <div class="text-muted">{{ $snapshot->reason }}</div>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
                 @include('marketing.partials.workflow-timeline', ['subjectType' => 'quotation', 'subjectId' => $quotation->id])
             </div>
         </div>
     </div>
     </div>
+
+    @if ($canEditRemarks)
+        @include('marketing.v24.partials.quotation-remarks-modal')
+    @endif
+    @if ($appStatus === 'approved' && $isExec)
+        @include('marketing.v24.partials.quotation-discount-modal')
+    @endif
 
     {{-- CMK-14: Bootstrap 5 Confirmation Modal for Quotation Workflow Actions --}}
     <div class="modal fade" id="qtWorkflowActionModal" tabindex="-1" aria-labelledby="qtWorkflowActionModalLabel" aria-hidden="true">
@@ -572,6 +681,7 @@
                     noteInput.name = noteField;
                     noteInput.disabled = false;
                     noteInput.required = noteRequired;
+                    noteInput.minLength = noteField === 'customer_rejection_reason' ? 5 : 0;
                     noteInput.value = '';
                     noteInput.placeholder = btn.getAttribute('data-note-placeholder') || '';
                     noteLabel.textContent = noteRequired ? '{{ __('หมายเหตุ / เหตุผล *') }}' : '{{ __('หมายเหตุเพิ่มเติม (ไม่บังคับ)') }}';

@@ -139,6 +139,17 @@
         var naturalHeight = measureQuotationPrintHeight(win);
         if (naturalHeight <= 0) return 1;
 
+        // ตารางอุปกรณ์ยาวจนต้องย่อเกินกว่าจะอ่านออก ให้ขึ้นหน้าถัดไปแทนการบีบลงหน้าเดียว
+        if (targetHeight / naturalHeight < 0.72) {
+            var flowStyle = win.document.createElement('style');
+            flowStyle.id = 'quotation-print-dynamic-scale';
+            flowStyle.textContent = '@media print { @page { size: A4 portrait; margin: 8mm 0 !important; }'
+                + ' html, body { height: auto !important; overflow: visible !important; }'
+                + ' .quotation-table thead { display: table-header-group; } .quotation-table tr, .quotation-signature-section { break-inside: avoid; } }';
+            win.document.head.appendChild(flowStyle);
+            return 1;
+        }
+
         var maxScale = quotationPrintMaxScale(naturalHeight, targetHeight);
         var scale = targetHeight / naturalHeight;
 

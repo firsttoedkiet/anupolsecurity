@@ -86,19 +86,6 @@
         else $('#branch_detail_wrap').hide();
         updateRatesCardTitle();
     });
-    $(document).on('click', '.equipment_remove', function() {
-        if ($('.equipment-row').length > 1) $(this).closest('.equipment-row').remove();
-        renumberEquipment();
-    });
-    $(document).on('click', '.equipment_clone', function() {
-        var row = $(this).closest('.card').find('.equipment-row').first().clone();
-        row.find('input').val('');
-        row.appendTo('.equipment-items');
-        renumberEquipment();
-    });
-    function renumberEquipment() {
-        $('.equipment-row').each(function(i) { $(this).find('.equipment-no').text(i + 1); });
-    }
     $(document).on('change', '#quotation_client_id', function() {
         var $opt = $(this).find('option:selected');
         var clientId = $opt.data('client-id');
@@ -109,6 +96,9 @@
             if (data.email) $('input[name="email"]').val(data.email);
             if (data.tax_id) $('input[name="tax_id"]').val(data.tax_id);
             if (data.contact_person) $('input[name="contact_person"]').val(data.contact_person);
+            if (data.billing_cycle) $('#billing_cycle').val(data.billing_cycle);
+            if (data.billing_day) $('#billing_day').val(data.billing_day);
+            if (data.billing_condition) $('#billing_condition').val(data.billing_condition);
         });
     });
 </script>
@@ -301,37 +291,21 @@
             </div>
         </div>
 
-        @php
-            $equipmentData = !empty($quotation->equipment_list) && is_array($quotation->equipment_list)
-                ? $quotation->equipment_list
-                : quotationEquipmentListDefault();
-        @endphp
-        <div class="card">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <h5 class="mb-0">{{ __('ราคาดังกล่าวข้างต้น รวมอุปกรณ์ ดังนี้') }}</h5>
-                <a href="javascript:void(0)" class="btn btn-sm btn-secondary equipment_clone"><i class="ti ti-plus"></i> {{ __('เพิ่มรายการ') }}</a>
-            </div>
-            <div class="card-body">
-                <div class="table-responsive">
-                    <table class="table table-bordered">
-                        <thead>
-                            <tr>
-                                <th style="width: 50px;">{{ __('ลำดับ') }}</th>
-                                <th>{{ __('รายการอุปกรณ์ประจำหน่วยงาน') }}</th>
-                                <th style="width: 180px;">{{ __('จำนวน') }}</th>
-                                <th style="width: 120px;">{{ __('หมายเหตุ') }}</th>
-                                <th width="50"></th>
-                            </tr>
-                        </thead>
-                        <tbody class="equipment-items">
-                            @foreach($equipmentData as $i => $eq)
-                            @include('quotation.partials.equipment-row', ['no' => $i + 1, 'item' => $eq['item'] ?? '', 'qty' => $eq['qty'] ?? '', 'remarks' => $eq['remarks'] ?? ''])
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
+        @include('quotation.partials.equipment-form-card', [
+            'rows' => $quotation->resolved_equipment_items->map(fn ($eq) => [
+                'item' => $eq->item_name,
+                'stock_item_id' => $eq->stock_item_id,
+                'type' => $eq->equipment_type,
+                'quantity' => $eq->quantity,
+                'unit' => $eq->unit,
+                'unit_price' => $eq->unit_price,
+                'remarks' => $eq->remarks,
+            ])->all(),
+            'stockItems' => $stockItems,
+            'showPriceOnPdf' => $quotation->show_equipment_price_on_pdf ?? true,
+        ])
+
+        @include('quotation.partials.billing-terms-fields', ['terms' => $quotation])
 
         <div class="card">
             <div class="card-body d-flex justify-content-end align-items-center gap-2 py-3">

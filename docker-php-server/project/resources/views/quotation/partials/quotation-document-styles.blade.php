@@ -175,6 +175,13 @@
     {{ $styleScope }} .quotation-table col.col-w-shift { width: 7%; }
     {{ $styleScope }} .quotation-table col.col-w-price { width: 13%; }
     {{ $styleScope }} .quotation-table col.col-w-month { width: 19%; }
+    {{ $styleScope }} .quotation-equipment-wrap { margin-top: 8px; }
+    {{ $styleScope }} .quotation-table col.quotation-eq-no { width: 6%; }
+    {{ $styleScope }} .quotation-table col.quotation-eq-type { width: 12%; }
+    {{ $styleScope }} .quotation-table col.quotation-eq-qty,
+    {{ $styleScope }} .quotation-table col.quotation-eq-unit { width: 8%; }
+    {{ $styleScope }} .quotation-table col.quotation-eq-money,
+    {{ $styleScope }} .quotation-table col.quotation-eq-remark { width: 12%; }
     {{ $styleScope }} .quotation-table th,
     {{ $styleScope }} .quotation-table td {
         border: 1.5px solid #000 !important;

@@ -13,6 +13,7 @@ Route::middleware(['auth', 'XSS', 'staff'])
 
         Route::prefix('reports')->name('reports.')->group(function (): void {
             Route::get('contract-billing', [MarketingReportController::class, 'contractBilling'])->name('contract-billing');
+            Route::get('annual-summary', [MarketingReportController::class, 'annualSummary'])->name('annual-summary');
             Route::get('expiring-contracts', [MarketingReportController::class, 'expiringContracts'])->name('expiring-contracts');
         });
     });

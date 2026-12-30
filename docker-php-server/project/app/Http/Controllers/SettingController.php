@@ -1093,6 +1093,12 @@ class SettingController extends Controller
             ->with('tab', 'warehouse_settings');
     }
 
+    public static function canManageQuotationApprovalSettings(?User $user): bool
+    {
+        return $user !== null
+            && ($user->can('manage general settings') || \App\Services\Marketing\MarketingWorkflowLogService::isExecutive($user));
+    }
+
     public function marketingData(Request $request)
     {
         $user = \Auth::user();
@@ -1102,6 +1108,7 @@ class SettingController extends Controller
                 !$user->can('manage general settings')
                 && !$user->can('manage marketing pipeline')
                 && !$user->can('manage marketing dashboard')
+                && !self::canManageQuotationApprovalSettings($user)
             )
         ) {
             return redirect()->back()->with('error', __('Permission Denied.'));
@@ -1109,17 +1116,53 @@ class SettingController extends Controller
 
         $validator = \Validator::make($request->all(), [
             'marketing_stale_deal_days' => 'required|integer|min:1|max:365',
+            'marketing_event_reminder_days' => 'nullable|integer|min:1|max:180',
+            'marketing_quotation_executive_threshold' => 'nullable|numeric|min:0|max:9999999999',
+            'quotation_complete_stamp_enabled' => 'nullable|boolean',
+            'quotation_complete_stamp_text' => 'nullable|string|max:60',
+            'quotation_complete_stamp_subtext' => 'nullable|string|max:60',
+            'quotation_complete_stamp_image' => 'nullable|file|mimes:png|max:2048',
+            'remove_quotation_complete_stamp_image' => 'nullable|boolean',
         ]);
 
         if ($validator->fails()) {
             return redirect()->back()->with('error', $validator->messages()->first())->with('tab', 'marketing_settings');
         }
 
-        \DB::insert(
-            'INSERT INTO settings (`value`, `name`, `parent_id`) VALUES (?, ?, ?)
-        ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)',
-            [(string) ((int) $request->marketing_stale_deal_days), 'marketing_stale_deal_days', parentId()]
-        );
+        $values = ['marketing_stale_deal_days' => (string) ((int) $request->marketing_stale_deal_days)];
+        if ($request->filled('marketing_event_reminder_days')) {
+            $values['marketing_event_reminder_days'] = (string) ((int) $request->marketing_event_reminder_days);
+        }
+        // วงเงินอนุมัติและตราประทับมีผลกับการอนุมัติเอกสาร จึงแก้ได้เฉพาะผู้บริหารหรือผู้ดูแลการตั้งค่า
+        if (self::canManageQuotationApprovalSettings($user)) {
+            if ($request->has('marketing_quotation_executive_threshold')) {
+                $values['marketing_quotation_executive_threshold'] = number_format((float) $request->marketing_quotation_executive_threshold, 2, '.', '');
+            }
+            foreach (['quotation_complete_stamp_enabled', 'quotation_complete_stamp_text', 'quotation_complete_stamp_subtext'] as $name) {
+                if ($request->has($name)) {
+                    $values[$name] = (string) $request->input($name);
+                }
+            }
+            $oldImage = (string) \DB::table('settings')->where('parent_id', parentId())->where('name', 'quotation_complete_stamp_image')->value('value');
+            if ($request->hasFile('quotation_complete_stamp_image')) {
+                $values['quotation_complete_stamp_image'] = $request->file('quotation_complete_stamp_image')->store('upload/stamps', 'public');
+            } elseif ($request->boolean('remove_quotation_complete_stamp_image')) {
+                $values['quotation_complete_stamp_image'] = '';
+            }
+            if (isset($values['quotation_complete_stamp_image']) && str_starts_with($oldImage, 'upload/stamps/')) {
+                \Storage::disk('public')->delete($oldImage);
+            }
+        } elseif ($request->hasAny(['marketing_quotation_executive_threshold', 'quotation_complete_stamp_enabled', 'quotation_complete_stamp_text'])) {
+            return redirect()->back()->with('error', __('เฉพาะผู้บริหารหรือผู้ดูแลการตั้งค่าเท่านั้นที่แก้วงเงินอนุมัติและตราประทับได้'))->with('tab', 'marketing_settings');
+        }
+
+        foreach ($values as $name => $value) {
+            \DB::insert(
+                'INSERT INTO settings (`value`, `name`, `parent_id`) VALUES (?, ?, ?)
+            ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)',
+                [$value, $name, parentId()]
+            );
+        }
 
         return redirect()->back()
             ->with('success', __('Marketing settings updated successfully.'))

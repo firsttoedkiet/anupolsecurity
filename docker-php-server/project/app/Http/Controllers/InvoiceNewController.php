@@ -127,7 +127,7 @@ class InvoiceNewController extends Controller
         $contracts = $contracts
             ->sortBy(function (SecurityEmploymentContract $contract) use ($focusId) {
                 $rank = (int) $contract->id === $focusId ? 0 : ($contract->awaiting_first_invoice ? 1 : 2);
-                $billingDay = $contract->client?->billing_day;
+                $billingDay = $contract->billingTerms()['day'];
 
                 return sprintf('%d-%03d-%s', $rank, $billingDay !== null ? (int) $billingDay : 999, (string) $contract->contract_no);
             })
@@ -254,6 +254,28 @@ class InvoiceNewController extends Controller
                     ];
                 }
 
+                $groups = [
+                    [
+                        'description' => 'ค่าบริการรักษาความปลอดภัยตามสัญญาเลขที่ ' . ($contract->contract_no ?: '-'),
+                        // หมายเหตุวางบิลที่ตกลงกันไว้ตั้งแต่ใบเสนอราคา
+                        'notes' => trim(strip_tags((string) $contract->invoice_note)) ?: null,
+                        'notes_extra' => null,
+                        'is_deduction' => false,
+                        'children' => $children,
+                    ],
+                ];
+                // ส่วนลดที่ผู้บริหารให้ไว้ในสัญญา รายการข้างบนเป็นราคาก่อนหักส่วนลด
+                $discount = $contract->items->isNotEmpty() ? round((float) $contract->discount_amount * $ratio, 2) : 0.0;
+                if ($discount > 0) {
+                    $groups[] = [
+                        'description' => 'ส่วนลดตามสัญญา',
+                        'notes' => null,
+                        'notes_extra' => null,
+                        'is_deduction' => true,
+                        'children' => [['description' => 'ส่วนลดค่าบริการ', 'quantity' => 1, 'unit_price' => $discount, 'notes' => null]],
+                    ];
+                }
+
                 $data = [
                     'client_id' => $clientUserId,
                     'client_location_id' => $contract->employer_client_location_id ? (int) $contract->employer_client_location_id : null,
@@ -268,15 +290,7 @@ class InvoiceNewController extends Controller
                     'vat_included' => $vatIncluded,
                     'period_start_date' => $periodStart,
                     'period_end_date' => $periodEnd,
-                    'groups' => [
-                        [
-                            'description' => 'ค่าบริการรักษาความปลอดภัยตามสัญญาเลขที่ ' . ($contract->contract_no ?: '-'),
-                            'notes' => null,
-                            'notes_extra' => null,
-                            'is_deduction' => false,
-                            'children' => $children,
-                        ],
-                    ],
+                    'groups' => $groups,
                 ];
 
                 $created[] = $this->service->create($data, $parentId);

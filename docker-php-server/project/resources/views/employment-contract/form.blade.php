@@ -272,6 +272,9 @@
                 <div class="col-md-4 form-group mb-3">
                     <label class="form-label">{{ __('รวมค่าบริการ (ก่อน VAT)') }}</label>
                     <input type="text" id="ec_subtotal_display" class="form-control bg-white" readonly value="0.00">
+                    @if ((float) ($contract->discount_amount ?? 0) > 0)
+                        <small class="text-success">{{ __('หักส่วนลดจากผู้บริหารแล้ว') }} <span id="ec_discount_display">0.00</span> {{ __('บาท') }}</small>
+                    @endif
                 </div>
                 <div class="col-md-4 form-group mb-3">
                     <label class="form-label d-flex align-items-center gap-2">
@@ -589,6 +592,12 @@
         $('.ec-ppm').each(function () {
             subtotal += parseFloat($(this).val()) || 0;
         });
+        // ส่วนลดจากผู้บริหารหักก่อนคำนวณภาษี ตัวเลขจริงคำนวณอีกครั้งที่เซิร์ฟเวอร์ตอนบันทึก
+        var discountType = @json((string) ($contract->discount_type ?? 'none'));
+        var discountValue = @json((float) ($contract->discount_value ?? 0));
+        var discount = discountType === 'percent' ? Math.round(subtotal * discountValue) / 100 : (discountType === 'fixed' ? Math.min(subtotal, discountValue) : 0);
+        $('#ec_discount_display').text(ecFormatNumber(discount));
+        subtotal = Math.round((subtotal - discount) * 100) / 100;
         var hasVat = $('#ec_vat_toggle').is(':checked');
         var vatRate = hasVat ? EC_VAT_RATE : 0;
         var vatAmt = Math.round(subtotal * (vatRate / 100) * 100) / 100;

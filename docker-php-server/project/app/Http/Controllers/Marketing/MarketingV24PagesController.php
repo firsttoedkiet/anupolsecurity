@@ -595,7 +595,7 @@ class MarketingV24PagesController extends Controller
         $parentId = (int) parentId();
         $quotation = Quotation::query()
             ->where('parent_id', $parentId)
-            ->with(['items', 'siteSurvey.patrolUser', 'executiveReviewer'])
+            ->with(['items', 'equipmentItems', 'siteSurvey.patrolUser', 'executiveReviewer', 'discountApprover'])
             ->findOrFail($id);
 
         $linkedContract = SecurityEmploymentContract::query()
@@ -608,6 +608,7 @@ class MarketingV24PagesController extends Controller
             'quotation' => $quotation,
             'linkedContract' => $linkedContract,
             'pendingResurvey' => $quotation->needs_resurvey ? $quotation->pendingResurvey() : null,
+            'revisionSnapshots' => app(\App\Services\Marketing\DocumentRevisionService::class)->quotationSnapshots($quotation),
         ]);
     }
 
@@ -652,6 +653,24 @@ class MarketingV24PagesController extends Controller
             ->where('action', 'manpower_internal_ready')
             ->exists();
 
+        $manpowerHandoffDone = $linkedPr || $manpowerInternalReady || \App\Models\MarketingWorkflowLog::query()
+            ->where('parent_id', $parentId)
+            ->where('subject_type', 'contract')
+            ->where('subject_id', $contract->id)
+            ->where('action', 'handoff_op_manpower')
+            ->exists();
+
+        $handoffDispatchedLog = \App\Models\MarketingWorkflowLog::query()
+            ->where('parent_id', $parentId)
+            ->where('subject_type', 'contract')
+            ->where('subject_id', $contract->id)
+            ->where('action', 'handoff_all_dispatched')
+            ->latest('id')
+            ->first();
+
+        $equipmentRowCount = $linkedEqu ? 0 : count(app(\App\Services\Marketing\SurveyEquipmentRows::class)
+            ->forContract($contract->quotation, $linkedSurvey, []));
+
         return view('marketing.v24.contract-show', [
             'contract' => $contract,
             'linkedSurvey' => $linkedSurvey,
@@ -660,6 +679,10 @@ class MarketingV24PagesController extends Controller
             'billingHandoffDone' => $billingHandoffDone,
             'billingInvoice' => $contract->latestInvoice(),
             'manpowerInternalReady' => $manpowerInternalReady,
+            'manpowerHandoffDone' => $manpowerHandoffDone,
+            'allHandoffDispatched' => $billingHandoffDone && $manpowerHandoffDone && ($linkedEqu || $equipmentRowCount === 0),
+            'handoffDispatchedLog' => $handoffDispatchedLog,
+            'equipmentRowCount' => $equipmentRowCount,
         ]);
     }
 
@@ -725,7 +748,7 @@ class MarketingV24PagesController extends Controller
         })->values();
 
         $linkedSurvey = $contract->quotation?->siteSurvey;
-        $prefilledRows = $this->buildPrefilledEquipmentRows($linkedEqu, $linkedSurvey, $stockItems);
+        $prefilledRows = $this->buildPrefilledEquipmentRows($linkedEqu, $contract->quotation, $linkedSurvey, $stockItems);
 
         return view('marketing.v24.contract-work-equipment', [
             'contract' => $contract,
@@ -739,14 +762,14 @@ class MarketingV24PagesController extends Controller
     }
 
     /**
-     * แถวของใบเบิกในหน้าสัญญา: ใช้ใบเบิกที่มีอยู่ก่อน ถ้ายังไม่มีดึงจากใบสำรวจหน้างาน
-     * ร่างที่การตลาดส่งมาจะแสดงของในใบสำรวจที่ยังจับคู่กับคลังไม่ได้ด้วย ให้ฝ่ายปฏิบัติการเลือกเอง
+     * แถวของใบเบิกในหน้าสัญญา: ใช้ใบเบิกที่มีอยู่ก่อน ถ้ายังไม่มีดึงจากใบเสนอราคาหรือใบสำรวจหน้างาน
+     * ร่างที่การตลาดส่งมาจะแสดงของที่ยังจับคู่กับคลังไม่ได้ด้วย ให้ฝ่ายปฏิบัติการเลือกเอง
      */
-    private function buildPrefilledEquipmentRows(?StockRequisition $linkedEqu, ?SiteSurveyInfo $survey, $stockItems): array
+    private function buildPrefilledEquipmentRows(?StockRequisition $linkedEqu, ?Quotation $quotation, ?SiteSurveyInfo $survey, $stockItems): array
     {
-        $fromSurvey = app(\App\Services\Marketing\SurveyEquipmentRows::class)->for($survey, $stockItems);
+        $fromDocuments = app(\App\Services\Marketing\SurveyEquipmentRows::class)->forContract($quotation, $survey, $stockItems);
         if (!$linkedEqu || ($linkedEqu->isContractDraft() && $linkedEqu->items->isEmpty())) {
-            return $fromSurvey;
+            return $fromDocuments;
         }
 
         $rows = $linkedEqu->items->map(fn ($ei) => [
@@ -757,7 +780,7 @@ class MarketingV24PagesController extends Controller
         ])->values()->all();
 
         return $linkedEqu->isContractDraft()
-            ? array_merge($rows, array_values(array_filter($fromSurvey, fn ($row) => empty($row['stock_item_id']))))
+            ? array_merge($rows, array_values(array_filter($fromDocuments, fn ($row) => empty($row['stock_item_id']))))
             : $rows;
     }
 }

@@ -163,15 +163,16 @@
                                                     ? in_array($contract->id, old('contract_ids'))
                                                     : ((int) $contract->id === $focusId && !$lastInvoice);
                                                 $baseSubtotal = (float) $contract->subtotal_amount;
-                                                if ($baseSubtotal <= 0) {
+                                                if ($baseSubtotal <= 0 && (float) $contract->discount_amount <= 0) {
                                                     $baseSubtotal = (float) $contract->items->sum('price_per_month');
                                                 }
-                                                if ($baseSubtotal <= 0) {
+                                                if ($baseSubtotal <= 0 && (float) $contract->discount_amount <= 0) {
                                                     $baseSubtotal = (float) $contract->head_team_monthly_fee + (float) $contract->guard_team_monthly_fee;
                                                 }
                                                 $clientName = $contract->employer_company_name ?: ($contract->client?->users?->name ?? '-');
                                                 $siteName = $contract->employerClientLocation?->site_name ?? '';
-                                                $billingDay = $contract->client?->billing_day;
+                                                $billingTerms = $contract->billingTerms();
+                                                $billingDay = $billingTerms['day'];
                                                 $oldConfirmed = old('confirmed_headcount.' . $contract->id, $contractHeadcount);
                                             @endphp
                                             <tr class="batch-contract-row"
@@ -202,9 +203,18 @@
                                                     @if($siteName !== '')
                                                         <small class="text-muted">{{ __('หน่วยงาน') }}: {{ $siteName }}</small>
                                                     @endif
+                                                    @if ($billingTerms['condition'])
+                                                        <div class="small text-muted">{{ __('เงื่อนไขวางบิล') }}: {{ $billingTerms['condition'] }}</div>
+                                                    @endif
+                                                    @if ((float) $contract->discount_amount > 0)
+                                                        <div class="small text-success">{{ __('หักส่วนลดตามสัญญาแล้ว') }} {{ number_format((float) $contract->discount_amount, 2) }}</div>
+                                                    @endif
                                                 </td>
                                                 <td class="text-center mkt-num">
                                                     {{ $billingDay ? (__('วันที่') . ' ' . $billingDay) : '-' }}
+                                                    @if ($billingTerms['cycle'])
+                                                        <div class="small text-muted">{{ \App\Support\BillingCycleCatalog::label($billingTerms['cycle']) }}</div>
+                                                    @endif
                                                 </td>
                                                 <td class="text-end mkt-num">{{ number_format($baseSubtotal, 2) }}</td>
                                                 <td class="text-center mkt-num">

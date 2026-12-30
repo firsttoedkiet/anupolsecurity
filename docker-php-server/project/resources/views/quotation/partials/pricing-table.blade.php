@@ -55,10 +55,24 @@
                 <td class="quotation-cell-money"></td>
                 <td class="fw-bold text-end quotation-cell-money">{{ number_format($subTotal, 2) }}</td>
             </tr>
+            @if($quotation->resolved_discount_amount > 0)
+            <tr class="quotation-summary-row">
+                <td colspan="3"></td>
+                <td colspan="3" class="text-end fw-bold quotation-summary-label">{{ __('ส่วนลด') }}{{ $quotation->discount_type === 'percent' ? ' ' . rtrim(rtrim(number_format((float) $quotation->discount_value, 2), '0'), '.') . '%' : '' }}</td>
+                <td class="quotation-cell-money"></td>
+                <td class="text-end fw-bold quotation-cell-money">-{{ number_format($quotation->resolved_discount_amount, 2) }}</td>
+            </tr>
+            <tr class="quotation-summary-row">
+                <td colspan="3"></td>
+                <td colspan="3" class="text-end fw-bold quotation-summary-label">{{ __('ยอดหลังหักส่วนลด') }}</td>
+                <td class="quotation-cell-money"></td>
+                <td class="text-end fw-bold quotation-cell-money">{{ number_format($quotation->net_subtotal, 2) }}</td>
+            </tr>
+            @endif
             @if($quotation->vat_included ?? true)
             <tr class="quotation-summary-row">
                 <td colspan="3"></td>
-                <td colspan="3" class="text-end fw-bold quotation-summary-label">{{ __('VAT') }} {{ number_format((float) config('vat.rate', 0.07) * 100, 0) }}%</td>
+                <td colspan="3" class="text-end fw-bold quotation-summary-label">{{ __('VAT') }} {{ $quotation->vat_percent_label }}</td>
                 <td class="quotation-cell-money"></td>
                 <td class="text-end fw-bold quotation-cell-money">{{ number_format($quotation->vat_amount, 2) }}</td>
             </tr>

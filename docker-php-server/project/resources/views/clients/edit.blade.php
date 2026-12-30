@@ -78,13 +78,7 @@
                             </div>
                             <div class="form-group col-md-4 col-lg-4">
                                 {{ Form::label('billing_cycle', __('รอบการวางบิล'), ['class' => 'form-label']) }}
-                                {!! Form::select('billing_cycle', [
-                                    '' => __('Select Billing Cycle'),
-                                    'monthly' => __('รายเดือน'),
-                                    'biweekly' => __('ทุก 2 สัปดาห์'),
-                                    'quarterly' => __('รายไตรมาส'),
-                                    'yearly' => __('รายปี'),
-                                ], old('billing_cycle', optional($client->clients)->billing_cycle), ['class' => 'form-control basic-select hidesearch']) !!}
+                                {!! Form::select('billing_cycle', ['' => __('Select Billing Cycle')] + \App\Support\BillingCycleCatalog::options(), old('billing_cycle', optional($client->clients)->billing_cycle), ['class' => 'form-control basic-select hidesearch']) !!}
                             </div>
                             <div class="form-group col-md-4 col-lg-4">
                                 {{ Form::label('billing_condition', __('เงื่อนไขการวางบิล'), ['class' => 'form-label']) }}

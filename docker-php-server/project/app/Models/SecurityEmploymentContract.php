@@ -43,6 +43,11 @@ class SecurityEmploymentContract extends Model
         'head_team_monthly_fee',
         'guard_count',
         'guard_team_monthly_fee',
+        'subtotal_before_discount',
+        'discount_type',
+        'discount_value',
+        'discount_amount',
+        'discount_reason',
         'subtotal_amount',
         'vat_rate',
         'vat_amount',
@@ -64,6 +69,12 @@ class SecurityEmploymentContract extends Model
         'updated_by',
         'invoice_new_id',
         'invoice_note',
+        'billing_cycle',
+        'billing_day',
+        'billing_condition',
+        'operational_notes',
+        'event_start_date',
+        'event_end_date',
         'employer_signature',
         'contractor_signature',
         'employer_witness_signature',
@@ -89,7 +100,13 @@ class SecurityEmploymentContract extends Model
         'is_master_copy' => 'boolean',
         'head_team_monthly_fee' => 'decimal:2',
         'guard_team_monthly_fee' => 'decimal:2',
+        'subtotal_before_discount' => 'decimal:2',
+        'discount_value' => 'decimal:2',
+        'discount_amount' => 'decimal:2',
         'subtotal_amount' => 'decimal:2',
+        'billing_day' => 'integer',
+        'event_start_date' => 'date',
+        'event_end_date' => 'date',
         'vat_rate' => 'decimal:2',
         'vat_amount' => 'decimal:2',
         'total_amount' => 'decimal:2',
@@ -309,10 +326,47 @@ class SecurityEmploymentContract extends Model
         if ($sub == 0) {
             $sub = (float) $this->head_team_monthly_fee + (float) $this->guard_team_monthly_fee;
         }
-        $this->subtotal_amount = round($sub, 2);
+        // ส่วนลดจากผู้บริหารต้องอยู่ต่อเมื่อแก้รายการในร่างสัญญา
+        $this->discount_amount = Quotation::calculateDiscount(round($sub, 2), (string) $this->discount_type, (float) $this->discount_value);
+        $this->subtotal_before_discount = (float) $this->discount_amount > 0 ? round($sub, 2) : null;
+        $this->subtotal_amount = round($sub - (float) $this->discount_amount, 2);
         $rate = (float) $this->vat_rate;
         $this->vat_amount = round($this->subtotal_amount * ($rate / 100), 2);
         $this->total_amount = round($this->subtotal_amount + $this->vat_amount, 2);
+    }
+
+    /** คัดลอกราคาและส่วนลดจากใบเสนอราคา ใช้ตอนสร้างสัญญาและตอนผู้บริหารแก้ส่วนลดขณะสัญญายังเป็นร่าง */
+    public function applyQuotationPricing(Quotation $quotation): void
+    {
+        $discount = $quotation->resolved_discount_amount;
+        $this->subtotal_before_discount = $discount > 0 ? round((float) $quotation->total_amount, 2) : null;
+        $this->discount_type = $discount > 0 ? $quotation->discount_type : 'none';
+        $this->discount_value = $discount > 0 ? $quotation->discount_value : 0;
+        $this->discount_amount = $discount;
+        $this->discount_reason = $discount > 0 ? $quotation->discount_reason : null;
+        $this->subtotal_amount = $quotation->net_subtotal;
+        $this->vat_rate = $quotation->vat_included ? round($quotation->effective_vat_rate * 100, 2) : 0;
+        $this->vat_amount = $quotation->vat_amount;
+        $this->total_amount = $quotation->grand_total;
+        $this->total_amount_thai = bahtText($quotation->grand_total, true);
+    }
+
+    /** รอบวางบิลที่ใช้จริง: ตามสัญญาก่อน ถ้าสัญญาไม่ได้ระบุใช้ของลูกค้า */
+    public function billingTerms(): array
+    {
+        $own = $this->billing_cycle || $this->billing_day || $this->billing_condition;
+        $source = $own ? $this : $this->client;
+
+        return [
+            'cycle' => $source?->billing_cycle,
+            'day' => $source?->billing_day,
+            'condition' => $source?->billing_condition,
+        ];
+    }
+
+    public function billingTermsText(): string
+    {
+        return \App\Support\BillingCycleCatalog::summary(...array_values($this->billingTerms()));
     }
 
     public static function generateContractNo(int $parentId): string

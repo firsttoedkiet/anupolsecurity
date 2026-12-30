@@ -1289,6 +1289,7 @@
                             'marketing.v24.contract.work.billing',
                             'marketing.reports.contract-billing',
                             'marketing.reports.expiring-contracts',
+                            'marketing.reports.annual-summary',
                             'marketing.wage-rates.index', 'marketing.wage-rates.create', 'marketing.wage-rates.edit',
                             'marketing.addendums.index', 'marketing.addendums.create', 'marketing.addendums.show',
                             'invoice-new.batch-create',
@@ -1371,6 +1372,11 @@
                                 @if ($canShowMkExpiringReport)
                                     <li class="pc-item {{ ($routeName ?? '') === 'marketing.reports.expiring-contracts' ? 'active' : '' }}">
                                         <a class="pc-link" href="{{ route('marketing.reports.expiring-contracts') }}">{{ __('รายงานสัญญาใกล้หมดอายุ') }}</a>
+                                    </li>
+                                @endif
+                                @if ($canShowMkExpiringReport)
+                                    <li class="pc-item {{ ($routeName ?? '') === 'marketing.reports.annual-summary' ? 'active' : '' }}">
+                                        <a class="pc-link" href="{{ route('marketing.reports.annual-summary') }}">{{ __('รายงานสรุปการตลาดประจำปี') }}</a>
                                     </li>
                                 @endif
                                 @if ($canShowMkHandover)

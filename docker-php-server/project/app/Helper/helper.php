@@ -129,6 +129,10 @@ if (!function_exists('settingsKeys')) {
 
             'contract' => '',
             'marketing_stale_deal_days' => (int) config('marketing.stale_deal_days', 14),
+            'quotation_complete_stamp_enabled' => '1',
+            'quotation_complete_stamp_text' => 'เอกสารฉบับสมบูรณ์',
+            'quotation_complete_stamp_subtext' => 'APPROVED / FINAL',
+            'quotation_complete_stamp_image' => '',
 
             'rate_fine' => '0',
             'rate_hourly' => '0',
@@ -438,6 +442,46 @@ if (!function_exists('marketingStaleDealDays')) {
         $days = is_numeric($raw) ? (int) $raw : $default;
 
         return ($days >= 1 && $days <= 365) ? $days : $default;
+    }
+}
+
+if (!function_exists('marketingSettingValue')) {
+    /** ค่าตั้งค่าการตลาดของบริษัท ถ้าบริษัทยังไม่ได้ตั้งใช้ค่ากลางของ parent 1 */
+    function marketingSettingValue(string $name, ?int $parentId = null): ?string
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('settings')) {
+            return null;
+        }
+
+        $resolvedParentId = $parentId ?? (\Auth::check() ? (int) parentId() : 1);
+        foreach (array_unique([$resolvedParentId, 1]) as $id) {
+            $value = DB::table('settings')->where('name', $name)->where('parent_id', $id)->value('value');
+            if ($value !== null && $value !== '') {
+                return (string) $value;
+            }
+        }
+
+        return null;
+    }
+}
+
+if (!function_exists('marketingQuotationExecutiveThreshold')) {
+    /** วงเงินใบเสนอราคาที่หัวหน้าฝ่ายการตลาดอนุมัติจบได้ 0 = ส่งผู้บริหารทุกใบ */
+    function marketingQuotationExecutiveThreshold(?int $parentId = null): float
+    {
+        $raw = marketingSettingValue('marketing_quotation_executive_threshold', $parentId);
+
+        return max(0.0, is_numeric($raw) ? (float) $raw : (float) config('marketing.quotation_executive_threshold', 0));
+    }
+}
+
+if (!function_exists('marketingEventReminderDays')) {
+    function marketingEventReminderDays(?int $parentId = null): int
+    {
+        $raw = marketingSettingValue('marketing_event_reminder_days', $parentId);
+        $days = is_numeric($raw) ? (int) $raw : (int) config('marketing.event_reminder_days', 30);
+
+        return ($days >= 1 && $days <= 180) ? $days : 30;
     }
 }
 
@@ -1503,9 +1547,10 @@ if (!function_exists('quotationFooterNotes')) {
             $notes[$i] = $fromSettings !== '' ? $fromSettings : $defaults[$i];
 
             if ($quotation !== null) {
-                $fromQuotation = trim((string) ($quotation->{'footer_note_' . $i} ?? ''));
-                if ($fromQuotation !== '') {
-                    $notes[$i] = $fromQuotation;
+                // null = ยังไม่เคยแก้ ใช้ค่าเริ่มต้นบริษัท ส่วนข้อความว่าง = ตั้งใจล้างข้อนี้ไม่ให้แสดง
+                $fromQuotation = $quotation->{'footer_note_' . $i};
+                if ($fromQuotation !== null) {
+                    $notes[$i] = trim((string) $fromQuotation);
                 }
             }
         }

@@ -89,11 +89,14 @@
                 </div>
                 @endif
 
+                @include('quotation.partials.complete-stamp', ['quotation' => $quotation, 'settings' => $settings])
                 <h5 class="text-center fw-bold doc-title">{{ __('Quotation') }}</h5>
 
                 @include('quotation.partials.customer-info-block', ['quotation' => $quotation])
 
                 @include('quotation.partials.pricing-table', ['quotation' => $quotation])
+
+                @include('quotation.partials.equipment-table', ['quotation' => $quotation, 'showInternalCost' => auth()->user()->canViewDocumentPrices()])
 
                 @php
                     // TOR SYS-05: ตัวชี้วัดภายใน — ต้นทุน/กำไร ไม่แสดงบนเอกสารที่ลูกค้าเห็น (d-print-none)

@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Marketing;
 
+use App\Exports\MarketingAnnualSummaryExport;
 use App\Exports\MarketingContractBillingExport;
 use App\Exports\MarketingExpiringContractsExport;
 use App\Http\Controllers\Controller;
+use App\Models\Quotation;
 use App\Services\ThaiPdfService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -445,6 +447,116 @@ class MarketingReportController extends Controller
         }
 
         return (int) ($user->parent_id ?: $user->id);
+    }
+
+    /** ข้อ #20: สรุปลูกค้าที่ทำสัญญาสำเร็จและไม่สำเร็จประจำปี */
+    public function annualSummary(Request $request): View
+    {
+        $user = Auth::user();
+        $this->authorizeReport($user);
+
+        return view('marketing.reports.annual-summary', $this->buildAnnualSummaryData($this->resolveParentId($user), $request) + [
+            'showValues' => $user->canViewDocumentPrices(),
+        ]);
+    }
+
+    public function exportAnnualSummaryExcel(Request $request): Response
+    {
+        $user = Auth::user();
+        $this->authorizeReport($user);
+        abort_unless($user->canViewDocumentPrices(), 403, __('Permission denied.'));
+
+        $data = $this->buildAnnualSummaryData($this->resolveParentId($user), $request);
+        $binary = Excel::raw(new MarketingAnnualSummaryExport($data['monthly'], $data['rows']), ExcelFormat::XLSX);
+
+        return response($binary, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="marketing-annual-summary-' . ($data['filters']['year'] + 543) . '.xlsx"',
+            'Cache-Control' => 'max-age=0',
+        ]);
+    }
+
+    /**
+     * @return array{filters: array<string, mixed>, years: list<int>, monthNames: array<int, string>, rows: Collection, monthly: Collection}
+     */
+    private function buildAnnualSummaryData(int $parentId, Request $request): array
+    {
+        $year = (int) $request->query('year', Carbon::now()->year);
+        // รับได้ทั้ง พ.ศ. และ ค.ศ.
+        $year = $year > 2400 ? $year - 543 : $year;
+        if ($year < 2000 || $year > 2100) {
+            $year = Carbon::now()->year;
+        }
+        $month = (int) $request->query('quote_month', 0);
+        $outcome = (string) $request->query('outcome', '');
+        $filters = [
+            'year' => $year,
+            'quote_month' => $month >= 1 && $month <= 12 ? $month : null,
+            'outcome' => array_key_exists($outcome, Quotation::outcomeLabels()) ? $outcome : null,
+            'annual_only' => $request->boolean('annual_only'),
+        ];
+        $monthNames = [1 => 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+        $quoteDate = 'COALESCE(quotation_date, DATE(created_at))';
+        $reminderDays = marketingEventReminderDays($parentId);
+
+        $rows = Quotation::query()
+            ->where('parent_id', $parentId)
+            ->with(['items', 'latestContract', 'sourceLead'])
+            ->whereRaw("YEAR($quoteDate) = ?", [$year])
+            ->when($filters['quote_month'], fn ($query, $value) => $query->whereRaw("MONTH($quoteDate) = ?", [$value]))
+            ->when($filters['annual_only'], fn ($query) => $query->where('is_annual_event', true))
+            ->orderByRaw($quoteDate)
+            ->orderBy('id')
+            ->get()
+            ->map(function (Quotation $quotation) use ($monthNames, $reminderDays) {
+                $date = Carbon::parse($quotation->quotation_date ?: $quotation->created_at);
+                $outcome = $quotation->outcome();
+
+                return [
+                    'id' => $quotation->id,
+                    'number' => (string) $quotation->quotation_prefix_id,
+                    'customer' => $quotation->customer_name ?: '-',
+                    'contact' => (string) $quotation->contact_person,
+                    'month' => $date->month,
+                    'month_label' => $monthNames[$date->month],
+                    'date_label' => btDate($date, 'd/m/Y'),
+                    'event_label' => $quotation->eventPeriodText(),
+                    'outcome' => $outcome,
+                    'outcome_label' => Quotation::outcomeLabels()[$outcome],
+                    'contract_no' => (string) $quotation->latestContract?->contract_no,
+                    'value' => (float) $quotation->grand_total,
+                    'reason' => $outcome === 'lost' ? (string) ($quotation->customer_rejection_reason ?: $quotation->sourceLead?->lost_reason) : '',
+                    'reminder_label' => ($next = $quotation->nextEventAnniversary(Carbon::today())) ? btDate($next->subDays($reminderDays), 'd/m/Y') : '',
+                ];
+            })
+            ->when($filters['outcome'], fn ($items, $value) => $items->where('outcome', $value))
+            ->values();
+
+        $summarize = function (string $label, Collection $items): array {
+            $won = $items->where('outcome', 'won');
+            $lost = $items->where('outcome', 'lost');
+            $closed = $won->count() + $lost->count();
+
+            return [
+                'label' => $label,
+                'total' => $items->count(),
+                'won' => $won->count(),
+                'lost' => $lost->count(),
+                'in_progress' => $items->count() - $closed,
+                'win_rate' => $closed > 0 ? round($won->count() / $closed * 100, 1) : 0.0,
+                'won_value' => round($won->sum('value'), 2),
+                'lost_value' => round($lost->sum('value'), 2),
+            ];
+        };
+        $monthly = collect($monthNames)
+            ->map(fn (string $name, int $number) => $summarize($name, $rows->where('month', $number)))
+            ->push($summarize(__('รวมทั้งปี'), $rows))
+            ->values();
+
+        $firstYear = (int) (Quotation::query()->where('parent_id', $parentId)->selectRaw("MIN(YEAR($quoteDate)) as y")->value('y') ?: $year);
+        $years = range(max($year, (int) Carbon::now()->year), max(2000, min($firstYear, $year)));
+
+        return compact('filters', 'years', 'monthNames', 'rows', 'monthly');
     }
 
     private function authorizeReport($user): void

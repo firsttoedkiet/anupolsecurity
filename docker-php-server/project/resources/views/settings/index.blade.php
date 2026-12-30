@@ -248,7 +248,7 @@
                                         </a>
                                     </li>
                                 @endcan
-                                @if (Gate::check('manage general settings') || Gate::check('manage marketing pipeline') || Gate::check('manage marketing dashboard'))
+                                @if (Gate::check('manage general settings') || Gate::check('manage marketing pipeline') || Gate::check('manage marketing dashboard') || \App\Http\Controllers\SettingController::canManageQuotationApprovalSettings(auth()->user()))
                                     <li class="nav-item">
                                         <a class="nav-link {{ !empty($activeTab) && $activeTab == 'marketing_settings' ? ' active ' : '' }}"
                                             id="profile-tab-marketing" data-bs-toggle="tab" href="#marketing_settings" role="tab"
@@ -1155,14 +1155,14 @@
                                         {{ Form::close() }}
                                     </div>
                                 @endcan
-                                @if (Gate::check('manage general settings') || Gate::check('manage marketing pipeline') || Gate::check('manage marketing dashboard'))
+                                @if (Gate::check('manage general settings') || Gate::check('manage marketing pipeline') || Gate::check('manage marketing dashboard') || \App\Http\Controllers\SettingController::canManageQuotationApprovalSettings(auth()->user()))
                                     <div class="tab-pane mkt-page {{ !empty($activeTab) && $activeTab == 'marketing_settings' ? ' active show ' : '' }}"
                                         id="marketing_settings" role="tabpanel" aria-labelledby="profile-tab-marketing">
                                         <div class="border-bottom pb-3 mb-4">
                                             <h5 class="mb-1">{{ __('Marketing Settings') }}</h5>
                                             <p class="text-muted small mb-0">{{ __('กำหนดเกณฑ์แจ้งเตือนลูกค้าเป้าหมายที่ไม่มีความเคลื่อนไหว และการแจ้งเตือนประจำวัน') }}</p>
                                         </div>
-                                        {{ Form::model($settings, ['route' => ['setting.marketing'], 'method' => 'post']) }}
+                                        {{ Form::model($settings, ['route' => ['setting.marketing'], 'method' => 'post', 'files' => true]) }}
                                         <div class="row g-4 align-items-start">
                                             <div class="form-group col-md-6 mb-0">
                                                 {{ Form::label('marketing_stale_deal_days', __('Inactive Lead Alert Threshold (Days)'), ['class' => 'form-label fw-semibold']) }}
@@ -1183,6 +1183,52 @@
                                                 </div>
                                             </div>
                                         </div>
+                                        <div class="row g-4 mt-1">
+                                            <div class="form-group col-md-6 mb-0">
+                                                {{ Form::label('marketing_event_reminder_days', __('เตือนก่อนครบรอบช่วงจัดงานของลูกค้าเดิม (วัน)'), ['class' => 'form-label fw-semibold']) }}
+                                                {{ Form::number('marketing_event_reminder_days', marketingEventReminderDays(), ['class' => 'form-control mb-2', 'min' => 1, 'max' => 180, 'required' => 'required']) }}
+                                                <small class="text-muted d-block">{{ __('เตือนทั้งลูกค้าที่ทำสัญญาสำเร็จและไม่สำเร็จ ปีละครั้งต่อใบเสนอราคา') }}</small>
+                                            </div>
+                                        </div>
+                                        @if (\App\Http\Controllers\SettingController::canManageQuotationApprovalSettings(auth()->user()))
+                                            <div class="border-top pt-3 mt-4">
+                                                <h6 class="fw-bold">{{ __('วงเงินอนุมัติใบเสนอราคา') }}</h6>
+                                                <div class="form-group col-md-6 mb-0">
+                                                    {{ Form::label('marketing_quotation_executive_threshold', __('ยอดรวมสุทธิที่หัวหน้าฝ่ายการตลาดอนุมัติจบได้ (บาท)'), ['class' => 'form-label fw-semibold']) }}
+                                                    {{ Form::number('marketing_quotation_executive_threshold', number_format(marketingQuotationExecutiveThreshold(), 2, '.', ''), ['data-money-input' => '', 'class' => 'form-control mb-2', 'min' => 0, 'max' => 9999999999, 'step' => '0.01']) }}
+                                                    <small class="text-muted d-block">{{ __('ยอดที่เกินจำนวนนี้ส่งผู้บริหารอนุมัติ ใส่ 0 เพื่อส่งผู้บริหารทุกใบ') }}</small>
+                                                </div>
+                                            </div>
+                                            <div class="border-top pt-3 mt-4">
+                                                <h6 class="fw-bold">{{ __('ตราประทับใบเสนอราคาฉบับสมบูรณ์') }}</h6>
+                                                <div class="form-check form-switch mb-3">
+                                                    <input type="hidden" name="quotation_complete_stamp_enabled" value="0">
+                                                    <input type="checkbox" class="form-check-input" id="quotation_complete_stamp_enabled" name="quotation_complete_stamp_enabled" value="1" @checked($settings['quotation_complete_stamp_enabled'] !== '0')>
+                                                    <label class="form-check-label" for="quotation_complete_stamp_enabled">{{ __('แสดงตราประทับเมื่ออนุมัติครบแล้ว') }}</label>
+                                                </div>
+                                                <div class="row g-3">
+                                                    <div class="form-group col-md-4 mb-0">
+                                                        {{ Form::label('quotation_complete_stamp_text', __('ข้อความตราประทับ'), ['class' => 'form-label']) }}
+                                                        {{ Form::text('quotation_complete_stamp_text', $settings['quotation_complete_stamp_text'], ['class' => 'form-control', 'maxlength' => 60]) }}
+                                                    </div>
+                                                    <div class="form-group col-md-4 mb-0">
+                                                        {{ Form::label('quotation_complete_stamp_subtext', __('ข้อความบรรทัดที่สอง'), ['class' => 'form-label']) }}
+                                                        {{ Form::text('quotation_complete_stamp_subtext', $settings['quotation_complete_stamp_subtext'], ['class' => 'form-control', 'maxlength' => 60]) }}
+                                                    </div>
+                                                    <div class="form-group col-md-4 mb-0">
+                                                        {{ Form::label('quotation_complete_stamp_image', __('รูปตราประทับ (PNG ไม่เกิน 2 MB)'), ['class' => 'form-label']) }}
+                                                        {{ Form::file('quotation_complete_stamp_image', ['class' => 'form-control', 'accept' => 'image/png']) }}
+                                                        @if (!empty($settings['quotation_complete_stamp_image']))
+                                                            <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($settings['quotation_complete_stamp_image']) }}" alt="{{ __('รูปตราประทับปัจจุบัน') }}" class="mt-2 border rounded p-1" style="max-height: 70px;">
+                                                            <div class="form-check mt-1">
+                                                                <input type="checkbox" class="form-check-input" id="remove_stamp" name="remove_quotation_complete_stamp_image" value="1">
+                                                                <label class="form-check-label" for="remove_stamp">{{ __('ลบรูปและใช้ตราแบบข้อความ') }}</label>
+                                                            </div>
+                                                        @endif
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        @endif
                                         <div class="row mt-4 pt-3 border-top">
                                             <div class="col-12 text-end">
                                                 {{ Form::submit(__('Save'), ['class' => 'btn btn-secondary btn-rounded']) }}

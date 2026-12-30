@@ -71,6 +71,13 @@ Route::middleware(['auth', 'XSS', 'staff'])->prefix('marketing/workflow')->name(
         ->name('quotation.executive-review');
     Route::post('quotation/{id}/customer-response', [MarketingWorkflowController::class, 'quotationCustomerResponse'])
         ->name('quotation.customer-response');
+    Route::patch('quotation/{id}/remarks', [MarketingWorkflowController::class, 'updateQuotationRemarks'])
+        ->name('quotation.remarks');
+    Route::get('quotation/{id}/revisions/{revision}/pdf', [MarketingWorkflowController::class, 'quotationRevisionPdf'])
+        ->whereNumber('id')->whereNumber('revision')
+        ->name('quotation.revision-pdf');
+    Route::post('quotation/{id}/executive-discount', [MarketingWorkflowController::class, 'applyExecutiveDiscount'])
+        ->name('quotation.executive-discount');
     Route::post('quotation/{id}/create-contract', [MarketingWorkflowController::class, 'createContractFromQuotation'])
         ->name('quotation.create-contract');
 
@@ -89,6 +96,8 @@ Route::middleware(['auth', 'XSS', 'staff'])->prefix('marketing/workflow')->name(
         ->name('contract.customer-sign');
 
     // Phase 4: Post-Signing 3-Way Handoff (Billing -> Finance, PR -> HR, Equipment -> Warehouse)
+    Route::post('contract/{id}/handoff-all', [MarketingWorkflowController::class, 'handoffPostSigningAll'])
+        ->name('contract.handoff-all');
     Route::post('contract/{id}/handoff-billing', [MarketingWorkflowController::class, 'handoffBillingToFinance'])
         ->name('contract.handoff-billing');
     Route::post('contract/{id}/handoff-hr', [MarketingWorkflowController::class, 'handoffPrToHr'])

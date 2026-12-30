@@ -7,6 +7,10 @@ return [
     |--------------------------------------------------------------------------
     */
     'stale_deal_days' => (int) env('MARKETING_STALE_DEAL_DAYS', 14),
+    // ยอดรวมสุทธิที่เกินจำนวนนี้ต้องส่งผู้บริหารอนุมัติ 0 = ส่งผู้บริหารทุกใบ (ข้อ #15)
+    'quotation_executive_threshold' => (float) env('MARKETING_QUOTATION_EXEC_THRESHOLD', 0),
+    // แจ้งเตือนก่อนครบรอบช่วงจัดงานของลูกค้าเดิมกี่วัน (ข้อ #20)
+    'event_reminder_days' => (int) env('MARKETING_EVENT_REMINDER_DAYS', 30),
     'expiring_contract_days' => (int) env('MARKETING_EXPIRING_CONTRACT_DAYS', 90),
     'win_rate_formula' => env('MARKETING_WIN_RATE_FORMULA', 'won_over_closed'),
 

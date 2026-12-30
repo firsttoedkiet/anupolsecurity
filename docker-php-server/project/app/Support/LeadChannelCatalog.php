@@ -79,6 +79,10 @@ class LeadChannelCatalog
         if ($channel === null || $channel === '') {
             return '-';
         }
+        // บันทึกที่ระบบสร้างเอง ไม่ใช่ช่องทางให้ผู้ใช้เลือก
+        if ($channel === 'system') {
+            return __('ระบบ');
+        }
 
         return self::options($parentId)[$channel] ?? self::DEFAULTS[$channel] ?? $channel;
     }

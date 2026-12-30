@@ -46,6 +46,10 @@ class MarketingWorkflowTestUsersSeeder extends Seeder
                 'manage site survey info', 'show site survey info', 'manage op site survey',
                 'create site survey info', 'edit site survey info', 'delete site survey info',
             ]],
+            'test.mk_manager@anupol.local' => ['Marketing Manager', ['Marketing Manager'], [
+                'manage quotation', 'show quotation', 'edit quotation',
+                'manage security employment contract', 'show security employment contract',
+            ]],
             'test.op@anupol.local' => ['staff', ['Operations'], [
                 'manage new site handoff', 'manage op site survey',
                 'manage patrol site survey', 'show site survey info',

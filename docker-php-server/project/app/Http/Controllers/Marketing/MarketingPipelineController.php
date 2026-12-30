@@ -303,6 +303,8 @@ class MarketingPipelineController extends Controller
 
         $lead = WebsiteQuoteRequest::query()->findOrFail($id);
 
+        $isLost = in_array('lost', [$request->input('status'), $request->input('deal_stage')], true);
+
         $validated = $request->validate([
             'lead_channel' => 'nullable|string|max:30',
             'status' => 'nullable|string|max:30',
@@ -310,10 +312,14 @@ class MarketingPipelineController extends Controller
             'assigned_to' => 'nullable|integer|exists:users,id',
             'follow_up_date' => 'nullable|date',
             'visit_date' => 'nullable|date',
-            'lost_reason' => 'nullable|string|max:2000',
+            // Laravel ตัดช่องว่างหน้าหลังให้ก่อนตรวจ ช่องว่างล้วนจึงถือว่าไม่ได้กรอก
+            'lost_reason' => ($isLost ? 'required|string|min:5' : 'nullable|string') . '|max:2000',
             'converted_client_id' => 'nullable|integer|exists:clients,id',
             'converted_quotation_id' => 'nullable|integer|exists:quotations,id',
             'response_note' => 'nullable|string|max:5000',
+        ], [
+            'lost_reason.required' => __('กรุณาระบุเหตุผลที่ปิดการขายไม่สำเร็จ'),
+            'lost_reason.min' => __('เหตุผลต้องยาวอย่างน้อย 5 ตัวอักษร'),
         ]);
 
         if (($validated['status'] ?? null) === WebsiteQuoteRequest::STATUS_WON && empty($validated['deal_stage'])) {
@@ -329,9 +335,23 @@ class MarketingPipelineController extends Controller
             }
         }
 
-        if (!empty($updateData)) {
-            $lead->update($updateData);
-        }
+        DB::transaction(function () use ($lead, $updateData, $isLost, $validated): void {
+            $wasLost = $lead->status === WebsiteQuoteRequest::STATUS_LOST || $lead->deal_stage === 'lost';
+            $reasonChanged = $isLost && (string) $lead->lost_reason !== (string) $validated['lost_reason'];
+            if (!empty($updateData)) {
+                $lead->update($updateData);
+            }
+            if ($isLost && (!$wasLost || $reasonChanged)) {
+                LeadFollowUpLog::create([
+                    'parent_id' => $this->resolveParentId(),
+                    'website_quote_request_id' => $lead->id,
+                    'contacted_by' => Auth::id(),
+                    'contacted_at' => Carbon::now(),
+                    'channel' => 'system',
+                    'outcome' => 'ปิดการขายไม่สำเร็จ: ' . $validated['lost_reason'],
+                ]);
+            }
+        });
 
         return redirect()
             ->route('marketing.pipeline.show', $lead->id)

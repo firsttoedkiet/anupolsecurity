@@ -243,8 +243,10 @@
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label" for="stage_lost_reason">{{ __('เหตุผลที่ปิดการขายไม่สำเร็จ') }}</label>
-                            <textarea name="lost_reason" id="stage_lost_reason" class="form-control" rows="2">{{ $lead->lost_reason }}</textarea>
+                            <label class="form-label" for="stage_lost_reason">{{ __('เหตุผลที่ปิดการขายไม่สำเร็จ') }} <span class="text-danger d-none" id="stage_lost_required">*</span></label>
+                            <textarea name="lost_reason" id="stage_lost_reason" class="form-control @error('lost_reason') is-invalid @enderror" rows="2" maxlength="2000">{{ old('lost_reason', $lead->lost_reason) }}</textarea>
+                            @error('lost_reason')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            <small class="text-muted">{{ __('ต้องกรอกเมื่อเลือกปิดการขายไม่สำเร็จ') }}</small>
                         </div>
 
                         <div class="mb-3">
@@ -261,3 +263,18 @@
         </div>
     </div>
 @endsection
+
+@push('script-page')
+<script>
+    $(function () {
+        var fields = $('#stage_status, #stage_deal_stage');
+        function requireReason() {
+            var lost = fields.toArray().some(function (field) { return $(field).val() === 'lost'; });
+            $('#stage_lost_reason').prop({ required: lost, minLength: lost ? 5 : 0 });
+            $('#stage_lost_required').toggleClass('d-none', !lost);
+        }
+        fields.on('change', requireReason);
+        requireReason();
+    });
+</script>
+@endpush

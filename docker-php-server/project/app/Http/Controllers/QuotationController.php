@@ -5,14 +5,18 @@ namespace App\Http\Controllers;
 use App\Models\Client;
 use App\Models\GuardType;
 use App\Models\Quotation;
+use App\Models\QuotationEquipmentItem;
 use App\Models\QuotationItem;
+use App\Models\StockItem;
 use App\Models\User;
 use App\Models\MarketingWorkflowLog;
 use App\Services\Marketing\ApproverSignatureService;
 use App\Services\QuotationSignatureImageService;
 use App\Services\ThaiPdfService;
+use App\Support\BillingCycleCatalog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -151,7 +155,7 @@ class QuotationController extends Controller
                 if (is_array($sourceSurvey->equipment_items) && count($sourceSurvey->equipment_items) > 0) {
                     $stockIds = collect($sourceSurvey->equipment_items)->pluck('stock_item_id')->filter()->all();
                     $stockMap = !empty($stockIds)
-                        ? \App\Models\StockItem::whereIn('id', $stockIds)->get()->keyBy('id')
+                        ? StockItem::where('parent_id', parentId())->whereIn('id', $stockIds)->get()->keyBy('id')
                         : collect();
                     foreach ($sourceSurvey->equipment_items as $eqItem) {
                         $si = !empty($eqItem['stock_item_id']) ? $stockMap->get((int) $eqItem['stock_item_id']) : null;
@@ -163,7 +167,10 @@ class QuotationController extends Controller
                         $unit = trim((string) ($eqItem['unit'] ?? 'ชิ้น')) ?: 'ชิ้น';
                         $prefillEquipments[] = [
                             'item' => $eqName,
-                            'qty' => $qty . ' ' . $unit,
+                            'stock_item_id' => $si?->id,
+                            'quantity' => $qty,
+                            'unit' => $unit,
+                            'unit_price' => (float) ($si?->selling_price ?? 0),
                             'remarks' => 'อ้างอิงจากใบสำรวจ ' . ($sourceSurvey->survey_no ?: ('SUR-' . $sourceSurvey->id)),
                         ];
                     }
@@ -178,7 +185,8 @@ class QuotationController extends Controller
                         }
                         $prefillEquipments[] = [
                             'item' => $eqName,
-                            'qty' => $eqQty,
+                            'quantity' => QuotationEquipmentItem::parseQuantityText($eqQty)[0],
+                            'unit' => QuotationEquipmentItem::parseQuantityText($eqQty)[1],
                             'remarks' => 'อ้างอิงจากใบสำรวจ',
                         ];
                     }
@@ -205,11 +213,16 @@ class QuotationController extends Controller
                     'night_shift_count' => $nightCount,
                     'total_count' => $resolvedTotal,
                     'equipment_rows' => $prefillEquipments,
+                    'billing_cycle' => $sourceSurvey->client?->billing_cycle,
+                    'billing_day' => $sourceSurvey->client?->billing_day,
+                    'billing_condition' => $sourceSurvey->client?->billing_condition,
                 ];
             }
         }
 
-        return view('quotation.create', compact('guardTypes', 'workingDayOptions', 'workingHoursOptions', 'clients', 'sourceSurvey', 'surveyPrefill'));
+        $stockItems = $this->stockItemsForQuotation();
+
+        return view('quotation.create', compact('guardTypes', 'workingDayOptions', 'workingHoursOptions', 'clients', 'sourceSurvey', 'surveyPrefill', 'stockItems'));
     }
 
     public function store(Request $request)
@@ -226,10 +239,10 @@ class QuotationController extends Controller
             'vat_included' => 'nullable|boolean',
             'images' => 'nullable|array',
             'images.*' => 'image|max:' . fileMaxKb('upload'),
-        ]);
+        ] + BillingCycleCatalog::rules() + $this->equipmentRules(), $this->equipmentMessages());
 
         if ($validator->fails()) {
-            return redirect()->back()->with('error', $validator->getMessageBag()->first());
+            return redirect()->back()->withInput()->with('error', $validator->getMessageBag()->first());
         }
         if ($rowError = $this->rowWithoutPositionMessage($request)) {
             return redirect()->back()->withInput()->with('error', $rowError);
@@ -268,10 +281,13 @@ class QuotationController extends Controller
             $quotation->company_profile_version_id = (int) $request->input('company_profile_version_id');
         }
         for ($i = 1; $i <= 4; $i++) {
-            $quotation->{'footer_note_' . $i} = $request->input('footer_note_' . $i);
+            // ช่องว่าง = ตั้งใจไม่แสดงข้อนั้น ส่วนฟอร์มที่ไม่ได้ส่งช่องนี้มาให้ใช้ค่าเริ่มต้นบริษัท
+            if ($request->has('footer_note_' . $i)) {
+                $quotation->{'footer_note_' . $i} = (string) $request->input('footer_note_' . $i);
+            }
         }
         $quotation->vat_included = $request->boolean('vat_included', true);
-        $quotation->equipment_list = $this->parseEquipmentList($request);
+        $this->fillBillingTerms($quotation, $request);
         $quotation->parent_id = parentId();
 
         if ($request->hasFile('images')) {
@@ -284,6 +300,7 @@ class QuotationController extends Controller
             $quotation->images = $images;
         }
         $quotation->save();
+        $this->syncEquipmentItems($quotation, $request);
 
         if (!empty($request->position)) {
             foreach ($request->position as $key => $guardTypeId) {
@@ -348,7 +365,7 @@ class QuotationController extends Controller
         }
 
         $id = Crypt::decrypt($id);
-        $quotation = Quotation::where('parent_id', parentId())->with('client', 'items')->findOrFail($id);
+        $quotation = Quotation::where('parent_id', parentId())->with(['client', 'items', 'equipmentItems'])->findOrFail($id);
 
         return view('quotation.show', compact('quotation'));
     }
@@ -360,7 +377,8 @@ class QuotationController extends Controller
         }
 
         $id = Crypt::decrypt($id);
-        $quotation = Quotation::where('parent_id', parentId())->with('items')->findOrFail($id);
+        // ใบที่ยกเลิกแล้วยังเปิดได้ เพื่อให้เห็นตรา VOID บนเอกสาร
+        $quotation = Quotation::withTrashed()->where('parent_id', parentId())->with(['items', 'equipmentItems'])->findOrFail($id);
         $settings = settings();
 
         return view('quotation.document', compact('quotation', 'settings'));
@@ -373,7 +391,8 @@ class QuotationController extends Controller
         }
 
         $id = Crypt::decrypt($id);
-        $quotation = Quotation::where('parent_id', parentId())->with('items')->findOrFail($id);
+        // ใบที่ยกเลิกแล้วยังเปิดได้ เพื่อให้เห็นตรา VOID บนเอกสาร
+        $quotation = Quotation::withTrashed()->where('parent_id', parentId())->with(['items', 'equipmentItems'])->findOrFail($id);
         $settings = settings();
 
         return app(ThaiPdfService::class)
@@ -445,7 +464,7 @@ class QuotationController extends Controller
         }
 
         $id = Crypt::decrypt($id);
-        $quotation = Quotation::where('parent_id', parentId())->with('items')->findOrFail($id);
+        $quotation = Quotation::where('parent_id', parentId())->with(['items', 'equipmentItems'])->findOrFail($id);
         if ($lockError = $this->quotationEditLockMessage($quotation)) {
             return redirect()->back()->with('error', $lockError);
         }
@@ -454,7 +473,9 @@ class QuotationController extends Controller
         $workingHoursOptions = quotationWorkingHoursOptions();
         $clients = $this->clientsForQuotationSelect(parentId());
 
-        return view('quotation.edit', compact('quotation', 'guardTypes', 'workingDayOptions', 'workingHoursOptions', 'clients'));
+        $stockItems = $this->stockItemsForQuotation();
+
+        return view('quotation.edit', compact('quotation', 'guardTypes', 'workingDayOptions', 'workingHoursOptions', 'clients', 'stockItems'));
     }
 
     public function update(Request $request, $id)
@@ -477,10 +498,10 @@ class QuotationController extends Controller
             'vat_included' => 'nullable|boolean',
             'images' => 'nullable|array',
             'images.*' => 'image|max:' . fileMaxKb('upload'),
-        ]);
+        ] + BillingCycleCatalog::rules() + $this->equipmentRules(), $this->equipmentMessages());
 
         if ($validator->fails()) {
-            return redirect()->back()->with('error', $validator->getMessageBag()->first());
+            return redirect()->back()->withInput()->with('error', $validator->getMessageBag()->first());
         }
         if ($rowError = $this->rowWithoutPositionMessage($request)) {
             return redirect()->back()->withInput()->with('error', $rowError);
@@ -510,10 +531,13 @@ class QuotationController extends Controller
                 : null;
         }
         for ($i = 1; $i <= 4; $i++) {
-            $quotation->{'footer_note_' . $i} = $request->input('footer_note_' . $i);
+            // ช่องว่าง = ตั้งใจไม่แสดงข้อนั้น ส่วนฟอร์มที่ไม่ได้ส่งช่องนี้มาให้ใช้ค่าเริ่มต้นบริษัท
+            if ($request->has('footer_note_' . $i)) {
+                $quotation->{'footer_note_' . $i} = (string) $request->input('footer_note_' . $i);
+            }
         }
         $quotation->vat_included = $request->boolean('vat_included', true);
-        $quotation->equipment_list = $this->parseEquipmentList($request);
+        $this->fillBillingTerms($quotation, $request);
 
         if ($request->hasFile('images')) {
             $existing = $quotation->images ?? [];
@@ -526,6 +550,7 @@ class QuotationController extends Controller
         }
 
         $quotation->save();
+        $this->syncEquipmentItems($quotation, $request);
 
         QuotationItem::where('quotation_id', $id)->delete();
 
@@ -644,27 +669,105 @@ class QuotationController extends Controller
         return null;
     }
 
-    /**
-     * @param \Illuminate\Http\Request $request
-     * @return array|null
-     */
-    private function parseEquipmentList(Request $request)
+    private function stockItemsForQuotation()
     {
-        $list = [];
-        $items = $request->equipment_item ?? [];
-        $qtys = $request->equipment_qty ?? [];
-        $remarks = $request->equipment_remarks ?? [];
-        foreach ($items as $i => $item) {
-            $item = is_string($item) ? trim($item) : '';
-            if ($item !== '') {
-                $list[] = [
-                    'item' => $item,
-                    'qty' => $qtys[$i] ?? '',
-                    'remarks' => $remarks[$i] ?? '',
-                ];
+        // ไม่ส่งราคาทุนไปที่หน้าเว็บ เซิร์ฟเวอร์อ่านเองตอนบันทึก
+        return StockItem::where('parent_id', parentId())->orderBy('name')->get(['id', 'name', 'selling_price']);
+    }
+
+    private function fillBillingTerms(Quotation $quotation, Request $request): void
+    {
+        foreach (['billing_cycle', 'billing_day', 'billing_condition', 'operational_notes', 'event_start_date', 'event_end_date'] as $field) {
+            if ($request->has($field)) {
+                $quotation->{$field} = $request->input($field);
             }
         }
-        return !empty($list) ? $list : null;
+        if ($request->has('is_annual_event')) {
+            $quotation->is_annual_event = $request->boolean('is_annual_event');
+        }
+        if ($request->has('show_equipment_price_on_pdf')) {
+            $quotation->show_equipment_price_on_pdf = $request->boolean('show_equipment_price_on_pdf');
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function equipmentRules(): array
+    {
+        return [
+            'equipment_item' => ['nullable', 'array', 'max:200'],
+            'equipment_item.*' => ['nullable', 'string', 'max:255'],
+            'equipment_stock_item_id.*' => ['nullable', 'integer'],
+            'equipment_type.*' => ['nullable', 'in:' . implode(',', array_keys(QuotationEquipmentItem::typeLabels()))],
+            'equipment_qty_num.*' => ['nullable', 'integer', 'min:0', 'max:1000000'],
+            'equipment_unit.*' => ['nullable', 'string', 'max:50'],
+            'equipment_unit_price.*' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],
+            'equipment_remarks.*' => ['nullable', 'string', 'max:500'],
+        ];
+    }
+
+    /** @return array<string, string> */
+    private function equipmentMessages(): array
+    {
+        return [
+            'equipment_qty_num.*.integer' => __('จำนวนอุปกรณ์ต้องเป็นจำนวนเต็ม'),
+            'equipment_qty_num.*.min' => __('จำนวนอุปกรณ์ต้องไม่ติดลบ'),
+            'equipment_unit_price.*.numeric' => __('ราคาต่อหน่วยของอุปกรณ์ต้องเป็นตัวเลข'),
+            'equipment_unit_price.*.min' => __('ราคาต่อหน่วยของอุปกรณ์ต้องไม่ติดลบ'),
+            'event_end_date.after_or_equal' => __('วันสิ้นสุดงานต้องไม่ก่อนวันเริ่มงาน'),
+        ];
+    }
+
+    /**
+     * บันทึกอุปกรณ์ทั้งชุด ราคารวมและต้นทุนคำนวณที่เซิร์ฟเวอร์เสมอ แล้วเก็บสรุปลง equipment_list ให้โค้ดเดิมอ่านได้
+     */
+    private function syncEquipmentItems(Quotation $quotation, Request $request): void
+    {
+        if (!$request->has('equipment_item')) {
+            return;
+        }
+
+        $value = fn (string $field, $i) => trim((string) (((array) $request->input($field, []))[$i] ?? ''));
+        $names = array_filter(array_map(fn ($name) => trim((string) $name), (array) $request->input('equipment_item')), fn ($name) => $name !== '');
+        $stock = StockItem::where('parent_id', $quotation->parent_id)
+            ->whereIn('id', array_filter(array_map('intval', (array) $request->input('equipment_stock_item_id', []))))
+            ->get()
+            ->keyBy('id');
+
+        DB::transaction(function () use ($quotation, $request, $value, $names, $stock) {
+            $quotation->equipmentItems()->delete();
+            $snapshot = [];
+            foreach ($names as $i => $name) {
+                $stockItem = $stock->get((int) $value('equipment_stock_item_id', $i));
+                $unitPrice = round((float) $value('equipment_unit_price', $i), 2);
+                [$quantity, $unit] = $request->has('equipment_qty_num')
+                    ? [(int) $value('equipment_qty_num', $i), $value('equipment_unit', $i)]
+                    : QuotationEquipmentItem::parseQuantityText($value('equipment_qty', $i));
+                // ของที่เลือกจากคลังหรือมีราคาต้องมีจำนวนเป็นตัวเลข
+                if ($quantity < 1 && ($stockItem || $unitPrice > 0 || $unit === '')) {
+                    $quantity = 1;
+                }
+                $cost = round((float) ($stockItem?->unit_price ?? 0), 2);
+
+                $item = $quotation->equipmentItems()->create([
+                    'stock_item_id' => $stockItem?->id,
+                    'equipment_type' => $value('equipment_type', $i) ?: QuotationEquipmentItem::TYPE_SITE,
+                    'item_name' => $name,
+                    'quantity' => $quantity,
+                    'unit' => $unit !== '' ? $unit : 'ชิ้น',
+                    'unit_price' => $unitPrice,
+                    'total_price' => round($quantity * $unitPrice, 2),
+                    'cost_unit_price' => $cost,
+                    'cost_total_price' => round($quantity * $cost, 2),
+                    'remarks' => $value('equipment_remarks', $i) ?: null,
+                    'sort_order' => count($snapshot) + 1,
+                ]);
+                $snapshot[] = ['item' => $name, 'qty' => $item->quantityText(), 'remarks' => (string) $item->remarks];
+            }
+
+            $quotation->equipment_list = $snapshot ?: null;
+            $quotation->save();
+            $quotation->unsetRelation('equipmentItems');
+        });
     }
 
     /**

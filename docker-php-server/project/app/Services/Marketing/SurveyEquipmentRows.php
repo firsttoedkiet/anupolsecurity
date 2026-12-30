@@ -2,6 +2,8 @@
 
 namespace App\Services\Marketing;
 
+use App\Models\Quotation;
+use App\Models\QuotationEquipmentItem;
 use App\Models\SiteSurveyInfo;
 use App\Models\StockItem;
 
@@ -10,6 +12,32 @@ use App\Models\StockItem;
  */
 class SurveyEquipmentRows
 {
+    /**
+     * อุปกรณ์หน้างานตามสัญญา: ใช้รายการในใบเสนอราคาก่อน ถ้าไม่มีจึงใช้ใบสำรวจ
+     * ของประจำตัวพนักงานไม่รวม เพราะเบิกให้รายคน
+     *
+     * @param  iterable<StockItem>  $stockItems
+     * @return list<array{stock_item_id: ?int, quantity: int, unit: string, remark: string}>
+     */
+    public function forContract(?Quotation $quotation, ?SiteSurveyInfo $survey, iterable $stockItems): array
+    {
+        $rows = collect($quotation?->equipmentItems ?? [])
+            ->where('equipment_type', QuotationEquipmentItem::TYPE_SITE)
+            // รายการที่ระบุจำนวนเป็นข้อความ เช่น "ตาม TOR กำหนด" ยังไม่ใช่จำนวนที่เบิกได้
+            ->filter(fn (QuotationEquipmentItem $item) => $item->hasNumericQuantity())
+            ->map(fn (QuotationEquipmentItem $item) => [
+                'stock_item_id' => $item->stock_item_id ? (int) $item->stock_item_id : null,
+                'quantity' => (int) $item->quantity,
+                // ช่องหน่วยของใบเบิกรับได้ 20 ตัวอักษร
+                'unit' => mb_substr((string) ($item->unit ?: 'ชิ้น'), 0, 20),
+                'remark' => (string) $item->item_name,
+            ])
+            ->values()
+            ->all();
+
+        return $rows !== [] ? $rows : $this->for($survey, $stockItems);
+    }
+
     /**
      * ใช้รายการที่สายตรวจเลือกก่อน ถ้าไม่มีจึงอ่านจากข้อความ เช่น "วิทยุสื่อสาร 4 เครื่อง, เสื้อจราจร 4 ตัว"
      * แถวที่หาของในคลังไม่พบ stock_item_id จะเป็น null

@@ -251,6 +251,7 @@ class StockRequisitionImportService
                 $req->requester_position = $finalPosition !== '' ? $finalPosition : null;
                 $req->requester_affiliation = $finalAffiliation !== '' ? $finalAffiliation : null;
                 $req->purpose = $purposeKey;
+                $req->requisition_scope = $purposeKey === 'new_unit' ? 'site' : 'personal';
                 $req->purpose_other = $purposeKey === 'other' ? $purposeOther : null;
                 $req->warehouse_id = $warehouse->id;
                 $req->billing_type = $purposeKey === 'new_unit' ? 'no_charge' : 'chargeable';

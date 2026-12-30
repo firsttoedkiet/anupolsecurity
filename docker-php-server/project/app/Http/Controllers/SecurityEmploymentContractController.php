@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Client;
 use App\Models\GuardType;
 use App\Models\SecurityEmploymentContract;
+use App\Models\StockItem;
 use App\Services\Marketing\ApproverSignatureService;
+use App\Services\Warehouse\ContractEquipmentResolverService;
 use App\Services\InvoiceNewService;
 use App\Services\SecurityEmploymentContractAutoSignedPdfService;
 use App\Services\SecurityEmploymentContractService;
@@ -72,7 +74,10 @@ class SecurityEmploymentContractController extends Controller
         $guardTypes = GuardType::where('parent_id', parentId())->orderBy('id')->pluck('name', 'id');
         $workingHoursOptions = quotationWorkingHoursOptions();
 
+        $equipmentStockItems = $this->equipmentStockItems();
+
         return view('employment-contract.create', compact(
+            'equipmentStockItems',
             'contract', 'contractorSignatoryUsers', 'employerClients', 'employerClientRecords', 'selectedEmployerClientId',
             'guardTypes', 'workingHoursOptions'
         ));
@@ -103,6 +108,7 @@ class SecurityEmploymentContractController extends Controller
             parentId(),
             (int) \Auth::id()
         );
+        $this->saveEquipment($request, $contract);
 
         try {
             $this->securityEmploymentContractSignatureImageService->syncInlineSignatures($contract, $request);
@@ -130,7 +136,7 @@ class SecurityEmploymentContractController extends Controller
         }
 
         $contract = $this->findContract($security_employment_contract);
-        $contract->load(['items', 'employerClientLocation', 'client', 'quotation', 'parentContract', 'renewals']);
+        $contract->load(['items', 'employerClientLocation', 'client', 'quotation', 'parentContract', 'renewals', 'equipmentItems.stockItem']);
         $copyClients = Client::with('users')->where('parent_id', parentId())->get();
 
         return view('employment-contract.show', compact('contract', 'copyClients'));
@@ -161,7 +167,11 @@ class SecurityEmploymentContractController extends Controller
         $guardTypes = GuardType::where('parent_id', parentId())->orderBy('id')->pluck('name', 'id');
         $workingHoursOptions = quotationWorkingHoursOptions();
 
+        $equipmentStockItems = $this->equipmentStockItems();
+        $contract->load('equipmentItems');
+
         return view('employment-contract.edit', compact(
+            'equipmentStockItems',
             'contract', 'contractorSignatoryUsers', 'employerClients', 'employerClientRecords', 'selectedEmployerClientId',
             'guardTypes', 'workingHoursOptions'
         ));
@@ -193,6 +203,7 @@ class SecurityEmploymentContractController extends Controller
         }
 
         $this->securityEmploymentContractService->update($contract, $validator->validated(), (int) \Auth::id());
+        $this->saveEquipment($request, $contract);
 
         try {
             $this->securityEmploymentContractSignatureImageService->syncInlineSignatures($contract->fresh(), $request);
@@ -395,6 +406,9 @@ class SecurityEmploymentContractController extends Controller
                 $newItem->contract_id = $newContract->id;
                 $newItem->save();
             }
+            foreach ($source->equipmentItems as $equipment) {
+                $equipment->replicate()->fill(['security_employment_contract_id' => $newContract->id])->save();
+            }
 
             return $newContract;
         });
@@ -456,6 +470,9 @@ class SecurityEmploymentContractController extends Controller
                 $newItem = $item->replicate();
                 $newItem->contract_id = $newContract->id;
                 $newItem->save();
+            }
+            foreach ($source->equipmentItems as $equipment) {
+                $equipment->replicate()->fill(['security_employment_contract_id' => $newContract->id])->save();
             }
 
             return $newContract;
@@ -761,6 +778,19 @@ class SecurityEmploymentContractController extends Controller
             || str_contains($type, 'ceo')
             || (method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['CEO', 'Test - CEO']))
             || \App\Services\Marketing\MarketingWorkflowLogService::isExecutive($user);
+    }
+
+    /** Feedback #25: อุปกรณ์ตามสัญญา บันทึกเมื่อฟอร์มส่งส่วนนี้มาเท่านั้น */
+    private function saveEquipment(Request $request, SecurityEmploymentContract $contract): void
+    {
+        if ($request->boolean('equipment_items_present')) {
+            app(ContractEquipmentResolverService::class)->replace($contract, array_filter((array) $request->input('equipment_items', []), 'is_array'));
+        }
+    }
+
+    private function equipmentStockItems()
+    {
+        return StockItem::with('category')->where('parent_id', parentId())->whereNotNull('warehouse_id')->orderBy('name')->get();
     }
 
     private function contractLockMessage(SecurityEmploymentContract $contract): ?string

@@ -8,6 +8,11 @@
                 <input type="checkbox" class="form-check-input" data-quick-category="size">
                 <span class="form-check-label">{{ __('มีขนาดให้เลือก') }}</span>
             </label>
+            <select class="form-control form-select form-select-sm mb-2" data-quick-category="scope" aria-label="{{ __('ใช้เบิกในใบประเภท') }}">
+                @foreach (\App\Models\StockCategory::$equipmentScopes as $scopeKey => $scopeLabel)
+                    <option value="{{ $scopeKey }}">{{ __($scopeLabel) }}</option>
+                @endforeach
+            </select>
             <div class="text-danger small mb-2" data-quick-category="error" role="alert" hidden></div>
             <button type="button" class="btn btn-sm btn-secondary" data-quick-category="save">{{ __('บันทึกหมวดหมู่') }}</button>
         </div>
@@ -23,6 +28,7 @@
                     if (button.disabled) { return; }
                     body.append('name', part(box, 'name').value);
                     body.append('show_size', part(box, 'size').checked ? 1 : 0);
+                    body.append('equipment_scope', part(box, 'scope').value);
                     button.disabled = true;
                     error.hidden = true;
                     fetch(box.dataset.url, {

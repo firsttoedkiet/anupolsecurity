@@ -146,6 +146,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('api.locale')->group(function () {
         Route::get('/stock-requisition/form-data', [ApiStockRequisitionController::class, 'formData']);
         Route::post('/stock-requisition/submit', [ApiStockRequisitionController::class, 'submit']);
+        Route::get('/stock-requisition/deduction-preview', [ApiStockRequisitionController::class, 'deductionPreview']);
         Route::get('/stock-requisition/history', [ApiStockRequisitionController::class, 'history']);
         Route::get('/stock-requisition/{id}', [ApiStockRequisitionController::class, 'show']);
         Route::post('/stock-requisition/{id}/resubmit', [ApiStockRequisitionController::class, 'submit']);

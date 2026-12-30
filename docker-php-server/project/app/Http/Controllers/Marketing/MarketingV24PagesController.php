@@ -362,6 +362,7 @@ class MarketingV24PagesController extends Controller
             ? StockRequisition::query()
                 ->where('parent_id', $parentId)
                 ->whereIn('security_employment_contract_id', $contractIds)
+                ->where('requisition_scope', 'site')
                 ->orderByDesc('id')
                 ->get()
                 ->unique('security_employment_contract_id')
@@ -637,6 +638,7 @@ class MarketingV24PagesController extends Controller
 
         $linkedEqu = StockRequisition::where('parent_id', $parentId)
             ->where('security_employment_contract_id', $contract->id)
+            ->where('requisition_scope', 'site')
             ->first();
 
         $billingHandoffDone = \App\Models\MarketingWorkflowLog::query()
@@ -669,7 +671,7 @@ class MarketingV24PagesController extends Controller
             ->first();
 
         $equipmentRowCount = $linkedEqu ? 0 : count(app(\App\Services\Marketing\SurveyEquipmentRows::class)
-            ->forContract($contract->quotation, $linkedSurvey, []));
+            ->forSignedContract($contract, $linkedSurvey, []));
 
         return view('marketing.v24.contract-show', [
             'contract' => $contract,
@@ -718,6 +720,7 @@ class MarketingV24PagesController extends Controller
 
         $linkedEqu = StockRequisition::where('parent_id', $parentId)
             ->where('security_employment_contract_id', $contract->id)
+            ->where('requisition_scope', 'site')
             ->with(['items.stockItem', 'warehouse'])
             ->first();
 
@@ -748,7 +751,7 @@ class MarketingV24PagesController extends Controller
         })->values();
 
         $linkedSurvey = $contract->quotation?->siteSurvey;
-        $prefilledRows = $this->buildPrefilledEquipmentRows($linkedEqu, $contract->quotation, $linkedSurvey, $stockItems);
+        $prefilledRows = $this->buildPrefilledEquipmentRows($linkedEqu, $contract, $linkedSurvey, $stockItems);
 
         return view('marketing.v24.contract-work-equipment', [
             'contract' => $contract,
@@ -758,6 +761,10 @@ class MarketingV24PagesController extends Controller
             'stockItems' => $stockItems,
             'stockItemsJson' => $stockItemsJson,
             'prefilledRows' => $prefilledRows,
+            'contractQuota' => app(\App\Services\Warehouse\ContractEquipmentResolverService::class)->siteEquipmentQuotaForContract(
+                $contract,
+                $linkedEqu && $linkedEqu->isContractDraft() ? (int) $linkedEqu->id : null
+            ),
         ]);
     }
 
@@ -765,9 +772,9 @@ class MarketingV24PagesController extends Controller
      * แถวของใบเบิกในหน้าสัญญา: ใช้ใบเบิกที่มีอยู่ก่อน ถ้ายังไม่มีดึงจากใบเสนอราคาหรือใบสำรวจหน้างาน
      * ร่างที่การตลาดส่งมาจะแสดงของที่ยังจับคู่กับคลังไม่ได้ด้วย ให้ฝ่ายปฏิบัติการเลือกเอง
      */
-    private function buildPrefilledEquipmentRows(?StockRequisition $linkedEqu, ?Quotation $quotation, ?SiteSurveyInfo $survey, $stockItems): array
+    private function buildPrefilledEquipmentRows(?StockRequisition $linkedEqu, SecurityEmploymentContract $contract, ?SiteSurveyInfo $survey, $stockItems): array
     {
-        $fromDocuments = app(\App\Services\Marketing\SurveyEquipmentRows::class)->forContract($quotation, $survey, $stockItems);
+        $fromDocuments = app(\App\Services\Marketing\SurveyEquipmentRows::class)->forSignedContract($contract, $survey, $stockItems);
         if (!$linkedEqu || ($linkedEqu->isContractDraft() && $linkedEqu->items->isEmpty())) {
             return $fromDocuments;
         }

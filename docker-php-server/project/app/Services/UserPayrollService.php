@@ -231,7 +231,8 @@ class UserPayrollService
                 $userId,
                 $parentId,
                 $startDate,
-                $endDate
+                $endDate,
+                (int) ($canonicalPayrollByUser->get($userId)?->id ?? 0)
             );
 
             $taxableBase = max(0, $grossSalary + $otPay);
@@ -300,6 +301,7 @@ class UserPayrollService
                 $payRoll->salary = $this->recalculateNetSalary($payRoll);
                 $payRoll->saveQuietly();
             }
+            $this->stockRequisitionPayrollDeductionService->markSchedulesDeductedForPayroll($payRoll);
 
             PayRoll::query()
                 ->where('parent_id', $parentId)

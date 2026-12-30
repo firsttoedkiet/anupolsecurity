@@ -1,4 +1,4 @@
-import { useState, useContext, useEffect } from "react";
+import { useState, useContext, useEffect, useMemo, useRef } from "react";
 import {
   Box,
   Typography,
@@ -11,26 +11,26 @@ import {
   InputLabel,
   Select,
   MenuItem,
+  Alert,
+  Chip,
+  FormControlLabel,
+  InputAdornment,
+  Radio,
+  RadioGroup,
   useTheme,
 } from "@mui/material";
-import { Add, Delete, HistoryOutlined } from "@mui/icons-material";
+import { Add, Delete, HistoryOutlined, Remove, Search } from "@mui/icons-material";
 import { useNavigate, useParams } from "react-router-dom";
 import { HttpContext, MainContext } from "@/context/Context";
 import AppLayout from "@/_layout/Applayout";
 import { useWarehouseLang } from "@/utils/warehouseI18n";
-import StockItemPicker, { sellingPrice, StockItemOption } from "./StockItemPicker";
+import UniformCatalogCard from "./UniformCatalogCard";
+import ItemThumbnail from "./ItemThumbnail";
+import type { ActiveContractInfo, CartLine, CatalogGroup, DeductionRow, PaymentMethod, PayrollCapPolicy } from "./types";
 import { formatTHB } from "../../../utils/formatMoney";
-
-interface FormItem {
-  stock_item_id: number;
-  quantity: number;
-  unit: string;
-  remark: string;
-}
 
 const getPurposes = (t: (th: string, en: string) => string): Record<string, string> => ({
   operational: t("ใช้ในการทำงาน", "For work use"),
-  new_unit: t("เปิดจุดทำงานใหม่", "For new site"),
   replacement: t("เปลี่ยนแทนของเก่า/ชำรุด", "Replace worn/damaged item"),
   other: t("อื่นๆ", "Other"),
 });
@@ -53,6 +53,8 @@ const FORM_PAGE_WRAPPER_SX = {
   px: 2,
 };
 
+const variantIds = (groups: CatalogGroup[]) => new Set(groups.flatMap((g) => g.variants.map((v) => v.stock_item_id)));
+
 const StockRequisitionForm = () => {
   const navigate = useNavigate();
   // มี id = แก้ใบที่ไม่อนุมัติแล้วส่งใหม่ด้วยเลขเดิม
@@ -68,29 +70,51 @@ const StockRequisitionForm = () => {
   const [loading, setLoading] = useState(false);
   const [formDataLoading, setFormDataLoading] = useState(true);
   const [warehouses, setWarehouses] = useState<{ id: number; name: string }[]>([]);
-  const [stockItems, setStockItems] = useState<StockItemOption[]>([]);
+  const [groups, setGroups] = useState<CatalogGroup[]>([]);
+  const [activeContract, setActiveContract] = useState<ActiveContractInfo | null>(null);
+  const [contracts, setContracts] = useState<ActiveContractInfo[]>([]);
+  const [contractNotice, setContractNotice] = useState<string | null>(null);
+  const [capPolicy, setCapPolicy] = useState<PayrollCapPolicy>({ weekly_cap: 500, monthly_cap: 1000 });
+  const [switching, setSwitching] = useState(false);
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState<string>("");
+  const [condition, setCondition] = useState<"" | "new" | "second_hand">("");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("payroll_deduction");
+  const [preview, setPreview] = useState<DeductionRow[]>([]);
+  const previewRun = useRef(0);
   const [requesterPosition, setRequesterPosition] = useState("");
   const [requesterAffiliation, setRequesterAffiliation] = useState("");
   const [purpose, setPurpose] = useState<string>("operational");
   const [purposeOther, setPurposeOther] = useState("");
   const [warehouseId, setWarehouseId] = useState<number | "">("");
   const [requisitionDate, setRequisitionDate] = useState(localDateYmd);
-  const [items, setItems] = useState<FormItem[]>([
-    { stock_item_id: 0, quantity: 1, unit: "ชิ้น", remark: "" },
-  ]);
+  const [cart, setCart] = useState<CartLine[]>([]);
+
+  const readFormData = async (contractId?: number) => {
+    const params = new URLSearchParams();
+    if (contractId) params.set("contract_id", String(contractId));
+    if (editId) params.set("requisition_id", editId);
+    const query = params.toString();
+    const d = (await Get(`stock-requisition/form-data${query ? `?${query}` : ""}`)).data.data;
+    setWarehouses(d.warehouses || []);
+    setGroups(d.catalog_groups || []);
+    setActiveContract(d.active_contract || null);
+    setContracts(d.eligible_contracts || []);
+    setContractNotice(d.contract_notice || null);
+    if (d.payroll_cap_policy) setCapPolicy(d.payroll_cap_policy);
+    return d;
+  };
 
   useEffect(() => {
     const loadFormData = async () => {
       try {
         setFormDataLoading(true);
-        const res = await Get("stock-requisition/form-data");
-        if (res.data.success) {
-          const d = res.data.data;
-          setWarehouses(d.warehouses || []);
-          setStockItems(d.stock_items || []);
-          setRequesterPosition(d.requester_position || "");
-          setRequesterAffiliation(d.requester_affiliation || "");
-        }
+        const d = await readFormData();
+        const stocked = new Set((d.catalog_groups || []).map((g: CatalogGroup) => g.warehouse_id));
+        const choices = (d.warehouses || []).filter((w: { id: number }) => stocked.has(w.id));
+        if (choices.length === 1) setWarehouseId(choices[0].id);
+        setRequesterPosition(d.requester_position || "");
+        setRequesterAffiliation(d.requester_affiliation || "");
         if (editId) {
           const detail = (await Get(`stock-requisition/${editId}`)).data.data;
           if (!detail.can_resubmit) {
@@ -100,86 +124,137 @@ const StockRequisitionForm = () => {
           }
           setRequesterPosition(detail.requester_position || "");
           setRequesterAffiliation(detail.requester_affiliation || "");
-          setPurpose(detail.purpose);
+          setPurpose(detail.purpose in PURPOSES ? detail.purpose : "operational");
           setPurposeOther(detail.purpose_other || "");
           setWarehouseId(detail.warehouse_id);
-          setItems(
-            detail.items.map((i: FormItem) => ({
-              stock_item_id: i.stock_item_id,
-              quantity: i.quantity,
-              unit: i.unit || "ชิ้น",
-              remark: i.remark || "",
-            }))
-          );
+          setPaymentMethod(detail.payment_method === "cash" ? "cash" : "payroll_deduction");
+          const known = variantIds(d.catalog_groups || []);
+          const lines: CartLine[] = detail.items.map((i: CartLine) => ({
+            stock_item_id: i.stock_item_id,
+            quantity: i.quantity,
+            unit: i.unit || "ชิ้น",
+            remark: i.remark || "",
+          }));
+          setCart(lines.filter((line) => known.has(line.stock_item_id)));
+          if (lines.some((line) => !known.has(line.stock_item_id))) {
+            AddAlert(t("บางรายการในใบเดิมเบิกไม่ได้แล้ว กรุณาเลือกใหม่", "Some items can no longer be requested. Please choose again."), "warning");
+          }
         }
-      } catch (error) {
+      } catch {
         AddAlert(t("โหลดข้อมูลไม่สำเร็จ", "Could not load form data"), "error");
       } finally {
         setFormDataLoading(false);
       }
     };
     loadFormData();
+    // โหลดครั้งเดียวเมื่อเปิดหน้า
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const filteredStockItems = warehouseId
-    ? stockItems.filter((s) => s.warehouse_id === warehouseId)
-    : stockItems;
-
-  const addItem = () => {
-    setItems([...items, { stock_item_id: 0, quantity: 1, unit: "ชิ้น", remark: "" }]);
+  const keepAvailable = (known: Set<number>) => {
+    if (cart.some((line) => !known.has(line.stock_item_id))) {
+      AddAlert(t("นำรายการที่เบิกไม่ได้ออกจากตะกร้าแล้ว", "Items that are not available here were removed"), "warning");
+    }
+    setCart(cart.filter((line) => known.has(line.stock_item_id)));
   };
 
-  const removeItem = (idx: number) => {
-    if (items.length <= 1) return;
-    setItems(items.filter((_, i) => i !== idx));
+  const switchContract = async (contractId: number) => {
+    try {
+      setSwitching(true);
+      const d = await readFormData(contractId);
+      const next: CatalogGroup[] = d.catalog_groups || [];
+      keepAvailable(variantIds(next.filter((g) => !warehouseId || g.warehouse_id === warehouseId)));
+      setCategory("");
+    } catch (error: any) {
+      AddAlert(error?.response?.data?.message || t("โหลดข้อมูลไม่สำเร็จ", "Could not load form data"), "error");
+    } finally {
+      setSwitching(false);
+    }
   };
 
-  const updateItem = (idx: number, field: keyof FormItem, value: any) => {
-    const next = [...items];
-    next[idx] = { ...next[idx], [field]: value };
-    setItems(next);
+  const changeWarehouse = (id: number | "") => {
+    setWarehouseId(id);
+    setCategory("");
+    if (id) keepAvailable(variantIds(groups.filter((g) => g.warehouse_id === id)));
   };
 
-  const getItemName = (stockItemId: number) => {
-    const si = stockItems.find((s) => s.id === stockItemId);
-    return si ? `${si.equipment_code} - ${si.name}` : t("เลือกรายการ", "Choose item");
+  const inWarehouse = useMemo(() => groups.filter((g) => g.warehouse_id === warehouseId), [groups, warehouseId]);
+  const categories = useMemo(
+    () => [...new Set(inWarehouse.map((g) => g.category_name).filter((name): name is string => !!name))],
+    [inWarehouse]
+  );
+  const visibleGroups = useMemo(() => {
+    const keyword = search.trim().toLowerCase();
+    return inWarehouse.filter(
+      (g) =>
+        (!category || g.category_name === category) &&
+        (!condition || g.item_condition === condition) &&
+        (!keyword ||
+          [g.title, g.brand_model, ...g.variants.map((v) => v.equipment_code)].some((v) => v?.toLowerCase().includes(keyword)))
+    );
+  }, [inWarehouse, category, condition, search]);
+
+  const byItem = useMemo(() => {
+    const map = new Map<number, { group: CatalogGroup; variant: CatalogGroup["variants"][number] }>();
+    groups.forEach((group) => group.variants.forEach((variant) => map.set(variant.stock_item_id, { group, variant })));
+    return map;
+  }, [groups]);
+
+  /** สิทธิ์ตามสัญญานับรวมทุกการ์ดที่อยู่ในรายการสัญญาเดียวกัน (ทุกไซซ์ มือหนึ่งและมือสอง) */
+  const availableFor = (group: CatalogGroup): number | null => {
+    if (group.remaining_allowance_qty === null) return null;
+    const inCart = cart.reduce((sum, line) => {
+      const other = byItem.get(line.stock_item_id)?.group;
+      return other?.contract_equipment_item_id === group.contract_equipment_item_id ? sum + line.quantity : sum;
+    }, 0);
+    return group.remaining_allowance_qty - inCart;
   };
 
-  const getSellingPrice = (stockItemId: number) => sellingPrice(stockItems.find((s) => s.id === stockItemId));
-
-  const getItemStockQty = (stockItemId: number): number | null => {
-    const si = stockItems.find((s) => s.id === stockItemId);
-    return si && typeof si.quantity === "number" ? si.quantity : null;
+  const addToCart = (stockItemId: number, quantity: number) => {
+    setCart((lines) =>
+      lines.some((line) => line.stock_item_id === stockItemId)
+        ? lines.map((line) => (line.stock_item_id === stockItemId ? { ...line, quantity: line.quantity + quantity } : line))
+        : [...lines, { stock_item_id: stockItemId, quantity, unit: "ชิ้น", remark: "" }]
+    );
   };
 
-  const totalAmount = items.reduce((sum, it) => {
-    const price = getSellingPrice(it.stock_item_id);
-    return sum + it.quantity * price;
+  const updateLine = (stockItemId: number, change: Partial<CartLine>) =>
+    setCart((lines) => lines.map((line) => (line.stock_item_id === stockItemId ? { ...line, ...change } : line)));
+
+  const removeLine = (stockItemId: number) => setCart((lines) => lines.filter((line) => line.stock_item_id !== stockItemId));
+
+  const chargeableAmount = cart.reduce((sum, line) => {
+    const entry = byItem.get(line.stock_item_id);
+    return entry?.group.is_chargeable ? sum + line.quantity * entry.variant.unit_price : sum;
   }, 0);
+
+  useEffect(() => {
+    const run = ++previewRun.current;
+    if (paymentMethod !== "payroll_deduction" || chargeableAmount <= 0) {
+      setPreview([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const res = await Get(`stock-requisition/deduction-preview?amount=${chargeableAmount}`);
+        if (run === previewRun.current) setPreview(res.data.data.rows || []);
+      } catch {
+        if (run === previewRun.current) setPreview([]);
+      }
+    }, 350);
+    return () => clearTimeout(timer);
+    // Get สร้างใหม่ทุกครั้งที่ context เปลี่ยน จึงไม่ใช้เป็นเงื่อนไข
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chargeableAmount, paymentMethod]);
 
   const handleSubmit = async () => {
     if (!warehouseId) {
       AddAlert(t("กรุณาเลือกคลัง", "Please choose a warehouse"), "error");
       return;
     }
-    const validItems = items.filter((i) => i.stock_item_id && i.quantity >= 1);
-    if (validItems.length === 0) {
+    if (cart.length === 0) {
       AddAlert(t("กรุณาเพิ่มของอย่างน้อย 1 รายการ", "Please add at least 1 item"), "error");
       return;
-    }
-    const overStock = validItems.find((i) => {
-      const avail = getItemStockQty(i.stock_item_id);
-      return avail !== null && i.quantity > avail;
-    });
-    if (overStock) {
-      const avail = getItemStockQty(overStock.stock_item_id);
-      AddAlert(
-        t(
-          `ขอเกินจำนวนที่มีในคลัง (${getItemName(overStock.stock_item_id)} มี ${avail} ชิ้น) คลังจะตรวจและจัดหาเพิ่ม`,
-          `More than available in stock (${getItemName(overStock.stock_item_id)}: ${avail} left). The warehouse will review it.`
-        ),
-        "warning"
-      );
     }
     if (purpose === "other" && !purposeOther.trim()) {
       AddAlert(t("กรุณาระบุเหตุผลที่เลือกอื่นๆ", "Please type your reason"), "error");
@@ -199,12 +274,9 @@ const StockRequisitionForm = () => {
         purpose,
         purpose_other: purpose === "other" ? purposeOther : null,
         warehouse_id: warehouseId,
-        items: validItems.map((i) => ({
-          stock_item_id: i.stock_item_id,
-          quantity: i.quantity,
-          unit: i.unit || "ชิ้น",
-          remark: i.remark || null,
-        })),
+        contract_id: activeContract?.id ?? null,
+        payment_method: paymentMethod,
+        items: cart.map((line) => ({ ...line, unit: line.unit || "ชิ้น", remark: line.remark || null })),
       };
       const res = await Post(editId ? `stock-requisition/${editId}/resubmit` : "stock-requisition/submit", payload);
       if (res.data.success) {
@@ -234,6 +306,21 @@ const StockRequisitionForm = () => {
     },
     "& .MuiInputLabel-root.Mui-focused": { color: "#2ca58d" },
   };
+
+  const cardSx = {
+    borderRadius: "16px",
+    p: 2.5,
+    mb: 2,
+    bgcolor: isDark ? "rgba(10,35,66,0.4)" : "white",
+    border: "1px solid rgba(44,165,141,0.2)",
+  };
+  const filterChipSx = (active: boolean) => ({
+    height: 34,
+    fontWeight: 600,
+    bgcolor: active ? "#1d7a68" : "rgba(44,165,141,0.12)",
+    color: active ? "white" : labelColor,
+    "&:hover, &.MuiChip-clickable:hover": { bgcolor: active ? "#1d7a68" : "rgba(44,165,141,0.2)" },
+  });
 
   if (formDataLoading) {
     return (
@@ -310,6 +397,36 @@ const StockRequisitionForm = () => {
           </Typography>
         </Box>
 
+        {activeContract && (
+          <Paper elevation={0} sx={{ p: 2, mb: 2, borderRadius: "16px", bgcolor: isDark ? "rgba(44,165,141,0.18)" : "#e6f5f1", border: "1px solid rgba(44,165,141,0.35)" }}>
+            <Typography sx={{ fontSize: 12, color: secondaryColor }}>{t("หน่วยงานและสัญญา", "Site and contract")}</Typography>
+            <Typography sx={{ fontWeight: 700, fontSize: 15, color: labelColor, overflowWrap: "anywhere" }}>{activeContract.employer_company_name || "-"}</Typography>
+            <Typography sx={{ fontSize: 13, color: secondaryColor }}>{activeContract.contract_no}</Typography>
+            {contracts.length > 1 && (
+              <FormControl fullWidth size="small" sx={{ mt: 1.5, ...inputSx }}>
+                <InputLabel>{t("เปลี่ยนหน่วยงาน", "Change site")}</InputLabel>
+                <Select
+                  value={activeContract.id}
+                  label={t("เปลี่ยนหน่วยงาน", "Change site")}
+                  disabled={switching}
+                  onChange={(e) => switchContract(Number(e.target.value))}
+                >
+                  {contracts.map((c) => (
+                    <MenuItem key={c.id} value={c.id} sx={{ whiteSpace: "normal" }}>
+                      {c.employer_company_name || "-"} ({c.contract_no})
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            )}
+          </Paper>
+        )}
+        {contractNotice && (
+          <Alert severity="info" sx={{ mb: 2, borderRadius: "12px" }}>
+            {contractNotice}
+          </Alert>
+        )}
+
       <Paper
         elevation={0}
         sx={{
@@ -382,7 +499,7 @@ const StockRequisitionForm = () => {
           <Select
             value={warehouseId}
             label={t("เลือกคลัง", "Choose Warehouse")}
-            onChange={(e) => setWarehouseId(e.target.value as number)}
+            onChange={(e) => changeWarehouse(e.target.value as number | "")}
           >
             <MenuItem value="">
               <em>{t("-- เลือกคลัง --", "-- Choose Warehouse --")}</em>
@@ -427,128 +544,131 @@ const StockRequisitionForm = () => {
           boxShadow: isDark ? "none" : "0 4px 20px rgba(10,35,66,0.08)",
         }}
       >
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}>
-          <Typography sx={{ fontWeight: 700, fontSize: 15, color: labelColor }}>
-            {t("รายการของที่เบิก", "Items")}
-          </Typography>
-          <Button
-            size="small"
-            startIcon={<Add />}
-            onClick={addItem}
-            sx={{
-              textTransform: "none",
-              fontWeight: 600,
-              color: "#2ca58d",
-              "&:hover": { bgcolor: "rgba(44,165,141,0.08)" },
-            }}
-          >
-            {t("เพิ่มรายการ", "Add Item")}
-          </Button>
-        </Box>
-
-        {items.map((item, idx) => (
-          <Box
-            key={idx}
-            sx={{
-              p: 1.5,
-              mb: 1.5,
-              borderRadius: "12px",
-              bgcolor: "rgba(44,165,141,0.06)",
-              border: "1px solid",
-              borderColor: "rgba(44,165,141,0.2)",
-              minWidth: 0,
-              maxWidth: "100%",
-              overflowX: "hidden",
-            }}
-          >
-            <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 0.5 }}>
-              <IconButton
-                size="small"
-                onClick={() => removeItem(idx)}
-                disabled={items.length <= 1}
-                sx={{ color: "error.main" }}
-              >
-                <Delete fontSize="small" />
-              </IconButton>
-            </Box>
-            <StockItemPicker
-              items={filteredStockItems}
-              value={item.stock_item_id}
-              onChange={(stockItemId) => updateItem(idx, "stock_item_id", stockItemId)}
-              t={t}
-              inputSx={inputSx}
-            />
-            {item.stock_item_id > 0 && (() => {
-              const availQty = getItemStockQty(item.stock_item_id);
-              return (
-                <Box sx={{ display: "flex", gap: 1, width: "100%", minWidth: 0, mb: 1 }}>
-                  <TextField
-                    size="small"
-                    label={t("ราคาต่อชิ้น", "Item price")}
-                    value={formatTHB(getSellingPrice(item.stock_item_id))}
-                    InputProps={{ readOnly: true }}
-                    sx={{ flex: 1, minWidth: 0, ...inputSx }}
-                  />
-                  {availQty !== null && (
-                    <TextField
-                      size="small"
-                      label={t("มีในคลัง", "In stock")}
-                      value={String(availQty)}
-                      InputProps={{ readOnly: true }}
-                      sx={{ flex: 1, minWidth: 0, ...inputSx }}
-                    />
-                  )}
-                </Box>
-              );
-            })()}
-            {(() => {
-              const availQty = item.stock_item_id > 0 ? getItemStockQty(item.stock_item_id) : null;
-              const isOverStock = availQty !== null && item.quantity > availQty;
-              return (
-                <Box sx={{ display: "flex", gap: 1, width: "100%", minWidth: 0 }}>
-                  <TextField
-                    type="number"
-                    size="small"
-                    label={t("จำนวน", "Qty")}
-                    value={item.quantity}
-                    onChange={(e) => updateItem(idx, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
-                    inputProps={{ min: 1, max: availQty ?? undefined }}
-                    error={isOverStock}
-                    helperText={isOverStock ? t("เกินจำนวนที่มีในคลัง", "More than in stock") : ""}
-                    sx={{ flex: 1, minWidth: 0, ...inputSx }}
-                  />
-                  <TextField
-                    size="small"
-                    label={t("หน่วย", "Unit")}
-                    value={item.unit}
-                    onChange={(e) => updateItem(idx, "unit", e.target.value)}
-                    sx={{ flex: 1, minWidth: 0, ...inputSx }}
-                  />
-                </Box>
-              );
-            })()}
+        <Typography sx={{ fontWeight: 700, fontSize: 15, mb: 1.5, color: labelColor }}>{t("เลือกชุดและอุปกรณ์", "Choose Uniform & Gear")}</Typography>
+        {!warehouseId ? (
+          <Typography sx={{ fontSize: 14, color: secondaryColor }}>{t("เลือกคลังก่อน แล้วรายการของจะแสดงที่นี่", "Choose a warehouse to see its items")}</Typography>
+        ) : (
+          <>
             <TextField
               fullWidth
               size="small"
-              label={t("หมายเหตุ", "Note")}
-              value={item.remark}
-              onChange={(e) => updateItem(idx, "remark", e.target.value)}
-              sx={{ mt: 1, ...inputSx }}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t("ค้นหาชื่อหรือรหัส", "Search name or code")}
+              InputProps={{ startAdornment: <InputAdornment position="start"><Search fontSize="small" /></InputAdornment> }}
+              inputProps={{ "aria-label": t("ค้นหาชื่อหรือรหัส", "Search name or code") }}
+              sx={{ mb: 1, ...inputSx }}
             />
-            {item.stock_item_id > 0 && (
-              <Typography sx={{ fontSize: 12, color: "#2ca58d", mt: 0.5, fontWeight: 600 }}>
-                {t("รวม:", "Subtotal:")} {formatTHB(item.quantity * getSellingPrice(item.stock_item_id))}
-              </Typography>
+            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, mb: 1 }}>
+              {([["", t("ทั้งหมด", "All")], ["new", t("มือหนึ่ง", "New")], ["second_hand", t("มือสอง", "Second-hand")]] as const).map(([value, label]) => (
+                <Chip key={value} label={label} clickable aria-pressed={condition === value} onClick={() => setCondition(value)} sx={filterChipSx(condition === value)} />
+              ))}
+            </Box>
+            {categories.length > 1 && (
+              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, mb: 1.5 }}>
+                {["", ...categories].map((name) => (
+                  <Chip key={name} label={name || t("ทุกหมวด", "All types")} clickable aria-pressed={category === name} onClick={() => setCategory(name)} sx={filterChipSx(category === name)} />
+                ))}
+              </Box>
             )}
-          </Box>
-        ))}
-
-        <Box sx={{ display: "flex", justifyContent: "flex-end", mt: 2 }}>
-          <Typography sx={{ fontWeight: 700, fontSize: 16, color: "#2ca58d" }}>
-            {t("รวมทั้งหมด:", "Grand Total:")} {formatTHB(totalAmount)}
-          </Typography>
-        </Box>
+            {visibleGroups.map((group) => (
+              <UniformCatalogCard key={group.group_key} group={group} cart={cart} available={availableFor(group)} onAdd={addToCart} t={t} />
+            ))}
+            {visibleGroups.length === 0 && (
+              <Typography sx={{ fontSize: 14, py: 2, textAlign: "center", color: secondaryColor }}>{t("ไม่พบของที่เบิกได้", "No items found")}</Typography>
+            )}
+          </>
+        )}
       </Paper>
+
+      {cart.length > 0 && (
+        <Paper elevation={0} sx={cardSx}>
+          <Typography sx={{ fontWeight: 700, fontSize: 15, mb: 1.5, color: labelColor }}>
+            {t("รายการที่เลือก", "Selected Items")} ({cart.length})
+          </Typography>
+          {cart.map((line) => {
+            const entry = byItem.get(line.stock_item_id);
+            if (!entry) return null;
+            const { group, variant } = entry;
+            const left = availableFor(group);
+            const name = `${group.title}${variant.size ? ` (${variant.size})` : ""}`;
+            return (
+              <Box key={line.stock_item_id} sx={{ py: 1.25, borderBottom: "1px solid rgba(44,165,141,0.2)" }}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
+                  <ItemThumbnail url={group.image_url} alt={name} size={44} closeLabel={t("ปิด", "Close")} />
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography sx={{ fontSize: 14, fontWeight: 600, color: labelColor, overflowWrap: "anywhere" }}>
+                      {name}
+                      {group.item_condition === "second_hand" ? ` · ${t("มือสอง", "Second-hand")}` : ""}
+                    </Typography>
+                    <Typography sx={{ fontSize: 13, color: secondaryColor }}>
+                      {group.is_chargeable ? formatTHB(line.quantity * variant.unit_price) : t("ไม่คิดค่าใช้จ่าย", "No charge")}
+                    </Typography>
+                  </Box>
+                  <IconButton onClick={() => removeLine(line.stock_item_id)} aria-label={`${t("ลบ", "Remove")} ${name}`} sx={{ color: "error.main" }}>
+                    <Delete fontSize="small" />
+                  </IconButton>
+                </Box>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mt: 0.5 }}>
+                  <IconButton onClick={() => updateLine(line.stock_item_id, { quantity: line.quantity - 1 })} disabled={line.quantity <= 1} aria-label={`${t("ลดจำนวน", "Decrease")} ${name}`}>
+                    <Remove fontSize="small" />
+                  </IconButton>
+                  <Typography sx={{ minWidth: 24, textAlign: "center", fontWeight: 700, color: labelColor }}>{line.quantity}</Typography>
+                  <IconButton onClick={() => updateLine(line.stock_item_id, { quantity: line.quantity + 1 })} disabled={left !== null && left <= 0} aria-label={`${t("เพิ่มจำนวน", "Increase")} ${name}`}>
+                    <Add fontSize="small" />
+                  </IconButton>
+                  <TextField
+                    size="small"
+                    fullWidth
+                    value={line.remark}
+                    onChange={(e) => updateLine(line.stock_item_id, { remark: e.target.value })}
+                    placeholder={t("หมายเหตุ", "Note")}
+                    inputProps={{ "aria-label": `${t("หมายเหตุ", "Note")} ${name}`, maxLength: 500 }}
+                    sx={inputSx}
+                  />
+                </Box>
+              </Box>
+            );
+          })}
+          <Typography sx={{ fontWeight: 700, fontSize: 16, mt: 2, textAlign: "right", color: "#2ca58d" }}>
+            {t("รวมทั้งหมด:", "Grand Total:")} {formatTHB(chargeableAmount)}
+          </Typography>
+        </Paper>
+      )}
+
+      {(cart.length === 0 || chargeableAmount > 0) && (
+        <Paper elevation={0} sx={cardSx}>
+          <Typography id="payment-method" sx={{ fontWeight: 700, fontSize: 15, mb: 1, color: labelColor }}>
+            {t("วิธีชำระเงิน", "Payment")}
+          </Typography>
+          <RadioGroup aria-labelledby="payment-method" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}>
+            <FormControlLabel
+              value="payroll_deduction"
+              control={<Radio sx={{ "&.Mui-checked": { color: "#2ca58d" } }} />}
+              label={t(
+                `หักเงินเดือน (ไม่เกิน ${capPolicy.weekly_cap.toLocaleString()}/สัปดาห์ และ ${capPolicy.monthly_cap.toLocaleString()}/เดือน)`,
+                `Salary deduction (up to ${capPolicy.weekly_cap.toLocaleString()}/week and ${capPolicy.monthly_cap.toLocaleString()}/month)`
+              )}
+              sx={{ color: labelColor }}
+            />
+            <FormControlLabel value="cash" control={<Radio sx={{ "&.Mui-checked": { color: "#2ca58d" } }} />} label={t("ชำระเงินสด", "Cash")} sx={{ color: labelColor }} />
+          </RadioGroup>
+          {preview.length > 0 && (
+            <Box sx={{ mt: 1, p: 1.5, borderRadius: "12px", bgcolor: "rgba(44,165,141,0.1)" }}>
+              <Typography sx={{ fontSize: 13, fontWeight: 700, color: labelColor }}>{t("ประมาณการงวดหัก", "Estimated deductions")}</Typography>
+              {preview.map((row) => (
+                <Box key={row.date} sx={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: secondaryColor }}>
+                  <span>{row.date}</span>
+                  <span>{formatTHB(row.amount)}</span>
+                </Box>
+              ))}
+              <Typography sx={{ fontSize: 12, mt: 0.5, color: secondaryColor }}>
+                {t("วันจริงนับจากวันที่การเงินยืนยันยอด", "Actual dates start when Finance confirms the amount")}
+              </Typography>
+            </Box>
+          )}
+        </Paper>
+      )}
 
       <Box sx={{ px: 2, pt: 2, display: "flex", justifyContent: "flex-end" }}>
         <Button
@@ -573,7 +693,7 @@ const StockRequisitionForm = () => {
         <Button
           variant="contained"
           onClick={handleSubmit}
-          disabled={loading}
+          disabled={loading || switching}
           sx={{
             width: "90%",
             minWidth: 300,

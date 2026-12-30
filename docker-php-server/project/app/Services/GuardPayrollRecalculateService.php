@@ -13,6 +13,7 @@ final class GuardPayrollRecalculateService
     public function __construct(
         private GuardPayrollNetSalaryService $guardPayrollNetSalaryService,
         private GuardPayrollYtdAccumulatorService $guardPayrollYtdAccumulatorService,
+        private StockRequisitionPayrollDeductionService $stockRequisitionPayrollDeductionService,
     ) {
     }
 
@@ -32,6 +33,7 @@ final class GuardPayrollRecalculateService
 
         $payroll->salary = $this->guardPayrollNetSalaryService->recalculateNetSalary($payroll);
         $payroll->saveQuietly();
+        $this->stockRequisitionPayrollDeductionService->markSchedulesDeductedForPayroll($payroll);
 
         $this->guardPayrollYtdAccumulatorService->syncYearToDateTotals(
             (int) $payroll->parent_id,

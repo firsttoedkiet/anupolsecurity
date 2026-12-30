@@ -18,6 +18,9 @@ class WarehousePolicySettings
     public const MIN_PRE_REORDER_MULTIPLIER = 1.1;
     public const MAX_PRE_REORDER_MULTIPLIER = 5.0;
 
+    public const DEFAULT_DEDUCTION_WEEKLY_CAP = 500.0;
+    public const DEFAULT_DEDUCTION_MONTHLY_CAP = 1000.0;
+
     /** ค่าตั้งต้นวันที่เตือนตรวจนับประจำเดือน (เสนอไว้ที่วันที่ 25, ช่วง 1–31, null = ปิดเตือน) */
     public const DEFAULT_COUNT_REMINDER_DAY = 25;
 
@@ -124,6 +127,37 @@ class WarehousePolicySettings
         }
 
         return max(self::MIN_PRE_REORDER_MULTIPLIER, min(self::MAX_PRE_REORDER_MULTIPLIER, round((float) $value, 2)));
+    }
+
+    /** เพดานหักเงินเดือนค่าใบเบิกต่อพนักงานหนึ่งคน รวมทุกใบ */
+    public static function requisitionDeductionWeeklyCap(?int $parentId = null): float
+    {
+        return self::deductionCap('requisition_deduction_weekly_cap', self::DEFAULT_DEDUCTION_WEEKLY_CAP, $parentId);
+    }
+
+    /** ใช้คุมทั้งเดือนปฏิทินและรอบจ่าย 26–25 */
+    public static function requisitionDeductionMonthlyCap(?int $parentId = null): float
+    {
+        return self::deductionCap('requisition_deduction_monthly_cap', self::DEFAULT_DEDUCTION_MONTHLY_CAP, $parentId);
+    }
+
+    private static function deductionCap(string $column, float $default, ?int $parentId): float
+    {
+        $value = Schema::hasColumn('general_settings', $column)
+            ? GeneralSetting::where('parent_id', $parentId ?? HolidayCatalog::currentParentId())->value($column)
+            : null;
+
+        return is_numeric($value) && (float) $value >= 1 ? round((float) $value, 2) : $default;
+    }
+
+    /** ใบเบิกประจำตัวแจ้ง HR ทุกใบเสมอ ค่านี้ปิดได้เฉพาะใบเบิกหน้างาน */
+    public static function notifyHrOnSiteRequisition(?int $parentId = null): bool
+    {
+        $value = Schema::hasColumn('general_settings', 'notify_hr_on_site_requisition')
+            ? GeneralSetting::where('parent_id', $parentId ?? HolidayCatalog::currentParentId())->value('notify_hr_on_site_requisition')
+            : null;
+
+        return $value === null || (bool) $value;
     }
 
     public static function normalizeEmergencyDays(mixed $value): int

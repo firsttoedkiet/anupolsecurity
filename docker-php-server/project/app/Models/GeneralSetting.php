@@ -53,6 +53,9 @@ class GeneralSetting extends Model
         'warehouse_count_reminder_last_month',
         'warehouse_default_second_hand_id',
         'warehouse_pre_reorder_multiplier',
+        'requisition_deduction_weekly_cap',
+        'requisition_deduction_monthly_cap',
+        'notify_hr_on_site_requisition',
     ];
 
     protected $casts = [

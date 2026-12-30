@@ -56,6 +56,7 @@
             </div>
         </div>
     </div>
+    @include('employment-contract.partials.equipment-items')
     <div class="card mt-2 mb-3">
         <div class="card-body d-flex justify-content-end align-items-center gap-2 py-3">
             <a href="{{ route('security-employment-contract.index') }}" class="btn btn-outline-secondary">

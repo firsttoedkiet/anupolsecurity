@@ -274,8 +274,8 @@ class MarketingWarehouseFixSpecTest extends TestCase
 
     public function test_mwf09_general_requester_sees_if_an_item_is_in_stock_but_not_the_balance(): void
     {
-        $this->stockItem('มีของ', 7);
-        $this->stockItem('หมดแล้ว', 0);
+        $this->stockItem('มีของ', 7)->update(['equipment_scope' => 'personal']);
+        $this->stockItem('หมดแล้ว', 0)->update(['equipment_scope' => 'personal']);
         Sanctum::actingAs($this->person('security guard'));
         $rows = collect($this->getJson('/api/stock-requisition/form-data')->assertOk()->json('data.stock_items'))->keyBy('name');
         $this->assertSame([true, false], [$rows['มีของ']['in_stock'], $rows['หมดแล้ว']['in_stock']]);

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\SecurityEmploymentContract;
 use App\Models\StockItem;
 use App\Models\StockRequisition;
 use App\Models\StockRequisitionItem;
@@ -11,8 +12,13 @@ use App\Models\Warehouse;
 use App\Services\PatrolWorkService;
 use App\Services\StockMovementService;
 use App\Services\StockRequisitionAccess;
+use App\Services\Warehouse\ContractEquipmentResolverService;
+use App\Services\Warehouse\StockItemCatalogGroupingService;
+use App\Services\Warehouse\StockRequisitionDeductionCapService;
 use App\Services\Warehouse\StockRequisitionE2eService;
+use App\Support\WarehousePolicySettings;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
@@ -22,7 +28,8 @@ class StockRequisitionController extends Controller
     public function __construct(
         protected StockMovementService $stockMovementService,
         protected PatrolWorkService $patrolWorkService,
-        protected StockRequisitionE2eService $requisitionE2eService
+        protected StockRequisitionE2eService $requisitionE2eService,
+        protected ContractEquipmentResolverService $contractEquipment
     ) {
     }
 
@@ -54,6 +61,20 @@ class StockRequisitionController extends Controller
         }
 
         $pid = $user->parent_id ?? $user->id;
+        // แก้ใบที่ไม่อนุมัติ: ไม่นับจำนวนในใบนั้นเป็นของที่เบิกไปแล้ว
+        $editing = $request->filled('requisition_id')
+            ? StockRequisition::where('requester_id', $user->id)->find((int) $request->input('requisition_id'))
+            : null;
+        $eligible = $this->contractEquipment->eligibleContractsForGuard($user);
+        $contract = $eligible->first();
+        if ($request->filled('contract_id')) {
+            $contract = $eligible->firstWhere('id', (int) $request->input('contract_id'));
+            if (! $contract) {
+                return response()->json(['success' => false, 'message' => __('คุณไม่มีตารางเวรของหน่วยงานนี้ในเดือนนี้')], 403);
+            }
+        } elseif ($editing) {
+            $contract = $eligible->firstWhere('id', $editing->security_employment_contract_id) ?? $contract;
+        }
 
         $warehouses = Warehouse::where('parent_id', $pid)
             ->where('is_active', true)
@@ -66,11 +87,8 @@ class StockRequisitionController extends Controller
         ]);
 
         $canManageStock = $user->can('manage stock');
-        $stockItems = StockItem::with(['category', 'warehouse'])
-            ->where('parent_id', $pid)
-            ->whereNotNull('warehouse_id')
-            ->orderBy('name')
-            ->get()
+        $allowed = $this->contractEquipment->allowedPersonalItemsForGuard($user, null, $contract);
+        $stockItems = $allowed['items']
             ->map(function ($i) use ($canManageStock) {
                 $row = [
                     'id' => $i->id,
@@ -81,6 +99,9 @@ class StockRequisitionController extends Controller
                     'item_condition_label' => $i->conditionLabel(),
                     'unit_price' => $i->effectiveGuardDeductPrice(),
                     'selling_price' => $i->effectiveGuardDeductPrice(),
+                    'image_url' => $i->imageUrl(),
+                    'size' => StockItemCatalogGroupingService::sizeOf($i),
+                    'item_group_code' => $i->item_group_code,
                 ];
                 // ผู้เบิกทั่วไปรู้แค่มีของหรือไม่ ส่วนยอดคงเหลือเห็นเฉพาะคลัง
                 $row['in_stock'] = (int) $i->quantity > 0;
@@ -97,12 +118,81 @@ class StockRequisitionController extends Controller
             'success' => true,
             'data' => [
                 'warehouses' => $warehouses,
-                'stock_items' => $stockItems,
+                'active_contract' => $contract ? $this->contractInfo($contract) : null,
+                'eligible_contracts' => $eligible->map(fn ($c) => $this->contractInfo($c))->values(),
+                'contract_notice' => $allowed['restricted'] ? null : __('ยังไม่พบรายการชุดเฉพาะสัญญา — แสดงรายการมาตรฐานบริษัท'),
+                'payment_methods' => collect([StockRequisition::PAYMENT_PAYROLL, StockRequisition::PAYMENT_CASH])
+                    ->map(fn ($method) => ['value' => $method, 'label' => __(StockRequisition::$paymentMethods[$method])]),
+                'payroll_cap_policy' => [
+                    'weekly_cap' => WarehousePolicySettings::requisitionDeductionWeeklyCap((int) $pid),
+                    'monthly_cap' => WarehousePolicySettings::requisitionDeductionMonthlyCap((int) $pid),
+                ],
+                'catalog_groups' => $this->catalogGroups($user, $contract, $allowed, $editing?->id),
+                'stock_items' => $stockItems->values(),
                 'requester_position' => $detail['position'],
                 'requester_affiliation' => $detail['affiliation'],
-                'purposes' => StockRequisition::$purposes,
+                // เปิดหน่วยงานเป็นงานของฝ่ายปฏิบัติการบนเว็บ
+                'purposes' => \Illuminate\Support\Arr::except(StockRequisition::$purposes, ['new_unit']),
             ],
         ]);
+    }
+
+    /** ตัวอย่างงวดหักเงินเดือนของผู้ใช้เอง ระหว่างเลือกของในตะกร้า */
+    public function deductionPreview(Request $request)
+    {
+        $user = $request->user();
+        if (! $this->canMobileRequestStock($user)) {
+            return response()->json(['success' => false, 'message' => __('Access denied.')], 403);
+        }
+        $validator = \Validator::make($request->all(), ['amount' => 'required|numeric|min:0|max:1000000']);
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => $validator->errors()->first()], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => app(StockRequisitionDeductionCapService::class)
+                ->previewForDisplay((int) $user->id, (int) ($user->parent_id ?? $user->id), (float) $request->input('amount')),
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function contractInfo(SecurityEmploymentContract $contract): array
+    {
+        return [
+            'id' => $contract->id,
+            'contract_no' => $contract->contract_no,
+            'employer_company_name' => $contract->employer_company_name,
+            'has_personal_equipment_rules' => $contract->equipmentItems->contains('equipment_scope', 'personal'),
+        ];
+    }
+
+    /**
+     * การ์ดสินค้ารวมไซซ์ พร้อมสิทธิ์ตามสัญญา
+     *
+     * @param  array{items: Collection, restricted: bool}  $allowed
+     */
+    private function catalogGroups(User $user, ?SecurityEmploymentContract $contract, array $allowed, ?int $exceptRequisitionId): array
+    {
+        $rules = $allowed['restricted'] ? $contract->equipmentItems->where('equipment_scope', 'personal') : collect();
+        $used = $allowed['restricted'] ? $this->contractEquipment->requestedByGuard($user, $contract, $rules, $exceptRequisitionId) : [];
+
+        return app(StockItemCatalogGroupingService::class)->group(
+            $allowed['items'],
+            fn (StockItem $item) => $user->can('manage stock') ? ['quantity' => (int) $item->quantity] : [],
+            function (Collection $group) use ($rules, $used) {
+                $rule = $this->contractEquipment->ruleFor($rules, $group->first());
+
+                return [
+                    'is_contract_recommended' => $rule !== null,
+                    'contract_equipment_item_id' => $rule?->id,
+                    'contract_allowance_qty' => $rule ? (int) $rule->quantity : null,
+                    'already_requested_qty' => $rule ? ($used[$rule->id] ?? 0) : null,
+                    'remaining_allowance_qty' => $rule ? max(0, (int) $rule->quantity - ($used[$rule->id] ?? 0)) : null,
+                    'is_chargeable' => $rule === null || $rule->is_chargeable_to_guard,
+                ];
+            }
+        );
     }
 
     /**
@@ -120,7 +210,9 @@ class StockRequisitionController extends Controller
             'requester_position' => 'nullable|string|max:255',
             'requester_affiliation' => 'nullable|string|max:255',
             'requisition_date' => 'nullable|date',
-            'purpose' => 'required|in:operational,new_unit,replacement,other',
+            'purpose' => 'required|in:operational,replacement,other',
+            'payment_method' => 'nullable|in:payroll_deduction,cash',
+            'contract_id' => 'nullable|integer',
             'purpose_other' => 'required_if:purpose,other|nullable|string|max:255',
             'warehouse_id' => 'required|exists:warehouses,id',
             'items' => 'required|array|min:1',
@@ -149,6 +241,22 @@ class StockRequisitionController extends Controller
         if ($itemError) {
             return response()->json(['success' => false, 'message' => $itemError], 422);
         }
+        $siteItem = StockItem::with('category')->whereIn('id', array_column($items, 'stock_item_id'))->get()
+            ->first(fn (StockItem $item) => ! $item->fitsRequisitionScope('personal'));
+        if ($siteItem) {
+            return response()->json(['success' => false, 'message' => __(':item เป็นอุปกรณ์หน้างาน เบิกผ่านมือถือไม่ได้ กรุณาแจ้งฝ่ายปฏิบัติการ', ['item' => $siteItem->name])], 422);
+        }
+        $eligible = $this->contractEquipment->eligibleContractsForGuard($user);
+        $contract = $request->filled('contract_id')
+            ? $eligible->firstWhere('id', (int) $request->input('contract_id'))
+            : (($resubmitting ? $eligible->firstWhere('id', $req->security_employment_contract_id) : null) ?? $eligible->first());
+        if ($request->filled('contract_id') && ! $contract) {
+            return response()->json(['success' => false, 'message' => __('คุณไม่มีตารางเวรของหน่วยงานนี้ในเดือนนี้')], 403);
+        }
+        $over = $this->contractEquipment->overPersonalAllowance($user, $contract, $items, $resubmitting ? (int) $req->id : null);
+        if ($over !== []) {
+            return response()->json(['success' => false, 'message' => __('เกินสิทธิ์ตามสัญญา: :items กรุณาติดต่อสำนักงาน', ['items' => implode(', ', $over)])], 422);
+        }
         $shortageItems = $this->collectStockShortageItems($items, (int) $request->warehouse_id, (int) $pid);
 
         if (! $resubmitting) {
@@ -162,6 +270,13 @@ class StockRequisitionController extends Controller
         $req->requester_position = $request->input('requester_position');
         $req->requester_affiliation = $request->input('requester_affiliation');
         $req->purpose = $request->input('purpose');
+        $req->requisition_scope = 'personal';
+        $req->is_out_of_contract = false;
+        $req->over_contract_reason = null;
+        $this->contractEquipment->stamp($req, $contract);
+        if ($request->filled('payment_method')) {
+            $req->payment_method = $request->input('payment_method');
+        }
         $req->purpose_other = $request->input('purpose_other');
         $req->warehouse_id = $request->input('warehouse_id');
         $req->requisition_date = $request->input('requisition_date') ?: now()->toDateString();
@@ -169,9 +284,8 @@ class StockRequisitionController extends Controller
         $req->status = 'submitted';
         // ผู้ขอเลือกเองไม่ได้ว่าจะคิดเงินหรือไม่ ระบบกำหนดจากวัตถุประสงค์ ใบที่ส่งใหม่โดยไม่เปลี่ยนวัตถุประสงค์คงค่าที่สำนักงานตั้งไว้
         if (! $resubmitting || $req->isDirty('purpose')) {
-            $isPayrollDeductible = $request->input('purpose') !== 'new_unit';
-            $req->is_payroll_deductible = $isPayrollDeductible;
-            $req->billing_type = $isPayrollDeductible ? 'chargeable' : 'no_charge';
+            $req->is_payroll_deductible = true;
+            $req->billing_type = 'chargeable';
         }
         $saved = \DB::transaction(function () use ($req, $items, $resubmitting) {
             if ($resubmitting) {
@@ -194,6 +308,7 @@ class StockRequisitionController extends Controller
                 $ri->remark = $row['remark'] ?? null;
                 $ri->save();
             }
+            $this->contractEquipment->linkItems($req);
 
             return true;
         }, 3);
@@ -256,6 +371,9 @@ class StockRequisitionController extends Controller
                 'warehouse_name' => $item->warehouse?->name ?? '-',
                 'item_count' => $item->items->count(),
                 'total_amount' => $totalAmount,
+                'payment_method' => $item->payment_method,
+                'payment_method_label' => $item->paymentMethodLabel(),
+                'cash_payment_status' => $item->cash_payment_status,
                 'status' => $item->status,
                 'status_label' => $item->statusLabel(),
                 'requisition_date' => btDate(($item->requisition_date ?? $item->created_at)),
@@ -289,22 +407,6 @@ class StockRequisitionController extends Controller
         $req = StockRequisition::with(['warehouse', 'items.stockItem', 'disburser', 'receiver'])
             ->where('requester_id', $user->id)
             ->findOrFail($id);
-
-        $items = $req->items->map(fn ($i) => [
-            'id' => $i->id,
-            'equipment_code' => $i->stockItem?->equipment_code,
-            'name' => $i->stockItem?->name,
-            'size' => $i->stockItem?->size,
-            'quantity' => $i->quantity,
-            'disbursed_qty' => $req->issuedQtyFor($i),
-            'received_qty' => $i->received_qty,
-            'unit' => $i->unit ?? __('ชิ้น'),
-            'unit_price' => (float) $i->unit_price,
-            'total_amount' => $i->quantity * $i->unit_price,
-            'remark' => $i->remark,
-        ]);
-
-        $totalAmount = $req->items->sum(fn ($i) => $i->quantity * $i->unit_price);
 
         return response()->json([
             'success' => true,
@@ -551,6 +653,9 @@ class StockRequisitionController extends Controller
                 'warehouse_name' => $item->warehouse?->name ?? '-',
                 'item_count' => $item->items->count(),
                 'total_amount' => $totalAmount,
+                'payment_method' => $item->payment_method,
+                'payment_method_label' => $item->paymentMethodLabel(),
+                'cash_payment_status' => $item->cash_payment_status,
                 'status' => $item->status,
                 'status_label' => $item->statusLabel(),
                 'requisition_date' => btDate(($item->requisition_date ?? $item->created_at)),
@@ -773,13 +878,14 @@ class StockRequisitionController extends Controller
 
     protected function formatRequisitionDetail($req)
     {
-        $req = $req->loadMissing(['warehouse', 'items.stockItem', 'disburser', 'receiver', 'receipts.items']);
+        $req = $req->loadMissing(['warehouse', 'items.stockItem', 'disburser', 'receiver', 'receipts.items', 'securityEmploymentContract', 'deductionSchedules']);
         $items = $req->items->map(fn ($i) => [
             'id' => $i->id,
             'stock_item_id' => $i->stock_item_id,
             'equipment_code' => $i->stockItem?->equipment_code,
             'name' => $i->stockItem?->name,
-            'size' => $i->stockItem?->size,
+            'size' => $i->stockItem ? StockItemCatalogGroupingService::sizeOf($i->stockItem) : null,
+            'image_url' => $i->stockItem?->imageUrl(),
             'quantity' => $i->quantity,
             'disbursed_qty' => $req->issuedQtyFor($i),
             'received_qty' => $i->received_qty,
@@ -824,6 +930,22 @@ class StockRequisitionController extends Controller
             'can_resubmit' => $req->status === 'rejected' && (int) $req->requester_id === (int) $user->id,
             'status' => $req->status,
             'status_label' => $req->statusLabel(),
+            'requisition_scope' => $req->requisition_scope,
+            'requisition_scope_label' => $req->requisitionScopeLabel(),
+            'contract' => $req->securityEmploymentContract
+                ? $req->securityEmploymentContract->only(['id', 'contract_no', 'employer_company_name'])
+                : null,
+            'payment_method' => $req->payment_method,
+            'payment_method_label' => $req->paymentMethodLabel(),
+            'cash_payment_status' => $req->cash_payment_status,
+            'cash_paid_at' => $req->cash_paid_at ? btDate($req->cash_paid_at, 'd/m/Y') : null,
+            'cash_due_amount' => $req->isCash() ? $req->cashDueAmount() : null,
+            'deduction_schedules' => $req->deductionSchedules->map(fn ($row) => [
+                'date' => btDate($row->scheduled_date, 'd/m/Y'),
+                'amount' => (float) $row->planned_amount,
+                'status' => $row->status,
+                'status_label' => __(\App\Models\StockRequisitionDeductionSchedule::$statuses[$row->status] ?? $row->status),
+            ])->values(),
             'billing_type' => $req->billing_type ?? 'chargeable',
             'payroll_deduction_status' => $req->payroll_deduction_status ?? 'none',
             'payroll_deduction_status_label' => StockRequisition::$payrollDeductionStatuses[$req->payroll_deduction_status ?? 'none'] ?? ($req->payroll_deduction_status ?? 'none'),

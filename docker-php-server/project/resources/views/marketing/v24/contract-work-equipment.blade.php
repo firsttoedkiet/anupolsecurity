@@ -184,6 +184,15 @@
                             </div>
                         </div>
 
+                        @include('stock-requisition.partials.contract-quota', ['quota' => $contractQuota])
+                        @if (!empty($contractQuota))
+                            <div class="mb-3">
+                                <label class="form-label" for="over_contract_reason">{{ __('เหตุผลที่เบิกเกินสัญญา (ถ้าเกิน)') }}</label>
+                                <textarea name="over_contract_reason" id="over_contract_reason" rows="2" maxlength="1000" class="form-control @error('over_contract_reason') is-invalid @enderror">{{ old('over_contract_reason', $linkedEqu?->over_contract_reason) }}</textarea>
+                                @error('over_contract_reason')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                <div class="form-text">{{ __('ขอเกินจำนวนหรือนอกรายการสัญญาได้เมื่อระบุเหตุผล และต้องผ่านผู้บริหารอนุมัติก่อนจ่ายของ') }}</div>
+                            </div>
+                        @endif
                         <div>
                             <label class="form-label">{{ __('หมายเหตุเพิ่มเติมถึงแผนกการคลัง') }}</label>
                             <textarea name="note" rows="2" class="form-control" placeholder="{{ __('ระบุวันนัดรับอุปกรณ์หรือรายละเอียดเพิ่มเติม...') }}">{{ old('note', $linkedEqu?->purpose_other ?? '') }}</textarea>

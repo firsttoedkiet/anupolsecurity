@@ -195,6 +195,7 @@ class ResignationFormService
         $form->created_by = $userId;
 
         $form->save();
+        $this->flagUniformBalance($form);
 
         return $form->fresh(['employee']);
     }
@@ -220,9 +221,23 @@ class ResignationFormService
         $validated = $this->sanitize($validated);
         $validated = $this->normalizeOptionalFields($validated);
         $form->fill($validated);
+        // แจ้งซ้ำเฉพาะเมื่อเปลี่ยนพนักงานหรือผลอนุมัติ ไม่แจ้งทุกครั้งที่กดบันทึก
+        $shouldFlag = $form->isDirty(['employee_user_id', 'md_approval_status']);
         $form->save();
+        if ($shouldFlag) {
+            $this->flagUniformBalance($form);
+        }
 
         return $form->fresh(['employee']);
+    }
+
+    /** Feedback #27: แจ้ง HR และการเงินเมื่อผู้ลาออกมียอดค่าเบิกอุปกรณ์ค้าง ไม่มีการรวบหักงวดสุดท้าย */
+    private function flagUniformBalance(ResignationForm $form): void
+    {
+        if ($form->employee_user_id && $form->md_approval_status !== ResignationForm::MD_DISAPPROVED) {
+            app(StockRequisitionE2eService::class)
+                ->flagOutstandingBalanceOnResignation((int) $form->employee_user_id, (int) $form->parent_id);
+        }
     }
 
     /**

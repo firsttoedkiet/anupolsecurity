@@ -15,12 +15,19 @@ class StockCategory extends Model
         'description',
         'sort_order',
         'show_size',
+        'equipment_scope',
         'parent_id',
     ];
 
     protected $casts = [
         'show_size' => 'boolean',
         'sort_order' => 'integer',
+    ];
+
+    public static array $equipmentScopes = [
+        'personal' => 'อุปกรณ์ประจำตัว',
+        'site' => 'อุปกรณ์หน้างาน',
+        'both' => 'ใช้ได้ทั้งสองแบบ',
     ];
 
     public function stockItems()

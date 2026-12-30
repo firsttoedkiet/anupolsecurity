@@ -1149,6 +1149,22 @@
                                             {{ Form::select('warehouse_default_second_hand_id', ['' => __('Select')] + \App\Models\Warehouse::where('parent_id', parentId())->where('is_active', true)->condition('second_hand')->orderBy('name')->pluck('name', 'id')->all(), \App\Support\WarehousePolicySettings::defaultSecondHandWarehouseId(parentId()), ['class' => 'form-control form-select']) }}
                                             <small class="text-muted d-block mt-1">{{ __('ถ้าไม่เลือก ระบบใช้คลังมือสองแรกที่เปิดใช้งาน ถ้ายังไม่มีคลังมือสองเลย ชุดที่รับคืนจะเข้าคลังเดิมของสินค้า') }}</small>
                                         </div>
+                                        <div class="row mt-3">
+                                            <div class="form-group col-md-6">
+                                                {{ Form::label('requisition_deduction_weekly_cap', __('หักค่าเบิกอุปกรณ์ไม่เกินต่อสัปดาห์ (บาท)'), ['class' => 'form-label fw-semibold']) }}
+                                                {{ Form::number('requisition_deduction_weekly_cap', \App\Support\WarehousePolicySettings::requisitionDeductionWeeklyCap(parentId()), ['data-money-input' => '', 'class' => 'form-control', 'min' => 1, 'step' => '0.01']) }}
+                                            </div>
+                                            <div class="form-group col-md-6">
+                                                {{ Form::label('requisition_deduction_monthly_cap', __('หักค่าเบิกอุปกรณ์ไม่เกินต่อเดือน (บาท)'), ['class' => 'form-label fw-semibold']) }}
+                                                {{ Form::number('requisition_deduction_monthly_cap', \App\Support\WarehousePolicySettings::requisitionDeductionMonthlyCap(parentId()), ['data-money-input' => '', 'class' => 'form-control', 'min' => 1, 'step' => '0.01']) }}
+                                            </div>
+                                            <small class="text-muted d-block">{{ __('นับรวมทุกใบเบิกของพนักงานคนเดียวกัน สัปดาห์เริ่มวันจันทร์ ค่าใหม่ใช้กับยอดที่ยืนยันหลังจากนี้ งวดที่จัดไว้แล้วไม่เปลี่ยน') }}</small>
+                                        </div>
+                                        <div class="form-check mt-3">
+                                            <input type="hidden" name="notify_hr_on_site_requisition" value="0">
+                                            <input type="checkbox" class="form-check-input" name="notify_hr_on_site_requisition" id="notify_hr_on_site_requisition" value="1" @checked(\App\Support\WarehousePolicySettings::notifyHrOnSiteRequisition(parentId()))>
+                                            <label class="form-check-label" for="notify_hr_on_site_requisition">{{ __('แจ้ง HR เมื่อมีใบเบิกอุปกรณ์หน้างาน (ใบเบิกอุปกรณ์ประจำตัวแจ้งทุกใบเสมอ)') }}</label>
+                                        </div>
                                         <div class="text-end mt-3">
                                             {{ Form::submit(__('Save'), ['class' => 'btn btn-secondary btn-rounded']) }}
                                         </div>

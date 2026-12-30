@@ -44,6 +44,7 @@
                             {{ Form::label('requester_affiliation', __('สังกัด'), ['class' => 'form-label']) }}
                             {{ Form::text('requester_affiliation', null, ['class' => 'form-control', 'id' => 'requester-affiliation']) }}
                         </div>
+                        @include('stock-requisition.partials.scope-fields', ['req' => null])
                         <div class="form-group col-md-12">
                             <label class="form-label">{{ __('วัตถุประสงค์การใช้งาน') }}</label>
                             <div class="d-flex gap-3 flex-wrap">
@@ -91,7 +92,7 @@
                             <input type="hidden" name="is_payroll_deductible" value="0">
                             <div class="form-check">
                                 <input class="form-check-input" type="checkbox" name="is_payroll_deductible" id="is-payroll-deductible" value="1" {{ old('is_payroll_deductible', '1') == '1' ? 'checked' : '' }}>
-                                <label class="form-check-label" for="is-payroll-deductible">{{ __('หักค่าชุดพนักงาน') }}</label>
+                                <label class="form-check-label" for="is-payroll-deductible">{{ __('คิดค่าชุดกับพนักงาน') }}</label>
                             </div>
                         </div>
                         @endunless
@@ -124,7 +125,7 @@
                                     <th>{{ __('ราคาขาย') }}</th>
                                     <th>{{ __('รวมเงิน') }}</th>
                                     @unless ($selfOnly)
-                                        <th class="text-center">{{ __('คิดเงินพนักงาน') }}</th>
+                                        <th class="item-chargeable-cell text-center">{{ __('คิดเงินพนักงาน') }}</th>
                                     @endunless
                                     <th>{{ __('หมายเหตุ') }}</th>
                                     <th width="40"></th>
@@ -141,7 +142,7 @@
                                                     $siCond = $si->conditionKey();
                                                     $siCondLabel = $si->conditionLabel();
                                                 @endphp
-                                                <option value="{{ $si->id }}" data-warehouse="{{ $si->warehouse_id }}" data-name="{{ $si->name }}" data-code="{{ $si->equipment_code }}" data-condition="{{ $siCond }}" data-condition-label="{{ $siCondLabel }}" data-selling-price="{{ $si->effectiveGuardDeductPrice() }}" @if($canManageStock ?? false) data-quantity="{{ $si->quantity }}" @endif>{{ $si->equipment_code }} - {{ $si->name }}@if($si->size) ({{ $si->size }})@endif [{{ $siCondLabel }}]</option>
+                                                <option value="{{ $si->id }}" data-warehouse="{{ $si->warehouse_id }}" data-scope="{{ $si->effectiveEquipmentScope() }}" data-name="{{ $si->name }}" data-code="{{ $si->equipment_code }}" data-condition="{{ $siCond }}" data-condition-label="{{ $siCondLabel }}" data-selling-price="{{ $si->effectiveGuardDeductPrice() }}" @if($canManageStock ?? false) data-quantity="{{ $si->quantity }}" @endif>{{ $si->equipment_code }} - {{ $si->name }}@if($si->size) ({{ $si->size }})@endif [{{ $siCondLabel }}]</option>
                                             @endforeach
                                         </select>
                                     </td>
@@ -154,7 +155,7 @@
                                     <td class="selling-price">0</td>
                                     <td class="row-total">0</td>
                                     @unless ($selfOnly)
-                                        <td class="text-center">
+                                        <td class="text-center item-chargeable-cell">
                                             <input type="hidden" name="items[0][is_chargeable]" value="0">
                                             <input type="checkbox" name="items[0][is_chargeable]" value="1" class="form-check-input item-chargeable-cb" checked>
                                         </td>
@@ -168,6 +169,8 @@
                 </div>
             </div>
 
+            @include('stock-requisition.partials.payment-fields', ['req' => null])
+
             <div class="mb-3">
                 <a href="{{ route('stock-requisition.index') }}" class="btn btn-light">{{ __('Cancel') }}</a>
                 <button type="submit" name="submit_action" value="draft" class="btn btn-outline-secondary">{{ __('บันทึกแบบร่าง') }}</button>
@@ -180,6 +183,7 @@
     </div>
 
     @include('stock-requisition.partials.submit-confirm')
+    @include('stock-requisition.partials.scope-script', ['req' => null])
 
     @push('script-page')
     <script>
@@ -292,6 +296,7 @@
                         }
                         // รายการที่เลือกไว้แล้วไม่หายไปเมื่อเปลี่ยนตัวกรองสภาพ
                         var show = (!wh || $o.data('warehouse') == wh)
+                            && [$('[name=requisition_scope]:checked').val() || 'personal', 'both'].includes($o.data('scope'))
                             && (!wantedCondition || $o.data('condition') === wantedCondition || $o.val() === cur);
                         $o.prop('disabled', !show);
                     });
@@ -320,7 +325,7 @@
                 html += '<td><select name="items['+rowIdx+'][stock_item_id]" class="form-control form-select item-select basic-select" required><option value="">' + selPh + '</option>';
                 stockItems.forEach(function(s){
                     var condLabel = s.item_condition_label;
-                    html += '<option value="'+s.id+'" data-warehouse="'+s.warehouse_id+'" data-name="'+s.name+'" data-code="'+s.code+'" data-condition="'+(s.item_condition||'new')+'" data-condition-label="'+condLabel+'" data-selling-price="'+(s.selling_price||0)+'"'+(canManageStock ? ' data-quantity="'+(s.quantity||0)+'"' : '')+'>'+s.code+' - '+s.name+' ['+condLabel+']</option>';
+                    html += '<option value="'+s.id+'" data-warehouse="'+s.warehouse_id+'" data-scope="'+s.scope+'" data-name="'+s.name+'" data-code="'+s.code+'" data-condition="'+(s.item_condition||'new')+'" data-condition-label="'+condLabel+'" data-selling-price="'+(s.selling_price||0)+'"'+(canManageStock ? ' data-quantity="'+(s.quantity||0)+'"' : '')+'>'+s.code+' - '+s.name+' ['+condLabel+']</option>';
                 });
                 html += '</select></td><td class="item-name">-</td>' + (canManageStock ? '<td class="text-center stock-qty">-</td>' : '');
                 html += '<td><input type="number" name="items['+rowIdx+'][quantity]" class="form-control qty-input" style="min-width:80px" min="1" value="1" required></td>';
@@ -328,7 +333,7 @@
                 html += '<td class="selling-price">0</td><td class="row-total">0</td>';
                 if (!selfOnly) {
                     var masterChecked = $('#is-payroll-deductible').length ? $('#is-payroll-deductible').is(':checked') : true;
-                    html += '<td class="text-center"><input type="hidden" name="items['+rowIdx+'][is_chargeable]" value="0"><input type="checkbox" name="items['+rowIdx+'][is_chargeable]" value="1" class="form-check-input item-chargeable-cb"'+(masterChecked ? ' checked' : '')+'></td>';
+                    html += '<td class="text-center item-chargeable-cell"><input type="hidden" name="items['+rowIdx+'][is_chargeable]" value="0"><input type="checkbox" name="items['+rowIdx+'][is_chargeable]" value="1" class="form-check-input item-chargeable-cb"'+(masterChecked ? ' checked' : '')+'></td>';
                 }
                 html += '<td><input type="text" name="items['+rowIdx+'][remark]" class="form-control"></td>';
                 html += '<td><a href="#" class="text-danger remove-row"><i data-feather="trash-2"></i></a></td></tr>';

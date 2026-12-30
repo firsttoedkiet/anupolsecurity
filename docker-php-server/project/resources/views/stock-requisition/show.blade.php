@@ -129,6 +129,7 @@
                         <div class="wh-kv-item">
                             <div class="wh-kv-label">{{ __('ประเภทใบเบิก') }}</div>
                             <div class="wh-kv-value">
+                                <span class="badge {{ $req->isSiteScope() ? 'bg-secondary' : 'bg-info text-dark' }}">{{ $req->requisitionScopeLabel() }}</span>
                                 @if ($reqBillingType === 'no_charge')
                                     <span class="badge bg-secondary">{{ __(\App\Models\StockRequisition::$billingTypes['no_charge']) }}</span>
                                 @else
@@ -173,14 +174,35 @@
                     </div>
                     <div class="row mb-3">
                         <div class="col-md-6"><strong>{{ __('วันเบิก') }}:</strong> {{ btDate($req->requisition_date ?? $req->created_at, 'd/m/Y') }}</div>
-                        <div class="col-md-6"><strong>{{ __('หักค่าชุดพนักงาน') }}:</strong>
-                            @if ($req->is_payroll_deductible ?? ($req->purpose !== 'new_unit'))
-                                <span class="badge bg-info">{{ __('หักเงินเดือน') }}</span>
-                            @else
-                                <span class="badge bg-secondary">{{ __('ไม่หักเงินเดือน (อุปกรณ์หน่วยงาน)') }}</span>
+                        <div class="col-md-6"><strong>{{ __('วิธีชำระ') }}:</strong>
+                            <span class="badge {{ $req->payment_method === 'no_charge' ? 'bg-secondary' : 'bg-info text-dark' }}">{{ $req->paymentMethodLabel() }}</span>
+                            @if ($req->isCash())
+                                <span class="badge {{ $req->cash_payment_status === 'paid' ? 'bg-success' : 'bg-warning text-dark' }}">{{ $req->cash_payment_status === 'paid' ? __('ชำระแล้ว') : __('ยังไม่ชำระ') }}</span>
                             @endif
                         </div>
                     </div>
+                    @if ($req->securityEmploymentContract || $req->quotation)
+                        <div class="row mb-3">
+                            <div class="col-12"><strong>{{ __('อ้างอิง') }}:</strong>
+                                @if ($req->securityEmploymentContract)
+                                    @can('manage security employment contract')
+                                        <a href="{{ route('security-employment-contract.show', encrypt($req->securityEmploymentContract->id)) }}">{{ $req->securityEmploymentContract->contract_no }}</a>
+                                    @else
+                                        {{ $req->securityEmploymentContract->contract_no }}
+                                    @endcan
+                                    {{ $req->securityEmploymentContract->employer_company_name }}
+                                @else
+                                    {{ __('ใบเสนอราคา') }} {{ $req->quotation->quotation_prefix_id ?: '#' . $req->quotation->id }} {{ $req->quotation->customer_name }}
+                                @endif
+                            </div>
+                        </div>
+                    @endif
+                    @if ($req->is_out_of_contract)
+                        <div class="alert alert-warning mb-3">
+                            <strong>{{ __('เบิกเกินสัญญา ต้องผ่านผู้บริหารอนุมัติ') }}</strong><br>{{ __('เหตุผล') }}: {{ $req->over_contract_reason }}
+                        </div>
+                    @endif
+                    @include('stock-requisition.partials.contract-quota', ['quota' => $contractQuota])
 
                     @if ($req->received_attachment)
                         <div class="alert alert-success mb-3">
@@ -328,6 +350,8 @@
                     </div>
 
                     @include('stock-requisition.partials.finance-payroll')
+                    @include('stock-requisition.partials.payment-status')
+                    @include('stock-requisition.partials.hr-review')
 
                     {{-- Wave 4 & 6 E2E Action Dock (Strict Draw.io Swimlane RBAC + SoD) --}}
                     @php

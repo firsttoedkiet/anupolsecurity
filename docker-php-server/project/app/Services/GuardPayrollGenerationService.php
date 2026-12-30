@@ -17,6 +17,7 @@ final class GuardPayrollGenerationService
         private GuardPayrollPaymentDateService $guardPayrollPaymentDateService,
         private GuardPayrollYtdAccumulatorService $guardPayrollYtdAccumulatorService,
         private HolidayPaySuggestion $holidayPaySuggestion,
+        private StockRequisitionPayrollDeductionService $stockRequisitionPayrollDeductionService,
     ) {
     }
 
@@ -128,6 +129,7 @@ final class GuardPayrollGenerationService
 
             $payRoll->salary = $this->guardPayrollNetSalaryService->recalculateNetSalary($payRoll);
             $payRoll->saveQuietly();
+            $this->stockRequisitionPayrollDeductionService->markSchedulesDeductedForPayroll($payRoll);
 
             PayRoll::query()
                 ->where('parent_id', $parentId)

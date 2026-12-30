@@ -65,6 +65,14 @@
                                 <div class="wh-select-wrap" style="--wh-select-w: 150px;">
                                     {{ \Collective\Html\FormFacade::select('status', ['' => __('ทั้งหมด')] + \App\Models\StockRequisition::$statuses + ['awaiting_finance' => __('รอการเงินตรวจยอดหักเงินเดือน')], request('status'), ['class' => 'form-control form-select form-select-sm basic-select', 'id' => 'sr_filter_status', 'aria-label' => __('สถานะ')]) }}
                                 </div>
+                                <div class="wh-select-wrap" style="--wh-select-w: 160px;">
+                                    {{ \Collective\Html\FormFacade::select('requisition_scope', ['' => __('ทุกประเภทใบเบิก')] + array_map('__', \App\Models\StockRequisition::$requisitionScopes), request('requisition_scope'), ['class' => 'form-control form-select form-select-sm basic-select', 'aria-label' => __('ประเภทใบเบิก')]) }}
+                                </div>
+                                @unless ($ownOnly)
+                                <div class="wh-select-wrap" style="--wh-select-w: 160px;">
+                                    {{ \Collective\Html\FormFacade::select('hr_review_status', ['' => __('ผลตรวจ HR (ทั้งหมด)'), 'none' => __('HR ยังไม่ตรวจ')] + array_map('__', \App\Models\StockRequisition::$hrReviewStatuses), request('hr_review_status'), ['class' => 'form-control form-select form-select-sm basic-select', 'aria-label' => __('ผลตรวจ HR')]) }}
+                                </div>
+                                @endunless
                                 <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap">{{ __('Filter') }}</button>
                                 {{ \Collective\Html\FormFacade::close() }}
                                 @if ($financeQueueCount !== null)
@@ -105,12 +113,13 @@
                                 <tr>
                                     <th>{{ __('เลขที่') }}</th>
                                     <th>{{ __('ผู้เบิก') }}</th>
+                                    <th>{{ __('ประเภทใบเบิก') }}</th>
                                     <th>{{ __('วัตถุประสงค์') }}</th>
                                     <th>{{ __('คลัง') }}</th>
                                     <th>{{ __('จำนวนรายการ') }}</th>
                                     <th class="text-end">{{ __('รวมเงิน') }}</th>
                                     <th>{{ __('สถานะ') }}</th>
-                                    <th>{{ __('การหักจากเงินเดือน') }}</th>
+                                    <th>{{ __('การชำระเงิน') }}</th>
                                     <th>{{ __('วันเบิก') }}</th>
                                     <th>{{ __('Action') }}</th>
                                 </tr>
@@ -120,20 +129,29 @@
                                     <tr>
                                         <td>{{ $r->requisition_no }}</td>
                                         <td>{{ $r->requester_name ?? $r->requester?->name }}</td>
+                                        <td><span class="badge {{ $r->isSiteScope() ? 'bg-secondary' : 'bg-info text-dark' }}">{{ $r->requisitionScopeLabel() }}</span></td>
                                         <td>{{ __(\App\Models\StockRequisition::$purposes[$r->purpose] ?? $r->purpose) }}</td>
                                         <td>{{ $r->warehouse?->name ?? '-' }}</td>
                                         <td>{{ $r->items->count() }}</td>
                                         <td class="text-end wh-num">{{ priceFormat($r->total_amount) }}</td>
-                                        <td><span class="badge bg-{{ $r->status === 'completed' ? 'success' : ($r->status === 'draft' ? 'secondary' : 'primary') }}">{{ $r->statusLabel() }}</span></td>
+                                        <td><span class="badge bg-{{ $r->status === 'completed' ? 'success' : ($r->status === 'draft' ? 'secondary' : 'primary') }}">{{ $r->statusLabel() }}</span>
+                                            @if (!$ownOnly && $r->hr_review_status)
+                                                <span class="badge {{ $r->hr_review_status === 'flagged' ? 'bg-danger' : 'bg-light text-dark border' }}">{{ __(\App\Models\StockRequisition::$hrReviewStatuses[$r->hr_review_status] ?? $r->hr_review_status) }}</span>
+                                            @endif
+                                        </td>
                                         <td>
                                             @php
                                                 $pdMode = $r->payroll_deduction_mode ?? 'full';
                                                 $pdN = (int) ($r->payroll_deduction_installments ?? 1);
                                             @endphp
-                                            @if ($pdMode === 'installment' && $pdN > 1)
+                                            @if ($r->payment_method === \App\Models\StockRequisition::PAYMENT_NONE)
+                                                <span class="badge bg-light text-dark border">{{ $r->paymentMethodLabel() }}</span>
+                                            @elseif ($r->isCash())
+                                                <span class="badge {{ $r->cash_payment_status === 'paid' ? 'bg-success' : 'bg-warning text-dark' }}">{{ __('เงินสด') }} {{ $r->cash_payment_status === 'paid' ? __('ชำระแล้ว') : __('ยังไม่ชำระ') }}</span>
+                                            @elseif ($pdMode === 'installment' && $pdN > 1)
                                                 <span class="badge bg-info text-dark">{{ $pdN }} {{ __('งวด') }}</span>
                                             @else
-                                                <span class="badge bg-secondary">{{ __('หักเต็มจำนวน') }}</span>
+                                                <span class="badge bg-secondary">{{ __('หักเงินเดือน') }}</span>
                                             @endif
                                         </td>
                                         <td>{{ btDate($r->requisition_date ?? $r->created_at, 'd/m/Y') }}</td>
@@ -143,7 +161,7 @@
                                                 @if ($access->canEdit(Auth::user(), $r))
                                                         <a href="{{ route('stock-requisition.edit', encrypt($r->id)) }}" class="avtar avtar-xs btn-link-secondary" title="{{ __('Edit') }}"><i data-feather="edit"></i></a>
                                                 @endif
-                                                @if ($access->canSetPayrollDeduction(Auth::user(), $r))
+                                                @if ($r->payment_method === \App\Models\StockRequisition::PAYMENT_PAYROLL && $access->canSetPayrollDeduction(Auth::user(), $r))
                                                     <a href="#" role="button" class="avtar avtar-xs btn-link-secondary"
                                                         title="{{ __('กำหนดการหัก') }}"
                                                         data-bs-toggle="modal" data-bs-target="#payrollDeductionModal"
@@ -164,7 +182,7 @@
                                         </td>
                                     </tr>
                                 @empty
-                                    <tr><td colspan="10" class="text-center py-4">{{ __('ไม่พบข้อมูล') }}</td></tr>
+                                    <tr><td colspan="11" class="text-center py-4">{{ __('ไม่พบข้อมูล') }}</td></tr>
                                 @endforelse
                             </tbody>
                         </table>

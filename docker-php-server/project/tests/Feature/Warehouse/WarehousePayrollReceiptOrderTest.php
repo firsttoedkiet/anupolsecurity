@@ -191,7 +191,9 @@ class WarehousePayrollReceiptOrderTest extends TestCase
 
         $received = $this->flow->confirmReceipt($resolved, (int) $req->requester_id);
         $this->assertSame('partially_disbursed', $received->status);
-        $this->assertSame(750.0, $this->total($req, '2026-12-01', '2026-12-31'));
+        // เพดาน 500 ต่อสัปดาห์: 250 ที่พบเพิ่มเลื่อนไปสัปดาห์ถัดไป
+        $this->assertSame(500.0, $this->total($req, '2026-12-01', '2026-12-31'));
+        $this->assertSame(750.0, $this->total($req, '2026-12-01', '2027-01-31'));
 
         $this->expectException(InvalidArgumentException::class);
         $this->flow->confirmReceipt($received, (int) $req->requester_id);

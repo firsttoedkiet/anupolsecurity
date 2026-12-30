@@ -371,6 +371,7 @@ const StockRequisitionHistory = () => {
                   }}
                 >
                   {item.purpose_label} • {item.warehouse_name}
+                  {item.payment_method_label ? ` • ${item.payment_method_label}` : ""}
                 </Typography>
 
                 <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>

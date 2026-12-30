@@ -30,6 +30,9 @@ class WarehousePermissionSeeder extends Seeder
             'verify stock count',
             'approve stock count',
             'allow negative stock',
+            // Feedback #24 และ #28
+            'create site stock requisition',
+            'view hr stock requisition',
         ];
 
         // Feedback #1 (Q1): เฉพาะเจ้าของ หัวหน้าคลัง และจัดซื้อ เพิ่มสินค้าและหมวดหมู่ได้
@@ -46,7 +49,7 @@ class WarehousePermissionSeeder extends Seeder
         }
 
         // ข้อ 6: เฉพาะหัวหน้าคลังเท่านั้นที่อนุมัติรับซื้อคืน ไม่แจก approve uniform buyback ให้ super admin / owner
-        $ownerPermissions = array_values(array_diff($permissions, ['approve uniform buyback']));
+        $ownerPermissions = array_values(array_diff($permissions, ['approve uniform buyback', 'view hr stock requisition']));
         foreach (['super admin', 'owner'] as $roleName) {
             $roles = Role::where('name', $roleName)->get();
             foreach ($roles as $role) {
@@ -111,7 +114,7 @@ class WarehousePermissionSeeder extends Seeder
                 'manage purchase order', 'create purchase order', 'edit purchase order', 'manage goods receipt',
                 'manage stock', 'create stock', 'manage stock category', 'create stock category',
             ],
-            'Operations' => ['manage stock requisition', 'create stock requisition', 'manage unit asset register', 'edit unit asset register'],
+            'Operations' => ['create site stock requisition', 'manage stock requisition', 'create stock requisition', 'manage unit asset register', 'edit unit asset register'],
             'CEO' => [
                 'executive approve stock requisition', 'executive approve purchase order',
                 'approve emergency purchase order', 'approve stock count',

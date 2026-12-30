@@ -42,6 +42,7 @@
                                     <th>{{ __('ชื่อ') }}</th>
                                     <th>{{ __('รายละเอียด') }}</th>
                                     <th>{{ __('แสดง Size') }}</th>
+                                    <th>{{ __('ใช้เบิกในใบประเภท') }}</th>
                                     <th>{{ __('เรียง') }}</th>
                                     @if (Gate::check('edit stock category') || Gate::check('delete stock category'))
                                         <th>{{ __('Action') }}</th>
@@ -54,6 +55,7 @@
                                         <td>{{ $cat->name }}</td>
                                         <td>{{ $cat->description ?? '-' }}</td>
                                         <td>{{ $cat->show_size ? __('Yes') : __('No') }}</td>
+                                        <td>{{ __(\App\Models\StockCategory::$equipmentScopes[$cat->equipment_scope] ?? $cat->equipment_scope) }}</td>
                                         <td>{{ $cat->sort_order }}</td>
                                         @if (Gate::check('edit stock category') || Gate::check('delete stock category'))
                                             <td>

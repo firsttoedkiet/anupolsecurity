@@ -1106,6 +1106,7 @@ class MarketingWorkflowController extends Controller
                     'sort_order' => $idx + 1,
                 ]);
             }
+            $this->contractEquipment()->syncFromQuotationAndSurvey($created);
 
             if ($quotation->siteSurvey && empty($quotation->siteSurvey->quotation_id)) {
                 $quotation->siteSurvey->quotation_id = (int) $quotation->id;
@@ -1850,6 +1851,11 @@ class MarketingWorkflowController extends Controller
             : $redirect->with('info', __('สัญญานี้มีใบเบิกอุปกรณ์แล้ว (:no)', ['no' => $req->requisition_no]));
     }
 
+    private function contractEquipment(): \App\Services\Warehouse\ContractEquipmentResolverService
+    {
+        return app(\App\Services\Warehouse\ContractEquipmentResolverService::class);
+    }
+
     /**
      * สร้างร่างใบเบิกอุปกรณ์หน้างานให้ฝ่ายปฏิบัติการ ใช้รายการในใบเสนอราคาก่อน ถ้าไม่มีใช้ใบสำรวจ
      *
@@ -1861,13 +1867,13 @@ class MarketingWorkflowController extends Controller
         $survey = $this->resolveLinkedSurvey($contract);
         $result = DB::transaction(function () use ($parentId, $contract, $survey, $allowEmpty) {
             SecurityEmploymentContract::whereKey($contract->id)->lockForUpdate()->first();
-            $existing = StockRequisition::where('parent_id', $parentId)->where('security_employment_contract_id', $contract->id)->first();
+            $existing = StockRequisition::where('parent_id', $parentId)->where('security_employment_contract_id', $contract->id)->where('requisition_scope', 'site')->first();
             if ($existing) {
                 return [$existing, false];
             }
 
             $stockItems = StockItem::where('parent_id', $parentId)->whereNotNull('warehouse_id')->orderBy('name')->get();
-            $allRows = app(SurveyEquipmentRows::class)->forContract($contract->quotation, $survey, $stockItems);
+            $allRows = app(SurveyEquipmentRows::class)->forSignedContract($contract, $survey, $stockItems);
             if ($allRows === [] && !$allowEmpty) {
                 return null;
             }
@@ -1879,6 +1885,8 @@ class MarketingWorkflowController extends Controller
                 'requester_name' => 'ฝ่ายปฏิบัติการ (OP)',
                 'requester_affiliation' => 'ฝ่ายปฏิบัติการ (OP)',
                 'purpose' => 'new_unit',
+                'requisition_scope' => 'site',
+                'quotation_id' => $contract->quotation_id,
                 'purpose_other' => mb_substr((string) ($survey?->equipment_notes ?: 'อุปกรณ์เปิดหน่วยงานใหม่ตามสัญญา ' . $contract->contract_no), 0, 190),
                 'warehouse_id' => $rows->map(fn ($row) => $stockItems->firstWhere('id', $row['stock_item_id'])->warehouse_id)->mode()[0]
                     ?? Warehouse::where('parent_id', $parentId)->value('id'),
@@ -1899,6 +1907,7 @@ class MarketingWorkflowController extends Controller
                     'is_chargeable' => false,
                 ]);
             }
+            $this->contractEquipment()->linkItems($req);
 
             return [$req, true];
         });
@@ -1950,6 +1959,7 @@ class MarketingWorkflowController extends Controller
         $existingReq = StockRequisition::query()
             ->where('parent_id', $parentId)
             ->where('security_employment_contract_id', $contract->id)
+            ->where('requisition_scope', 'site')
             ->first();
 
         if ($existingReq && !$existingReq->isContractDraft()) {
@@ -1966,13 +1976,27 @@ class MarketingWorkflowController extends Controller
             'items.*.quantity' => 'required_with:items|integer|min:1',
             'items.*.unit' => 'nullable|string|max:20',
             'items.*.remark' => 'nullable|string|max:500',
+            'over_contract_reason' => 'nullable|string|max:1000',
         ]);
+        // Q9: เบิกเกินสัญญาได้เมื่อระบุเหตุผล และต้องผ่านผู้บริหาร
+        $overContract = $this->contractEquipment()->overSiteQuota(
+            $contract,
+            $validated['items'] ?? ($existingReq?->items()->get(['stock_item_id', 'quantity'])->toArray() ?? []),
+            $existingReq?->id
+        );
+        $overReason = trim((string) ($validated['over_contract_reason'] ?? ''));
+        if ($overContract !== [] && $overReason === '') {
+            $message = __('เบิกเกินสัญญา: :items กรุณาระบุเหตุผล', ['items' => implode(', ', $overContract)]);
 
-        $req = DB::transaction(function () use ($parentId, $contract, $survey, $user, $validated) {
+            return redirect()->back()->with('error', $message)->withErrors(['over_contract_reason' => $message])->withInput();
+        }
+
+        $req = DB::transaction(function () use ($parentId, $contract, $survey, $user, $validated, $overContract, $overReason) {
             SecurityEmploymentContract::whereKey($contract->id)->lockForUpdate()->first();
             $existing = StockRequisition::query()
                 ->where('parent_id', $parentId)
                 ->where('security_employment_contract_id', $contract->id)
+                ->where('requisition_scope', 'site')
                 ->first();
             // มีคนส่งไปแล้วระหว่างที่เปิดหน้านี้อยู่
             if ($existing && !$existing->isContractDraft()) {
@@ -1999,6 +2023,8 @@ class MarketingWorkflowController extends Controller
                     'requester_position' => (string) ($user->type ?? 'Operations'),
                     'requester_affiliation' => 'ฝ่ายปฏิบัติการ (OP)',
                     'purpose' => 'new_unit',
+                    'requisition_scope' => 'site',
+                    'quotation_id' => $contract->quotation_id,
                     'purpose_other' => mb_substr(trim(($validated['note'] ?? '') !== '' ? $validated['note'] : $equipSummary), 0, 190),
                     'warehouse_id' => $warehouseId,
                     'client_location_id' => $contract->employer_client_location_id,
@@ -2048,6 +2074,10 @@ class MarketingWorkflowController extends Controller
                     ]);
                 }
             }
+
+            $this->contractEquipment()->linkItems($existing);
+            $existing->is_out_of_contract = $overContract !== [];
+            $existing->over_contract_reason = $overContract !== [] ? $overReason : null;
 
             return $this->requisitionFlow->submit($existing, $user);
         });

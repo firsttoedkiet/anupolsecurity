@@ -2,8 +2,10 @@
 
 namespace App\Services\Marketing;
 
+use App\Models\ContractEquipmentItem;
 use App\Models\Quotation;
 use App\Models\QuotationEquipmentItem;
+use App\Models\SecurityEmploymentContract;
 use App\Models\SiteSurveyInfo;
 use App\Models\StockItem;
 
@@ -13,7 +15,31 @@ use App\Models\StockItem;
 class SurveyEquipmentRows
 {
     /**
-     * อุปกรณ์หน้างานตามสัญญา: ใช้รายการในใบเสนอราคาก่อน ถ้าไม่มีจึงใช้ใบสำรวจ
+     * อุปกรณ์หน้างานที่บันทึกไว้ในสัญญามาก่อน สัญญาเก่าที่ไม่มีรายการใช้ใบเสนอราคาหรือใบสำรวจ
+     *
+     * @param  iterable<StockItem>  $stockItems
+     * @return list<array{stock_item_id: ?int, quantity: int, unit: string, remark: string}>
+     */
+    public function forSignedContract(SecurityEmploymentContract $contract, ?SiteSurveyInfo $survey, iterable $stockItems): array
+    {
+        $lines = $contract->equipmentItems;
+        if ($lines->isEmpty()) {
+            return $this->forContract($contract->quotation, $survey, $stockItems);
+        }
+
+        return $lines->where('equipment_scope', 'site')
+            ->map(fn (ContractEquipmentItem $item) => [
+                'stock_item_id' => $item->stock_item_id ? (int) $item->stock_item_id : null,
+                'quantity' => (int) $item->quantity,
+                'unit' => mb_substr((string) $item->unit, 0, 20),
+                'remark' => (string) $item->item_name,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * อุปกรณ์หน้างานตามใบเสนอราคา: ใช้รายการในใบเสนอราคาก่อน ถ้าไม่มีจึงใช้ใบสำรวจ
      * ของประจำตัวพนักงานไม่รวม เพราะเบิกให้รายคน
      *
      * @param  iterable<StockItem>  $stockItems

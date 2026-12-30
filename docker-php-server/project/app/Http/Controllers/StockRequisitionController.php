@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Notification;
 use App\Models\PurchaseRequest;
 use App\Models\PurchaseRequestItem;
+use App\Models\Quotation;
 use App\Models\Scheduling;
+use App\Models\SecurityEmploymentContract;
 use App\Models\StockItem;
 use App\Models\StockRequisition;
 use App\Models\StockRequisitionItem;
@@ -19,7 +21,9 @@ use App\Services\StockRequisitionE2eService;
 use App\Services\StockRequisitionImportService;
 use App\Services\StockRequisitionPayrollDeductionService;
 use App\Services\StockRequisitionSignatureImageService;
+use App\Services\Warehouse\ContractEquipmentResolverService;
 use App\Services\WarehouseApprovalGuardService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +44,7 @@ class StockRequisitionController extends Controller
         protected StockRequisitionImportService $stockRequisitionImportService,
         protected StockRequisitionE2eService $requisitionE2eService,
         protected StockRequisitionAccess $access,
+        protected ContractEquipmentResolverService $contractEquipment,
     ) {
     }
 
@@ -120,6 +125,14 @@ class StockRequisitionController extends Controller
             } elseif ($request->filled('status')) {
                 $query->where('status', $request->status);
             }
+            if (array_key_exists((string) $request->requisition_scope, StockRequisition::$requisitionScopes)) {
+                $query->where('requisition_scope', $request->requisition_scope);
+            }
+            if ($request->hr_review_status === 'none') {
+                $query->whereNull('hr_review_status')->where('status', '!=', 'draft');
+            } elseif (array_key_exists((string) $request->hr_review_status, StockRequisition::$hrReviewStatuses)) {
+                $query->where('hr_review_status', $request->hr_review_status);
+            }
             if (!$ownOnly && $request->filled('client_id')) {
                 $cid = (int) $request->client_id;
                 $client = User::query()
@@ -182,6 +195,7 @@ class StockRequisitionController extends Controller
                     'item_condition' => $i->conditionKey(),
                     'item_condition_label' => $i->conditionLabel(),
                     'selling_price' => $i->effectiveGuardDeductPrice(),
+                    'scope' => $i->effectiveEquipmentScope(),
                 ];
                 if ($canManageStock) {
                     $row['quantity'] = (int) $i->quantity;
@@ -191,7 +205,7 @@ class StockRequisitionController extends Controller
             $userIds = $users->keys()->filter(fn ($k) => $k !== '')->values()->all();
             $userDetails = $this->getRequesterDetails(collect($userIds));
             $userDetailsJson = json_encode($userDetails);
-            return view('stock-requisition.create', compact('users', 'warehouses', 'stockItems', 'stockItemsJson', 'userDetailsJson', 'selfOnly', 'canManageStock'));
+            return view('stock-requisition.create', compact('users', 'warehouses', 'stockItems', 'stockItemsJson', 'userDetailsJson', 'selfOnly', 'canManageStock') + $this->scopeFormData(null));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
     }
@@ -212,9 +226,9 @@ class StockRequisitionController extends Controller
                 'items.*.stock_item_id' => 'required|exists:stock_items,id',
                 'items.*.quantity' => 'required|integer|min:1',
                 'submit_action' => 'nullable|in:draft,submit',
-            ]);
+            ] + $this->scopeRules());
             if ($validator->fails()) {
-                return redirect()->back()->with('error', $validator->getMessageBag()->first())->withInput();
+                return $this->rejectForm($request, $validator->errors()->keys()[0], $validator->getMessageBag()->first());
             }
 
             $pid = parentId();
@@ -222,10 +236,14 @@ class StockRequisitionController extends Controller
             if ($itemError) {
                 return redirect()->back()->with('error', $itemError);
             }
+            $req = new StockRequisition();
+            $req->parent_id = $pid;
+            if ($rejected = $this->applyScope($request, $req)) {
+                return $rejected;
+            }
             $shortageWarnings = $this->collectStockShortageWarnings($request->items, (int) $request->warehouse_id, (int) $pid);
 
             $user = User::find($request->requester_id);
-            $req = new StockRequisition();
             $req->requisition_no = StockRequisition::generateRequisitionNo($pid);
             $req->requester_id = $request->requester_id;
             $req->requester_name = $user->name ?? null;
@@ -264,7 +282,7 @@ class StockRequisitionController extends Controller
                 $ri->unit = $row['unit'] ?? 'ชิ้น';
                 $ri->unit_price = $item ? $item->effectiveGuardDeductPrice() : 0;
                 if ($hasLineChargeable) {
-                    $ri->is_chargeable = ($actsForOthers && array_key_exists('is_chargeable', $row))
+                    $ri->is_chargeable = ($actsForOthers && !$req->isSiteScope() && array_key_exists('is_chargeable', $row))
                         ? filter_var($row['is_chargeable'], FILTER_VALIDATE_BOOLEAN)
                         : $isPayrollDeductible;
                 }
@@ -276,6 +294,7 @@ class StockRequisitionController extends Controller
                 $req->syncBillingFromItems();
                 $req->save();
             }
+            $this->contractEquipment->linkItems($req);
 
             if ($request->input('submit_action') === 'submit') {
                 return $this->submitAndShow($req);
@@ -300,7 +319,7 @@ class StockRequisitionController extends Controller
         $id = decrypt($id);
         // จัดซื้อเปิดดูใบที่ของไม่พอได้ เพื่อเปิดใบขอซื้อจากใบเบิก
         if (\Auth::user()->can('create purchase request') || $this->access->canView(\Auth::user(), $this->findRequisition($id))) {
-            $req = StockRequisition::with(['requester', 'warehouse', 'items.stockItem', 'approver', 'disburser', 'receiver', 'receipts.items', 'receipts.receiver', 'payrollVerifier'])
+            $req = StockRequisition::with(['requester', 'warehouse', 'items.stockItem', 'approver', 'disburser', 'receiver', 'receipts.items', 'receipts.receiver', 'payrollVerifier', 'deductionSchedules', 'cashReceiver', 'hrReviewer', 'securityEmploymentContract', 'quotation'])
                 ->where('parent_id', parentId())
                 ->findOrFail($id);
             $signers = app(\App\Services\Warehouse\RequisitionSigners::class)->for($req);
@@ -312,7 +331,11 @@ class StockRequisitionController extends Controller
             $payrollReview = $this->access->canVerifyPayroll(\Auth::user()) && $req->canFinanceVerifyPayroll()
                 ? $this->requisitionE2eService->payrollReview($req)
                 : null;
-            return view('stock-requisition.show', compact('req', 'stockShortages', 'signers', 'payrollReview'));
+            // ใบนี้นับรวมอยู่ในยอดเบิกแล้วของตาราง
+            $contractQuota = $req->isSiteScope() && $req->securityEmploymentContract
+                ? $this->contractEquipment->siteEquipmentQuotaForContract($req->securityEmploymentContract)
+                : [];
+            return view('stock-requisition.show', compact('req', 'stockShortages', 'signers', 'payrollReview', 'contractQuota'));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
     }
@@ -343,6 +366,7 @@ class StockRequisitionController extends Controller
                     'item_condition' => $i->conditionKey(),
                     'item_condition_label' => $i->conditionLabel(),
                     'selling_price' => $i->effectiveGuardDeductPrice(),
+                    'scope' => $i->effectiveEquipmentScope(),
                 ];
                 if ($canManageStock) {
                     $row['quantity'] = (int) $i->quantity;
@@ -352,7 +376,7 @@ class StockRequisitionController extends Controller
             $userIds = $users->keys()->filter(fn ($k) => $k !== '')->values()->all();
             $userDetails = $this->getRequesterDetails(collect($userIds));
             $userDetailsJson = json_encode($userDetails);
-            return view('stock-requisition.edit', compact('req', 'users', 'warehouses', 'stockItems', 'stockItemsJson', 'userDetailsJson', 'selfOnly', 'canManageStock'));
+            return view('stock-requisition.edit', compact('req', 'users', 'warehouses', 'stockItems', 'stockItemsJson', 'userDetailsJson', 'selfOnly', 'canManageStock') + $this->scopeFormData($req));
         }
         return redirect()->back()->with('error', __('Permission Denied.'));
     }
@@ -377,9 +401,9 @@ class StockRequisitionController extends Controller
                 'items.*.stock_item_id' => 'required|exists:stock_items,id',
                 'items.*.quantity' => 'required|integer|min:1',
                 'submit_action' => 'nullable|in:draft,submit',
-            ]);
+            ] + $this->scopeRules());
             if ($validator->fails()) {
-                return redirect()->back()->with('error', $validator->getMessageBag()->first())->withInput();
+                return $this->rejectForm($request, $validator->errors()->keys()[0], $validator->getMessageBag()->first());
             }
 
             $pid = parentId();
@@ -389,6 +413,9 @@ class StockRequisitionController extends Controller
             $itemError = $this->validateWarehouseItemsExist($newItems, (int) $request->warehouse_id, (int) $pid);
             if ($itemError) {
                 return redirect()->back()->with('error', $itemError);
+            }
+            if ($rejected = $this->applyScope($request, $req, array_map('intval', $savedItemIds))) {
+                return $rejected;
             }
             $shortageWarnings = $this->collectStockShortageWarnings($request->items, (int) $request->warehouse_id, (int) $pid);
 
@@ -451,7 +478,7 @@ class StockRequisitionController extends Controller
                     $ri->unit = $row['unit'] ?? 'ชิ้น';
                     $ri->unit_price = $item ? $item->effectiveGuardDeductPrice() : 0;
                     if ($hasLineChargeable) {
-                        $ri->is_chargeable = ($actsForOthers && array_key_exists('is_chargeable', $row))
+                        $ri->is_chargeable = ($actsForOthers && !$req->isSiteScope() && array_key_exists('is_chargeable', $row))
                             ? filter_var($row['is_chargeable'], FILTER_VALIDATE_BOOLEAN)
                             : $isPayrollDeductible;
                     }
@@ -463,6 +490,7 @@ class StockRequisitionController extends Controller
                     $req->syncBillingFromItems();
                     $req->save();
                 }
+                $this->contractEquipment->linkItems($req);
 
                 return true;
             }, 3);
@@ -847,6 +875,140 @@ class StockRequisitionController extends Controller
         return redirect()->back()->with('success', __('บันทึกการหักเงินเดือนจากใบเบิกแล้ว'));
     }
 
+    /** Feedback #25: จำนวนตามสัญญา เบิกแล้ว และคงเหลือ ใช้ในฟอร์มใบเบิกอุปกรณ์หน้างาน */
+    public function contractEquipmentSummary(Request $request, int $contractId): JsonResponse
+    {
+        abort_unless($this->access->canCreateSiteRequisition(\Auth::user()), 403, __('Permission Denied.'));
+        $contract = SecurityEmploymentContract::where('parent_id', parentId())->findOrFail($contractId);
+
+        return response()->json([
+            'success' => true,
+            'contract' => $contract->only(['id', 'contract_no', 'employer_company_name']),
+            'items' => $this->contractEquipment->siteEquipmentQuotaForContract($contract, $request->integer('except') ?: null),
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function scopeFormData(?StockRequisition $req): array
+    {
+        $canSite = $this->access->canCreateSiteRequisition(\Auth::user());
+        $contracts = $quotations = collect();
+        if ($canSite) {
+            $contracts = SecurityEmploymentContract::where('parent_id', parentId())
+                ->where(fn ($q) => $q->where('status', SecurityEmploymentContract::STATUS_PUBLISHED)
+                    ->orWhere('customer_sign_status', 'signed')
+                    ->when($req?->security_employment_contract_id, fn ($w, $id) => $w->orWhere('id', $id)))
+                ->orderByDesc('id')
+                ->get(['id', 'contract_no', 'employer_company_name']);
+            $quotations = Quotation::where('parent_id', parentId())
+                ->where(fn ($q) => $q->where('customer_status', 'accepted')
+                    ->when($req?->quotation_id, fn ($w, $id) => $w->orWhere('id', $id)))
+                ->orderByDesc('id')
+                ->limit(300)
+                ->get();
+        }
+
+        return ['canCreateSite' => $canSite, 'siteContracts' => $contracts, 'siteQuotations' => $quotations];
+    }
+
+    /** @return array<string, string> */
+    private function scopeRules(): array
+    {
+        return [
+            'requisition_scope' => 'nullable|in:personal,site',
+            'security_employment_contract_id' => 'nullable|integer',
+            'quotation_id' => 'nullable|integer',
+            'over_contract_reason' => 'nullable|string|max:1000',
+            'payment_method' => 'nullable|in:payroll_deduction,cash',
+        ];
+    }
+
+    private function rejectForm(Request $request, string $field, string $message): RedirectResponse|JsonResponse
+    {
+        return $request->expectsJson()
+            ? response()->json(['success' => false, 'message' => $message, 'errors' => [$field => [$message]]], 422)
+            : redirect()->back()->with('error', $message)->withErrors([$field => $message])->withInput();
+    }
+
+    /**
+     * Feedback #24/#25/#27: ประเภทใบเบิก สัญญาที่อ้างอิง โควตา และวิธีชำระ
+     *
+     * @param  list<int>  $savedItemIds  รายการเดิมของใบ คงไว้ได้แม้คลังเปลี่ยนประเภทสินค้าภายหลัง
+     */
+    private function applyScope(Request $request, StockRequisition $req, array $savedItemIds = []): RedirectResponse|JsonResponse|null
+    {
+        $user = \Auth::user();
+        $scope = $request->input('requisition_scope') ?: ($req->requisition_scope ?: 'personal');
+        $request->merge(['requisition_scope' => $scope]);
+        $isSite = $scope === 'site';
+        // ใบเดิมที่เป็นของหน้างานอยู่แล้ว ผู้มีสิทธิ์แก้ใบยังแก้ต่อได้
+        if ($isSite && !$this->access->canCreateSiteRequisition($user) && !($req->exists && $req->isSiteScope() && $this->access->actsForOthers($user))) {
+            abort(403, __('อุปกรณ์หน้างานเบิกได้เฉพาะฝ่ายปฏิบัติการ'));
+        }
+        if (!$isSite && $request->purpose === 'new_unit' && !$this->access->actsForOthers($user)) {
+            return $this->rejectForm($request, 'purpose', __('ใบเบิกสำหรับเปิดหน่วยงานเป็นงานของฝ่ายปฏิบัติการ'));
+        }
+
+        $rows = $request->items;
+        $wrong = StockItem::with('category')->whereIn('id', array_diff(array_map('intval', array_column($rows, 'stock_item_id')), $savedItemIds))->get()
+            ->first(fn (StockItem $item) => !$item->fitsRequisitionScope($scope));
+        if ($wrong) {
+            return $this->rejectForm($request, 'items', $isSite
+                ? __(':item เป็นอุปกรณ์ประจำตัว เบิกในใบเบิกอุปกรณ์หน้างานไม่ได้', ['item' => $wrong->name])
+                : __(':item เป็นอุปกรณ์หน้างาน เบิกในใบเบิกอุปกรณ์ประจำตัวไม่ได้', ['item' => $wrong->name]));
+        }
+
+        $parentId = (int) $req->parent_id;
+        $over = [];
+        if ($isSite) {
+            $hasReference = $request->filled('security_employment_contract_id') || $request->filled('quotation_id');
+            // ใบเก่าก่อนมีการผูกสัญญา แก้ต่อได้โดยไม่ต้องย้อนหาสัญญา
+            if (!$hasReference && !($req->exists && $req->isSiteScope() && !$req->security_employment_contract_id && !$req->quotation_id)) {
+                return $this->rejectForm($request, 'security_employment_contract_id', __('ใบเบิกอุปกรณ์หน้างานต้องเลือกสัญญาหรือใบเสนอราคา'));
+            }
+            $contract = $request->filled('security_employment_contract_id')
+                ? SecurityEmploymentContract::where('parent_id', $parentId)->find((int) $request->security_employment_contract_id)
+                : null;
+            $quotation = !$contract && $request->filled('quotation_id')
+                ? Quotation::where('parent_id', $parentId)->find((int) $request->quotation_id)
+                : null;
+            if ($hasReference && !$contract && !$quotation) {
+                return $this->rejectForm($request, 'security_employment_contract_id', __('ไม่พบสัญญาหรือใบเสนอราคาที่เลือก'));
+            }
+            $over = $contract ? $this->contractEquipment->overSiteQuota($contract, $rows, $req->id) : [];
+            if ($over !== [] && trim((string) $request->over_contract_reason) === '') {
+                return $this->rejectForm($request, 'over_contract_reason', __('เบิกเกินสัญญา: :items กรุณาระบุเหตุผล', ['items' => implode(', ', $over)]));
+            }
+            $this->contractEquipment->stamp($req, $contract);
+            if ($quotation) {
+                $req->quotation_id = $quotation->id;
+            }
+        } else {
+            $guard = User::where('parent_id', $parentId)->find((int) $request->requester_id);
+            $eligible = $guard ? $this->contractEquipment->eligibleContractsForGuard($guard) : collect();
+            // แก้ใบเดิมของผู้เบิกคนเดิมให้คงสัญญาที่เลือกไว้
+            $contract = ((int) $req->requester_id === (int) $guard?->id ? $eligible->firstWhere('id', $req->security_employment_contract_id) : null) ?? $eligible->first();
+            // เบิกให้ตัวเองเกินสิทธิ์ไม่ได้ ถ้าจำเป็นให้สำนักงานเบิกแทน
+            if ($guard && !$this->access->actsForOthers($user)) {
+                $overAllowance = $this->contractEquipment->overPersonalAllowance($guard, $contract, $rows, $req->id);
+                if ($overAllowance !== []) {
+                    return $this->rejectForm($request, 'items', __('เกินสิทธิ์ตามสัญญา: :items กรุณาติดต่อสำนักงาน', ['items' => implode(', ', $overAllowance)]));
+                }
+            }
+            $this->contractEquipment->stamp($req, $contract);
+        }
+
+        $req->requisition_scope = $scope;
+        $req->is_out_of_contract = $over !== [];
+        $req->requires_executive_approval = $over !== [];
+        $req->over_contract_reason = $over !== [] ? trim((string) $request->over_contract_reason) : null;
+        if (!$isSite && $request->filled('payment_method')) {
+            $req->payment_method = $request->payment_method;
+        }
+
+        return null;
+    }
+
     private function findRequisition($id): StockRequisition
     {
         return StockRequisition::where('parent_id', parentId())->findOrFail($id);
@@ -871,6 +1033,9 @@ class StockRequisitionController extends Controller
      */
     private function resolveBilling(Request $request): array
     {
+        if ($request->input('requisition_scope') === 'site') {
+            return [false, 'no_charge'];
+        }
         $deductible = $request->purpose !== 'new_unit';
         if ($this->access->actsForOthers(\Auth::user())) {
             if (in_array($request->input('billing_type'), ['chargeable', 'no_charge'], true)) {

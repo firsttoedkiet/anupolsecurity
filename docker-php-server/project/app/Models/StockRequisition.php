@@ -14,6 +14,15 @@ class StockRequisition extends Model
 
     protected static array $runningNumbers = ['requisition_no' => 'generateRequisitionNo'];
 
+    public const PAYMENT_PAYROLL = 'payroll_deduction';
+    public const PAYMENT_CASH = 'cash';
+    public const PAYMENT_NONE = 'no_charge';
+
+    protected static function booted(): void
+    {
+        static::saving(fn (self $requisition) => $requisition->alignPaymentMethod());
+    }
+
     protected $fillable = [
         'requisition_no',
         'requester_id',
@@ -22,11 +31,15 @@ class StockRequisition extends Model
         'requester_affiliation',
         'purpose',
         'purpose_other',
+        'requisition_scope',
         'delivery_method',
         'allow_partial_issue',
         'warehouse_id',
         'client_location_id',
         'security_employment_contract_id',
+        'quotation_id',
+        'is_out_of_contract',
+        'over_contract_reason',
         'site_survey_info_id',
         'requisition_date',
         'status',
@@ -47,6 +60,14 @@ class StockRequisition extends Model
         'executive_signature',
         'executive_approval_note',
         'billing_type',
+        'payment_method',
+        'cash_payment_status',
+        'cash_paid_amount',
+        'cash_paid_at',
+        'cash_received_by',
+        'cash_receipt_no',
+        'cash_receipt_attachment',
+        'resignation_balance_flagged_at',
         'is_payroll_deductible',
         'payroll_deduction_status',
         'disbursed_by',
@@ -84,6 +105,10 @@ class StockRequisition extends Model
         'payroll_period',
         'payroll_notified_at',
         'payroll_verified_by',
+        'hr_reviewed_by',
+        'hr_reviewed_at',
+        'hr_review_status',
+        'hr_review_note',
         'total_cost_amount',
         'total_profit_amount',
         'created_by',
@@ -98,6 +123,11 @@ class StockRequisition extends Model
         'head_approved_at' => 'datetime',
         'executive_approved_at' => 'datetime',
         'requires_executive_approval' => 'boolean',
+        'is_out_of_contract' => 'boolean',
+        'cash_paid_amount' => 'decimal:2',
+        'cash_paid_at' => 'datetime',
+        'resignation_balance_flagged_at' => 'datetime',
+        'hr_reviewed_at' => 'datetime',
         'executive_threshold_amount' => 'decimal:2',
         'discrepancy_received_items' => 'array',
         'discrepancy_notified_at' => 'datetime',
@@ -126,6 +156,23 @@ class StockRequisition extends Model
         'new_unit' => 'สำหรับเปิดหน่วยงาน',
         'replacement' => 'สำหรับทดแทนการชำรุดและเสื่อมสภาพ',
         'other' => 'อื่นๆ',
+    ];
+
+    /** ประเภทใบเบิก: ของติดตัวพนักงาน หรือของใช้ประจำหน่วยงาน */
+    public static array $requisitionScopes = [
+        'personal' => 'อุปกรณ์ประจำตัว',
+        'site' => 'อุปกรณ์หน้างาน',
+    ];
+
+    public static array $paymentMethods = [
+        self::PAYMENT_PAYROLL => 'หักเงินเดือน',
+        self::PAYMENT_CASH => 'ชำระเงินสด',
+        self::PAYMENT_NONE => 'ไม่คิดค่าใช้จ่าย',
+    ];
+
+    public static array $hrReviewStatuses = [
+        'acknowledged' => 'HR รับทราบแล้ว',
+        'flagged' => 'HR แจ้งปัญหา',
     ];
 
     public static $statuses = [
@@ -166,7 +213,75 @@ class StockRequisition extends Model
         ] as $column) {
             $this->setAttribute($column, null);
         }
-        $this->requires_executive_approval = false;
+        // เบิกเกินสัญญาต้องผ่านผู้บริหารเสมอ
+        $this->requires_executive_approval = (bool) $this->is_out_of_contract;
+        if ($this->cash_payment_status === 'unpaid') {
+            $this->cash_payment_status = null;
+        }
+    }
+
+    /**
+     * วิธีชำระต้องตรงกับประเภทคิดเงินเสมอ ไม่ว่าใบถูกสร้างจากเว็บ มือถือ สัญญา หรือ Excel
+     * ใบเงินสดไม่เข้าระบบหักเงินเดือน
+     */
+    private function alignPaymentMethod(): void
+    {
+        // แถวที่โหลดมาบางคอลัมน์ ไม่มีข้อมูลพอตัดสิน
+        if ($this->exists && !array_key_exists('payment_method', $this->attributes)) {
+            return;
+        }
+        $isFree = $this->billing_type === 'no_charge'
+            || (empty($this->billing_type) && $this->payment_method !== self::PAYMENT_CASH
+                && $this->is_payroll_deductible !== null && !$this->is_payroll_deductible);
+        if ($isFree) {
+            $this->payment_method = self::PAYMENT_NONE;
+            if ($this->cash_payment_status === 'unpaid') {
+                $this->cash_payment_status = null;
+            }
+        } elseif ($this->payment_method === self::PAYMENT_CASH) {
+            $this->is_payroll_deductible = false;
+        } else {
+            $this->payment_method = self::PAYMENT_PAYROLL;
+        }
+    }
+
+    public function isCash(): bool
+    {
+        return $this->payment_method === self::PAYMENT_CASH;
+    }
+
+    public function isSiteScope(): bool
+    {
+        return $this->requisition_scope === 'site';
+    }
+
+    public function requisitionScopeLabel(): string
+    {
+        return __(self::$requisitionScopes[$this->requisition_scope ?: 'personal'] ?? $this->requisition_scope);
+    }
+
+    public function paymentMethodLabel(): string
+    {
+        return __(self::$paymentMethods[$this->payment_method ?: self::PAYMENT_PAYROLL] ?? $this->payment_method);
+    }
+
+    /** บันทึกรับเงินสดได้ตั้งแต่อนุมัติแล้วจนปิดใบ */
+    public function awaitsCashPayment(): bool
+    {
+        return $this->isCash() && $this->cash_payment_status !== 'paid'
+            && in_array($this->status, ['approved', 'partially_disbursed', 'disbursed', 'completed'], true);
+    }
+
+    /** ยอดเงินสดที่ต้องรับ: ก่อนจ่ายของครบใช้ยอดทั้งใบ หลังจ่ายครบใช้ยอดที่ได้รับจริง */
+    public function cashDueAmount(): float
+    {
+        if (in_array($this->status, ['disbursed', 'completed'], true)) {
+            return $this->chargeableAmount();
+        }
+
+        return round((float) $this->items->sum(
+            fn ($i) => $this->isLineChargeable($i) ? (int) $i->quantity * (float) $i->unit_price : 0.0
+        ), 2);
     }
 
     /** ขั้นอนุมัติที่ใบนี้รออยู่: staff | head | executive หรือ null เมื่อไม่ได้รออนุมัติ */
@@ -191,7 +306,8 @@ class StockRequisition extends Model
     /** ร่างใบเบิกเปิดหน่วยงานที่สร้างจากสัญญา รอฝ่ายปฏิบัติการตรวจและส่ง */
     public function isContractDraft(): bool
     {
-        return $this->status === 'draft' && (int) $this->security_employment_contract_id > 0;
+        // ใบเบิกของประจำตัวก็อ้างสัญญาได้ แต่ไม่ใช่งานส่งมอบของฝ่ายปฏิบัติการ
+        return $this->status === 'draft' && $this->isSiteScope() && (int) $this->security_employment_contract_id > 0;
     }
 
     public function canPrintDeliveryNote(): bool
@@ -207,7 +323,8 @@ class StockRequisition extends Model
 
     public function canEdit(): bool
     {
-        return in_array($this->status, self::editableStatuses(), true);
+        // รับเงินสดแล้ว แก้รายการไม่ได้ เพราะยอดจะไม่ตรงกับใบเสร็จ
+        return in_array($this->status, self::editableStatuses(), true) && $this->cash_payment_status !== 'paid';
     }
 
     public function canDelete(): bool
@@ -228,6 +345,31 @@ class StockRequisition extends Model
     public function items()
     {
         return $this->hasMany(StockRequisitionItem::class);
+    }
+
+    public function quotation()
+    {
+        return $this->belongsTo(Quotation::class);
+    }
+
+    public function securityEmploymentContract()
+    {
+        return $this->belongsTo(SecurityEmploymentContract::class);
+    }
+
+    public function deductionSchedules()
+    {
+        return $this->hasMany(StockRequisitionDeductionSchedule::class)->orderBy('scheduled_date')->orderBy('id');
+    }
+
+    public function cashReceiver()
+    {
+        return $this->belongsTo(User::class, 'cash_received_by');
+    }
+
+    public function hrReviewer()
+    {
+        return $this->belongsTo(User::class, 'hr_reviewed_by');
     }
 
     public function stockMovements()
@@ -321,7 +463,7 @@ class StockRequisition extends Model
         $this->loadMissing('items');
         $anyChargeable = $this->items->contains(fn (StockRequisitionItem $item) => $this->isLineChargeable($item));
         $this->billing_type = $anyChargeable ? 'chargeable' : 'no_charge';
-        $this->is_payroll_deductible = $anyChargeable;
+        $this->is_payroll_deductible = $anyChargeable && !$this->isCash();
     }
 
     /** จำนวนสะสมที่เคยยืนยันรับและบันทึกในรอบการรับ (stock_requisition_receipt_items) แล้ว */
@@ -414,6 +556,7 @@ class StockRequisition extends Model
     public function scopeAwaitingFinancePayroll($query)
     {
         return $query->whereIn('status', ['disbursed', 'partially_disbursed', 'completed'])
+            ->where('payment_method', '!=', self::PAYMENT_CASH)
             ->whereIn('payroll_deduction_status', ['pending_deduction', 'partially_deducted'])
             ->where(fn ($q) => $q->where('billing_type', '!=', 'no_charge')->orWhereNull('billing_type'))
             ->where(fn ($q) => $q->whereNull('payroll_notified_at')->orWhereNull('payroll_period')->orWhere('payroll_period', ''))

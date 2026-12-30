@@ -14,6 +14,11 @@
             {{ Form::textarea('description', null, ['class' => 'form-control', 'rows' => 2, 'placeholder' => __('เช่น กระบอง, สเปรย์พริกไทย')]) }}
         </div>
         <div class="form-group col-md-6">
+            {{ Form::label('equipment_scope', __('ใช้เบิกในใบประเภท'), ['class' => 'form-label']) }}
+            {{ Form::select('equipment_scope', array_map('__', \App\Models\StockCategory::$equipmentScopes), null, ['class' => 'form-control form-select']) }}
+            <div class="form-text">{{ __('รปภ. เบิกผ่านมือถือได้เฉพาะอุปกรณ์ประจำตัว') }}</div>
+        </div>
+        <div class="form-group col-md-6">
             {{ Form::label('sort_order', __('เรียงลำดับ'), ['class' => 'form-label']) }}
             {{ Form::number('sort_order', null, ['class' => 'form-control', 'min' => 0]) }}
         </div>

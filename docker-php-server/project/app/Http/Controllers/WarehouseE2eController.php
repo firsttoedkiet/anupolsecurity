@@ -11,6 +11,7 @@ use App\Models\StockCount;
 use App\Models\StockRequisition;
 use App\Models\UniformReturn;
 use App\Models\UnitAssetRegister;
+use App\Models\User;
 use App\Services\AssetTransferWorkflowService;
 use App\Services\PurchaseRequestSignatureImageService;
 use App\Services\StockCountService;
@@ -20,7 +21,9 @@ use App\Services\StockRequisitionE2eService;
 use App\Services\UniformReturnService;
 use App\Services\Warehouse\FinanceThreeWayMatchService;
 use App\Services\Warehouse\ProcurementNotifier;
+use App\Services\Warehouse\StockRequisitionDeductionCapService;
 use App\Services\Warehouse\WarehouseSignatureStorage;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -308,6 +311,80 @@ class WarehouseE2eController extends Controller
             return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', $msg);
         } catch (InvalidArgumentException $e) {
             return redirect()->back()->with('error', $e->getMessage());
+        }
+    }
+
+    /** Feedback #27: ตัวอย่างงวดหักเงินเดือนก่อนส่งใบเบิก */
+    public function deductionPreview(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['amount' => 'required|numeric|min:0|max:1000000', 'user_id' => 'nullable|integer']);
+        $userId = (int) Auth::id();
+        if (!empty($validated['user_id']) && $this->access->actsForOthers(Auth::user())) {
+            $userId = (int) User::where('parent_id', parentId())->findOrFail((int) $validated['user_id'])->id;
+        }
+
+        return response()->json(['success' => true, 'data' => app(StockRequisitionDeductionCapService::class)
+            ->previewForDisplay($userId, (int) parentId(), (float) $validated['amount'])]);
+    }
+
+    /** Feedback #27: รับเงินสดของใบที่เลือกชำระเงินสด */
+    public function confirmCashPayment(Request $request, int $id)
+    {
+        return $this->receiveCash($request, $id, 'confirmCashPayment', __('บันทึกรับเงินสดแล้ว'), false);
+    }
+
+    /** Feedback #27: รับชำระยอดค้างเป็นเงินสดแยก เช่นกรณีลาออก งวดที่เหลือจะไม่ถูกหักจากเงินเดือน */
+    public function settleRemainingCash(Request $request, int $id)
+    {
+        return $this->receiveCash($request, $id, 'settleRemainingBalanceByCash', __('บันทึกรับชำระยอดค้างแล้ว'), true);
+    }
+
+    private function receiveCash(Request $request, int $id, string $action, string $message, bool $needsProof)
+    {
+        $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
+        abort_unless($this->access->canReceiveCash(Auth::user(), $req), 403, __('คุณไม่มีสิทธิ์บันทึกรับเงินของใบเบิกนี้'));
+        $validated = $request->validate([
+            'cash_paid_amount' => 'required|numeric|min:0.01',
+            'cash_paid_at' => 'required|date|before_or_equal:today',
+            'cash_receipt_no' => 'nullable|string|max:100',
+            'cash_receipt_attachment' => ($needsProof ? 'required' : 'nullable') . '|file|mimes:pdf,jpg,jpeg,png|max:' . fileMaxKb('upload'),
+        ]);
+
+        try {
+            $attachment = null;
+            if ($file = $request->file('cash_receipt_attachment')) {
+                $attachment = \Str::uuid() . '.' . $file->getClientOriginalExtension();
+                $file->storeAs('upload/stock-requisition', $attachment, 'public');
+            }
+            $this->reqE2e->{$action}($req, (int) Auth::id(), [
+                'amount' => $validated['cash_paid_amount'],
+                'paid_at' => $validated['cash_paid_at'],
+                'receipt_no' => $validated['cash_receipt_no'] ?? null,
+                'attachment' => $attachment,
+            ]);
+
+            return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', $message);
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage())->withInput();
+        }
+    }
+
+    /** Feedback #28: HR รับทราบหรือแจ้งปัญหาของใบเบิก */
+    public function hrReviewRequisition(Request $request, int $id)
+    {
+        abort_unless($this->access->canHrReview(Auth::user()), 403, __('Permission Denied.'));
+        $req = StockRequisition::where('parent_id', parentId())->findOrFail($id);
+        $validated = $request->validate([
+            'hr_review_status' => ['required', Rule::in(array_keys(StockRequisition::$hrReviewStatuses))],
+            'hr_review_note' => 'nullable|string|max:2000',
+        ]);
+
+        try {
+            $this->reqE2e->recordHrReview($req, (int) Auth::id(), $validated['hr_review_status'], $validated['hr_review_note'] ?? null);
+
+            return redirect()->route('stock-requisition.show', encrypt($req->id))->with('success', __('บันทึกผลตรวจของ HR แล้ว'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage())->withInput();
         }
     }
 

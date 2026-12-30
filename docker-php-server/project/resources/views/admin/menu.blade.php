@@ -31,6 +31,7 @@
                 $equContractIds = \App\Models\StockRequisition::query()
                     ->where('parent_id', $opParentId)
                     ->whereIn('security_employment_contract_id', $signedContractIds)
+                    ->where('requisition_scope', 'site')
                     ->where('status', '!=', 'draft')
                     ->pluck('security_employment_contract_id')
                     ->flip();

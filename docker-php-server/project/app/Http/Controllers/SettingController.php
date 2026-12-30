@@ -1059,6 +1059,9 @@ class SettingController extends Controller
         $validator = \Validator::make($request->all(), [
             $key => 'nullable|numeric|min:0|max:999999999',
             'warehouse_pre_reorder_multiplier' => 'nullable|numeric|min:' . \App\Support\WarehousePolicySettings::MIN_PRE_REORDER_MULTIPLIER . '|max:' . \App\Support\WarehousePolicySettings::MAX_PRE_REORDER_MULTIPLIER,
+            'requisition_deduction_weekly_cap' => 'nullable|numeric|min:1|max:99999999',
+            'requisition_deduction_monthly_cap' => 'nullable|numeric|min:1|max:99999999',
+            'notify_hr_on_site_requisition' => 'nullable|boolean',
             'warehouse_default_second_hand_id' => [
                 'nullable',
                 \Illuminate\Validation\Rule::exists('warehouses', 'id')->where('parent_id', parentId())->where('stock_condition', 'second_hand'),
@@ -1086,6 +1089,15 @@ class SettingController extends Controller
                 ['parent_id' => parentId()],
                 ['warehouse_default_second_hand_id' => $request->input('warehouse_default_second_hand_id') ?: null]
             );
+        }
+
+        // Feedback #27/#28: เพดานหักค่าเบิกอุปกรณ์ และการแจ้ง HR ของใบเบิกอุปกรณ์หน้างาน
+        $policy = $request->only(['requisition_deduction_weekly_cap', 'requisition_deduction_monthly_cap']);
+        if ($request->has('notify_hr_on_site_requisition')) {
+            $policy['notify_hr_on_site_requisition'] = $request->boolean('notify_hr_on_site_requisition');
+        }
+        if ($policy !== []) {
+            \App\Models\GeneralSetting::updateOrCreate(['parent_id' => parentId()], $policy);
         }
 
         return redirect()->back()

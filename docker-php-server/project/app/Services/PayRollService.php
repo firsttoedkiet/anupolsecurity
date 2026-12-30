@@ -276,6 +276,8 @@ class PayRollService
             Attendance::where('generate_payroll', $payroll->id)->update(['generate_payroll' => 0]);
         }
 
+        app(StockRequisitionPayrollDeductionService::class)->releaseSchedulesForPayroll($payroll);
+
         // SoftDeletes: ตั้ง deleted_at ไม่ลบแถวจริง
         $payroll->delete();
     }

@@ -9,6 +9,7 @@ class StockRequisitionItem extends Model
     protected $fillable = [
         'stock_requisition_id',
         'stock_item_id',
+        'contract_equipment_item_id',
         'quantity',
         'disbursed_qty',
         'received_qty',
@@ -38,6 +39,11 @@ class StockRequisitionItem extends Model
     public function stockItem()
     {
         return $this->belongsTo(StockItem::class);
+    }
+
+    public function contractEquipmentItem()
+    {
+        return $this->belongsTo(ContractEquipmentItem::class);
     }
 
     public function getTotalAmountAttribute(): float

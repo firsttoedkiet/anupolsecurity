@@ -177,6 +177,22 @@ class SecurityEmploymentContract extends Model
         return $this->hasMany(SecurityEmploymentContractItem::class, 'contract_id')->orderBy('sort_order');
     }
 
+    /** อุปกรณ์ตามสัญญา ทั้งของหน่วยงานและของติดตัว รปภ. */
+    public function equipmentItems()
+    {
+        return $this->hasMany(ContractEquipmentItem::class)->orderBy('id');
+    }
+
+    public function siteEquipmentItems()
+    {
+        return $this->equipmentItems()->where('equipment_scope', 'site');
+    }
+
+    public function personalEquipmentItems()
+    {
+        return $this->equipmentItems()->where('equipment_scope', 'personal');
+    }
+
     public function invoiceNew()
     {
         return $this->belongsTo(InvoiceNew::class, 'invoice_new_id');

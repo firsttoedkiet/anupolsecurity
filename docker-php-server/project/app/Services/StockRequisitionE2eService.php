@@ -11,8 +11,11 @@ use App\Models\StockRequisitionReceipt;
 use App\Models\StockRequisitionReceiptItem;
 use App\Models\User;
 use App\Services\Marketing\ApproverSignatureService;
+use App\Models\StockRequisitionDeductionSchedule;
 use App\Services\Warehouse\ProcurementNotifier;
+use App\Services\Warehouse\StockRequisitionDeductionCapService;
 use App\Services\Warehouse\WarehouseNotifier;
+use App\Support\WarehousePolicySettings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
@@ -42,7 +45,8 @@ class StockRequisitionE2eService
 
     public function __construct(
         protected StockMovementService $stockMovementService,
-        protected StockRequisitionAccess $access
+        protected StockRequisitionAccess $access,
+        protected StockRequisitionDeductionCapService $deductionCap
     ) {
     }
 
@@ -158,6 +162,7 @@ class StockRequisitionE2eService
                 $locked->load('items.stockItem');
                 $locked->syncBillingFromItems();
             }
+            $this->applyPaymentTerms($locked);
 
             if ($billingChanges !== []) {
                 $changeLog = '[หัวหน้าคลังปรับคิดเงิน #' . $userId . ': ' . implode(', ', $billingChanges) . ']';
@@ -168,7 +173,8 @@ class StockRequisitionE2eService
 
             $totalAmount = (float) $locked->items->sum(fn ($i) => (float) $i->quantity * (float) $i->unit_price);
             // วงเงิน 0 = ส่งผู้บริหารทุกใบ รวมใบที่ไม่มียอดเงิน
-            $requiresExec = $threshold <= 0 || $totalAmount > $threshold;
+            // เบิกเกินสัญญาต้องผ่านผู้บริหารเสมอ ไม่ว่ายอดเท่าไร (Q9)
+            $requiresExec = $threshold <= 0 || $totalAmount > $threshold || $locked->is_out_of_contract;
 
             if (Schema::hasColumn('stock_requisitions', 'head_approved_by')) {
                 $locked->head_approved_by = $userId;
@@ -193,6 +199,7 @@ class StockRequisitionE2eService
                 $locked->status = 'approved';
                 $locked->approved_by = $userId;
                 $locked->approved_at = now();
+                $this->openCashPayment($locked);
             }
 
             $locked->save();
@@ -202,8 +209,8 @@ class StockRequisitionE2eService
                     $locked,
                     StockRequisitionAccess::TIER_EXECUTIVE,
                     'ใบเบิกรอผู้บริหารอนุมัติ: ' . $locked->requisition_no,
-                    $threshold <= 0
-                        ? sprintf('ใบเบิก %s ยอด %s บาท รอผู้บริหารอนุมัติ', $locked->requisition_no, number_format($totalAmount, 2))
+                    $threshold <= 0 || $totalAmount <= $threshold
+                        ? sprintf('ใบเบิก %s ยอด %s บาท รอผู้บริหารอนุมัติ', $locked->requisition_no, number_format($totalAmount, 2)) . ($locked->is_out_of_contract ? ' เบิกเกินสัญญา: ' . $locked->over_contract_reason : '')
                         : sprintf('ใบเบิก %s ยอด %s บาท เกินวงเงิน %s บาท รอผู้บริหารอนุมัติ', $locked->requisition_no, number_format($totalAmount, 2), number_format($threshold, 2))
                 );
             } else {
@@ -262,6 +269,7 @@ class StockRequisitionE2eService
             $locked->status = 'approved';
             $locked->approved_by = $userId;
             $locked->approved_at = now();
+            $this->openCashPayment($locked);
             $locked->save();
             $this->notifyReadyToDisburse($locked);
 
@@ -477,7 +485,7 @@ class StockRequisitionE2eService
                 $locked->total_profit_amount = $hasChargeable ? round($chargeRevenue - $chargeableCost, 2) : 0.0;
             }
             // ของที่จ่ายเพิ่มทำให้ยอดเปลี่ยน การเงินต้องตรวจรอบใหม่ ส่วนรอบที่หักไปแล้วคงเดิม
-            $needsFinance = $this->resolveBillingType($locked) !== 'no_charge' && $hasChargeable;
+            $needsFinance = !$locked->isCash() && $this->resolveBillingType($locked) !== 'no_charge' && $hasChargeable;
             if ($needsFinance) {
                 $locked->payroll_notified_at = null;
                 $locked->payroll_verified_by = null;
@@ -593,6 +601,7 @@ class StockRequisitionE2eService
                     default => 'ได้รับไม่ครบ',
                 } . ': ' . $this->shortageSummary($locked) . ' หมายเหตุ: ' . $trimmed
             );
+            $this->notifyHrOnRequisition($locked, 'discrepancy');
 
             return $locked->fresh(['warehouse', 'items.stockItem', 'disburser', 'receiver']);
         }, 3);
@@ -964,6 +973,10 @@ class StockRequisitionE2eService
                 throw new InvalidArgumentException(__('ใบเบิกนี้มีรายการแจ้งปัญหาค้างอยู่ กรุณารอคลังแก้ไขก่อนตรวจสอบยอดหักเงินเดือน'));
             }
 
+            if ($locked->isCash()) {
+                throw new InvalidArgumentException(__('ใบเบิกนี้ชำระเงินสด ไม่ต้องหักเงินเดือน'));
+            }
+
             $billingType = $this->resolveBillingType($locked);
             if ($billingType === 'no_charge') {
                 throw new InvalidArgumentException(__('ใบเบิกประเภทไม่คิดค่าใช้จ่ายไม่สามารถยืนยันหักเงินเดือนได้'));
@@ -1114,15 +1127,17 @@ class StockRequisitionE2eService
         );
         $receipt->charge_date = $chargeDate->toDateString();
         $receipt->save();
+        $schedule = $this->deductionCap->scheduleForReceipt($locked, $receipt, $chargeDate);
 
         $this->notifyUser(
             $locked->requester_id,
             'แจ้งผลการหักเงินเดือนค่าเบิกอุปกรณ์',
             sprintf(
-                'หักเงินเดือน %s บาท จากของที่รับ %d ชิ้น ในงวดวันที่ %s (ใบเบิก %s รอบที่ %d)',
+                'หักเงินเดือน %s บาท จากของที่รับ %d ชิ้น แบ่ง %d งวด เริ่มวันที่ %s (ใบเบิก %s รอบที่ %d)',
                 number_format((float) $receipt->amount, 2),
                 (int) $receipt->items()->sum('quantity'),
-                $chargeDate->format('d/m/Y'),
+                max(1, $schedule->count()),
+                ($schedule->first()?->scheduled_date ?? $chargeDate)->format('d/m/Y'),
                 $locked->requisition_no,
                 (int) $receipt->round_no
             ),
@@ -1136,6 +1151,11 @@ class StockRequisitionE2eService
     protected function syncPayrollDeductionStatus(StockRequisition $locked): void
     {
         if (!Schema::hasColumn('stock_requisitions', 'payroll_deduction_status')) {
+            return;
+        }
+
+        if ($locked->isCash()) {
+            $locked->payroll_deduction_status = 'not_charged';
             return;
         }
 
@@ -1286,6 +1306,7 @@ class StockRequisitionE2eService
             'ใบเบิกรอเจ้าหน้าที่คลังตรวจ: ' . $requisition->requisition_no,
             'มีใบเบิก ' . $requisition->requisition_no . ' รอเจ้าหน้าที่คลังตรวจ'
         );
+        $this->notifyHrOnRequisition($requisition, 'submitted');
 
         $short = $requisition->items()->with('stockItem')->get()->groupBy('stock_item_id')
             ->map(function ($lines) {
@@ -1302,6 +1323,193 @@ class StockRequisitionE2eService
                 'ใบเบิก ' . $requisition->requisition_no . ' มีของไม่พอ: ' . $short->implode(', ')
             );
         }
+    }
+
+    /**
+     * Feedback #28: แจ้ง HR ทุกครั้งที่ส่งใบเบิก และเมื่อผู้เบิกแจ้งปัญหาตอนรับของ
+     *
+     * @param  string  $event  submitted | discrepancy
+     */
+    public function notifyHrOnRequisition(StockRequisition $requisition, string $event): void
+    {
+        if ($requisition->isSiteScope() && !WarehousePolicySettings::notifyHrOnSiteRequisition((int) $requisition->parent_id)) {
+            return;
+        }
+
+        $requisition->load('items');
+        $no = $requisition->requisition_no;
+        $isDiscrepancy = $event === 'discrepancy';
+        $title = match (true) {
+            $isDiscrepancy => 'พนักงานแจ้งปัญหารับของตามใบเบิก: ' . $no,
+            $requisition->rejected_at !== null => 'ส่งใบเบิกพนักงานแก้ไขใหม่: ' . $no,
+            $requisition->isSiteScope() => 'ใบเบิกอุปกรณ์หน้างานใหม่: ' . $no,
+            default => 'ใบเบิกพนักงานใหม่: ' . $no,
+        };
+        $message = sprintf(
+            '%s (%s) เบิก %d รายการ ยอด %s บาท (%s)',
+            $requisition->requester_name ?: '-',
+            $requisition->requester_affiliation ?: '-',
+            $requisition->items->count(),
+            number_format($requisition->total_amount, 2),
+            $requisition->paymentMethodLabel()
+        ) . ($isDiscrepancy ? ' หมายเหตุ: ' . $requisition->discrepancy_notes : '');
+        $url = route('stock-requisition.show', encrypt($requisition->id));
+
+        foreach ($this->officeUsers((int) $requisition->parent_id, fn (User $user) => $this->access->isHrStaff($user)) as $user) {
+            // เจ้าหน้าที่คลังได้แจ้งเตือนรอตรวจของใบเดียวกันไปแล้ว
+            if ((int) $user->id === (int) \Illuminate\Support\Facades\Auth::id()
+                || (!$isDiscrepancy && $this->access->approvalTier($user) === StockRequisitionAccess::TIER_STAFF)) {
+                continue;
+            }
+            app(WarehouseNotifier::class)->send((int) $user->id, $title, $message, $url, 'stock_requisition', (int) $requisition->id, $isDiscrepancy ? 'warn' : 'info');
+        }
+    }
+
+    /** @return \Illuminate\Support\Collection<int, User> */
+    private function officeUsers(int $parentId, callable $only): \Illuminate\Support\Collection
+    {
+        return User::with(['roles.permissions', 'permissions'])
+            ->where(fn ($q) => $q->where('parent_id', $parentId)->orWhere('id', $parentId))
+            ->whereNotIn('type', ['client', 'security guard', 'security_guard'])
+            ->get()
+            ->filter($only);
+    }
+
+    public function recordHrReview(StockRequisition $requisition, int $userId, string $status, ?string $note = null): StockRequisition
+    {
+        if (!array_key_exists($status, StockRequisition::$hrReviewStatuses)) {
+            throw new InvalidArgumentException(__('ผลตรวจของ HR ไม่ถูกต้อง'));
+        }
+        $note = trim((string) $note);
+        if ($status === 'flagged' && $note === '') {
+            throw new InvalidArgumentException(__('กรุณาระบุปัญหาที่พบ'));
+        }
+        $requisition->update([
+            'hr_reviewed_by' => $userId,
+            'hr_reviewed_at' => now(),
+            'hr_review_status' => $status,
+            'hr_review_note' => $note !== '' ? $note : null,
+        ]);
+
+        return $requisition;
+    }
+
+    /** ใบเงินสดไม่เข้าขั้นตรวจหักเงินเดือน ถ้าหัวหน้าคลังปรับทั้งใบเป็นไม่คิดเงินก็ไม่ต้องรับเงิน */
+    private function applyPaymentTerms(StockRequisition $locked): void
+    {
+        if ($locked->isCash() && $locked->billing_type !== 'no_charge') {
+            $locked->is_payroll_deductible = false;
+            $locked->payroll_deduction_status = 'not_charged';
+        }
+    }
+
+    private function openCashPayment(StockRequisition $locked): void
+    {
+        $this->applyPaymentTerms($locked);
+        if ($locked->isCash() && $locked->billing_type !== 'no_charge' && $locked->cash_payment_status !== 'paid') {
+            $locked->cash_payment_status = 'unpaid';
+        }
+    }
+
+    /**
+     * Feedback #27: บันทึกรับเงินสดของใบที่เลือกชำระเงินสด
+     *
+     * @param  array{amount: float|string, paid_at: string, receipt_no?: ?string, attachment?: ?string}  $payment
+     */
+    public function confirmCashPayment(StockRequisition $requisition, int $userId, array $payment): StockRequisition
+    {
+        return DB::transaction(function () use ($requisition, $userId, $payment) {
+            $locked = StockRequisition::with('items')->lockForUpdate()->findOrFail($requisition->id);
+            if (!$locked->isCash()) {
+                throw new InvalidArgumentException(__('ใบเบิกนี้ไม่ได้เลือกชำระเงินสด'));
+            }
+            if ($locked->cash_payment_status === 'paid') {
+                throw new InvalidArgumentException(__('ใบเบิกนี้บันทึกรับเงินสดแล้ว'));
+            }
+            if (!$locked->awaitsCashPayment()) {
+                throw new InvalidArgumentException(__('บันทึกรับเงินสดได้หลังใบเบิกอนุมัติแล้ว'));
+            }
+            if ($locked->hasOpenDiscrepancy()) {
+                throw new InvalidArgumentException(__('ใบเบิกนี้มีรายการแจ้งปัญหาค้างอยู่ กรุณารอคลังแก้ไขก่อนรับเงิน'));
+            }
+            $this->fillCashPayment($locked, $userId, $payment, $locked->cashDueAmount());
+
+            return $locked;
+        }, 3);
+    }
+
+    /**
+     * Feedback #27 (Q11.2): ปิดงวดที่ยังไม่หักด้วยเงินสดที่ชำระแยกต่างหาก งวดที่หักในสลิปแล้วคงเดิม
+     *
+     * @param  array{amount: float|string, paid_at: string, receipt_no?: ?string, attachment?: ?string}  $payment
+     */
+    public function settleRemainingBalanceByCash(StockRequisition $requisition, int $userId, array $payment): StockRequisition
+    {
+        return DB::transaction(function () use ($requisition, $userId, $payment) {
+            $locked = StockRequisition::with('items')->lockForUpdate()->findOrFail($requisition->id);
+            $rows = $locked->deductionSchedules()->where('status', StockRequisitionDeductionSchedule::SCHEDULED)->lockForUpdate()->get();
+            if ($rows->isEmpty()) {
+                throw new InvalidArgumentException(__('ใบเบิกนี้ไม่มียอดค้างหัก'));
+            }
+            $this->fillCashPayment($locked, $userId, $payment, round((float) $rows->sum('planned_amount'), 2));
+            StockRequisitionDeductionSchedule::whereKey($rows->modelKeys())
+                ->update(['status' => StockRequisitionDeductionSchedule::SETTLED_CASH]);
+
+            return $locked;
+        }, 3);
+    }
+
+    /** ยอดที่รับต้องเท่ากับยอดที่ค้าง เพื่อไม่ให้ใบขึ้นว่าชำระแล้วทั้งที่ยังขาดหรือเกิน */
+    private function fillCashPayment(StockRequisition $locked, int $userId, array $payment, float $due): void
+    {
+        $amount = round((float) $payment['amount'], 2);
+        if ($due <= 0 || abs($amount - $due) >= 0.01) {
+            throw new InvalidArgumentException(__('จำนวนเงินที่รับต้องเท่ากับยอดที่ต้องชำระ :amount บาท', ['amount' => number_format($due, 2)]));
+        }
+        $locked->cash_payment_status = 'paid';
+        // ใบที่ปิดยอดค้างหลายครั้งเก็บยอดสะสม
+        $locked->cash_paid_amount = round((float) $locked->cash_paid_amount + $amount, 2);
+        $locked->cash_paid_at = $payment['paid_at'];
+        $locked->cash_received_by = $userId;
+        $locked->cash_receipt_no = $payment['receipt_no'] ?? null;
+        $locked->cash_receipt_attachment = $payment['attachment'] ?? $locked->cash_receipt_attachment;
+        $locked->save();
+    }
+
+    /**
+     * Feedback #27 (Q11.2): พนักงานลาออกแล้วยังมียอดค้างหัก แจ้ง HR และการเงินให้ตกลงเป็นหนังสือและรับเงินสดแยก
+     * ห้ามรวบหักในเงินเดือนงวดสุดท้าย (พ.ร.บ. คุ้มครองแรงงาน มาตรา 76–77) งวดเดิมและเพดานจึงไม่เปลี่ยน
+     */
+    public function flagOutstandingBalanceOnResignation(int $userId, int $parentId): float
+    {
+        $rows = StockRequisitionDeductionSchedule::where('parent_id', $parentId)
+            ->where('guard_user_id', $userId)
+            ->where('status', StockRequisitionDeductionSchedule::SCHEDULED)
+            ->with('requisition')
+            ->get()
+            ->filter(fn ($row) => $row->requisition !== null);
+        $total = round((float) $rows->sum('planned_amount'), 2);
+        if ($total <= 0) {
+            return 0.0;
+        }
+
+        $requisitions = $rows->pluck('requisition')->unique('id')->values();
+        StockRequisition::whereKey($requisitions->pluck('id')->all())->update(['resignation_balance_flagged_at' => now()]);
+
+        $title = 'พนักงานลาออกมียอดค้างค่าเบิกอุปกรณ์';
+        $message = sprintf(
+            '%s มียอดค้างหัก %s บาท ใบเบิก %s กรุณาตรวจข้อตกลงเป็นหนังสือและรับชำระเงินสดแยก ระบบจะไม่รวบหักในเงินเดือนงวดสุดท้าย',
+            User::whereKey($userId)->value('name') ?? '-',
+            number_format($total, 2),
+            $requisitions->pluck('requisition_no')->implode(', ')
+        );
+        $first = $requisitions->first();
+        $recipients = $this->officeUsers($parentId, fn (User $user) => $this->access->isHrStaff($user) || $this->access->canVerifyPayroll($user));
+        foreach ($recipients as $user) {
+            app(WarehouseNotifier::class)->send((int) $user->id, $title, $message, route('stock-requisition.show', encrypt($first->id)), 'stock_requisition', (int) $first->id, 'warn');
+        }
+
+        return $total;
     }
 
     protected function notifyReadyToDisburse(StockRequisition $requisition): void

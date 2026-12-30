@@ -76,6 +76,8 @@ class StockController extends Controller
                 'min_stock' => 'nullable|integer|min:0',
                 'pre_reorder_qty' => ['nullable', 'integer', 'min:0', $this->preReorderRule($request)],
                 'item_condition' => 'nullable|in:new,second_hand',
+                'equipment_scope' => 'nullable|in:personal,site,both',
+                'item_group_code' => 'nullable|string|max:100',
             ]);
             if ($validator->fails()) {
                 $messages = $validator->getMessageBag();
@@ -99,6 +101,8 @@ class StockController extends Controller
             $item->pre_reorder_qty = (int) $request->input('pre_reorder_qty');
             $item->description = $request->description;
             $item->brand_model = $request->brand_model;
+            $item->equipment_scope = $request->input('equipment_scope') ?: null;
+            $item->item_group_code = trim((string) $request->input('item_group_code')) ?: null;
             $item->parent_id = $pid;
             if ($duplicate = $item->findDuplicate()) {
                 return redirect()->back()->with('error', $this->duplicateMessage($duplicate));
@@ -170,6 +174,8 @@ class StockController extends Controller
                 'min_stock' => 'nullable|integer|min:0',
                 'pre_reorder_qty' => ['nullable', 'integer', 'min:0', $this->preReorderRule($request)],
                 'item_condition' => 'nullable|in:new,second_hand',
+                'equipment_scope' => 'nullable|in:personal,site,both',
+                'item_group_code' => 'nullable|string|max:100',
             ]);
             if ($validator->fails()) {
                 $messages = $validator->getMessageBag();
@@ -216,6 +222,12 @@ class StockController extends Controller
             }
             $item->description = $request->description;
             $item->brand_model = $request->brand_model;
+            if ($request->has('equipment_scope')) {
+                $item->equipment_scope = $request->input('equipment_scope') ?: null;
+            }
+            if ($request->has('item_group_code')) {
+                $item->item_group_code = trim((string) $request->input('item_group_code')) ?: null;
+            }
             if ($request->hasFile('image')) {
                 $extension = $request->file('image')->getClientOriginalExtension();
                 $name = \Str::uuid() . '.' . $extension;

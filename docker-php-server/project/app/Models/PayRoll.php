@@ -246,7 +246,8 @@ class PayRoll extends Model
             (int) $this->guard_id,
             (int) $this->parent_id,
             (string) $this->start_date,
-            (string) $this->end_date
+            (string) $this->end_date,
+            $this->id ? (int) $this->id : null
         );
 
         return [

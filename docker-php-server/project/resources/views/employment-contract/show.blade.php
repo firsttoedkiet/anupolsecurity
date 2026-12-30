@@ -186,6 +186,27 @@
             </div>
 
             {{-- พยาน --}}
+            @if ($contract->equipmentItems->isNotEmpty())
+            <div class="card mb-3">
+                <div class="card-header"><h5 class="mb-0"><i class="ti ti-package me-1"></i> {{ __('อุปกรณ์ตามสัญญา') }}</h5></div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table mb-0">
+                            <thead><tr><th>{{ __('รายการ') }}</th><th>{{ __('ประเภท') }}</th><th class="text-end">{{ __('จำนวน') }}</th></tr></thead>
+                            <tbody>
+                                @foreach ($contract->equipmentItems as $equipment)
+                                    <tr>
+                                        <td>{{ $equipment->item_name }}</td>
+                                        <td>{{ __(\App\Models\StockCategory::$equipmentScopes[$equipment->equipment_scope] ?? $equipment->equipment_scope) }}</td>
+                                        <td class="text-end">{{ number_format($equipment->quantity) }} {{ $equipment->unit }}{{ $equipment->equipment_scope === 'personal' ? ' ' . __('ต่อคน') : '' }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            @endif
             <div class="card mb-3">
                 <div class="card-header"><h5 class="mb-0"><i class="ti ti-writing me-1"></i> {{ __('พยาน') }}</h5></div>
                 <div class="card-body">

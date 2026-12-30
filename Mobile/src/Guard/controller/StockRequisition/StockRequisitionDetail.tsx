@@ -31,6 +31,7 @@ import { HttpContext, MainContext } from "@/context/Context";
 import AppLayout from "@/_layout/Applayout";
 import { useWarehouseLang } from "@/utils/warehouseI18n";
 import { formatTHB } from "../../../utils/formatMoney";
+import ItemThumbnail from "./ItemThumbnail";
 
 const getStatusMap = (t: (th: string, en: string) => string): Record<string, { label: string; color: string; bg: string }> => ({
   draft: { label: t("แบบร่าง", "Draft"), color: "#757575", bg: "#e0e0e0" },
@@ -260,7 +261,7 @@ const StockRequisitionDetail = () => {
         alignItems: "stretch",
       }}
     >
-      <Box sx={{ px: 2 }}>
+      <Box sx={{ px: 2, width: "100%", minWidth: 0, boxSizing: "border-box" }}>
         <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 1 }}>
           <Box sx={{ display: "inline-flex", bgcolor: isDark ? "rgba(255,255,255,0.08)" : "rgba(10,35,66,0.06)", borderRadius: "99px", p: "2px", border: "1px solid rgba(44,165,141,0.25)" }}>
             {(["th", "en"] as const).map((code) => (
@@ -345,7 +346,18 @@ const StockRequisitionDetail = () => {
                   : t("คิดค่าใช้จ่าย", "Chargeable")}
               </Typography>
             )}
-            {detail.payroll_deduction_status && (
+            {detail.contract && (
+              <Typography sx={{ fontSize: 14, color: secondaryColor }}>
+                <strong>{t("สัญญา:", "Contract:")}</strong> {detail.contract.contract_no} {detail.contract.employer_company_name}
+              </Typography>
+            )}
+            {detail.payment_method_label && (
+              <Typography sx={{ fontSize: 14, color: secondaryColor }}>
+                <strong>{t("วิธีชำระเงิน:", "Payment:")}</strong> {detail.payment_method_label}
+                {detail.payment_method === "cash" && ` (${detail.cash_payment_status === "paid" ? t("ชำระแล้ว", "Paid") : t("ยังไม่ชำระ", "Not paid yet")})`}
+              </Typography>
+            )}
+            {detail.payment_method !== "cash" && detail.payroll_deduction_status && (
               <Typography sx={{ fontSize: 14, color: secondaryColor }}>
                 <strong>{t("สถานะหักเงินเดือน:", "Salary Deduction:")}</strong>{" "}
                 {detail.payroll_deduction_status === "deducted"
@@ -637,8 +649,13 @@ const StockRequisitionDetail = () => {
                 <TableRow key={idx} sx={{ "&:hover": { bgcolor: isDark ? "rgba(44,165,141,0.06)" : "rgba(44,165,141,0.04)" } }}>
                   <TableCell sx={{ fontSize: 13, color: secondaryColor }}>{idx + 1}</TableCell>
                   <TableCell sx={{ fontSize: 13, color: secondaryColor }}>
-                    {item.equipment_code} - {item.name}
-                    {item.size ? ` (${item.size})` : ""}
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 130 }}>
+                      <ItemThumbnail url={item.image_url} alt={item.name} size={44} closeLabel={t("ปิด", "Close")} />
+                      <span>
+                        {item.equipment_code} - {item.name}
+                        {item.size && !item.name?.includes(`(${item.size})`) ? ` (${item.size})` : ""}
+                      </span>
+                    </Box>
                   </TableCell>
                   <TableCell align="center" sx={{ fontSize: 13, color: secondaryColor }}>{item.quantity} {item.unit}</TableCell>
                   <TableCell align="right" sx={{ fontSize: 13, color: secondaryColor }}>{formatTHB(item.unit_price)}</TableCell>
@@ -653,6 +670,19 @@ const StockRequisitionDetail = () => {
             </Typography>
           </Box>
         </TableContainer>
+
+        {detail.deduction_schedules?.length > 0 && (
+          <Paper elevation={0} sx={{ p: 2, mb: 2, borderRadius: "16px", bgcolor: isDark ? "rgba(10,35,66,0.4)" : "white", border: "1px solid rgba(44,165,141,0.2)" }}>
+            <Typography sx={{ fontWeight: 700, fontSize: 15, mb: 1, color: labelColor }}>{t("งวดหักเงินเดือน", "Salary deductions")}</Typography>
+            {detail.deduction_schedules.map((row: { date: string; amount: number; status_label: string }) => (
+              <Box key={row.date} sx={{ display: "flex", justifyContent: "space-between", gap: 1, py: 0.5, fontSize: 13, color: secondaryColor }}>
+                <span>{row.date}</span>
+                <span>{row.status_label}</span>
+                <strong>{formatTHB(row.amount)}</strong>
+              </Box>
+            ))}
+          </Paper>
+        )}
 
         {(detail.disbursed_at || detail.received_at) && (
           <Paper

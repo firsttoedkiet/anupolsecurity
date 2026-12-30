@@ -66,7 +66,46 @@ class StockRequisitionAccess
 
     public function canOpenList(User $user): bool
     {
-        return $user->can('manage stock requisition') || $this->canCreate($user) || $this->canVerifyPayroll($user);
+        return $user->can('manage stock requisition') || $this->canCreate($user) || $this->canVerifyPayroll($user) || $this->isHrStaff($user);
+    }
+
+    /** Feedback #24: ใบเบิกอุปกรณ์หน้างานเป็นงานของฝ่ายปฏิบัติการ รปภ. และสายตรวจเบิกได้เฉพาะของประจำตัว */
+    public function canCreateSiteRequisition(User $user): bool
+    {
+        return !$this->isFieldStaff($user)
+            && !$this->hasFieldRole($user)
+            && (MarketingWorkflowLogService::isOperationsStaff($user)
+                || $user->can('create site stock requisition'));
+    }
+
+    /** Feedback #28: HR เห็นใบเบิกทุกใบของบริษัทแบบอ่านอย่างเดียว */
+    public function isHrStaff(User $user): bool
+    {
+        if ($this->isFieldStaff($user) || $this->hasFieldRole($user)) {
+            return false;
+        }
+        // ไม่ใช้สิทธิ์ manage job application เพราะ CEO ปฏิบัติการ และวิทยากรมีสิทธิ์นี้ด้วย จะเห็นใบเบิกและได้แจ้งเตือนทุกใบ
+        if ($user->canAny(['view hr stock requisition', 'manage hr operations'])) {
+            return true;
+        }
+
+        return $user->getRoleNames()->push((string) $user->type)->contains(function ($name) {
+            $name = AccountType::normalize($name);
+
+            return in_array($name, ['hr', 'hr manager', 'human resource', 'ฝ่ายบุคคล'], true)
+                || preg_match('/\bhr\b|ฝ่ายบุคคล/iu', $name) === 1;
+        });
+    }
+
+    public function canHrReview(User $user): bool
+    {
+        return $this->isHrStaff($user);
+    }
+
+    /** รับเงินสดค่าของ: เจ้าหน้าที่คลังหรือการเงิน แต่ไม่ใช่ผู้เบิกเอง */
+    public function canReceiveCash(User $user, StockRequisition $requisition): bool
+    {
+        return ($this->canDisburse($user) || $this->canVerifyPayroll($user)) && !$this->isOwn($user, $requisition);
     }
 
     /**
@@ -76,13 +115,13 @@ class StockRequisitionAccess
     public function canVerifyPayroll(User $user): bool
     {
         return !$this->isFieldStaff($user)
-            && !$user->getRoleNames()->contains(fn ($name) => in_array(AccountType::normalize($name), ['security guard', 'security_guard', 'patrol'], true))
+            && !$this->hasFieldRole($user)
             && (in_array($user->type, ['owner', 'super admin'], true) || $user->can('verify 3way match'));
     }
 
     public function seesOnlyOwn(User $user): bool
     {
-        return $this->isFieldStaff($user) || (!$user->can('manage stock requisition') && !$this->canVerifyPayroll($user));
+        return $this->isFieldStaff($user) || (!$user->can('manage stock requisition') && !$this->canVerifyPayroll($user) && !$this->isHrStaff($user));
     }
 
     /** เลือกผู้เบิกเป็นคนอื่น และกำหนดได้ว่าใบนั้นหักเงินเดือนหรือไม่ */
@@ -98,9 +137,10 @@ class StockRequisitionAccess
 
     public function canEdit(User $user, StockRequisition $requisition): bool
     {
-        // ร่างที่การตลาดส่งมาจากสัญญา ฝ่ายปฏิบัติการเป็นผู้ตรวจ แก้ และส่ง
+        // ร่างอุปกรณ์หน้างานตามสัญญา ฝ่ายปฏิบัติการเป็นผู้ตรวจ แก้ และส่ง หรือผู้ที่เบิกของหน้างานได้แก้ร่างของตัวเอง
         if ($requisition->isContractDraft()) {
-            return $this->isOperationsHandoff($user, $requisition);
+            return $this->isOperationsHandoff($user, $requisition)
+                || ((int) $requisition->created_by === (int) $user->id && $this->canCreateSiteRequisition($user));
         }
 
         if ($user->can('edit stock requisition') && $this->canView($user, $requisition)) {
@@ -146,6 +186,11 @@ class StockRequisitionAccess
     private function isFieldStaff(User $user): bool
     {
         return in_array(AccountType::normalize($user->type), ['security guard', 'security_guard', 'patrol'], true);
+    }
+
+    private function hasFieldRole(User $user): bool
+    {
+        return $user->getRoleNames()->contains(fn ($name) => in_array(AccountType::normalize($name), ['security guard', 'security_guard', 'patrol'], true));
     }
 
     private function isStaff(User $user): bool

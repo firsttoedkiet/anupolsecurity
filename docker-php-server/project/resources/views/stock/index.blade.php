@@ -76,6 +76,7 @@
                                     <th>{{ __('สภาพสินค้า') }}</th>
                                     <th>{{ __('หมวดหมู่') }}</th>
                                     <th>{{ __('ประเภท') }}</th>
+                                    <th>{{ __('ใช้เบิกในใบประเภท') }}</th>
                                     <th>{{ __('ขนาด') }}</th>
                                     <th>{{ __('ยี่ห้อ/รุ่น') }}</th>
                                     <th>{{ __('จำนวน') }}</th>
@@ -111,6 +112,7 @@
                                         <td><span class="badge {{ $item->isSecondHand() ? 'bg-warning text-dark' : 'bg-primary' }}">{{ $item->conditionLabel() }}</span></td>
                                         <td>{{ $item->category?->name ?? '-' }}</td>
                                         <td>{{ __(\App\Models\StockItem::$types[$item->type] ?? $item->type) }}</td>
+                                        <td>{{ __(\App\Models\StockCategory::$equipmentScopes[$item->effectiveEquipmentScope()] ?? '-') }}</td>
                                         <td>{{ $item->size ?? '-' }}</td>
                                         <td>{{ $item->brand_model ?? '-' }}</td>
                                         <td class="text-end wh-num">{{ formatDecimalDisplay($item->quantity, 0) }}</td>

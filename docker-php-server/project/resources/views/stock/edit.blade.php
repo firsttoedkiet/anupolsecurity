@@ -28,6 +28,15 @@
         </div>
         @include('stock.partials.condition-field', ['selected' => $stockItem->conditionKey()])
         <div class="form-group col-md-6">
+            {{ Form::label('equipment_scope', __('ใช้เบิกในใบประเภท'), ['class' => 'form-label']) }}
+            {{ Form::select('equipment_scope', ['' => __('ตามหมวดหมู่')] + array_map('__', \App\Models\StockCategory::$equipmentScopes), null, ['class' => 'form-control form-select']) }}
+        </div>
+        <div class="form-group col-md-6">
+            {{ Form::label('item_group_code', __('รหัสกลุ่มสินค้า (รุ่นเดียวกันหลายไซซ์)'), ['class' => 'form-label']) }}
+            {{ Form::text('item_group_code', null, ['class' => 'form-control', 'maxlength' => 100, 'placeholder' => 'GRP-0001']) }}
+            <div class="form-text">{{ __('ใส่รหัสเดียวกันทุกไซซ์ เพื่อรวมเป็นการ์ดเดียวในหน้าเบิกบนมือถือ') }}</div>
+        </div>
+        <div class="form-group col-md-6">
             {{ Form::label('brand_model', __('ยี่ห้อ / รุ่น'), ['class' => 'form-label']) }}
             {{ Form::text('brand_model', null, ['class' => 'form-control', 'placeholder' => __('Enter brand/model')]) }}
         </div>

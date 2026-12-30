@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use App\Models\Concerns\AuditableChanges;
 use App\Models\Concerns\Voidable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class StockItem extends Model
 {
@@ -14,9 +15,11 @@ class StockItem extends Model
 
     protected $fillable = [
         'equipment_code',
+        'item_group_code',
         'category_id',
         'name',
         'type',
+        'equipment_scope',
         'size',
         'quantity',
         'unit_price',
@@ -51,6 +54,51 @@ class StockItem extends Model
         'new' => 'มือหนึ่ง',
         'second_hand' => 'มือสอง',
     ];
+
+    /** ค่าของสินค้ามาก่อน ถ้าไม่ได้ตั้งใช้ค่าของหมวดหมู่ ไม่มีหมวดหมู่จึงดูจากราคาหักพนักงาน */
+    public function effectiveEquipmentScope(): string
+    {
+        return $this->equipment_scope
+            ?: ($this->category?->equipment_scope
+                ?: ((float) $this->guard_deduct_price > 0 ? 'personal' : 'site'));
+    }
+
+    /** เบิกในใบประเภทนี้ได้ ค่า both เบิกได้ทั้งสองแบบ */
+    public function fitsRequisitionScope(string $requisitionScope): bool
+    {
+        return in_array($this->effectiveEquipmentScope(), [$requisitionScope, 'both'], true);
+    }
+
+    public function scopeForPersonal($query)
+    {
+        return $this->whereEffectiveScope($query, 'personal');
+    }
+
+    public function scopeForSite($query)
+    {
+        return $this->whereEffectiveScope($query, 'site');
+    }
+
+    /** เงื่อนไขเดียวกับ effectiveEquipmentScope() */
+    private function whereEffectiveScope($query, string $scope)
+    {
+        return $query->where(fn ($q) => $q
+            ->whereIn('stock_items.equipment_scope', [$scope, 'both'])
+            ->orWhere(fn ($inherit) => $inherit
+                ->whereNull('stock_items.equipment_scope')
+                ->where(fn ($c) => $c
+                    ->whereHas('category', fn ($category) => $category->whereIn('equipment_scope', [$scope, 'both']))
+                    ->orWhere(fn ($none) => $none
+                        ->whereDoesntHave('category')
+                        ->where(fn ($p) => $scope === 'personal'
+                            ? $p->where('stock_items.guard_deduct_price', '>', 0)
+                            : $p->where('stock_items.guard_deduct_price', '<=', 0)->orWhereNull('stock_items.guard_deduct_price'))))));
+    }
+
+    public function imageUrl(): ?string
+    {
+        return $this->image ? Storage::disk('public')->url('upload/stock/' . $this->image) : null;
+    }
 
     public function scopeCondition($query, string $condition)
     {

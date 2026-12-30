@@ -1,6 +1,6 @@
 {{-- WPF-07: ฝ่ายการเงินตรวจและยืนยันยอดหักเงินเดือนหลังคลังจัดส่ง --}}
 @php
-    $payrollIssued = in_array($req->status, ['disbursed', 'partially_disbursed', 'completed'], true) && $reqBillingType !== 'no_charge';
+    $payrollIssued = in_array($req->status, ['disbursed', 'partially_disbursed', 'completed'], true) && $reqBillingType !== 'no_charge' && !$req->isCash();
     $isPayrollChecker = $access->canVerifyPayroll(Auth::user());
 @endphp
 @if ($payrollIssued && $req->isPayrollVerifiedByFinance())

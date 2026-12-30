@@ -459,6 +459,9 @@ Route::group(
         Route::post('stock-requisition/{id}/executive-approve', [\App\Http\Controllers\WarehouseE2eController::class, 'executiveApproveRequisition'])->name('stock-requisition.executive-approve');
         Route::post('stock-requisition/{id}/confirm-receipt', [\App\Http\Controllers\WarehouseE2eController::class, 'confirmReceiptRequisition'])->name('stock-requisition.confirm-receipt');
         Route::post('stock-requisition/{id}/confirm-payroll', [\App\Http\Controllers\WarehouseE2eController::class, 'confirmPayrollDeduction'])->name('stock-requisition.confirm-payroll');
+        Route::post('stock-requisition/{id}/confirm-cash-payment', [\App\Http\Controllers\WarehouseE2eController::class, 'confirmCashPayment'])->name('stock-requisition.confirm-cash-payment');
+        Route::post('stock-requisition/{id}/settle-remaining-cash', [\App\Http\Controllers\WarehouseE2eController::class, 'settleRemainingCash'])->name('stock-requisition.settle-remaining-cash');
+        Route::post('stock-requisition/{id}/hr-review', [\App\Http\Controllers\WarehouseE2eController::class, 'hrReviewRequisition'])->name('stock-requisition.hr-review');
         Route::post('stock-requisition/{id}/reject', [\App\Http\Controllers\WarehouseE2eController::class, 'rejectRequisition'])->name('stock-requisition.reject');
         Route::post('stock-requisition/{id}/disburse-partial', [\App\Http\Controllers\WarehouseE2eController::class, 'disburseRequisition'])->name('stock-requisition.disburse-partial');
         Route::post('stock-requisition/{id}/report-discrepancy', [\App\Http\Controllers\WarehouseE2eController::class, 'reportDiscrepancy'])->name('stock-requisition.report-discrepancy');
@@ -515,6 +518,8 @@ Route::group(
 
         Route::get('stock-requisition/import/template', [\App\Http\Controllers\StockRequisitionController::class, 'importTemplate'])->name('stock-requisition.import.template');
         Route::post('stock-requisition/import', [\App\Http\Controllers\StockRequisitionController::class, 'importFromExcel'])->name('stock-requisition.import');
+        Route::get('stock-requisition/deduction-preview', [\App\Http\Controllers\WarehouseE2eController::class, 'deductionPreview'])->name('stock-requisition.deduction-preview');
+        Route::get('stock-requisition/contract/{contractId}/equipment-summary', [\App\Http\Controllers\StockRequisitionController::class, 'contractEquipmentSummary'])->whereNumber('contractId')->name('stock-requisition.contract-equipment-summary');
         Route::get('stock-requisition/new-site-check', [\App\Http\Controllers\StockRequisitionController::class, 'newSiteCheck'])->name('stock-requisition.new-site-check');
         Route::post('stock-requisition/create-shortage-pr', [\App\Http\Controllers\StockRequisitionController::class, 'createShortagePr'])->name('stock-requisition.create-shortage-pr');
         Route::post('stock-requisition/{id}/submit', [\App\Http\Controllers\StockRequisitionController::class, 'submit'])->name('stock-requisition.submit');

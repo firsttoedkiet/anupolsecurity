@@ -38,6 +38,7 @@ class StockCategoryController extends Controller
         if (\Auth::user()->can('create stock category')) {
             $validator = \Validator::make($request->all(), [
                 'name' => 'required|string|max:255',
+                'equipment_scope' => 'nullable|in:personal,site,both',
             ]);
             if ($validator->fails()) {
                 $messages = $validator->getMessageBag();
@@ -52,6 +53,7 @@ class StockCategoryController extends Controller
             $cat->description = $request->description;
             $cat->sort_order = $request->sort_order ?? 0;
             $cat->show_size = $request->boolean('show_size');
+            $cat->equipment_scope = $request->input('equipment_scope') ?: 'personal';
             $cat->parent_id = parentId();
             $cat->save();
             return redirect()->route('stock-category.index')->with('success', __('Category successfully created.'));
@@ -66,7 +68,10 @@ class StockCategoryController extends Controller
         if (!\Auth::user()->can('create stock category') && !\Auth::user()->can('create stock')) {
             return response()->json(['success' => false, 'message' => __('Permission Denied.')], 403);
         }
-        $validator = \Validator::make($request->all(), ['name' => 'required|string|max:255']);
+        $validator = \Validator::make($request->all(), [
+            'name' => 'required|string|max:255',
+            'equipment_scope' => 'nullable|in:personal,site,both',
+        ]);
         if ($validator->fails()) {
             return response()->json(['success' => false, 'message' => $validator->getMessageBag()->first()], 422);
         }
@@ -78,6 +83,7 @@ class StockCategoryController extends Controller
             'name' => trim($request->name),
             'sort_order' => 0,
             'show_size' => $request->boolean('show_size'),
+            'equipment_scope' => $request->input('equipment_scope') ?: 'personal',
             'parent_id' => $pid,
         ]);
 
@@ -105,6 +111,7 @@ class StockCategoryController extends Controller
         if (\Auth::user()->can('edit stock category')) {
             $validator = \Validator::make($request->all(), [
                 'name' => 'required|string|max:255',
+                'equipment_scope' => 'nullable|in:personal,site,both',
             ]);
             if ($validator->fails()) {
                 $messages = $validator->getMessageBag();
@@ -125,6 +132,9 @@ class StockCategoryController extends Controller
             $cat->description = $request->description;
             $cat->sort_order = $request->sort_order ?? 0;
             $cat->show_size = $request->boolean('show_size');
+            if ($request->filled('equipment_scope')) {
+                $cat->equipment_scope = $request->input('equipment_scope');
+            }
             $cat->save();
             return redirect()->route('stock-category.index')->with('success', __('Category successfully updated.'));
         } else {

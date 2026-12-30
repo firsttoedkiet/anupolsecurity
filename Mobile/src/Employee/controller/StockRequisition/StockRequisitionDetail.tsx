@@ -329,7 +329,18 @@ const StockRequisitionDetail = () => {
                   : t("คิดค่าใช้จ่าย", "Chargeable")}
               </Typography>
             )}
-            {detail.payroll_deduction_status && (
+            {detail.contract && (
+              <Typography sx={{ fontSize: 14, color: secondaryColor }}>
+                <strong>{t("สัญญา:", "Contract:")}</strong> {detail.contract.contract_no} {detail.contract.employer_company_name}
+              </Typography>
+            )}
+            {detail.payment_method_label && (
+              <Typography sx={{ fontSize: 14, color: secondaryColor }}>
+                <strong>{t("วิธีชำระเงิน:", "Payment:")}</strong> {detail.payment_method_label}
+                {detail.payment_method === "cash" && ` (${detail.cash_payment_status === "paid" ? t("ชำระแล้ว", "Paid") : t("ยังไม่ชำระ", "Not paid yet")})`}
+              </Typography>
+            )}
+            {detail.payment_method !== "cash" && detail.payroll_deduction_status && (
               <Typography sx={{ fontSize: 14, color: secondaryColor }}>
                 <strong>{t("สถานะหักเงินเดือน:", "Salary Deduction:")}</strong>{" "}
                 {detail.payroll_deduction_status === "deducted"

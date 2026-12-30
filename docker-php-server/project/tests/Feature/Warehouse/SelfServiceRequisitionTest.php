@@ -27,7 +27,7 @@ class SelfServiceRequisitionTest extends TestCase
         $this->owner = $this->user('owner', 0);
         $this->warehouse = Warehouse::forceCreate(['name' => 'Self Service WH', 'code' => uniqid('W'), 'parent_id' => $this->owner->id, 'is_active' => 1]);
         $this->item = StockItem::forceCreate([
-            'equipment_code' => uniqid('EQ-'), 'name' => 'Self Service Shirt', 'quantity' => 50, 'unit_price' => 100, 'selling_price' => 150,
+            'equipment_code' => uniqid('EQ-'), 'name' => 'Self Service Shirt', 'quantity' => 50, 'unit_price' => 100, 'selling_price' => 150, 'equipment_scope' => 'personal',
             'parent_id' => $this->owner->id, 'warehouse_id' => $this->warehouse->id,
         ]);
     }

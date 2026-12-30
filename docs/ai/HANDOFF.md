@@ -6,7 +6,7 @@
 
 ### 2026-12-30 — เพิ่มสินค้าและหมวดหมู่สินค้า (Feedback #1)
 
-- **สถานะ** เสร็จในเครื่อง ยังไม่ commit และยังไม่ขึ้น Dev ไม่มี migration แต่ต้องรัน `WarehousePermissionSeeder` ซ้ำ (เพิ่มสิทธิ์อย่างเดียว ไม่ถอน)
+- **สถานะ** ขึ้น Dev แล้วที่ `727da133` สำรองไว้ที่ `/root/backups/dev-pre-727da133` ไม่มี migration รัน `WarehousePermissionSeeder` บน Dev แล้ว เพิ่มเฉพาะสิทธิ์หมวดหมู่ 4 ตัวให้ Warehouse Head ไฟล์ตรงกับ commit ทั้ง 17 ไฟล์ และ log ไม่มี error ใหม่
 - **แก้บั๊กจาก #8 ที่อยู่บน Dev** ฟอร์มการเคลื่อนไหวไม่มี `id="note"` สคริปต์จึงหยุดก่อนกรองสินค้าตามคลัง และไม่บังคับเหตุผลตัดจำหน่ายในเบราว์เซอร์ แก้ใน [form-fields](../../docker-php-server/project/resources/views/stock-movement/partials/form-fields.blade.php) และเพิ่มการตรวจในเทสต์
 - **กันซ้ำ** หมวดหมู่เทียบชื่อกับหมวดกลางและของบริษัท สินค้าเทียบคลัง หมวดหมู่ ชื่อ ขนาด และสภาพ เทียบในโค้ดเพราะ collation อาจมองข้ามวรรณยุกต์ รายการเดิมที่ซ้ำอยู่แล้วยังแก้ช่องอื่นได้
 - **ยอดตั้งต้น** [StockController](../../docker-php-server/project/app/Http/Controllers/StockController.php) บันทึกผ่าน `StockMovementService::receive()` อ้างอิง `INIT-<รหัส>` แทนการใส่ยอดตรง
@@ -14,7 +14,7 @@
 - **หน้าจอ** เพิ่มหมวดหมู่ได้ในฟอร์มสินค้าและใบขอซื้อผ่าน [quick-category](../../docker-php-server/project/resources/views/stock/partials/quick-category.blade.php) และ `stock-category.quick-store` หน้าอุปกรณ์ค้นหาและกรองหมวดหมู่ได้
 - **สิทธิ์** หัวหน้าคลังจัดการหมวดหมู่ได้ครบ จัดซื้อเพิ่มสินค้าและหมวดหมู่ได้ `stock.quick-store` ไม่รับสิทธิ์ `create purchase request` แทน `create stock` แล้ว และรับเฉพาะคลังกับหมวดหมู่ของบริษัทตัวเอง
 - **ผลตรวจ** [StockAndCategoryManagementTest](../../docker-php-server/project/tests/Feature/Warehouse/StockAndCategoryManagementTest.php) 8 ข้อ `tests/Feature/Warehouse` รวม 244 ข้อ และ `tests/Unit` 21 ข้อผ่าน กดใช้จริงในเบราว์เซอร์บนสำเนาฐานที่ลบแล้ว ทั้งเพิ่มสินค้า ใบขอซื้อ เพิ่มคลังมือสอง ขายออก และโอนปรับสภาพ
-- **รอตัดสินใจ** ในเครื่อง บทบาท manager, CEO, Trainer/Consultant, IT(hr) และ Test - Warehouse ยังเพิ่มสินค้าได้ ซึ่งเกินคำตอบ Q1 ยังไม่ได้ถอนสิทธิ์ และแท็บตั้งค่าคลังเห็นเฉพาะผู้มีสิทธิ์ `manage general settings` เจ้าของระบบจึงยังเลือกคลังมือสองหลักเองไม่ได้
+- **รอตัดสินใจ** ทั้งในเครื่องและ Dev บทบาท manager, CEO, Trainer/Consultant, IT(hr) และบทบาททดสอบฝั่งคลังยังเพิ่มสินค้าได้ ซึ่งเกินคำตอบ Q1 ยังไม่ได้ถอนสิทธิ์ และแท็บตั้งค่าคลังเห็นเฉพาะผู้มีสิทธิ์ `manage general settings` เจ้าของระบบจึงยังเลือกคลังมือสองหลักเองไม่ได้
 - **ข้อมูลเดิม** หมวดหมู่ชื่อ Uniform และ Equipment ซ้ำกันหลายแถว ยังไม่ได้รวม ช่อง `pre_reorder_qty` อยู่ในงาน #2 เพราะต้องมี migration
 
 ### 2026-12-30 — แยกคลังสินค้ามือหนึ่งและมือสอง (Feedback #8)

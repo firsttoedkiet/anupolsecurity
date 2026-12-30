@@ -1570,7 +1570,17 @@ const Home = () => {
                           >
                             {item.icon}
                           </Box>
-                          <Typography variant="h5" fontWeight={700} sx={{ color: labelColor, lineHeight: 1.2 }}>
+                          <Typography
+                            variant="h5"
+                            fontWeight={700}
+                            sx={{
+                              color: labelColor,
+                              lineHeight: 1.2,
+                              textAlign: "right",
+                              // ยอดเงินหลักล้านกว้างกว่าการ์ดครึ่งจอ
+                              ...((item as any).isText && { fontSize: "clamp(0.8rem, 3.9vw, 1.5rem)", minWidth: 0 }),
+                            }}
+                          >
                             {(item as any).isText ? item.value : formatNumber(item.value as number)}
                           </Typography>
                         </Box>

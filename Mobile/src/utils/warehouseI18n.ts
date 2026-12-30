@@ -15,8 +15,7 @@ export function getWarehouseLang(): WarehouseLang {
       if (normalized.startsWith("en")) return "en";
       if (normalized.startsWith("th")) return "th";
     }
-    const nav = window.navigator?.language?.toLowerCase() || "";
-    if (nav.startsWith("en")) return "en";
+    // ไม่ดูภาษาของเครื่อง เพราะหน้าอื่นในแอปเป็นไทย ผู้ใช้เลือกอังกฤษเองได้จากปุ่ม TH/EN
   } catch {
     // Ignore storage access errors
   }

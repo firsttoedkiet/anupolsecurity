@@ -59,6 +59,7 @@
                         </div>
 
                         <style>.attendance-report-table thead th { color: #000; }</style>
+                        <div class="table-responsive">
                         <table class="table table-bordered table-sm attendance-report-table">
                             <thead>
                                 <tr class="section-header">
@@ -107,6 +108,7 @@
                                 @endfor
                             </tbody>
                         </table>
+                        </div>
 
                         <p class="mt-4 text-center" style="font-size: 11px; color: #666;">{{ __('พิมพ์ออกมา เซ็น แล้วแนบกลับเข้าระบบ') }}</p>
                     </div>

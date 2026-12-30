@@ -211,6 +211,7 @@
                         </div>
                     @endif
 
+                    <div class="table-responsive">
                     <table class="table table-bordered mt-3">
                         <thead>
                             <tr>
@@ -255,6 +256,7 @@
                             </tr>
                         </tfoot>
                     </table>
+                    </div>
 
                     {{-- ลายเซ็นของผู้ทำรายการจริง ดึงจากโปรไฟล์อัตโนมัติ --}}
                     @include('warehouse.partials.signer-table', ['tableId' => 'requisition-signers'])
@@ -547,6 +549,7 @@
                                 @endforeach
                             </select>
                         </div>
+                        <div class="table-responsive">
                         <table class="table table-sm table-bordered">
                             <thead>
                                 <tr>
@@ -570,6 +573,7 @@
                                 @endforeach
                             </tbody>
                         </table>
+                        </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ __('Cancel') }}</button>

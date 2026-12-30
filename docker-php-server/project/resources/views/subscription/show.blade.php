@@ -227,6 +227,7 @@
         <div class="col-12">
             <div class="card">
                 <div class="card-body">
+                    <div class="table-responsive">
                     <table class="display dataTable cell-border ">
                         <thead>
                             <tr>
@@ -270,6 +271,7 @@
                             </tr>
                         </tbody>
                     </table>
+                    </div>
                 </div>
             </div>
         </div>

@@ -22,6 +22,7 @@
     $isBranch = ($quotation->location_type ?? '') === 'branch';
 @endphp
 
+<div class="table-responsive">
 <table class="quotation-meta-row mb-2" style="width: 100%; border: none;">
     <tr>
         <td style="border: none; width: 50%; vertical-align: top; padding: 0;">
@@ -32,7 +33,9 @@
         </td>
     </tr>
 </table>
+</div>
 
+<div class="table-responsive">
 <table class="print-customer-row quotation-customer-info mb-3" style="width: 100%; border: none; table-layout: fixed;">
     <tr>
         <td style="border: none; vertical-align: top; padding: 0;">
@@ -90,3 +93,4 @@
         </td>
     </tr>
 </table>
+</div>

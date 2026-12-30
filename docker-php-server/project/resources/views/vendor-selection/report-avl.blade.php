@@ -85,6 +85,7 @@
                         <div>{{ __('vendor_selection_avl_role_approver') }}</div>
                     </div>
 
+                    <div class="table-responsive">
                     <table class="avl-table">
                         <thead>
                             <tr>
@@ -119,6 +120,7 @@
                             @endforelse
                         </tbody>
                     </table>
+                    </div>
 
                     <div class="avl-sig-area d-print-block">
                         <div class="avl-sig-box">

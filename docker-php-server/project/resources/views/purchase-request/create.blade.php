@@ -111,6 +111,7 @@
                         </table>
                     </div>
                     <div class="mt-3 text-end">
+                        <div class="table-responsive">
                         <table class="table table-sm table-borderless ms-auto mb-0" style="width:auto;max-width:400px;">
                             <tbody>
                                 <tr>
@@ -127,6 +128,7 @@
                                 </tr>
                             </tbody>
                         </table>
+                        </div>
                     </div>
                 </div>
             </div>

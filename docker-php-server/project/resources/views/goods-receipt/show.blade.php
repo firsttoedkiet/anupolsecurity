@@ -80,6 +80,7 @@
                         @endif
                     </div>
 
+                    <div class="table-responsive">
                     <table class="table table-bordered mt-3">
                         <thead>
                             <tr>
@@ -139,6 +140,7 @@
                             @endif
                         </tfoot>
                     </table>
+                    </div>
                     @if ($receiverSigUrl)
                     <div class="alert alert-success mb-3">
                         <strong>{{ __('ลายเซ็นผู้รับของ') }}:</strong>

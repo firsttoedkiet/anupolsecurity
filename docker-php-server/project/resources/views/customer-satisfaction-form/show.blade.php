@@ -67,6 +67,7 @@
                             </div>
                         </div>
 
+                        <div class="table-responsive">
                         <table class="form-table">
                             <thead>
                                 <tr>
@@ -102,6 +103,7 @@
                                 </tr>
                             </tbody>
                         </table>
+                        </div>
 
                         <div class="mb-3">
                             <div class="section-title">ข้อเสนอแนะ:</div>
@@ -134,12 +136,14 @@
                         </div>
 
                         <div class="mb-3 mt-4" style="padding-left: 20px;">
+                            <div class="table-responsive">
                             <table style="width: 100%; border: none; margin: 0;">
                                 <tr>
                                     <td style="width: 25%; font-weight: bold; border: none; padding: 0;">สูตรคำนวณ อัตราความพึงพอใจ =</td>
                                     <td style="border: none; padding: 0;">(คะแนนรวม) / 28 x 100</td>
                                 </tr>
                             </table>
+                            </div>
                         </div>
 
                         <div class="mb-3 mt-4" style="text-align: center; display: flex; justify-content: center; gap: 30px;">
@@ -151,6 +155,7 @@
                         </div>
 
                         <div class="mb-3 mt-4">
+                            <div class="table-responsive">
                             <table style="border: none; margin: 0;">
                                 <tr>
                                     <td style="font-weight: bold; padding-right: 10px; border: none; padding-top: 5px; padding-bottom: 5px;">สรุปผลการประเมิน อัตราความพึงพอใจ</td>
@@ -165,6 +170,7 @@
                                     </td>
                                 </tr>
                             </table>
+                            </div>
                         </div>
 
                         <div class="signature-row">

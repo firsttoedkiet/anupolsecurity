@@ -33,6 +33,7 @@ $withdrawDateValue = $withdrawal->withdraw_date
                     </a>
                 </div>
                 <div class="card-body">
+                    <div class="table-responsive">
                     <table class="table table-sm table-bordered mb-4">
                         <tr>
                             <th width="35%">{{ __('พนักงาน') }}</th>
@@ -55,6 +56,7 @@ $withdrawDateValue = $withdrawal->withdraw_date
                             </td>
                         </tr>
                     </table>
+                    </div>
 
                     @if ($withdrawal->status === 'Approved')
                         <div class="alert alert-info py-2 mb-3">

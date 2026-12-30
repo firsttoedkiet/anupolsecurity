@@ -204,6 +204,7 @@
                             พิจารณาตัดสินลงโทษ ดังนี้
                         </div>
                         
+                        <div class="table-responsive">
                         <table class="table-punish">
                             <tr>
                                 <td style="width: 28%;"><span class="box-check">{{ $record->punishment_verbal_warning ? '/' : '' }}</span> ตักเตือนด้วยวาจา</td>
@@ -230,6 +231,7 @@
                                 </td>
                             </tr>
                         </table>
+                        </div>
 
                         <div style="display: flex; justify-content: space-between; margin-top: 10px; padding-left: 45px;">
                             <div style="width: 50%;">

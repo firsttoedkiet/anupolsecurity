@@ -5,6 +5,7 @@
     $subTotal = (float) $quotation->total_amount;
 @endphp
 <div class="quotation-pricing-table-wrap">
+    <div class="table-responsive">
     <table class="table-bordered mb-0 quotation-table">
         <colgroup>
             <col class="col-w-day">
@@ -88,4 +89,5 @@
             </tr>
         </tbody>
     </table>
+    </div>
 </div>

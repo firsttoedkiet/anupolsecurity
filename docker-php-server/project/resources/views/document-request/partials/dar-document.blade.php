@@ -28,6 +28,7 @@
     <div class="dar-title">ใบขอดำเนินการเอกสาร</div>
     <div class="dar-sub">Document Action Request ( DAR)</div>
 
+    <div class="table-responsive">
     <table class="dar-main-table">
         <tr>
             <td style="width: 50%;">วันที่ร้องขอ : {{ $d->request_date?->format('d-m-') . ($d->request_date ? $d->request_date->year + 543 : '') }}</td>
@@ -172,4 +173,5 @@
             </td>
         </tr>
     </table>
+    </div>
 </div>

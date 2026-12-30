@@ -36,7 +36,7 @@
                         <i class="ti ti-menu-2"></i>
                     </a>
                 </li>
-                <li class="pc-h-item d-flex align-items-center ms-1 ms-md-2">
+                <li class="pc-h-item d-none d-md-flex align-items-center ms-1 ms-md-2">
                     <a href="https://musion.co.th/" target="_blank" rel="noopener noreferrer"
                         class="text-secondary text-decoration-none small fw-semibold">
                         {{ __('About the program') }}
@@ -64,12 +64,12 @@
                 @include('partials.role-delegation-badge')
 
                 @if (\Auth::user()->type == 'owner')
-                <li class="pc-h-item" data-bs-toggle="tooltip" data-bs-original-title="{{ __('User Manual') }}" data-bs-placement="bottom">
+                <li class="pc-h-item js-header-help" data-bs-toggle="tooltip" data-bs-original-title="{{ __('User Manual') }}" data-bs-placement="bottom">
                     <a class="pc-head-link head-link-primary me-0" href="{{ asset(Storage::url('upload/manual/คู่มือการใช้งาน.pdf')) }}" download="คู่มือการใช้งาน.pdf" target="_blank" rel="noopener noreferrer">
                         <i class="ti ti-book"></i>
                     </a>
                 </li>
-                <li class="pc-h-item" data-bs-toggle="tooltip" data-bs-original-title="{{ __('Video tutorials') }}" data-bs-placement="bottom">
+                <li class="pc-h-item js-header-help" data-bs-toggle="tooltip" data-bs-original-title="{{ __('Video tutorials') }}" data-bs-placement="bottom">
                     <a class="pc-head-link head-link-primary me-0"
                         href="{{ config('help.admin_manual_video_url') }}"
                         target="_blank" rel="noopener noreferrer">
@@ -86,7 +86,7 @@
                             {{ $headerUnreadCount > 99 ? '99+' : $headerUnreadCount }}
                         </span>
                     </a>
-                    <div class="dropdown-menu dropdown-menu-end pc-h-dropdown js-notif-scope" style="width: 360px; max-width: 95vw;">
+                    <div class="dropdown-menu dropdown-menu-end pc-h-dropdown js-notif-scope" style="width: min(360px, calc(100vw - 16px));">
                         <div class="dropdown-header d-flex align-items-center justify-content-between gap-2 py-2">
                             <span class="fw-semibold">{{ __('Notifications') }}</span>
                             @include('notifications.partials.actions', ['hasUnread' => $headerUnreadCount > 0, 'withClear' => true])

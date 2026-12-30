@@ -133,6 +133,7 @@
                     </div>
 
                     <div class="slip-page-header mb-4">
+                        <div class="table-responsive">
                         <table role="presentation" class="w-100">
                             <tr>
                                 <td class="slip-doc-label">ใบแจ้งเงินเดือน (PAY SLIP)</td>
@@ -140,6 +141,7 @@
                                 <td class="slip-spacer" aria-hidden="true"></td>
                             </tr>
                         </table>
+                        </div>
                     </div>
 
                     @php
@@ -338,6 +340,7 @@
                         </div>
                     </div>
 
+                    <div class="table-responsive">
                     <table class="slip-table" style="font-size: 12px;">
                         <thead>
                             <tr>
@@ -404,6 +407,7 @@
                             </tr>
                         </tbody>
                     </table>
+                    </div>
 
                     <div class="mt-2 fw-bold" style="font-size: 14px;">
                         ตรวจสอบค่าแรง เงินเบิก เพื่อความถูกต้อง หากผิดพลาดโทร {{ $settings['company_phone'] ?? '043-042608' }}

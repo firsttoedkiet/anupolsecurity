@@ -178,6 +178,7 @@
                             <div>ชื่อผู้ตรวจสอบ.........................................................................</div>
                         </div>
 
+                        <div class="table-responsive">
                         <table class="report-table">
                             <thead>
                                 <tr>
@@ -241,6 +242,7 @@
                                 </tr>
                             </tfoot>
                         </table>
+                        </div>
 
                         <p class="mt-2 mb-1 text-center text-muted" style="font-size: 11px;">{{ __('พิมพ์ออกมา เซ็น แล้วแนบกลับเข้าระบบ') }}</p>
 

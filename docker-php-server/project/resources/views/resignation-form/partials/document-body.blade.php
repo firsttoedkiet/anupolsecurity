@@ -190,6 +190,7 @@
     </div>
 
     <div class="doc-layout-block" data-block="footer_grid">
+    <div class="table-responsive">
     <table class="rd-grid" cellpadding="0" cellspacing="0">
         <tr>
             <td class="rd-cell" style="padding: 4px 8px;">
@@ -299,5 +300,6 @@
             </td>
         </tr>
     </table>
+    </div>
     </div>
 </div>

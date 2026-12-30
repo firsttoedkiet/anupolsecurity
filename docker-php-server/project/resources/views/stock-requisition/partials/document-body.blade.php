@@ -42,6 +42,7 @@
     </div>
 
     <div class="doc-layout-block" data-block="footer">
+        <div class="table-responsive">
         <table class="sr-items-table">
             <thead>
                 <tr>
@@ -77,6 +78,7 @@
                 </tr>
             </tfoot>
         </table>
+        </div>
 
         @include('stock-requisition.partials.signature-table', ['signers' => app(\App\Services\Warehouse\RequisitionSigners::class)->for($req)])
     </div>

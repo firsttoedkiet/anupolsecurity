@@ -298,6 +298,7 @@
 @if (! empty($footer['cash_labor_rows']))
     <div class="mt-3">
         <strong>{{ __('employee_working_summary.cash_labor_summary') }}</strong>
+        <div class="table-responsive">
         <table class="ews-table mt-1" style="max-width:480px;">
             <thead>
                 <tr>
@@ -314,6 +315,7 @@
                 @endforeach
             </tbody>
         </table>
+        </div>
     </div>
 @endif
 

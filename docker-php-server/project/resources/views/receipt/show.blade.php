@@ -149,6 +149,7 @@
                     </div>
                 </div>
 
+                <div class="table-responsive">
                 <table class="table-items mb-3">
                     <thead>
                         <tr>
@@ -188,6 +189,7 @@
                         @endforeach
                     </tbody>
                 </table>
+                </div>
 
                 <div class="row">
                     <div class="col-6">
@@ -198,6 +200,7 @@
                     </div>
                     <div class="col-6">
                         <div class="d-flex justify-content-end">
+                            <div class="table-responsive">
                             <table class="table table-borderless" style="width: auto; font-size: 0.95rem;">
                                 <tr>
                                     <td class="pe-3 text-end">รวม SUB TOTAL</td>
@@ -214,6 +217,7 @@
                                     <td class="text-end">{{ number_format($totals['total_amount'], 2) }}</td>
                                 </tr>
                             </table>
+                            </div>
                         </div>
                     </div>
                 </div>

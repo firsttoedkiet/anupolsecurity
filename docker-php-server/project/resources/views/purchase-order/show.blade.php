@@ -227,6 +227,7 @@
                     </div>
                     @endif
 
+                    <div class="table-responsive">
                     <table class="table table-bordered mt-3">
                         <thead>
                             <tr>
@@ -260,6 +261,7 @@
                             @endif
                         </tfoot>
                     </table>
+                    </div>
                     {{-- ลายเซ็นของผู้ทำรายการจริง ดึงจากโปรไฟล์อัตโนมัติ --}}
                     @if ($po->status !== 'draft')
                         @include('warehouse.partials.signer-table', ['tableId' => 'purchase-order-signers'])

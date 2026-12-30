@@ -99,6 +99,7 @@
                 </div>
                 <div class="card-body pt-0">
                     <div class="dt-responsive">
+                        <div class="table-responsive">
                         <table class="table table-hover" id="document-settings-list-table">
                             <thead>
                                 <tr>
@@ -141,6 +142,7 @@
                                 @endforeach
                             </tbody>
                         </table>
+                        </div>
                     </div>
                 </div>
             </div>

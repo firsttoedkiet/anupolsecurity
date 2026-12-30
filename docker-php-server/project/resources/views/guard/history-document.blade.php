@@ -342,6 +342,7 @@
 
                             @if ($guardUser->trainings->count() > 0)
                                 <div class="gh-section-title">ประวัติการอบรม</div>
+                                <div class="table-responsive">
                                 <table class="gh-table">
                                     <thead>
                                         <tr>
@@ -364,10 +365,12 @@
                                         @endforeach
                                     </tbody>
                                 </table>
+                                </div>
                             @endif
 
                             @if ($guardUser->arms->count() > 0)
                                 <div class="gh-section-title">อาวุธและอุปกรณ์ที่ได้รับอนุญาต</div>
+                                <div class="table-responsive">
                                 <table class="gh-table">
                                     <thead>
                                         <tr>
@@ -388,6 +391,7 @@
                                         @endforeach
                                     </tbody>
                                 </table>
+                                </div>
                             @endif
 
                             @include('guard.partials.history-document-signature')

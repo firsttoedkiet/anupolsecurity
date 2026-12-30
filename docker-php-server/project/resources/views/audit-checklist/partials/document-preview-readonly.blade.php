@@ -22,6 +22,7 @@ $dateStr = $d ? $d->format('d-m-') . ($d->year + 543) : '';
     <div class="ac-title-main">Audit Checklist</div>
     <div class="ac-title-sub">(คำถามการตรวจติดตามคุณภาพภายใน)</div>
 
+    <div class="table-responsive">
     <table class="ac-table">
         <tr>
             <td colspan="2" style="vertical-align: top; line-height: 1.38;">
@@ -74,4 +75,5 @@ $dateStr = $d ? $d->format('d-m-') . ($d->year + 543) : '';
             @endforeach
         </tbody>
     </table>
+    </div>
 </div>

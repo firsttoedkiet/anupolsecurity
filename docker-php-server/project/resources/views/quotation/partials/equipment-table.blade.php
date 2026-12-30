@@ -13,6 +13,7 @@
 @endphp
 @if ($equipmentRows->isNotEmpty())
 <div class="quotation-equipment-wrap">
+    <div class="table-responsive">
     <table class="{{ $tableClass ?? 'table-bordered mb-0 quotation-table quotation-equipment-table' }}">
         <colgroup>
             <col class="quotation-eq-no"><col class="quotation-eq-name"><col class="quotation-eq-type"><col class="quotation-eq-qty"><col class="quotation-eq-unit">
@@ -83,5 +84,6 @@
             @endif
         </tbody>
     </table>
+    </div>
 </div>
 @endif

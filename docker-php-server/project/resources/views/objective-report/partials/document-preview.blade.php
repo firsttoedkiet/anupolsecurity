@@ -89,6 +89,7 @@
         <dd>{{ $report->department }}</dd>
     </dl>
 
+    <div class="table-responsive">
     <table class="table table-bordered table-sm mb-3 obj-print-table">
         <tbody>
             <tr>
@@ -105,6 +106,7 @@
             </tr>
         </tbody>
     </table>
+    </div>
 
     <div class="obj-section-title">{{ __('obj_report section_performance') }}</div>
     <div class="table-responsive mb-3">

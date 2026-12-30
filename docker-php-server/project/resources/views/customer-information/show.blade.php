@@ -89,6 +89,7 @@
                                 </div>
 
                                 <div style="margin-top: 10px; margin-bottom: 5px;">ข้อมูลกำลังพลเบื้องต้น</div>
+                                <div class="table-responsive">
                                 <table>
                                     <thead>
                                         <tr>
@@ -129,7 +130,9 @@
                                         </tr>
                                     </tbody>
                                 </table>
+                                </div>
 
+                                <div class="table-responsive">
                                 <table>
                                     <thead>
                                         <tr>
@@ -156,6 +159,7 @@
                                         </tr>
                                     </tbody>
                                 </table>
+                                </div>
 
                                 <div style="margin-top: 10px; margin-bottom: 5px;">ข้อมูลอุปกรณ์เบื้องต้น</div>
                                 

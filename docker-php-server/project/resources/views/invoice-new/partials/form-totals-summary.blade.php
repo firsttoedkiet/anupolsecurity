@@ -23,6 +23,7 @@
                 <p class="text-muted small mb-0 mt-2 d-none" id="inv-new-totals-empty">{{ __('ยังไม่มีรายการ — กรอก Qty และ Unit Price เพื่อดูยอดรวม') }}</p>
             </div>
             <div class="col-lg-5">
+                <div class="table-responsive">
                 <table class="table table-sm table-borderless ms-lg-auto mb-0" style="max-width: 420px;">
                     <tbody>
                         <tr>
@@ -39,6 +40,7 @@
                         </tr>
                     </tbody>
                 </table>
+                </div>
             </div>
         </div>
     </div>

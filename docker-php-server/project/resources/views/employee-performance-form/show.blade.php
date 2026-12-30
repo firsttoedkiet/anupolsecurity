@@ -76,11 +76,13 @@
                     </div>
 
                     <h6>{{ __('epf_criteria_title') }}</h6>
+                    <div class="table-responsive">
                     <table class="table table-bordered table-sm mb-3">
                         @foreach ($criteriaKeys as $i => $key)
                             <tr><td width="40">{{ $i + 1 }}</td><td>{{ __($key) }}</td><td width="80">{{ $d['criteria'][$i] ?? '—' }}</td></tr>
                         @endforeach
                     </table>
+                    </div>
                     <p><strong>{{ __('epf_total_score') }}:</strong> {{ $form->criteria_total_score === null ? '—' : ($form->evaluation_data['weighted_percent'] ?? $form->criteria_total_score * 2.5).' / 100' }} &nbsp; <strong>{{ __('epf_grade') }}:</strong> {{ $form->criteria_grade ?? '—' }}</p>
 
                     <h6>{{ __('epf_comments') }} / {{ __('epf_training') }}</h6>

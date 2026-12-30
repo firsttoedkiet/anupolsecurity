@@ -16,6 +16,7 @@
     $mpTimelineTasks = $mpTimelineTasks ?? collect();
     $matrixTableClass = $matrixTableClass ?? 'mp-matrix';
 @endphp
+<div class="table-responsive">
 <table class="{{ $matrixTableClass }}" style="width: 100%; border-collapse: collapse; text-align: center; border: 1px solid #000;">
     <thead>
         <tr>
@@ -63,3 +64,4 @@
         @endif
     </tbody>
 </table>
+</div>

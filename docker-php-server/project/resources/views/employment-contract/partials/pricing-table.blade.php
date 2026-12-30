@@ -3,6 +3,7 @@
     $contractItems = $c->items ?? collect();
 @endphp
 <div class="mb-4">
+    <div class="table-responsive">
     <table style="width: calc(100% - 2.5cm); margin-left: 2.5cm; border: none; border-collapse: collapse;">
         <tbody>
             @foreach ($contractItems as $item)
@@ -52,4 +53,5 @@
             @endif
         </tbody>
     </table>
+    </div>
 </div>

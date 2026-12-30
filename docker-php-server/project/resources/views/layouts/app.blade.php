@@ -63,7 +63,7 @@
     @include('admin.footer')
 
     <div class="modal fade" id="customModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog">
+        <div class="modal-dialog modal-dialog-scrollable modal-fullscreen-sm-down">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title"></h5>

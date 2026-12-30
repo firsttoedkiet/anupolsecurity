@@ -83,6 +83,7 @@
                                 <span class="flex-grow-1 text-center" style="border: none; border-bottom: 1px dotted #333;">{{ btDate($assessment->assessment_date, 'd/m/Y') }}</span>
                             </div>
                         </div>
+                        <div class="table-responsive">
                         <table class="form-table">
                             <thead>
                                 <tr>
@@ -134,6 +135,7 @@
                                 </tr>
                             </tbody>
                         </table>
+                        </div>
                         <div style="padding: 15px 20px;">
                             <div class="mb-2 fw-bold">
                                 {{ __('Remarks') }} <span class="fw-normal">{{ __('Please provide a reason in the remarks column if the assessment is Needs Improvement.') }}</span>
@@ -148,6 +150,7 @@
                             <div style="border-bottom: 1px dotted #000; width: 100%; height: 28px;"></div>
                             <div style="border-bottom: 1px dotted #000; width: 100%; height: 28px;"></div>
                             @php $maxScore = count($assessment->form->items) * (optional($assessment->form->ratingLevels)->max('score') ?: 4); @endphp
+                            <div class="table-responsive">
                             <table style="width: 100%; margin-top: 30px; border: none;">
                                 <tr>
                                     <td style="width: 280px; vertical-align: top; padding-bottom: 10px;">
@@ -165,6 +168,8 @@
                                     <td style="padding-bottom: 25px;">50 - 59 = D</td>
                                 </tr>
                             </table>
+                            </div>
+                            <div class="table-responsive">
                             <table style="width: 100%; border: none;">
                                 <tr>
                                     <td style="width: 150px; padding-bottom: 15px;"><span class="fw-bold">{{ __('Assessment Summary') }}</span></td>
@@ -187,6 +192,7 @@
                                     <td style="padding-bottom: 15px;"></td>
                                 </tr>
                             </table>
+                            </div>
                             <div class="d-flex justify-content-center" style="margin-top: 60px; margin-bottom: 30px;">
                                 <div class="text-center" style="width: 40%; margin-right: 10%;">
                                     <div style="border-bottom: 1px dotted #000; height: 20px; width: 60%; margin: 0 auto 10px auto;"></div>

@@ -4,6 +4,7 @@
     $pad = max(0, $minRows - $rows->count());
 @endphp
 <div class="gir-table-wrap">
+    <div class="table-responsive">
     <table class="report-table">
         <colgroup>
             <col style="width:9%">
@@ -78,4 +79,5 @@
             @endfor
         </tbody>
     </table>
+    </div>
 </div>

@@ -26,6 +26,7 @@
                 <div class="card-body">
                     <div class="row">
                         <div class="col-md-6">
+                            <div class="table-responsive">
                             <table class="table table-bordered">
                                 <tr>
                                     <th width="40%">{{ __('พนักงาน') }}</th>
@@ -96,6 +97,7 @@
                                 </tr>
                                 @endif
                             </table>
+                            </div>
                         </div>
                     </div>
                     @if (Gate::check('approve withdraw money'))

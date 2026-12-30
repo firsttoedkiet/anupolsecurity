@@ -114,6 +114,7 @@
                         </div>
 
                         <div class="section-divider">
+                            <div class="table-responsive">
                             <table class="no-border-table">
                                 <tr>
                                     <td style="width: 55%;">
@@ -128,6 +129,7 @@
                                     </td>
                                 </tr>
                             </table>
+                            </div>
                         </div>
 
                         <div class="section-divider">
@@ -140,6 +142,7 @@
                             <div class="dotted-row"></div>
                         </div>
 
+                        <div class="table-responsive">
                         <table class="signature-table mt-1">
                             <tr>
                                 <td style="width: 30%;">ผู้เสนอเปิดเรื่อง : <span style="margin-left: 10px;">{{ $record->proposed_by_name }}</span></td>
@@ -149,6 +152,7 @@
                                 <td style="width: 15%;">วันที่ <span style="margin-left: 10px;">{{ $fmt($record->mr_ack_date) }}</span></td>
                             </tr>
                         </table>
+                        </div>
 
                         <div style="padding-top: 8px;">
                             <div>วิเคราะห์สาเหตุ</div>
@@ -157,12 +161,14 @@
                             <div class="dotted-row"></div>
                         </div>
 
+                        <div class="table-responsive">
                         <table class="signature-table mt-1">
                             <tr>
                                 <td style="width: 70%;">ผู้รับผิดชอบแก้ไข / ป้องกันปัญหา : <span style="margin-left: 10px;">{{ $record->responsible_person_name }}</span></td>
                                 <td style="width: 30%;">วันที่ : <span style="margin-left: 10px;">{{ $fmt($record->cap_plan_date) }}</span></td>
                             </tr>
                         </table>
+                        </div>
 
                         <div style="padding-top: 8px;">
                             <div>แนวทางการแก้ไข / ป้องกันการเกิดซ้ำ</div>
@@ -172,12 +178,14 @@
                             <div class="text-end mt-2 mb-2">กำหนดวันที่แล้วเสร็จ <span class="dotted-line" style="width: 150px; text-align:center;">{{ $fmt($record->target_completion_date) }}</span></div>
                         </div>
 
+                        <div class="table-responsive">
                         <table class="signature-table mt-1">
                             <tr>
                                 <td style="width: 70%;">ผู้รับผิดชอบแก้ไข / ป้องกันปัญหา : <span style="margin-left: 10px;">{{ $record->responsible_confirm_name }}</span></td>
                                 <td style="width: 30%;">วันที่ : <span style="margin-left: 10px;">{{ $fmt($record->responsible_confirm_date) }}</span></td>
                             </tr>
                         </table>
+                        </div>
 
                         <div class="section-divider">
                             <div>ติดตามผลการแก้ไข / ป้องกันปัญหา</div>
@@ -190,6 +198,7 @@
                             </div>
                         </div>
 
+                        <div class="table-responsive">
                         <table class="signature-table mt-1">
                             <tr>
                                 <td style="width: 30%;">ผู้เสนอปิดเรื่อง : <span style="margin-left: 10px;">{{ $record->closing_proposed_by_name }}</span></td>
@@ -198,6 +207,7 @@
                                 <td style="width: 30%;">วันที่ <span style="margin-left: 10px;">{{ $fmt($record->closing_mr_date) }}</span></td>
                             </tr>
                         </table>
+                        </div>
                     </div>
                 </div>
             </div>

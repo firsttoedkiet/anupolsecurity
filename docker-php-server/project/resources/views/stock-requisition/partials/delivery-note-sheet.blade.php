@@ -35,6 +35,7 @@
             <span class="sr-label">{{ __('ช่องทางจัดส่ง') }}</span>
             <span class="sr-value flex-grow">{{ $req->delivery_method ? __(\App\Models\StockRequisition::$deliveryMethods[$req->delivery_method] ?? $req->delivery_method) : '' }}</span>
         </div>
+        <div class="table-responsive">
         <table class="sr-items-table">
             <thead>
                 <tr>
@@ -67,6 +68,7 @@
                 @endforeach
             </tbody>
         </table>
+        </div>
         @include('stock-requisition.partials.signature-table', ['signers' => $dnSigners])
         @include('stock-requisition.partials.approval-notes')
     </div>

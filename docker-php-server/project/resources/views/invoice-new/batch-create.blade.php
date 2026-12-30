@@ -137,6 +137,7 @@
                             </div>
 
                             <div class="cmk-batch-table-wrap" id="batchTableScrollWrap">
+                                <div class="table-responsive">
                                 <table class="table table-bordered table-hover align-middle mkt-table-compact mb-0">
                                     <thead class="table-light">
                                         <tr>
@@ -240,6 +241,7 @@
                                         </tr>
                                     </tbody>
                                 </table>
+                                </div>
                             </div>
 
                             {{-- CMK-25: Pagination Bar --}}

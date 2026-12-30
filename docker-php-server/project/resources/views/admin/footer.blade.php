@@ -18,7 +18,8 @@
                 </p>
             </div>
             <div class="col-sm-6 ms-auto my-1">
-                <ul class="list-inline footer-link mb-0 justify-content-sm-end d-flex">
+                <ul class="list-inline footer-link mb-0 justify-content-sm-end d-flex flex-wrap">
+                    <li class="list-inline-item d-md-none"><a href="https://musion.co.th/" target="_blank" rel="noopener noreferrer">{{ __('About the program') }}</a></li>
                     @foreach ($DefaultCustomPage as $item)
                         <li class="list-inline-item"><a href="{{ route('page', $item->slug) }}"
                                 target="_blank">{{ __($item->title) }}</a></li>
@@ -407,6 +408,7 @@
 <script src="{{ asset('js/custom.js') }}?v={{ file_exists(public_path('js/custom.js')) ? filemtime(public_path('js/custom.js')) : time() }}"></script>
 <script src="{{ asset('js/theme-color.js') }}"></script>
 <script src="{{ asset('js/sys-header-offset.js') }}?v={{ file_exists(public_path('js/sys-header-offset.js')) ? filemtime(public_path('js/sys-header-offset.js')) : time() }}"></script>
+<script src="{{ asset('js/anupol-responsive.js') }}?v={{ file_exists(public_path('js/anupol-responsive.js')) ? filemtime(public_path('js/anupol-responsive.js')) : time() }}"></script>
 @stack('script-page')
 @if (file_exists(public_path('js/backend-font.js')))
     <script src="{{ asset('js/backend-font.js') }}?v={{ filemtime(public_path('js/backend-font.js')) }}"></script>
